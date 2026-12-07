@@ -816,10 +816,13 @@ async fn the_items_of_the_selection_change_at_once_or_come_back_refused() {
     // Only who may catalogue sees the dialog and may apply it.
     let bia = signed_in_as(&app, "bia").await;
     let page = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    // The catalog card dialog is for every reader; no dialog that changes the catalog.
+    // The catalog card dialog is for every reader, and so is the move dialog's frame,
+    // which a reader only fills with an authority's Works (authorities.md, item 28); no
+    // dialog that changes the catalog.
     assert!(!page.contains("selection-items"));
-    assert_eq!(page.matches("<dialog").count(), 1);
+    assert_eq!(page.matches("<dialog").count(), 2);
     assert!(page.contains(r#"<dialog class="card-dialog""#));
+    assert!(page.contains(r#"<dialog class="move-dialog""#));
     let bia_token = page_token(&app, &bia).await;
     let reader = send(&app, post_json(uri, Some(&bia), Some(&bia_token), change)).await;
     assert_eq!(reader.status(), StatusCode::FORBIDDEN);
@@ -2290,7 +2293,9 @@ async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
     assert!(listing.contains(r#"data-fields="/equipe/acervo/autoridade/1/campos""#));
     let bia = signed_in_as(&app, "bia").await;
     let listing = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    assert!(!listing.contains("/equipe/acervo/autoridade/"));
+    // A reader opens no block: only the read-only Works dialog (authorities.md, item 28).
+    assert!(!listing.contains("/equipe/acervo/autoridade/1/campos"));
+    assert!(listing.contains(r#"data-works="/equipe/acervo/autoridade/1/obras""#));
     let refused = send(
         &app,
         get("/equipe/acervo/autoridade/1/campos", Some(&bia), None),
@@ -2924,6 +2929,8 @@ async fn the_authority_form_links_the_approved_identifier() {
 
 #[path = "staff_catalog/advanced_search.rs"]
 mod advanced_search;
+#[path = "staff_catalog/authority_works.rs"]
+mod authority_works;
 #[path = "staff_catalog/card.rs"]
 mod card;
 #[path = "staff_catalog/classifying.rs"]

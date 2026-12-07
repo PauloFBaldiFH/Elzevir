@@ -27,6 +27,7 @@ mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_works;
 mod staff_bar;
 mod staff_calendar;
 mod staff_card_dialog;
@@ -83,6 +84,7 @@ pub use staff_authority_duplicates::{
 };
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};

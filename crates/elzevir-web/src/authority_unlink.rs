@@ -142,27 +142,30 @@ async fn dialog(
 /// How the Work names the authority: "subject", or its roles as catalogued, with "main
 /// entry" first when it is (item 18).
 fn view(t: &I18n, subject: bool, work: UnlinkingWork) -> UnlinkWorkView {
-    let how = if subject {
-        t.get("unlink-as-subject")
-    } else {
-        let mut parts = Vec::new();
-        if work.main {
-            parts.push(t.get("unlink-main-entry"));
-        }
-        if work.roles.is_empty() && !work.main {
-            parts.push(t.get("unlink-as-contributor"));
-        }
-        parts.extend(work.roles);
-        parts.join(", ")
-    };
     UnlinkWorkView {
+        how: how(t, subject, &work),
         id: work.work.0,
         version: work.version,
         title: work.title,
-        how,
         main: work.main,
         instances: u64::try_from(work.instances).unwrap_or(u64::MAX),
     }
+}
+
+/// How a Work names the authority: its roles and main entry, or "subject" (item 18).
+pub(crate) fn how(t: &I18n, subject: bool, work: &UnlinkingWork) -> String {
+    if subject {
+        return t.get("unlink-as-subject");
+    }
+    let mut parts = Vec::new();
+    if work.main {
+        parts.push(t.get("unlink-main-entry"));
+    }
+    if work.roles.is_empty() && !work.main {
+        parts.push(t.get("unlink-as-contributor"));
+    }
+    parts.extend(work.roles.iter().cloned());
+    parts.join(", ")
 }
 
 async fn unlink(

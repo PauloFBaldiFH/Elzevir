@@ -1058,6 +1058,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .suggestions li:hover, .record-form .suggestions li.active { background: color-mix(in srgb, var(--pill-text) 12%, transparent); }
 .record-form .suggestion-heading { display: block; }
 .record-form .suggestion-detail { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.record-form .suggestions li:has(.suggestion-works) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+.record-form .suggestions li:has(.suggestion-works) > span { grid-column: 1; }
+.record-form .suggestion-works { grid-column: 2; grid-row: 1 / span 2; padding: 2px 8px; border: 1px solid var(--card-border); border-radius: 999px; background: var(--card-bg); color: var(--text-muted); font: inherit; font-size: 0.75rem; cursor: pointer; }
+.record-form .suggestion-works:hover, .record-form .suggestion-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 /* "Create … as …" closes the list, apart from the stored entities (edicao.md, item 44). */
 .record-form .suggestions li.suggestion-create { margin-top: 4px; border-top: 1px solid var(--card-border); border-radius: 0 0 6px 6px; padding-top: 7px; font-weight: 600; color: var(--pill-text); }
 .record-form .suggestions li.suggestion-create:first-child { margin-top: 0; border-top: 0; border-radius: 6px; padding-top: 5px; }
@@ -1166,6 +1170,25 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .card-unlink .badge-icon { width: 13px; height: 13px; }
 .card-unlink:hover, .card-unlink:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 .glance .card-unlink, .rail .card-unlink { display: none; }
+/* "Works" under an authority's heading opens the Works that name it (authorities.md,
+   item 28). */
+.card-works {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 8px;
+  border: 1px solid var(--elzevir-color-border); border-radius: 999px; background: var(--card-bg);
+  color: var(--text-muted); font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.card-works .badge-icon { width: 12px; height: 12px; }
+.card-works:hover, .card-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
+.glance .card-works, .rail .card-works { display: none; }
+.card-works { width: fit-content; justify-self: start; align-self: flex-start; }
+.works-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.works-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
+.works-form .authority-works { list-style: none; margin: 0 0 12px; padding: 0; max-height: 50vh; overflow-y: auto; font-size: 0.9rem; }
+.works-form .authority-works li { padding: 6px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+.works-form .authority-works li:last-child { border-bottom: 0; }
+.works-form .authority-works a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.works-form .move-actions { align-items: center; }
+.works-form .move-actions a { margin-right: auto; color: var(--pill-text, var(--elzevir-color-primary)); font-weight: 600; }
 /* Merge into another authority, beside Unlink (authority-merge.md, items 13 and 14). */
 .merge-form .move-records .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
 .merge-decision { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; font-size: 0.85rem; }

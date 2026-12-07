@@ -533,6 +533,15 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn works_of(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_works::AuthorityWorks>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_works::works_of(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn named_by_both(
         &self,
         pair: elzevir_app::authority_merge::MergedPair,
