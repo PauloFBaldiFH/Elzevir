@@ -570,10 +570,12 @@ pub(crate) const fn opened(moved: BlockMove, count: usize) -> Option<usize> {
     Some(number)
 }
 
-/// The types of the editor's "Add block" menu, each with what it is for (spec, item 22).
-pub(crate) fn block_kinds(t: &I18n) -> Vec<BlockKind> {
-    BlockType::ALL
-        .into_iter()
+/// The types of the editor's "Add block" menu, those `taken` where the content shows, each
+/// with what it is for (spec, items 22 and 32).
+pub(crate) fn block_kinds(t: &I18n, taken: &[BlockType]) -> Vec<BlockKind> {
+    taken
+        .iter()
+        .copied()
         .map(|kind| BlockKind {
             value: kind.as_str(),
             label: t.get(type_key(kind)),
@@ -593,23 +595,25 @@ const fn about_key(kind: BlockType) -> &'static str {
     }
 }
 
-/// One empty block of each type, numbered 0, which the editor's script copies when "Add
+/// One empty block of each type `taken`, numbered 0, which the editor's script copies when "Add
 /// block" is chosen; it numbers the copy by its place (spec, items 20 and 22).
 pub(crate) fn new_blocks(
     t: &I18n,
+    taken: &[BlockType],
     pages: &[PageChoice],
     branches: &[Named<BranchId>],
 ) -> Vec<BlockForm> {
-    let empty: Vec<TypedBlock> = BlockType::ALL.into_iter().map(TypedBlock::empty).collect();
+    let empty: Vec<TypedBlock> = taken.iter().copied().map(TypedBlock::empty).collect();
     block_forms(t, &empty, pages, branches)
         .into_iter()
         .map(|block| BlockForm { number: 0, ..block })
         .collect()
 }
 
-pub(crate) fn block_types(t: &I18n) -> Vec<ContentChoice> {
-    BlockType::ALL
-        .into_iter()
+pub(crate) fn block_types(t: &I18n, taken: &[BlockType]) -> Vec<ContentChoice> {
+    taken
+        .iter()
+        .copied()
         .map(|kind| ContentChoice {
             value: kind.as_str().to_owned(),
             label: t.get(type_key(kind)),

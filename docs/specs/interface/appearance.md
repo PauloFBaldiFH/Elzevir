@@ -30,7 +30,7 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 
 ### Home page blocks (part e2)
 
-10. **What a block is.** A block is a third kind of content, beside news and pages ([news and pages](news-and-pages.md), items 1 to 9): it has a title, a Markdown text with the same rules, a branch, a position and its author, and no days. In place of an audience it has a **place**, which also decides the interface it belongs to:
+10. **What a block is.** A block is a third kind of content, beside news and pages ([news and pages](news-and-pages.md), items 1 to 9): it has a title, a Markdown text with the same rules (or, in the home areas and the footer, blocks: [page builder](page-builder.md), item 32), a branch, a position and its author, and no days. In place of an audience it has a **place**, which also decides the interface it belongs to:
     - **OPAC home**, shown on the OPAC home page under the noticeboard (Koha `OpacMainUserBlock`, `OpacNav`, `OpacNavBottom` and `OpacNavRight`);
     - **OPAC footer**, shown at the foot of every OPAC page (Koha `opaccredits`); Elzevir's OPAC has a footer only when it has such a block;
     - **OPAC sign-in**, shown in the patron sign-in panel, on the home and on the sign-in page (Koha `OpacLoginInstructions`);

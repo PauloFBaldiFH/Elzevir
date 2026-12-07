@@ -4,6 +4,7 @@
 {% block content %}
 <div class="wide staff-home">
 <h1 class="visually-hidden">{{ t.get("staff-home-title") }}</h1>
+{% if !wide.is_empty() %}<div class="home-wide">{% for html in wide %}<div class="content-body site-block home-wide-block">{{ html|safe }}</div>{% endfor %}</div>{% endif %}
 <aside class="mural" aria-labelledby="mural-title">
   <div class="heading-line">
     <h2 class="eyebrow" id="mural-title">{{ t.get("home-mural") }}</h2>
