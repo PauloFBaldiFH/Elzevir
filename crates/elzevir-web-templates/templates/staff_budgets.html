@@ -15,18 +15,19 @@
     <th scope="col">{{ t.get("budgets-period") }}</th>
     <th scope="col" class="currency-rate">{{ t.get("budgets-total") }}</th>
     <th scope="col">{{ t.get("budgets-state") }}</th>
-    <th scope="col"><span class="visually-hidden">{{ t.get("budgets-actions") }}</span></th>
+    {% if form.is_some() %}<th scope="col"><span class="visually-hidden">{{ t.get("budgets-actions") }}</span></th>{% endif %}
   </tr></thead>
   <tbody>
   {% for row in rows %}
   <tr class="{% if !row.active %}budget-inactive{% endif %}">
-    <th scope="row"><span class="budget-name">{{ row.description }}</span> <span class="currency-name">{{ row.funds_label }}</span></th>
+    <th scope="row"><a class="budget-name" href="/equipe/aquisicao/orcamentos/{{ row.id }}">{{ row.description }}</a> <span class="currency-name">{{ row.funds_label }}</span></th>
     <td class="budget-days">{{ row.days }}</td>
     <td class="currency-rate">{% match row.total %}{% when Some(total) %}{{ total }}{% when None %}<span class="currency-name">{{ t.get("budgets-no-total") }}</span>{% endmatch %}</td>
     <td class="budget-states">
       {% if row.active %}<span class="currency-state state-active">{{ t.get("budgets-active") }}</span>{% else %}<span class="currency-state state-archived">{{ t.get("budgets-inactive") }}</span>{% endif %}
       {% if row.locked %}<span class="currency-state budget-locked">{{ t.get("budgets-locked") }}</span>{% endif %}
     </td>
+    {% if form.is_some() %}
     <td class="currency-actions"><div>
       <a class="currency-link" href="/equipe/aquisicao/orcamentos?editar={{ row.id }}#currency-form" aria-label="{{ t.get("budgets-edit") }}: {{ row.description }}">{{ t.get("budgets-edit") }}</a>
       <form method="post" action="/equipe/aquisicao/orcamentos/travar">
@@ -47,11 +48,14 @@
       </form>
       {% endif %}
     </div></td>
+    {% endif %}
   </tr>
   {% endfor %}
   </tbody>
 </table>
 {% endif %}
+{% match form %}
+{% when Some(form) %}
 <section class="currency-form" id="currency-form" aria-labelledby="budget-form-title">
   {% match form.editing %}
   {% when Some(_) %}<h2 id="budget-form-title">{{ t.get("budgets-editing") }} {{ form.description }}</h2>
@@ -97,5 +101,7 @@
     </div>
   </form>
 </section>
+{% when None %}
+{% endmatch %}
 </div>
 {% endblock %}
