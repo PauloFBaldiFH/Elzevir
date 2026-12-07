@@ -177,8 +177,8 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     Ok(())
 }
 
-/// The covers, the serial patterns, the purchase suggestions and the digital files, after
-/// the catalog (items 9 and 9a).
+/// The covers, the serial patterns, the purchase suggestions, the saved searches and the
+/// digital files, after the catalog (items 9 and 9a).
 fn migrate_files(
     store: &Arc<ElzevirStore>,
     (args, lock): (&SwitchFromKohaArgs, Arc<crate::InstitutionLock>),
@@ -201,6 +201,10 @@ fn migrate_files(
         &suggestions,
         &suggestions_read,
     ));
+
+    let searches = crate::koha_search_filters_cli::migrate(store, plan)
+        .map_err(|e| format!("search filters: {e}"))?;
+    report.push(crate::koha_search_filters_cli::report(&searches));
 
     let started = Instant::now();
     let uploads = crate::koha_uploads_cli::migrate(

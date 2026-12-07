@@ -9,6 +9,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::serials::{Frequency, Pattern};
+use elzevir_app::staff::Permission;
 use elzevir_app::subscription_search::SubscriptionState;
 use elzevir_app::subscriptions::{
     Subscription, SubscriptionId, SubscriptionLanguage, SubscriptionLine,
@@ -19,7 +20,7 @@ use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, Subscript
 
 use super::frequencies::{frequency_name, rule_text};
 use super::patterns::{pattern_name, today};
-use super::subscriptions::{Ports, expected_issue, number_of, open, state_chip};
+use super::subscriptions::{LIST, Ports, expected_issue, number_of, open, state_chip};
 use crate::patrons::shown;
 use crate::{AppState, render};
 
@@ -271,8 +272,8 @@ pub(crate) async fn page(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Response {
-    let ports = match open(&state, &headers) {
-        Ok(ports) => ports,
+    let (session, ports) = match open(&state, &headers) {
+        Ok(opened) => opened,
         Err(response) => return *response,
     };
     let Ok(id) = id.parse().map(SubscriptionId) else {
@@ -289,6 +290,10 @@ pub(crate) async fn page(
     let (issues, more) = preview(t, &found);
     render(&StaffSubscription {
         t,
+        edit_url: session
+            .identity
+            .can(Permission::EditSubscriptions)
+            .then(|| format!("{LIST}/{}/editar", subscription.id.0)),
         title: found.line.title.clone(),
         issn: found.line.issns.join(", "),
         state: t.get(&format!("subscriptions-state-{}", status.name())),

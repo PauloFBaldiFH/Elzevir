@@ -88,6 +88,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
+        CatalogCommand::ChangeSavedSearch(change) => {
+            crate::saved_searches::change_saved_search(tx, change)?
+        }
         CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes)?,
         CatalogCommand::ChangeRegistry(change) => crate::registries::change_registry(tx, change)?,
         CatalogCommand::SetTypeTranslations(translations) => {
@@ -1379,6 +1382,18 @@ impl CatalogReader for ElzevirStore {
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
         self.readers()
             .read(crate::items::code_lists)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn koha_instance(&self, biblionumber: u64) -> Result<Option<InstanceId>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::koha_addresses::instance(c, biblionumber))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn koha_places(&self) -> Result<elzevir_app::koha_addresses::KohaPlaces, CatalogReadError> {
+        self.readers()
+            .read(crate::koha_addresses::places)
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

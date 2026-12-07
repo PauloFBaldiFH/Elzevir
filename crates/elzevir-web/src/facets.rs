@@ -101,7 +101,9 @@ pub(crate) fn with_saved(
         })
         .collect();
     strip.deletable = match current {
-        Some(WorkList::Saved(list)) if can_catalogue && strip.saved_current().is_some() => {
+        Some(WorkList::Saved(list))
+            if can_catalogue && strip.saved.iter().any(|list| list.current) =>
+        {
             Some(list.0)
         }
         _ => None,
@@ -645,6 +647,7 @@ fn row_label(row: &Row, t: &I18n) -> String {
         Mode::Start if row.field.has_start() => "search-row-start",
         Mode::Approximate if row.field.is_words() => "search-row-approximate",
         Mode::Exact if row.field.has_exact() => "search-row-exact",
+        Mode::Browse if row.field.has_browse() => "search-row-browse",
         _ => return row.text.clone(),
     };
     t.get_with(key, "text", &row.text)

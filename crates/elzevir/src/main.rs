@@ -47,6 +47,7 @@ mod koha_covers_cli;
 mod koha_guarantors_cli;
 mod koha_migration_cli;
 mod koha_prefs_cli;
+mod koha_search_filters_cli;
 mod koha_serials_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;

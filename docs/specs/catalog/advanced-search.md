@@ -159,8 +159,15 @@ Evidence for step c1 (items 45 to 48):
 
 #### Call number and acquisition sorts (step c2)
 
-49. Four more orders, staff only: `call-number` and `call-number-desc` (the shelf key of the first Item's call number, as the inventory reads call numbers, with Dewey numbers in numeric order), and `acquired` and `acquired-desc` (by the oldest Item's acquisition date ascending, by the newest one descending). Instances without the value come last both ways. Ties keep the Instance order (item 10). Koha: `call_number_asc` and `call_number_dsc` (`1=8007`, `cn-sort`) and `acqdate_asc` and `acqdate_dsc` (`1=32`) in `resort_form.inc` and `C4::Search::getRecords`.
-50. The OPAC ignores the four in its address and keeps its default order.
+49. Four more orders, staff only: `call-number` and `call-number-desc` (the shelf key of the call number of the first Item that has one, as the inventory reads call numbers, with Dewey numbers in numeric order), and `acquired` and `acquired-desc` (by the oldest Item's acquisition date ascending, by the newest one descending). Instances without the value come last both ways. Ties keep the Instance order (item 10). Koha: `call_number_asc` and `call_number_dsc` (`1=8007`, `cn-sort`) and `acqdate_asc` and `acqdate_dsc` (`1=32`) in `resort_form.inc` and `C4::Search::getRecords`.
+50. The OPAC ignores the four in its address and keeps its default order. Its panel does not offer them, and the index answers a public search that names one in the default order.
+
+Evidence for step c2 (items 49 and 50):
+
+- `elzevir-app` (unit): `search::document_of` keeps the shelf key of the first Item with a call number, and none without one.
+- `elzevir-search` (unit): Dewey call numbers come in shelf order (`82` before `869.1` before `869.3`) and reversed, by the oldest acquisition ascending and the newest one descending, ties in Instance order and Instances without the value last both ways; a public search that names one of the four keeps its default order.
+- `elzevir-web` (`tests/staff_catalog.rs`): the staff panel offers the four orders and keeps the one chosen.
+- `elzevir` (`tests/opac_advanced.rs`): the OPAC lists the same with `sort=call-number`, keeps no such order in its links and does not offer it in its panel.
 
 #### Koha's search and record addresses (step c3)
 
@@ -173,17 +180,45 @@ Evidence for step c1 (items 45 to 48):
 52. `GET /cgi-bin/koha/opac-detail.pl?biblionumber=N` (also `opac-MARCdetail.pl` and `opac-ISBDdetail.pl`) answers `303` to the record page of the Instance the switch brought from that biblionumber. A number the switch did not bring answers `404` with the OPAC's not-found page. Staff addresses (`/cgi-bin/koha/catalogue/detail.pl`, `catalogue/search.pl`) do the same for a signed-in staff member, towards the staff catalog.
 53. The translation is one pure function from Koha's parameters to Elzevir's, shared by step c4's switch.
 
+Evidence for step c3 (items 51 to 53):
+
+- `elzevir-app` (unit, `koha_addresses`): each of the 59 recorded Koha OPAC searches of parts a and b that is one Koha address (`tools/advanced-search-recorder/queries.tsv` and `queries-b.tsv`) becomes the Elzevir search recorded beside it, a location code becoming every place it was imported as; an empty operand is skipped with its operator kept in place, as Koha's `buildQuery` does; item types, `fic:0`, unknown codes, `nolimit` values and popularity are dropped; `limit-yr` in its four forms and the `yr,st-numeric` limit of Koha's next pages become years; a barcode row and the call number and acquisition orders reach only the staff.
+- `elzevir` (`tests/koha_addresses.rs`): over two fictional records switched with their `biblionumber`, the OPAC's three record addresses lead to the record, an unknown or missing number is the not-found page, the staff's addresses ask for a sign-in, and a search address with a location code and an item type leads to a search that lists only the record at that location.
+- `elzevir-web` (`tests/staff_catalog.rs`): a signed-in staff member's `catalogue/search.pl` address leads to the staff listing with a barcode row, a phrase row and the acquisition order; an unknown `biblionumber` is not found.
+
 #### Saved searches (step c4)
 
-54. **Save search** (`Salvar busca`) in the panel's footer saves the search shown under a name, up to 100 characters and unique without regard to case. The saved form is the search's address parameters (rows, filters, years, acquisition dates, order), up to 2,000 characters. Saved searches belong to the library, like saved lists ([batch](batch.md) item 18). A staff member with cataloguing permission saves, renames and deletes them; every staff member uses them.
-55. The "Saved lists" menu of the strip gains a "Saved searches" part. Choosing one opens the listing with its parameters, and the panel shows them, so it can be changed and saved again under the same name or a new one.
+54. **Save search** (`Salvar busca`) is a menu in the panel's footer. It saves the search shown, as the address has it, under a name: up to 100 characters, unique without regard to case. The saved form is the search's address parameters (rows, filters, years, acquisition dates, order), printable ASCII as the listing writes them, up to 2,000 characters. Saved searches belong to the library, like saved lists ([batch](batch.md) item 18). A staff member with cataloguing permission saves, updates, renames and deletes them; every staff member uses them. Deleting asks first. A refused change returns to the search shown with the menu open and the reason under the name.
+55. The strip's saved menu (`Salvos`) has two parts, Lists and Searches, each in name order with case and accents aside. Choosing a search opens the listing with its parameters and the panel open, marked as opened from it (`saved=N`, which the panel keeps while it searches again). The menu is then titled by its name, and the panel's menu offers to update it with the search shown, rename it, delete it, or save the search shown as a new one.
 56. Persistence: a migration with the table `saved_searches`, written only through the command `catalog.change_saved_search` (create, rename, replace, delete), recorded in `audit_log`. It does not count as touching a record.
-57. Koha switch: each row of Koha's `search_filters` with `staff_client` becomes a saved search, its `query` and `limits` read by item 53's translation. The oracle copy has none (`SavedSearchFilters` is off), so the switch is proven with fictional rows. Rows that are only for the OPAC are reported and skipped: the OPAC has no saved searches.
+57. Koha switch: each row of Koha's `search_filters` with `staff_client` becomes a saved search, its `query` (`operators`, `operands`, `indexes`) and `limits` read as the address `idx`, `q`, `op` and `limit` by item 53's translation, as Koha's `edit_filter` reads them back. The oracle copy has none (`SavedSearchFilters` is off), so the switch is proven with fictional rows. Rows that are only for the OPAC are reported and skipped: the OPAC has no saved searches. So are rows shown nowhere, without a name, or whose JSON is not Koha's. A name past 100 characters is cut and reported; a name already saved (from an earlier run or another filter, case aside) is reported and not brought again.
+
+Evidence for step c4, the saved searches (items 54 to 56):
+
+- `elzevir-app` (unit, `saved_searches`): names are trimmed and refused empty, past 100 characters or with a control character; parameters are refused empty, past 2,000 characters or outside printable ASCII.
+- `elzevir-store` (`tests/saved_searches.rs`): a search is created, updated, renamed (to its own name in other letters too) and deleted, listed in name order with accents aside, each change in `audit_log` and none in `audit_entities`; a name taken in other letters, a bad name or parameters, and an unknown search are refused.
+- `elzevir-web` (`tests/staff_catalog.rs`): the strip's menu links each saved search with the panel open; opened from one, the menu is titled by it and a cataloguer's panel offers update, rename, delete and save as new; someone who only reads opens saved searches but cannot save; a save returns to the listing opened from the new search, a refusal to the search shown with the reason; a missing or wrong token, a reader, a signed-out request, an unknown action or an update without the saved search are refused.
+- Screenshots (fictional catalog, pt-BR, desktop light and dark and a phone): `elzevir-advanced-search/c4/` in the project files.
+
+Evidence for step c4, the switch (item 57):
+
+- `elzevir-app` (unit, `koha_migration::search_filters`): a staff filter becomes the search its address is, its location and branch codes as the places they became; OPAC-only, hidden, nameless and unreadable filters (bad JSON, a number for a text) are left out by reason; a long name is cut to 100 characters.
+- `elzevir` (`tests/cli.rs`): the switch of a fictional dump with four filters brings one saved search with its title row, its branch and "available now" (the item type has no filter), reports the OPAC-only and the unreadable filter, and does not bring a second filter whose name differs only in case.
 
 #### Browse headings (step c5)
 
 58. **Browse** (`Navegar`) is a mode of row 1 for `title`, `author`, `subject` and `series`. Instead of searching, it lists the field's headings in alphabetical order from the typed text, 20 per page, each with how many Instances carry it. "Previous" and "Next" move along the list. Choosing a heading searches that field in the exact mode (item 42). Headings compare without accents, case or punctuation, as the exact mode does, and show in the form most Instances use. Koha: `scan=1` in `catalogue/search.pl` and `C4::Search::getRecords` (Zebra scan with each term's occurrences).
 59. The index keeps each heading in a term field after its field's name, so a page is a walk along the sorted terms from the typed key.
+
+Browsing lists the headings of the whole catalog the viewer may see: the OPAC skips the headings only hidden records carry, and filters do not narrow the list. The filters, years and order in force go with the search that a heading opens, so they apply there. "Previous" near the start shows the first page whole. Without text, browsing starts at the first heading. The mode is offered on row 1 only, in the staff listing and in the OPAC's Catalog scope; elsewhere a browse row searches its words.
+
+Evidence for step c5 (items 58 and 59):
+
+- `elzevir-app` (unit, `browse`): only row 1 browses, only on the four fields, from its text or from the key a "Next" or "Previous" link carries; a key past 1,024 bytes is ignored.
+- `elzevir-search` (unit, `browse`): headings fold accents, case and spacing into one key, show in the form most Instances use, and count their Instances; pages of 20 go forward and back by key; the field's headings stay apart from another field's; a removed Instance leaves no heading and a hidden one shows to the staff only.
+- `elzevir-web` (`tests/staff_catalog.rs`): the staff page lists the headings, each opening the exact search with the filters in force; "Previous" and "Next" keep the browse and carry the key; only row 1 offers the mode.
+- `elzevir` (`tests/opac_advanced.rs`, fictional catalog of step a4): each subject heading counts exactly what its exact search finds; title pages go forward and back, and the typed text starts the page.
+- Screenshots (fictional catalog, pt-BR, desktop light and dark and a phone): `elzevir-advanced-search/c5/` in the project files.
 
 #### Spelling suggestion (step c6)
 

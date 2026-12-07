@@ -90,6 +90,9 @@ pub enum CatalogCommand {
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
+    /// Creates, renames, replaces or deletes a saved search
+    /// (docs/specs/catalog/advanced-search.md, item 56).
+    ChangeSavedSearch(crate::saved_searches::SavedSearchChange),
     /// Gives codes of the code tables their names, creating the missing ones
     /// (docs/specs/catalog/code-tables.md).
     NameCodes(Vec<NamedCode>),
@@ -1092,6 +1095,8 @@ pub enum CatalogOutput {
     },
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
+    /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
+    SavedSearchChanged(crate::saved_searches::SavedSearchId),
     /// Codes were named, counted per table in [`crate::codes::CodeTable::ALL`] order.
     CodesNamed([NamingCount; 4]),
     /// A registry changed; the row, when it was created, renamed or given contact data.
@@ -1203,6 +1208,9 @@ pub enum CatalogRefusal {
     /// A change of the saved lists was refused.
     #[error("saved list change refused: {0:?}")]
     SavedList(crate::worklist::SavedListRefusal),
+    /// A change of the saved searches was refused.
+    #[error("saved search change refused: {0:?}")]
+    SavedSearch(crate::saved_searches::SavedSearchRefusal),
     /// A native Item failed revalidation in the writer.
     #[error("item {position}{barcode}: {problem}", barcode = barcode_label(.barcode.as_deref()))]
     NativeItem {
@@ -1596,6 +1604,28 @@ pub trait CatalogReader: Send + Sync {
     ///
     /// When storage fails.
     fn codes(&self) -> Result<CodeLists, CatalogReadError>;
+
+    /// The Instance the switch from Koha brought from `biblionumber`, for Koha's record
+    /// addresses (docs/specs/catalog/advanced-search.md, item 52). A catalog that never
+    /// switched from Koha has none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn koha_instance(&self, biblionumber: u64) -> Result<Option<InstanceId>, CatalogReadError> {
+        let _ = biblionumber;
+        Ok(None)
+    }
+
+    /// The places the switch brought from Koha's branch, location and collection codes,
+    /// for Koha's search addresses (item 51). A catalog that never switched has none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn koha_places(&self) -> Result<crate::koha_addresses::KohaPlaces, CatalogReadError> {
+        Ok(crate::koha_addresses::KohaPlaces::default())
+    }
 
     /// An Item as the move dialog shows it (docs/specs/catalog/moving.md, item 12).
     /// `None` when there is no such Item.

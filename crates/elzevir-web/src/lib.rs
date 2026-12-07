@@ -19,6 +19,7 @@ mod authority_unused;
 mod authority_works;
 mod batch;
 mod board;
+mod browse_view;
 mod calendar;
 mod card_summary;
 mod catalog;
@@ -59,6 +60,7 @@ mod inventory_snapshot;
 mod item_move;
 mod item_status;
 mod items;
+mod koha_addresses;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -96,6 +98,7 @@ mod report_studio;
 mod reports;
 mod repository;
 mod repository_staff;
+mod saved_searches;
 mod security;
 mod serials;
 mod session;
@@ -689,6 +692,7 @@ pub fn router(state: AppState) -> Router {
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
+        .merge(koha_addresses::routes())
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
@@ -713,6 +717,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/equipe/acervo/lote/exemplares", post(batch::change_items))
         .route("/equipe/acervo/listas", post(batch::change_list))
+        .route(saved_searches::SAVED_SEARCHES, post(saved_searches::change))
         .merge(suggesting::routes())
         .merge(detail_lines::routes())
         .route("/equipe/acervo/isbn", get(editing::check_isbn_field))
@@ -941,12 +946,20 @@ fn appearance_routes() -> Router<AppState> {
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
-    use serials::{frequencies, patterns, subscription_page, subscriptions};
+    use serials::{frequencies, patterns, subscription_form, subscription_page, subscriptions};
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
         .route(
+            "/equipe/periodicos/assinaturas/nova",
+            get(subscription_form::new_form).post(subscription_form::create),
+        )
+        .route(
             "/equipe/periodicos/assinaturas/{id}",
             get(subscription_page::page),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/editar",
+            get(subscription_form::edit_form).post(subscription_form::update),
         )
         .route(
             "/equipe/periodicos/frequencias",
@@ -1017,6 +1030,10 @@ fn content_routes() -> Router<AppState> {
         )
         .route("/equipe/conteudo/nova", get(contents::new_form))
         .route("/equipe/conteudo/previa", post(contents::preview))
+        .route(
+            "/equipe/conteudo/previa/quadro",
+            get(contents::preview_frame),
+        )
         .route(
             "/equipe/conteudo/imagem",
             post(content_media::upload).layer(axum::extract::DefaultBodyLimit::max(

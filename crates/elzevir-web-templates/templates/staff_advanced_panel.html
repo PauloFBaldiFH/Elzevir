@@ -1,6 +1,6 @@
 {# The advanced search panel (docs/specs/catalog/advanced-search.md, items 14 and 17): one GET form that searches everything it holds, so it works without scripts. #}
 <section class="advanced-panel" id="advanced-panel" aria-labelledby="advanced-title"{% if !panel.open %} hidden{% endif %}>
-  <form class="advanced-form" id="advanced-form" action="{{ panel.action }}" method="get" role="search" data-count-url="{{ panel.count_url }}" data-bar="{{ panel.bar }}" data-scopes="{{ panel.scopes }}" data-max-rows="{{ panel.max_rows }}" data-remove="{{ t.get("facet-remove") }}" data-word-fields="{{ panel.word_fields }}" data-start-fields="{{ panel.start_fields }}" data-exact-fields="{{ panel.exact_fields }}"{% for (name, text) in panel.labels %} data-label-{{ name }}="{{ text }}"{% endfor %}>
+  <form class="advanced-form" id="advanced-form" action="{{ panel.action }}" method="get" role="search" data-count-url="{{ panel.count_url }}" data-bar="{{ panel.bar }}" data-scopes="{{ panel.scopes }}" data-max-rows="{{ panel.max_rows }}" data-remove="{{ t.get("facet-remove") }}" data-word-fields="{{ panel.word_fields }}" data-start-fields="{{ panel.start_fields }}" data-exact-fields="{{ panel.exact_fields }}" data-browse-fields="{{ panel.browse_fields }}"{% for (name, text) in panel.labels %} data-label-{{ name }}="{{ text }}"{% endfor %}>
     <div class="advanced-head">
       <h2 class="advanced-title" id="advanced-title">{{ t.get("advanced-title") }}</h2>
       <span class="advanced-keys muted">{{ t.get("advanced-keys") }}</span>
@@ -11,7 +11,7 @@
       <div class="advanced-row">
         {% if row.is_first() %}<span class="advanced-op" aria-hidden="true"></span>{% else %}<select class="advanced-op" name="op{{ row.suffix }}" aria-label="{{ t.get("advanced-operator") }}">{% for choice in panel.operators %}<option value="{{ choice.value }}"{% if choice.value == row.operator %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endfor %}</select>{% endif %}
         <select name="in{{ row.suffix }}" aria-label="{{ t.get("advanced-field") }}">{% for choice in panel.fields %}<option value="{{ choice.value }}"{% if choice.value == row.field %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
-        <select name="m{{ row.suffix }}" aria-label="{{ t.get("advanced-mode") }}">{% for choice in panel.modes %}<option value="{{ choice.value }}"{% if choice.value == row.mode %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
+        <select name="m{{ row.suffix }}" aria-label="{{ t.get("advanced-mode") }}">{% for choice in panel.modes %}{% if row.is_first() || choice.value != "browse" %}<option value="{{ choice.value }}"{% if choice.value == row.mode %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endif %}{% endfor %}</select>
         <input type="search" name="q{{ row.suffix }}" value="{{ row.text }}" maxlength="256" enterkeyhint="search" aria-label="{{ t.get("advanced-text") }}">
         {% if !row.is_first() %}<button type="button" class="advanced-remove-row" aria-label="{{ t.get("advanced-remove-row") }}" title="{{ t.get("advanced-remove-row") }}" hidden>×</button>{% endif %}
       </div>
@@ -20,7 +20,7 @@
       <div class="advanced-row">
         <select class="advanced-op" name="op" aria-label="{{ t.get("advanced-operator") }}">{% for choice in panel.operators %}<option value="{{ choice.value }}">{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
         <select name="in" aria-label="{{ t.get("advanced-field") }}">{% for choice in panel.fields %}<option value="{{ choice.value }}">{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
-        <select name="m" aria-label="{{ t.get("advanced-mode") }}">{% for choice in panel.modes %}<option value="{{ choice.value }}">{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
+        <select name="m" aria-label="{{ t.get("advanced-mode") }}">{% for choice in panel.modes %}{% if choice.value != "browse" %}<option value="{{ choice.value }}">{{ t.get(choice.label_key) }}</option>{% endif %}{% endfor %}</select>
         <input type="search" name="q" maxlength="256" enterkeyhint="search" aria-label="{{ t.get("advanced-text") }}">
         <button type="button" class="advanced-remove-row" aria-label="{{ t.get("advanced-remove-row") }}" title="{{ t.get("advanced-remove-row") }}">×</button>
       </div>
@@ -51,10 +51,16 @@
         <span aria-hidden="true">–</span>
         <input type="date" name="acquired_to" value="{{ to }}" aria-label="{{ t.get("advanced-acquired-to") }}">
       </fieldset>{% endif %}
+      {% if let Some(saving) = panel.saving %}{% include "staff_advanced_saving.html" %}{% endif %}
       <span class="advanced-families" role="status">{% if let Some(text) = panel.families_text(t) %}{{ text }}{% endif %}</span>
       <a class="advanced-clear advanced-button" href="{{ panel.clear_url }}">{{ t.get("advanced-clear") }}</a>
       <a class="advanced-close advanced-button" href="{{ panel.close_url }}">{{ t.get("advanced-close") }} <kbd>Esc</kbd></a>
       <button type="submit" class="advanced-submit"><span class="advanced-submit-wide">{{ t.get("advanced-search") }}</span><span class="advanced-submit-phone">{% if let Some(text) = panel.show_text(t) %}{{ text }}{% else %}{{ t.get("advanced-search") }}{% endif %}</span></button>
     </div>
   </form>
+  {% if let Some(saving) = panel.saving %}<form id="saved-search-form" method="post" action="{{ saving.action }}" hidden>
+    <input type="hidden" name="csrf" value="{{ saving.csrf }}">
+    <input type="hidden" name="address" value="{{ saving.address }}">
+    {% if let Some((id, _)) = saving.current %}<input type="hidden" name="saved" value="{{ id }}">{% endif %}
+  </form>{% endif %}
 </section>

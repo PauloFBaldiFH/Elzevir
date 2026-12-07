@@ -8,8 +8,8 @@ use std::num::NonZeroU16;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscription_search::{SubscriptionDocument, SubscriptionSource};
 use elzevir_app::subscriptions::{
-    ExpectedIssueRow, Subscription, SubscriptionDraft, SubscriptionId, SubscriptionLanguage,
-    SubscriptionLine, SubscriptionsError,
+    ExpectedIssueRow, InstanceHeading, Subscription, SubscriptionDraft, SubscriptionId,
+    SubscriptionLanguage, SubscriptionLine, SubscriptionsError,
 };
 use elzevir_domain::catalog::{BranchId, CollectionId, IdentifierKind, InstanceId, SublocationId};
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
@@ -212,17 +212,40 @@ fn document(
     else {
         return Ok(None);
     };
+    found.issns = issns_of(connection, found.instance)?;
+    Ok(Some(found))
+}
+
+/// The ISSNs of `instance`, as written, in their order.
+fn issns_of(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<String>> {
     let mut issns = connection.prepare_cached(
         "SELECT value FROM instance_identifiers WHERE instance_id = ?1 AND kind = ?2
          ORDER BY position",
     )?;
-    found.issns = issns
+    issns
         .query_map(
-            params![found.instance.0, i64::from(IdentifierKind::Issn.code())],
+            params![instance.0, i64::from(IdentifierKind::Issn.code())],
             |row| row.get(0),
         )?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(Some(found))
+        .collect()
+}
+
+/// The title and ISSNs of `instance`, `None` when it does not exist (item 23).
+pub(crate) fn read_heading(
+    connection: &Connection,
+    instance: InstanceId,
+) -> rusqlite::Result<Option<InstanceHeading>> {
+    let title: Option<String> = connection
+        .prepare_cached("SELECT title FROM instances WHERE id = ?1")?
+        .query_row([instance.0], |row| row.get(0))
+        .optional()?;
+    let Some(title) = title else {
+        return Ok(None);
+    };
+    Ok(Some(InstanceHeading {
+        title,
+        issns: issns_of(connection, instance)?,
+    }))
 }
 
 /// The documents of `subscriptions` and of the subscriptions of `instances`, by

@@ -184,6 +184,16 @@ pub trait WorkListReader: Send + Sync {
     ///
     /// When storage fails.
     fn saved_lists(&self) -> Result<Vec<SavedList>, CatalogReadError>;
+
+    /// Every saved search, in name order (docs/specs/catalog/advanced-search.md, item
+    /// 55); none where the store keeps none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn saved_searches(&self) -> Result<Vec<crate::saved_searches::SavedSearch>, CatalogReadError> {
+        Ok(Vec::new())
+    }
 }
 
 /// One page of a work list.

@@ -180,6 +180,7 @@ pub(crate) fn panel(
         word_fields: field_names(RowField::is_words),
         start_fields: field_names(RowField::has_start),
         exact_fields: field_names(RowField::has_exact),
+        browse_fields: field_names(RowField::has_browse),
         labels: script_labels(t),
         year_from: year(asked.years.and_then(|years| years.from)),
         year_to: year(asked.years.and_then(|years| years.to)),
@@ -193,8 +194,10 @@ pub(crate) fn panel(
         }),
         sorts: std::iter::once(choice("", "sort-auto"))
             .chain(
+                // The OPAC never offers a staff order (item 50).
                 Sort::ALL
                     .into_iter()
+                    .filter(|sort| staff || !sort.is_staff_only())
                     .map(|sort| choice(sort.name(), sort_key(sort))),
             )
             .collect(),
@@ -202,6 +205,8 @@ pub(crate) fn panel(
         families: Some(counts.families),
         clear_url: format!("{}&advanced=1", emptied.url()),
         close_url: asked.url(),
+        // Filled for a cataloguer by the listing, which knows the saved searches.
+        saving: None,
     }
 }
 
@@ -314,6 +319,7 @@ fn script_labels(t: &I18n) -> Vec<(&'static str, String)> {
         ("row-start", text("search-row-start")),
         ("row-approximate", text("search-row-approximate")),
         ("row-exact", text("search-row-exact")),
+        ("row-browse", text("search-row-browse")),
         ("row-or", text("search-row-or")),
         ("row-not", text("search-row-not")),
         ("years", t.get("facet-years")),
@@ -337,6 +343,7 @@ const fn mode_key(mode: Mode) -> &'static str {
         Mode::Start => "search-mode-start",
         Mode::Approximate => "search-mode-approximate",
         Mode::Exact => "search-mode-exact",
+        Mode::Browse => "search-mode-browse",
     }
 }
 
@@ -358,6 +365,10 @@ const fn sort_key(sort: Sort) -> &'static str {
         Sort::Date => "sort-date",
         Sort::DateAsc => "sort-date-asc",
         Sort::Newest => "sort-newest",
+        Sort::CallNumber => "sort-call-number",
+        Sort::CallNumberDesc => "sort-call-number-desc",
+        Sort::Acquired => "sort-acquired",
+        Sort::AcquiredDesc => "sort-acquired-desc",
     }
 }
 

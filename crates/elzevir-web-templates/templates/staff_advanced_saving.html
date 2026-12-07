@@ -1,0 +1,17 @@
+{# "Save search" in the panel's footer (docs/specs/catalog/advanced-search.md, items 54 and 55): its controls belong to the form after the panel, which posts the search shown; the hidden `saved` keeps the open saved search while the panel searches again. #}
+{% if let Some((id, _)) = saving.current %}<input type="hidden" name="saved" value="{{ id }}">{% endif %}
+<details class="facet-menu advanced-save"{% if saving.error_key.is_some() %} open{% endif %}>
+  <summary>{{ t.get("saved-search-menu") }}</summary>
+  <div class="advanced-save-body">
+    <label class="advanced-save-name">{{ t.get("saved-search-name") }} <input type="text" name="name" form="saved-search-form" maxlength="100" value="{{ saving.name() }}" autocomplete="off"></label>
+    {% if let Some(key) = saving.error_key %}<p class="advanced-save-error" role="alert">{{ t.get(key) }}</p>{% endif %}
+    <div class="advanced-save-actions">
+      <button type="submit" form="saved-search-form" name="action" value="create">{% if saving.current.is_some() %}{{ t.get("saved-search-create") }}{% else %}{{ t.get("saved-search-save") }}{% endif %}</button>
+      {% if let Some((_, name)) = saving.current %}
+      <button type="submit" form="saved-search-form" name="action" value="replace">{{ t.get_with("saved-search-replace", "name", name) }}</button>
+      <button type="submit" form="saved-search-form" name="action" value="rename">{{ t.get("saved-search-rename") }}</button>
+      <button type="submit" form="saved-search-form" name="action" value="delete" data-confirm="{{ t.get("saved-search-delete-confirm") }}">{{ t.get("saved-search-delete") }}</button>
+      {% endif %}
+    </div>
+  </div>
+</details>

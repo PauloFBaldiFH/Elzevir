@@ -46,7 +46,9 @@ function readRow(row, index) {
 function parameters(entries = null) {
   const skipped = new Set();
   rows().forEach((row, index) => {
-    if (!hasText(control(row, "q")?.value ?? "")) {
+    // Row 1 browses from the first heading when it has no text (item 58).
+    const browsing = index === 0 && control(row, "m")?.value === "browse";
+    if (!browsing && !hasText(control(row, "q")?.value ?? "")) {
       for (const name of ROW_NAMES) skipped.add(name + suffix(index));
     }
   });
@@ -93,7 +95,8 @@ function rowLabel(read) {
   const words = (form.dataset.wordFields ?? "").split(" ").includes(read.field.value);
   const start = (form.dataset.startFields ?? "").split(" ").includes(read.field.value);
   const exact = (form.dataset.exactFields ?? "").split(" ").includes(read.field.value);
-  const key = { phrase: words, any: words, approximate: words, start, exact }[read.mode.value] ? `labelRow${read.mode.value[0].toUpperCase()}${read.mode.value.slice(1)}` : "";
+  const browse = read.index === 0 && (form.dataset.browseFields ?? "").split(" ").includes(read.field.value);
+  const key = { phrase: words, any: words, approximate: words, start, exact, browse }[read.mode.value] ? `labelRow${read.mode.value[0].toUpperCase()}${read.mode.value.slice(1)}` : "";
   return key ? fill(form.dataset[key], "text", read.text) : read.text;
 }
 
@@ -348,13 +351,13 @@ function start() {
   // A click outside an open menu closes it; Esc closes it before the panel.
   document.addEventListener("click", (event) => {
     if (window.matchMedia(PHONE).matches) return;
-    for (const menu of form.querySelectorAll("details.advanced-group[open]")) {
+    for (const menu of form.querySelectorAll("details.advanced-group[open], details.advanced-save[open]")) {
       if (!(event.target instanceof Node) || !menu.contains(event.target)) menu.open = false;
     }
   });
   form.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    const menu = event.target instanceof Element ? event.target.closest("details.advanced-group[open]") : null;
+    const menu = event.target instanceof Element ? event.target.closest("details.advanced-group[open], details.advanced-save[open]") : null;
     if (!menu) return;
     event.preventDefault();
     event.stopPropagation();
@@ -368,6 +371,8 @@ function start() {
     }
   });
   form.addEventListener("input", (event) => {
+    // The saved search's name belongs to its own form, not to the search.
+    if (event.target instanceof HTMLInputElement && event.target.form !== form) return;
     if (event.target instanceof HTMLInputElement && event.target.matches(".advanced-filter")) {
       filterValues(event.target);
       return;
@@ -377,7 +382,14 @@ function start() {
     if (first && mirrored && event.target === control(first, "q")) mirrored.value = event.target.value;
     changed();
   });
-  form.addEventListener("change", changed);
+  form.addEventListener("change", (event) => {
+    if (!(event.target instanceof HTMLInputElement) || event.target.form === form) changed();
+  });
+  // Deleting a saved search asks first (item 54).
+  form.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button[data-confirm]") : null;
+    if (button instanceof HTMLElement && !window.confirm(button.dataset.confirm ?? "")) event.preventDefault();
+  });
   form.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest(".advanced-add-row")) addRow();

@@ -45,6 +45,8 @@ pub enum Edit {
     BatchItems(Box<ItemsChange>),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
+    /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
+    SavedSearch(crate::saved_searches::SavedSearchChange),
     /// A change to the registries (docs/specs/catalog/complete-bibframe.md, item 23d).
     Registry(RegistryChange),
     /// The statements of some properties of a Hub or an Item (bibframe-completo.md,

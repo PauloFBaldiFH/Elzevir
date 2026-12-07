@@ -405,6 +405,17 @@ fn cover_literal(width: u32) -> String {
 
 /// The patrons' synthetic dump, with the catalog, the item types, the preferences and the
 /// covers of the same database, and the patrons' dump alone.
+/// Koha's search filters of `switch_dump` (advanced-search.md, item 57): a staff filter,
+/// one only for the OPAC, one whose name repeats the first's in capitals, one unreadable.
+const SEARCH_FILTERS: &str = "CREATE TABLE `search_filters` (`search_filter_id` int(11) NOT NULL, `name` varchar(255) NOT NULL, \
+     `query` mediumtext, `limits` mediumtext, `opac` tinyint(1) NOT NULL, `staff_client` tinyint(1) NOT NULL);\n\
+     INSERT INTO `search_filters` VALUES \
+     (1,'Romances do centro','{\"operators\":[],\"operands\":[\"cortiço\",\"\"],\"indexes\":[\"ti\",null]}',\
+     '{\"limits\":[\"branch:CTR\",\"available\",\"mc-itype,phr:LIV\"]}',0,1),\
+     (2,'Só no OPAC','{\"operands\":[\"x\"]}','{\"limits\":[]}',1,0),\
+     (3,'ROMANCES DO CENTRO','{\"operands\":[\"y\"]}','{\"limits\":[]}',1,1),\
+     (4,'Quebrado','{nada','{\"limits\":[]}',0,1);\n";
+
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -480,6 +491,7 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
                  (2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
                  (4,'CTR',31,4,2026,0,'Nunca','');\n\
+                 {SEARCH_FILTERS}\
                  -- Dump completed",
                 marcxml(10, "Memórias de um sargento de milícias"),
                 marcxml(11, "O cortiço"),
@@ -512,10 +524,10 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
     UseBranchTransferLimits is off, 0 because they limit by collection, 2 incomplete, 1 naming \
     a branch or itemtype not in the Elzevir";
 
-/// The limits, calendar, open transfers and appearance of `switch_dump`: transfer 4
+/// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 12] = [
+const SWITCH_LINES: [&str; 16] = [
     LIMITS_LINE,
     "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
     "  repeatable_holidays id 3: branchcode not in the Elzevir",
@@ -528,6 +540,11 @@ const SWITCH_LINES: [&str; 12] = [
     "  branchtransfer_id 6: no Item, or two, with its itemnumber or barcode",
     "appearance: the library's name came from LibraryName",
     "appearance: not carried over, pick the logo and color in Elzevir: OPACUserJS",
+    // The staff's filters become saved searches (advanced-search.md, item 57).
+    "saved searches: 1 brought from Koha's search filters, 1 with a name already saved",
+    "search filter 3 \"ROMANCES DO CENTRO\" not brought: its name is already saved",
+    "search filter 2 \"Só no OPAC\" left out: shown only in the OPAC, which has no saved searches",
+    "search filter 4 \"Quebrado\" left out: query or limits unreadable",
 ];
 
 /// The steps the switch times in its report.
@@ -585,6 +602,30 @@ fn self_registration_after_the_switch(dir: &Path, toml: &str) {
     drop(store);
 }
 
+/// The staff's search filter is a saved search with its title row, its branch as the place
+/// Koha's code became and "available now"; the item type has no filter in Elzevir.
+fn saved_search_after_the_switch(dir: &Path) {
+    use elzevir_app::worklist::WorkListReader;
+    let store = elzevir_store::ElzevirStore::open(
+        &dir.join("data/elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let saved = store.saved_searches().unwrap();
+    assert_eq!(saved.len(), 1, "{saved:?}");
+    let search = saved.first().unwrap();
+    assert_eq!(search.name, "Romances do centro");
+    let address = &search.address;
+    assert!(address.starts_with("q=corti%C3%A7o&in=title"), "{address}");
+    assert!(
+        address.contains("&f=branch%3A") && address.contains("&f=availability%3Aavailable"),
+        "{address}"
+    );
+    assert!(!address.contains("LIV"), "{address}");
+    drop(store);
+}
+
 #[test]
 fn a_koha_dump_switches_to_elzevir_in_one_command() {
     // docs/specs/migration/koha-cutover.md.
@@ -636,6 +677,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     let toml = std::fs::read_to_string(dir.path().join("data/elzevir.toml")).unwrap();
     assert!(toml.contains("anonymize_expired_days = 1095"), "{toml}");
     self_registration_after_the_switch(dir.path(), &toml);
+    saved_search_after_the_switch(dir.path());
 
     // The index is ready before the first `serve`.
     let index = elzevir_search::TantivyIndex::open(

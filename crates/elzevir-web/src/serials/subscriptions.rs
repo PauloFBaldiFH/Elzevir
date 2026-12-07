@@ -61,7 +61,10 @@ pub(crate) fn sees_subscriptions(state: &AppState, session: &ActiveSession) -> b
 
 /// The signed-in staff member who may see the subscriptions, with the ports, or the
 /// answer that ends the request.
-pub(super) fn open(state: &AppState, headers: &HeaderMap) -> Result<Ports, Box<Response>> {
+pub(super) fn open(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, Ports), Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -75,11 +78,14 @@ pub(super) fn open(state: &AppState, headers: &HeaderMap) -> Result<Ports, Box<R
     if !sees_subscriptions(state, &session) {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
     }
-    Ok(Ports {
-        subscriptions,
-        index,
-        settings,
-    })
+    Ok((
+        session,
+        Ports {
+            subscriptions,
+            index,
+            settings,
+        },
+    ))
 }
 
 /// Query string of the list.
@@ -301,8 +307,8 @@ pub(crate) async fn list(
     headers: HeaderMap,
     Query(params): Query<ListParams>,
 ) -> Response {
-    let ports = match open(&state, &headers) {
-        Ok(ports) => ports,
+    let (session, ports) = match open(&state, &headers) {
+        Ok(opened) => opened,
         Err(response) => return *response,
     };
     let filters = Filters::read(&params);
@@ -342,6 +348,10 @@ pub(crate) async fn list(
     let shown_to = filters.page.saturating_mul(PAGE_ROWS);
     render(&StaffSubscriptions {
         t,
+        new_url: session
+            .identity
+            .can(Permission::CreateSubscriptions)
+            .then(|| format!("{LIST}/nova")),
         tabs,
         state: filters.state.map_or("", SubscriptionState::name),
         search: filters.search.clone(),

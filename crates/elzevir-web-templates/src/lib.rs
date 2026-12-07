@@ -5,6 +5,8 @@
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
 mod advanced_panel;
+mod browse_headings;
+pub use browse_headings::{HeadingLine, HeadingsView};
 mod staff_repository;
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -53,18 +55,19 @@ mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
 mod staff_serials;
+mod staff_subscription_form;
 mod staff_transfers;
 
 pub use advanced_panel::{
-    AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
+    AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
-    BlockForm, ButtonForm, ContentChoice, ContentPreview, ContentRow, ContentTab, DrawnBlock,
-    DrawnButton, DrawnCard, DrawnContact, DrawnLink, EditorTexts, NewsCard, OpacContentPage,
-    OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, StaffContentForm,
-    StaffContentPage, StaffContents,
+    BlockForm, ButtonForm, ContentChoice, ContentPreview, ContentPreviewFrame, ContentRow,
+    ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnContact, DrawnLink, EditorTexts, NewsCard,
+    OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent,
+    StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -94,7 +97,8 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
     FacetMenu, FacetOption, FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine,
-    SavedListLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
+    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
+    WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -152,6 +156,10 @@ pub use staff_serials::{
     CounterFields, PartBody, PatternPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
     StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptions,
     SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+};
+pub use staff_subscription_form::{
+    ChoiceGroup, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
+    SubscriptionCounter, SubscriptionInstance,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
@@ -580,6 +588,8 @@ pub struct OpacResults<'a> {
     pub panel: Option<AdvancedPanel>,
     /// The search's parameters beyond `q`, which the bar's form carries (item 12).
     pub kept: Vec<(String, String)>,
+    /// A page of headings in place of the results, when row 1 browses (item 58).
+    pub headings: Option<HeadingsView>,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).

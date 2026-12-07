@@ -390,3 +390,102 @@ async fn item_status_and_acquisition_range_are_staff_filters_with_chips() {
     .await;
     assert!(open.contains("Acquired: until 2025-03-01"));
 }
+
+#[tokio::test]
+async fn the_staff_panel_offers_the_call_number_and_acquisition_orders() {
+    // docs/specs/catalog/advanced-search.md, item 49.
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?advanced=1&q=&sort=call-number-desc",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains(r#"<option value="call-number">Call number (shelf order)</option>"#));
+    assert!(
+        page.contains(
+            r#"<option value="call-number-desc" selected>Call number (reverse)</option>"#
+        )
+    );
+    assert!(page.contains(r#"<option value="acquired">Oldest acquisition</option>"#));
+    assert!(page.contains(r#"<option value="acquired-desc">Newest acquisition</option>"#));
+    assert!(page.contains(r#"<input type="hidden" name="sort" value="call-number-desc">"#));
+}
+
+#[tokio::test]
+async fn a_koha_staff_search_address_leads_to_the_staff_listing() {
+    // docs/specs/catalog/advanced-search.md, items 51 and 52: staff fields and orders
+    // reach the staff.
+    let app = app();
+    let session = signed_in(&app).await;
+    let answer = send(
+        &app,
+        get(
+            "/cgi-bin/koha/catalogue/search.pl?idx=bc&q=000123&op=and&idx=ti,phr&q=dom%20casmurro&sort_by=acqdate_dsc",
+            Some(&session),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(answer.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        answer.headers()[header::LOCATION],
+        "/equipe/acervo?q=000123&in=barcode&in2=title&m2=phrase&op2=and&q2=dom%20casmurro&sort=acquired-desc"
+    );
+    // A catalog that never switched from Koha knows no biblionumber.
+    let unknown = send(
+        &app,
+        get(
+            "/cgi-bin/koha/catalogue/detail.pl?biblionumber=7",
+            Some(&session),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn browsing_lists_headings_that_open_their_exact_search() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=Mach&in=author&m=browse&f=language%3Apor",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains(r#"<h2 class="browse-title" id="browse-title">Headings: Author</h2>"#));
+    // Each heading opens the exact search of the field, with the filters in force.
+    assert!(page.contains(
+        r#"<li><a href="/equipe/acervo?q=Machado%20de%20Assis&#38;in=author&#38;m=exact&#38;f=language%3Apor">Machado de Assis</a> <span class="browse-count muted">3 records</span></li>"#
+    ), "{page}");
+    assert!(page.contains(r#"<span class="browse-count muted">1 record</span>"#));
+    // Previous and Next keep the browse and carry the key.
+    assert!(page.contains(
+        r#"href="/equipe/acervo?q=Mach&#38;in=author&#38;m=browse&#38;f=language%3Apor&#38;browse_before=machado%20de%20assis" rel="prev""#
+    ));
+    assert!(page.contains(
+        r#"href="/equipe/acervo?q=Mach&#38;in=author&#38;m=browse&#38;f=language%3Apor&#38;browse_from=maciel" rel="next""#
+    ));
+    // No family list under the headings, and the row shows as a chip.
+    assert!(!page.contains("Nothing to show."));
+    assert!(page.contains("Author: headings from “Mach”"));
+    // Row 1 offers browsing; later rows and the row template do not.
+    assert!(page.contains(r#"<option value="browse" selected>Browse headings</option>"#));
+    assert_eq!(page.matches(r#"<option value="browse""#).count(), 1);
+    assert!(page.contains(r#"data-browse-fields="title author subject series""#));
+}
