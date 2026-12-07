@@ -154,8 +154,8 @@ pub use staff_serials::{
     SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
 };
 pub use staff_subscription_form::{
-    ChoiceGroup, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
-    SubscriptionCounter, SubscriptionInstance,
+    ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
+    SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 

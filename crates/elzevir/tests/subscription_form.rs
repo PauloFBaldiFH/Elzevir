@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The subscription form through the running server: the choice of the Instance, a new
-//! subscription, its refusals and an edit (docs/specs/serials/subscriptions.md, item 23).
+//! subscription, its refusals, an edit and the preview with its tick boxes
+//! (docs/specs/serials/subscriptions.md, items 9 and 23).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -486,5 +487,229 @@ fn staff_edit_a_subscription_and_a_stale_edit_is_refused() {
     assert_status(
         &get(address, &session, "/equipe/periodicos/assinaturas/9/editar"),
         404,
+    );
+}
+
+/// `base` with `changes`: each replaces the field of its name, or is added.
+fn with<'a>(
+    base: &[(&'a str, &'a str)],
+    changes: &[(&'a str, &'a str)],
+) -> Vec<(&'a str, &'a str)> {
+    let mut fields: Vec<_> = base
+        .iter()
+        .filter(|(name, _)| !changes.iter().any(|(changed, _)| changed == name))
+        .copied()
+        .collect();
+    fields.extend_from_slice(changes);
+    fields
+}
+
+#[test]
+fn the_form_previews_the_issues_and_a_tick_box_makes_one_not_come_out() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    let form = get(address, &session, &format!("{NEW}?instancia=2"));
+    // Nothing chosen yet: the preview says what it lacks.
+    assert!(form.contains("data-subscription-preview"), "{form}");
+    assert!(
+        form.contains("The issues show here once the prediction is filled in. Choose a frequency. Choose a numbering."),
+        "{form}"
+    );
+    let token = csrf(&form);
+    let base = fields(&token, "2");
+
+    // Asking for the preview draws it and saves nothing.
+    let preview = post(
+        address,
+        &session,
+        NEW,
+        &with(&base, &[("intent", "preview")]),
+    );
+    assert_status(&preview, 200);
+    assert!(
+        preview.contains("<th scope=\"row\">No. 12</th>"),
+        "{preview}"
+    );
+    assert!(!preview.contains("No. 13"), "{preview}");
+    assert!(
+        preview.contains("2026-04-10 <span class=\"muted\">Fri</span>"),
+        "{preview}"
+    );
+    // Every issue after the first has a tick box; a monthly serial has no weekday boxes.
+    assert!(!preview.contains("id=\"sub-irregular-1\""), "{preview}");
+    assert!(preview.contains("id=\"sub-irregular-12\""), "{preview}");
+    assert!(!preview.contains("name=\"weekday\""), "{preview}");
+    assert!(!preview.contains("field-error"), "{preview}");
+    assert_status(
+        &get(address, &session, "/equipe/periodicos/assinaturas/3"),
+        404,
+    );
+
+    // A ticked issue shows as one that does not come out, and saving keeps it.
+    let ticked = with(&base, &[("irregular", "3"), ("skip_numbers", "1")]);
+    let preview = post(
+        address,
+        &session,
+        NEW,
+        &with(&ticked, &[("intent", "preview")]),
+    );
+    assert!(
+        preview.contains(
+            "value=\"3\" data-weekday=\"0\" checked aria-label=\"No. 3 does not come out\""
+        ),
+        "{preview}"
+    );
+    assert_eq!(preview.matches("class=\"subscription-skipped\"").count(), 1);
+    assert!(
+        preview.contains("name=\"skip_numbers\" value=\"1\" checked"),
+        "{preview}"
+    );
+    let saved = post(
+        address,
+        &session,
+        NEW,
+        &with(&ticked, &[("intent", "save")]),
+    );
+    assert_status(&saved, 303);
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/3");
+    assert!(page.contains("3 (their numbers are skipped too)"), "{page}");
+
+    // A position past the length has no box, and the edit form keeps it as it is.
+    let edited = with(&base, &[("irregular", "3"), ("irregular", "40")]);
+    let preview = post(
+        address,
+        &session,
+        NEW,
+        &with(&edited, &[("intent", "preview")]),
+    );
+    assert!(
+        preview.contains("<input type=\"hidden\" name=\"irregular\" value=\"40\">"),
+        "{preview}"
+    );
+}
+
+#[test]
+fn a_weekday_box_ticks_every_issue_of_a_daily_serial_on_that_day() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    let token = csrf(&get(address, &session, &format!("{NEW}?instancia=2")));
+    // One issue a day from Tuesday 10 March 2026, for two weeks.
+    let daily = with(
+        &fields(&token, "2"),
+        &[("frequency", "2"), ("length", "14"), ("intent", "preview")],
+    );
+    let preview = post(address, &session, NEW, &daily);
+    assert_status(&preview, 200);
+    assert!(
+        preview
+            .contains("id=\"sub-weekday-0\" name=\"weekday\" value=\"0\" data-weekday-box=\"0\">"),
+        "{preview}"
+    );
+
+    // Ticking Sunday ticks the 15th and the 22nd, positions 6 and 13.
+    let sunday = with(&daily, &[("weekday", "0")]);
+    let preview = post(address, &session, NEW, &sunday);
+    assert!(
+        preview.contains("data-weekday-box=\"0\" checked"),
+        "{preview}"
+    );
+    assert!(
+        preview.contains("name=\"weekday_was\" value=\"0\""),
+        "{preview}"
+    );
+    for position in ["6", "13"] {
+        assert!(
+            preview.contains(&format!(
+                "name=\"irregular\" value=\"{position}\" data-weekday=\"0\" checked"
+            )),
+            "{position}: {preview}"
+        );
+    }
+    assert_eq!(preview.matches("class=\"subscription-skipped\"").count(), 2);
+
+    // Unticking it unticks them; another box ticked by hand stays.
+    let untick = with(
+        &daily,
+        &[
+            ("weekday_was", "0"),
+            ("irregular", "6"),
+            ("irregular", "13"),
+            ("irregular", "2"),
+        ],
+    );
+    let preview = post(address, &session, NEW, &untick);
+    assert!(
+        !preview.contains("data-weekday-box=\"0\" checked"),
+        "{preview}"
+    );
+    assert_eq!(preview.matches("class=\"subscription-skipped\"").count(), 1);
+    assert!(
+        preview.contains("name=\"irregular\" value=\"2\" data-weekday=\"3\" checked"),
+        "{preview}"
+    );
+
+    // Saving with a box ticked and no script saves Sundays as not coming out.
+    let saved = post(
+        address,
+        &session,
+        NEW,
+        &with(&sunday, &[("intent", "save")]),
+    );
+    assert_status(&saved, 303);
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/3");
+    assert!(page.contains("6, 13"), "{page}");
+}
+
+#[test]
+fn a_new_pattern_brings_its_own_counters_and_an_irregular_frequency_no_boxes() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    let token = csrf(&get(address, &session, &format!("{NEW}?instancia=2")));
+    let base = fields(&token, "2");
+    let changed = with(
+        &base,
+        &[
+            ("pattern", "2"),
+            ("counters_for", "1"),
+            ("value_x", "7"),
+            ("intent", "preview"),
+        ],
+    );
+    let preview = post(address, &session, NEW, &changed);
+    assert_status(&preview, 200);
+    assert!(
+        preview.contains("name=\"counters_for\" value=\"2\""),
+        "{preview}"
+    );
+    assert!(preview.contains("name=\"value_z\""), "{preview}");
+    assert!(
+        preview.contains("name=\"value_x\" type=\"number\" inputmode=\"numeric\" value=\"1\""),
+        "{preview}"
+    );
+
+    let irregular = with(
+        &base,
+        &[
+            ("frequency", "13"),
+            ("irregular", "4"),
+            ("intent", "preview"),
+        ],
+    );
+    let preview = post(address, &session, NEW, &irregular);
+    assert!(
+        preview.contains("<th scope=\"row\">No. 12</th>"),
+        "{preview}"
+    );
+    assert!(!preview.contains("id=\"sub-irregular-"), "{preview}");
+    assert!(preview.contains("No date"), "{preview}");
+    assert!(
+        preview.contains("<input type=\"hidden\" name=\"irregular\" value=\"4\">"),
+        "{preview}"
     );
 }

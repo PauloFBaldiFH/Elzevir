@@ -32,6 +32,8 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 use serde::Deserialize;
 
+mod preview;
+
 use super::frequencies::frequency_name;
 use super::patterns::{pattern_name, today};
 use super::subscriptions::LIST;
@@ -119,6 +121,12 @@ struct Fields {
     irregular: Vec<String>,
     skip_numbers: bool,
     expected_on: String,
+    /// Whether the form only asks for its preview again (item 12), not to be saved.
+    preview_only: bool,
+    /// The weekday boxes ticked, 0 for Sunday (item 9).
+    weekdays: BTreeSet<u8>,
+    /// The weekday boxes that were ticked when the form was drawn.
+    weekdays_was: BTreeSet<u8>,
 }
 
 fn slot_name(slot: Slot) -> &'static str {
@@ -189,6 +197,9 @@ impl Fields {
                 }
                 "skip_numbers" => fields.skip_numbers = true,
                 "expected_on" => fields.expected_on = value,
+                "intent" => fields.preview_only = value == "preview",
+                "weekday" => fields.weekdays.extend(weekday_of_text(&value)),
+                "weekday_was" => fields.weekdays_was.extend(weekday_of_text(&value)),
                 // Unknown names are ignored: they change nothing.
                 _ => {}
             }
@@ -260,6 +271,11 @@ impl Fields {
             _ => LengthUnit::Issues,
         }
     }
+}
+
+/// A weekday box's value, 0 (Sunday) to 6.
+fn weekday_of_text(text: &str) -> Option<u8> {
+    text.trim().parse().ok().filter(|day| *day < 7)
 }
 
 fn id_of(text: &str) -> Option<i64> {
@@ -380,6 +396,40 @@ struct Settings {
     codes: CodeLists,
 }
 
+/// The frequency chosen, among those the lists hold.
+fn chosen_frequency<'a>(fields: &Fields, settings: &'a Settings) -> Option<&'a Frequency> {
+    id_of(&fields.frequency).and_then(|id| settings.frequencies.iter().find(|row| row.id.0 == id))
+}
+
+/// The pattern chosen, among those the lists hold.
+fn chosen_pattern<'a>(fields: &Fields, settings: &'a Settings) -> Option<&'a Pattern> {
+    id_of(&fields.pattern).and_then(|id| settings.patterns.iter().find(|row| row.id.0 == id))
+}
+
+/// The terms as typed, for the rules to check (item 3).
+fn terms_form(fields: &Fields, values: [i64; 3], inner: [i64; 3]) -> TermsForm {
+    let length = (!fields.length.trim().is_empty())
+        .then(|| (fields.length_unit(), number_of(&fields.length, 0, 0)));
+    TermsForm {
+        first_issue: date_of(&fields.first_issue),
+        start: date_of(&fields.start),
+        length,
+        end: date_of(&fields.end),
+        grace_days: number_of(&fields.grace_days, 0, -1),
+        irregular: fields
+            .irregular
+            .iter()
+            .map(|position| number_of(position, 0, 0))
+            .collect::<BTreeSet<_>>(),
+        skip_numbers: fields.skip_numbers,
+        values,
+        inner,
+        call_number: Some(fields.call_number.clone()),
+        note: Some(fields.note.clone()),
+        staff_note: Some(fields.staff_note.clone()),
+    }
+}
+
 /// The draft the fields give, or every refusal at once (items 3 and 23.8).
 fn draft(t: &I18n, fields: &Fields, settings: &Settings) -> Result<SubscriptionDraft, Refusals> {
     let mut refusals = Refusals::default();
@@ -397,16 +447,14 @@ fn draft(t: &I18n, fields: &Fields, settings: &Settings) -> Result<SubscriptionD
             t.get(SubscriptionRefusal::UnknownBranch.message_key()),
         );
     }
-    let frequency = id_of(&fields.frequency)
-        .and_then(|id| settings.frequencies.iter().find(|row| row.id.0 == id));
+    let frequency = chosen_frequency(fields, settings);
     if frequency.is_none() {
         refusals.add(
             "frequency",
             t.get(SubscriptionRefusal::UnknownFrequency.message_key()),
         );
     }
-    let pattern =
-        id_of(&fields.pattern).and_then(|id| settings.patterns.iter().find(|row| row.id.0 == id));
+    let pattern = chosen_pattern(fields, settings);
     if pattern.is_none() {
         refusals.add(
             "pattern",
@@ -414,26 +462,7 @@ fn draft(t: &I18n, fields: &Fields, settings: &Settings) -> Result<SubscriptionD
         );
     }
     let (values, inner) = pattern.map_or(([0; 3], [0; 3]), |pattern| counters(fields, pattern));
-    let length = (!fields.length.trim().is_empty())
-        .then(|| (fields.length_unit(), number_of(&fields.length, 0, 0)));
-    let form = TermsForm {
-        first_issue: date_of(&fields.first_issue),
-        start: date_of(&fields.start),
-        length,
-        end: date_of(&fields.end),
-        grace_days: number_of(&fields.grace_days, 0, -1),
-        irregular: fields
-            .irregular
-            .iter()
-            .map(|position| number_of(position, 0, 0))
-            .collect::<BTreeSet<_>>(),
-        skip_numbers: fields.skip_numbers,
-        values,
-        inner,
-        call_number: Some(fields.call_number.clone()),
-        note: Some(fields.note.clone()),
-        staff_note: Some(fields.staff_note.clone()),
-    };
+    let form = terms_form(fields, values, inner);
     // Without a frequency only the other rules are checked.
     let rule = frequency.map_or(
         FrequencyRule::OneEvery {
@@ -643,8 +672,7 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
     } else {
         StatusCode::UNPROCESSABLE_ENTITY
     };
-    let pattern =
-        id_of(&fields.pattern).and_then(|id| settings.patterns.iter().find(|row| row.id.0 == id));
+    let pattern = chosen_pattern(fields, settings);
     let (heading_key, action, cancel, change_instance) = match page.stored {
         Some(stored) => (
             "subscription-edit",
@@ -718,8 +746,7 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
             .stored
             .and_then(|stored| stored.expected)
             .map(|_| fields.expected_on.clone()),
-        irregular: fields.irregular.clone(),
-        skip_numbers: fields.skip_numbers,
+        preview: preview::build(t, fields, settings),
     });
     (status, body).into_response()
 }
@@ -935,6 +962,16 @@ async fn save(state: AppState, headers: HeaderMap, id: Option<String>, fields: F
     };
     let mut fields = fields;
     fields.instance = instance.0.to_string();
+    preview::apply_weekdays(&mut fields, &settings);
+    let page = Page {
+        session: &session,
+        settings: &settings,
+        heading,
+        stored: existing.as_ref(),
+    };
+    if fields.preview_only {
+        return form_page(&state, &page, &fields, Refusals::default());
+    }
     let t = &state.inner.i18n;
     let outcome = match draft(t, &fields, &settings) {
         Ok(draft) => {
@@ -957,15 +994,7 @@ async fn save(state: AppState, headers: HeaderMap, id: Option<String>, fields: F
     };
     match outcome {
         Ok(saved) => Redirect::to(&format!("{LIST}/{}", saved.0)).into_response(),
-        Err(Ok(refusals)) => {
-            let page = Page {
-                session: &session,
-                settings: &settings,
-                heading,
-                stored: existing.as_ref(),
-            };
-            form_page(&state, &page, &fields, refusals)
-        }
+        Err(Ok(refusals)) => form_page(&state, &page, &fields, refusals),
         Err(Err(response)) => *response,
     }
 }
@@ -1017,8 +1046,15 @@ mod tests {
             ("value_y", "4"),
             ("inner_z", "1"),
             ("adds_items", "1"),
+            ("weekday", "0"),
+            ("weekday", "7"),
+            ("weekday_was", "6"),
+            ("intent", "preview"),
             ("unknown", "x"),
         ]));
+        assert!(fields.preview_only);
+        assert_eq!(fields.weekdays, BTreeSet::from([0]));
+        assert_eq!(fields.weekdays_was, BTreeSet::from([6]));
         assert_eq!(fields.branch, "2");
         assert_eq!(fields.irregular, ["3", "8"]);
         assert_eq!(fields.values[1], "4");

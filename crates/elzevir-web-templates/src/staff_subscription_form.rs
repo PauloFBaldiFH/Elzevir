@@ -31,6 +31,52 @@ pub struct SubscriptionCounter {
     pub inner: Option<(String, String)>,
 }
 
+/// An issue of the form's preview (items 8 to 11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewRow {
+    /// Its position, 1 for the first issue.
+    pub position: i64,
+    /// Its date, or the words for none.
+    pub date: String,
+    /// Its weekday's name, empty without a date.
+    pub weekday: String,
+    /// Its weekday, 0 for Sunday, for the weekday boxes; none without a date.
+    pub weekday_index: Option<u8>,
+    /// Its number.
+    pub number: String,
+    /// Whether it will not come out.
+    pub irregular: bool,
+    /// Whether it has a tick box: not the first issue, and not an irregular frequency
+    /// (item 9).
+    pub tickable: bool,
+}
+
+/// A weekday box of a daily serial's preview (item 9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WeekdayBox {
+    /// 0 for Sunday.
+    pub index: u8,
+    /// The weekday's name.
+    pub label: String,
+    /// Whether every issue on that weekday will not come out.
+    pub checked: bool,
+}
+
+/// The form's preview (items 8 to 12 and 23.9).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SubscriptionPreview {
+    /// The issues, or none when the fields cannot predict yet.
+    pub rows: Vec<PreviewRow>,
+    /// What is missing before a preview, when the fields cannot predict yet.
+    pub incomplete: Option<String>,
+    /// The weekday boxes, for one issue a day.
+    pub weekdays: Vec<WeekdayBox>,
+    /// The irregular positions the preview has no box for, kept as they are.
+    pub kept: Vec<String>,
+    /// Whether irregular positions skip their numbers.
+    pub skip_numbers: bool,
+}
+
 /// The Instance a subscription receives, as the form shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscriptionInstance {
@@ -104,10 +150,8 @@ pub struct StaffSubscriptionForm<'a> {
     pub grace_days: String,
     /// The expected issue's date, when editing one that has it.
     pub expected_on: Option<String>,
-    /// The irregular positions kept as they are.
-    pub irregular: Vec<String>,
-    /// Whether irregular positions skip their numbers.
-    pub skip_numbers: bool,
+    /// The preview and its tick boxes.
+    pub preview: SubscriptionPreview,
 }
 
 /// An Instance the search found (item 23.2).

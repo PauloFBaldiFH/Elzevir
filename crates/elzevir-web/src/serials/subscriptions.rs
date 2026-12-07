@@ -215,7 +215,7 @@ pub(super) fn expected_issue(
     let day = issue
         .planned
         .map_or_else(|| t.get("subscriptions-no-date"), |day| shown(t, day));
-    (number_of(t, pattern, draft, issue.values, on), day)
+    (number_of(t, pattern, draft.language, issue.values, on), day)
 }
 
 /// The number `values` give on `on`, drawn with `pattern` in the subscription's language;
@@ -223,11 +223,11 @@ pub(super) fn expected_issue(
 pub(super) fn number_of(
     t: &I18n,
     pattern: Option<&Pattern>,
-    draft: &SubscriptionDraft,
+    language: Option<SubscriptionLanguage>,
     values: [i64; 3],
     on: Date,
 ) -> String {
-    let names = texts_of(t, draft.language);
+    let names = texts_of(t, language);
     pattern.map_or_else(String::new, |pattern| {
         shown_pattern(names, pattern).render(values, on, &FluentCalendar(names))
     })

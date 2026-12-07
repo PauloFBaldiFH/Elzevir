@@ -435,3 +435,78 @@
   document.addEventListener("input", changed);
   document.addEventListener("change", changed);
 })();
+// The subscription form's preview (docs/specs/serials/subscriptions.md, items 9 and 12):
+// a change to a field that dates or numbers the issues asks the server for the form again
+// in the background and swaps in the preview, and the counters too when the pattern
+// changes, keeping the focus and the list's scroll. A weekday box ticks the issues on its
+// day at once. Without this script the "Show the issues again" button posts the form.
+(() => {
+  "use strict";
+  const PREVIEW = "[data-subscription-preview]";
+  const UNRELATED = new Set(["call_number", "note", "staff_note", "branch", "sublocation", "collection", "adds_items", "grace_days", "skip_numbers", "expected_on"]);
+  const hideButtons = (root) => {
+    for (const button of root.querySelectorAll("[data-preview-refresh]")) button.hidden = true;
+  };
+  let pending = 0;
+  let timer = 0;
+  let countersToo = false;
+  const refresh = async (form, counters) => {
+    const ticket = pending;
+    const body = new URLSearchParams();
+    for (const [name, value] of new FormData(form)) {
+      if (name !== "intent" && typeof value === "string") body.append(name, value);
+    }
+    body.append("intent", "preview");
+    let page;
+    try {
+      const response = await fetch(form.action, { method: "POST", body, credentials: "same-origin" });
+      if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) return;
+      page = new DOMParser().parseFromString(await response.text(), "text/html");
+    } catch {
+      // The preview stays as it was; the button and saving still work.
+      return;
+    }
+    // A change made meanwhile asks again; this answer would undo it.
+    if (ticket !== pending) return;
+    const focused = document.activeElement instanceof HTMLElement && form.contains(document.activeElement) ? document.activeElement.id : "";
+    const scroll = form.querySelector(".subscription-preview-scroll")?.scrollTop ?? 0;
+    for (const selector of counters ? ["[data-subscription-counters]", PREVIEW] : [PREVIEW]) {
+      const fresh = page.querySelector(selector);
+      const current = form.querySelector(selector);
+      if (fresh && current) current.replaceWith(document.importNode(fresh, true));
+    }
+    hideButtons(form);
+    const list = form.querySelector(".subscription-preview-scroll");
+    if (list) list.scrollTop = scroll;
+    const again = focused ? document.getElementById(focused) : null;
+    if (again instanceof HTMLElement && again !== document.activeElement) again.focus({ preventScroll: true });
+  };
+  const markRow = (box) => box.closest("tr")?.classList.toggle("subscription-skipped", box.checked);
+  const changed = (event) => {
+    const target = event.target;
+    const form = target instanceof Element ? target.closest("form") : null;
+    if (!(form instanceof HTMLFormElement) || !form.querySelector(PREVIEW)) return;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement) || UNRELATED.has(target.name)) return;
+    if (target.type === "checkbox" && event.type === "input") return;
+    if (target.name === "irregular") markRow(target);
+    if (target.name === "weekday") {
+      for (const box of form.querySelectorAll(`input[name=irregular][data-weekday="${target.value}"]`)) {
+        box.checked = target.checked;
+        markRow(box);
+      }
+    }
+    pending += 1;
+    countersToo ||= target.id === "sub-pattern";
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const counters = countersToo;
+      countersToo = false;
+      refresh(form, counters);
+    }, 350);
+  };
+  document.addEventListener("input", changed);
+  document.addEventListener("change", changed);
+  const start = () => hideButtons(document);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
