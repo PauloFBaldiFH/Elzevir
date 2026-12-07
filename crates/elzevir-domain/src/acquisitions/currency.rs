@@ -5,6 +5,7 @@
 use std::fmt;
 
 use elzevir_data::currency::{IsoCurrency, iso_currency};
+use serde::{Deserialize, Serialize};
 
 /// Hundred-thousandths in one unit of a rate: rates keep 5 decimal places, as Koha's
 /// `currency.rate float(15,5)`.
@@ -17,9 +18,24 @@ pub const MAX_RATE: i64 = 9_999_999_999;
 /// The longest symbol, in characters (Koha: `currency.symbol varchar(5)`).
 pub const MAX_SYMBOL: usize = 5;
 
-/// A code of the ISO 4217 list (item 1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// A code of the ISO 4217 list (item 1), stored and sent as its three letters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct CurrencyCode(&'static IsoCurrency);
+
+impl TryFrom<String> for CurrencyCode {
+    type Error = CurrencyRefusal;
+
+    fn try_from(code: String) -> Result<Self, Self::Error> {
+        Self::parse(&code)
+    }
+}
+
+impl From<CurrencyCode> for String {
+    fn from(code: CurrencyCode) -> Self {
+        code.as_str().to_owned()
+    }
+}
 
 impl CurrencyCode {
     /// The currency with `code`, written in capital letters as in the list; surrounding
@@ -63,8 +79,23 @@ impl fmt::Display for CurrencyCode {
 /// How much one unit of a currency is worth in the library's currency, in
 /// hundred-thousandths (item 2): a foreign price times the rate is the price in the
 /// library's currency.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "i64", into = "i64")]
 pub struct ExchangeRate(i64);
+
+impl TryFrom<i64> for ExchangeRate {
+    type Error = CurrencyRefusal;
+
+    fn try_from(scaled: i64) -> Result<Self, Self::Error> {
+        Self::from_scaled(scaled)
+    }
+}
+
+impl From<ExchangeRate> for i64 {
+    fn from(rate: ExchangeRate) -> Self {
+        rate.0
+    }
+}
 
 impl ExchangeRate {
     /// The rate of the library's own currency.
@@ -142,7 +173,8 @@ impl fmt::Display for ExchangeRate {
 /// Where a currency stands in the library (items 3 and 4). Koha keeps two flags,
 /// `active` and `archived`; the active currency is never archived, so three states cover
 /// every case.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CurrencyState {
     /// The library's own currency, in which every amount is kept; its rate is 1.
     Active,
@@ -185,7 +217,7 @@ impl CurrencyState {
 }
 
 /// A currency as the library keeps it (items 1 to 4).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Currency {
     /// Its ISO 4217 code, which is also its name.
     pub code: CurrencyCode,
@@ -305,6 +337,22 @@ mod tests {
             Err(CurrencyRefusal::RateOutOfRange)
         );
         assert_eq!(rate("000000000000000001.5"), Ok(150_000));
+    }
+
+    #[test]
+    fn codes_and_rates_travel_as_text_and_integers() {
+        let currency = currency("EUR", "6.1");
+        let json = serde_json::to_string(&currency).unwrap();
+        assert!(
+            json.contains(r#""code":"EUR""#) && json.contains(r#""rate":610000"#),
+            "{json}"
+        );
+        assert!(json.contains(r#""state":"offered""#), "{json}");
+        assert_eq!(serde_json::from_str::<Currency>(&json).unwrap(), currency);
+        let forged = json.replace("EUR", "XAU");
+        assert!(serde_json::from_str::<Currency>(&forged).is_err());
+        let zero = json.replace("610000", "0");
+        assert!(serde_json::from_str::<Currency>(&zero).is_err());
     }
 
     #[test]

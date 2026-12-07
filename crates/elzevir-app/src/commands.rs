@@ -69,6 +69,8 @@ pub enum WriteCommand {
     PurchaseSuggestions(SuggestionCommand),
     /// Creates, edits or deletes a serial subscription (docs/specs/serials/subscriptions.md).
     Subscriptions(SubscriptionCommand),
+    /// Adds, edits or deletes a currency (docs/specs/acquisitions/budgets.md).
+    Currencies(crate::currencies::CurrencyCommand),
 }
 
 /// Staff account commands.
@@ -189,6 +191,8 @@ pub enum WriteOutput {
     Cover(CoverOutput),
     /// A serials command succeeded.
     Serials(SerialOutput),
+    /// A currency command succeeded.
+    Currencies(crate::currencies::CurrencyOutput),
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// A purchase suggestion command succeeded.
@@ -260,6 +264,9 @@ pub enum WriteRefusal {
     /// A serials command was refused.
     #[error(transparent)]
     Serials(#[from] SerialRefusal),
+    /// A currency command was refused.
+    #[error(transparent)]
+    Currencies(#[from] crate::currencies::CurrencyChangeRefusal),
     /// A subscription command was refused.
     #[error(transparent)]
     Subscriptions(#[from] SubscriptionRefusal),
@@ -287,6 +294,16 @@ const fn board_kind(command: &BoardCommand) -> &'static str {
         BoardCommand::Add(_) => "board.add",
         BoardCommand::Update { .. } => "board.update",
         BoardCommand::Remove { .. } => "board.remove",
+    }
+}
+
+/// The audit name of a patron category change.
+const fn category_kind(change: &CategoryChange) -> &'static str {
+    match change {
+        CategoryChange::Create { .. } => "patrons.create_category",
+        CategoryChange::Update { .. } => "patrons.update_category",
+        CategoryChange::Delete(_) => "patrons.delete_category",
+        CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
     }
 }
 
@@ -520,6 +537,7 @@ impl WriteCommand {
             Self::Appearance(command) => command.kind(),
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
+            Self::Currencies(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
         }
@@ -569,6 +587,8 @@ impl WriteCommand {
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
             Self::Serials(_) => Permission::SerialSettings,
+            // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
+            Self::Currencies(_) => Permission::Currencies,
             // Koha: `serials.create_subscription`, `edit_subscription` and
             // `delete_subscription` (subscriptions.md, item 19).
             Self::Subscriptions(SubscriptionCommand::Create { .. }) => {
