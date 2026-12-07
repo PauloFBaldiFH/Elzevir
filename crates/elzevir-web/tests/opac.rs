@@ -109,6 +109,7 @@ fn item(id: i64, status: ItemStatus) -> ItemView {
         status,
         due: None,
         movement: Movement::Shelved,
+        acquired_on: None,
     }
 }
 

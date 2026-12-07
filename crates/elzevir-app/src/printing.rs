@@ -240,6 +240,7 @@ mod tests {
             status: ItemStatus::default(),
             due: None,
             movement: Movement::default(),
+            acquired_on: None,
         }
     }
 

@@ -252,6 +252,7 @@ where
         filters: &filters,
         years: refined.years,
         sort: refined.sort,
+        acquired: None,
     };
     let offset = (page - 1).saturating_mul(PAGE_SIZE);
     let results = index.search(&words, SearchScope::Public, offset, PAGE_SIZE)?;

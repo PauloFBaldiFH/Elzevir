@@ -46,6 +46,10 @@ pub struct AdvancedPanel {
     pub year_from: String,
     /// The range's end as typed back, empty when open.
     pub year_to: String,
+    /// The acquisition range's ends as typed back (`YYYY-MM-DD`, empty when open); `None`
+    /// in the OPAC, which has no such range (docs/specs/catalog/advanced-search.md,
+    /// item 47).
+    pub acquired: Option<(String, String)>,
     /// The orders, the first being the default.
     pub sorts: Vec<PanelChoice>,
     /// The order chosen, empty for the default.

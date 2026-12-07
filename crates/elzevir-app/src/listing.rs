@@ -952,6 +952,7 @@ mod tests {
             status,
             due: None,
             movement: crate::catalog::Movement::Shelved,
+            acquired_on: None,
         }
     }
 
@@ -1280,6 +1281,7 @@ mod tests {
                 filters: &[],
                 years: None,
                 sort: None,
+                acquired: None,
             },
             0,
         )
@@ -1316,6 +1318,7 @@ mod tests {
                     filters: &[],
                     years: None,
                     sort: None,
+                    acquired: None,
                 },
                 0
             )
@@ -1333,6 +1336,7 @@ mod tests {
                 filters: &filters,
                 years: None,
                 sort: None,
+                acquired: None,
             },
             0,
         )
@@ -1354,6 +1358,7 @@ mod tests {
                 filters: &[],
                 years: None,
                 sort: None,
+                acquired: None,
             },
             0,
         )
@@ -1369,6 +1374,7 @@ mod tests {
                 filters: &[],
                 years: None,
                 sort: None,
+                acquired: None,
             },
             30,
         )
