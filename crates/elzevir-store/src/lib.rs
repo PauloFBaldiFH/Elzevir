@@ -25,6 +25,7 @@ mod authority_unused;
 mod authority_works;
 mod availability;
 mod joint_catalog;
+mod koha_authorities;
 pub use joint_catalog::{review_joint_catalog, review_joint_catalog_member};
 mod authority_matching;
 mod authority_occurrences;

@@ -173,10 +173,12 @@ def verify_native_koha(binary, keys, originals):
                                  capture_output=True, check=True)
             lines = run.stdout.decode("utf-8").splitlines()
             authorities = len(keys["auth_header"])
-            assert f"standalone authorities: {authorities} auth_header rows outside the Koha cutover" in lines
             if command == "switch-from-koha":
+                assert any(line.startswith("authority records: ") for line in lines)
                 assert f"search index: {len(keys['biblio'])} documents" in lines
             else:
+                assert (f"standalone authorities: {authorities} auth_header rows, "
+                        "brought as authority records") in lines
                 total = len(keys["old_issues"])
                 assert (f"returned loans: {total} in the dump, {total} in the Elzevir, "
                         "0 left out with a cause, 0 differences without a cause") in lines
