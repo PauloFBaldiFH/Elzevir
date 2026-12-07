@@ -238,6 +238,11 @@ Evidence for step c6 (item 60):
 
 61. `GET /api/v1/search` accepts the OPAC's advanced parameters (rows, modes, operators, filters, years, order), with the same limits and the same answer, and the OpenAPI contract in [api](../opac/api.md) names them. The API never accepts a staff-only field, filter or order.
 
+Evidence for step c7 (item 61):
+
+- `elzevir` (`tests/opac_advanced.rs`, fictional catalog of step a4): the API finds, page after page, the Instances Koha found for the recorded rows, filters and year ranges; title order lists the first page as the OPAC does; the staff's item status filter, acquisition range, call number order and record field change nothing.
+- The OpenAPI document names every parameter; `elzevir-web` (`tests/opac.rs`) still checks the answers against it.
+
 #### Proof of part c (step c8)
 
 62. Part c is proven like part b (item 44), on a fictional catalog with Items in the oracle. The recording covers acquisition date ranges and the two acquisition orders from Koha's staff search, call number order, item statuses compared with `itemsearch.pl`, and the redirects of step c3 replayed from recorded Koha OPAC addresses. The OPAC bench gains a status filter, an acquisition range, a call number order and a browse page.
