@@ -403,9 +403,12 @@ pub(crate) fn statement_field(
     property: &'static Property,
     statements: &[Statement],
 ) -> FormField {
+    // Host entries and named parts have their own field ("Contained in"); the store keeps
+    // them when this one is saved (parts-and-host.md, item 21).
     let stored: Vec<&Value> = statements
         .iter()
         .filter(|statement| statement.property == property.name)
+        .filter(|statement| !elzevir_app::host_editing::is_entry(statement))
         .map(|statement| &statement.value)
         .collect();
     let columns = columns_of(property, &stored);

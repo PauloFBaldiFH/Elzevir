@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The history of a page on SQLite (docs/specs/interface/page-builder.md, item 35):
-//! migration 147's `content_versions`, filled by the writer on each save of a page.
+//! migration 148's `content_versions`, filled by the writer on each save of a page.
 
 use elzevir_app::contents::{ContentBody, ContentDraft, ContentFormat, ContentId, ContentTitle};
 use elzevir_app::page_history::{KEPT_VERSIONS, PageVersion, VersionId, VersionLine};

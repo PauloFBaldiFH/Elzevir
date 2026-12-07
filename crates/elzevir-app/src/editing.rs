@@ -243,6 +243,15 @@ pub fn validate_instance_changes(changes: &mut [InstanceChange]) -> Result<(), V
             }
             // Read and checked by `statement_rows`; the store checks them again.
             InstanceChange::Statements { .. } | InstanceChange::OpacHidden(_) => {}
+            InstanceChange::Hosts(choices) => {
+                if let Err(refused) = crate::host_editing::normalize(choices) {
+                    let mut keys: Vec<&'static str> =
+                        refused.iter().map(|r| r.problem.message_key()).collect();
+                    keys.sort_unstable();
+                    keys.dedup();
+                    errors.extend(keys.into_iter().map(|key| error("hosts", key)));
+                }
+            }
         }
     }
     if errors.is_empty() {

@@ -3242,6 +3242,14 @@ edit-column-subdivision-kind = Tipo de subdivisão
 edit-remove-subdivision = Remover subdivisão
 edit-error-subdivision-kind = Cada subdivisão é um tópico, um lugar, um período ou um gênero/forma.
 edit-error-uncontrolled = Um termo não controlado não tem fonte nem subdivisões.
+edit-error-host-too-many = Uma Instância pode estar contida em no máximo 20 obras principais.
+edit-error-host-empty = Dê à obra principal um título, um ISSN ou um ISBN.
+edit-error-host-too-long = O texto ou o local de uma obra principal pode ter no máximo 500 caracteres.
+edit-error-host-itself = Um registro não pode estar contido em si mesmo.
+edit-error-host-twice = Esta obra principal já está na lista.
+edit-error-host-circle = Esta obra principal está contida neste registro, diretamente ou por meio de outro.
+edit-error-host-unknown = Esta obra principal não está mais no catálogo.
+edit-error-host-ambiguous = Outro registro tem o mesmo número de controle desta obra principal, então a ligação não consegue encontrá-la.
 edit-scheme-none = Sem sistema
 edit-scheme-ddc = CDD (Dewey)
 edit-scheme-udc = CDU (Decimal Universal)
@@ -3507,6 +3515,67 @@ subscription-issues-received = Recebidos
 subscription-issues-missing = Faltando
 subscription-issues-none-listed = Nenhum ainda
 subscription-issues-not-issued = Não publicado: { $number }
+subscription-issues-done = { $count ->
+    [one] { $count } fascículo alterado.
+   *[other] { $count } fascículos alterados.
+}
+subscription-issues-done-added = O fascículo não previsto foi acrescentado.
+subscription-issues-done-deleted = { $count ->
+    [one] { $count } fascículo apagado.
+   *[other] { $count } fascículos apagados.
+}
+subscription-issues-done-generated = { $count ->
+    [one] { $count } fascículo gerado.
+   *[other] { $count } fascículos gerados.
+}
+issues-tick-column = Marcar
+issues-tick-label = Marcar { $number }
+issues-receive-ticked = Receber ou alterar os marcados
+issues-delete-ticked = Apagar os marcados
+issues-none-ticked = Marque ao menos um fascículo antes.
+issues-stale = Um fascículo foi alterado ou apagado enquanto isso. A lista mostra como está agora: marque de novo.
+issues-delete-question = { $count ->
+    [one] Apagar { $count } fascículo: { $numbers }?
+   *[other] Apagar { $count } fascículos: { $numbers }?
+}
+issues-delete-warning = Não dá para desfazer. A numeração sai das listas de recebidos e faltando, e apagar o fascículo esperado prevê o próximo.
+issues-delete-confirm = Apagar
+issues-delete-cancel = Manter
+issues-generate-title = Gerar o próximo fascículo
+issues-generate-intro = Sem abrir o formulário: para passar de um fascículo que não chegou ou receber vários seguidos.
+issues-generate-late = Marcar o esperado como atrasado e prever o próximo
+issues-generate-arrived = Marcar esperados como recebidos, um após o outro
+issues-generate-count = Quantos marcar como recebidos
+issues-generate-today = A data prevista deles é hoje
+issues-generate-button = Gerar
+issues-generate-bad-count = Marque de 1 a 99 fascículos como recebidos.
+issue-receive = Receber fascículos
+receive-title = Receber fascículos de { $title }
+receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.
+receive-none = Nenhum fascículo esperado ou atrasado. Acrescente abaixo um fascículo que a assinatura não previa.
+receive-new = Fascículo não previsto
+receive-new-hint = Um suplemento ou número especial, por exemplo. Deixe a numeração vazia para não acrescentar nenhum.
+receive-published-on = Data como impressa
+receive-skipped = Fascículos a pular
+receive-skipped-hint = Para fascículos que saíram, mas que a biblioteca nunca vai receber: a numeração do próximo esperado avança esse tanto a mais.
+receive-save = Salvar
+receive-cancel = Cancelar
+receive-bad-date = Uma data não é válida.
+issue-bad-number = A numeração precisa ter de 1 a 255 caracteres.
+issue-published-on-too-long = A data como impressa tem no máximo 255 caracteres.
+issue-note-too-long = A nota tem no máximo 2.000 caracteres.
+issue-no-published-date = O fascículo esperado precisa da data de publicação: a próxima data é contada a partir dela.
+issue-state-not-offered = Esta situação não vale para o fascículo esperado.
+issue-unknown-subscription = Esta assinatura não existe.
+issue-subscription-closed = Esta assinatura está encerrada: nenhum outro fascículo é recebido.
+issue-unknown = Um fascículo do formulário não está mais nesta assinatura. Abra o formulário de novo.
+issue-stale = Alguém alterou estes fascículos enquanto isso. O formulário mostra agora a versão mais recente com o que você digitou: confira e salve de novo.
+issue-repeated = O formulário lista um fascículo duas vezes.
+issue-none-listed = Altere ou acrescente um fascículo antes de salvar.
+issue-too-many-skipped = Pule de 0 a 99 fascículos.
+issue-bad-count = Gere de 1 a 99 fascículos.
+issue-another-expected = Outro fascículo já está esperado: a assinatura espera um de cada vez.
+issue-invalid = Alguns fascículos precisam de ajustes: veja os motivos ao lado de cada um.
 subscription-issues-all = Todos os fascículos, do mais novo ao mais antigo
 subscription-issues-empty = Nenhum fascículo ainda.
 subscription-issues-number = Numeração

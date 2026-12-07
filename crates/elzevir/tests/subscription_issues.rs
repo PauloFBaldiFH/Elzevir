@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! A subscription's issues on its page and on the list of issues, through the running
-//! server (docs/specs/serials/receiving.md, items 26 to 28).
+//! A subscription's issues on its page, on the list of issues and in the receiving form,
+//! through the running server (docs/specs/serials/receiving.md, items 26 to 30).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -142,6 +142,57 @@ fn get(address: SocketAddr, session: &str, path: &str) -> String {
     request(address, "GET", path, session, "")
 }
 
+fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)]) -> String {
+    let encode = |text: &str| {
+        text.bytes()
+            .map(|byte| match byte {
+                b' ' => "+".to_owned(),
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' => {
+                    char::from(byte).to_string()
+                }
+                other => format!("%{other:02X}"),
+            })
+            .collect::<String>()
+    };
+    let body = fields
+        .iter()
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
+        .collect::<Vec<_>>()
+        .join("&");
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(address, "POST", path, &headers, &body)
+}
+
+/// The value of the field `name` on `page`.
+fn field(page: &str, name: &str) -> String {
+    let tag = page
+        .split_once(&format!("name=\"{name}\""))
+        .unwrap_or_else(|| panic!("no field {name}: {page}"))
+        .1
+        .split_once('>')
+        .unwrap()
+        .0;
+    tag.split_once("value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+/// The id of the issue numbered `number`, read before the server starts.
+fn issue_id(data: &Path, number: &str) -> i64 {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT id FROM serial_issues WHERE number = ?1",
+            [number],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
 fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
 }
@@ -244,6 +295,7 @@ fn settle(
         }],
         skipped: 0,
         carry_notes: false,
+        added: None,
     };
     SerialIssues::change(store, actor, command).unwrap();
 }
@@ -361,4 +413,325 @@ fn the_list_of_issues_shows_every_issue_with_its_state() {
         ),
         404,
     );
+}
+
+#[test]
+fn the_receiving_form_opens_on_the_expected_issue_for_staff_who_receive() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let eighth = issue_id(data.path(), "No. 8");
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/receber", id.0);
+    let subscription = get(
+        address,
+        &receiver,
+        &format!("/equipe/periodicos/assinaturas/{}", id.0),
+    );
+    assert!(
+        subscription.contains(&format!("href=\"{path}\">Receive issues<")),
+        "{subscription}"
+    );
+    let form = get(address, &receiver, &path);
+    assert_status(&form, 200);
+    assert!(
+        form.contains("Receive issues of Revista Fictícia de Letras"),
+        "{form}"
+    );
+    let key = field(&form, "issue");
+    assert_eq!(field(&form, &format!("number-{key}")), "No. 11");
+    // The expected issue is not offered the shelf states; the new line is.
+    assert_eq!(form.matches("value=\"bound\"").count(), 1, "{form}");
+    assert!(!form.contains(&format!("name=\"version-{eighth}\"")));
+    let chosen = get(address, &receiver, &format!("{path}?fasciculo={eighth}"));
+    assert_eq!(field(&chosen, "issue"), eighth.to_string());
+    assert_eq!(field(&chosen, &format!("number-{eighth}")), "No. 8");
+    assert_eq!(chosen.matches("value=\"bound\"").count(), 2, "{chosen}");
+    let editor = sign_in(address, "editor");
+    let page = get(
+        address,
+        &editor,
+        &format!("/equipe/periodicos/assinaturas/{}", id.0),
+    );
+    assert!(!page.contains("Receive issues"), "{page}");
+    assert_status(&get(address, &editor, &path), 403);
+    assert_status(&get(address, &sign_in(address, "balcao"), &path), 403);
+}
+
+/// The fields that receive the expected issue on `form`, published the day after it was
+/// planned, with a note.
+fn receiving(form: &str) -> Vec<(String, String)> {
+    let key = field(form, "issue");
+    let version = field(form, &format!("version-{key}"));
+    [
+        ("csrf", csrf(form)),
+        ("issue", key.clone()),
+        ("version", version),
+        ("number", "No. 11".to_owned()),
+        ("planned", "2026-05-15".to_owned()),
+        ("published", "2026-05-16".to_owned()),
+        ("note", "Chegou com atraso".to_owned()),
+        ("state", "arrived".to_owned()),
+        ("skipped", "0".to_owned()),
+    ]
+    .into_iter()
+    .map(|(name, value)| match name {
+        "csrf" | "issue" | "skipped" => (name.to_owned(), value),
+        _ => (format!("{name}-{key}"), value),
+    })
+    .collect()
+}
+
+/// Posts `fields`, `changed` replacing the field ending as given.
+fn post_with(
+    address: SocketAddr,
+    session: &str,
+    path: &str,
+    fields: &[(String, String)],
+    changed: &[(&str, &str)],
+) -> String {
+    let mut sent: Vec<(&str, &str)> = fields
+        .iter()
+        .map(|(name, value)| {
+            let replaced = changed
+                .iter()
+                .find(|(prefix, _)| name.starts_with(&format!("{prefix}-")) || name == prefix);
+            (
+                name.as_str(),
+                replaced.map_or(value.as_str(), |(_, value)| *value),
+            )
+        })
+        .collect();
+    sent.extend(
+        changed
+            .iter()
+            .filter(|(name, _)| name.ends_with("-new"))
+            .copied(),
+    );
+    post(address, session, path, &sent)
+}
+
+#[test]
+fn a_refused_change_shows_its_reasons_keeps_what_was_typed_and_writes_nothing() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/receber", id.0);
+    let form = get(address, &receiver, &path);
+    let fields = receiving(&form);
+    let key = field(&form, "issue");
+    let version = field(&form, &format!("version-{key}"));
+    let refused = post_with(
+        address,
+        &receiver,
+        &path,
+        &fields,
+        &[("number", " "), ("published", "")],
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("The number needs 1 to 255 characters."),
+        "{refused}"
+    );
+    assert!(refused.contains("needs its published date"), "{refused}");
+    assert!(refused.contains("Chegou com atraso"), "{refused}");
+    let refused = post_with(
+        address,
+        &receiver,
+        &path,
+        &fields,
+        &[
+            ("number-new", "Suplemento"),
+            ("published-new", "2026-02-31"),
+        ],
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("A date is not valid."), "{refused}");
+    let refused = post_with(address, &receiver, &path, &fields, &[("version", "77")]);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Someone changed these issues meanwhile"),
+        "{refused}"
+    );
+    assert_eq!(
+        field(&refused, &format!("version-{key}")),
+        version,
+        "the stored version is taken"
+    );
+    assert_status(
+        &post_with(address, &receiver, &path, &fields, &[("csrf", "forged")]),
+        403,
+    );
+    let list = get(
+        address,
+        &receiver,
+        &format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0),
+    );
+    assert!(list.contains("5 issues"), "nothing was written: {list}");
+}
+
+#[test]
+fn receiving_changes_and_adds_issues_and_the_list_says_so() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/receber", id.0);
+    let form = get(address, &receiver, &path);
+    let saved = post_with(
+        address,
+        &receiver,
+        &path,
+        &receiving(&form),
+        &[
+            ("number-new", "Suplemento"),
+            ("published-new", "2026-05-20"),
+            ("state-new", "arrived"),
+        ],
+    );
+    assert_status(&saved, 303);
+    let done = format!(
+        "/equipe/periodicos/assinaturas/{}/fasciculos?alterados=1&acrescentado=1",
+        id.0
+    );
+    assert!(
+        saved
+            .to_ascii_lowercase()
+            .contains(&format!("location: {done}")),
+        "{saved}"
+    );
+    let list = get(address, &receiver, &done);
+    assert!(
+        list.contains("1 issue changed. The issue the subscription did not expect was added."),
+        "{list}"
+    );
+    assert!(
+        list.contains("No. 7; No. 9; No. 10; No. 11; Suplemento"),
+        "{list}"
+    );
+    assert!(list.contains("7 issues"), "{list}");
+    // The next expected issue takes the received issue's note, as `carry_notes` is on
+    // unless turned off.
+    let next = list.split_once(">No. 12<").unwrap().1;
+    let next = next.split_once("</tr>").unwrap().0;
+    assert!(
+        next.contains("Expected") && next.contains("Chegou com atraso"),
+        "{next}"
+    );
+}
+
+/// The tick value of the issue numbered `number` on the list `page`.
+fn tick(page: &str, number: &str) -> String {
+    let table = page.split_once("class=\"issue-table\"").unwrap().1;
+    let row = table
+        .split("<tr")
+        .find(|row| row.contains(&format!(">{number}<")))
+        .unwrap_or_else(|| panic!("no row {number}: {page}"));
+    field(row, "fasciculo")
+}
+
+#[test]
+fn ticked_issues_open_the_form_or_are_deleted_after_a_question() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0);
+    let list = get(address, &receiver, &path);
+    let token = csrf(&list);
+    let (eighth, ninth) = (tick(&list, "No. 8"), tick(&list, "No. 9"));
+    let act = |fields: &[(&str, &str)]| {
+        let mut sent = vec![("csrf", token.as_str())];
+        sent.extend_from_slice(fields);
+        post(address, &receiver, &path, &sent)
+    };
+    let opened = act(&[("intent", "receber"), ("fasciculo", &eighth)]);
+    assert_status(&opened, 303);
+    let eighth_id = eighth.split_once(':').unwrap().0;
+    assert!(
+        opened.contains(&format!("receber?fasciculo={eighth_id}")),
+        "{opened}"
+    );
+    let none = act(&[("intent", "apagar")]);
+    assert_status(&none, 422);
+    assert!(none.contains("Tick at least one issue first."), "{none}");
+    let question = act(&[
+        ("intent", "apagar"),
+        ("fasciculo", &eighth),
+        ("fasciculo", &ninth),
+    ]);
+    assert_status(&question, 200);
+    assert!(
+        question.contains("Delete 2 issues: No. 9; No. 8?"),
+        "{question}"
+    );
+    assert_eq!(question.matches("name=\"confirmado\"").count(), 2);
+    let deleted = act(&[
+        ("intent", "apagar-confirmado"),
+        ("confirmado", &eighth),
+        ("confirmado", &ninth),
+    ]);
+    assert_status(&deleted, 303);
+    let list = get(address, &receiver, &format!("{path}?apagados=2"));
+    assert!(list.contains("2 issues deleted."), "{list}");
+    assert!(list.contains("3 issues"), "{list}");
+    assert!(list.contains("<dd>No. 7; No. 10</dd>"), "{list}");
+    let again = act(&[("intent", "apagar-confirmado"), ("confirmado", &eighth)]);
+    assert_status(&again, 422);
+    assert!(
+        again.contains("changed or was deleted meanwhile"),
+        "{again}"
+    );
+    let editor = sign_in(address, "editor");
+    let page = get(address, &editor, &path);
+    assert!(!page.contains("name=\"fasciculo\""), "{page}");
+    let forged = post(
+        address,
+        &editor,
+        &path,
+        &[("csrf", "none"), ("intent", "apagar")],
+    );
+    assert_status(&forged, 403);
+}
+
+#[test]
+fn generate_next_marks_issues_late_or_arrived_and_says_how_many() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0);
+    let token = csrf(&get(address, &receiver, &path));
+    let generate = |fields: &[(&str, &str)]| {
+        let mut sent = vec![("csrf", token.as_str()), ("intent", "gerar")];
+        sent.extend_from_slice(fields);
+        post(address, &receiver, &path, &sent)
+    };
+    let late = generate(&[("gerar", "atrasado"), ("quantos", "1"), ("skipped", "0")]);
+    assert_status(&late, 303);
+    assert!(late.contains("fasciculos?gerados=1"), "{late}");
+    let list = get(address, &receiver, &format!("{path}?gerados=1"));
+    assert!(list.contains("1 issue generated."), "{list}");
+    let row = |page: &str, number: &str| {
+        let row = page.split_once(&format!(">{number}<")).unwrap().1;
+        row.split_once("</tr>").unwrap().0.to_owned()
+    };
+    assert!(row(&list, "No. 11").contains("Late"), "{list}");
+    assert!(row(&list, "No. 12").contains("Expected"), "{list}");
+    let wrong = generate(&[("gerar", "recebidos"), ("quantos", "0"), ("skipped", "0")]);
+    assert_status(&wrong, 422);
+    assert!(wrong.contains("Mark 1 to 99 issues arrived."), "{wrong}");
+    let arrived = generate(&[
+        ("gerar", "recebidos"),
+        ("quantos", "2"),
+        ("skipped", "0"),
+        ("hoje", "1"),
+    ]);
+    assert_status(&arrived, 303);
+    assert!(arrived.contains("fasciculos?gerados=2"), "{arrived}");
+    let list = get(address, &receiver, &path);
+    assert!(row(&list, "No. 12").contains("Arrived"), "{list}");
+    assert!(row(&list, "No. 13").contains("Arrived"), "{list}");
+    assert!(row(&list, "No. 14").contains("Expected"), "{list}");
 }

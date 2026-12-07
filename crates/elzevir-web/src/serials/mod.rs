@@ -3,9 +3,11 @@
 //! (docs/specs/serials/frequencies-and-patterns.md, items 13 to 19): what both lists share.
 
 pub(crate) mod frequencies;
+pub(crate) mod issue_actions;
 pub(crate) mod issues;
 mod pattern_parts;
 pub(crate) mod patterns;
+pub(crate) mod receive;
 pub(crate) mod subscription_form;
 pub(crate) mod subscription_page;
 pub(crate) mod subscriptions;

@@ -53,6 +53,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
             let editor = Editor::read(connection, tx.actor(), *desk)?;
             funds::delete(connection, editor.as_ref(), *id)?
         }
+        BudgetCommand::MigrateKoha(koha) => crate::koha_budgets::migrate(tx, koha)?,
     };
     Ok(WriteOutput::Budgets(output))
 }
@@ -160,7 +161,7 @@ pub(crate) fn read_budgets(connection: &Connection) -> Result<Vec<BudgetLine>, r
         .collect()
 }
 
-fn budget_row(row: &Row<'_>) -> Result<Budget, rusqlite::Error> {
+pub(crate) fn budget_row(row: &Row<'_>) -> Result<Budget, rusqlite::Error> {
     let bad = |column: usize, error: String| {
         rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
     };

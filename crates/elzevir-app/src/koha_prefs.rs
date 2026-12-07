@@ -620,6 +620,12 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         let settings = vec![("complete_words", Setting::Boolean(false))];
         sections.push(Section::new("search", settings));
     }
+    // Carrying notes over is the Elzevir's default too; only Koha's 0 is written.
+    if values.get("PreserveSerialNotes").trim() == "0" {
+        values.place("PreserveSerialNotes");
+        let settings = vec![("carry_notes", Setting::Boolean(false))];
+        sections.push(Section::new("serials", settings));
+    }
     if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
         values.place("PatronAnonymizeDelay");
         let settings = vec![("anonymize_expired_days", Setting::Integer(i64::from(days)))];
@@ -856,6 +862,7 @@ mod tests {
         let config = prefs_config(&preferences(&[
             ("ExpireReservesMaxPickUpDelay", "0"),
             ("SuspendHoldsOpac", "1"),
+            ("PreserveSerialNotes", "1"),
             ("ManualRenewalPeriodBase", "date_due"),
             ("AutomaticRenewalPeriodBase", "date_due"),
             ("AutoRenewalNotices", "preferences"),
@@ -871,7 +878,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 13);
+        assert_eq!(config.report.at_default, 14);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -893,6 +900,7 @@ mod tests {
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
             ("BorrowerRenewalPeriodBase", "dateexpiry"),
+            ("PreserveSerialNotes", "0"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -922,7 +930,8 @@ mod tests {
             toml["circulation"]["enrolment_renewal_base"],
             "expiry".into()
         );
-        assert_eq!(config.report.placed.len(), 14);
+        assert_eq!(toml["serials"]["carry_notes"], false.into());
+        assert_eq!(config.report.placed.len(), 15);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

@@ -4,19 +4,25 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::serial_issues::{Issue, SerialIssues};
+use elzevir_app::serial_issues::{Issue, IssueId, SerialIssues};
 use elzevir_app::serials::Pattern;
+use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::{SubscriptionDraft, SubscriptionId};
 use elzevir_domain::serial::receiving::{HistoryLists, IssueState};
-use elzevir_web_templates::{I18n, IssueRow, StaffSubscriptionIssues};
+use elzevir_web_templates::{
+    DeleteConfirm, GenerateFields, I18n, IssueRow, StaffSubscriptionIssues,
+};
 
+use super::receive::receive_url;
 use super::subscription_page::{Read, read};
 use super::subscriptions::{LIST, number_of, open};
 use crate::patrons::shown;
+use crate::session::ActiveSession;
 use crate::{AppState, render};
+use serde::Deserialize;
 
 /// The list of issues' address under a subscription's (item 28).
 pub(super) const ISSUES: &str = "fasciculos";
@@ -80,6 +86,8 @@ pub(super) fn rows(t: &I18n, found: &Read, issues: &[Issue]) -> Vec<IssueRow> {
             state: state_label(t, issue.state),
             state_class: state_class(issue.state),
             note: issue.note.clone().unwrap_or_default(),
+            tick: None,
+            ticked: false,
         })
         .collect()
 }
@@ -104,6 +112,17 @@ pub(super) fn list_text(t: &I18n, list: &str) -> String {
     }
 }
 
+/// The receiving form's address, for staff who may receive while the subscription is
+/// open (items 17 and 27).
+pub(super) fn receive_link(
+    session: &ActiveSession,
+    found: &Read,
+    id: SubscriptionId,
+) -> Option<String> {
+    (session.identity.can(Permission::ReceiveIssues) && !found.line.subscription.closed)
+        .then(|| receive_url(id))
+}
+
 /// The issues and lists of subscription `id`.
 pub(super) async fn read_issues(
     issues: &Arc<dyn SerialIssues>,
@@ -119,13 +138,132 @@ pub(super) async fn read_issues(
     read.await.map_err(drop)?
 }
 
+/// What the list of issues says after a change (item 30).
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct Done {
+    /// How many issues the change changed.
+    #[serde(rename = "alterados")]
+    changed: Option<u64>,
+    /// Whether it added an issue.
+    #[serde(rename = "acrescentado")]
+    added: Option<u8>,
+    /// How many issues were deleted.
+    #[serde(rename = "apagados")]
+    deleted: Option<u64>,
+    /// How many issues "generate next" made.
+    #[serde(rename = "gerados")]
+    generated: Option<u64>,
+}
+
+impl Done {
+    /// The line that says it, if the list follows a change.
+    fn text(&self, t: &I18n) -> Option<String> {
+        let counted = |count: Option<u64>, key: &str| {
+            count
+                .filter(|count| *count > 0)
+                .map(|count| t.get_numbers(key, &[("count", count)]))
+        };
+        let lines: Vec<String> = [
+            counted(self.changed, "subscription-issues-done"),
+            self.added
+                .is_some()
+                .then(|| t.get("subscription-issues-done-added")),
+            counted(self.deleted, "subscription-issues-done-deleted"),
+            counted(self.generated, "subscription-issues-done-generated"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        (!lines.is_empty()).then(|| lines.join(" "))
+    }
+}
+
+/// What the list shows besides the issues: what was done or refused, the question
+/// before deleting, the boxes ticked and the fields of "generate next".
+pub(super) struct Extras {
+    pub(super) done: Option<String>,
+    pub(super) refused: Vec<String>,
+    pub(super) confirm: Option<DeleteConfirm>,
+    pub(super) ticked: Vec<IssueId>,
+    pub(super) generate: GenerateFields,
+}
+
+impl Default for Extras {
+    fn default() -> Self {
+        Self {
+            done: None,
+            refused: Vec::new(),
+            confirm: None,
+            ticked: Vec::new(),
+            // Koha's "Generate next" marks the expected issue late.
+            generate: GenerateFields {
+                late: true,
+                count: "1".to_owned(),
+                skipped: "0".to_owned(),
+                today: false,
+            },
+        }
+    }
+}
+
+/// The tick value of `issue`: its id and the version read.
+pub(super) fn tick_value(issue: &Issue) -> String {
+    format!("{}:{}", issue.id.0, issue.row_version)
+}
+
+/// The list of issues of subscription `id` (item 28).
+pub(super) fn list_page(
+    state: &AppState,
+    session: &ActiveSession,
+    id: SubscriptionId,
+    found: &Read,
+    (issues, lists): (&[Issue], &HistoryLists),
+    extras: Extras,
+) -> Response {
+    let t = &state.inner.i18n;
+    let count = u64::try_from(issues.len()).unwrap_or(u64::MAX);
+    let actions_url = receive_link(session, found, id).map(|_| issues_url(id));
+    let mut rows = rows(t, found, issues);
+    if actions_url.is_some() {
+        for (row, issue) in rows.iter_mut().zip(issues) {
+            row.tick = Some(tick_value(issue));
+            row.ticked = extras.ticked.contains(&issue.id);
+        }
+    }
+    let code = if extras.refused.is_empty() {
+        StatusCode::OK
+    } else {
+        StatusCode::UNPROCESSABLE_ENTITY
+    };
+    let body = render(&StaffSubscriptionIssues {
+        t,
+        csrf: &session.csrf,
+        list_url: issues_url(id),
+        actions_url,
+        refused: extras.refused,
+        confirm: extras.confirm,
+        generate: extras.generate,
+        title: found.line.title.clone(),
+        subscription_url: format!("{LIST}/{}", id.0),
+        count: t.get_numbers("subscription-issues-count", &[("count", count)]),
+        closed: found.line.subscription.closed,
+        received: list_text(t, &lists.received),
+        missing: list_text(t, &lists.missing),
+        rows,
+        receive_url: receive_link(session, found, id),
+        done: extras.done,
+    });
+    (code, body).into_response()
+}
+
 /// `GET /equipe/periodicos/assinaturas/{id}/fasciculos` (item 28).
 pub(crate) async fn page(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(done): Query<Done>,
 ) -> Response {
-    let (_session, ports) = match open(&state, &headers) {
+    let (session, ports) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -141,19 +279,11 @@ pub(crate) async fn page(
     let Ok((issues, lists)) = read_issues(&issues_port, id).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let t = &state.inner.i18n;
-    let count = u64::try_from(issues.len()).unwrap_or(u64::MAX);
-    render(&StaffSubscriptionIssues {
-        t,
-        title: found.line.title.clone(),
-        subscription_url: format!("{LIST}/{}", id.0),
-        count: t.get_numbers("subscription-issues-count", &[("count", count)]),
-        closed: found.line.subscription.closed,
-        received: list_text(t, &lists.received),
-        missing: list_text(t, &lists.missing),
-        rows: rows(t, &found, &issues),
-    })
-    .into_response()
+    let extras = Extras {
+        done: done.text(&state.inner.i18n),
+        ..Extras::default()
+    };
+    list_page(&state, &session, id, &found, (&issues, &lists), extras)
 }
 
 #[cfg(test)]

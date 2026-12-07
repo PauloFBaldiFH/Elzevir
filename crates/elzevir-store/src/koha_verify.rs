@@ -43,6 +43,9 @@ impl crate::ElzevirStore {
                 status_names: status_names(connection)?,
                 suggestions: suggestions(connection)?,
                 currencies: crate::currencies::koha_currencies(connection)?,
+                budgets: crate::koha_budgets::koha_budgets(connection)?,
+                funds: crate::koha_budgets::koha_funds(connection)?,
+                staff: crate::koha_budgets::staff_logins(connection)?,
             })
         })
     }

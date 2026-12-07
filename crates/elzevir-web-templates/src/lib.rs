@@ -163,10 +163,10 @@ pub use staff_reports::{
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
 pub use staff_serials::{
-    CounterFields, IssueRow, PartBody, PatternPart, SerialListKeys, SerialRowLine,
-    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionRow,
+    CounterFields, DeleteConfirm, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
+    SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialFrequencyForm,
+    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptionIssues,
+    StaffSubscriptions, SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -409,6 +409,22 @@ impl I18n {
     #[must_use]
     pub fn get_texts(&self, key: &str, texts: &[(&str, &str)]) -> String {
         let mut args = fluent_bundle::FluentArgs::new();
+        for (name, value) in texts {
+            args.set(*name, FluentValue::from(*value));
+        }
+        self.format(key, Some(&args))
+    }
+
+    /// Formats `key` with a number that chooses the plural form and named texts.
+    #[must_use]
+    pub fn get_count_and_texts(
+        &self,
+        key: &str,
+        (name, count): (&str, u64),
+        texts: &[(&str, &str)],
+    ) -> String {
+        let mut args = fluent_bundle::FluentArgs::new();
+        args.set(name, FluentValue::from(count));
         for (name, value) in texts {
             args.set(*name, FluentValue::from(*value));
         }

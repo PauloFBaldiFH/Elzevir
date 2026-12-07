@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 147: the history of a page (docs/specs/interface/page-builder.md, item 35). Each save
+-- 148: the history of a page (docs/specs/interface/page-builder.md, item 35). Each save
 -- of a page keeps what it said before (title, format and body) with who wrote it and
 -- when, up to 20 versions per page; the writer drops the oldest. Removing a page removes
 -- its history. A later migration that rebuilds `contents` must keep these rows aside
