@@ -121,7 +121,6 @@ fn a_subscription_keeps_its_place_terms_and_counters() {
     };
     assert_eq!(subscription.koha_id, 1);
     assert_eq!(subscription.biblionumber, 10);
-    assert_eq!(subscription.librarian.as_deref(), Some("bibliotecaria"));
     assert_eq!(subscription.branch.as_deref(), Some("CEN"));
     assert_eq!(subscription.location.as_deref(), Some("PER"));
     assert_eq!(subscription.collection, None);

@@ -58,6 +58,8 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
     let (covers, covers_read) = crate::koha_covers_cli::migrate(&data.store, &plan)?;
     let (serials, serials_read) = crate::koha_serials_cli::migrate(&data.store, &plan)?;
+    let (subscriptions, subscriptions_read) =
+        crate::koha_serials_cli::migrate_subscriptions(&data.store, &plan)?;
     let (currencies, currencies_read) =
         crate::koha_currencies_cli::migrate(&data.store, &plan, &currency_names)?;
     let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(&data.store, &plan)?;
@@ -77,6 +79,10 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     print!(
         "{}",
         crate::koha_serials_cli::report(&serials, &serials_read)
+    );
+    print!(
+        "{}",
+        crate::koha_serials_cli::subscriptions_report(&subscriptions, &subscriptions_read)
     );
     print!(
         "{}",

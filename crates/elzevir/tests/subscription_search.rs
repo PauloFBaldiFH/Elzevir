@@ -104,7 +104,7 @@ fn subscribe(store: &ElzevirStore, instance: InstanceId, branch: i64) -> Subscri
     };
     match Subscriptions::change(store, LIBRARIAN, command).unwrap() {
         SubscriptionOutput::Saved { id, .. } => id,
-        SubscriptionOutput::Deleted => panic!("a new subscription answers with its number"),
+        other => panic!("a new subscription answers with its number, not {other:?}"),
     }
 }
 
