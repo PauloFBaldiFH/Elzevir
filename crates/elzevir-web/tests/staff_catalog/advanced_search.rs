@@ -390,3 +390,31 @@ async fn item_status_and_acquisition_range_are_staff_filters_with_chips() {
     .await;
     assert!(open.contains("Acquired: until 2025-03-01"));
 }
+
+#[tokio::test]
+async fn the_staff_panel_offers_the_call_number_and_acquisition_orders() {
+    // docs/specs/catalog/advanced-search.md, item 49.
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?advanced=1&q=&sort=call-number-desc",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains(r#"<option value="call-number">Call number (shelf order)</option>"#));
+    assert!(
+        page.contains(
+            r#"<option value="call-number-desc" selected>Call number (reverse)</option>"#
+        )
+    );
+    assert!(page.contains(r#"<option value="acquired">Oldest acquisition</option>"#));
+    assert!(page.contains(r#"<option value="acquired-desc">Newest acquisition</option>"#));
+    assert!(page.contains(r#"<input type="hidden" name="sort" value="call-number-desc">"#));
+}

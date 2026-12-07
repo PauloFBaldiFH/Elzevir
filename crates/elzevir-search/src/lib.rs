@@ -49,7 +49,10 @@ use tantivy::{
 pub use crate::subscriptions::TantivySubscriptions;
 
 use crate::facets::FacetCollector;
-use crate::schema::{AUTHOR_SORT, Fields, HUB_FAMILY, TITLE_SORT, YEAR_SORT};
+use crate::schema::{
+    ACQUIRED_FIRST, ACQUIRED_LAST, AUTHOR_SORT, Fields, HUB_FAMILY, SHELF_SORT, TITLE_SORT,
+    YEAR_SORT,
+};
 
 /// Index writer memory per indexing thread. Tantivy needs at least 15 MB per thread.
 const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
@@ -298,6 +301,14 @@ impl TantivyIndex {
         }
         for day in &source.acquired {
             document.add_u64(f.acquired, u64::from(*day));
+        }
+        if let Some(key) = &source.shelf_key {
+            document.add_text(f.shelf_sort, key);
+        }
+        // The days are in order: the first is the oldest, the last the newest.
+        if let (Some(first), Some(last)) = (source.acquired.first(), source.acquired.last()) {
+            document.add_u64(f.acquired_first, u64::from(*first));
+            document.add_u64(f.acquired_last, u64::from(*last));
         }
     }
 
@@ -611,16 +622,28 @@ impl TantivyIndex {
                     .map_err(error)?;
                 (unscored(found), total)
             }
-            Sort::Date | Sort::DateAsc => {
-                let direction = if order == Sort::Date {
-                    Order::Desc
-                } else {
+            Sort::CallNumber | Sort::CallNumberDesc => {
+                let direction = if order == Sort::CallNumber {
                     Order::Asc
+                } else {
+                    Order::Desc
                 };
-                let key = (
-                    SortByStaticFastValue::<u64>::for_field(YEAR_SORT),
-                    direction,
-                );
+                let (found, total) = searcher
+                    .search(
+                        query,
+                        &(top.order_by((text(SHELF_SORT, direction), instance)), Count),
+                    )
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
+            Sort::Date | Sort::DateAsc | Sort::Acquired | Sort::AcquiredDesc => {
+                let (field, direction) = match order {
+                    Sort::Date => (YEAR_SORT, Order::Desc),
+                    Sort::DateAsc => (YEAR_SORT, Order::Asc),
+                    Sort::Acquired => (ACQUIRED_FIRST, Order::Asc),
+                    _ => (ACQUIRED_LAST, Order::Desc),
+                };
+                let key = (SortByStaticFastValue::<u64>::for_field(field), direction);
                 let (found, total) = searcher
                     .search(query, &(top.order_by((key, instance)), Count))
                     .map_err(error)?;
@@ -687,7 +710,16 @@ impl SearchIndex for TantivyIndex {
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
         let query = self.scoped(self.filtered(asked, scope), scope);
-        self.run(&*query, asked.order(), offset, limit)
+        // The OPAC keeps its default order for a staff order (item 50).
+        let order = match asked.order() {
+            staff if staff.is_staff_only() && scope != SearchScope::Staff => SearchQuery {
+                sort: None,
+                ..*asked
+            }
+            .order(),
+            order => order,
+        };
+        self.run(&*query, order, offset, limit)
     }
 
     fn facets(
@@ -876,6 +908,7 @@ mod tests {
             opac_hidden: false,
             item_statuses: Vec::new(),
             acquired: Vec::new(),
+            shelf_key: None,
         }
     }
 
@@ -1415,6 +1448,52 @@ mod tests {
             ("m", "any"),
         ];
         assert_eq!(found_by_rows(&index, &either), [2]);
+    }
+
+    #[test]
+    fn the_staff_sort_by_call_number_and_acquisition_and_the_opac_does_not() {
+        // docs/specs/catalog/advanced-search.md, items 49 and 50.
+        let book = |instance: i64, call_number: Option<&str>, acquired: &[u32]| SearchDocument {
+            shelf_key: call_number.map(elzevir_domain::inventory::shelf_key),
+            acquired: acquired.to_vec(),
+            ..document(instance, instance, None, &["por"], &["1"])
+        };
+        let index = indexed(vec![
+            book(1, Some("869.3 A848d"), &[20_250_324]),
+            book(2, Some("82 L732c"), &[20_190_101, 20_260_115]),
+            book(3, None, &[]),
+            book(4, Some("869.1 B214"), &[20_210_710]),
+            book(5, Some("82 L732c"), &[20_190_101]),
+        ]);
+        let sorted = |sort: Sort, scope| -> Vec<i64> {
+            let asked = SearchQuery {
+                sort: Some(sort),
+                ..SearchQuery::words("")
+            };
+            index
+                .search(&asked, scope, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect()
+        };
+        let staff = |sort| sorted(sort, SearchScope::Staff);
+        // Dewey numbers in shelf order; ties in Instance order; none last both ways.
+        assert_eq!(staff(Sort::CallNumber), [2, 5, 4, 1, 3]);
+        assert_eq!(staff(Sort::CallNumberDesc), [1, 4, 2, 5, 3]);
+        // By the oldest Item ascending, by the newest one descending.
+        assert_eq!(staff(Sort::Acquired), [2, 5, 4, 1, 3]);
+        assert_eq!(staff(Sort::AcquiredDesc), [2, 1, 4, 5, 3]);
+        // The OPAC keeps its default order: title, all titles equal, so Instance order.
+        assert_eq!(
+            sorted(Sort::CallNumber, SearchScope::Public),
+            [1, 2, 3, 4, 5]
+        );
+        assert_eq!(
+            sorted(Sort::AcquiredDesc, SearchScope::Public),
+            [1, 2, 3, 4, 5]
+        );
     }
 
     #[test]

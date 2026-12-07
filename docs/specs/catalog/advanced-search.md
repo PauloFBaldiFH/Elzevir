@@ -159,8 +159,15 @@ Evidence for step c1 (items 45 to 48):
 
 #### Call number and acquisition sorts (step c2)
 
-49. Four more orders, staff only: `call-number` and `call-number-desc` (the shelf key of the first Item's call number, as the inventory reads call numbers, with Dewey numbers in numeric order), and `acquired` and `acquired-desc` (by the oldest Item's acquisition date ascending, by the newest one descending). Instances without the value come last both ways. Ties keep the Instance order (item 10). Koha: `call_number_asc` and `call_number_dsc` (`1=8007`, `cn-sort`) and `acqdate_asc` and `acqdate_dsc` (`1=32`) in `resort_form.inc` and `C4::Search::getRecords`.
-50. The OPAC ignores the four in its address and keeps its default order.
+49. Four more orders, staff only: `call-number` and `call-number-desc` (the shelf key of the call number of the first Item that has one, as the inventory reads call numbers, with Dewey numbers in numeric order), and `acquired` and `acquired-desc` (by the oldest Item's acquisition date ascending, by the newest one descending). Instances without the value come last both ways. Ties keep the Instance order (item 10). Koha: `call_number_asc` and `call_number_dsc` (`1=8007`, `cn-sort`) and `acqdate_asc` and `acqdate_dsc` (`1=32`) in `resort_form.inc` and `C4::Search::getRecords`.
+50. The OPAC ignores the four in its address and keeps its default order. Its panel does not offer them, and the index answers a public search that names one in the default order.
+
+Evidence for step c2 (items 49 and 50):
+
+- `elzevir-app` (unit): `search::document_of` keeps the shelf key of the first Item with a call number, and none without one.
+- `elzevir-search` (unit): Dewey call numbers come in shelf order (`82` before `869.1` before `869.3`) and reversed, by the oldest acquisition ascending and the newest one descending, ties in Instance order and Instances without the value last both ways; a public search that names one of the four keeps its default order.
+- `elzevir-web` (`tests/staff_catalog.rs`): the staff panel offers the four orders and keeps the one chosen.
+- `elzevir` (`tests/opac_advanced.rs`): the OPAC lists the same with `sort=call-number`, keeps no such order in its links and does not offer it in its panel.
 
 #### Koha's search and record addresses (step c3)
 
