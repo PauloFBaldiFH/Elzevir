@@ -245,7 +245,22 @@ Evidence for step c7 (item 61):
 
 #### Proof of part c (step c8)
 
-62. Part c is proven like part b (item 44), on a fictional catalog with Items in the oracle. The recording covers acquisition date ranges and the two acquisition orders from Koha's staff search, call number order, item statuses compared with `itemsearch.pl`, and the redirects of step c3 replayed from recorded Koha OPAC addresses. The OPAC bench gains a status filter, an acquisition range, a call number order and a browse page.
+62. Part c is proven like part b (item 44), on a fictional catalog with Items in the oracle. The recording covers acquisition date ranges and the two acquisition orders from Koha's search (asked through the OPAC, which runs the same `C4::Search` as the staff search without a sign-in), call number order, item statuses compared with `itemsearch.pl`, and the redirects of step c3 replayed from recorded Koha OPAC addresses. The OPAC bench gains a status filter, an acquisition range, a call number order and a browse page.
+
+Evidence for step c8, the bench (item 62):
+
+- `cargo bench -p elzevir --bench opac` on 200,000 records (a 4-core cloud machine, the catalog of steps a4 and b6), p50 and p95: item status filter 2.84 and 5.54 ms; acquisition range 18.79 and 23.58 ms; call number order 14.50 and 536 ms; staff browse page of authors 3.52 and 4.22 ms; OPAC browse page of subjects 19.84 and 24.08 ms; OPAC misspelt search with its suggestion 1.93 and 2.98 ms; API rows with a filter and an order 0.70 and 1.16 ms. The call number order's tail is the plain search page's (p95 531 ms in the same run): the bench's 15 Hubs of 1,000 Works each, not the order. The earlier measures did not move (live count p95 4.56 ms, year range p95 33.82 ms, plain search p95 3.03 ms).
+- The browse and spelling terms cost indexing about 5% of its time (254 s without them, 268 s with them, for 200,000 records) and 21% of the index's size (118 to 143 MB).
+- As in step b6, the work list page was measured once, not 2,000 times: on this machine it runs past 40 minutes, and that measure is not this task's.
+
+Evidence for step c8, the proof (item 62):
+
+- `crates/elzevir/tests/advanced_extras.rs` imports the fictional catalog of `tools/advanced-search-recorder/fictional_c.py` (`crates/elzevir/tests/data/advanced-search-fictional-c.mrc`: 80 records, 108 Items in the branch `FICB`, each Item acquired on a different day between 1988 and 2026, most with a Dewey call number, some lost, damaged, withdrawn, restricted, not for loan or lent through `952 $q`), lends each Item with `952 $q` through a checkout, and runs the 22 queries of `tools/advanced-search-recorder/queries-c.tsv` against `crates/elzevir/tests/data/koha-advanced-extras.tsv`, recorded from Koha 26.05.05 on 2026-12-07 by `record_c.pl`. **15 of the 22 find exactly what Koha finds**: the acquisition ranges with one end and with words, the six item statuses and two of them together (Koha's `C4::Items::SearchItems` with the filters `catalogue/itemsearch.pl` builds), and the five Koha OPAC addresses of step c3 (title with `title_az`, author with a branch, a phrase with `limit-yr`, a subject with an item type and `pubdate_dsc`, two rows with `or`), each replayed through `koha_search` into the OPAC's search.
+- The other 7 differ as items 47 and 49 say, and the test checks each rule over the file rather than listing the records:
+  - Koha asks for the two ends of a range (`acqdate,ge` and `acqdate,le`) as two limits, and an Item for each can be a different Item. So Koha also finds the 4 records (8 for a range of one day) with an Item before the range and another after it. Elzevir asks for one Item inside the range.
+  - Koha sorts by acquisition with the date of a record's first Item (Zebra's sort register keeps the first value), both ways. Elzevir sorts by the oldest Item going up and by the newest going down. The test checks that Koha's three recorded orders are exactly the first Item's date and Elzevir's exactly the oldest or newest, over all 80 records and over a range.
+  - By call number, the 73 records with one come in exactly Koha's order both ways (Koha's `cn_sort` for Dewey and Elzevir's shelf key agree). Koha lists the 7 records without a call number first going up and last going down, as an empty key; Elzevir lists them last both ways, in Instance order.
+- How Koha was asked: the acquisition range as `limit=acqdate,ge,st-date-normalized:YYYY-MM-DD` (and `le`), the orders as `sort_by=acqdate_asc`, `acqdate_dsc`, `call_number_asc` and `call_number_dsc`, all within `limit=branch:FICB`. The oracle copy was backed up first and left as it was: the records, the branch, the item type and their queue rows were removed and the counters set back. Koha's own log keeps 188 entries of the import and deletion.
 
 ## 2. Origin in Koha
 
@@ -321,4 +336,4 @@ Evidence for step b1, names and series (items 21 to 24):
 
 ## 5. Deviations
 
-None (area with discretion). "Available now" is stricter than Koha's `limit=available` (§2).
+None (area with discretion). "Available now" is stricter than Koha's `limit=available` (§2). An acquisition range holds for one Item, and the acquisition orders read the oldest or newest Item rather than the first; records without a call number come last both ways (item 62).
