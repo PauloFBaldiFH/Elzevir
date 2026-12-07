@@ -427,7 +427,8 @@ pub struct Thresholds {
 
 /// The warnings a fund gives when `adding` is ordered on top of its own ordered and
 /// spent (item 16); with `adding` zero, the warnings of its list. Each limit is passed
-/// only when strictly exceeded.
+/// only when strictly exceeded. A line that costs more than is available gives that
+/// warning alone, as in Koha.
 ///
 /// Koha: `acqui/addorder.pl` (`budget_exceeded`, `encumbrance_exceeded`,
 /// `expenditure_exceeded`), which compares the fund's own totals, not its subtree's.
@@ -436,10 +437,10 @@ pub fn warnings(fund: Thresholds, own: Totals, adding: Balance) -> Vec<FundWarni
     let used = own.used() + adding;
     let allocated = Balance::from(fund.allocated);
     let available = allocated - own.used();
-    let mut passed = Vec::new();
     if adding > available {
-        passed.push(FundWarning::OverAvailable { available });
+        return vec![FundWarning::OverAvailable { available }];
     }
+    let mut passed = Vec::new();
     if let Some(percent) = fund.percent {
         // used > allocated × percent / 100, kept in whole numbers: the percentage is
         // in hundredths, so both sides are scaled by 10,000.
@@ -457,6 +458,10 @@ pub fn warnings(fund: Thresholds, own: Totals, adding: Balance) -> Vec<FundWarni
     }
     passed
 }
+
+#[cfg(test)]
+#[path = "totals_oracle.rs"]
+mod oracle;
 
 #[cfg(test)]
 mod tests {
@@ -649,11 +654,12 @@ mod tests {
         );
         assert_eq!(warnings(fund, own, units(16)).len(), 2);
         assert_eq!(
-            warnings(fund, own, units(21)).first(),
-            Some(&FundWarning::OverAvailable {
+            warnings(fund, own, units(21)),
+            [FundWarning::OverAvailable {
                 available: units(20)
-            })
+            }]
         );
+
         let plain = Thresholds {
             percent: None,
             amount: None,
