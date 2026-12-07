@@ -15,6 +15,7 @@ use clap::Args;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::import::authority::koha_headings::KohaHeadings;
 use elzevir_app::import::koha_sql::{DatabaseCatalog, UnreadableRecord, read_database_catalog};
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_koha_database};
 use elzevir_app::koha_migration::{
@@ -156,7 +157,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     // Before the catalog, so its headings find the records (authority-merge.md, item 36).
     let started = Instant::now();
     let rows = std::mem::take(&mut read.catalog.authorities);
-    let authorities =
+    let (authorities, headings) =
         crate::koha_authorities_cli::migrate(store, ORIGIN, &rows, read.org_code.as_deref())
             .map_err(|e| format!("authority records: {e}"))?;
     drop(rows);
@@ -166,9 +167,12 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let started = Instant::now();
     let biblionumbers: Vec<u64> = read.catalog.biblionumbers().collect();
     let unreadable = std::mem::take(&mut read.catalog.unreadable);
-    let imported = import_catalog(store, read.catalog).map_err(|e| format!("catalog: {e}"))?;
+    let followed = read.catalog.follow_headings(&headings);
+    let imported =
+        import_catalog(store, read.catalog, headings).map_err(|e| format!("catalog: {e}"))?;
     report.push(step("catalog", started.elapsed()));
     report.push(catalog_report(&imported, &biblionumbers, &unreadable));
+    report.push(crate::koha_authorities_cli::headings_report(&followed));
 
     let started = Instant::now();
     let (circulation, accounts, history) =
@@ -477,13 +481,19 @@ fn calendar_report(plan: &KohaPlan, done: &KohaCalendarMigrated) -> String {
 }
 
 /// The catalog through the path of the Koha SQL import (item 8).
-fn import_catalog(store: &ElzevirStore, catalog: DatabaseCatalog) -> Result<ImportReport, String> {
+fn import_catalog(
+    store: &ElzevirStore,
+    catalog: DatabaseCatalog,
+    headings: KohaHeadings,
+) -> Result<ImportReport, String> {
     let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
     let switch = std::env::var("ELZEVIR_SERIAL").ok();
     let options = ImportOptions {
         parallelism: Parallelism::from_serial_switch(switch.as_deref(), "import", cores),
         origin: Some(ORIGIN.to_owned()),
         translations: store.type_translations().map_err(|e| e.to_string())?,
+        // Only when records moved, so a dump without authorities maps as before.
+        koha_headings: (!headings.is_empty()).then(|| Arc::new(headings)),
         ..ImportOptions::default()
     };
     import_koha_database(catalog, store, &options).map_err(|e| e.to_string())

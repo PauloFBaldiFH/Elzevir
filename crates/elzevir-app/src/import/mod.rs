@@ -66,6 +66,9 @@ pub struct ImportOptions {
     /// The library's translation of its Koha item types, applied to what each record does
     /// not already say (bibframe-completo.md, item 23e).
     pub translations: TypeTranslations,
+    /// Koha's authority records the switch brought, so a field's `$9` names them
+    /// (authority-merge.md, item 39).
+    pub koha_headings: Option<std::sync::Arc<authority::koha_headings::KohaHeadings>>,
 }
 
 impl Default for ImportOptions {
@@ -81,6 +84,7 @@ impl Default for ImportOptions {
             originals: std::collections::BTreeMap::new(),
             matching: None,
             translations: TypeTranslations::default(),
+            koha_headings: None,
         }
     }
 }
@@ -553,7 +557,7 @@ fn prepare(
     };
     (
         place,
-        to_model(raw.bytes, &options.limits, &options.translations).and_then(|mut record| {
+        to_model(raw.bytes, options).and_then(|mut record| {
             for note in &mut record.instance.notes {
                 if note.kind == elzevir_domain::catalog::NoteKind::Local {
                     note.visibility = options.local_note_visibility;
@@ -598,12 +602,9 @@ fn marc21_declaration(code: u8) -> &'static str {
     }
 }
 
-fn to_model(
-    bytes: Vec<u8>,
-    limits: &Limits,
-    translations: &TypeTranslations,
-) -> Result<NewRecord, RecordFailure> {
-    let parsed = RecordRef::parse(&bytes, limits).map_err(RecordFailure::Unreadable)?;
+fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<NewRecord, RecordFailure> {
+    let translations = &options.translations;
+    let parsed = RecordRef::parse(&bytes, &options.limits).map_err(RecordFailure::Unreadable)?;
     if matches!(
         parsed.leader().get(6),
         Some(b'x' | b'y' | b'z' | b'u' | b'v')
@@ -634,7 +635,15 @@ fn to_model(
             .map_err(RecordFailure::Source)?;
         converted
     };
-    let mut model = marc_to_bibframe(&record, Some(source)).map_err(RecordFailure::Mapping)?;
+    // The source keeps `$9` as Koha had it; only the mapping follows it (item 39 of
+    // authority-merge.md).
+    let followed = options.koha_headings.as_deref().map(|headings| {
+        let mut followed = record.clone();
+        headings.follow(&mut followed);
+        followed
+    });
+    let mut model = marc_to_bibframe(followed.as_ref().unwrap_or(&record), Some(source))
+        .map_err(RecordFailure::Mapping)?;
     model.instance.original = Some(original);
     if let Some(code) = koha_record_type(&record) {
         translations.apply(

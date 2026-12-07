@@ -6,6 +6,7 @@ use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::authority::koha::{
     BATCH, KohaAuthorityBatch, KohaAuthorityRow, LeftOut, koha_authorities,
 };
+use elzevir_app::import::authority::koha_headings::{Followed, KohaHeadings, NotFollowed};
 use elzevir_store::ElzevirStore;
 
 /// What the step wrote and left out, without headings (item 44).
@@ -23,14 +24,16 @@ pub(crate) struct AuthoritiesDone {
     pub(crate) left: Vec<(u64, LeftOut)>,
 }
 
-/// Writes the records, then their see-also links, in batches of [`BATCH`] (item 43).
+/// Writes the records, then their see-also links, in batches of [`BATCH`] (item 43), and
+/// gives the records by `authid` for the catalog's `$9` (item 39).
 pub(crate) fn migrate(
     store: &ElzevirStore,
     origin: &str,
     rows: &[KohaAuthorityRow],
     org_code: Option<&str>,
-) -> Result<AuthoritiesDone, String> {
+) -> Result<(AuthoritiesDone, KohaHeadings), String> {
     let plan = koha_authorities(rows, org_code);
+    let headings = plan.headings();
     let mut done = AuthoritiesDone {
         see_also_left: plan.see_also_left,
         identifiers_left: plan.identifiers_left,
@@ -57,7 +60,7 @@ pub(crate) fn migrate(
             },
         )?;
     }
-    Ok(done)
+    Ok((done, headings))
 }
 
 fn submit(store: &ElzevirStore, batch: KohaAuthorityBatch) -> Result<usize, String> {
@@ -97,4 +100,22 @@ fn reason(why: LeftOut) -> &'static str {
         LeftOut::Repeated => "an earlier row has the same authid",
         LeftOut::NotAuthority(why) => why,
     }
+}
+
+/// The catalog's `$9` links (item 44): fields linked and in how many records, fields
+/// left as typed by reason, and linked fields written otherwise in the record.
+pub(crate) fn headings_report((followed, records): &(Followed, usize)) -> String {
+    let left = |why| followed.not_followed.get(&why).copied().unwrap_or(0);
+    format!(
+        "authority links by $9: {} fields in {records} records, {} written otherwise in the \
+         record; not followed: {} naming no authority record, {} of another class or kind, \
+         {} with other subdivisions, {} naming a name-title, {} with two $9\n",
+        followed.linked,
+        followed.other_text,
+        left(NotFollowed::NoRecord),
+        left(NotFollowed::OtherKind),
+        left(NotFollowed::Subdivisions),
+        left(NotFollowed::NameTitle),
+        left(NotFollowed::Repeated),
+    )
 }
