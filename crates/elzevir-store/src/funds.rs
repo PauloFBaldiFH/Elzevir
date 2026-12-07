@@ -376,7 +376,7 @@ pub(crate) fn read_funds(
         .collect()
 }
 
-fn fund_row(row: &Row<'_>) -> Result<Fund, rusqlite::Error> {
+pub(crate) fn fund_row(row: &Row<'_>) -> Result<Fund, rusqlite::Error> {
     let code: String = row.get(2)?;
     let access: String = row.get(10)?;
     let amount = |column: usize| -> Result<Option<Amount>, rusqlite::Error> {

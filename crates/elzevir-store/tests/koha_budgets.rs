@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use elzevir_app::budgets::{BudgetCommand, BudgetOutput, Budgets};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaPlan, plan};
+use elzevir_app::koha_verify::{Table, TableCheck, Unexplained, budgets, funds};
 use elzevir_app::patrons::PatronCommand;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::fund::{FundAccess, Percent};
@@ -199,4 +200,50 @@ fn staff_not_here_are_left_off_their_fund() {
         0
     );
     assert_eq!(one(&db, "SELECT count(*) FROM fund_users"), 0);
+}
+
+/// The unexplained differences of a check, by Koha number.
+fn differences(check: &TableCheck) -> Vec<(String, Unexplained)> {
+    check.unexplained.clone()
+}
+
+#[test]
+fn verify_koha_finds_the_budgets_and_funds_as_koha_had_them() {
+    let plan = the_plan();
+    let (_dir, store, db) = institution(&plan, true);
+    switch(&store, &plan);
+    let found = store.koha_footprint().unwrap();
+    let budgets_check = budgets(&plan, &found);
+    assert_eq!(budgets_check.table, Table::Budgets);
+    assert_eq!((budgets_check.in_dump, budgets_check.arrived), (2, 2));
+    assert_eq!(differences(&budgets_check), []);
+    let funds_check = funds(&plan, &found);
+    assert_eq!((funds_check.in_dump, funds_check.arrived), (2, 2));
+    // The reader `ana` is no staff account and the branch `ZZZ` did not come: both are
+    // expected to be missing.
+    assert_eq!(differences(&funds_check), []);
+
+    db.execute_batch(
+        "UPDATE funds SET name = 'Outro nome' WHERE code = 'LIV';
+         UPDATE budgets SET locked = 1 WHERE description = 'Livros 2027';",
+    )
+    .unwrap();
+    let found = store.koha_footprint().unwrap();
+    assert_eq!(
+        differences(&funds(&plan, &found)),
+        [("10".to_owned(), Unexplained::Field("budget_name"))]
+    );
+    assert_eq!(
+        differences(&budgets(&plan, &found)),
+        [("1".to_owned(), Unexplained::Field("budget_period_locked"))]
+    );
+}
+
+#[test]
+fn verify_koha_expects_staff_that_did_not_come_to_be_missing() {
+    let plan = the_plan();
+    let (_dir, store, _db) = institution(&plan, false);
+    switch(&store, &plan);
+    let found = store.koha_footprint().unwrap();
+    assert_eq!(differences(&funds(&plan, &found)), []);
 }
