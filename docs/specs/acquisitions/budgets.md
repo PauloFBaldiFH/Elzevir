@@ -25,8 +25,8 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
 6. **The page.** `/equipe/aquisicao/moedas` lists the currencies (code, symbol, rate, active, archived) and adds, edits, archives and deletes them, with the permission `currencies` (Koha: `currencies_manage`). A library with no currency sees a note asking for its own.
 7. **The switch.** `migrate-koha` brings `currency`:
    - the code is `isocode` when it is a valid ISO 4217 code, otherwise `currency` when it is one; otherwise the row is listed in the report, and `--currency NAME=CODE` (repeatable) names its code, as `REAL=BRL` for the copy's active currency, whose `isocode` is empty;
-   - the rate, symbol, position, space, active and archived flags come as they are; a rate with more than 5 decimal places cannot occur (Koha's column has 5); a rate of 0 or empty is listed and the row is left out, except the active one, which gets 1;
-   - two Koha rows that give the same code are listed and the second is left out; Koha's name stays in `koha_codes` (a new kind) so later tasks map vendors and lines to the currency;
+   - the rate, symbol, position, space, active and archived flags come as they are (a missing symbol becomes the code, a longer one is cut to 5 characters, both counted); a code the Elzevir already has stays as it is, so running the switch again adds nothing, and an active Koha currency that is new takes the place of the Elzevir's active one; a rate with more than 5 decimal places cannot occur (Koha's column has 5); a rate of 0 or empty is listed and the row is left out, except the active one, which gets 1;
+   - two Koha rows that give the same code are listed and the second is left out; Koha's name stays beside the code (table `koha_currencies`) so later tasks map vendors, lines and suggestions to the currency; `--currency` wins over `isocode` and the name, since the person running the switch typed it;
    - a dump with no active currency, or whose active one is left out, is reported, and the switch asks for `--currency`;
    - `verify-koha` compares the currencies by Koha name: code, rate and flags.
 

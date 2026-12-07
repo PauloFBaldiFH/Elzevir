@@ -256,6 +256,18 @@ pub(super) enum Table {
     SearchFilters,
 }
 
+/// The columns of `currency` kept: all but `timestamp` (budgets.md, item 7).
+const CURRENCY: &[&str] = &[
+    "currency",
+    "symbol",
+    "isocode",
+    "rate",
+    "active",
+    "archived",
+    "p_sep_by_space",
+    "p_cs_precedes",
+];
+
 /// The columns of `suggestions` kept (suggestions.md, item 29). `date`, Koha's timestamp
 /// of the row, says nothing `lastmodificationdate` does not.
 const SUGGESTIONS: &[&str] = &[
@@ -408,7 +420,7 @@ impl Table {
             Self::AttributeTypeBranches => &["bat_code"],
             Self::Attributes => &["id", "borrowernumber", "code", "attribute"],
             Self::AuthorisedValues => &["id", "category", "authorised_value", "lib"],
-            Self::Currencies => &["currency", "active"],
+            Self::Currencies => CURRENCY,
             Self::MessageAttributes => &["message_attribute_id", "message_name"],
             Self::MessagePreferences => MESSAGE_PREFERENCES,
             Self::MessageTransports => {

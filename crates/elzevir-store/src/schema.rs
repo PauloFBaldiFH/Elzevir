@@ -922,6 +922,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("authority_index.sql"),
     include_str!("saved_searches.sql"),
     include_str!("currencies.sql"),
+    include_str!("koha_currencies.sql"),
 ];
 
 /// The migration that creates `match_keys`.
