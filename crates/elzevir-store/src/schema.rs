@@ -13,7 +13,7 @@ use elzevir_app::listing::sort_key;
 use elzevir_app::marc_mapping::{
     source_admin, source_audience, source_books, source_classification, source_content,
     source_contributions, source_description, source_extent, source_fixed, source_forms,
-    source_leader_conventions, source_notes, source_numbering, source_opac_hidden,
+    source_hosts, source_leader_conventions, source_notes, source_numbering, source_opac_hidden,
     source_periods_and_numbers, source_physical, source_provision, source_publication,
     source_relations, source_responsibility, source_subjects, source_titles, source_typed_notes,
 };
@@ -925,6 +925,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_currencies.sql"),
     include_str!("koha_subscription_keys.sql"),
     include_str!("budgets.sql"),
+    include_str!("host_links.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1008,6 +1009,9 @@ const LOCAL_SUBJECTS_VERSION: i64 = 126;
 /// Migration that fills a serial's first and last issue, numbering notes and former
 /// frequency from the stored source records.
 const NUMBERING_VERSION: i64 = 130;
+/// Migration that indexes the host entries and control numbers, after reading the host
+/// item entries (`773`) from the stored source records (parts-and-host.md, item 13).
+pub(crate) const HOSTS_VERSION: i64 = 143;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1095,7 +1099,7 @@ fn migrate_range(
 
 /// The migrations that read statements from the stored source records, and what each reads;
 /// these run before any other step of the same migration.
-const FROM_SOURCE: [(i64, FromSource); 13] = [
+const FROM_SOURCE: [(i64, FromSource); 14] = [
     (TITLES_VERSION, source_titles),
     (TYPED_NOTES_VERSION, source_typed_notes),
     (PROVISION_VERSION, source_provision),
@@ -1109,6 +1113,7 @@ const FROM_SOURCE: [(i64, FromSource); 13] = [
     (PERIODS_VERSION, source_periods_and_numbers),
     (FORMS_VERSION, source_forms),
     (NUMBERING_VERSION, source_numbering),
+    (HOSTS_VERSION, source_hosts),
 ];
 
 fn apply_migrations(
@@ -1176,6 +1181,9 @@ fn apply_migrations(
             }
             if version == LOCAL_SUBJECTS_VERSION {
                 crate::local_subjects::backfill(&tx)?;
+            }
+            if version == HOSTS_VERSION {
+                crate::host_links::backfill(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

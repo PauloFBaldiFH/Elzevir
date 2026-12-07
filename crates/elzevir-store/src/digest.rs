@@ -95,6 +95,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // commits.
         // The pairs marked "Not the same" are a cataloger's decisions about the list of
         // likely duplicates, not catalog data.
+        // The control numbers, host keys and host links only index the statements, which the
+        // digest already covers.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
@@ -117,7 +119,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'subscriptions', 'subscription_irregular', 'serial_issues',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
                             'authority_distinct', 'currencies', 'koha_currencies',
-                            'budgets', 'funds', 'fund_users')
+                            'budgets', 'funds', 'fund_users',
+                            'control_numbers', 'host_keys', 'instance_hosts')
          ORDER BY name",
     )?;
     statement

@@ -15,6 +15,7 @@ mod description;
 mod export;
 mod fixed;
 mod form;
+mod hosts;
 mod instance;
 pub(crate) mod items;
 mod locators;
@@ -261,6 +262,15 @@ pub fn source_relations(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>
     let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
     let record = Record::from_ref(&parsed);
     Some((relations::of_work(&Marc(&record)), Vec::new()))
+}
+
+/// The host entries (`773`) of a stored source record, for records stored before the
+/// model had them (docs/specs/catalog/parts-and-host.md, item 13). The Work gets none.
+#[must_use]
+pub fn source_hosts(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    Some((Vec::new(), hosts::of_instance(&Marc(&record))))
 }
 
 /// The geographic coverage, the languages of the parts and the scripts of the Work and the
