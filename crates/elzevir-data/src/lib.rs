@@ -7,6 +7,7 @@
 //! them by hand. CI runs `cargo xtask codegen --check` to keep them in sync.
 
 pub mod bibframe;
+pub mod currency;
 mod generated;
 pub mod vocabulary;
 
