@@ -69,11 +69,11 @@ Task 2.5 has three parts, each in its own PR:
 
 #### Lists with autocomplete (2.5c)
 
-33. When typing the name of an agent (contributions) or a subject, after two characters the screen suggests up to 10 **existing entities** whose names begin with the text entered, case-insensitively (ASCII only, accents count as typed). Source: `GET /equipe/acervo/sugestoes/agentes?q=` and `.../assuntos?q=`, with a staff session only, in alphabetical order.
+33. When typing the name of an agent (contributions) or a subject, after two characters the screen suggests up to 10 **existing entities** found as items 61 and 62 say: every word typed starts a word of the heading or of a variant form, case and accents ignored. Source: `GET /equipe/acervo/sugestoes/agentes?q=` and `.../assuntos?q=`, with a staff session only. (Until task 9.4c1 the names had to begin with the text entered, accents counted, in alphabetical order.)
 34. Choosing a suggestion (click, or `↓`/`↑` and `Enter`) fills the name and type (and the thesaurus for a subject), and the command links the row to the existing entity (item 3).
 35. A name that matches no existing entity gains the **"new"** marker next to the field, so creating an agent or subject is visible instead of a typing accident (UI spec §4.1, item 6).
 36. `Alt+↑` and `Alt+↓` move the row under the cursor. List order is saved order (item 3).
-37. A migration (10) creates `NOCASE` indexes on agent and subject names, so suggestions do not scan the table.
+37. Suggestions do not scan the tables: they ask the authorities' search index (item 63). The `NOCASE` indexes of migration 10 still serve exact heading lookups.
 
 
 #### ISBN in the field (2.12)
@@ -104,6 +104,12 @@ Task 2.5 has three parts, each in its own PR:
 58. "+ Detail" under a row's lines, and "+" on a resource line, offer the properties of that resource's class by their labels: first those whose domain or suggested use is the class or a class above it, then those the ontology gives to no class (date, place, agent, note, source, code, status and the others). Choosing one adds its line with the field its property takes; a resource line has the class of its property's range, or the class named like the property. A line left empty is not stored.
 59. The form sends a row's lines as the resource's statements. A row whose lines and cells did not change keeps its stored value as it was; changed lines keep the stored resource's class. The command checks the statements as before (properties of the ontology, depth, sizes), and a refused row is refused at its field.
 60. Not in this part: property labels in Portuguese (the lines, like the fields, show the ontology's labels); choosing an entity of the catalogue as a nested value.
+
+**Finding an authority while typing** (task 9.4c1; Paulo, 2026-12-06: "when the person adds the authority, the box must let them search whether it already exists, listing as they type").
+
+61. An agent or a subject is suggested when **every word typed starts a word** of its heading or of one of its variant forms (an independent record's `4XX`, a merge's removed heading), with case and accents ignored and punctuation separating words. "mach assis" finds "Assis, Machado de, 1839-1908"; "lia" finds "Ribeyro, Lía"; "hortas urb" finds "Hortas urbanas". Uncontrolled terms stay out ([local subjects](local-subjects.md), item 13).
+62. Order: first the authorities whose heading begins with the text typed (case and accents ignored), then by how many Works name them (most first), then by heading; up to 10. Homonyms stay apart by the detail line of item 42.
+63. **The authorities' search index** (`index/authorities`, beside the catalog's, as the acquisitions' index is). It holds one document per agent and per controlled subject: class, heading, variant forms, and how many Works name it. Triggers note every authority whose heading, variants or usage change, whichever command or import changes them (agents, subjects, their variants, independent records' variants, contributions, Work subjects); the command handler turns the notes into `authorities.reindex_authority` effects in the same transaction, and the server's indexer fills the index with its own cursor. The migration queues every stored authority once, so a new or dropped index is filled again from the outbox. Until the indexer has caught up, a new authority may be missing from the list for a moment; the command never depends on the index. If the index fails, the list falls back to the headings that begin with the text typed, so typing a name never ends in an error.
 
 ## 2. Origin in Koha
 

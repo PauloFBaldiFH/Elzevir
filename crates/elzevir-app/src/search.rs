@@ -30,6 +30,9 @@ pub enum Effect {
     /// Rebuild (or remove) this subscription's document in the subscriptions' index
     /// (docs/specs/serials/subscriptions.md, item 20.1); the catalog skips it.
     ReindexSubscription(crate::subscriptions::SubscriptionId),
+    /// Rebuild (or remove) this agent's or subject's document in the authorities' index
+    /// (docs/specs/catalog/editing.md, item 63); the catalog skips it.
+    ReindexAuthority(crate::authority_unlink::LinkedAuthority),
     /// An effect for another worker (notices, caches); the indexer skips it.
     Other,
 }
@@ -933,9 +936,10 @@ where
             .iter()
             .filter_map(|logged| match logged.effect {
                 Effect::ReindexInstance(instance) => Some(instance),
-                Effect::ReindexSubscription(_) | Effect::ReindexSuggestion(_) | Effect::Other => {
-                    None
-                }
+                Effect::ReindexSubscription(_)
+                | Effect::ReindexSuggestion(_)
+                | Effect::ReindexAuthority(_)
+                | Effect::Other => None,
             })
             .filter(|instance| seen.insert(*instance))
             .collect();

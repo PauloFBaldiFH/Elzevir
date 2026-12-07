@@ -622,6 +622,9 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 }
 .families { list-style: none; padding: 0; margin: 0; }
 .family { content-visibility: auto; contain-intrinsic-size: auto 3.5rem; }
+/* An open family paints in full: `content-visibility: auto` clips what overflows it, such
+   as the list of authorities suggested under a name typed at the end of the record. */
+.family:has(> .family-focus[open]) { content-visibility: visible; }
 /* The compact card (listing.md, item 27; catalog review sketch): the summary of the
    family's <details>. The Work on the left, its Instances and Items on the right, in the
    order and colours of the canvas. Inside <summary> only phrasing elements are allowed,
