@@ -136,9 +136,9 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
 
 /// The query string of `/search`: `q`, `page` and `escopo`, the last of each name winning,
 /// with the advanced search's rows, filters, range and sort.
-struct SearchParams {
-    q: String,
-    page: usize,
+pub(crate) struct SearchParams {
+    pub(crate) q: String,
+    pub(crate) page: usize,
     scope: OpacScope,
     collection: Option<DigitalCollectionId>,
     /// The rows, read as outside the staff: a staff-only field is `any`
@@ -231,7 +231,16 @@ impl SearchParams {
     }
 
     /// What the index is asked beyond the words.
-    fn refined(&self) -> Refined<'_> {
+    /// The search of the API's `pairs` (advanced-search.md, item 61): the OPAC's Catalog
+    /// scope, a browse row read as the words of its field.
+    pub(crate) fn of_api(pairs: &[(String, String)]) -> Self {
+        Self {
+            browse: None,
+            ..Self::from_pairs(pairs, false)
+        }
+    }
+
+    pub(crate) fn refined(&self) -> Refined<'_> {
         // Browsing searches nothing: the page lists headings instead.
         if self.browse.is_some() {
             return Refined {

@@ -403,6 +403,13 @@ const TOOLS: [LinkEntry; 22] = [
         works_suggestions,
     ),
     link(
+        "tool-currencies",
+        "mod-acquisitions",
+        "circulation",
+        Some("/equipe/aquisicao/moedas"),
+        crate::currencies::keeps_currencies,
+    ),
+    link(
         "tool-staff-profiles",
         "mod-admin",
         "admin",

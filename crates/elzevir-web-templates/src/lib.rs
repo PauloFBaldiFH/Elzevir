@@ -38,6 +38,7 @@ mod staff_card_dialog;
 mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
+mod staff_currencies;
 mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
@@ -65,10 +66,10 @@ pub use advanced_panel::{
 pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
-    BlockForm, ButtonForm, ContentChoice, ContentPreview, ContentPreviewFrame, ContentRow,
-    ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnContact, DrawnLink, EditorTexts, NewsCard,
-    OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent,
-    StaffContentForm, StaffContentPage, StaffContents,
+    BlockForm, BlockKind, ButtonForm, ContentChoice, ContentPreview, ContentPreviewFrame,
+    ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnContact, DrawnLink,
+    EditorTexts, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm,
+    ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -105,6 +106,7 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };

@@ -2237,3 +2237,63 @@ fn the_live_preview_is_a_frame_only_the_editor_may_show() {
     );
     assert!(!news.contains("pb-preview"), "{news}");
 }
+
+#[test]
+fn add_block_offers_each_type_with_its_icon_and_what_it_is_for() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let saved = send_blocks(&running, "/equipe/conteudo", &["Um"], &[("action", "save")]);
+    assert_status(&saved, 303);
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    // The menu names each type with its icon and one line (page-builder.md, item 22).
+    for (kind, name, about) in [
+        (
+            "text",
+            "Text",
+            "Paragraphs, headings, lists and pictures, written in Markdown.",
+        ),
+        (
+            "hero",
+            "Hero",
+            "A large title with a short line and up to two buttons, to open the page.",
+        ),
+        (
+            "links",
+            "Links",
+            "Buttons, tiles or a list that lead to pages, searches or other sites.",
+        ),
+        (
+            "cards",
+            "Cards",
+            "Up to six short cards, written here or showing a branch&#39;s contact.",
+        ),
+    ] {
+        assert!(
+            form.contains(&format!(
+                "<button type=\"button\" class=\"pb-add-choice\" data-pb-add=\"{kind}\"><svg class=\"ico pb-add-icon\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/static/elzevir-icons.svg#block-{kind}\"></use></svg><span class=\"pb-add-name\">{name}</span><span class=\"pb-add-about\">{about}</span></button>"
+            )),
+            "{kind}: {form}"
+        );
+        // An empty block of each type, numbered 0, is what the script copies; its fields
+        // are not sent, since a template's content is no part of the form.
+        assert!(
+            form.contains(&format!("<template class=\"pb-new\" data-kind=\"{kind}\">")),
+            "{form}"
+        );
+        assert!(form.contains(&format!("name=\"block-0-type\" value=\"{kind}\"")));
+    }
+    // Each row leads with its type's icon, and the form without a script still adds.
+    assert!(form.contains("<use href=\"/static/elzevir-icons.svg#block-text\"></use></svg>\n        <h2 class=\"pb-edit-title\""), "{form}");
+    assert!(form.contains("name=\"op\" value=\"add-1\""), "{form}");
+    assert!(
+        form.contains("data-added=\"{type} added at position {position} of {count}.\""),
+        "{form}"
+    );
+    let icons = request(address, "GET", "/static/elzevir-icons.svg", "", "");
+    for kind in ["text", "hero", "links", "cards"] {
+        assert!(
+            icons.contains(&format!("<symbol id=\"block-{kind}\"")),
+            "{kind}"
+        );
+    }
+}

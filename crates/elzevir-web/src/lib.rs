@@ -36,6 +36,7 @@ mod cover_choices;
 mod covers;
 mod creating;
 mod credit_receipt;
+mod currencies;
 mod delivery;
 mod described;
 mod detail_lines;
@@ -232,6 +233,8 @@ pub struct AppState {
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
     suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
+    /// The library's currencies (docs/specs/acquisitions/budgets.md).
+    currencies: Option<Arc<dyn elzevir_app::currencies::Currencies>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -308,6 +311,7 @@ impl AppState {
             board: None,
             contents: None,
             suggestions: None,
+            currencies: None,
             suggestion_settings: None,
             acquisitions: None,
             covers: None,
@@ -506,6 +510,17 @@ impl AppState {
         suggestions: Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>,
     ) -> Self {
         self.suggestions = Some(suggestions);
+        self
+    }
+
+    /// Connects the library's currencies (docs/specs/acquisitions/budgets.md). Without them
+    /// their page answers 404.
+    #[must_use]
+    pub fn with_currencies(
+        mut self,
+        currencies: Arc<dyn elzevir_app::currencies::Currencies>,
+    ) -> Self {
+        self.currencies = Some(currencies);
         self
     }
 
@@ -1004,6 +1019,11 @@ fn serial_routes() -> Router<AppState> {
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
 fn suggestion_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/aquisicao/moedas",
+            get(currencies::list).post(currencies::save),
+        )
+        .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
         .route(
             "/equipe/aquisicao/motivos",
             get(purchase_suggestions::reasons).post(purchase_suggestions::change),
