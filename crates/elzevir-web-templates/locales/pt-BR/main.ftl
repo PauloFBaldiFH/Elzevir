@@ -3146,6 +3146,41 @@ covers-look-from-open-library = Open Library
 covers-look-from-internet-archive = Internet Archive
 
 ## Frequências de periódicos (docs/specs/serials/frequencies-and-patterns.md).
+tool-subscriptions = Assinaturas de periódicos
+subscriptions-title = Assinaturas
+subscriptions-intro = Os periódicos que a biblioteca recebe. Cada assinatura prevê o próximo fascículo pela sua frequência e numeração.
+subscriptions-states = Assinaturas por situação
+subscriptions-tab-open = Abertas
+subscriptions-tab-expired = Vencidas
+subscriptions-tab-closed = Encerradas
+subscriptions-tab-all = Todas
+subscriptions-search = Buscar assinaturas
+subscriptions-search-hint = Título, ISSN ou número de chamada, em qualquer ordem.
+subscriptions-branch = Biblioteca
+subscriptions-branch-any = Todas as bibliotecas
+subscriptions-filter = Buscar
+subscriptions-search-clear = Limpar a busca
+subscriptions-total = { $count ->
+    [one] { $count } assinatura
+   *[other] { $count } assinaturas
+}
+subscriptions-none = Nenhuma assinatura aqui ainda.
+subscriptions-none-search = Nenhuma assinatura corresponde a “{ $search }”.
+subscriptions-field-title = Título
+subscriptions-field-branch = Biblioteca e número de chamada
+subscriptions-field-frequency = Frequência
+subscriptions-field-expected = Próximo fascículo
+subscriptions-field-end = Termina em
+subscriptions-field-state = Situação
+subscriptions-no-expected = Nenhum fascículo previsto
+subscriptions-no-end = Sem data de término
+subscriptions-no-date = Sem data
+subscriptions-state-open = Aberta
+subscriptions-state-expired = Vencida
+subscriptions-state-closed = Encerrada
+subscriptions-pages = Páginas de assinaturas
+subscriptions-previous = Página anterior
+subscriptions-next = Próxima página
 tool-serial-frequencies = Frequências de periódicos
 serial-frequencies-title = Frequências de periódicos
 serial-frequencies-intro = Com que frequência cada periódico sai. Cada assinatura escolhe uma, e os próximos fascículos são previstos a partir dela. Uma frequência aposentada continua valendo para as assinaturas que a usam e não aparece para as novas.

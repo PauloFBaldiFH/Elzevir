@@ -254,7 +254,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 19] = [
+const TOOLS: [LinkEntry; 20] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -352,6 +352,13 @@ const TOOLS: [LinkEntry; 19] = [
         "admin",
         Some("/equipe/conteudo"),
         writes_contents,
+    ),
+    link(
+        "tool-subscriptions",
+        "mod-serials",
+        "circulation",
+        Some("/equipe/periodicos/assinaturas"),
+        crate::serials::subscriptions::sees_subscriptions,
     ),
     link(
         "tool-serial-frequencies",
