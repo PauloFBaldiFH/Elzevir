@@ -55,6 +55,7 @@ mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+mod funds;
 mod guarantors;
 mod koha_contents;
 mod koha_covers;

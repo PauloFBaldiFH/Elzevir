@@ -599,6 +599,8 @@ impl WriteCommand {
             Self::Serials(_) => Permission::SerialSettings,
             // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
             Self::Currencies(_) => Permission::Currencies,
+            // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
+            Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).
             Self::Budgets(_) => Permission::Budgets,
             // Koha: `serials.create_subscription`, `edit_subscription` and
@@ -645,6 +647,11 @@ impl WriteCommand {
         match self {
             Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
+            }
+            // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
+            // item 15); the writer then checks the fund itself.
+            Self::Budgets(command) if command.changes_a_fund() => {
+                granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
             }
             _ => granted.contains(&self.permission()),
         }

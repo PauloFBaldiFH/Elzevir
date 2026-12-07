@@ -6,9 +6,25 @@
 //! [`elzevir_domain::acquisitions`]; the writer reads the rows they need in the command's
 //! transaction and applies them there.
 
+use std::collections::BTreeSet;
+
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId, BudgetRefusal};
-use elzevir_domain::acquisitions::fund::FundRefusal;
+use elzevir_domain::acquisitions::fund::{Fund, FundCode, FundId, FundRefusal};
+use elzevir_domain::catalog::BranchId;
 use serde::{Deserialize, Serialize};
+
+use crate::staff::StaffId;
+
+/// A fund as staff fill it in: its fields, its owner and its users (item 9).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FundDraft {
+    /// Its fields; the parent, when given, is a fund of the same budget.
+    pub fund: Fund,
+    /// The staff account that owns it.
+    pub owner: Option<StaffId>,
+    /// The staff accounts named as its users.
+    pub users: BTreeSet<StaffId>,
+}
 
 /// A change to the budgets or their funds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +41,32 @@ pub enum BudgetCommand {
     },
     /// Deletes a budget without funds (item 13).
     DeleteBudget(BudgetId),
+    /// Adds a fund to an unlocked budget (items 9 to 12). `desk` is the branch the staff
+    /// member works at, which a fund's rule may name.
+    AddFund {
+        /// The budget.
+        budget: BudgetId,
+        /// The fund.
+        draft: FundDraft,
+        /// The staff member's desk.
+        desk: Option<BranchId>,
+    },
+    /// Saves a fund, moving it when its parent changes (items 9 to 12).
+    EditFund {
+        /// The fund.
+        id: FundId,
+        /// What it becomes.
+        draft: FundDraft,
+        /// The staff member's desk.
+        desk: Option<BranchId>,
+    },
+    /// Deletes a fund without funds under it (item 13).
+    DeleteFund {
+        /// The fund.
+        id: FundId,
+        /// The staff member's desk.
+        desk: Option<BranchId>,
+    },
 }
 
 impl BudgetCommand {
@@ -35,7 +77,20 @@ impl BudgetCommand {
             Self::AddBudget(_) => "acquisitions.add_budget",
             Self::EditBudget { .. } => "acquisitions.edit_budget",
             Self::DeleteBudget(_) => "acquisitions.delete_budget",
+            Self::AddFund { .. } => "acquisitions.add_fund",
+            Self::EditFund { .. } => "acquisitions.edit_fund",
+            Self::DeleteFund { .. } => "acquisitions.delete_fund",
         }
+    }
+
+    /// Whether this command changes a fund rather than a budget: fund commands need the
+    /// permission `funds` or `all_funds` (item 15).
+    #[must_use]
+    pub const fn changes_a_fund(&self) -> bool {
+        matches!(
+            self,
+            Self::AddFund { .. } | Self::EditFund { .. } | Self::DeleteFund { .. }
+        )
     }
 }
 
@@ -46,6 +101,10 @@ pub enum BudgetOutput {
     BudgetSaved(BudgetId),
     /// The budget is gone.
     BudgetDeleted(BudgetId),
+    /// The fund is saved.
+    FundSaved(FundId),
+    /// The fund is gone.
+    FundDeleted(FundId),
 }
 
 /// Why a budget write was refused.
@@ -60,6 +119,24 @@ pub enum BudgetChangeRefusal {
     /// No budget has this id.
     #[error("there is no such budget")]
     UnknownBudget(BudgetId),
+    /// No fund has this id.
+    #[error("there is no such fund")]
+    UnknownFund(FundId),
+    /// The budget is locked, so its funds stay as they are (item 8).
+    #[error("the budget is locked")]
+    Locked,
+    /// Another fund of the budget has this code (item 9).
+    #[error("the budget already has a fund {}", .0.as_str())]
+    CodeTaken(FundCode),
+    /// The staff member may not edit this fund, or the fund it would go under (item 12).
+    #[error("this fund is not one you may edit")]
+    NotYours,
+    /// The branch named does not exist.
+    #[error("there is no such branch")]
+    UnknownBranch(BranchId),
+    /// The owner or a user named is not a staff account.
+    #[error("there is no such staff account")]
+    UnknownStaff(StaffId),
 }
 
 /// A storage failure, or a refusal, while reading or changing budgets.
@@ -87,6 +164,15 @@ pub struct BudgetLine {
     pub funds: usize,
 }
 
+/// A fund as its budget's page shows it (item 14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundLine {
+    /// The fund.
+    pub id: FundId,
+    /// Its fields, owner and users.
+    pub draft: FundDraft,
+}
+
 /// The budgets, read and changed.
 pub trait Budgets: Send + Sync {
     /// Every budget: active ones first, then the latest first day first.
@@ -95,13 +181,20 @@ pub trait Budgets: Send + Sync {
     /// [`BudgetsError::Unavailable`] when storage fails.
     fn budgets(&self) -> Result<Vec<BudgetLine>, BudgetsError>;
 
+    /// The funds of `budget`, by code without case; the page builds the tree from their
+    /// parents.
+    ///
+    /// # Errors
+    /// [`BudgetsError::Unavailable`] when storage fails.
+    fn funds(&self, budget: BudgetId) -> Result<Vec<FundLine>, BudgetsError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors
     /// [`BudgetsError`] when it is refused or storage fails.
     fn change_budgets(
         &self,
-        actor: crate::staff::StaffId,
+        actor: StaffId,
         command: BudgetCommand,
     ) -> Result<BudgetOutput, BudgetsError>;
 }
