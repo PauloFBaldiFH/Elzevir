@@ -17,6 +17,7 @@ use crate::koha_migration::{
 mod attributes;
 mod calendar;
 mod circulation;
+mod currencies;
 mod rules;
 mod statuses;
 mod suggestions;
@@ -25,6 +26,7 @@ mod suggestions;
 pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 
 pub use circulation::{FoundHold, FoundLoan, HoldState};
+pub use currencies::currencies;
 pub use suggestions::FoundSuggestion;
 
 /// What the Elzevir holds under Koha's numbers, read from the edge tables (item 2).
@@ -62,6 +64,8 @@ pub struct Footprint {
     pub status_names: BTreeMap<(StatusKind, i64), String>,
     /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
     pub suggestions: BTreeMap<String, FoundSuggestion>,
+    /// The currencies, by Koha's name (budgets.md, item 7).
+    pub currencies: BTreeMap<String, elzevir_domain::acquisitions::currency::Currency>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -137,6 +141,8 @@ pub enum Table {
     StatusDates,
     /// `suggestions`, by `suggestionid`.
     Suggestions,
+    /// `currency`, by its name.
+    Currencies,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -177,6 +183,8 @@ pub enum Cause {
     StatusNameTaken,
     /// The suggestion lacks what item 1 requires.
     Suggestion(crate::koha_migration::SuggestionLeftover),
+    /// The currency has no code or rate, repeats a code, or no active currency came.
+    Currency(crate::koha_migration::CurrencyLeftover),
 }
 
 /// A difference without a cause.
