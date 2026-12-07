@@ -3,6 +3,7 @@
 //! (docs/specs/serials/frequencies-and-patterns.md).
 
 pub mod frequency;
+pub mod names;
 pub mod numbering;
 pub mod prediction;
 pub mod receiving;
