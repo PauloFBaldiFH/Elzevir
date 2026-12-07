@@ -1118,6 +1118,84 @@ INSERT INTO `subscription` VALUES
     );
 }
 
+#[test]
+fn the_switch_brings_the_currencies_koha_stored() {
+    // docs/specs/acquisitions/budgets.md, item 7: the fictional currencies Koha's own code
+    // stored on the oracle. REAL, the active one, has no ISO code, as on the copy.
+    let recording = include_str!("../../elzevir-store/tests/data/koha-currencies-oracle.sql");
+    let dir = tempfile::tempdir().unwrap();
+    // verify-koha also reads the catalog, so the dump declares an empty one.
+    let dump = path(dir.path(), "library.sql");
+    let catalog = "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` text);";
+    std::fs::write(&dump, format!("{recording}{catalog}\n")).unwrap();
+    let run = |command: &str, data: &str, names: &[&str]| {
+        let mut args = vec![command, "--data-dir", data];
+        for name in names {
+            args.extend(["--currency", name]);
+        }
+        args.push(&dump);
+        let output = elzevir(&args);
+        (output.status.success(), text(&output.stdout))
+    };
+    let has = |report: &str, lines: &[&str]| {
+        for line in lines {
+            assert!(
+                report.lines().any(|found| found == *line),
+                "{line} not in\n{report}"
+            );
+        }
+    };
+    let (done, report) = run("migrate-koha", &path(dir.path(), "unnamed"), &[]);
+    assert!(done);
+    has(
+        &report,
+        &[
+            "currencies: 0 brought, 0 already here",
+            "currencies without a code: PESO, REAL",
+        ],
+    );
+    let data = path(dir.path(), "data");
+    let (done, report) = run("migrate-koha", &data, &["REAL=BRL"]);
+    assert!(done);
+    has(
+        &report,
+        &[
+            "currencies: 5 brought, 0 already here",
+            "currencies whose code --currency gave: 1",
+            "currencies without a symbol, given their code as symbol: 1",
+            "currencies without a code: PESO",
+        ],
+    );
+    let (done, report) = run("verify-koha", &data, &["REAL=BRL"]);
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "currencies: 8 in the dump, 5 in the Elzevir, 3 left out with a cause, 0 differences without a cause",
+            "  a currency left out without a rate: 1 (currency LIBRA)",
+            "  a currency left out giving a code another Koha currency already gave: 1 (currency USD)",
+        ],
+    );
+    // Checked without the names the switch was given, what it brought has no cause.
+    let (done, report) = run("verify-koha", &data, &[]);
+    assert!(!done);
+    assert!(
+        report.contains("WITHOUT A CAUSE currency REAL: "),
+        "{report}"
+    );
+    // Changing a stored rate is a difference without a cause.
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let changed = "UPDATE currencies SET rate = rate + 1 WHERE code = 'EUR'";
+    assert_eq!(database.execute(changed, []).unwrap(), 1);
+    drop(database);
+    let (done, report) = run("verify-koha", &data, &["REAL=BRL"]);
+    assert!(!done);
+    assert!(
+        report.contains("WITHOUT A CAUSE currency EURO: rate differs"),
+        "{report}"
+    );
+}
+
 const PDF: &str = "0123456789abcdef0123456789abcdef";
 const PNG: &str = "11111111111111111111111111111111";
 const PRIVATE: &str = "22222222222222222222222222222222";

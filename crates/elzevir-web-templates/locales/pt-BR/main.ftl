@@ -2612,6 +2612,13 @@ contents-md-numbered = Lista numerada
 contents-md-link = Link
 contents-md-quote = Citação
 contents-md-table = Tabela
+contents-md-notice = Aviso em destaque
+# The labels of the notice boxes of Markdown (page-builder.md, item 31).
+markdown-notice-note = Nota
+markdown-notice-tip = Dica
+markdown-notice-important = Importante
+markdown-notice-warning = Aviso
+markdown-notice-caution = Cuidado
 contents-md-sample-text = texto
 contents-md-sample-heading = Título
 contents-md-sample-item = Item

@@ -32,7 +32,7 @@ The library publishes news (dated announcements, such as a holiday closing or a 
 
 ### The text (part a)
 
-9. **Markdown.** The text is CommonMark with tables and strikethrough. The server turns it into HTML when a page is built, with these rules, so the stored text can never bring a script or a style into a page:
+9. **Markdown.** The text is CommonMark with tables, strikethrough and the notices of GitHub Flavored Markdown ([page builder](page-builder.md), item 31). The server turns it into HTML when a page is built, with these rules, so the stored text can never bring a script or a style into a page:
    - HTML written in the text is shown as text, never as markup;
    - a link keeps its address only when it is `http`, `https`, `mailto` or `tel`, or a path of the same site (it starts with one `/`); any other link becomes its text alone;
    - an image is shown only when its address is a path of the same site, such as an image the server keeps (part c); otherwise it becomes a link to the address with the image's description, since the page security policy loads images only from the server itself, and an outside image would tell a third party who reads the page;

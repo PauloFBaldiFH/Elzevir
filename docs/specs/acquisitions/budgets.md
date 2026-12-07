@@ -6,8 +6,8 @@ A library spends its acquisitions money from **budgets** (a period with a total,
 
 - **11.3a**: currencies, their page and permission, and their switch (items 1 to 7).
 - **11.3b**: budgets and the fund tree, who may use a fund, the totals as one pure function, and the suggestion's fund and price (items 8 to 23), in three parts:
-  - **11.3b1**: budgets and funds with their rules, pages and permissions (items 8 to 16 and 23);
-  - **11.3b2**: the totals of a fund and of its subtree (items 17 to 20), proven against Koha's sums on recorded order lines;
+  - **11.3b1**: budgets and funds with their rules, pages and permissions (items 8 to 15 and 23), in three steps: the rules as pure functions (b1a), their storage, commands and permissions (b1b), and the pages (b1c);
+  - **11.3b2**: the totals of a fund and of its subtree and its warnings (items 16 to 20), proven against Koha's sums on recorded order lines;
   - **11.3b3**: the switch of budgets, funds and their users, and the suggestion's fund, price and currency (items 21 and 22).
 - **11.3c**: closing the year: copying a budget with its funds and moving unreceived lines (items 24 to 27), with the ADR on prices and the cent.
 
@@ -28,13 +28,14 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
    - the rate, symbol, position, space, active and archived flags come as they are (a missing symbol becomes the code, a longer one is cut to 5 characters, both counted); a code the Elzevir already has stays as it is, so running the switch again adds nothing, and an active Koha currency that is new takes the place of the Elzevir's active one; a rate with more than 5 decimal places cannot occur (Koha's column has 5); a rate of 0 or empty is listed and the row is left out, except the active one, which gets 1;
    - two Koha rows that give the same code are listed and the second is left out; Koha's name stays beside the code (table `koha_currencies`) so later tasks map vendors, lines and suggestions to the currency; `--currency` wins over `isocode` and the name, since the person running the switch typed it;
    - a dump with no active currency, or whose active one is left out, is reported, and the switch asks for `--currency`;
-   - `verify-koha` compares the currencies by Koha name: code, rate and flags.
+   - `verify-koha` compares the currencies by Koha name: code, rate, symbol and flags; it takes the same `--currency` names as the switch, and a currency it would leave out but finds in the Elzevir is a difference without a cause.
+   - Proof: `tools/koha-parity/currencies_switch.pl` stored fictional currencies with Koha's own code on the oracle, inside a transaction undone afterward, and recorded them in `crates/elzevir-store/tests/data/koha-currencies-oracle.sql`. Koha accepted a second currency with USD's ISO code, one without a rate and one without a symbol, and storing an active currency took the flag from the other each time. The store replays the stores and keeps the same active currency after each one, and the CLI test runs `migrate-koha` and `verify-koha` on the recording.
 
 ### Budgets and funds (11.3b)
 
-8. **The budget.** A budget has a description (1 to 200 characters), a first and a last day (the last not before the first), a total (an amount in the active currency, optional), active and locked flags. Koha: `aqbudgetperiods`. Active budgets are the ones whose funds are offered for new lines; a locked budget's funds and amounts cannot be changed (Koha hides the edit links of a locked budget's funds).
-9. **The fund.** A fund belongs to one budget and has a code (1 to 30 characters, unique within its budget, since the year close and the switch match funds by code), a name (1 to 80 characters), an optional parent fund of the same budget, an optional branch, an allocated amount (zero or more), two optional warning thresholds (a percentage of the allocated amount, and an amount), notes, an optional owner (a staff account) and who may use it (item 12). Koha: `aqbudgets`.
-10. **Amounts given.** The funds without a parent cannot be given together more than the budget's total, when it has one; the children of a fund cannot be given together more than their parent (Koha: `admin/check_parent_total.pl`, return codes 2 and 1). Editing a fund counts its own old amount as free. Koha warns in the browser and saves anyway; the Elzevir refuses with the amount still free.
+8. **The budget.** A budget has a description (1 to 200 characters), a first and a last day (the last not before the first), a total (an amount in the active currency, optional; a total of zero means none, as Koha's `check_parent_total.pl` reads it), active and locked flags. Koha: `aqbudgetperiods`. Active budgets are the ones whose funds are offered for new lines; a locked budget's funds and amounts cannot be changed (Koha hides the edit links of a locked budget's funds).
+9. **The fund.** A fund belongs to one budget and has a code (1 to 30 characters, unique within its budget without regard to case, since the year close and the switch match funds by code and Koha's database compares codes without case), a name (1 to 80 characters), an optional parent fund of the same budget, an optional branch, an allocated amount (zero or more), two optional warning thresholds (a percentage of the allocated amount with two decimal places, up to 1,000%, and an amount; zero means none, as Koha's default), notes, an optional owner (a staff account) and who may use it (item 12). Koha: `aqbudgets`.
+10. **Amounts given.** The funds without a parent cannot be given together more than the budget's total, when it has one; the children of a fund cannot be given together more than their parent (Koha: `admin/check_parent_total.pl`, return codes 2 and 1). Editing a fund counts its own old amount as free. Lowering a fund below what its children were given, or a budget's total below what its top funds were given, is refused too, so the rule holds after every change. Koha warns in the browser and saves anyway, and does not warn at all when nothing is free (its check reads a free amount of 0 as "no limit"); the Elzevir refuses with the amount still free. Amounts are kept in millionths (Koha's `decimal(28,6)`) and typed with the reader's decimal mark (a comma in Portuguese, a point in English), the other mark grouping thousands.
 11. **Moving a fund.** A fund cannot become a child of itself or of one of its descendants (Koha: `CheckBudgetParent`), nor of a fund of another budget.
 12. **Who may use a fund.** Each fund says who may order from it, Koha's `budget_permission`:
     - anyone with the acquisitions permissions (0);
@@ -70,7 +71,7 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
 
 ## 2. Edge cases
 
-1. A budget total of 1,000.00 with two top funds of 600.00: a third of 500.00 is refused with 400.00 free; editing a 600.00 fund to 1,000.00 is refused, to 400.00 accepted.
+1. A budget total of 1,000.00 with two top funds of 300.00: a third of 500.00 is refused with 400.00 free, one of 400.00 accepted; editing one of the 300.00 funds to 800.00 is refused with 700.00 free, to 700.00 accepted.
 2. A child given more than its parent has free: refused with the amount free.
 3. Moving "Books" under "Books > Children": refused.
 4. Making EUR active while BRL is active: BRL loses the flag, EUR's rate becomes 1.

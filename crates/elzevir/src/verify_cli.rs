@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use clap::Args;
 use elzevir_app::import::koha_sql::read_database_catalog;
 use elzevir_app::koha_migration::plan_with;
-use elzevir_app::koha_verify::{Cause, Table, TableCheck, Unexplained, verify};
+use elzevir_app::koha_verify::{Cause, Table, TableCheck, Unexplained, currencies, verify};
 
 use crate::koha_migration_cli::{circulation_leftover, leftover, open};
 use crate::open_store;
@@ -21,10 +21,15 @@ pub(crate) struct VerifyKohaArgs {
     data_dir: PathBuf,
     /// The dump the switch read (`.sql` or `.sql.gz`).
     dump: PathBuf,
+    /// The `--currency NAME=CODE` the switch was given
+    /// (docs/specs/acquisitions/budgets.md, item 7).
+    #[arg(long = "currency", value_name = "NAME=CODE")]
+    currencies: Vec<String>,
 }
 
 /// Prints the comparison and fails when a difference has no cause (items 1 to 3).
 pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
+    let currency_names = crate::koha_currencies_cli::names(&args.currencies)?;
     let data = open_store(&args.data_dir)?;
     let loaded = crate::config::load(&args.data_dir)?;
     let zone = loaded.time_zone;
@@ -37,7 +42,8 @@ pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
     let catalog = dump.koha_records();
     drop(dump);
     let found = data.store.koha_footprint().map_err(|e| e.to_string())?;
-    let checks = verify(&plan, &catalog, &found);
+    let mut checks = verify(&plan, &catalog, &found);
+    checks.push(currencies(&plan, &currency_names, &found));
     print!("{}", report(&checks));
     if let Some(notice) = authority_notice {
         print!("{notice}");
@@ -68,6 +74,7 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::StatusNames => ("item status names", "category and number"),
         Table::StatusDates => ("item status dates", "itemnumber"),
         Table::Suggestions => ("purchase suggestions", "suggestionid"),
+        Table::Currencies => ("currencies", "currency"),
     }
 }
 
@@ -95,6 +102,10 @@ fn cause(cause: &Cause) -> String {
         Cause::Suggestion(why) => format!(
             "a suggestion {}",
             crate::koha_suggestions_cli::leftover(*why)
+        ),
+        Cause::Currency(why) => format!(
+            "a currency left out {}",
+            crate::koha_currencies_cli::leftover(*why)
         ),
     }
 }
