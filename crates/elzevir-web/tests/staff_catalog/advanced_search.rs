@@ -418,3 +418,36 @@ async fn the_staff_panel_offers_the_call_number_and_acquisition_orders() {
     assert!(page.contains(r#"<option value="acquired-desc">Newest acquisition</option>"#));
     assert!(page.contains(r#"<input type="hidden" name="sort" value="call-number-desc">"#));
 }
+
+#[tokio::test]
+async fn a_koha_staff_search_address_leads_to_the_staff_listing() {
+    // docs/specs/catalog/advanced-search.md, items 51 and 52: staff fields and orders
+    // reach the staff.
+    let app = app();
+    let session = signed_in(&app).await;
+    let answer = send(
+        &app,
+        get(
+            "/cgi-bin/koha/catalogue/search.pl?idx=bc&q=000123&op=and&idx=ti,phr&q=dom%20casmurro&sort_by=acqdate_dsc",
+            Some(&session),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(answer.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        answer.headers()[header::LOCATION],
+        "/equipe/acervo?q=000123&in=barcode&in2=title&m2=phrase&op2=and&q2=dom%20casmurro&sort=acquired-desc"
+    );
+    // A catalog that never switched from Koha knows no biblionumber.
+    let unknown = send(
+        &app,
+        get(
+            "/cgi-bin/koha/catalogue/detail.pl?biblionumber=7",
+            Some(&session),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+}

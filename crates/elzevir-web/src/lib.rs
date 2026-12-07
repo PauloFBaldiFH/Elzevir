@@ -58,6 +58,7 @@ mod inventory_snapshot;
 mod item_move;
 mod item_status;
 mod items;
+mod koha_addresses;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -688,6 +689,7 @@ pub fn router(state: AppState) -> Router {
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
+        .merge(koha_addresses::routes())
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))

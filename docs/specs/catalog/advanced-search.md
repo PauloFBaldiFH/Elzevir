@@ -180,6 +180,12 @@ Evidence for step c2 (items 49 and 50):
 52. `GET /cgi-bin/koha/opac-detail.pl?biblionumber=N` (also `opac-MARCdetail.pl` and `opac-ISBDdetail.pl`) answers `303` to the record page of the Instance the switch brought from that biblionumber. A number the switch did not bring answers `404` with the OPAC's not-found page. Staff addresses (`/cgi-bin/koha/catalogue/detail.pl`, `catalogue/search.pl`) do the same for a signed-in staff member, towards the staff catalog.
 53. The translation is one pure function from Koha's parameters to Elzevir's, shared by step c4's switch.
 
+Evidence for step c3 (items 51 to 53):
+
+- `elzevir-app` (unit, `koha_addresses`): each of the 59 recorded Koha OPAC searches of parts a and b that is one Koha address (`tools/advanced-search-recorder/queries.tsv` and `queries-b.tsv`) becomes the Elzevir search recorded beside it, a location code becoming every place it was imported as; an empty operand is skipped with its operator kept in place, as Koha's `buildQuery` does; item types, `fic:0`, unknown codes, `nolimit` values and popularity are dropped; `limit-yr` in its four forms and the `yr,st-numeric` limit of Koha's next pages become years; a barcode row and the call number and acquisition orders reach only the staff.
+- `elzevir` (`tests/koha_addresses.rs`): over two fictional records switched with their `biblionumber`, the OPAC's three record addresses lead to the record, an unknown or missing number is the not-found page, the staff's addresses ask for a sign-in, and a search address with a location code and an item type leads to a search that lists only the record at that location.
+- `elzevir-web` (`tests/staff_catalog.rs`): a signed-in staff member's `catalogue/search.pl` address leads to the staff listing with a barcode row, a phrase row and the acquisition order; an unknown `biblionumber` is not found.
+
 #### Saved searches (step c4)
 
 54. **Save search** (`Salvar busca`) in the panel's footer saves the search shown under a name, up to 100 characters and unique without regard to case. The saved form is the search's address parameters (rows, filters, years, acquisition dates, order), up to 2,000 characters. Saved searches belong to the library, like saved lists ([batch](batch.md) item 18). A staff member with cataloguing permission saves, renames and deletes them; every staff member uses them.

@@ -8,6 +8,7 @@ mod admin;
 mod authority;
 pub(crate) mod authority_import;
 mod books;
+pub(crate) use books::{Content, audience, biography, literary_form, nature_of_contents};
 mod classification;
 mod content;
 mod description;
