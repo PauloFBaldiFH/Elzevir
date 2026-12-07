@@ -7,3 +7,4 @@ pub mod amount;
 pub mod budget;
 pub mod currency;
 pub mod fund;
+pub mod totals;
