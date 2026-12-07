@@ -87,9 +87,8 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             vec![instance(i.0), work(from.0), work(to.0)]
         }
         CatalogOutput::AuthorityUnlinked { works }
-        | CatalogOutput::AuthoritiesMerged { works, .. } => {
-            works.iter().map(|w| work(w.0)).collect()
-        }
+        | CatalogOutput::AuthoritiesMerged { works, .. }
+        | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
         CatalogOutput::HubTurnedSeries { hub, works } => {
             let mut entities = vec![EntityRef {
                 entity: EntityKind::Hub,
@@ -233,6 +232,18 @@ fn change_of(command: &WriteCommand) -> Change {
             }
             .to_owned(),
         )]),
+        CatalogCommand::LinkToRecords(linking) => Change::Edited(
+            ["Contributions", "Subjects"]
+                .into_iter()
+                .filter(|field| {
+                    linking.links.iter().any(|link| match link.from {
+                        LinkedAuthority::Agent(_) => *field == "Contributions",
+                        LinkedAuthority::Subject(_) => *field == "Subjects",
+                    })
+                })
+                .map(|field| Part::Field(field.to_owned()))
+                .collect(),
+        ),
         CatalogCommand::HubToSeries(_) => Change::Edited(vec![Part::Field("Series".to_owned())]),
         CatalogCommand::SaveItems(update) => Change::Items(update.rows.len()),
         CatalogCommand::AddItem(_) => Change::Items(1),

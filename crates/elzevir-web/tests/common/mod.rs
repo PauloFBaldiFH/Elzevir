@@ -460,6 +460,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 1
             }
             Edit::DeleteUnused(deletion) => unused_read(deletion)?,
+            Edit::LinkToRecords(linking) => linking_read(linking),
             Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
             Edit::Agent(update) => update.row_version,
@@ -714,6 +715,36 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         _pair: elzevir_app::authority_merge::MergedPair,
     ) -> Result<usize, CatalogReadError> {
         Ok(1)
+    }
+
+    /// Agent 20 is named by a record that also lists the spelling of catalog agent 21; two
+    /// records share the name of catalog agent 22.
+    fn link_input(&self) -> Result<elzevir_app::authority_linking::LinkInput, CatalogReadError> {
+        use elzevir_app::authority_linking::{Candidate, LinkInput, RecordHeading};
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_domain::catalog::AgentId;
+        let record = |id, heading: &str, variants: &[&str]| RecordHeading {
+            authority: LinkedAuthority::Agent(AgentId(id)),
+            kind: 1,
+            heading: heading.to_owned(),
+            version: 1,
+            variants: variants.iter().map(|v| (*v).to_owned()).collect(),
+        };
+        let candidate = |id, heading: &str| Candidate {
+            authority: LinkedAuthority::Agent(AgentId(id)),
+            kind: 1,
+            heading: heading.to_owned(),
+            version: 1,
+            works: 3,
+        };
+        Ok(LinkInput {
+            records: vec![
+                record(20, "Ribeiro, Lia, 1950-", &["Ribeyro, Lia"]),
+                record(23, "Silva, José, 1900-1970", &["Silva, José"]),
+                record(24, "Silva, José, 1950-", &["Silva, José"]),
+            ],
+            candidates: vec![candidate(21, "Ribeyro, Lia"), candidate(22, "Silva, José")],
+        })
     }
 
     /// Agents 5 and 7 and subject 4 are unused; one more is kept by an authority record.
@@ -1150,6 +1181,21 @@ fn unused_read(
         .unwrap_or(1))
 }
 
+/// The version of the first link's heading stands for the plan's.
+fn linking_read(linking: &elzevir_app::authority_linking::RecordLinking) -> i64 {
+    linking.links.first().map_or(1, |link| link.from_version)
+}
+
+/// Every link moves Work 1.
+fn linked_output(
+    linking: &elzevir_app::authority_linking::RecordLinking,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::HeadingsLinked {
+        links: linking.links.len(),
+        works: vec![WorkId(1)],
+    }
+}
+
 fn deleted_output(
     deletion: &elzevir_app::authority_unused::AuthorityDeletion,
 ) -> elzevir_app::catalog::CatalogOutput {
@@ -1240,6 +1286,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Merge(merge) => merged(merge),
         Edit::Distinct(_) => CatalogOutput::MarkedDistinct,
         Edit::DeleteUnused(deletion) => deleted_output(deletion),
+        Edit::LinkToRecords(linking) => linked_output(linking),
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),
             items: change.instances.len() * 2,

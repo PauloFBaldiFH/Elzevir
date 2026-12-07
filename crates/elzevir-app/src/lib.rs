@@ -7,6 +7,7 @@ pub mod advanced_search;
 pub mod appearance;
 pub mod authorities;
 pub mod authority_duplicates;
+pub mod authority_linking;
 pub mod authority_merge;
 pub mod authority_search;
 pub mod authority_sources;

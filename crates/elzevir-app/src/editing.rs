@@ -67,6 +67,9 @@ pub enum Edit {
     Distinct(Box<crate::authority_duplicates::DistinctAuthorities>),
     /// Unused authorities deleted (docs/specs/catalog/authority-merge.md, item 25).
     DeleteUnused(Box<crate::authority_unused::AuthorityDeletion>),
+    /// Headings linked to authority records (docs/specs/catalog/authority-merge.md, item
+    /// 32).
+    LinkToRecords(Box<crate::authority_linking::RecordLinking>),
     /// A Hub turned into a series (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
     /// A subject, and so every record that names it (docs/specs/catalog/authorities.md).

@@ -18,6 +18,7 @@ mod appearance;
 mod authorities;
 mod authority_import;
 mod authority_index;
+mod authority_linking;
 mod authority_merge;
 mod authority_unlink;
 mod authority_unused;
