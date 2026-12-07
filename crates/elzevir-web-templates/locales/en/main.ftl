@@ -2928,6 +2928,7 @@ staff-permission-serial_settings = Serial frequencies and patterns
 staff-permission-create_subscriptions = Create serial subscriptions
 staff-permission-edit_subscriptions = Edit serial subscriptions
 staff-permission-delete_subscriptions = Delete serial subscriptions
+staff-permission-receive_issues = Receive serial issues
 staff-permission-purchase_suggestions = Purchase suggestions
 staff-permission-currencies = Currencies and exchange rates
 staff-permission-budgets = Budgets and closing the year

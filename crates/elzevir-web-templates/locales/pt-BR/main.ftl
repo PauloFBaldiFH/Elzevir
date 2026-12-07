@@ -2914,6 +2914,7 @@ staff-permission-serial_settings = Frequências e padrões de periódicos
 staff-permission-create_subscriptions = Criar assinaturas de periódicos
 staff-permission-edit_subscriptions = Editar assinaturas de periódicos
 staff-permission-delete_subscriptions = Apagar assinaturas de periódicos
+staff-permission-receive_issues = Receber fascículos de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-permission-currencies = Moedas e taxas de câmbio
 staff-permission-budgets = Orçamentos e fechamento do ano

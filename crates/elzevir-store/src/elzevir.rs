@@ -144,30 +144,7 @@ fn dispatch(
             login,
             branch,
             grant,
-        }) => {
-            let db = tx.connection();
-            let staff: Option<i64> = db
-                .query_row(
-                    "SELECT s.id FROM staff_accounts s, branches b WHERE s.login=?1 AND b.id=?2",
-                    params![login, branch],
-                    |r| r.get(0),
-                )
-                .optional()
-                .map_err(StoreError::from)?;
-            let Some(staff) = staff else {
-                return Err(CommandFailed::Rejected(
-                    WriteRefusal::UnknownReportAssignment,
-                ));
-            };
-            let sql = if *grant {
-                "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
-            } else {
-                "DELETE FROM report_branch_grants WHERE staff_id=?1 AND branch_id=?2"
-            };
-            db.execute(sql, params![staff, branch])
-                .map_err(StoreError::from)?;
-            Ok(WriteOutput::ReportBranchUpdated)
-        }
+        }) => set_report_branch(tx, login, *branch, *grant),
         WriteCommand::Staff(StaffCommand::Create {
             login,
             password_hash,
@@ -190,8 +167,40 @@ fn dispatch(
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
+        WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
     }
+}
+
+/// Grants or revokes a staff member's report branch.
+fn set_report_branch(
+    tx: &WriteTx<'_>,
+    login: &str,
+    branch: i64,
+    grant: bool,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let db = tx.connection();
+    let staff: Option<i64> = db
+        .query_row(
+            "SELECT s.id FROM staff_accounts s, branches b WHERE s.login=?1 AND b.id=?2",
+            params![login, branch],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    let Some(staff) = staff else {
+        return Err(CommandFailed::Rejected(
+            WriteRefusal::UnknownReportAssignment,
+        ));
+    };
+    let sql = if grant {
+        "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM report_branch_grants WHERE staff_id=?1 AND branch_id=?2"
+    };
+    db.execute(sql, params![staff, branch])
+        .map_err(StoreError::from)?;
+    Ok(WriteOutput::ReportBranchUpdated)
 }
 
 fn create_staff(
