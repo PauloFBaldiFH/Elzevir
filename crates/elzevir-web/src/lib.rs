@@ -12,6 +12,7 @@ mod appearance;
 mod assets;
 mod authorities;
 mod authority_duplicates;
+mod authority_linking;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
@@ -1294,6 +1295,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/sem-uso",
             get(authority_unused::list).post(authority_unused::delete),
+        )
+        .route(
+            "/equipe/acervo/autoridades/ligar",
+            get(authority_linking::show).post(authority_linking::confirm),
         )
 }
 
