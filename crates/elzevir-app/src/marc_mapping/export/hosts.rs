@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Host entries back to `773` (docs/specs/catalog/parts-and-host.md, items 14 to 16).
+//! Host entries back to `773` and named parts back to `774`
+//! (docs/specs/catalog/parts-and-host.md, items 14 to 17).
 
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
 use elzevir_marc::{Field, Record, Subfield};
@@ -7,9 +8,9 @@ use elzevir_marc::{Field, Record, Subfield};
 use super::super::hosts::{TAGS, of_field};
 use super::fields::data_field;
 use super::{mapped, rebuild};
-use crate::hosts::described_host;
+use crate::hosts::{described_host, described_part};
 
-/// Rewrites the `773` fields when the host entries differ from those of `before`: an
+/// Rewrites the `773` and `774` fields when the relations differ from those of `before`: an
 /// unchanged entry keeps its original field (item 14), an entry whose place alone changed
 /// keeps its original field with the new `$g` (item 15), any other is written anew
 /// (item 16).
@@ -33,7 +34,9 @@ fn entries(description: &Description) -> Vec<Statement> {
     description
         .statements
         .iter()
-        .filter(|statement| described_host(statement).is_some())
+        .filter(|statement| {
+            described_host(statement).is_some() || described_part(statement).is_some()
+        })
         .cloned()
         .collect()
 }
@@ -80,13 +83,17 @@ fn with_places(field: &Field, places: &[&str]) -> Field {
     field
 }
 
-/// The `773` of an entry, in the order of Koha's `generate_marc_host_field` (item 16), with
-/// the relationship text first and the place last.
+/// The `773` of a host entry or the `774` of a named part, in the order of Koha's
+/// `generate_marc_host_field` (items 16 and 17), with the relationship text first and the
+/// place last.
 fn field_of(entry: &Statement) -> Field {
-    let Value::Resource(relation) = &entry.value else {
-        return data_field(*b"773", *b"0 ", &[]);
+    let (tag, host) = match described_host(entry) {
+        Some(host) => (*b"773", Some(host)),
+        None => (*b"774", described_part(entry)),
     };
-    let host = described_host(entry);
+    let Value::Resource(relation) = &entry.value else {
+        return data_field(tag, *b"0 ", &[]);
+    };
     let host_statements = host.map_or(&[][..], |h| h.statements.as_slice());
     let labels = |property: &str, of: &[Statement]| -> Vec<String> {
         of.iter()
@@ -128,13 +135,13 @@ fn field_of(entry: &Statement) -> Field {
     for (class, code) in [("Issn", b'x'), ("Isbn", b'z'), ("Identifier", b'o')] {
         subfields.extend(identifiers(host_statements, class).map(|v| (code, v)));
     }
-    let keys = crate::hosts::host_keys(std::slice::from_ref(entry));
-    subfields.extend(keys.into_iter().flatten().map(|key| (b'w', key.written())));
+    let keys = host.map(crate::hosts::keys_of).unwrap_or_default();
+    subfields.extend(keys.into_iter().map(|key| (b'w', key.written())));
     subfields.extend(literals("note").into_iter().map(|v| (b'n', v)));
     subfields.extend(places(entry).into_iter().map(|v| (b'g', v.to_owned())));
     let second = if relationship.is_empty() { b' ' } else { b'8' };
     let pairs: Vec<(u8, &str)> = subfields.iter().map(|(c, v)| (*c, v.as_str())).collect();
-    data_field(*b"773", [b'0', second], &pairs)
+    data_field(tag, [b'0', second], &pairs)
 }
 
 /// The main titles of the `bf:title` resources among `statements`.

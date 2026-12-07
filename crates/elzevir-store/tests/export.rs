@@ -240,6 +240,7 @@ fn every_imported_record_exports_as_bibframe_with_the_ontology_s_terms() {
             &held,
             &store.cover_ids(instance).unwrap(),
             store.deposit(instance).unwrap().as_ref(),
+            &store.instance_links(instance).unwrap(),
             &base,
         );
         assert_eq!(foreign_terms(&graph), Vec::<String>::new(), "record {id}");
@@ -282,6 +283,7 @@ fn every_imported_record_reads_back_from_its_turtle_as_stored() {
             &held,
             &store.cover_ids(instance).unwrap(),
             None,
+            &store.instance_links(instance).unwrap(),
             &base,
         ));
         let read = records_from(&read_turtle(&text).unwrap(), &base);

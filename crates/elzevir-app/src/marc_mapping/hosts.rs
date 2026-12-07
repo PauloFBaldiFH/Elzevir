@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Host item entries (`773`) as host entries of the Instance
-//! (docs/specs/catalog/parts-and-host.md, items 2, 9 and 10).
+//! Host item entries (`773`) and constituent unit entries (`774`) as relations of the
+//! Instance (docs/specs/catalog/parts-and-host.md, items 2, 9, 10 and 12).
 //!
 //! Each `773` becomes a `bf:relation` of the Instance: a `bf:Relation` with the
 //! `bf:relationship` `partof`, the host as a `bf:Instance` described in place, and the place
-//! in the host (`$g`) as `bf:part`. The indicators, `$7`, `$6` and `$8` are MARC coding and
-//! stay in the original record.
+//! in the host (`$g`) as `bf:part`. A `774` is the same with the relationship `part`
+//! ("contains") and the part described in place. The indicators, `$7`, `$6` and `$8` are
+//! MARC coding and stay in the original record.
 
 use elzevir_domain::statement::{Resource, Statement, Value};
 
 use super::titles::Owner;
 use super::{DataField, Marc, text};
-use crate::hosts::{ControlNumber, PART_OF, RELATIONSHIP_SCHEME};
+use crate::hosts::{ControlNumber, HAS_PART, PART_OF, RELATIONSHIP_SCHEME};
 
-/// The fields this module reads.
-pub(super) const TAGS: [&[u8; 3]; 1] = [b"773"];
+/// The fields this module reads, in tag order.
+pub(super) const TAGS: [&[u8; 3]; 2] = [b"773", b"774"];
 
-/// The host entries of the Instance, in record order.
+/// The host entries and named parts of the Instance, in record order.
 pub(super) fn of_instance(marc: &Marc<'_>) -> Vec<Statement> {
     marc.data_in(&TAGS)
         .filter_map(|(tag, field)| of_field(*tag, field))
@@ -24,11 +25,23 @@ pub(super) fn of_instance(marc: &Marc<'_>) -> Vec<Statement> {
         .collect()
 }
 
-/// The host entry one `773` gives; `None` when it neither names nor identifies a host.
+/// The relations of one of the two fields alone, in record order.
+pub(super) fn of_tag(marc: &Marc<'_>, tag: [u8; 3]) -> Vec<Statement> {
+    marc.data_in(&TAGS)
+        .filter(|(field_tag, _)| **field_tag == tag)
+        .filter_map(|(field_tag, field)| of_field(*field_tag, field))
+        .map(|(_, statement)| statement)
+        .collect()
+}
+
+/// The relation one `773` or `774` gives; `None` when it neither names nor identifies
+/// the other Instance.
 pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Statement)> {
-    if &tag != b"773" {
-        return None;
-    }
+    let relationship = match &tag {
+        b"773" => PART_OF,
+        b"774" => HAS_PART,
+        _ => return None,
+    };
     let host = described(field);
     let identifies = host
         .iter()
@@ -41,7 +54,7 @@ pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Sta
             property: "relationship".to_owned(),
             value: Value::Concept {
                 scheme: RELATIONSHIP_SCHEME.to_owned(),
-                code: PART_OF.to_owned(),
+                code: relationship.to_owned(),
             },
         },
         resource("associatedResource", "Instance", None, host),
@@ -65,7 +78,7 @@ pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Sta
     ))
 }
 
-/// The host as the field describes it (item 10).
+/// The other Instance as the field describes it (item 10).
 fn described(field: DataField<'_>) -> Vec<Statement> {
     let mut host = Vec::new();
     if let Some(title) = field.text(b't') {

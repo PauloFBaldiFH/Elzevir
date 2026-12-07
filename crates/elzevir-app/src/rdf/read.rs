@@ -194,6 +194,13 @@ impl Reader<'_> {
                 // supplements are the repository's, not statements (deposit.md, stage 5,
                 // item 24).
                 "instanceOf" | "hasItem" | "coverArt" => {}
+                // Links to the catalog's own Instances are derived from the host entries
+                // and named parts, which the `bf:relation` statements carry
+                // (parts-and-host.md, item 18).
+                "partOf" | "hasPart"
+                    if iri_of(object)
+                        .and_then(|iri| self.base.entity_of(iri))
+                        .is_some_and(|linked| linked.entity == EntityKind::Instance) => {}
                 "supplementaryContent"
                     if iri_of(object).is_some_and(|iri| self.base.is_deposit_part(iri)) => {}
                 "title" if !titled && main_title(object).is_some() => {
@@ -906,8 +913,15 @@ mod tests {
             &items(),
             &[CoverId(4)],
             Some(&deposit()),
+            // Links to other Instances are derived, so reading them back adds nothing
+            // (parts-and-host.md, item 18).
+            &crate::export::InstanceLinks {
+                hosts: vec![InstanceId(90)],
+                parts: vec![InstanceId(91), InstanceId(92)],
+            },
             &base,
         ));
+        assert!(text.contains("bf:hasPart"), "{text}");
         let read = records_from(&read_turtle(&text).unwrap(), &base);
         let mut record = stored.record;
         // Publication permission is local policy and is not asserted by the RDF graph.

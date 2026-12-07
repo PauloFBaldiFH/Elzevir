@@ -152,7 +152,14 @@ fn rdf_marks_an_uncontrolled_term_and_names_the_local_source() {
         work: WorkId(1),
         record: model(&record()),
     };
-    let turtle = write_turtle(&record_graph(&stored, &[], &[], None, &base));
+    let turtle = write_turtle(&record_graph(
+        &stored,
+        &[],
+        &[],
+        None,
+        &elzevir_app::export::InstanceLinks::default(),
+        &base,
+    ));
     assert!(
         turtle.contains("<http://id.loc.gov/ontologies/bflc/Uncontrolled>"),
         "{turtle}"
