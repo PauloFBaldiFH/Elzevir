@@ -58,6 +58,10 @@ pub(crate) struct SwitchFromKohaArgs {
     /// `koha_<instance>_upload`), for the public temporary uploads records link to.
     #[arg(long)]
     koha_temporary_uploads: Option<PathBuf>,
+    /// The ISO 4217 code of a Koha currency whose `isocode` and name are none, as
+    /// `REAL=BRL`; repeat it for each (docs/specs/acquisitions/budgets.md, item 7).
+    #[arg(long = "currency", value_name = "NAME=CODE")]
+    currencies: Vec<String>,
 }
 
 /// Everything read from the dump before the first write (item 4).
@@ -75,6 +79,7 @@ struct Read {
 pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     // Locked first: with a server running on the directory, nothing is read (item 2).
     let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
+    crate::koha_currencies_cli::names(&args.currencies)?;
     let crate::DataDir { store, _lock: lock } = open_store(&args.data_dir)?;
     let (store, lock) = (Arc::new(store), Arc::new(lock));
     let store = &store;
@@ -194,6 +199,15 @@ fn migrate_files(
     let (serials, serials_read) = crate::koha_serials_cli::migrate(store, plan)
         .map_err(|e| format!("serial frequencies and patterns: {e}"))?;
     report.push(crate::koha_serials_cli::report(&serials, &serials_read));
+
+    // Checked before the first write by `run`.
+    let names = crate::koha_currencies_cli::names(&args.currencies)?;
+    let (currencies, currencies_read) = crate::koha_currencies_cli::migrate(store, plan, &names)
+        .map_err(|e| format!("currencies: {e}"))?;
+    report.push(crate::koha_currencies_cli::report(
+        &currencies,
+        &currencies_read,
+    ));
 
     let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(store, plan)
         .map_err(|e| format!("purchase suggestions: {e}"))?;

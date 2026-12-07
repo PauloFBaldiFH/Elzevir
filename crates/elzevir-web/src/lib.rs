@@ -12,6 +12,7 @@ mod appearance;
 mod assets;
 mod authorities;
 mod authority_duplicates;
+mod authority_linking;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
@@ -1179,6 +1180,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
+        .route("/static/elzevir-markdown.js", get(assets::markdown_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
@@ -1294,6 +1296,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/sem-uso",
             get(authority_unused::list).post(authority_unused::delete),
+        )
+        .route(
+            "/equipe/acervo/autoridades/ligar",
+            get(authority_linking::show).post(authority_linking::confirm),
         )
 }
 

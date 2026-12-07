@@ -304,6 +304,8 @@
     const close = open + markdown.indexOf("](") - 2;
     text.focus();
     text.setSelectionRange(open, close);
+    // The page editor's live preview and unsaved-changes guard listen for input.
+    text.dispatchEvent(new Event("input", { bubbles: true }));
   };
   const send = async (box, input) => {
     const file = input.files?.[0];

@@ -2,7 +2,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get(heading_key) }}{% endblock %}
-{% block head %}{% if format == "blocks" %}<script type="module" src="/static/elzevir-pages.js"></script>{% endif %}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-markdown.js"></script>{% if format == "blocks" %}<script type="module" src="/static/elzevir-pages.js"></script>{% endif %}{% endblock %}
 {% block content %}
 <div class="contents-admin content-form{% if format == "blocks" %} has-preview{% endif %}">
 {% if format == "blocks" %}<div class="pb-switch" role="group" aria-label="{{ t.get("contents-editor-view") }}" hidden><button type="button" class="note-mini" data-pb-show="edit" aria-pressed="true">{{ t.get("contents-editor-edit") }}</button><button type="button" class="note-mini" data-pb-show="preview" aria-pressed="false">{{ t.get("contents-preview-pane") }}</button></div>{% endif %}
@@ -34,6 +34,7 @@
     {% for block in new_blocks %}<template class="pb-new" data-kind="{{ block.kind }}">{% include "staff_content_block.html" %}</template>{% endfor %}
     <template id="pb-add-menu"><details class="pb-add-menu"><summary class="quiet">{{ t.get("contents-block-add") }}</summary><div class="pb-add-list">{% for kind in block_kinds %}<button type="button" class="pb-add-choice" data-pb-add="{{ kind.value }}"><svg class="ico pb-add-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#block-{{ kind.value }}"></use></svg><span class="pb-add-name">{{ kind.label }}</span><span class="pb-add-about">{{ kind.about }}</span></button>{% endfor %}</div></details></template>
   </fieldset>{% else %}<label for="content-text">{{ t.get("contents-field-text") }}</label>
+  {% let md_image = true %}{% include "markdown_bar.html" %}
   <textarea id="content-text" name="text" rows="16" required aria-describedby="content-text-hint">{{ text }}</textarea>
   <p class="form-hint" id="content-text-hint">{{ t.get("contents-text-hint") }}</p>
   <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="content-text" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>

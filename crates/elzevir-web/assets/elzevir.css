@@ -2176,6 +2176,19 @@ main:has(.content-reading) { max-width: 46rem; }
 .note-links { display: flex; gap: 6px; }
 .note-links .note-mini { font-family: var(--elzevir-font); }
 
+/* The Markdown bar (docs/specs/interface/page-builder.md, item 23): shown by
+   elzevir-markdown.js and joined to the top of its textarea. */
+.has-md-bar .md-bar[hidden] { display: flex; }
+.md-bar { flex-wrap: wrap; gap: 2px; align-items: center; margin-bottom: -6px; padding: 4px; border: 1px solid var(--elzevir-color-border-strong); border-bottom-color: var(--elzevir-color-border); border-radius: 9px 9px 0 0; background: var(--elzevir-color-hub-bg); }
+.has-md-bar .md-bar + textarea { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.md-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 30px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--elzevir-color-text); font: inherit; font-size: 0.85rem; font-weight: 650; cursor: pointer; }
+.md-tool:hover { border-color: var(--elzevir-color-border-strong); background: var(--elzevir-color-surface); }
+.md-tool:focus-visible { outline: 2px solid var(--elzevir-tone-catalog); outline-offset: 1px; }
+.md-tool .ico { width: 16px; height: 16px; }
+.md-strong { font-weight: 800; }
+.md-em { font-style: italic; font-family: Georgia, "Times New Roman", serif; }
+@media (pointer: coarse) { .md-tool { min-width: 40px; height: 40px; } }
+
 /* Images of news and pages (docs/specs/interface/news-and-pages.md, item 17). */
 .content-image { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 2px 0 6px; }
 .content-image .tool-btn { cursor: pointer; }

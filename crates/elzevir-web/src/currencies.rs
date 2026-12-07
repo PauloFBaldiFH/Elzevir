@@ -320,7 +320,8 @@ async fn submit(
         Ok(Err(CurrenciesError::Refused(refusal))) => {
             Some(Err(refused(t.get(refusal_key(&refusal)))))
         }
-        Ok(Err(_)) | Err(_) => None,
+        // The page never sends the switch's command, so its answer means a mix-up.
+        Ok(Ok(CurrencyOutput::KohaMigrated(_)) | Err(_)) | Err(_) => None,
     }
 }
 

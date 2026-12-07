@@ -43,6 +43,7 @@
           <p><label for="{{ field }}-icon">{{ t.get("contents-card-icon") }}</label><select id="{{ field }}-icon" name="{{ field }}-icon">{% for icon in button.icons %}<option value="{{ icon.value }}"{% if icon.selected %} selected{% endif %}>{{ icon.label }}</option>{% endfor %}</select></p>
         </div>
         <label for="{{ field }}-body">{{ t.get("contents-card-text") }}</label>
+        {% let md_image = false %}{% include "markdown_bar.html" %}
         <textarea id="{{ field }}-body" name="{{ field }}-body" rows="4" maxlength="2000">{{ button.body }}</textarea>{% endif %}
         <div class="pb-edit-row">
           <p><label for="{{ field }}-label">{% if block.kind == "cards" %}{{ t.get("contents-card-link-label") }}{% else %}{{ t.get("contents-button-label") }}{% endif %}</label><input id="{{ field }}-label" name="{{ field }}-label" type="text" maxlength="{% if block.kind == "links" %}60{% else %}40{% endif %}" value="{{ button.label }}"></p>
@@ -61,6 +62,7 @@
         {% if let Some(unavailable) = button.unavailable %}<p class="pb-unavailable" role="note">{{ unavailable }}</p>{% endif %}
       </fieldset>{% endfor %}
       {% if block.kind == "text" %}<label for="block-{{ block.number }}-text">{{ t.get("contents-field-text") }}</label>
+      {% let md_image = true %}{% include "markdown_bar.html" %}
       <textarea id="block-{{ block.number }}-text" name="block-{{ block.number }}-text" rows="8">{{ block.text }}</textarea>
       <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="block-{{ block.number }}-text" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
         <label class="tool-btn" for="block-{{ block.number }}-image">{{ t.get("contents-add-image") }}</label>
