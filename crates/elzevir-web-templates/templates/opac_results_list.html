@@ -50,4 +50,5 @@
     {% if has_next %}<a href="{{ page_base }}&amp;page={{ page + 1 }}" rel="next">{{ t.get("opac-results-next") }}</a>{% endif %}
   </nav>
   {% endif %}
+  {% if let Some(suggestion) = suggestion %}{% include "did_you_mean.html" %}{% endif %}
 </section>

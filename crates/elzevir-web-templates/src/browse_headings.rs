@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! One page of a field's headings, for the staff listing and the OPAC
-//! (docs/specs/catalog/advanced-search.md, item 58).
+//! (docs/specs/catalog/advanced-search.md, item 58), and the spelling suggestion (item 60).
 
 use crate::I18n;
 
@@ -15,6 +15,15 @@ pub struct HeadingsView {
     pub previous_url: Option<String>,
     /// The page after, when there is one.
     pub next_url: Option<String>,
+}
+
+/// "Did you mean …?" under a search that found nothing (item 60).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Suggestion {
+    /// The corrected search's words.
+    pub text: String,
+    /// The corrected search.
+    pub url: String,
 }
 
 /// One heading of the page.

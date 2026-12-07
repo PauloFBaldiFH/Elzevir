@@ -44,6 +44,7 @@ mod contents;
 mod cover_lookups;
 mod cover_searches;
 mod covers;
+mod currencies;
 mod desk_day;
 mod desk_notices;
 mod digest;

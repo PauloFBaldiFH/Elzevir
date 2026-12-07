@@ -326,21 +326,34 @@ pub(crate) async fn search(
         codes.digital_collections =
             facets::digital_collection_names(reader, Some(&counts), &params.filters)?;
         let panel = Some((counts, codes));
+        // A search with words that found nothing offers a corrected one (item 60).
+        let suggestion = if results.total == 0 && headings.is_none() {
+            elzevir_app::spelling::suggestion(
+                &*ports.index,
+                &params.rows,
+                params.query(),
+                SearchScope::Public,
+            )?
+            .map(|fixed| crate::browse_view::suggestion(&fixed, params.asked()))
+        } else {
+            None
+        };
         // Covers that cannot be read leave the placeholders (covers.md, item 9).
         let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
         let covers = covers
             .and_then(|covers| covers.main_covers(&instances).ok())
             .unwrap_or_default();
-        Ok::<_, opac::OpacError>((results, covers, panel, params, headings))
+        Ok::<_, opac::OpacError>((results, covers, panel, params, (headings, suggestion)))
     })
     .await;
-    let Ok(Ok((results, covers, panel, params, headings))) = found else {
+    let Ok(Ok((results, covers, panel, params, (headings, suggestion)))) = found else {
         return unavailable();
     };
     let refined = panel
         .as_ref()
         .map(|(counts, codes)| refinement(&state, &params, counts, codes));
-    let page = results_page(&state, &results, &covers, refined, headings);
+    let mut page = results_page(&state, &results, &covers, refined, headings);
+    page.suggestion = suggestion;
     if headers.contains_key("hx-request") {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -510,6 +523,7 @@ fn results_page<'a>(
             .unwrap_or_default(),
         panel: refinement.map(|refined| refined.panel),
         headings,
+        suggestion: None,
     }
 }
 

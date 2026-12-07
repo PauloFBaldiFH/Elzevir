@@ -489,3 +489,30 @@ async fn browsing_lists_headings_that_open_their_exact_search() {
     assert_eq!(page.matches(r#"<option value="browse""#).count(), 1);
     assert!(page.contains(r#"data-browse-fields="title author subject series""#));
 }
+
+#[tokio::test]
+async fn a_search_that_finds_nothing_offers_the_corrected_one() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=vemto%20azul&f=language%3Apor",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    // Zero reads as none, not as one.
+    assert!(page.contains("No records found"), "{page}");
+    // The corrected search keeps the filters in force.
+    assert!(page.contains(
+        r#"<p class="did-you-mean">Did you mean: <a href="/equipe/acervo?q=vento%20azul&#38;f=language%3Apor">vento azul</a></p>"#
+    ), "{page}");
+    // A search that finds something offers nothing.
+    let found = body(send(&app, get("/equipe/acervo?q=vento", Some(&session), None)).await).await;
+    assert!(!found.contains("did-you-mean"));
+}

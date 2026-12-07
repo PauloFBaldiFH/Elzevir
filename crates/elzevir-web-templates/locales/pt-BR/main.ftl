@@ -1934,6 +1934,7 @@ staff-catalog-next = Mais registros
 staff-catalog-empty = Nada para mostrar.
 facet-strip-label = Filtrar a listagem
 facet-families = { $count ->
+    [0] Nenhuma família
     [one] Uma família
    *[other] { $count } famílias
 }
@@ -2112,6 +2113,7 @@ browse-none = Nenhum cabeçalho daqui em diante.
 browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
+did-you-mean = Você quis dizer:
 search-op-and = e
 search-op-or = ou
 search-op-not = exceto
@@ -2129,6 +2131,7 @@ sort-call-number-desc = Número de chamada (inversa)
 sort-acquired = Aquisição mais antiga
 sort-acquired-desc = Aquisição mais recente
 staff-catalog-count = { $count ->
+    [0] Nenhum registro encontrado
     [one] Um registro encontrado
    *[other] { $count } registros encontrados
 }
@@ -2860,6 +2863,7 @@ staff-permission-create_subscriptions = Criar assinaturas de periódicos
 staff-permission-edit_subscriptions = Editar assinaturas de periódicos
 staff-permission-delete_subscriptions = Apagar assinaturas de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
+staff-permission-currencies = Moedas e taxas de câmbio
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -3301,6 +3305,14 @@ subscription-form-end-hint = Opcional com uma duração; vazia, a duração a ca
 subscription-form-grace-hint = Dias de espera antes de um fascículo esperado ficar atrasado.
 subscription-form-save = Salvar assinatura
 subscription-form-cancel = Cancelar
+subscription-preview-title = Fascículos que vai receber
+subscription-preview-hint = Marque o fascículo que não vai sair. A lista acompanha cada mudança acima.
+subscription-preview-refresh = Mostrar os fascículos de novo
+subscription-preview-skip-numbers = Fascículos que não saem pulam o número
+subscription-preview-weekdays = Dias em que não sai
+subscription-preview-comes-out = Não sai
+subscription-preview-skip-issue = { $number } não sai
+subscription-preview-incomplete = Os fascículos aparecem aqui quando a previsão estiver preenchida.
 subscription-page-back = Todas as assinaturas
 subscription-page-expected = Próximo fascículo
 subscription-page-none-expected = Nenhum fascículo previsto.

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A page of headings as the staff listing and the OPAC show it
-//! (docs/specs/catalog/advanced-search.md, item 58).
+//! (docs/specs/catalog/advanced-search.md, item 58), and the spelling suggestion (item 60).
 
 use elzevir_app::advanced_search::{Mode, Row, Rows};
 use elzevir_app::browse::{BROWSE_BEFORE_PARAM, BROWSE_FROM_PARAM, BrowseField, BrowsePage};
-use elzevir_web_templates::{HeadingLine, HeadingsView, url_encode};
+use elzevir_web_templates::{HeadingLine, HeadingsView, Suggestion, url_encode};
 
 use crate::facets::{self, Asked};
 
@@ -46,5 +46,25 @@ pub(crate) fn view(page: &BrowsePage, field: BrowseField, asked: Asked<'_>) -> H
             .as_ref()
             .map(|key| paged(BROWSE_BEFORE_PARAM, key)),
         next_url: page.next.as_ref().map(|key| paged(BROWSE_FROM_PARAM, key)),
+    }
+}
+
+/// "Did you mean …?" for the corrected rows `fixed` of the search `asked`: their words,
+/// and the search with them in place of the rows typed (item 60).
+pub(crate) fn suggestion(fixed: &Rows, asked: Asked<'_>) -> Suggestion {
+    let text = std::iter::once(&fixed.first)
+        .chain(&fixed.later)
+        .filter(|row| row.has_text())
+        .map(|row| row.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" · ");
+    Suggestion {
+        text,
+        url: Asked {
+            query: &fixed.first.text,
+            rows: fixed,
+            ..asked
+        }
+        .url(),
     }
 }

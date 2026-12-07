@@ -4,7 +4,7 @@
 use askama::Template;
 
 use crate::advanced_panel::AdvancedPanel;
-use crate::{Badge, GridOption, HeadingsView, I18n};
+use crate::{Badge, GridOption, HeadingsView, I18n, Suggestion};
 
 /// The listing page, or only its rows for the next page.
 #[derive(Template)]
@@ -47,6 +47,9 @@ pub struct StaffCatalog<'a> {
     /// A page of headings in place of the families, when row 1 browses
     /// (docs/specs/catalog/advanced-search.md, item 58).
     pub headings: Option<HeadingsView>,
+    /// A corrected search, when this one found nothing
+    /// (docs/specs/catalog/advanced-search.md, item 60).
+    pub suggestion: Option<Suggestion>,
 }
 
 /// The rows the batch change of Items chooses from, each list in name order.

@@ -215,6 +215,7 @@ staff-catalog-next = More records
 staff-catalog-empty = Nothing to show.
 facet-strip-label = Narrow the listing
 facet-families = { $count ->
+    [0] No families
     [one] One family
    *[other] { $count } families
 }
@@ -394,6 +395,7 @@ browse-none = No heading from here on.
 browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
+did-you-mean = Did you mean:
 search-op-and = and
 search-op-or = or
 search-op-not = not
@@ -411,6 +413,7 @@ sort-call-number-desc = Call number (reverse)
 sort-acquired = Oldest acquisition
 sort-acquired-desc = Newest acquisition
 staff-catalog-count = { $count ->
+    [0] No records found
     [one] One record found
    *[other] { $count } records found
 }
@@ -2874,6 +2877,7 @@ staff-permission-create_subscriptions = Create serial subscriptions
 staff-permission-edit_subscriptions = Edit serial subscriptions
 staff-permission-delete_subscriptions = Delete serial subscriptions
 staff-permission-purchase_suggestions = Purchase suggestions
+staff-permission-currencies = Currencies and exchange rates
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -3315,6 +3319,14 @@ subscription-form-end-hint = Optional with a length; when empty, the length give
 subscription-form-grace-hint = Days to wait before an expected issue is late.
 subscription-form-save = Save subscription
 subscription-form-cancel = Cancel
+subscription-preview-title = Issues it will receive
+subscription-preview-hint = Tick an issue that will not come out. The list follows every change above.
+subscription-preview-refresh = Show the issues again
+subscription-preview-skip-numbers = Issues that do not come out skip their numbers
+subscription-preview-weekdays = Days it does not come out
+subscription-preview-comes-out = Does not come out
+subscription-preview-skip-issue = { $number } does not come out
+subscription-preview-incomplete = The issues show here once the prediction is filled in.
 subscription-page-back = All subscriptions
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.

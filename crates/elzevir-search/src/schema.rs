@@ -117,6 +117,11 @@ pub(crate) struct Fields {
     /// in key order (docs/specs/catalog/advanced-search.md, item 59). Never read by a
     /// query parser.
     pub(crate) browse_key: tantivy::schema::Field,
+    /// Each word of a searched field as `{field}\u{1f}{folded}` and, for its written form,
+    /// `{field}\u{1f}{folded}\u{1f}{lower-case}`, with `any` for every field, so a word
+    /// the index does not hold finds the nearest ones
+    /// (docs/specs/catalog/advanced-search.md, item 60). Never read by a query parser.
+    pub(crate) spelling: tantivy::schema::Field,
 }
 
 /// Set in [`Fields::family`] for a Hub, so a Hub and a Work with the same number are
@@ -235,6 +240,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         acquired_first: builder.add_u64_field(ACQUIRED_FIRST, FAST),
         acquired_last: builder.add_u64_field(ACQUIRED_LAST, FAST),
         browse_key: builder.add_text_field("browse_key", STRING),
+        spelling: builder.add_text_field("spelling", STRING),
     };
     (builder.build(), fields)
 }
