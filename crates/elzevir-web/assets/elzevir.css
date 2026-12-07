@@ -2873,3 +2873,27 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .library-pages-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .library-page-title { font-weight: 600; }
 .library-page-excerpt { margin: 2px 0 0; color: var(--elzevir-color-muted); font-size: .92rem; overflow-wrap: anywhere; }
+
+/* Tick boxes and "generate next" on the list of issues (receiving.md, item 28). */
+.issue-tick-form { display: grid; gap: 12px; }
+.issue-table .issue-tick { width: 2.2rem; padding-right: 0; }
+.issue-table .issue-tick input { width: 1.1rem; height: 1.1rem; margin: 2px 0 0; accent-color: var(--elzevir-color-primary); cursor: pointer; }
+.issue-tick-actions .tool-btn { cursor: pointer; color: var(--elzevir-color-text); }
+.issue-tick-actions .issue-delete-ticked { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.issue-delete-confirm { padding: 12px 16px; border: 1px solid var(--elzevir-color-error); border-radius: 12px; background: var(--elzevir-color-out-bg); }
+.issue-delete-confirm p { margin: 0 0 8px; }
+.issue-delete-confirm p:first-child { font-weight: 700; color: var(--elzevir-color-out-text); }
+.issue-delete-confirm button.danger { padding: 8px 16px; border-radius: 9px; background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); font: inherit; font-weight: 700; cursor: pointer; }
+.issue-generate { margin-top: 8px; padding: 14px 16px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); max-width: 48rem; }
+.subscription-page .issue-generate h2 { margin: 0 0 4px; }
+.issue-generate > .muted { margin: 0 0 10px; }
+.issue-generate form { display: grid; gap: 10px; }
+.issue-generate-choice { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; }
+.issue-generate-choice label, .issue-generate-today { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.issue-generate-fields { grid-template-columns: repeat(2, minmax(0, 12rem)); }
+@media (max-width: 40rem) {
+  .issue-table td.issue-tick { position: absolute; top: 10px; right: 12px; width: auto; padding: 0; }
+  .issue-table tbody tr { position: relative; }
+  .issue-table tbody th { padding-right: 2rem; }
+  .issue-generate-fields { grid-template-columns: 1fr; }
+}

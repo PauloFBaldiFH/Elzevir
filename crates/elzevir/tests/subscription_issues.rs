@@ -620,3 +620,118 @@ fn receiving_changes_and_adds_issues_and_the_list_says_so() {
         "{next}"
     );
 }
+
+/// The tick value of the issue numbered `number` on the list `page`.
+fn tick(page: &str, number: &str) -> String {
+    let table = page.split_once("class=\"issue-table\"").unwrap().1;
+    let row = table
+        .split("<tr")
+        .find(|row| row.contains(&format!(">{number}<")))
+        .unwrap_or_else(|| panic!("no row {number}: {page}"));
+    field(row, "fasciculo")
+}
+
+#[test]
+fn ticked_issues_open_the_form_or_are_deleted_after_a_question() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0);
+    let list = get(address, &receiver, &path);
+    let token = csrf(&list);
+    let (eighth, ninth) = (tick(&list, "No. 8"), tick(&list, "No. 9"));
+    let act = |fields: &[(&str, &str)]| {
+        let mut sent = vec![("csrf", token.as_str())];
+        sent.extend_from_slice(fields);
+        post(address, &receiver, &path, &sent)
+    };
+    let opened = act(&[("intent", "receber"), ("fasciculo", &eighth)]);
+    assert_status(&opened, 303);
+    let eighth_id = eighth.split_once(':').unwrap().0;
+    assert!(
+        opened.contains(&format!("receber?fasciculo={eighth_id}")),
+        "{opened}"
+    );
+    let none = act(&[("intent", "apagar")]);
+    assert_status(&none, 422);
+    assert!(none.contains("Tick at least one issue first."), "{none}");
+    let question = act(&[
+        ("intent", "apagar"),
+        ("fasciculo", &eighth),
+        ("fasciculo", &ninth),
+    ]);
+    assert_status(&question, 200);
+    assert!(
+        question.contains("Delete 2 issues: No. 9; No. 8?"),
+        "{question}"
+    );
+    assert_eq!(question.matches("name=\"confirmado\"").count(), 2);
+    let deleted = act(&[
+        ("intent", "apagar-confirmado"),
+        ("confirmado", &eighth),
+        ("confirmado", &ninth),
+    ]);
+    assert_status(&deleted, 303);
+    let list = get(address, &receiver, &format!("{path}?apagados=2"));
+    assert!(list.contains("2 issues deleted."), "{list}");
+    assert!(list.contains("3 issues"), "{list}");
+    assert!(list.contains("<dd>No. 7; No. 10</dd>"), "{list}");
+    let again = act(&[("intent", "apagar-confirmado"), ("confirmado", &eighth)]);
+    assert_status(&again, 422);
+    assert!(
+        again.contains("changed or was deleted meanwhile"),
+        "{again}"
+    );
+    let editor = sign_in(address, "editor");
+    let page = get(address, &editor, &path);
+    assert!(!page.contains("name=\"fasciculo\""), "{page}");
+    let forged = post(
+        address,
+        &editor,
+        &path,
+        &[("csrf", "none"), ("intent", "apagar")],
+    );
+    assert_status(&forged, 403);
+}
+
+#[test]
+fn generate_next_marks_issues_late_or_arrived_and_says_how_many() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0);
+    let token = csrf(&get(address, &receiver, &path));
+    let generate = |fields: &[(&str, &str)]| {
+        let mut sent = vec![("csrf", token.as_str()), ("intent", "gerar")];
+        sent.extend_from_slice(fields);
+        post(address, &receiver, &path, &sent)
+    };
+    let late = generate(&[("gerar", "atrasado"), ("quantos", "1"), ("skipped", "0")]);
+    assert_status(&late, 303);
+    assert!(late.contains("fasciculos?gerados=1"), "{late}");
+    let list = get(address, &receiver, &format!("{path}?gerados=1"));
+    assert!(list.contains("1 issue generated."), "{list}");
+    let row = |page: &str, number: &str| {
+        let row = page.split_once(&format!(">{number}<")).unwrap().1;
+        row.split_once("</tr>").unwrap().0.to_owned()
+    };
+    assert!(row(&list, "No. 11").contains("Late"), "{list}");
+    assert!(row(&list, "No. 12").contains("Expected"), "{list}");
+    let wrong = generate(&[("gerar", "recebidos"), ("quantos", "0"), ("skipped", "0")]);
+    assert_status(&wrong, 422);
+    assert!(wrong.contains("Mark 1 to 99 issues arrived."), "{wrong}");
+    let arrived = generate(&[
+        ("gerar", "recebidos"),
+        ("quantos", "2"),
+        ("skipped", "0"),
+        ("hoje", "1"),
+    ]);
+    assert_status(&arrived, 303);
+    assert!(arrived.contains("fasciculos?gerados=2"), "{arrived}");
+    let list = get(address, &receiver, &path);
+    assert!(row(&list, "No. 12").contains("Arrived"), "{list}");
+    assert!(row(&list, "No. 13").contains("Arrived"), "{list}");
+    assert!(row(&list, "No. 14").contains("Expected"), "{list}");
+}

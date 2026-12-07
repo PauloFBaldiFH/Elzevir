@@ -345,6 +345,32 @@ pub struct IssueRow {
     pub state_class: &'static str,
     /// Its note, empty for none.
     pub note: String,
+    /// Its tick box's value, the id and the version read, where staff may tick it.
+    pub tick: Option<String>,
+    /// Whether its box is ticked.
+    pub ticked: bool,
+}
+
+/// The question before ticked issues are deleted (receiving.md, item 28).
+#[derive(Debug, Clone)]
+pub struct DeleteConfirm {
+    /// The question, naming the issues.
+    pub text: String,
+    /// The tick values of the issues, sent again with the answer.
+    pub ticks: Vec<String>,
+}
+
+/// The fields of "generate next" (receiving.md, items 15 and 28).
+#[derive(Debug, Clone, Default)]
+pub struct GenerateFields {
+    /// Whether the expected issue is marked late rather than arrived.
+    pub late: bool,
+    /// How many expected issues are marked arrived.
+    pub count: String,
+    /// The skip issues field.
+    pub skipped: String,
+    /// Whether the planned dates are today.
+    pub today: bool,
 }
 
 /// A subscription's list of issues (receiving.md, item 28).
@@ -353,6 +379,19 @@ pub struct IssueRow {
 pub struct StaffSubscriptionIssues<'a> {
     /// Interface text.
     pub t: &'a I18n,
+    /// The form token.
+    pub csrf: &'a str,
+    /// The list's own address.
+    pub list_url: String,
+    /// Where the tick boxes and "generate next" post, for staff who may receive while
+    /// the subscription is open.
+    pub actions_url: Option<String>,
+    /// Why an action was refused.
+    pub refused: Vec<String>,
+    /// The question before deleting ticked issues.
+    pub confirm: Option<DeleteConfirm>,
+    /// The fields of "generate next".
+    pub generate: GenerateFields,
     /// Its Instance's title.
     pub title: String,
     /// The subscription's page.
