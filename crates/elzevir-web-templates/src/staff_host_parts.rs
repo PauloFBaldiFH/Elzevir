@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The parts dialog of a host record (docs/specs/catalog/parts-and-host.md, item 20).
+
+use askama::Template;
+
+use crate::I18n;
+
+/// The body of the parts dialog: the host and its parts by title, each a link to its
+/// family, with its place in the host.
+#[derive(Template)]
+#[template(path = "staff_host_parts.html")]
+pub struct HostPartsDialog<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The host's title.
+    pub title: String,
+    /// How many parts it has, listed or not.
+    pub total: u64,
+    /// The parts listed.
+    pub parts: Vec<HostPartView>,
+}
+
+/// A part as the dialog lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostPartView {
+    /// Title.
+    pub title: String,
+    /// Its family on the catalog screen.
+    pub family: String,
+    /// Its place in the host.
+    pub place: Option<String>,
+}
+
+impl HostPartsDialog<'_> {
+    /// "3 parts".
+    #[must_use]
+    pub fn total_text(&self) -> String {
+        self.t
+            .get_numbers("parts-dialog-total", &[("count", self.total)])
+    }
+
+    /// How many parts the dialog leaves out.
+    #[must_use]
+    pub fn more(&self) -> u64 {
+        self.total
+            .saturating_sub(u64::try_from(self.parts.len()).unwrap_or(u64::MAX))
+    }
+
+    /// "12 more parts are not listed…".
+    #[must_use]
+    pub fn more_text(&self) -> String {
+        self.t
+            .get_numbers("parts-dialog-more", &[("count", self.more())])
+    }
+}

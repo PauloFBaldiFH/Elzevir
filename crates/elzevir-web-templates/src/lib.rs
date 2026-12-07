@@ -44,6 +44,7 @@ mod staff_currencies;
 mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
+mod staff_host_parts;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -70,8 +71,8 @@ pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
-    EditorTexts, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm,
-    ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+    EditorTexts, FoundPage, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
+    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -103,9 +104,9 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
-    FacetMenu, FacetOption, FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine,
-    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
-    WorkLine, WorkListLink,
+    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, PillInstance,
+    PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog,
+    StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -116,6 +117,7 @@ pub use staff_detail_lines::{
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
+pub use staff_host_parts::{HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
@@ -605,6 +607,9 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// The library's pages with the search's words, above the results
+    /// (docs/specs/interface/page-builder.md, item 34).
+    pub library_pages: Vec<FoundPage>,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).
