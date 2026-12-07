@@ -384,6 +384,7 @@ async fn shown_page(
         more,
         latest: issues::rows(t, &found, latest),
         issues_url: issues::issues_url(id),
+        receive_url: issues::receive_link(session, &found, id),
         all_issues: t.get_numbers("subscription-page-all-issues", &count(issue_count)),
         received: issues::list_text(t, &lists.received),
         missing: issues::list_text(t, &lists.missing),

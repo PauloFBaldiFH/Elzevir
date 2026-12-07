@@ -97,6 +97,10 @@ pub enum IssueCommand {
         /// Whether the next expected issue takes the changed issue's note (item 20; Koha:
         /// `PreserveSerialNotes`).
         carry_notes: bool,
+        /// An issue the subscription did not expect, added after the changes as the
+        /// receiving form's last line does (items 12 and 29); with it, `changes` may be
+        /// empty.
+        added: Option<IssueEdit>,
     },
     /// Adds an issue the subscription did not expect (item 12).
     Add {
@@ -154,6 +158,8 @@ pub enum IssueOutput {
     Changed {
         /// The new expected issue.
         next: Option<IssueId>,
+        /// The issue the change added, if it added one.
+        added: Option<IssueId>,
     },
     /// The unexpected issue was added.
     Added {

@@ -2693,8 +2693,9 @@
       "nota": "Preservation is outside v1."
     },
     "PreserveSerialNotes": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] carry_notes",
+      "nota": "See docs/specs/serials/receiving.md, item 20."
     },
     "PreventWithdrawingItemsStatus": {
       "destino": "fixo",

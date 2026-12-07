@@ -322,6 +322,8 @@ pub struct StaffSubscription<'a> {
     pub received: String,
     /// The missing list, or the words for none.
     pub missing: String,
+    /// The receiving form's address, for staff who may receive while it is open.
+    pub receive_url: Option<String>,
 }
 
 /// An issue of a subscription (receiving.md, item 28).
@@ -365,4 +367,68 @@ pub struct StaffSubscriptionIssues<'a> {
     pub missing: String,
     /// Every issue, newest first.
     pub rows: Vec<IssueRow>,
+    /// The receiving form's address, for staff who may receive while it is open.
+    pub receive_url: Option<String>,
+    /// What the last change did (item 30), if the list follows one.
+    pub done: Option<String>,
+}
+
+/// One issue of the receiving form (receiving.md, item 29), or its line for an issue the
+/// subscription did not expect.
+#[derive(Debug, Clone)]
+pub struct ReceiveBlock {
+    /// What its field names end with: the issue's id, or `new`.
+    pub key: String,
+    /// The version read, sent back; 0 for the new line.
+    pub version: i64,
+    /// The number as stored or read, its heading; empty for the new line.
+    pub heading: String,
+    /// The state it is in now, in words, and its chip class; none for the new line.
+    pub current: Option<(String, &'static str)>,
+    /// The number field.
+    pub number: String,
+    /// The planned date field, `YYYY-MM-DD` or empty.
+    pub planned: String,
+    /// The planned date read, which the script puts back when the state is not a receipt.
+    pub planned_was: String,
+    /// The published date field.
+    pub published: String,
+    /// The "published on" text field.
+    pub published_on: String,
+    /// The note field.
+    pub note: String,
+    /// The states offered (item 3), the one sent or stored chosen.
+    pub states: Vec<ContentChoice>,
+    /// Why the change was refused at this issue.
+    pub errors: Vec<String>,
+}
+
+/// The receiving form of a subscription (receiving.md, item 29).
+#[derive(Template)]
+#[template(path = "staff_issue_receiving.html")]
+pub struct StaffIssueReceiving<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// The form token.
+    pub csrf: &'a str,
+    /// Its Instance's title.
+    pub title: String,
+    /// The subscription's page.
+    pub subscription_url: String,
+    /// Where the form posts.
+    pub action: String,
+    /// Today, `YYYY-MM-DD`, which the script puts in the planned date of a receipt.
+    pub today: String,
+    /// Whether the subscription is closed (item 17): no form then.
+    pub closed: bool,
+    /// Why the change was refused as a whole.
+    pub refused: Vec<String>,
+    /// The issues, in the order of the list.
+    pub blocks: Vec<ReceiveBlock>,
+    /// The line for an issue the subscription did not expect.
+    pub added: ReceiveBlock,
+    /// The skip issues field.
+    pub skipped: String,
+    /// Why the skip issues field was refused.
+    pub skipped_error: Option<String>,
 }
