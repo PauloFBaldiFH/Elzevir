@@ -4,15 +4,17 @@
 
 use std::sync::Arc;
 
+use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::serials::{Frequency, Pattern};
 use elzevir_app::staff::Permission;
 use elzevir_app::subscription_search::SubscriptionState;
 use elzevir_app::subscriptions::{
-    Subscription, SubscriptionId, SubscriptionLanguage, SubscriptionLine,
+    Subscription, SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionLine,
+    SubscriptionRefusal, SubscriptionsError,
 };
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::{PreviewIssue, Terms};
@@ -20,9 +22,12 @@ use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, Subscript
 
 use super::frequencies::{frequency_name, rule_text};
 use super::patterns::{pattern_name, today};
-use super::subscriptions::{LIST, Ports, expected_issue, number_of, open, state_chip};
+use super::subscriptions::{DELETED, LIST, Ports, expected_issue, number_of, open, state_chip};
 use crate::patrons::shown;
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
 use crate::{AppState, render};
+use serde::Deserialize;
 
 /// Issues of the preview the page shows (item 24.3).
 const PREVIEW_ROWS: usize = 12;
@@ -279,17 +284,44 @@ pub(crate) async fn page(
     let Ok(id) = id.parse().map(SubscriptionId) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let found = match read(&state, ports, id).await {
+    shown_page(&state, &session, ports, id, None).await
+}
+
+/// The page of subscription `id`, with why deleting it was refused, if it was.
+async fn shown_page(
+    state: &AppState,
+    session: &ActiveSession,
+    ports: Ports,
+    id: SubscriptionId,
+    refused: Option<String>,
+) -> Response {
+    let found = match read(state, ports, id).await {
         Ok(Some(found)) => found,
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(()) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let t = &state.inner.i18n;
     let subscription = &found.line.subscription;
-    let status = SubscriptionState::of(subscription.closed, subscription.end_date, today(&state));
+    let status = SubscriptionState::of(subscription.closed, subscription.end_date, today(state));
     let (issues, more) = preview(t, &found);
-    render(&StaffSubscription {
+    let code = if refused.is_some() {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
+    let body = render(&StaffSubscription {
         t,
+        csrf: &session.csrf,
+        delete: session
+            .identity
+            .can(Permission::DeleteSubscriptions)
+            .then(|| {
+                (
+                    format!("{LIST}/{}/apagar", subscription.id.0),
+                    subscription.row_version,
+                )
+            }),
+        refused,
         edit_url: session
             .identity
             .can(Permission::EditSubscriptions)
@@ -306,5 +338,68 @@ pub(crate) async fn page(
         notes: notes(t, &subscription.draft.terms),
         issues,
         more,
-    })
+    });
+    (code, body).into_response()
+}
+
+/// The fields of the delete button.
+#[derive(Deserialize)]
+pub(crate) struct DeleteFields {
+    #[serde(default)]
+    csrf: String,
+    #[serde(default)]
+    row_version: i64,
+}
+
+/// The message of a refused delete, with the count of issues it is about.
+fn refusal_text(t: &I18n, refusal: SubscriptionRefusal) -> String {
+    match refusal {
+        SubscriptionRefusal::HasIssues { issues } => t.get_numbers(
+            refusal.message_key(),
+            &[("issues", u64::try_from(issues).unwrap_or(u64::MAX))],
+        ),
+        other => t.get(other.message_key()),
+    }
+}
+
+/// `POST /equipe/periodicos/assinaturas/{id}/apagar`: deletes a subscription with only
+/// its expected issue, or tells why not (items 16 and 24).
+pub(crate) async fn delete(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Form(fields): Form<DeleteFields>,
+) -> Response {
+    let (session, ports) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !session.identity.can(Permission::DeleteSubscriptions)
+        || !tokens_match(&session.csrf, &fields.csrf)
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Ok(id) = id.parse().map(SubscriptionId) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let subscriptions = Arc::clone(&ports.subscriptions);
+    let actor = session.identity.id;
+    let command = SubscriptionCommand::Delete {
+        id,
+        row_version: fields.row_version,
+    };
+    match tokio::task::spawn_blocking(move || subscriptions.change(actor, command)).await {
+        Ok(Ok(_)) => Redirect::to(&format!("{LIST}?feito={DELETED}")).into_response(),
+        Ok(Err(SubscriptionsError::Refused(SubscriptionRefusal::Unknown))) => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        Ok(Err(SubscriptionsError::Refused(refusal))) => {
+            let message = refusal_text(&state.inner.i18n, refusal);
+            shown_page(&state, &session, ports, id, Some(message)).await
+        }
+        Ok(Err(SubscriptionsError::Busy)) => {
+            (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response()
+        }
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }

@@ -252,6 +252,16 @@ pub enum SerialSettingsError {
     Unavailable(String),
 }
 
+/// How many subscriptions use each frequency and pattern (docs/specs/serials/
+/// subscriptions.md, item 18); a row no subscription uses is absent.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SerialUses {
+    /// Subscriptions by frequency.
+    pub frequencies: std::collections::BTreeMap<FrequencyId, usize>,
+    /// Subscriptions by numbering pattern.
+    pub patterns: std::collections::BTreeMap<PatternId, usize>,
+}
+
 /// The serial frequencies and numbering patterns, read and changed.
 pub trait SerialSettings: Send + Sync {
     /// Every frequency, in the library's order.
@@ -265,6 +275,12 @@ pub trait SerialSettings: Send + Sync {
     /// # Errors
     /// [`SerialSettingsError::Unavailable`] when storage fails.
     fn patterns(&self) -> Result<Vec<Pattern>, SerialSettingsError>;
+
+    /// How many subscriptions use each frequency and pattern.
+    ///
+    /// # Errors
+    /// [`SerialSettingsError::Unavailable`] when storage fails.
+    fn uses(&self) -> Result<SerialUses, SerialSettingsError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

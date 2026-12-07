@@ -534,6 +534,8 @@ pub(crate) async fn catalog(
         csrf: &session.csrf,
         can_catalogue,
         can_circulate,
+        can_subscribe: state.subscriptions.is_some()
+            && session.identity.can(Permission::CreateSubscriptions),
         query: shown.query,
         total: shown.total,
         scan: shown.scan,
@@ -1124,6 +1126,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         cover_image: None,
         cover_sketch: None,
         items: instance.items,
+        serial: instance.material.content == Some(elzevir_app::material::ContentKind::Serial),
         signals: instance
             .signals
             .iter()

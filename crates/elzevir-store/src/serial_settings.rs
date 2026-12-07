@@ -5,7 +5,7 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::serials::{
     Frequency, FrequencyDraft, FrequencyId, Pattern, PatternDraft, PatternId, SerialCommand,
-    SerialOutput, SerialRefusal, SerialRow, SerialSettings, SerialSettingsError,
+    SerialOutput, SerialRefusal, SerialRow, SerialSettings, SerialSettingsError, SerialUses,
     checked_description, checked_name,
 };
 use elzevir_app::staff::StaffId;
@@ -498,6 +498,31 @@ fn unavailable(error: &impl std::fmt::Display) -> SerialSettingsError {
     SerialSettingsError::Unavailable(error.to_string())
 }
 
+/// How many subscriptions use each frequency and pattern.
+fn read_uses(connection: &Connection) -> rusqlite::Result<SerialUses> {
+    let counts = |sql: &str| -> rusqlite::Result<Vec<(i64, usize)>> {
+        let mut statement = connection.prepare_cached(sql)?;
+        let rows = statement.query_map([], |row| {
+            let count: i64 = row.get(1)?;
+            // A negative count cannot come from `count(*)`; it reads as none.
+            Ok((row.get(0)?, usize::try_from(count).unwrap_or(0)))
+        })?;
+        rows.collect()
+    };
+    Ok(SerialUses {
+        frequencies: counts(
+            "SELECT frequency_id, count(*) FROM subscriptions GROUP BY frequency_id",
+        )?
+        .into_iter()
+        .map(|(id, count)| (FrequencyId(id), count))
+        .collect(),
+        patterns: counts("SELECT pattern_id, count(*) FROM subscriptions GROUP BY pattern_id")?
+            .into_iter()
+            .map(|(id, count)| (PatternId(id), count))
+            .collect(),
+    })
+}
+
 impl SerialSettings for ElzevirStore {
     fn frequencies(&self) -> Result<Vec<Frequency>, SerialSettingsError> {
         self.readers()
@@ -508,6 +533,12 @@ impl SerialSettings for ElzevirStore {
     fn patterns(&self) -> Result<Vec<Pattern>, SerialSettingsError> {
         self.readers()
             .read(read_patterns)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn uses(&self) -> Result<SerialUses, SerialSettingsError> {
+        self.readers()
+            .read(read_uses)
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

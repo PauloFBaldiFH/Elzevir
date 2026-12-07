@@ -17,7 +17,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::serials::{
     FrequencyId, PatternId, SerialCommand, SerialRefusal, SerialRow, SerialSettings,
-    SerialSettingsError,
+    SerialSettingsError, SerialUses,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::serial::RowState;
@@ -151,12 +151,35 @@ async fn lines(
                 .collect()
         }
     };
+    let uses = uses(settings).await?;
     let count = rows.len();
     for (index, row) in rows.iter_mut().enumerate() {
         row.first = index == 0;
         row.last = index + 1 == count;
+        let subscriptions = match kind {
+            Kind::Frequencies => uses.frequencies.get(&FrequencyId(row.id)),
+            Kind::Patterns => uses.patterns.get(&PatternId(row.id)),
+        };
+        row.uses = subscriptions.map_or_else(
+            || t.get("serial-uses-none"),
+            |count| {
+                t.get_numbers(
+                    "serial-uses",
+                    &[("subscriptions", u64::try_from(*count).unwrap_or(u64::MAX))],
+                )
+            },
+        );
     }
     Ok(rows)
+}
+
+/// How many subscriptions use each row (docs/specs/serials/subscriptions.md, item 18).
+async fn uses(settings: &Arc<dyn SerialSettings>) -> Result<SerialUses, Box<Response>> {
+    let settings = Arc::clone(settings);
+    match tokio::task::spawn_blocking(move || settings.uses()).await {
+        Ok(Ok(uses)) => Ok(uses),
+        _ => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+    }
 }
 
 async fn list_page(

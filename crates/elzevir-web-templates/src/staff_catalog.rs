@@ -18,6 +18,9 @@ pub struct StaffCatalog<'a> {
     pub can_catalogue: bool,
     /// Whether the viewer may lend from a pill (interface §18.2).
     pub can_circulate: bool,
+    /// Whether the person may create subscriptions (docs/specs/serials/subscriptions.md,
+    /// item 22.4).
+    pub can_subscribe: bool,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.
@@ -534,6 +537,9 @@ pub struct InstanceLine {
     pub cover_sketch: Option<String>,
     /// Items in all.
     pub items: usize,
+    /// Whether its Work is a serial (`bf:Serial`), so it may be subscribed to
+    /// (docs/specs/serials/subscriptions.md, item 22.4).
+    pub serial: bool,
     /// How many Items show each signal, in the order the listing counts them.
     pub signals: Vec<SignalCountLine>,
     /// The pills shown.
@@ -747,6 +753,7 @@ mod tests {
             cover_image: None,
             cover_sketch: None,
             items: 7,
+            serial: false,
             signals: Vec::new(),
             pills: (1..=5).map(pill).collect(),
             more_items: 2,

@@ -9,6 +9,7 @@
   {% if let Some(url) = new_url %}<p class="contents-new"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-new") }}</a></p>{% endif %}
 </header>
 <p class="muted">{{ t.get("subscriptions-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 <nav class="contents-tabs" aria-label="{{ t.get("subscriptions-states") }}">
 {% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
 </nav>

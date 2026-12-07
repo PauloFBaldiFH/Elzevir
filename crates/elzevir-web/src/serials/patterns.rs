@@ -107,6 +107,7 @@ pub(crate) fn line(t: &I18n, pattern: &Pattern, today: Date) -> SerialRowLine {
         rule: shown.formula().to_owned(),
         sample: shown.sample(today, &FluentCalendar(t)),
         retired: pattern.state == RowState::Retired,
+        uses: String::new(),
         first: false,
         last: false,
     }

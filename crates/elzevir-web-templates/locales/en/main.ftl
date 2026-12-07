@@ -440,6 +440,7 @@ record-ai = Catalog with AI
 record-import = Import
 record-export = Export
 record-card = Catalog card / References
+record-new-subscription = Subscription
 card-dialog-title = Catalog card and reference
 card-close = Close
 card-card = Catalog card
@@ -3290,6 +3291,10 @@ subscriptions-pages = Pages of subscriptions
 subscriptions-previous = Previous page
 subscriptions-next = Next page
 subscription-page-edit = Edit
+subscription-delete = Delete this subscription
+subscription-delete-warning = Deleting cannot be undone. Its expected issue goes with it. A subscription whose issues were already received cannot be deleted: close it instead.
+subscription-delete-confirm = Delete for good
+subscription-deleted = Subscription deleted.
 subscription-new = New subscription
 subscription-edit = Edit subscription
 subscription-pick-intro = Which serial will the library receive? Search the catalog by title, ISSN or any words.
@@ -3399,6 +3404,12 @@ serial-frequency-restored = Frequency back in use.
 serial-field-name = Name
 serial-field-rule = Rule
 serial-field-state = State
+serial-field-uses = Subscriptions
+serial-uses-none = No subscriptions
+serial-uses = { $subscriptions ->
+    [one] { $subscriptions } subscription
+   *[other] { $subscriptions } subscriptions
+}
 serial-field-actions = Actions
 serial-state-in-use = In use
 serial-state-retired = Retired

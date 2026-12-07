@@ -962,6 +962,10 @@ fn serial_routes() -> Router<AppState> {
             get(subscription_form::edit_form).post(subscription_form::update),
         )
         .route(
+            "/equipe/periodicos/assinaturas/{id}/apagar",
+            post(subscription_page::delete),
+        )
+        .route(
             "/equipe/periodicos/frequencias",
             get(serials::frequency_list).post(frequencies::create),
         )

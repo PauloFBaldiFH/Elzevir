@@ -19,6 +19,8 @@ pub struct SerialRowLine {
     pub rule: String,
     /// A pattern's sample number (item 18); empty for a frequency.
     pub sample: String,
+    /// How many subscriptions use it, in words (subscriptions.md, item 18).
+    pub uses: String,
     /// Whether it is retired (item 13).
     pub retired: bool,
     /// Whether it is first of the list, so it cannot move up.
@@ -230,6 +232,8 @@ pub struct SubscriptionLink {
 pub struct StaffSubscriptions<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// What the last change did, when it is told (item 24).
+    pub notice: Option<String>,
     /// The address of a new subscription, for staff who may create one.
     pub new_url: Option<String>,
     /// The state tabs.
@@ -280,8 +284,14 @@ pub struct SubscriptionIssue {
 pub struct StaffSubscription<'a> {
     /// Interface text.
     pub t: &'a I18n,
+    /// The form token of the delete button.
+    pub csrf: &'a str,
     /// The edit form's address, for staff who may edit.
     pub edit_url: Option<String>,
+    /// The delete button's address and the version read, for staff who may delete.
+    pub delete: Option<(String, i64)>,
+    /// Why deleting was refused.
+    pub refused: Option<String>,
     /// Its Instance's title.
     pub title: String,
     /// Its Instance's ISSNs, joined.
