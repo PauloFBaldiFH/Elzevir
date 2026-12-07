@@ -247,6 +247,12 @@ Evidence for step c7 (item 61):
 
 62. Part c is proven like part b (item 44), on a fictional catalog with Items in the oracle. The recording covers acquisition date ranges and the two acquisition orders from Koha's staff search, call number order, item statuses compared with `itemsearch.pl`, and the redirects of step c3 replayed from recorded Koha OPAC addresses. The OPAC bench gains a status filter, an acquisition range, a call number order and a browse page.
 
+Evidence for step c8, the bench (item 62):
+
+- `cargo bench -p elzevir --bench opac` on 200,000 records (a 4-core cloud machine, the catalog of steps a4 and b6), p50 and p95: item status filter 2.84 and 5.54 ms; acquisition range 18.79 and 23.58 ms; call number order 14.50 and 536 ms; staff browse page of authors 3.52 and 4.22 ms; OPAC browse page of subjects 19.84 and 24.08 ms; OPAC misspelt search with its suggestion 1.93 and 2.98 ms; API rows with a filter and an order 0.70 and 1.16 ms. The call number order's tail is the plain search page's (p95 531 ms in the same run): the bench's 15 Hubs of 1,000 Works each, not the order. The earlier measures did not move (live count p95 4.56 ms, year range p95 33.82 ms, plain search p95 3.03 ms).
+- The browse and spelling terms cost indexing about 5% of its time (254 s without them, 268 s with them, for 200,000 records) and 21% of the index's size (118 to 143 MB).
+- As in step b6, the work list page was measured once, not 2,000 times: on this machine it runs past 40 minutes, and that measure is not this task's.
+
 ## 2. Origin in Koha
 
 `catalogue/search.pl` with `advsearch.tt` (rows of `idx`, `q` and `op`), `search_indexes.inc` (the indexes), `resort_form.inc` (sort), and `C4::Search::buildQuery` or `Koha::SearchEngine::Elasticsearch::QueryBuilder::build_query_compat`, which joins the rows into one query string and the limits with `AND`, OR-ing the values of one limit field (`_join_queries`), and reads `yr,st-numeric` as a year or a range (`_fix_limit_special_cases`). The oracle runs Zebra.
