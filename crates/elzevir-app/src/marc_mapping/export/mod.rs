@@ -34,6 +34,7 @@ mod described;
 mod fields;
 mod fixed;
 mod form;
+mod hosts;
 mod locators;
 mod national;
 mod notes;
@@ -100,6 +101,11 @@ pub fn bibframe_to_marc(model: &NewRecord, original: Option<&Record>) -> Record 
         before.as_ref().map(|b| &b.instance.description),
     );
     numbering::write(
+        &mut out,
+        &model.instance.description,
+        before.as_ref().map(|b| &b.instance.description),
+    );
+    hosts::write(
         &mut out,
         &model.instance.description,
         before.as_ref().map(|b| &b.instance.description),

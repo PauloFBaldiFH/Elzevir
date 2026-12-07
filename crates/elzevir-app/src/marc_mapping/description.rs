@@ -15,6 +15,7 @@ use super::classification;
 use super::content;
 use super::fixed;
 use super::form;
+use super::hosts;
 use super::locators;
 use super::national;
 use super::notes;
@@ -78,6 +79,7 @@ pub(super) fn instance(marc: &Marc<'_>) -> Description {
         }
     }
     statements.extend(locators::of_instance(marc));
+    statements.extend(hosts::of_instance(marc));
     statements.extend(national::of_instance(marc));
     statements.extend(physical::of_instance(marc));
     statements.extend(admin::of_instance(marc));
