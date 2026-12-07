@@ -1239,6 +1239,80 @@ fn the_switch_brings_the_currencies_koha_stored() {
     );
 }
 
+#[test]
+fn the_switch_brings_the_budgets_and_funds_koha_stored() {
+    // docs/specs/acquisitions/budgets.md, item 22: the fictional budgets and funds Koha's
+    // own code stored on the oracle, with what Koha accepts and the Elzevir leaves out.
+    let recording = include_str!("../../elzevir-store/tests/data/koha-budgets-oracle.sql");
+    let dir = tempfile::tempdir().unwrap();
+    // verify-koha also reads the catalog, so the dump declares an empty one.
+    let dump = path(dir.path(), "library.sql");
+    let catalog = "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` text);";
+    std::fs::write(&dump, format!("{recording}{catalog}\n")).unwrap();
+    let data = path(dir.path(), "data");
+    let run = |command: &str| {
+        let output = elzevir(&[command, "--data-dir", &data, &dump]);
+        (output.status.success(), text(&output.stdout))
+    };
+    let has = |report: &str, lines: &[&str]| {
+        for line in lines {
+            assert!(
+                report.lines().any(|found| found == *line),
+                "{line} not in\n{report}"
+            );
+        }
+    };
+    let (done, report) = run("migrate-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "budgets: 2 brought with 5 funds, 0 already here",
+            "fund owners and users without a staff account, left off: 1",
+            "budgets without a description, described by their days: 1",
+            "funds without a code, coded by their Koha number: 1",
+            "funds without a name, named by their code: 1",
+            "fund thresholds negative, unreadable or above 1,000%, brought as none: 2",
+            "fund percentages rounded to the hundredth: 1",
+            "budget 3 left out ending before it starts",
+            "fund 3 left out repeating the code of another fund of its budget",
+            "fund 4 left out under fund 3, which did not come",
+            "fund 6 left out with a negative or too large amount",
+            "fund 9 left out whose parent is in another budget",
+            "fund 10 left out whose budget did not come",
+            "funds whose funds were given more than they have, brought as they were: 1",
+            "budgets whose funds were given more than the total, brought as they were: 1",
+        ],
+    );
+    let (done, report) = run("verify-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "budgets: 3 in the dump, 2 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
+            "funds: 10 in the dump, 5 in the Elzevir, 5 left out with a cause, 0 differences without a cause",
+        ],
+    );
+    // Switching again adds nothing, and the comparison still holds.
+    let (done, report) = run("migrate-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &["budgets: 0 brought with 0 funds, 2 already here"],
+    );
+    // A fund moved to the top is a difference without a cause.
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let moved = "UPDATE funds SET parent_id = NULL WHERE code = 'liv-inf'";
+    assert_eq!(database.execute(moved, []).unwrap(), 1);
+    drop(database);
+    let (done, report) = run("verify-koha");
+    assert!(!done);
+    assert!(
+        report.contains("WITHOUT A CAUSE budget_id 2: budget_parent_id differs"),
+        "{report}"
+    );
+}
+
 const PDF: &str = "0123456789abcdef0123456789abcdef";
 const PNG: &str = "11111111111111111111111111111111";
 const PRIVATE: &str = "22222222222222222222222222222222";
