@@ -15,6 +15,7 @@ mod authority_duplicates;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_works;
 mod batch;
 mod board;
 mod calendar;
@@ -238,6 +239,9 @@ pub struct AppState {
     policy: axum::http::HeaderValue,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     serials: Option<Arc<dyn elzevir_app::serials::SerialSettings>>,
+    subscriptions: Option<Arc<dyn elzevir_app::subscriptions::Subscriptions>>,
+    /// The subscriptions' search index, for their list (subscriptions.md, item 20).
+    subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -306,6 +310,8 @@ impl AppState {
             policy: security::policy(&config.cover_hosts),
             appearance: None,
             serials: None,
+            subscriptions: None,
+            subscription_index: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -562,6 +568,19 @@ impl AppState {
         serials: Arc<dyn elzevir_app::serials::SerialSettings>,
     ) -> Self {
         self.serials = Some(serials);
+        self
+    }
+
+    /// Connects the serial subscriptions and their search index
+    /// (docs/specs/serials/subscriptions.md). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_subscriptions(
+        mut self,
+        subscriptions: Arc<dyn elzevir_app::subscriptions::Subscriptions>,
+        index: Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>,
+    ) -> Self {
+        self.subscriptions = Some(subscriptions);
+        self.subscription_index = Some(index);
         self
     }
 
@@ -921,8 +940,13 @@ fn appearance_routes() -> Router<AppState> {
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
-    use serials::{frequencies, patterns};
+    use serials::{frequencies, patterns, subscription_page, subscriptions};
     Router::new()
+        .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
+        .route(
+            "/equipe/periodicos/assinaturas/{id}",
+            get(subscription_page::page),
+        )
         .route(
             "/equipe/periodicos/frequencias",
             get(serials::frequency_list).post(frequencies::create),
@@ -1112,6 +1136,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
+        .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
@@ -1195,6 +1220,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridade/{id}/campos",
             get(authorities::agent_form),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/obras",
+            get(authority_works::agent_dialog),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/obras",
+            get(authority_works::subject_dialog),
         )
         .route(
             "/equipe/acervo/autoridade/{id}/desvincular",

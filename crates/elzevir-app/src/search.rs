@@ -30,6 +30,9 @@ pub enum Effect {
     /// Rebuild (or remove) this subscription's document in the subscriptions' index
     /// (docs/specs/serials/subscriptions.md, item 20.1); the catalog skips it.
     ReindexSubscription(crate::subscriptions::SubscriptionId),
+    /// Rebuild (or remove) this agent's or subject's document in the authorities' index
+    /// (docs/specs/catalog/editing.md, item 63); the catalog skips it.
+    ReindexAuthority(crate::authority_unlink::LinkedAuthority),
     /// An effect for another worker (notices, caches); the indexer skips it.
     Other,
 }
@@ -119,6 +122,9 @@ pub struct SearchDocument {
     pub identifiers: Vec<String>,
     /// Call numbers of the Items, distinct, in Item order.
     pub call_numbers: Vec<String>,
+    /// The shelf key of the first Item's call number, for the call number order
+    /// (docs/specs/catalog/advanced-search.md, item 49).
+    pub shelf_key: Option<String>,
     /// Shelving locations of the Items, distinct, in Item order.
     pub locations: Vec<String>,
     /// Barcodes of the Items.
@@ -142,6 +148,11 @@ pub struct SearchDocument {
     pub collections: Vec<String>,
     /// At least one Item can be lent now (item 32).
     pub available: bool,
+    /// Every status an Item has now, distinct, in [`ITEM_STATUSES`] order (item 45).
+    pub item_statuses: Vec<&'static str>,
+    /// The Items' acquisition days that read as dates, as `yyyymmdd` numbers, distinct
+    /// and in order (items 47 and 48).
+    pub acquired: Vec<u32>,
     /// The year of publication, read from the date.
     pub year: Option<String>,
     /// Hidden from the public catalogue: only the staff finds it.
@@ -151,6 +162,47 @@ pub struct SearchDocument {
 /// The one value of [`Facet::Availability`]: an Instance with an Item that can be lent now
 /// (docs/specs/catalog/advanced-search.md, item 32).
 pub const AVAILABLE: &str = "available";
+
+/// The values of [`Facet::ItemStatus`], in the order the panel lists them
+/// (docs/specs/catalog/advanced-search.md, item 45).
+pub const ITEM_STATUSES: [&str; 8] = [
+    "on_loan",
+    "in_transit",
+    "on_hold_shelf",
+    "lost",
+    "withdrawn",
+    "damaged",
+    "restricted",
+    "not_for_loan",
+];
+
+/// An Item's acquisition date as a `yyyymmdd` number, when it reads as a calendar date
+/// written `YYYY-MM-DD`; free text from an older system reads as none
+/// (docs/specs/catalog/advanced-search.md, item 47).
+#[must_use]
+pub fn acquisition_day(text: &str) -> Option<u32> {
+    let text = text.trim();
+    let bytes = text.as_bytes();
+    let shaped = bytes.len() == 10
+        && bytes.iter().enumerate().all(|(at, byte)| {
+            if at == 4 || at == 7 {
+                *byte == b'-'
+            } else {
+                byte.is_ascii_digit()
+            }
+        });
+    if !shaped {
+        return None;
+    }
+    let year = text.get(0..4)?.parse::<i16>().ok()?;
+    let month = text.get(5..7)?.parse::<i8>().ok()?;
+    let day = text.get(8..10)?.parse::<i8>().ok()?;
+    let date = jiff::civil::Date::new(year, month, day).ok()?;
+    let year = u32::try_from(date.year()).ok()?;
+    let month = u32::try_from(date.month()).ok()?;
+    let day = u32::try_from(date.day()).ok()?;
+    Some(year * 10_000 + month * 100 + day)
+}
 
 /// What starts an audience facet value that is a `maudience` code rather than a written
 /// audience (docs/specs/catalog/advanced-search.md, item 25).
@@ -230,6 +282,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .map(|(kind, value)| normalized_identifier(*kind, value))
             .collect(),
         call_numbers: distinct(items.iter().filter_map(|item| item.call_number.as_deref())),
+        shelf_key: shelf_key(items),
         // The shelving place's number: a facet named by its registered name (item 30).
         locations: numbers(items.iter().filter_map(|item| item.location.map(|id| id.0))),
         barcodes: items
@@ -258,6 +311,8 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         supplements: instance.supplements.clone(),
         original_languages: instance.original_languages.clone(),
         available: items.iter().any(|item| item.state().is_available()),
+        item_statuses: item_statuses(items),
+        acquired: acquired_days(items),
         collections: numbers(
             items
                 .iter()
@@ -266,6 +321,34 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         year: instance.date.as_deref().and_then(year_of),
         opac_hidden: instance.opac_hidden,
     }
+}
+
+/// The shelf key of the first Item with a call number (item 49).
+fn shelf_key(items: &[ItemView]) -> Option<String> {
+    items
+        .iter()
+        .find_map(|item| item.call_number.as_deref())
+        .filter(|call_number| !call_number.trim().is_empty())
+        .map(elzevir_domain::inventory::shelf_key)
+}
+
+/// The Items' acquisition days that read as dates, each once, in order.
+fn acquired_days(items: &[ItemView]) -> Vec<u32> {
+    items
+        .iter()
+        .filter_map(|item| item.acquired_on.as_deref().and_then(acquisition_day))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+/// The statuses the Items have, each once, in [`ITEM_STATUSES`] order.
+fn item_statuses(items: &[ItemView]) -> Vec<&'static str> {
+    let had: BTreeSet<&'static str> = items.iter().flat_map(ItemView::statuses).collect();
+    ITEM_STATUSES
+        .into_iter()
+        .filter(|status| had.contains(status))
+        .collect()
 }
 
 /// Row numbers as facet values, distinct, in number order.
@@ -407,6 +490,9 @@ pub enum Facet {
     DigitalCollection,
     /// The format of a current public file of a published deposit ([`file_format`]).
     FileFormat,
+    /// A status an Item has now, one of [`ITEM_STATUSES`]: staff only, the OPAC never
+    /// reads or counts it (docs/specs/catalog/advanced-search.md, item 45).
+    ItemStatus,
 }
 
 impl Facet {
@@ -414,9 +500,14 @@ impl Facet {
     /// filter (docs/specs/repository/deposit.md, stage 5, item 6).
     pub const REPOSITORY: [Self; 2] = [Self::DigitalCollection, Self::FileFormat];
 
-    /// Every facet a filter may name: the listing's, then the repository's.
-    pub const EVERY: [Self; 18] = [
+    /// The facets counted only for the staff (docs/specs/catalog/advanced-search.md,
+    /// item 45).
+    pub const STAFF: [Self; 1] = [Self::ItemStatus];
+
+    /// Every facet a filter may name: the listing's, the staff's, then the repository's.
+    pub const EVERY: [Self; 19] = [
         Self::Availability,
+        Self::ItemStatus,
         Self::Branch,
         Self::Location,
         Self::Collection,
@@ -477,6 +568,7 @@ impl Facet {
             Self::Deposit => "deposit",
             Self::DigitalCollection => "digital_collection",
             Self::FileFormat => "file_format",
+            Self::ItemStatus => "item_status",
         }
     }
 
@@ -616,6 +708,45 @@ impl YearRange {
     }
 }
 
+/// Acquisition days, both ends included, each a `yyyymmdd` number; an end left out is
+/// open (docs/specs/catalog/advanced-search.md, item 47).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DayRange {
+    /// The first day kept, if any.
+    pub from: Option<u32>,
+    /// The last day kept, if any.
+    pub to: Option<u32>,
+}
+
+impl DayRange {
+    /// The range `from`..`to` as typed (`YYYY-MM-DD`): an end that is not a calendar date
+    /// is ignored, the ends are swapped when the start comes after the end; `None` when
+    /// neither end is a date.
+    #[must_use]
+    pub fn parse(from: Option<&str>, to: Option<&str>) -> Option<Self> {
+        let day = |text: Option<&str>| text.and_then(acquisition_day);
+        match (day(from), day(to)) {
+            (None, None) => None,
+            (Some(from), Some(to)) if from > to => Some(Self {
+                from: Some(to),
+                to: Some(from),
+            }),
+            (from, to) => Some(Self { from, to }),
+        }
+    }
+
+    /// An end as typed: `20250324` gives `2025-03-24`.
+    #[must_use]
+    pub fn written(day: u32) -> String {
+        format!(
+            "{:04}-{:02}-{:02}",
+            day / 10_000,
+            day / 100 % 100,
+            day % 100
+        )
+    }
+}
+
 /// The order of a search's hits (docs/specs/catalog/advanced-search.md, item 10). Ties
 /// keep the Instance order; Instances without the key come last either way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -637,11 +768,20 @@ pub enum Sort {
     Newest,
     /// By year of publication, oldest first.
     DateAsc,
+    /// By the shelf key of the first Item's call number, as on the shelf; staff only
+    /// (item 49).
+    CallNumber,
+    /// By the shelf key, from the end of the shelf; staff only.
+    CallNumberDesc,
+    /// By the oldest Item's acquisition date, oldest first; staff only (item 49).
+    Acquired,
+    /// By the newest Item's acquisition date, newest first; staff only.
+    AcquiredDesc,
 }
 
 impl Sort {
     /// Every order, as the panel lists them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::Relevance,
         Self::Title,
         Self::TitleDesc,
@@ -650,7 +790,21 @@ impl Sort {
         Self::Date,
         Self::DateAsc,
         Self::Newest,
+        Self::CallNumber,
+        Self::CallNumberDesc,
+        Self::Acquired,
+        Self::AcquiredDesc,
     ];
+
+    /// Whether only the staff may ask for this order: the OPAC keeps its default
+    /// (docs/specs/catalog/advanced-search.md, item 50).
+    #[must_use]
+    pub const fn is_staff_only(self) -> bool {
+        matches!(
+            self,
+            Self::CallNumber | Self::CallNumberDesc | Self::Acquired | Self::AcquiredDesc
+        )
+    }
 
     /// The name in the address (`sort=title-desc`).
     #[must_use]
@@ -664,6 +818,10 @@ impl Sort {
             Self::Date => "date",
             Self::DateAsc => "date-asc",
             Self::Newest => "newest",
+            Self::CallNumber => "call-number",
+            Self::CallNumberDesc => "call-number-desc",
+            Self::Acquired => "acquired",
+            Self::AcquiredDesc => "acquired-desc",
         }
     }
 
@@ -688,6 +846,8 @@ pub struct SearchQuery<'a> {
     pub filters: &'a [Filter],
     /// The years of publication kept, if limited.
     pub years: Option<YearRange>,
+    /// The Items' acquisition days kept, if limited; staff only (item 47).
+    pub acquired: Option<DayRange>,
     /// The order asked for; `None` is relevance with words or rows and title without.
     pub sort: Option<Sort>,
 }
@@ -701,6 +861,7 @@ impl<'a> SearchQuery<'a> {
             rows: None,
             filters: &[],
             years: None,
+            acquired: None,
             sort: None,
         }
     }
@@ -729,6 +890,7 @@ impl<'a> SearchQuery<'a> {
             && self.rows.is_none()
             && self.filters.is_empty()
             && self.years.is_none()
+            && self.acquired.is_none()
     }
 }
 
@@ -933,9 +1095,10 @@ where
             .iter()
             .filter_map(|logged| match logged.effect {
                 Effect::ReindexInstance(instance) => Some(instance),
-                Effect::ReindexSubscription(_) | Effect::ReindexSuggestion(_) | Effect::Other => {
-                    None
-                }
+                Effect::ReindexSubscription(_)
+                | Effect::ReindexSuggestion(_)
+                | Effect::ReindexAuthority(_)
+                | Effect::Other => None,
             })
             .filter(|instance| seen.insert(*instance))
             .collect();
@@ -1001,6 +1164,40 @@ mod tests {
             ..SearchQuery::words("dom")
         };
         assert_eq!(asked.order(), Sort::Date);
+    }
+
+    #[test]
+    fn acquisition_days_read_calendar_dates_only() {
+        // docs/specs/catalog/advanced-search.md, item 47.
+        assert_eq!(acquisition_day("2025-03-24"), Some(20_250_324));
+        assert_eq!(acquisition_day(" 2024-02-29 "), Some(20_240_229));
+        for unread in [
+            "2025-02-29",
+            "2025-13-01",
+            "2025-3-24",
+            "24/03/2025",
+            "comprado",
+            "",
+        ] {
+            assert_eq!(acquisition_day(unread), None, "{unread}");
+        }
+        let range = |from, to| DayRange::parse(from, to);
+        assert_eq!(
+            range(Some("2026-01-15"), Some("2025-03-24")),
+            Some(DayRange {
+                from: Some(20_250_324),
+                to: Some(20_260_115)
+            })
+        );
+        assert_eq!(
+            range(Some("x"), Some("2025-03-24")),
+            Some(DayRange {
+                from: None,
+                to: Some(20_250_324)
+            })
+        );
+        assert_eq!(range(Some(""), None), None);
+        assert_eq!(DayRange::written(20_250_304), "2025-03-04");
     }
 
     #[test]
@@ -1296,6 +1493,7 @@ mod tests {
             status: ItemStatus::default(),
             due: None,
             movement: Movement::Shelved,
+            acquired_on: None,
         };
         let on_loan = ItemView {
             due: jiff::civil::Date::new(2026, 12, 20).ok(),
@@ -1322,7 +1520,55 @@ mod tests {
             assert!(!document_of(&view, std::slice::from_ref(item)).available);
         }
         // One Item on the shelf is enough, whatever the others do.
-        assert!(document_of(&view, &[on_loan, damaged, shelved]).available);
+        assert!(document_of(&view, &[on_loan.clone(), damaged.clone(), shelved.clone()]).available);
+        // Each status of each Item counts, in the panel's order (item 45): a damaged Item
+        // on loan is both.
+        let lent_damaged = ItemView {
+            due: on_loan.due,
+            acquired_on: Some("2025-03-24".to_owned()),
+            ..damaged.clone()
+        };
+        let lost = ItemView {
+            status: ItemStatus {
+                lost: 2,
+                not_for_loan: -1,
+                ..ItemStatus::default()
+            },
+            acquired_on: Some("comprado em 1999".to_owned()),
+            ..waiting
+        };
+        assert_eq!(lent_damaged.statuses(), ["on_loan", "damaged"]);
+        let document = document_of(&view, &[lost, in_transit, lent_damaged, shelved.clone()]);
+        assert_eq!(
+            document.item_statuses,
+            [
+                "on_loan",
+                "in_transit",
+                "on_hold_shelf",
+                "lost",
+                "damaged",
+                "not_for_loan"
+            ]
+        );
+        assert_eq!(document.acquired, [20_250_324]);
+        assert_eq!(document.shelf_key, None);
+        // The call number order reads the first Item that has a call number (item 49).
+        let shelved_at = |call_number: &str| ItemView {
+            call_number: Some(call_number.to_owned()),
+            ..shelved.clone()
+        };
+        let document = document_of(
+            &view,
+            &[
+                shelved.clone(),
+                shelved_at("869.3 A848d"),
+                shelved_at("82 L732c"),
+            ],
+        );
+        assert_eq!(
+            document.shelf_key,
+            Some(elzevir_domain::inventory::shelf_key("869.3 A848d"))
+        );
     }
 
     #[test]

@@ -341,3 +341,80 @@ async fn the_filters_are_menus_that_count_what_is_chosen_and_skip_empty_groups()
     assert!(!page.contains(r#"advanced-group" data-facet="collection""#));
     assert!(page.contains(r#"<span class="advanced-submit-phone">Show one family</span>"#));
 }
+
+#[tokio::test]
+async fn item_status_and_acquisition_range_are_staff_filters_with_chips() {
+    // docs/specs/catalog/advanced-search.md, items 45 and 47.
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?advanced=1&q=&f=item_status%3Adamaged&acquired_from=2025-12-31&acquired_to=2025-01-01",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    // The filter's chip names the status; the range's chip reads in order.
+    assert!(page.contains(
+        r#"<a class="chip chip-filter" href="/equipe/acervo?q=&#38;acquired_from=2025-01-01&#38;acquired_to=2025-12-31" title="Remove this filter">Item status: Damaged"#
+    ));
+    assert!(page.contains(
+        r#"<a class="chip chip-filter" href="/equipe/acervo?q=&#38;f=item_status%3Adamaged" title="Remove this filter">Acquired: 2025-01-01–2025-12-31"#
+    ));
+    // The panel has the status group, its chosen value checked, and the dates.
+    assert!(page.contains(r#"data-facet="item_status""#));
+    assert!(page.contains(
+        r#"<input type="checkbox" name="f" value="item_status:damaged" data-label="Item status: Damaged" checked> Damaged"#
+    ));
+    assert!(page.contains(r#"<input type="date" name="acquired_from" value="2025-01-01""#));
+    assert!(page.contains(r#"<input type="date" name="acquired_to" value="2025-12-31""#));
+    // The search form keeps the range for the next search.
+    assert!(page.contains(r#"<input type="hidden" name="acquired_from" value="2025-01-01">"#));
+    // A date that does not read is left out.
+    let open = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=&acquired_from=2025-02-30&acquired_to=2025-03-01",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(open.contains("Acquired: until 2025-03-01"));
+}
+
+#[tokio::test]
+async fn the_staff_panel_offers_the_call_number_and_acquisition_orders() {
+    // docs/specs/catalog/advanced-search.md, item 49.
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?advanced=1&q=&sort=call-number-desc",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains(r#"<option value="call-number">Call number (shelf order)</option>"#));
+    assert!(
+        page.contains(
+            r#"<option value="call-number-desc" selected>Call number (reverse)</option>"#
+        )
+    );
+    assert!(page.contains(r#"<option value="acquired">Oldest acquisition</option>"#));
+    assert!(page.contains(r#"<option value="acquired-desc">Newest acquisition</option>"#));
+    assert!(page.contains(r#"<input type="hidden" name="sort" value="call-number-desc">"#));
+}

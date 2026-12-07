@@ -178,18 +178,30 @@ function rowChips(read) {
 }
 
 function yearChip() {
-  const from = form.querySelector("input[name=year_from]");
-  const to = form.querySelector("input[name=year_to]");
-  if (!(from instanceof HTMLInputElement) || !(to instanceof HTMLInputElement)) return [];
   const year = (input) => (/^[12]\d{3}$/.test(input.value.trim()) ? Number(input.value.trim()) : null);
-  // A range whose start is after its end is read with the ends swapped (item 3).
-  const [start, end] = [year(from), year(to)].sort((a, b) => (a === null || b === null ? 0 : a - b));
+  return rangeChip("year", year, String, form.dataset.labelYears);
+}
+
+// The staff's acquisition range (item 47): dates typed as YYYY-MM-DD.
+function acquiredChip() {
+  const day = (input) => (/^\d{4}-\d{2}-\d{2}$/.test(input.value) ? input.value : null);
+  // A day as the server's chip writes it: dd/mm/yyyy in Portuguese, as typed otherwise.
+  const shown = (value) => (document.documentElement.lang.startsWith("pt") ? value.split("-").reverse().join("/") : value);
+  return rangeChip("acquired", day, shown, form.dataset.labelAcquired);
+}
+
+function rangeChip(name, read, show, title) {
+  const from = form.querySelector(`input[name=${name}_from]`);
+  const to = form.querySelector(`input[name=${name}_to]`);
+  if (!(from instanceof HTMLInputElement) || !(to instanceof HTMLInputElement)) return [];
+  // A range whose start is after its end is read with the ends swapped (items 3 and 47).
+  const [start, end] = [read(from), read(to)].sort((a, b) => (a === null || b === null ? 0 : a < b ? -1 : a > b ? 1 : 0));
   let text = "";
-  if (start !== null && end !== null) text = start === end ? String(start) : `${start}–${end}`;
-  else if (start !== null) text = fill(form.dataset.labelYearsFrom, "year", String(start));
-  else if (end !== null) text = fill(form.dataset.labelYearsUntil, "year", String(end));
+  if (start !== null && end !== null) text = start === end ? show(start) : `${show(start)}–${show(end)}`;
+  else if (start !== null) text = fill(form.dataset.labelYearsFrom, "year", show(start));
+  else if (end !== null) text = fill(form.dataset.labelYearsUntil, "year", show(end));
   if (text === "") return [];
-  return [chip(`${form.dataset.labelYears}: ${text}`, () => {
+  return [chip(`${title}: ${text}`, () => {
     from.value = "";
     to.value = "";
   })];
@@ -217,7 +229,7 @@ function clearButton() {
   button.addEventListener("click", () => {
     for (const box of form.querySelectorAll("input[type=checkbox][name=f]")) box.checked = false;
     for (const input of form.querySelectorAll("input[type=hidden][name=f]")) input.remove();
-    for (const input of form.querySelectorAll("input[name=year_from], input[name=year_to]")) input.value = "";
+    for (const input of form.querySelectorAll("input[name=year_from], input[name=year_to], input[name=acquired_from], input[name=acquired_to]")) input.value = "";
     changed();
   });
   return button;
@@ -237,7 +249,7 @@ function draw() {
   }
   const chips = document.querySelector(".facet-strip .facet-chips");
   if (chips) {
-    const filters = [...filterChips(), ...yearChip()];
+    const filters = [...filterChips(), ...yearChip(), ...acquiredChip()];
     const drawn = [...rowChips(read), ...filters, ...(filters.length > 0 ? [clearButton()] : [])];
     // Unchanged chips stay in place: a field's `change` on blur redraws while the pointer
     // is down on a chip, and a replaced chip would lose that click.
@@ -248,7 +260,7 @@ function draw() {
   for (const group of form.querySelectorAll(".advanced-group")) {
     const badge = group.querySelector(".advanced-chosen");
     if (!(badge instanceof HTMLElement)) continue;
-    const years = [...group.querySelectorAll("input[type=number]")].some((input) => input.value.trim() !== "");
+    const years = [...group.querySelectorAll("input[type=number], input[type=date]")].some((input) => input.value.trim() !== "");
     const chosen = group.classList.contains("advanced-years") ? Number(years) : group.querySelectorAll("input:checked:not([value='deposit:any'])").length;
     badge.textContent = String(chosen);
     badge.hidden = chosen === 0;

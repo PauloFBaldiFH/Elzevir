@@ -1379,9 +1379,40 @@ pub struct ItemView {
     pub due: Option<Date>,
     /// Whether it is in transit or on the hold shelf.
     pub movement: Movement,
+    /// The acquisition date as recorded (`952 $d`), read by
+    /// [`acquisition_day`](crate::search::acquisition_day).
+    pub acquired_on: Option<String>,
 }
 
 impl ItemView {
+    /// Every status the Item has now, as the staff's item status facet names them
+    /// (docs/specs/catalog/advanced-search.md, item 45): each status number that is set,
+    /// and on loan, in transit or on the hold shelf; none when it can be lent.
+    ///
+    /// Koha: `catalogue/itemsearch.pl` filters each of `onloan`, `itemlost`, `withdrawn`,
+    /// `damaged` and `notforloan` on its own, so a damaged Item on loan is both.
+    #[must_use]
+    pub fn statuses(&self) -> Vec<&'static str> {
+        let status = self.status;
+        let movement = match self.movement {
+            Movement::Shelved => None,
+            Movement::InTransit => Some("in_transit"),
+            Movement::OnHoldShelf => Some("on_hold_shelf"),
+        };
+        [
+            (self.due.is_some()).then_some("on_loan"),
+            movement,
+            (status.lost != 0).then_some("lost"),
+            (status.withdrawn != 0).then_some("withdrawn"),
+            (status.damaged != 0).then_some("damaged"),
+            (status.restricted != 0).then_some("restricted"),
+            (status.not_for_loan != 0).then_some("not_for_loan"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
     /// What the public catalog knows of its availability.
     #[must_use]
     pub const fn state(&self) -> ItemState {

@@ -6,7 +6,8 @@
   "scripts": {
     "staff-login": "node staff-login.mjs",
     "import-relations": "node import-relations.mjs",
-    "repository-view": "node repository-view.mjs"
+    "repository-view": "node repository-view.mjs",
+    "page-editor": "node page-editor.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"

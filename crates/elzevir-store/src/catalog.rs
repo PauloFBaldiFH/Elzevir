@@ -1247,7 +1247,8 @@ impl CatalogReader for ElzevirStore {
                 let mut statement = c.prepare(&format!(
                     "SELECT items.id, barcode, inventory_number, home_branch, policy_id,
                                 call_number, sublocation_id, not_for_loan, damaged, lost,
-                                withdrawn, restricted, loans.due, {MOVEMENT}, collection_id
+                                withdrawn, restricted, loans.due, {MOVEMENT}, collection_id,
+                                acquired_on
                          FROM items LEFT JOIN loans ON loans.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
@@ -1265,6 +1266,7 @@ impl CatalogReader for ElzevirStore {
                             status: status_at(row, 7)?,
                             due: due_day(row, 12)?,
                             movement: movement_at(row, 13)?,
+                            acquired_on: row.get(15)?,
                         })
                     })?
                     .collect::<Result<Vec<_>, _>>()

@@ -410,7 +410,7 @@ fn exact(field: Field, value: &str, truncation: Truncation) -> Box<dyn Query> {
 }
 
 /// `value` with every character the regex syntax reads specially escaped.
-fn escape(value: &str) -> String {
+pub(crate) fn escape(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len() * 2);
     for c in value.chars() {
         if "\\.+*?()|[]{}^$#&-~\"".contains(c) {

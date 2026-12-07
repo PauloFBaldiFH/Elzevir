@@ -131,6 +131,9 @@ pub struct ContentChoice {
 pub struct StaffContentForm<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// The texts the editor's script fills in, with `{number}`, `{type}`, `{position}`
+    /// and `{count}` where it puts its values (page-builder.md, items 20 and 21).
+    pub editor: EditorTexts,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
     /// `news`, `page` or `block`.
@@ -199,6 +202,10 @@ pub struct BlockForm {
     pub kind: &'static str,
     /// Its heading, as shown: "Block 2: Text".
     pub heading: String,
+    /// Its type's name, as shown: "Text".
+    pub type_name: String,
+    /// Its drag handle's name for screen readers: "Drag Block 2: Text".
+    pub drag_label: String,
     /// The Markdown of a Text block, as typed.
     pub text: String,
     /// The title of a Hero, as typed.
@@ -252,6 +259,23 @@ pub struct ButtonForm {
     /// Why readers would not see it now, for a page they cannot open: "destination
     /// unavailable".
     pub unavailable: Option<String>,
+}
+
+/// The texts the page editor's script shows, each with the places it fills.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditorTexts {
+    /// A block's heading: "Block {number}: {type}".
+    pub label: String,
+    /// A move announced: "{type} moved to position {position} of {count}."
+    pub moved: String,
+    /// A removal announced: "{type} removed."
+    pub removed: String,
+    /// A drag handle's name: "Drag {block}".
+    pub drag: String,
+    /// Most blocks of a document.
+    pub max: usize,
+    /// The block open when the form is drawn, from 1.
+    pub open: usize,
 }
 
 /// A page's state in its form (page-builder.md, item 3).

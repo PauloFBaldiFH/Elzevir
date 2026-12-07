@@ -302,6 +302,18 @@ facet-file-format = File format
 facet-years = Years
 facet-years-from = from { $year }
 facet-years-until = until { $year }
+facet-item-status = Item status
+facet-item-status-on-loan = On loan
+facet-item-status-in-transit = In transit
+facet-item-status-on-hold-shelf = On the hold shelf
+facet-item-status-lost = Lost
+facet-item-status-withdrawn = Withdrawn
+facet-item-status-damaged = Damaged
+facet-item-status-restricted = Restricted
+facet-item-status-not-for-loan = Not for loan
+facet-acquired = Acquired
+advanced-acquired-from = Acquired from
+advanced-acquired-to = Acquired until
 search-field-any = Any field
 search-field-title = Title
 search-field-author = Author
@@ -368,6 +380,10 @@ sort-author-desc = Author (Z–A)
 sort-date = Newest published
 sort-date-asc = Oldest published
 sort-newest = Catalogued last
+sort-call-number = Call number (shelf order)
+sort-call-number-desc = Call number (reverse)
+sort-acquired = Oldest acquisition
+sort-acquired-desc = Newest acquisition
 staff-catalog-count = { $count ->
     [one] One record found
    *[other] { $count } records found
@@ -2654,6 +2670,12 @@ contents-block-up = Move up
 contents-block-down = Move down
 contents-block-duplicate = Duplicate
 contents-block-remove = Remove
+contents-block-more = More
+contents-block-drag = Drag { $block }
+contents-block-drag-hint = Drag to move, or press Alt+↑ and Alt+↓
+contents-block-moved = { $type } moved to position { $position } of { $count }.
+contents-block-removed = { $type } removed.
+contents-block-undo = Undo
 contents-block-add = Add block
 contents-block-add-type = Type of the new block
 contents-convert = Convert to blocks
@@ -2924,6 +2946,19 @@ move-choices = Found
 move-choose = Choose one of those found below.
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
+works-dialog = Works
+works-dialog-label = See the Works that name this authority
+works-dialog-title = Works of the authority
+works-dialog-total = { $count ->
+    [0] named by no Work
+    [one] named by one Work
+   *[other] named by { $count } Works
+}
+works-dialog-none = No Work names it.
+works-dialog-more = The first 50 by title are listed; the catalog search shows them all.
+works-dialog-search = Search the catalog for it
+works-dialog-close = Close
+
 unlink-button = Unlink…
 unlink-label = Unlink this authority from Works of this family
 unlink-title = Unlink authority
@@ -3148,6 +3183,99 @@ covers-look-from-open-library = Open Library
 covers-look-from-internet-archive = Internet Archive
 
 ## Serial frequencies (docs/specs/serials/frequencies-and-patterns.md).
+tool-subscriptions = Serial subscriptions
+subscriptions-title = Subscriptions
+subscriptions-intro = The serials the library receives. Each subscription predicts its next issue from its frequency and numbering.
+subscriptions-states = Subscriptions by state
+subscriptions-tab-open = Open
+subscriptions-tab-expired = Expired
+subscriptions-tab-closed = Closed
+subscriptions-tab-all = All
+subscriptions-search = Search subscriptions
+subscriptions-search-hint = Title, ISSN or call number, in any order.
+subscriptions-branch = Library
+subscriptions-branch-any = Every library
+subscriptions-filter = Search
+subscriptions-search-clear = Clear the search
+subscriptions-total = { $count ->
+    [one] { $count } subscription
+   *[other] { $count } subscriptions
+}
+subscriptions-none = No subscription here yet.
+subscriptions-none-search = No subscription matches “{ $search }”.
+subscriptions-field-title = Title
+subscriptions-field-branch = Library and call number
+subscriptions-field-frequency = Frequency
+subscriptions-field-expected = Next issue
+subscriptions-field-end = Ends on
+subscriptions-field-state = State
+subscriptions-no-expected = No expected issue
+subscriptions-no-end = No end date
+subscriptions-no-date = No date
+subscriptions-state-open = Open
+subscriptions-state-expired = Expired
+subscriptions-state-closed = Closed
+subscriptions-pages = Pages of subscriptions
+subscriptions-previous = Previous page
+subscriptions-next = Next page
+subscription-page-back = All subscriptions
+subscription-page-expected = Next expected issue
+subscription-page-none-expected = No issue is expected.
+subscription-page-delivery = Where issues go
+subscription-page-branch = Library
+subscription-page-sublocation = Shelving location
+subscription-page-collection = Collection
+subscription-page-none = None
+subscription-page-adds-items = On receiving
+subscription-page-adds-items-yes = Adds an item for the issue
+subscription-page-adds-items-no = Adds no item
+subscription-page-call-number = Call number
+subscription-page-prediction = Prediction
+subscription-page-frequency = Frequency
+subscription-page-pattern = Numbering
+subscription-page-language = Language of names
+subscription-page-language-library = The library's
+subscription-page-language-en = English
+subscription-page-language-pt-BR = Portuguese
+subscription-page-first-issue = First issue
+subscription-page-start = Starts
+subscription-page-length = Length
+subscription-page-length-issues = { $count ->
+    [one] { $count } issue
+   *[other] { $count } issues
+}
+subscription-page-length-weeks = { $count ->
+    [one] { $count } week
+   *[other] { $count } weeks
+}
+subscription-page-length-months = { $count ->
+    [one] { $count } month
+   *[other] { $count } months
+}
+subscription-page-length-none = Until the end date
+subscription-page-end = Ends
+subscription-page-end-computed = { $date } (from the length)
+subscription-page-grace = Grace period before late
+subscription-page-grace-days = { $count ->
+    [0] None
+    [one] { $count } day
+   *[other] { $count } days
+}
+subscription-page-irregular = Issues that do not come out
+subscription-page-irregular-skip = { $positions } (their numbers are skipped too)
+subscription-page-notes = Notes
+subscription-page-note = Note in the public catalog
+subscription-page-staff-note = Staff note
+subscription-page-preview = Issue preview
+subscription-page-preview-intro = From the first issue on, as the subscription predicts them.
+subscription-page-position = Position
+subscription-page-number = Number
+subscription-page-date = Date
+subscription-page-irregular-mark = Does not come out
+subscription-page-more = { $count ->
+    [one] And { $count } more issue.
+   *[other] And { $count } more issues.
+}
 tool-serial-frequencies = Serial frequencies
 serial-frequencies-title = Serial frequencies
 serial-frequencies-intro = How often each serial comes out. A subscription picks one, and its next issues are predicted from it. A retired frequency keeps working for the subscriptions that use it and is not offered for new ones.

@@ -214,7 +214,10 @@ impl SearchParams {
             filters,
             searched,
             years: facets::years_of(pairs),
-            sort: last(facets::SORT_PARAM).and_then(Sort::from_name),
+            // A staff order is not the OPAC's: its default stays (item 50).
+            sort: last(facets::SORT_PARAM)
+                .and_then(Sort::from_name)
+                .filter(|sort| !sort.is_staff_only()),
             advanced_open: last("advanced") == Some("1"),
         }
     }
@@ -238,6 +241,7 @@ impl SearchParams {
             filters: &self.searched,
             years: refined.years,
             sort: refined.sort,
+            acquired: None,
         }
     }
 
@@ -253,6 +257,7 @@ impl SearchParams {
             filters: &self.filters,
             years: self.years,
             sort: self.sort,
+            acquired: None,
         }
     }
 }
@@ -381,6 +386,7 @@ fn refinement(
             filters: &[],
             years: None,
             sort: params.sort,
+            acquired: None,
         }
         .url()
     });

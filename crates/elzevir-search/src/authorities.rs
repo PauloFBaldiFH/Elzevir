@@ -1,0 +1,437 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The authorities' search index, beside the catalog's, with Tantivy
+//! (docs/specs/catalog/editing.md, items 61 to 63): one document per controlled agent or
+//! subject, found by the start of any word of its heading or variant forms. Like the
+//! catalog's, it owns its only writer and one shared reader, and each commit stores the
+//! outbox cursor it reaches as its payload.
+
+use std::path::Path;
+use std::sync::{Mutex, PoisonError};
+
+use elzevir_app::authority_search::{
+    AuthorityBatch, AuthorityClass, AuthorityDocument, AuthorityIndex, FoundAuthority,
+};
+use elzevir_app::authority_unlink::LinkedAuthority;
+use elzevir_app::search::SearchError;
+use elzevir_domain::catalog::{AgentId, SubjectId};
+use tantivy::collector::TopDocs;
+use tantivy::collector::sort_key::SortByStaticFastValue;
+use tantivy::directory::MmapDirectory;
+use tantivy::query::{BooleanQuery, EmptyQuery, Occur, Query, RegexQuery, TermQuery};
+use tantivy::schema::{
+    FAST, Field, INDEXED, IndexRecordOption, STORED, STRING, Schema, TextFieldIndexing,
+    TextOptions, Value,
+};
+use tantivy::tokenizer::{
+    AsciiFoldingFilter, LowerCaser, RemoveLongFilter, SimpleTokenizer, TextAnalyzer, TokenStream,
+};
+use tantivy::{
+    DocAddress, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy,
+    TantivyDocument, Term,
+};
+
+use crate::fields::escape;
+use crate::{error, id};
+
+/// Tantivy's smallest writer budget is plenty for headings.
+const WRITER_MEMORY: usize = 15 * 1024 * 1024;
+
+/// Words lower-cased and without accents, unstemmed: a name is found by how it starts,
+/// and a stem would hide the end of a word typed in full.
+const WORDS: &str = "elzevir_authority_words";
+
+/// The fields of the authorities' schema.
+struct Fields {
+    /// `agent` or `subject`.
+    class: Field,
+    /// `agent:{id}` or `subject:{id}`, to replace one document.
+    key: Field,
+    /// The authority's id within its class.
+    id: Field,
+    /// The heading's and the variant forms' words.
+    words: Field,
+    /// The heading's words joined by one space, to tell the headings that begin with the
+    /// text typed.
+    start: Field,
+    /// How many Works name it.
+    works: Field,
+}
+
+fn schema() -> (Schema, Fields) {
+    let mut builder = Schema::builder();
+    let words = TextOptions::default().set_indexing_options(
+        TextFieldIndexing::default()
+            .set_tokenizer(WORDS)
+            .set_index_option(IndexRecordOption::Basic),
+    );
+    let fields = Fields {
+        class: builder.add_text_field("class", STRING),
+        key: builder.add_text_field("key", STRING),
+        id: builder.add_u64_field("id", INDEXED | STORED),
+        words: builder.add_text_field("words", words),
+        start: builder.add_text_field("start", STRING),
+        works: builder.add_u64_field("works", FAST),
+    };
+    (builder.build(), fields)
+}
+
+/// The authorities' search index.
+pub struct TantivyAuthorities {
+    index: Index,
+    fields: Fields,
+    writer: Mutex<IndexWriter>,
+    reader: IndexReader,
+}
+
+impl TantivyAuthorities {
+    /// Opens the index in `directory`, creating it if empty; one built with another schema
+    /// is dropped, and with no cursor the indexer replays the whole outbox into the new
+    /// one.
+    ///
+    /// # Errors
+    ///
+    /// When the directory cannot be opened or emptied, or is locked by another writer.
+    pub fn open(directory: &Path) -> Result<Self, SearchError> {
+        let (schema, fields) = schema();
+        let opened = MmapDirectory::open(directory).map_err(error)?;
+        if Index::exists(&opened).map_err(error)?
+            && Index::open(opened.clone()).map_err(error)?.schema() != schema
+        {
+            drop(opened);
+            std::fs::remove_dir_all(directory).map_err(error)?;
+            std::fs::create_dir_all(directory).map_err(error)?;
+            let fresh = MmapDirectory::open(directory).map_err(error)?;
+            let index = Index::create(fresh, schema, IndexSettings::default()).map_err(error)?;
+            return Self::start(index, fields);
+        }
+        Self::start(
+            Index::open_or_create(opened, schema).map_err(error)?,
+            fields,
+        )
+    }
+
+    /// A new index in memory, for tests and tools.
+    ///
+    /// # Errors
+    ///
+    /// When the writer or the reader cannot start.
+    pub fn in_memory() -> Result<Self, SearchError> {
+        let (schema, fields) = schema();
+        Self::start(Index::create_in_ram(schema), fields)
+    }
+
+    fn start(index: Index, fields: Fields) -> Result<Self, SearchError> {
+        // Tokenizers are not saved in the index, so every open registers it again.
+        index.tokenizers().register(
+            WORDS,
+            TextAnalyzer::builder(SimpleTokenizer::default())
+                .filter(RemoveLongFilter::limit(40))
+                .filter(LowerCaser)
+                .filter(AsciiFoldingFilter)
+                .build(),
+        );
+        let writer = index
+            .writer_with_num_threads(1, WRITER_MEMORY)
+            .map_err(error)?;
+        let reader = index
+            .reader_builder()
+            .reload_policy(ReloadPolicy::Manual)
+            .try_into()
+            .map_err(error)?;
+        Ok(Self {
+            index,
+            fields,
+            writer: Mutex::new(writer),
+            reader,
+        })
+    }
+
+    /// The words of `text` as the index keeps them.
+    fn words(&self, text: &str) -> Vec<String> {
+        // `start` registers the tokenizer before anything else touches the index.
+        let Some(mut analyzer) = self.index.tokenizers().get(WORDS) else {
+            return Vec::new();
+        };
+        let mut stream = analyzer.token_stream(text);
+        let mut words = Vec::new();
+        while stream.advance() {
+            words.push(stream.token().text.clone());
+        }
+        words
+    }
+
+    fn document(&self, source: &AuthorityDocument) -> TantivyDocument {
+        let fields = &self.fields;
+        let (class, number) = parts(source.authority);
+        let mut document = TantivyDocument::default();
+        document.add_text(fields.class, class);
+        document.add_text(fields.key, key(source.authority));
+        document.add_u64(fields.id, id(number));
+        document.add_text(fields.words, &source.heading);
+        for variant in &source.variants {
+            document.add_text(fields.words, variant);
+        }
+        document.add_text(fields.start, self.words(&source.heading).join(" "));
+        document.add_u64(fields.works, source.works);
+        document
+    }
+
+    /// Up to `limit` authorities of `class` matching `query`, most used first.
+    fn top(
+        &self,
+        class: AuthorityClass,
+        query: Box<dyn Query>,
+        limit: usize,
+    ) -> Result<Vec<LinkedAuthority>, SearchError> {
+        let query = BooleanQuery::new(vec![
+            (
+                Occur::Must,
+                Box::new(TermQuery::new(
+                    Term::from_field_text(self.fields.class, class_name(class)),
+                    IndexRecordOption::Basic,
+                )) as Box<dyn Query>,
+            ),
+            (Occur::Must, query),
+        ]);
+        let searcher = self.reader.searcher();
+        let top = TopDocs::with_limit(limit.max(1)).order_by((
+            SortByStaticFastValue::<u64>::for_field("works"),
+            Order::Desc,
+        ));
+        let found = searcher.search(&query, &top).map_err(error)?;
+        let mut authorities = Vec::with_capacity(found.len());
+        for (_, address) in found {
+            if let Some(authority) = self.authority(&searcher, address, class)? {
+                authorities.push(authority);
+            }
+        }
+        Ok(authorities)
+    }
+
+    fn authority(
+        &self,
+        searcher: &tantivy::Searcher,
+        address: DocAddress,
+        class: AuthorityClass,
+    ) -> Result<Option<LinkedAuthority>, SearchError> {
+        let document: TantivyDocument = searcher.doc(address).map_err(error)?;
+        let number = document
+            .get_first(self.fields.id)
+            .and_then(|value| value.as_u64())
+            .and_then(|value| i64::try_from(value).ok());
+        Ok(number.map(|number| match class {
+            AuthorityClass::Agent => LinkedAuthority::Agent(AgentId(number)),
+            AuthorityClass::Subject => LinkedAuthority::Subject(SubjectId(number)),
+        }))
+    }
+}
+
+impl AuthorityIndex for TantivyAuthorities {
+    fn cursor(&self) -> Result<i64, SearchError> {
+        let metas = self.index.load_metas().map_err(error)?;
+        metas.payload.map_or(Ok(0), |payload| {
+            payload
+                .parse()
+                .map_err(|_| SearchError(format!("index cursor `{payload}` is not a number")))
+        })
+    }
+
+    fn apply(&self, batch: AuthorityBatch) -> Result<(), SearchError> {
+        // A poisoned lock means an earlier apply panicked; Tantivy discards uncommitted
+        // work on the next commit, so the writer is still usable.
+        let mut writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
+        let replaced = batch
+            .upserts
+            .iter()
+            .map(|document| document.authority)
+            .chain(batch.removals.iter().copied());
+        for authority in replaced {
+            writer.delete_term(Term::from_field_text(self.fields.key, &key(authority)));
+        }
+        for document in &batch.upserts {
+            writer
+                .add_document(self.document(document))
+                .map_err(error)?;
+        }
+        let mut commit = writer.prepare_commit().map_err(error)?;
+        commit.set_payload(&batch.cursor.to_string());
+        commit.commit().map_err(error)?;
+        drop(writer);
+        self.reader.reload().map_err(error)
+    }
+
+    fn find(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+        limit: usize,
+    ) -> Result<Vec<FoundAuthority>, SearchError> {
+        let words = self.words(text);
+        if words.is_empty() || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let beginning = prefix(self.fields.start, &words.join(" "));
+        let every_word: Vec<(Occur, Box<dyn Query>)> = words
+            .iter()
+            .map(|word| (Occur::Must, prefix(self.fields.words, word)))
+            .collect();
+        let mut found: Vec<FoundAuthority> = self
+            .top(class, beginning, limit)?
+            .into_iter()
+            .map(|authority| FoundAuthority {
+                authority,
+                begins: true,
+            })
+            .collect();
+        if found.len() < limit {
+            for authority in self.top(class, Box::new(BooleanQuery::new(every_word)), limit)? {
+                if found.len() == limit {
+                    break;
+                }
+                if !found.iter().any(|known| known.authority == authority) {
+                    found.push(FoundAuthority {
+                        authority,
+                        begins: false,
+                    });
+                }
+            }
+        }
+        Ok(found)
+    }
+}
+
+/// Terms of `field` that begin with `start`.
+fn prefix(field: Field, start: &str) -> Box<dyn Query> {
+    // The pattern is the escaped text with a fixed wildcard, so it always compiles; if
+    // the regex engine refused it anyway, nothing would match rather than everything.
+    RegexQuery::from_pattern(&format!("{}.*", escape(start)), field).map_or_else(
+        |_| Box::new(EmptyQuery) as Box<dyn Query>,
+        |query| Box::new(query),
+    )
+}
+
+const fn class_name(class: AuthorityClass) -> &'static str {
+    match class {
+        AuthorityClass::Agent => "agent",
+        AuthorityClass::Subject => "subject",
+    }
+}
+
+const fn parts(authority: LinkedAuthority) -> (&'static str, i64) {
+    match authority {
+        LinkedAuthority::Agent(agent) => ("agent", agent.0),
+        LinkedAuthority::Subject(subject) => ("subject", subject.0),
+    }
+}
+
+fn key(authority: LinkedAuthority) -> String {
+    let (class, number) = parts(authority);
+    format!("{class}:{number}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn agent(id: i64, heading: &str, variants: &[&str], works: u64) -> AuthorityDocument {
+        AuthorityDocument {
+            authority: LinkedAuthority::Agent(AgentId(id)),
+            heading: heading.to_owned(),
+            variants: variants
+                .iter()
+                .map(|variant| (*variant).to_owned())
+                .collect(),
+            works,
+        }
+    }
+
+    fn found(index: &TantivyAuthorities, class: AuthorityClass, text: &str) -> Vec<(i64, bool)> {
+        index
+            .find(class, text, 10)
+            .unwrap()
+            .into_iter()
+            .map(|found| (parts(found.authority).1, found.begins))
+            .collect()
+    }
+
+    fn agents(index: &TantivyAuthorities, text: &str) -> Vec<(i64, bool)> {
+        found(index, AuthorityClass::Agent, text)
+    }
+
+    fn catalog() -> TantivyAuthorities {
+        let index = TantivyAuthorities::in_memory().unwrap();
+        index
+            .apply(AuthorityBatch {
+                upserts: vec![
+                    agent(1, "Assis, Machado de, 1839-1908", &["Machado de Assis"], 3),
+                    agent(2, "Ribeyro, Lía", &[], 1),
+                    agent(3, "Lima, Ana", &[], 0),
+                    agent(4, "Liar, Teodoro", &[], 9),
+                    AuthorityDocument {
+                        authority: LinkedAuthority::Subject(SubjectId(1)),
+                        heading: "Hortas urbanas".to_owned(),
+                        variants: Vec::new(),
+                        works: 2,
+                    },
+                ],
+                removals: Vec::new(),
+                cursor: 5,
+            })
+            .unwrap();
+        index
+    }
+
+    #[test]
+    fn every_word_typed_starts_a_word_of_the_heading_or_a_variant() {
+        let index = catalog();
+        assert_eq!(index.cursor().unwrap(), 5);
+        assert_eq!(agents(&index, "mach assis"), [(1, false)]);
+        assert_eq!(agents(&index, "ASSIS, MACH"), [(1, true)]);
+        assert_eq!(agents(&index, "machado de a"), [(1, false)]);
+        assert_eq!(agents(&index, "1839"), [(1, false)]);
+        assert_eq!(agents(&index, "achado"), []);
+        assert_eq!(agents(&index, "assis lima"), []);
+        assert_eq!(agents(&index, " ,; "), []);
+        assert_eq!(
+            found(&index, AuthorityClass::Subject, "hortas urb"),
+            [(1, true)]
+        );
+        // Agents and subjects never mix, though agent 1 and subject 1 share an id.
+        assert_eq!(found(&index, AuthorityClass::Subject, "assis"), []);
+    }
+
+    #[test]
+    fn headings_that_begin_with_the_text_come_first_then_the_most_used() {
+        let index = catalog();
+        // "Lima" and "Liar" begin with it, most used first; "Lía" (accent ignored) and
+        // its 1 Work come after.
+        assert_eq!(agents(&index, "li"), [(4, true), (3, true), (2, false)]);
+        assert_eq!(agents(&index, "lia"), [(4, true), (2, false)]);
+        let one = index.find(AuthorityClass::Agent, "li", 1).unwrap();
+        assert_eq!(one.len(), 1);
+    }
+
+    #[test]
+    fn a_changed_authority_is_found_by_its_new_heading_and_a_removed_one_is_gone() {
+        let index = catalog();
+        index
+            .apply(AuthorityBatch {
+                upserts: vec![agent(2, "Ribeiro, Lia", &["Ribeyro, Lía"], 1)],
+                removals: vec![LinkedAuthority::Agent(AgentId(1))],
+                cursor: 8,
+            })
+            .unwrap();
+        assert_eq!(index.cursor().unwrap(), 8);
+        assert_eq!(agents(&index, "assis"), []);
+        assert_eq!(agents(&index, "ribeiro"), [(2, true)]);
+        assert_eq!(agents(&index, "ribeyro"), [(2, false)]);
+    }
+
+    #[test]
+    fn an_index_with_another_schema_is_rebuilt() {
+        let directory = tempfile::tempdir().unwrap();
+        Index::create_in_dir(directory.path(), Schema::builder().build()).unwrap();
+        let index = TantivyAuthorities::open(directory.path()).unwrap();
+        assert_eq!(index.cursor().unwrap(), 0);
+    }
+}

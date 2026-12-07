@@ -410,6 +410,15 @@ impl AuthorityLine {
             .map(|path| format!("{path}/desvincular"))
     }
 
+    /// Where its Works dialog is read: beside its block's path (authorities.md, item 28).
+    #[must_use]
+    pub fn works(&self) -> Option<String> {
+        self.fields
+            .as_deref()
+            .and_then(|fields| fields.strip_suffix("/campos"))
+            .map(|path| format!("{path}/obras"))
+    }
+
     /// Where its merge dialog is read: beside its block's path (authority-merge.md,
     /// item 13).
     #[must_use]

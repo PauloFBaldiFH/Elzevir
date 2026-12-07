@@ -144,7 +144,10 @@ where
             .iter()
             .filter_map(|logged| match logged.effect {
                 Effect::ReindexSuggestion(id) => Some(id),
-                Effect::ReindexInstance(_) | Effect::ReindexSubscription(_) | Effect::Other => None,
+                Effect::ReindexInstance(_)
+                | Effect::ReindexSubscription(_)
+                | Effect::ReindexAuthority(_)
+                | Effect::Other => None,
             })
             .filter(|id| seen.insert(*id))
             .collect();

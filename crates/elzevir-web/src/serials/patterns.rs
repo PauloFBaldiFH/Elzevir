@@ -70,7 +70,7 @@ fn factory_text(t: &I18n, factory: FactoryPattern, part: &str) -> String {
 }
 
 /// The name shown: the library's, or the factory one in the reader's language (item 12).
-fn pattern_name(t: &I18n, pattern: &Pattern) -> String {
+pub(crate) fn pattern_name(t: &I18n, pattern: &Pattern) -> String {
     pattern.name.clone().unwrap_or_else(|| {
         pattern
             .factory
@@ -89,7 +89,7 @@ fn factory_formula(t: &I18n, pattern: &Pattern) -> Option<String> {
 }
 
 /// The pattern as the reader sees it: with the factory formula in their language.
-fn shown_pattern(t: &I18n, pattern: &Pattern) -> NumberingPattern {
+pub(crate) fn shown_pattern(t: &I18n, pattern: &Pattern) -> NumberingPattern {
     factory_formula(t, pattern)
         .and_then(|formula| {
             NumberingPattern::new(&formula, pattern.pattern.counters().clone()).ok()

@@ -8,6 +8,7 @@
 //! documents and the cursor can never disagree after a crash.
 
 mod acquisitions;
+mod authorities;
 mod facets;
 mod fields;
 mod merge;
@@ -15,6 +16,7 @@ mod schema;
 mod subscriptions;
 
 pub use acquisitions::AcquisitionsIndex;
+pub use authorities::TantivyAuthorities;
 
 use std::collections::HashSet;
 use std::ops::Bound;
@@ -47,7 +49,10 @@ use tantivy::{
 pub use crate::subscriptions::TantivySubscriptions;
 
 use crate::facets::FacetCollector;
-use crate::schema::{AUTHOR_SORT, Fields, HUB_FAMILY, TITLE_SORT, YEAR_SORT};
+use crate::schema::{
+    ACQUIRED_FIRST, ACQUIRED_LAST, AUTHOR_SORT, Fields, HUB_FAMILY, SHELF_SORT, TITLE_SORT,
+    YEAR_SORT,
+};
 
 /// Index writer memory per indexing thread. Tantivy needs at least 15 MB per thread.
 const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
@@ -204,6 +209,7 @@ impl TantivyIndex {
         );
         document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
         self.add_repository(&mut document, source);
+        self.add_staff(&mut document, source);
         document.add_text(f.title, &source.title);
         document.add_text(f.work_title, &source.work_title);
         document.add_text(f.title_start, fields::start_key(&source.title));
@@ -284,6 +290,26 @@ impl TantivyIndex {
             document.add_text(f.carrier, carrier.name());
         }
         document
+    }
+
+    /// Adds the staff's own fields: the Items' statuses and acquisition days
+    /// (docs/specs/catalog/advanced-search.md, items 45 and 48).
+    fn add_staff(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        let f = &self.fields;
+        for status in &source.item_statuses {
+            document.add_text(f.item_status, status);
+        }
+        for day in &source.acquired {
+            document.add_u64(f.acquired, u64::from(*day));
+        }
+        if let Some(key) = &source.shelf_key {
+            document.add_text(f.shelf_sort, key);
+        }
+        // The days are in order: the first is the oldest, the last the newest.
+        if let (Some(first), Some(last)) = (source.acquired.first(), source.acquired.last()) {
+            document.add_u64(f.acquired_first, u64::from(*first));
+            document.add_u64(f.acquired_last, u64::from(*last));
+        }
     }
 
     /// Adds the deposit's state, digital collections and file formats, if it has one.
@@ -403,6 +429,10 @@ impl TantivyIndex {
             clauses.push((Occur::Must, Box::new(AllQuery)));
         }
         for facet in Facet::EVERY {
+            // The OPAC never reads a staff filter (advanced-search.md, item 45).
+            if scope != SearchScope::Staff && Facet::STAFF.contains(&facet) {
+                continue;
+            }
             let field = self.facet(facet);
             let values: Vec<(Occur, Box<dyn Query>)> = asked
                 .filters
@@ -443,6 +473,18 @@ impl TantivyIndex {
                 Box::new(RangeQuery::new(end(years.from), end(years.to))),
             ));
         }
+        // Acquisition days are the staff's alone (advanced-search.md, item 47).
+        if let Some(days) = asked.acquired.filter(|_| scope == SearchScope::Staff) {
+            let end = |day: Option<u32>| {
+                day.map_or(Bound::Unbounded, |day| {
+                    Bound::Included(Term::from_field_u64(self.fields.acquired, u64::from(day)))
+                })
+            };
+            clauses.push((
+                Occur::Must,
+                Box::new(RangeQuery::new(end(days.from), end(days.to))),
+            ));
+        }
         Box::new(BooleanQuery::new(clauses))
     }
 
@@ -467,6 +509,7 @@ impl TantivyIndex {
             Facet::Deposit => f.deposit,
             Facet::DigitalCollection => f.digital_collection_id,
             Facet::FileFormat => f.file_format,
+            Facet::ItemStatus => f.item_status,
         }
     }
 
@@ -579,16 +622,28 @@ impl TantivyIndex {
                     .map_err(error)?;
                 (unscored(found), total)
             }
-            Sort::Date | Sort::DateAsc => {
-                let direction = if order == Sort::Date {
-                    Order::Desc
-                } else {
+            Sort::CallNumber | Sort::CallNumberDesc => {
+                let direction = if order == Sort::CallNumber {
                     Order::Asc
+                } else {
+                    Order::Desc
                 };
-                let key = (
-                    SortByStaticFastValue::<u64>::for_field(YEAR_SORT),
-                    direction,
-                );
+                let (found, total) = searcher
+                    .search(
+                        query,
+                        &(top.order_by((text(SHELF_SORT, direction), instance)), Count),
+                    )
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
+            Sort::Date | Sort::DateAsc | Sort::Acquired | Sort::AcquiredDesc => {
+                let (field, direction) = match order {
+                    Sort::Date => (YEAR_SORT, Order::Desc),
+                    Sort::DateAsc => (YEAR_SORT, Order::Asc),
+                    Sort::Acquired => (ACQUIRED_FIRST, Order::Asc),
+                    _ => (ACQUIRED_LAST, Order::Desc),
+                };
+                let key = (SortByStaticFastValue::<u64>::for_field(field), direction);
                 let (found, total) = searcher
                     .search(query, &(top.order_by((key, instance)), Count))
                     .map_err(error)?;
@@ -655,7 +710,16 @@ impl SearchIndex for TantivyIndex {
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
         let query = self.scoped(self.filtered(asked, scope), scope);
-        self.run(&*query, asked.order(), offset, limit)
+        // The OPAC keeps its default order for a staff order (item 50).
+        let order = match asked.order() {
+            staff if staff.is_staff_only() && scope != SearchScope::Staff => SearchQuery {
+                sort: None,
+                ..*asked
+            }
+            .order(),
+            order => order,
+        };
+        self.run(&*query, order, offset, limit)
     }
 
     fn facets(
@@ -676,11 +740,15 @@ impl SearchIndex for TantivyIndex {
             }
         }
         // The repository's facets are counted only in a repository search (stage 5, item 6).
-        let counted: Vec<Facet> = if is_repository(asked) {
+        let mut counted: Vec<Facet> = if is_repository(asked) {
             Facet::ALL.into_iter().chain(Facet::REPOSITORY).collect()
         } else {
             Facet::ALL.to_vec()
         };
+        // The staff's own facets are counted for the staff alone (item 45).
+        if scope == SearchScope::Staff {
+            counted.extend(Facet::STAFF);
+        }
         let collector = FacetCollector {
             shared: self.shared_families(&searcher)?,
             facets: counted.clone(),
@@ -775,7 +843,7 @@ fn unscored<K>(found: Vec<(K, DocAddress)>) -> Vec<(Score, DocAddress)> {
 #[cfg(test)]
 mod tests {
     use elzevir_app::advanced_search::Rows;
-    use elzevir_app::search::{FACET_VALUES, YearRange};
+    use elzevir_app::search::{DayRange, FACET_VALUES, YearRange};
 
     use super::*;
 
@@ -838,6 +906,9 @@ mod tests {
             available: false,
             year: Some("1998".to_owned()),
             opac_hidden: false,
+            item_statuses: Vec::new(),
+            acquired: Vec::new(),
+            shelf_key: None,
         }
     }
 
@@ -880,6 +951,7 @@ mod tests {
             filters: &[],
             years: None,
             sort: None,
+            acquired: None,
         };
         let mut found: Vec<i64> = index
             .search(&asked, SearchScope::Staff, 0, 10)
@@ -1055,6 +1127,7 @@ mod tests {
             filters: &[],
             years: None,
             sort: None,
+            acquired: None,
         };
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(
@@ -1111,6 +1184,7 @@ mod tests {
             filters: &[],
             years: None,
             sort: None,
+            acquired: None,
         };
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(
@@ -1175,6 +1249,7 @@ mod tests {
             filters: &[],
             years: None,
             sort: None,
+            acquired: None,
         };
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(
@@ -1241,6 +1316,7 @@ mod tests {
             filters: &[],
             years: None,
             sort: None,
+            acquired: None,
         };
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(
@@ -1261,6 +1337,74 @@ mod tests {
                 .map(|hit| hit.instance.0)
                 .collect::<Vec<_>>(),
             [1]
+        );
+    }
+
+    #[test]
+    fn item_statuses_and_acquisition_days_are_the_staffs_alone() {
+        // docs/specs/catalog/advanced-search.md, items 45 to 48.
+        let index = indexed(vec![
+            SearchDocument {
+                item_statuses: vec!["on_loan", "damaged"],
+                acquired: vec![20_250_324],
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                item_statuses: vec!["damaged"],
+                acquired: vec![20_190_101, 20_260_115],
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            document(3, 3, None, &["por"], &["1"]),
+        ]);
+        let all = SearchQuery::words("");
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::ItemStatus),
+            [("damaged".to_owned(), 2), ("on_loan".to_owned(), 1)]
+        );
+        let public = index.facets(&all, SearchScope::Public).unwrap();
+        assert!(
+            public
+                .facets
+                .iter()
+                .all(|(facet, _)| *facet != Facet::ItemStatus)
+        );
+        let found = |asked: &SearchQuery<'_>, scope| -> Vec<i64> {
+            let mut found: Vec<i64> = index
+                .search(asked, scope, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect();
+            found.sort_unstable();
+            found
+        };
+        let damaged = Filter::parse([("item_status", "damaged"), ("item_status", "lost")]);
+        let filtered = SearchQuery {
+            filters: &damaged,
+            ..all
+        };
+        assert_eq!(found(&filtered, SearchScope::Staff), [1, 2]);
+        // The OPAC ignores the filter: every Instance.
+        assert_eq!(found(&filtered, SearchScope::Public), [1, 2, 3]);
+        let range = |from: Option<&str>, to: Option<&str>| SearchQuery {
+            acquired: DayRange::parse(from, to),
+            ..all
+        };
+        let staff = |asked: &SearchQuery<'_>| found(asked, SearchScope::Staff);
+        assert_eq!(staff(&range(Some("2025-03-24"), Some("2025-03-24"))), [1]);
+        // Ends swapped, either end alone, and a day between two of one Instance's Items.
+        assert_eq!(
+            staff(&range(Some("2026-12-31"), Some("2025-01-01"))),
+            [1, 2]
+        );
+        assert_eq!(staff(&range(Some("2025-04-01"), None)), [2]);
+        assert_eq!(staff(&range(None, Some("2019-01-01"))), [2]);
+        assert!(staff(&range(Some("2020-01-01"), Some("2025-01-01"))).is_empty());
+        assert_eq!(
+            found(&range(Some("2025-03-24"), None), SearchScope::Public),
+            [1, 2, 3]
         );
     }
 
@@ -1307,6 +1451,52 @@ mod tests {
     }
 
     #[test]
+    fn the_staff_sort_by_call_number_and_acquisition_and_the_opac_does_not() {
+        // docs/specs/catalog/advanced-search.md, items 49 and 50.
+        let book = |instance: i64, call_number: Option<&str>, acquired: &[u32]| SearchDocument {
+            shelf_key: call_number.map(elzevir_domain::inventory::shelf_key),
+            acquired: acquired.to_vec(),
+            ..document(instance, instance, None, &["por"], &["1"])
+        };
+        let index = indexed(vec![
+            book(1, Some("869.3 A848d"), &[20_250_324]),
+            book(2, Some("82 L732c"), &[20_190_101, 20_260_115]),
+            book(3, None, &[]),
+            book(4, Some("869.1 B214"), &[20_210_710]),
+            book(5, Some("82 L732c"), &[20_190_101]),
+        ]);
+        let sorted = |sort: Sort, scope| -> Vec<i64> {
+            let asked = SearchQuery {
+                sort: Some(sort),
+                ..SearchQuery::words("")
+            };
+            index
+                .search(&asked, scope, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect()
+        };
+        let staff = |sort| sorted(sort, SearchScope::Staff);
+        // Dewey numbers in shelf order; ties in Instance order; none last both ways.
+        assert_eq!(staff(Sort::CallNumber), [2, 5, 4, 1, 3]);
+        assert_eq!(staff(Sort::CallNumberDesc), [1, 4, 2, 5, 3]);
+        // By the oldest Item ascending, by the newest one descending.
+        assert_eq!(staff(Sort::Acquired), [2, 5, 4, 1, 3]);
+        assert_eq!(staff(Sort::AcquiredDesc), [2, 1, 4, 5, 3]);
+        // The OPAC keeps its default order: title, all titles equal, so Instance order.
+        assert_eq!(
+            sorted(Sort::CallNumber, SearchScope::Public),
+            [1, 2, 3, 4, 5]
+        );
+        assert_eq!(
+            sorted(Sort::AcquiredDesc, SearchScope::Public),
+            [1, 2, 3, 4, 5]
+        );
+    }
+
+    #[test]
     fn hits_sort_by_title_author_or_year_with_ties_in_instance_order() {
         let book =
             |instance: i64, title: &str, author: Option<&str>, year: Option<&str>| SearchDocument {
@@ -1329,6 +1519,7 @@ mod tests {
                 filters: &[],
                 years: None,
                 sort,
+                acquired: None,
             };
             index
                 .search(&asked, SearchScope::Staff, 0, 10)
@@ -1356,6 +1547,7 @@ mod tests {
             filters: &[],
             years: None,
             sort: Some(Sort::Date),
+            acquired: None,
         };
         let page: Vec<i64> = index
             .search(&asked, SearchScope::Staff, 2, 10)
@@ -1420,6 +1612,7 @@ mod tests {
             filters: &one,
             years: None,
             sort: None,
+            acquired: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
         let ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
@@ -1443,6 +1636,7 @@ mod tests {
             filters: &either,
             years: None,
             sort: None,
+            acquired: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
         let mut ids: Vec<i64> = found.hits.iter().map(|h| h.instance.0).collect();
@@ -1456,6 +1650,7 @@ mod tests {
             filters: &mixed,
             years: None,
             sort: None,
+            acquired: None,
         };
         assert_eq!(
             index
@@ -1478,6 +1673,7 @@ mod tests {
             filters: &none,
             years: None,
             sort: None,
+            acquired: None,
         };
         assert_eq!(
             index
@@ -1527,6 +1723,7 @@ mod tests {
             filters: &late,
             years: None,
             sort: None,
+            acquired: None,
         };
         // The year menu counts without its own filter: the top twenty, and the chosen one.
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
@@ -1566,6 +1763,7 @@ mod tests {
                 filters,
                 years,
                 sort: None,
+                acquired: None,
             };
             let mut ids: Vec<i64> = index
                 .search(&asked, SearchScope::Staff, 0, 10)
@@ -1589,6 +1787,7 @@ mod tests {
             filters: &[],
             years: range,
             sort: None,
+            acquired: None,
         };
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
@@ -1624,6 +1823,7 @@ mod tests {
             filters: &filters,
             years: None,
             sort: None,
+            acquired: None,
         };
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
