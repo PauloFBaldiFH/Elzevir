@@ -2708,6 +2708,15 @@ contents-view = Ver
 contents-duplicate = Duplicar
 contents-copy-suffix = { $title } (cópia)
 contents-duplicated = Uma cópia em rascunho foi criada. Mude o que precisar e publique.
+contents-history = { $count ->
+    [one] Versões anteriores (1)
+   *[other] Versões anteriores ({ $count })
+}
+contents-history-hint = Cada gravação guarda o que a página dizia antes, até as 20 últimas versões. Restaurar põe uma versão de volta no formulário; nada muda até você salvar.
+contents-history-view = Ver
+contents-history-restore = Restaurar
+contents-history-restored = A versão gravada em { $when } está no formulário. Salve para mantê-la, ou saia sem salvar para deixar a página como está.
+contents-history-viewing = Versão anterior, gravada em { $when }. Os leitores veem a página atual, não esta.
 contents-link-standalone = Avulsa
 contents-preview-draft = Prévia: os leitores não veem esta página até ela ser publicada.
 contents-preview-scheduled = Prévia: os leitores só veem isto a partir do primeiro dia.

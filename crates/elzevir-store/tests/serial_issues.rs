@@ -543,7 +543,7 @@ fn the_migration_keeps_the_issues_and_lets_subscription_editors_receive() {
              value_x, value_y, value_z)
              VALUES (5, 1, 'expected', '2026-01-15', '2026-01-15', 1, 0, 0);
          DROP TABLE subscription_history; DROP TABLE instance_parts; DROP TABLE part_keys;
-         PRAGMA user_version = 143;",
+         DROP TABLE content_versions; PRAGMA user_version = 143;",
     )
     .unwrap();
     drop(db);

@@ -72,7 +72,7 @@ pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
     EditorTexts, FoundPage, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
-    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};

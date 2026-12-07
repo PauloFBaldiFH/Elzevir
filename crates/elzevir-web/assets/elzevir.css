@@ -2160,6 +2160,13 @@ main:has(.content-form.is-live) { max-width: 100rem; }
 .content-remove { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
 .content-remove summary { cursor: pointer; color: var(--elzevir-color-error); font-weight: 600; }
 .content-remove button.danger { padding: 8px 16px; border-radius: 9px; background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); font: inherit; font-weight: 700; cursor: pointer; }
+/* The history of a page (page-builder.md, item 35): its earlier versions, newest first. */
+.content-history { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
+.content-history summary { cursor: pointer; font-weight: 600; }
+.content-history-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.content-history-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 6px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+.content-history-when { font-variant-numeric: tabular-nums; min-width: 9.5em; }
+.content-history-list li .muted { flex: 1 1 auto; }
 /* The text of a news item or page, on the OPAC, the staff home and the preview. */
 .content-body { line-height: 1.6; overflow-wrap: anywhere; }
 .content-body .content-title { font-size: 1.4rem; margin: 0 0 10px; }

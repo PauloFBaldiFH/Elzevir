@@ -30,6 +30,7 @@ mod circulation;
 mod circulation_rules;
 mod citation;
 mod content_blocks;
+mod content_history;
 mod content_media;
 mod contents;
 mod contents_shown;
@@ -1178,6 +1179,10 @@ fn content_routes() -> Router<AppState> {
         .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
         .route("/equipe/conteudo/{id}/duplicar", post(contents::duplicate))
         .route("/equipe/conteudo/{id}/ver", get(contents::view))
+        .route(
+            "/equipe/conteudo/{id}/versoes/{version}",
+            get(content_history::view),
+        )
         .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
         .route("/equipe/pagina/{address}", get(contents_shown::staff_page))
         .route("/news", get(contents_shown::opac_news_list))

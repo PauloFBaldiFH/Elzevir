@@ -11,6 +11,7 @@ use elzevir_app::contents::{
     Position, display_order,
 };
 use elzevir_app::page_address::PageSlug;
+use elzevir_app::page_history::{PageVersion, VersionId, VersionLine};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
@@ -69,6 +70,7 @@ pub(crate) fn apply(
                 ContentKind::News | ContentKind::Block => None,
             };
             rename(connection, *id, slug.as_ref())?;
+            crate::content_versions::keep(connection, *id, draft)?;
             let (published, expires) = days(draft.dates);
             let (state, on_home, in_footer) = page_columns(draft.dates);
             connection
@@ -671,6 +673,22 @@ impl ContentLibrary for ElzevirStore {
     fn image(&self, id: ImageId) -> Result<Option<ContentImage>, ContentError> {
         self.readers()
             .read(|c| crate::content_images::read(c, id))
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
+    }
+
+    fn versions(&self, page: ContentId) -> Result<Vec<VersionLine>, ContentError> {
+        self.readers()
+            .read(|c| crate::content_versions::lines(c, page))
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
+    }
+
+    fn version(
+        &self,
+        page: ContentId,
+        version: VersionId,
+    ) -> Result<Option<PageVersion>, ContentError> {
+        self.readers()
+            .read(|c| crate::content_versions::read(c, page, version))
             .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
     }
 

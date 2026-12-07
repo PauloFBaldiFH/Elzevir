@@ -2722,6 +2722,15 @@ contents-view = View
 contents-duplicate = Duplicate
 contents-copy-suffix = { $title } (copy)
 contents-duplicated = A draft copy was made. Change what you need and publish it.
+contents-history = { $count ->
+    [one] Earlier versions (1)
+   *[other] Earlier versions ({ $count })
+}
+contents-history-hint = Each save keeps what the page said before, up to the last 20 versions. Restoring puts a version back into the form; nothing changes until you save.
+contents-history-view = View
+contents-history-restore = Restore
+contents-history-restored = The version saved on { $when } is in the form. Save to keep it, or leave without saving to keep the page as it is.
+contents-history-viewing = Earlier version, saved on { $when }. Readers see the current page, not this one.
 contents-link-standalone = Standalone
 contents-preview-draft = Preview: readers do not see this page until it is published.
 contents-preview-scheduled = Preview: readers see this from its first day.
