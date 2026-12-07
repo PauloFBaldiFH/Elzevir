@@ -2623,6 +2623,16 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .subscription-choices a { display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); text-decoration: none; }
 .subscription-choices a:hover, .subscription-choices a:focus-visible { border-color: var(--elzevir-color-primary); }
 .subscription-counters .subscription-fields { grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); }
+.subscription-preview-step > .form-hint { margin: 0; font-size: 0.88rem; color: var(--elzevir-color-muted); }
+.subscription-preview-step > p { margin: 0; }
+.subscription-weekdays { margin: 0; padding: 8px 12px 10px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.subscription-weekdays legend { padding: 0 4px; font-weight: 600; }
+.subscription-weekdays label { display: inline-flex; align-items: center; gap: 6px; }
+.subscription-preview-scroll { max-height: 32rem; overflow: auto; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
+.subscription-preview-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--elzevir-color-surface); }
+.subscription-skip { display: inline-flex; padding: 2px; }
+.subscription-skip input { width: 1.15rem; height: 1.15rem; }
+@media (max-width: 40rem) { .subscription-preview-scroll .subscription-day .muted { display: block; } .subscription-preview-scroll td:first-child { width: 2.5rem; } }
 
 /* A page of a field's headings (advanced-search.md, item 58): one line each, its records on the right. */
 .browse-headings { margin: var(--elzevir-space) 0; max-width: 48rem; }

@@ -297,16 +297,6 @@ const fn board_kind(command: &BoardCommand) -> &'static str {
     }
 }
 
-/// The audit name of a patron category change.
-const fn category_kind(change: &CategoryChange) -> &'static str {
-    match change {
-        CategoryChange::Create { .. } => "patrons.create_category",
-        CategoryChange::Update { .. } => "patrons.update_category",
-        CategoryChange::Delete(_) => "patrons.delete_category",
-        CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
-    }
-}
-
 impl WriteCommand {
     /// How many rows a batch of the Koha switch brings, the only thing its audit entry
     /// keeps.

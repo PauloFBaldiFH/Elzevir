@@ -12,9 +12,8 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ row_version }}">
   <input type="hidden" name="instance" value="{{ instance.id }}">
-  <input type="hidden" name="counters_for" value="{{ counters_for }}">
-  {% for position in irregular %}<input type="hidden" name="irregular" value="{{ position }}">{% endfor %}
-  {% if skip_numbers %}<input type="hidden" name="skip_numbers" value="1">{% endif %}
+  {# Enter in a field shows the preview; saving is the button at the end. #}
+  <button type="submit" name="intent" value="preview" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ t.get("subscription-preview-refresh") }}</button>
   <fieldset class="subscription-step">
     <legend>{{ t.get("subscription-form-step-delivery") }}</legend>
     <div class="subscription-fields">
@@ -72,6 +71,8 @@
         <select id="sub-language" name="language">{% for language in languages %}<option value="{{ language.value }}"{% if language.selected %} selected{% endif %}>{{ language.label }}</option>{% endfor %}</select>
       </div>
     </div>
+    <div data-subscription-counters>
+    <input type="hidden" name="counters_for" value="{{ counters_for }}">
     {% if !counters.is_empty() %}<div class="subscription-counters" role="group" aria-labelledby="sub-counters-title"{% if errors.contains_key("counters") %} aria-describedby="sub-counters-error"{% endif %}>
       <p class="subscription-counters-title" id="sub-counters-title">{{ t.get("subscription-form-counters") }}</p>
       <div class="subscription-fields">
@@ -84,6 +85,7 @@
       </div>
       {% if let Some(message) = errors.get("counters") %}<p class="field-error" id="sub-counters-error">{{ message }}</p>{% endif %}
     </div>{% endif %}
+    </div>
     <div class="subscription-fields">
       <div class="subscription-field">
         <label for="sub-first-issue">{{ t.get("subscription-page-first-issue") }}</label>
@@ -120,8 +122,35 @@
       </div>
     </div>
   </fieldset>
+  <fieldset class="subscription-step subscription-preview-step" data-subscription-preview aria-labelledby="sub-preview-title">
+    <legend id="sub-preview-title">{{ t.get("subscription-preview-title") }}</legend>
+    <p class="form-hint">{{ t.get("subscription-preview-hint") }}</p>
+    {% for position in preview.kept %}<input type="hidden" name="irregular" value="{{ position }}">{% endfor %}
+    {% if let Some(message) = preview.incomplete %}<p class="muted" role="status">{{ message }}</p>{% if preview.skip_numbers %}<input type="hidden" name="skip_numbers" value="1">{% endif %}{% else %}
+    <label class="subscription-check"><input type="checkbox" name="skip_numbers" value="1"{% if preview.skip_numbers %} checked{% endif %}> {{ t.get("subscription-preview-skip-numbers") }}</label>
+    {% if !preview.weekdays.is_empty() %}<fieldset class="subscription-weekdays">
+      <legend>{{ t.get("subscription-preview-weekdays") }}</legend>
+      {% for day in preview.weekdays %}<label><input type="checkbox" id="sub-weekday-{{ day.index }}" name="weekday" value="{{ day.index }}" data-weekday-box="{{ day.index }}"{% if day.checked %} checked{% endif %}> {{ day.label }}</label>{% if day.checked %}<input type="hidden" name="weekday_was" value="{{ day.index }}">{% endif %}{% endfor %}
+    </fieldset>{% endif %}
+    <div class="contents-scroll subscription-preview-scroll"><table class="subscription-preview">
+      <thead><tr>
+        <th scope="col">{{ t.get("subscription-page-position") }}</th>
+        <th scope="col">{{ t.get("subscription-page-number") }}</th>
+        <th scope="col">{{ t.get("subscription-page-date") }}</th>
+        <th scope="col">{{ t.get("subscription-preview-comes-out") }}</th>
+      </tr></thead>
+      <tbody>{% for row in preview.rows %}<tr{% if row.irregular %} class="subscription-skipped"{% endif %}>
+        <td>{{ row.position }}</td>
+        <th scope="row">{{ row.number }}</th>
+        <td class="subscription-day">{{ row.date }}{% if !row.weekday.is_empty() %} <span class="muted">{{ row.weekday }}</span>{% endif %}</td>
+        <td>{% if row.tickable %}<label class="subscription-skip"><input type="checkbox" id="sub-irregular-{{ row.position }}" name="irregular" value="{{ row.position }}"{% if let Some(day) = row.weekday_index %} data-weekday="{{ day }}"{% endif %}{% if row.irregular %} checked{% endif %} aria-label="{{ t.get_with("subscription-preview-skip-issue", "number", row.number.as_str()) }}"></label>{% else if row.irregular %}{{ t.get("subscription-page-irregular-mark") }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <p><button type="submit" name="intent" value="preview" class="quiet" data-preview-refresh>{{ t.get("subscription-preview-refresh") }}</button></p>
+  </fieldset>
   <div class="form-actions">
-    <button type="submit">{{ t.get("subscription-form-save") }}</button>
+    <button type="submit" name="intent" value="save">{{ t.get("subscription-form-save") }}</button>
     <a href="{{ cancel }}">{{ t.get("subscription-form-cancel") }}</a>
   </div>
 </form>

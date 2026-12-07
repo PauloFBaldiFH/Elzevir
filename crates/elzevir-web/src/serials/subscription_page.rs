@@ -247,7 +247,7 @@ fn preview(t: &I18n, read: &Read) -> (Vec<SubscriptionIssue>, Option<String>) {
             number: number_of(
                 t,
                 Some(pattern),
-                draft,
+                draft.language,
                 issue.values,
                 issue.published.unwrap_or(draft.terms.first_issue),
             ),
