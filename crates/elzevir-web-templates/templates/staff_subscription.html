@@ -17,7 +17,7 @@
 </section>
 <section class="subscription-issues" aria-labelledby="subscription-issues-title">
   <h2 id="subscription-issues-title">{{ t.get("subscription-page-issues") }}</h2>
-  {% if latest.is_empty() %}<p class="muted">{{ t.get("subscription-issues-empty") }}</p>{% else %}{% let rows = latest.clone() %}{% include "staff_issue_table.html" %}{% endif %}
+  {% if latest.is_empty() %}<p class="muted">{{ t.get("subscription-issues-empty") }}</p>{% else %}{% let rows = latest.clone() %}{% let ticks = false %}{% include "staff_issue_table.html" %}{% endif %}
   <dl class="account-facts subscription-facts issue-history">
     <dt>{{ t.get("subscription-issues-received") }}</dt><dd>{{ received }}</dd>
     <dt>{{ t.get("subscription-issues-missing") }}</dt><dd>{{ missing }}</dd>

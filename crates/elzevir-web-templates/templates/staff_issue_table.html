@@ -1,13 +1,15 @@
-{# A subscription's issues as a table that becomes cards on a phone (docs/specs/serials/receiving.md, items 27 and 28); `rows` names the issues. #}
+{# A subscription's issues as a table that becomes cards on a phone (docs/specs/serials/receiving.md, items 27 and 28); `rows` names the issues, and `ticks` whether they have tick boxes. #}
 <div class="contents-scroll"><table class="issue-table">
-  <thead><tr>
+  <thead><tr>{% if ticks %}
+    <th scope="col" class="issue-tick"><span class="visually-hidden">{{ t.get("issues-tick-column") }}</span></th>{% endif %}
     <th scope="col">{{ t.get("subscription-issues-number") }}</th>
     <th scope="col">{{ t.get("subscription-issues-state") }}</th>
     <th scope="col">{{ t.get("subscription-issues-planned") }}</th>
     <th scope="col">{{ t.get("subscription-issues-published") }}</th>
     <th scope="col">{{ t.get("subscription-issues-note") }}</th>
   </tr></thead>
-  <tbody>{% for issue in rows %}<tr class="{{ issue.state_class }}">
+  <tbody>{% for issue in rows %}<tr class="{{ issue.state_class }}">{% if ticks %}
+    <td class="issue-tick">{% if let Some(value) = issue.tick %}<input type="checkbox" name="fasciculo" value="{{ value }}" id="tick-{{ issue.id }}"{% if issue.ticked %} checked{% endif %} aria-label="{{ t.get_with("issues-tick-label", "number", issue.number) }}">{% endif %}</td>{% endif %}
     <th scope="row">{{ issue.number }}{% if !issue.published_on.is_empty() %}<span class="issue-printed">{{ issue.published_on }}</span>{% endif %}</th>
     <td data-label="{{ t.get("subscription-issues-state") }}"><span class="contents-status issue-state {{ issue.state_class }}">{{ issue.state }}</span></td>
     <td class="subscription-day" data-label="{{ t.get("subscription-issues-planned") }}">{{ issue.planned }}</td>
