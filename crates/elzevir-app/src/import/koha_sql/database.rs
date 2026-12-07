@@ -7,6 +7,7 @@ use std::io::BufRead;
 
 use elzevir_marc::{Field, Tag};
 
+use crate::import::authority::koha::{self, KohaAuthorityRow};
 use crate::import::independent::source_digest;
 
 use super::{
@@ -26,8 +27,8 @@ pub struct DatabaseCatalog {
     pub(in crate::import) records: Vec<MetadataRecord>,
     /// Records whose MARCXML cannot be read, set aside with their Items.
     pub unreadable: Vec<UnreadableRecord>,
-    /// Standalone authority rows outside the catalog cutover.
-    pub skipped_authorities: u64,
+    /// `auth_header`, the standalone authorities (authority-merge.md, item 36).
+    pub authorities: Vec<KohaAuthorityRow>,
     /// `itemtypes`: each code and its description.
     pub item_types: BTreeMap<String, String>,
 }
@@ -36,7 +37,7 @@ impl std::fmt::Debug for DatabaseCatalog {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DatabaseCatalog")
             .field("records", &self.records.len())
-            .field("skipped_authorities", &self.skipped_authorities)
+            .field("authorities", &self.authorities.len())
             .field("unreadable", &self.unreadable)
             .field("item_types", &self.item_types)
             .finish()
@@ -186,8 +187,30 @@ pub fn read_database_catalog(input: impl BufRead) -> Result<DatabaseCatalog, Dum
         records,
         unreadable,
         item_types: target.item_types,
-        skipped_authorities: target.skipped_authorities,
+        authorities: target.authorities,
     })
+}
+
+impl DatabaseTarget {
+    /// Keeps one `auth_header` row, up to [`koha::MAX_ROWS`] (authority-merge.md, item 43).
+    fn push_authority(&mut self, offset: u64, cells: Cells) -> Result<(), DumpError> {
+        let error = |problem| DumpError { offset, problem };
+        if self.authorities.len() == koha::MAX_ROWS {
+            return Err(error(DumpProblem::Limit("authorities")));
+        }
+        let mut authid = None;
+        let mut xml = None;
+        for (column, value) in cells {
+            match column {
+                Column::AuthId => authid = value.as_deref().and_then(super::positive),
+                Column::AuthXml => xml = value,
+                _ => {}
+            }
+        }
+        let authid = authid.ok_or_else(|| error(DumpProblem::Identifier("authid")))?;
+        self.authorities.push(KohaAuthorityRow { authid, xml });
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -195,7 +218,7 @@ struct DatabaseTarget {
     rows: CatalogRows,
     item_types: BTreeMap<String, String>,
     declares_metadata: bool,
-    skipped_authorities: u64,
+    authorities: Vec<KohaAuthorityRow>,
 }
 
 impl Target for DatabaseTarget {
@@ -223,6 +246,9 @@ impl Target for DatabaseTarget {
     }
 
     fn push(&mut self, table: Table, offset: u64, cells: Cells) -> Result<(), DumpError> {
+        if table == Table::Authorities {
+            return self.push_authority(offset, cells);
+        }
         if table != Table::ItemTypes {
             return self.rows.push(table, offset, cells);
         }
@@ -255,12 +281,6 @@ impl Target for DatabaseTarget {
             return Err(error(DumpProblem::Duplicate("itemtype")));
         }
         Ok(())
-    }
-
-    fn skipped_insert(&mut self, table: &str, rows: u64) {
-        if table == "auth_header" {
-            self.skipped_authorities += rows;
-        }
     }
 
     fn finish(&self, _any: bool) -> Result<(), DumpProblem> {

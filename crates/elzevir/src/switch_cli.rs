@@ -72,6 +72,9 @@ struct Read {
     plan: KohaPlan,
     /// The library's day the dump was read on.
     today: jiff::civil::Date,
+    /// `MARCOrgCode`, the agency of authority records without `003` (authority-merge.md,
+    /// item 37).
+    org_code: Option<String>,
 }
 
 /// Reads the dump three times, then writes each step in order and prints the report
@@ -150,16 +153,22 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(step("calendar", started.elapsed()));
     report.push(calendar_report(&read.plan, &calendar));
 
+    // Before the catalog, so its headings find the records (authority-merge.md, item 36).
+    let started = Instant::now();
+    let rows = std::mem::take(&mut read.catalog.authorities);
+    let authorities =
+        crate::koha_authorities_cli::migrate(store, ORIGIN, &rows, read.org_code.as_deref())
+            .map_err(|e| format!("authority records: {e}"))?;
+    drop(rows);
+    report.push(step("authority records", started.elapsed()));
+    report.push(crate::koha_authorities_cli::report(&authorities));
+
     let started = Instant::now();
     let biblionumbers: Vec<u64> = read.catalog.biblionumbers().collect();
     let unreadable = std::mem::take(&mut read.catalog.unreadable);
-    let skipped_authorities = read.catalog.skipped_authorities;
     let imported = import_catalog(store, read.catalog).map_err(|e| format!("catalog: {e}"))?;
     report.push(step("catalog", started.elapsed()));
     report.push(catalog_report(&imported, &biblionumbers, &unreadable));
-    if let Some(notice) = authority_notice(skipped_authorities) {
-        report.push(notice);
-    }
 
     let started = Instant::now();
     let (circulation, accounts, history) =
@@ -247,6 +256,11 @@ fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
     let dumped =
         |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
     let dump = read_preferences(open(&args.dump)?).map_err(dumped)?;
+    let org_code = dump
+        .preferences
+        .iter()
+        .find(|preference| preference.name.eq_ignore_ascii_case("MARCOrgCode"))
+        .map(|preference| preference.value.clone());
     let config = prefs_config(&dump);
     // The importer only writes what the server reads; a failure here is a bug.
     crate::config::check(&config.toml)
@@ -275,6 +289,7 @@ fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
         catalog,
         plan,
         today,
+        org_code,
     })
 }
 
@@ -474,12 +489,12 @@ fn import_catalog(store: &ElzevirStore, catalog: DatabaseCatalog) -> Result<Impo
     import_koha_database(catalog, store, &options).map_err(|e| e.to_string())
 }
 
-pub(crate) fn authority_notice(rows: u64) -> Option<String> {
+/// What verification says of `auth_header` (koha-cutover.md, item 8).
+pub(crate) fn authority_notice(rows: usize) -> Option<String> {
     (rows > 0).then(|| {
-        format!("standalone authorities: {rows} auth_header rows outside the Koha cutover\n")
+        format!("standalone authorities: {rows} auth_header rows, brought as authority records\n")
     })
 }
-
 /// The catalog counts, naming refused records and Items by Koha's `biblionumber` (item 11),
 /// and the records set aside because their MARCXML cannot be read (item 8).
 fn catalog_report(

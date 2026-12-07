@@ -94,17 +94,7 @@ fn observe<'a>(
                 position + 1
             ));
         }
-        let projection = fingerprint(&(
-            1,
-            &unit.authorized,
-            unit.compound,
-            &unit.variants,
-            &unit.relations,
-            &unit.sources,
-            &unit.unprojected,
-            digest(&unit.original),
-        ))
-        .map_err(|_| UNAVAILABLE)?;
+        let projection = projection(unit).map_err(|_| UNAVAILABLE)?;
         let existing=c.query_row("SELECT n.id,n.projection,n.subject_version=s.row_version AND n.agent_version IS a.row_version
              FROM authority_nodes n JOIN subjects s ON s.id=n.subject_id LEFT JOIN agents a ON a.id=n.agent_id
              WHERE n.origin=?1 AND n.agency=?2 AND n.external_id=?3",params![origin,key.agency,key.number],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,bool>(2)?)))
@@ -175,15 +165,32 @@ fn observe<'a>(
     ))
 }
 
-fn create_node(
+/// The fingerprint of what a record projects, so a later import of the same record can
+/// tell whether it changed.
+pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
+    fingerprint(&(
+        1,
+        &unit.authorized,
+        unit.compound,
+        &unit.variants,
+        &unit.relations,
+        &unit.sources,
+        &unit.unprojected,
+        digest(&unit.original),
+    ))
+    .map_err(|e| e.to_string())
+}
+
+/// Writes the agent or subject a record names and its node, variants, identifiers and
+/// sources; the evidence and the relations are the caller's.
+pub(crate) fn create_node(
     c: &Connection,
     origin: &str,
     unit: &Unit,
-    state: &Observed<'_>,
+    (key, projection): (&ControlKey, &str),
 ) -> Result<i64, Failure> {
     let form = &unit.authorized;
-    let identity =
-        serde_json::to_string(&("authority", origin, state.key)).map_err(StoreError::from)?;
+    let identity = serde_json::to_string(&("authority", origin, key)).map_err(StoreError::from)?;
     let name_parts = catalog::name_parts_column(&form.name_parts);
     let thesaurus = catalog::optional_term(c, Vocabulary::Thesaurus, form.thesaurus.as_deref())?;
     c.execute("INSERT INTO subjects(kind,heading,identity,thesaurus,subdivisions,name_parts) VALUES(?1,?2,?3,?4,?5,?6)",
@@ -199,7 +206,7 @@ fn create_node(
         agent = Some(c.last_insert_rowid());
     }
     c.execute("INSERT INTO authority_nodes(origin,agency,external_id,subject_id,agent_id,projection,subject_version,agent_version)
-        VALUES(?1,?2,?3,?4,?5,?6,1,?7)",params![origin,state.key.agency,state.key.number,subject,agent,state.projection,agent.map(|_|1)]).map_err(StoreError::from)?;
+        VALUES(?1,?2,?3,?4,?5,?6,1,?7)",params![origin,key.agency,key.number,subject,agent,projection,agent.map(|_|1)]).map_err(StoreError::from)?;
     let node = c.last_insert_rowid();
     for (i, variant) in (0_i64..).zip(&unit.variants) {
         c.execute("INSERT INTO authority_variants(node_id,position,kind,heading,form) VALUES(?1,?2,?3,?4,?5)",
@@ -251,7 +258,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Fail
         let node = if let Some(id) = state.id {
             id
         } else {
-            let id = create_node(c, &cmd.origin, unit, state)?;
+            let id = create_node(c, &cmd.origin, unit, (state.key, &state.projection))?;
             created.push((id, unit));
             id
         };

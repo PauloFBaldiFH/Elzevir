@@ -37,6 +37,9 @@ pub enum WriteCommand {
     /// Atomic import of independently identified semantic authorities.
     #[serde(skip)]
     ImportAuthorities(Box<crate::import::authority::Command>),
+    /// Koha's standalone authorities, written by the switch (authority-merge.md, item 43).
+    #[serde(skip)]
+    MigrateKohaAuthorities(Box<crate::import::authority::koha::KohaAuthorityBatch>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -165,6 +168,8 @@ pub enum WriteOutput {
     Repository(Option<Box<crate::repository::UploadReceipt>>),
     /// Authority review counts after confirmation.
     AuthoritiesImported(crate::import::independent::Review),
+    /// How many Koha authority records or see-also links a switch batch wrote.
+    KohaAuthoritiesMigrated(usize),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// Reviewed circulation events committed.
@@ -311,6 +316,9 @@ impl WriteCommand {
             Self::Serials(SerialCommand::MigrateKoha { batch }) => {
                 Some(batch.frequencies.len() + batch.patterns.len())
             }
+            // Headings stay at the edge, as the authority import keeps them (item 43 of
+            // authority-merge.md).
+            Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
             // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
             Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
                 Some(batch.suggestions.len())
@@ -439,6 +447,7 @@ impl WriteCommand {
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportAuthorities(_) => "authorities.import",
+            Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::ImportPatrons(_) => "patrons.import",
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
@@ -607,6 +616,7 @@ impl WriteCommand {
             | Self::ConfirmCapture(_)
             | Self::Repository(_)
             | Self::ImportAuthorities(_)
+            | Self::MigrateKohaAuthorities(_)
             | Self::ImportRegistrations(_) => Permission::Cataloguing,
         }
     }
