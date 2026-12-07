@@ -161,7 +161,10 @@ try {
       assert.equal(page.url(), `${base}/record/1`, `${name}: the record stays`);
       await page.keyboard.press("Escape");
       assert.equal(await viewer.evaluate(dialog => dialog.open), false);
-      assert.equal(await viewer.locator(".file-viewer-body > *").count(), 0, `${name}: a closed panel lets go of the file`);
+      // The dialog's "close" event, which empties the panel, comes in a later task than
+      // the closing itself (HTML dialog steps), so wait for it rather than read at once.
+      await page.waitForFunction(() => document.querySelector("#file-viewer .file-viewer-body")?.childElementCount === 0, null, { timeout: 5000 })
+        .catch(() => assert.fail(`${name}: a closed panel lets go of the file`));
 
       // The PDF opens in a frame of the panel. A browser that shows PDFs draws it there; a
       // headless one may download it instead. Either way the site may frame it, nothing
