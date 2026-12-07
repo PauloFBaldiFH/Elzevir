@@ -1,0 +1,559 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Receiving a subscription's issues in the store (docs/specs/serials/receiving.md, items
+//! 4 to 12 and 17).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeSet;
+use std::num::NonZeroU16;
+
+use elzevir_app::serial_issues::{
+    Issue, IssueChange, IssueCommand, IssueId, IssueOutput, IssueReasons, IssueRefusal,
+    IssuesError, SerialIssues,
+};
+use elzevir_app::serials::{FrequencyId, PatternId};
+use elzevir_app::staff::StaffId;
+use elzevir_app::subscriptions::{
+    SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionOutput, Subscriptions,
+};
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::serial::prediction::Length;
+use elzevir_domain::serial::receiving::{ChangeRefusal, IssueEdit, IssueState, Missing};
+use elzevir_domain::serial::subscription::Terms;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::{Date, date};
+
+const LIBRARIAN: StaffId = StaffId(1);
+const MONTHLY: FrequencyId = FrequencyId(7);
+const IRREGULAR: FrequencyId = FrequencyId(13);
+const NUMBER: PatternId = PatternId(1);
+
+struct Library {
+    _dir: tempfile::TempDir,
+    store: ElzevirStore,
+    db: rusqlite::Connection,
+}
+
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture');
+         INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'create_subscriptions'),
+                                             (1, 'receive_issues');
+         INSERT INTO branches (id, name) VALUES (1, 'Central');
+         INSERT INTO works (id, title) VALUES (1, 'A fictional journal');
+         INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'A fictional journal');",
+    )
+    .unwrap();
+    Library {
+        _dir: dir,
+        store,
+        db,
+    }
+}
+
+fn subscribe(library: &Library, frequency: FrequencyId) -> SubscriptionId {
+    let first = date(2026, 1, 15);
+    let draft = SubscriptionDraft {
+        instance: InstanceId(10),
+        branch: BranchId(1),
+        sublocation: None,
+        collection: None,
+        adds_items: false,
+        frequency,
+        pattern: NUMBER,
+        language: None,
+        terms: Terms {
+            first_issue: first,
+            start: first,
+            length: Some(Length::Issues(NonZeroU16::new(12).unwrap())),
+            typed_end: None,
+            grace_days: 0,
+            irregular: BTreeSet::new(),
+            skip_numbers: false,
+            values: [1, 0, 0],
+            inner: [0, 0, 0],
+            call_number: None,
+            note: None,
+            staff_note: None,
+        },
+    };
+    let command = SubscriptionCommand::Create {
+        draft: Box::new(draft),
+    };
+    match Subscriptions::change(&library.store, LIBRARIAN, command).unwrap() {
+        SubscriptionOutput::Saved { id, .. } => id,
+        other => panic!("expected a saved subscription, got {other:?}"),
+    }
+}
+
+fn edit(number: &str, published: Option<Date>, state: IssueState) -> IssueEdit {
+    IssueEdit {
+        number: number.to_owned(),
+        planned: published,
+        published,
+        published_on: None,
+        note: None,
+        state,
+    }
+}
+
+fn issues(library: &Library, id: SubscriptionId) -> Vec<Issue> {
+    library.store.issues(id).unwrap()
+}
+
+fn expected(library: &Library, id: SubscriptionId) -> Issue {
+    issues(library, id)
+        .into_iter()
+        .find(|issue| issue.state == IssueState::Expected)
+        .unwrap()
+}
+
+fn issue(library: &Library, id: SubscriptionId, issue: IssueId) -> Issue {
+    issues(library, id)
+        .into_iter()
+        .find(|found| found.id == issue)
+        .unwrap()
+}
+
+fn send(library: &Library, command: IssueCommand) -> Result<IssueOutput, IssueRefusal> {
+    SerialIssues::change(&library.store, LIBRARIAN, command).map_err(|error| match error {
+        IssuesError::Refused(refusal) => refusal,
+        other => panic!("unexpected failure: {other}"),
+    })
+}
+
+fn change_one(
+    library: &Library,
+    id: SubscriptionId,
+    target: &Issue,
+    edit: IssueEdit,
+    skipped: u8,
+) -> Result<Option<IssueId>, IssueRefusal> {
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![IssueChange {
+            issue: target.id,
+            row_version: target.row_version,
+            edit,
+        }],
+        skipped,
+        carry_notes: true,
+    };
+    match send(library, command)? {
+        IssueOutput::Changed { next } => Ok(next),
+        other @ IssueOutput::Added { .. } => panic!("expected a change, got {other:?}"),
+    }
+}
+
+/// Receives the expected issue as `number`, published on its planned date.
+fn receive(library: &Library, id: SubscriptionId, number: &str) -> IssueId {
+    let current = expected(library, id);
+    change_one(
+        library,
+        id,
+        &current,
+        edit(number, current.planned, IssueState::Arrived),
+        0,
+    )
+    .unwrap()
+    .unwrap()
+}
+
+fn lists(library: &Library, id: SubscriptionId) -> (String, String) {
+    let lists = library.store.history(id).unwrap();
+    (lists.received, lists.missing)
+}
+
+#[test]
+fn receiving_the_expected_issue_predicts_the_next_and_lists_the_number() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let first = expected(&library, id);
+    assert_eq!(first.planned, Some(date(2026, 1, 15)));
+    assert_eq!(first.number, None);
+    let mut arrived = edit("No. 1", Some(date(2026, 1, 16)), IssueState::Arrived);
+    arrived.note = Some("Capa rasgada".to_owned());
+    arrived.published_on = Some("janeiro de 2026".to_owned());
+    let next = change_one(&library, id, &first, arrived, 0)
+        .unwrap()
+        .unwrap();
+
+    let received = issue(&library, id, first.id);
+    assert_eq!(received.state, IssueState::Arrived);
+    assert_eq!(received.number.as_deref(), Some("No. 1"));
+    assert_eq!(received.published, Some(date(2026, 1, 16)));
+    assert_eq!(received.published_on.as_deref(), Some("janeiro de 2026"));
+    assert_eq!(received.row_version, first.row_version + 1);
+    // Item 8: dated from the new published date, numbered from the counters, and with the
+    // changed issue's note when notes are carried over.
+    let following = expected(&library, id);
+    assert_eq!(following.id, next);
+    assert_eq!(following.planned, Some(date(2026, 2, 16)));
+    assert_eq!(following.published, Some(date(2026, 2, 16)));
+    assert_eq!(following.values, [2, 0, 0]);
+    assert_eq!(following.number, None);
+    assert_eq!(following.note.as_deref(), Some("Capa rasgada"));
+    let subscription = library.store.subscription(id).unwrap().unwrap();
+    assert_eq!(subscription.draft.terms.values, [2, 0, 0]);
+    // The counters moved, so a subscription form read before is stale.
+    assert_eq!(subscription.row_version, 2);
+    assert_eq!(lists(&library, id), ("No. 1".to_owned(), String::new()));
+}
+
+#[test]
+fn notes_stay_behind_unless_carried_and_skipped_issues_move_only_the_numbers() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let first = expected(&library, id);
+    let mut arrived = edit("No. 1", first.planned, IssueState::Arrived);
+    arrived.note = Some("Atrasou".to_owned());
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![IssueChange {
+            issue: first.id,
+            row_version: first.row_version,
+            edit: arrived,
+        }],
+        skipped: 2,
+        carry_notes: false,
+    };
+    send(&library, command).unwrap();
+    let following = expected(&library, id);
+    assert_eq!(following.note, None);
+    // Item 10: three steps for the numbers, one for the date.
+    assert_eq!(following.values, [4, 0, 0]);
+    assert_eq!(following.planned, Some(date(2026, 2, 15)));
+}
+
+#[test]
+fn missing_numbers_leave_the_missing_list_when_they_arrive() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let first = expected(&library, id);
+    let lost = IssueState::Missing(Missing::Lost);
+    change_one(&library, id, &first, edit("No. 1", first.planned, lost), 0).unwrap();
+    assert_eq!(lists(&library, id), (String::new(), "No. 1".to_owned()));
+    let second = expected(&library, id);
+    let not_issued = edit("No. 2", second.planned, IssueState::NotIssued);
+    change_one(&library, id, &second, not_issued, 0).unwrap();
+    assert_eq!(
+        lists(&library, id),
+        (String::new(), "No. 1; not issued No. 2".to_owned())
+    );
+    // A missing issue that turns up later is received, and no new issue is expected.
+    let missing = issue(&library, id, first.id);
+    let found = edit("No. 1", first.planned, IssueState::Arrived);
+    assert_eq!(change_one(&library, id, &missing, found, 0), Ok(None));
+    assert_eq!(
+        lists(&library, id),
+        ("No. 1".to_owned(), "not issued No. 2".to_owned())
+    );
+    assert_eq!(issues(&library, id).len(), 3);
+}
+
+#[test]
+fn issues_of_one_change_are_applied_in_the_order_listed() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    receive(&library, id, "No. 1");
+    let second = expected(&library, id);
+    let first = issues(&library, id)
+        .into_iter()
+        .find(|issue| issue.state == IssueState::Arrived)
+        .unwrap();
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![
+            IssueChange {
+                issue: second.id,
+                row_version: second.row_version,
+                edit: edit("No. 2", second.planned, IssueState::Arrived),
+            },
+            IssueChange {
+                issue: first.id,
+                row_version: first.row_version,
+                edit: edit("No. 1", first.planned, IssueState::Bound),
+            },
+        ],
+        skipped: 0,
+        carry_notes: true,
+    };
+    send(&library, command).unwrap();
+    // Leaving "arrived" keeps the number on the received list, as Koha does (item 9.1).
+    assert_eq!(lists(&library, id).0, "No. 1; No. 2");
+    assert_eq!(issue(&library, id, first.id).state, IssueState::Bound);
+    assert_eq!(expected(&library, id).values, [3, 0, 0]);
+}
+
+#[test]
+fn an_irregular_frequency_receives_without_dates_and_predicts_none() {
+    let library = library();
+    let id = subscribe(&library, IRREGULAR);
+    let first = expected(&library, id);
+    change_one(
+        &library,
+        id,
+        &first,
+        edit("No. 1", None, IssueState::Arrived),
+        0,
+    )
+    .unwrap();
+    let following = expected(&library, id);
+    assert_eq!(following.planned, None);
+    assert_eq!(following.values, [2, 0, 0]);
+}
+
+#[test]
+fn a_change_is_refused_whole_with_every_reason() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    receive(&library, id, "No. 1");
+    let arrived = issues(&library, id)
+        .into_iter()
+        .find(|issue| issue.state == IssueState::Arrived)
+        .unwrap();
+    let current = expected(&library, id);
+    let mut bad = edit(" ", None, IssueState::Bound);
+    bad.note = Some("n".repeat(2001));
+    let mut long = edit("No. 1", arrived.published, IssueState::Arrived);
+    long.published_on = Some("p".repeat(256));
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![
+            IssueChange {
+                issue: arrived.id,
+                row_version: arrived.row_version,
+                edit: long,
+            },
+            IssueChange {
+                issue: current.id,
+                row_version: current.row_version,
+                edit: bad,
+            },
+        ],
+        skipped: 0,
+        carry_notes: true,
+    };
+    assert_eq!(
+        send(&library, command),
+        Err(IssueRefusal::Invalid(vec![
+            IssueReasons {
+                issue: Some(arrived.id),
+                reasons: vec![ChangeRefusal::PublishedOnTooLong],
+            },
+            IssueReasons {
+                issue: Some(current.id),
+                reasons: vec![
+                    ChangeRefusal::BadNumber,
+                    ChangeRefusal::NoteTooLong,
+                    ChangeRefusal::StateNotOffered,
+                    ChangeRefusal::NoPublishedDate,
+                ],
+            },
+        ]))
+    );
+    // Nothing of the change was written.
+    assert_eq!(issue(&library, id, arrived.id), arrived);
+    assert_eq!(expected(&library, id), current);
+}
+
+#[test]
+fn unknown_stale_repeated_and_second_expected_issues_are_refused() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let other = subscribe(&library, MONTHLY);
+    receive(&library, id, "No. 1");
+    let arrived = issues(&library, id)
+        .into_iter()
+        .find(|issue| issue.state == IssueState::Arrived)
+        .unwrap();
+    let current = expected(&library, id);
+    let foreign = expected(&library, other);
+    let one = |target: &Issue, row_version: i64, state: IssueState| IssueChange {
+        issue: target.id,
+        row_version,
+        edit: edit("No. 9", Some(date(2026, 3, 1)), state),
+    };
+    let run = |changes: Vec<IssueChange>, skipped: u8| {
+        send(
+            &library,
+            IssueCommand::Change {
+                subscription: id,
+                changes,
+                skipped,
+                carry_notes: true,
+            },
+        )
+    };
+    assert_eq!(run(Vec::new(), 0), Err(IssueRefusal::Empty));
+    let arrive = || one(&current, current.row_version, IssueState::Arrived);
+    assert_eq!(run(vec![arrive()], 100), Err(IssueRefusal::TooManySkipped));
+    assert_eq!(
+        run(vec![arrive(), arrive()], 0),
+        Err(IssueRefusal::Repeated(current.id))
+    );
+    assert_eq!(
+        run(
+            vec![one(&foreign, foreign.row_version, IssueState::Arrived)],
+            0
+        ),
+        Err(IssueRefusal::UnknownIssue(foreign.id))
+    );
+    assert_eq!(
+        run(
+            vec![one(&arrived, arrived.row_version - 1, IssueState::Late)],
+            0
+        ),
+        Err(IssueRefusal::Stale(arrived.id))
+    );
+    // Receiving the expected issue makes the next one, so another may not become expected
+    // afterwards in the same change (item 5.5).
+    assert_eq!(
+        run(
+            vec![
+                arrive(),
+                one(&arrived, arrived.row_version, IssueState::Expected)
+            ],
+            0
+        ),
+        Err(IssueRefusal::AnotherExpected(Some(arrived.id)))
+    );
+    assert_eq!(expected(&library, id), current);
+}
+
+#[test]
+fn closed_and_unknown_subscriptions_refuse_receiving() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let current = expected(&library, id);
+    let add = |subscription| IssueCommand::Add {
+        subscription,
+        edit: edit("Extra", None, IssueState::Arrived),
+    };
+    assert_eq!(
+        send(&library, add(SubscriptionId(99))),
+        Err(IssueRefusal::UnknownSubscription)
+    );
+    library
+        .db
+        .execute("UPDATE subscriptions SET closed = 1 WHERE id = ?1", [id.0])
+        .unwrap();
+    assert_eq!(send(&library, add(id)), Err(IssueRefusal::Closed));
+    assert_eq!(
+        change_one(
+            &library,
+            id,
+            &current,
+            edit("No. 1", current.planned, IssueState::Arrived),
+            0
+        ),
+        Err(IssueRefusal::Closed)
+    );
+}
+
+#[test]
+fn an_unexpected_issue_takes_the_counters_and_never_makes_another_expected() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    receive(&library, id, "No. 1");
+    let add = |edit| {
+        send(
+            &library,
+            IssueCommand::Add {
+                subscription: id,
+                edit,
+            },
+        )
+    };
+    let mut extra = edit("Suplemento", Some(date(2026, 1, 30)), IssueState::Arrived);
+    extra.note = Some("Encarte especial".to_owned());
+    let IssueOutput::Added { id: added } = add(extra).unwrap() else {
+        panic!("expected an added issue");
+    };
+    let stored = issue(&library, id, added);
+    assert_eq!(stored.values, [2, 0, 0]);
+    assert_eq!(stored.number.as_deref(), Some("Suplemento"));
+    assert_eq!(stored.note.as_deref(), Some("Encarte especial"));
+    assert_eq!(lists(&library, id).0, "No. 1; Suplemento");
+    let missing = edit("Especial", None, IssueState::Missing(Missing::SoldOut));
+    add(missing).unwrap();
+    assert_eq!(lists(&library, id).1, "Especial");
+    assert_eq!(
+        issues(&library, id)
+            .iter()
+            .filter(|issue| issue.state == IssueState::Expected)
+            .count(),
+        1
+    );
+    assert_eq!(
+        add(edit("No. 3", None, IssueState::Expected)),
+        Err(IssueRefusal::AnotherExpected(None))
+    );
+    assert_eq!(
+        add(edit("", None, IssueState::Arrived)),
+        Err(IssueRefusal::Invalid(vec![IssueReasons {
+            issue: None,
+            reasons: vec![ChangeRefusal::BadNumber],
+        }]))
+    );
+}
+
+#[test]
+fn issues_come_newest_first_with_undated_ones_on_top() {
+    let library = library();
+    let id = subscribe(&library, IRREGULAR);
+    receive(&library, id, "No. 1");
+    let undated = expected(&library, id);
+    let order: Vec<_> = issues(&library, id).iter().map(|issue| issue.id).collect();
+    assert_eq!(order.first(), Some(&undated.id));
+    assert_eq!(order.len(), 2);
+}
+
+#[test]
+fn the_migration_keeps_the_issues_and_lets_subscription_editors_receive() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    drop(ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap());
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture'),
+                                                                     (2, 'bia', 'fixture');
+         INSERT INTO staff_permissions VALUES (1, 'edit_subscriptions'), (2, 'serial_settings');
+         INSERT INTO branches (id, name) VALUES (1, 'Central');
+         INSERT INTO works (id, title) VALUES (1, 'A fictional journal');
+         INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'A fictional journal');
+         INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
+             value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date)
+             VALUES (1, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2026-01-15', '2026-01-15');
+         INSERT INTO serial_issues (id, subscription_id, status, planned, published,
+             value_x, value_y, value_z)
+             VALUES (5, 1, 'expected', '2026-01-15', '2026-01-15', 1, 0, 0);
+         DROP TABLE subscription_history;
+         PRAGMA user_version = 143;",
+    )
+    .unwrap();
+    drop(db);
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let kept = store.issues(SubscriptionId(1)).unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(
+        kept.first().map(|issue| (issue.id, issue.state)),
+        Some((IssueId(5), IssueState::Expected))
+    );
+    let db = rusqlite::Connection::open(&path).unwrap();
+    let receivers: Vec<i64> = db
+        .prepare("SELECT staff_id FROM staff_permissions WHERE permission = 'receive_issues'")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(receivers, [1]);
+}
