@@ -30,11 +30,16 @@ pub(crate) struct MigrateKohaArgs {
     /// Language of the Koha news and pages kept, `en` or `pt-BR`; the system's without it.
     #[arg(long)]
     lang: Option<String>,
+    /// The ISO 4217 code of a Koha currency whose `isocode` and name are none, as
+    /// `REAL=BRL`; repeat it for each (docs/specs/acquisitions/budgets.md, item 7).
+    #[arg(long = "currency", value_name = "NAME=CODE")]
+    currencies: Vec<String>,
 }
 
 /// Reads the dump, writes in batches and prints the report (items 1 to 18).
 pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
+    let currency_names = crate::koha_currencies_cli::names(&args.currencies)?;
     // Locked first: with a server running on the directory, nothing is read.
     let data = open_store(&args.data_dir)?;
     let loaded = crate::config::load(&args.data_dir)?;
@@ -53,6 +58,8 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
     let (covers, covers_read) = crate::koha_covers_cli::migrate(&data.store, &plan)?;
     let (serials, serials_read) = crate::koha_serials_cli::migrate(&data.store, &plan)?;
+    let (currencies, currencies_read) =
+        crate::koha_currencies_cli::migrate(&data.store, &plan, &currency_names)?;
     let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(&data.store, &plan)?;
     print!("{}", report(&plan, &done));
     print!("{}", crate::koha_staff_cli::report(&plan, &staff));
@@ -70,6 +77,10 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     print!(
         "{}",
         crate::koha_serials_cli::report(&serials, &serials_read)
+    );
+    print!(
+        "{}",
+        crate::koha_currencies_cli::report(&currencies, &currencies_read)
     );
     print!(
         "{}",

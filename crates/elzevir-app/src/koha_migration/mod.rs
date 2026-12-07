@@ -29,6 +29,7 @@ mod circulation;
 mod contents;
 mod contents_html;
 mod covers;
+mod currencies;
 mod due_notices;
 mod dump;
 mod ended_holds;
@@ -73,6 +74,10 @@ pub use contents_html::{HtmlDropped, KohaHtml, MAX_HTML_DEPTH, html_to_markdown}
 pub use covers::{
     CoverLeftover, CoversRead, KohaCover, KohaCoverRow, KohaCoversBatch, KohaCoversMigrated,
     KohaCoversShown,
+};
+pub use currencies::{
+    CurrenciesRead, CurrencyLeftover, KohaCurrenciesBatch, KohaCurrenciesMigrated, KohaCurrency,
+    KohaCurrencyRow,
 };
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
@@ -473,6 +478,8 @@ pub struct KohaPlan {
     pub serial_patterns: Vec<KohaPatternRow>,
     /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
     pub suggestions: Vec<KohaSuggestionRow>,
+    /// The rows of `currency` (budgets.md, item 7).
+    pub currencies: Vec<KohaCurrencyRow>,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -583,6 +590,7 @@ pub fn plan_with(
     uploads::read(&tables.rows, &mut plan);
     serials::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
+    currencies::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);

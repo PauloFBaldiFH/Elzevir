@@ -9,6 +9,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::currencies::{
     Currencies, CurrenciesError, CurrencyChangeRefusal, CurrencyCommand, CurrencyOutput,
 };
+use elzevir_app::koha_migration::{KohaCurrenciesBatch, KohaCurrenciesMigrated};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::currency::{Currency, CurrencyCode, CurrencyState, ExchangeRate};
 use rusqlite::types::Type;
@@ -33,6 +34,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CurrencyCommand) -> Applied {
         CurrencyCommand::Add(currency) => add(connection, currency)?,
         CurrencyCommand::Edit(currency) => edit(connection, currency)?,
         CurrencyCommand::Delete(code) => delete(connection, *code)?,
+        CurrencyCommand::MigrateKoha(batch) => migrate(connection, batch)?,
     };
     Ok(WriteOutput::Currencies(output))
 }
@@ -130,6 +132,38 @@ fn take_active(
         }
         _ => Ok(None),
     }
+}
+
+/// Brings Koha's currencies (item 7): a code the Elzevir already has stays as it is, a
+/// new one is added, the active one first so the library has its own currency, and each
+/// Koha name is kept beside its code. Running the switch again adds nothing.
+fn migrate(
+    connection: &Connection,
+    batch: &KohaCurrenciesBatch,
+) -> Result<CurrencyOutput, CommandFailed<WriteRefusal>> {
+    let mut done = KohaCurrenciesMigrated::default();
+    for koha in &batch.currencies {
+        let code = koha.currency.code;
+        if state_of(connection, code)?.is_some() {
+            done.kept += 1;
+        } else {
+            if let CurrencyOutput::Saved {
+                former_active: Some(_),
+                ..
+            } = add(connection, &koha.currency)?
+            {
+                done.replaced_active = true;
+            }
+            done.added += 1;
+        }
+        connection
+            .execute(
+                "INSERT OR REPLACE INTO koha_currencies (koha_name, code) VALUES (?1, ?2)",
+                params![koha.koha_name, code.as_str()],
+            )
+            .map_err(storage)?;
+    }
+    Ok(CurrencyOutput::KohaMigrated(done))
 }
 
 fn delete(

@@ -18,6 +18,8 @@ pub enum CurrencyCommand {
     Edit(Currency),
     /// Deletes a currency that is not active.
     Delete(CurrencyCode),
+    /// Brings Koha's currencies with the switch (item 7).
+    MigrateKoha(Box<crate::koha_migration::KohaCurrenciesBatch>),
 }
 
 impl CurrencyCommand {
@@ -28,15 +30,7 @@ impl CurrencyCommand {
             Self::Add(_) => "acquisitions.add_currency",
             Self::Edit(_) => "acquisitions.edit_currency",
             Self::Delete(_) => "acquisitions.delete_currency",
-        }
-    }
-
-    /// The code the command names.
-    #[must_use]
-    pub const fn code(&self) -> CurrencyCode {
-        match self {
-            Self::Add(currency) | Self::Edit(currency) => currency.code,
-            Self::Delete(code) => *code,
+            Self::MigrateKoha(_) => "acquisitions.migrate_koha_currencies",
         }
     }
 }
@@ -54,6 +48,8 @@ pub enum CurrencyOutput {
     },
     /// The currency is gone.
     Deleted(CurrencyCode),
+    /// The switch brought Koha's currencies (item 7).
+    KohaMigrated(crate::koha_migration::KohaCurrenciesMigrated),
 }
 
 /// Why a currency write was refused.
