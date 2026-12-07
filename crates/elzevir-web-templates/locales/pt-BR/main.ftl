@@ -317,6 +317,7 @@ staff-home-title = Área da equipe
 staff-home-signed-in-as = Sessão de
 staff-home-administration = Administração
 staff-home-logout = Sair
+opac-library-pages = Páginas da biblioteca
 opac-results-title = Resultados da busca
 opac-results-none = Nenhum resultado para “{ $query }”.
 opac-results-none-asked = Nada corresponde a esta busca.
