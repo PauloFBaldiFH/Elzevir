@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The page editor's blocks in a real Chromium (docs/specs/interface/page-builder.md, items
-// 19 to 21 and 25). Expects a running server at ELZEVIR_URL with a staff account
+// 19 to 21, 24 and 25). Expects a running server at ELZEVIR_URL with a staff account
 // ELZEVIR_LOGIN / ELZEVIR_PASSWORD that may edit pages. The script saves a page of three
 // Text blocks, then opens them one at a time, moves one with Alt+↓, drags another by its
 // handle, removes one and takes it back with "Undo", removes another, and saves: the form
-// must post the blocks in the order shown, numbered again.
+// must post the blocks in the order shown, numbered again. The live preview beside the
+// blocks follows what is typed, and its theme changes without the staff page's.
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 
@@ -57,6 +58,24 @@ try {
   const texts = () => page.locator(".pb-edit-block textarea").evaluateAll((fields) => fields.map((f) => `${f.name}=${f.value}`));
   const announced = () => page.locator("#pb-announce").textContent();
 
+  // The live preview draws the blocks in a frame and follows what is typed.
+  const frame = page.frameLocator("iframe.pb-preview-frame");
+  const previewShows = (expected) =>
+    page.waitForFunction((wanted) => {
+      const body = document.querySelector("iframe.pb-preview-frame")?.contentDocument?.getElementById("pb-preview-body");
+      const shown = [...(body?.querySelectorAll(".pb-text") ?? [])].map((text) => text.textContent.trim());
+      return JSON.stringify(shown) === JSON.stringify(wanted);
+    }, expected);
+  await previewShows(["One", "Two", "Three"]);
+  await block(1).locator("textarea").fill("One, typed");
+  await previewShows(["One, typed", "Two", "Three"]);
+  await block(1).locator("textarea").fill("One");
+  await previewShows(["One", "Two", "Three"]);
+  const staffTheme = await page.evaluate(() => document.documentElement.dataset.theme ?? "");
+  await page.locator("[data-pb-theme=dark]").click();
+  assert.equal(await frame.locator("html").getAttribute("data-theme"), "dark");
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme ?? ""), staffTheme);
+
   // One block open at a time; a closed block shows the start of its text.
   assert.equal(await page.locator(".pb-edit-block:not(.is-closed)").count(), 1);
   assert.equal(await block(1).locator(".pb-edit-toggle").getAttribute("aria-expanded"), "true");
@@ -83,6 +102,7 @@ try {
   await page.mouse.move(to.x + 40, to.y + 4, { steps: 12 });
   await page.mouse.up();
   assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Two", "block-3-text=One"]);
+  await previewShows(["Three", "Two", "One"]);
 
   // "Remove" in the "More" menu takes the block away at once; "Undo" brings it back.
   await block(2).locator("details.pb-more summary").click();
