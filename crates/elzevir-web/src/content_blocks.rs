@@ -15,7 +15,7 @@ use elzevir_app::page_document::{
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
 use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{BlockForm, ButtonForm, ContentChoice, EditorTexts, I18n};
+use elzevir_web_templates::{BlockForm, BlockKind, ButtonForm, ContentChoice, EditorTexts, I18n};
 use serde::de::DeserializeOwned;
 
 /// Most bytes of a content form (spec, item 11).
@@ -448,6 +448,14 @@ pub(crate) fn editor_texts(t: &I18n, open: Option<usize>) -> EditorTexts {
         ),
         removed: t.get_with("contents-block-removed", "type", "{type}"),
         drag: t.get_with("contents-block-drag", "block", "{block}"),
+        added: t.get_texts(
+            "contents-block-added",
+            &[
+                ("type", "{type}"),
+                ("position", "{position}"),
+                ("count", "{count}"),
+            ],
+        ),
         max: MAX_BLOCKS,
     }
 }
@@ -473,6 +481,42 @@ pub(crate) const fn opened(moved: BlockMove, count: usize) -> Option<usize> {
 }
 
 /// The types "Add block" offers.
+/// The types of the editor's "Add block" menu, each with what it is for (spec, item 22).
+pub(crate) fn block_kinds(t: &I18n) -> Vec<BlockKind> {
+    BlockType::ALL
+        .into_iter()
+        .map(|kind| BlockKind {
+            value: kind.as_str(),
+            label: t.get(type_key(kind)),
+            about: t.get(about_key(kind)),
+        })
+        .collect()
+}
+
+/// The Fluent key of the line that says what a block type is for.
+const fn about_key(kind: BlockType) -> &'static str {
+    match kind {
+        BlockType::Text => "contents-block-about-text",
+        BlockType::Hero => "contents-block-about-hero",
+        BlockType::Links => "contents-block-about-links",
+        BlockType::Cards => "contents-block-about-cards",
+    }
+}
+
+/// One empty block of each type, numbered 0, which the editor's script copies when "Add
+/// block" is chosen; it numbers the copy by its place (spec, items 20 and 22).
+pub(crate) fn new_blocks(
+    t: &I18n,
+    pages: &[PageChoice],
+    branches: &[Named<BranchId>],
+) -> Vec<BlockForm> {
+    let empty: Vec<TypedBlock> = BlockType::ALL.into_iter().map(TypedBlock::empty).collect();
+    block_forms(t, &empty, pages, branches)
+        .into_iter()
+        .map(|block| BlockForm { number: 0, ..block })
+        .collect()
+}
+
 pub(crate) fn block_types(t: &I18n) -> Vec<ContentChoice> {
     BlockType::ALL
         .into_iter()
