@@ -47,6 +47,9 @@ pub(crate) struct Config {
     /// How the search box reads what is typed (docs/specs/catalog/search.md).
     #[serde(default)]
     search: Search,
+    /// The library's serials (docs/specs/serials/receiving.md, item 20).
+    #[serde(default)]
+    serials: Serials,
     /// How notices go out (docs/specs/circulation/notices.md).
     #[serde(default)]
     notices: Notices,
@@ -715,6 +718,14 @@ struct Search {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Serials {
+    /// Whether the next expected issue takes the note of the issue received before it; on
+    /// when absent (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
+    carry_notes: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Library {
     /// The IANA name of its time zone, such as `America/Sao_Paulo`; the system's when
     /// absent (docs/specs/catalog/facets.md, item 16).
@@ -770,6 +781,8 @@ pub(crate) struct Loaded {
     pub(crate) automatic_renewal: AutomaticRenewal,
     /// Whether the search box completes each word.
     pub(crate) complete_words: bool,
+    /// Whether a new expected issue takes the note of the issue received before it.
+    pub(crate) carry_notes: bool,
     /// How long history and expired patrons are kept.
     pub(crate) retention: elzevir_app::patrons::Retention,
     /// The mail server, when notices go out by e-mail.
@@ -932,6 +945,7 @@ pub(crate) fn from_text(
                 .unwrap_or(false),
         },
         complete_words: config.search.complete_words.unwrap_or(true),
+        carry_notes: config.serials.carry_notes.unwrap_or(true),
         retention,
         mail,
         password_reset,
@@ -1240,6 +1254,18 @@ mod tests {
         )
         .unwrap();
         assert!(!load(dir.path()).unwrap().complete_words);
+    }
+
+    #[test]
+    fn notes_carry_over_to_the_next_issue_unless_turned_off() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(load(dir.path()).unwrap().carry_notes);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\ncarry_notes = false\n",
+        )
+        .unwrap();
+        assert!(!load(dir.path()).unwrap().carry_notes);
     }
 
     #[test]

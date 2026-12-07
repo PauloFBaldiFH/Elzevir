@@ -67,6 +67,10 @@ pub enum BudgetCommand {
         /// The staff member's desk.
         desk: Option<BranchId>,
     },
+    /// Adds a Koha budget with its funds, parents first, as Koha had them: amounts given
+    /// beyond the rule of item 10 come too (item 22). A budget an earlier switch brought,
+    /// still there, is left as it is.
+    MigrateKoha(Box<crate::koha_migration::KohaBudget>),
 }
 
 impl BudgetCommand {
@@ -80,6 +84,7 @@ impl BudgetCommand {
             Self::AddFund { .. } => "acquisitions.add_fund",
             Self::EditFund { .. } => "acquisitions.edit_fund",
             Self::DeleteFund { .. } => "acquisitions.delete_fund",
+            Self::MigrateKoha(_) => "acquisitions.migrate_koha_budget",
         }
     }
 
@@ -105,6 +110,19 @@ pub enum BudgetOutput {
     FundSaved(FundId),
     /// The fund is gone.
     FundDeleted(FundId),
+    /// A Koha budget came with its funds (item 22).
+    Switched {
+        /// The budget.
+        id: BudgetId,
+        /// Whether an earlier switch had brought it, so it was left as it is.
+        again: bool,
+        /// Funds added.
+        funds: usize,
+        /// Funds whose branch the switch did not bring, which came without one.
+        branches_missing: usize,
+        /// Owners and users whose staff account is not here, left off their fund.
+        staff_missing: usize,
+    },
 }
 
 /// Why a budget write was refused.

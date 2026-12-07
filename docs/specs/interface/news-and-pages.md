@@ -37,7 +37,7 @@ The library publishes news (dated announcements, such as a holiday closing or a 
    - a link keeps its address only when it is `http`, `https`, `mailto` or `tel`, or a path of the same site (it starts with one `/`); any other link becomes its text alone;
    - an image is shown only when its address is a path of the same site, such as an image the server keeps (part c); otherwise it becomes a link to the address with the image's description, since the page security policy loads images only from the server itself, and an outside image would tell a third party who reads the page;
    - a heading in the text starts at the second level (`#` is `<h2>`), since the page's own title is the first.
-10. **No search.** News and pages are not indexed, as in Koha, where neither the OPAC nor the staff search finds them. The method rule on search (rule 3) does not apply: nothing here is searched by the reader.
+10. **Search.** In Koha neither the OPAC nor the staff search finds news or pages. Since task 9.13, part h, the OPAC search finds published OPAC pages and shows them in a "Library pages" box above the results ([page builder](page-builder.md), item 34); news, drafts, staff pages and area entries are still not searched.
 
 ### Where they appear (part b)
 

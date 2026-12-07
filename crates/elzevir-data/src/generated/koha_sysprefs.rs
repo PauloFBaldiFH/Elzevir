@@ -3658,7 +3658,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PreserveSerialNotes",
         default: "1",
-        field: None,
+        field: Some("[serials] carry_notes"),
         secret: false,
     },
     KohaSyspref {

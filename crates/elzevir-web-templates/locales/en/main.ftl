@@ -115,6 +115,7 @@ staff-home-administration = Administration
 staff-home-logout = Sign out
 
 ## OPAC results
+opac-library-pages = Library pages
 opac-results-title = Search results
 opac-results-count = { $count ->
     [one] 1 result
@@ -3519,6 +3520,38 @@ subscription-issues-received = Received
 subscription-issues-missing = Missing
 subscription-issues-none-listed = None yet
 subscription-issues-not-issued = Not issued: { $number }
+subscription-issues-done = { $count ->
+    [one] { $count } issue changed.
+   *[other] { $count } issues changed.
+}
+subscription-issues-done-added = The issue the subscription did not expect was added.
+issue-receive = Receive issues
+receive-title = Receive issues of { $title }
+receive-intro = Change what arrived, what is late or missing, then save: the next expected issue is predicted for you.
+receive-none = No issue is expected or late. Add below an issue the subscription did not expect.
+receive-new = An issue the subscription did not expect
+receive-new-hint = A supplement or special issue, for example. Leave the number empty to add none.
+receive-published-on = Date as printed
+receive-skipped = Issues to skip
+receive-skipped-hint = For issues that came out but that the library will never receive: the next expected number moves on that many more.
+receive-save = Save
+receive-cancel = Cancel
+receive-bad-date = A date is not valid.
+issue-bad-number = The number needs 1 to 255 characters.
+issue-published-on-too-long = The date as printed has at most 255 characters.
+issue-note-too-long = The note has at most 2,000 characters.
+issue-no-published-date = The expected issue needs its published date: the next date is counted from it.
+issue-state-not-offered = This state is not offered for the expected issue.
+issue-unknown-subscription = This subscription does not exist.
+issue-subscription-closed = This subscription is closed: no more issues are received.
+issue-unknown = An issue of the form is no longer in this subscription. Open the form again.
+issue-stale = Someone changed these issues meanwhile. The form now shows their latest version with what you typed: check it and save again.
+issue-repeated = The form lists an issue twice.
+issue-none-listed = Change an issue or add one before saving.
+issue-too-many-skipped = Skip 0 to 99 issues.
+issue-bad-count = Generate 1 to 99 issues.
+issue-another-expected = Another issue is already expected: a subscription expects one at a time.
+issue-invalid = Some issues need changes: see the reasons beside them.
 subscription-issues-all = Every issue, newest first
 subscription-issues-empty = No issues yet.
 subscription-issues-number = Number

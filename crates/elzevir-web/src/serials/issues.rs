@@ -4,19 +4,23 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::serial_issues::{Issue, SerialIssues};
 use elzevir_app::serials::Pattern;
+use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::{SubscriptionDraft, SubscriptionId};
 use elzevir_domain::serial::receiving::{HistoryLists, IssueState};
 use elzevir_web_templates::{I18n, IssueRow, StaffSubscriptionIssues};
 
+use super::receive::receive_url;
 use super::subscription_page::{Read, read};
 use super::subscriptions::{LIST, number_of, open};
 use crate::patrons::shown;
+use crate::session::ActiveSession;
 use crate::{AppState, render};
+use serde::Deserialize;
 
 /// The list of issues' address under a subscription's (item 28).
 pub(super) const ISSUES: &str = "fasciculos";
@@ -104,6 +108,17 @@ pub(super) fn list_text(t: &I18n, list: &str) -> String {
     }
 }
 
+/// The receiving form's address, for staff who may receive while the subscription is
+/// open (items 17 and 27).
+pub(super) fn receive_link(
+    session: &ActiveSession,
+    found: &Read,
+    id: SubscriptionId,
+) -> Option<String> {
+    (session.identity.can(Permission::ReceiveIssues) && !found.line.subscription.closed)
+        .then(|| receive_url(id))
+}
+
 /// The issues and lists of subscription `id`.
 pub(super) async fn read_issues(
     issues: &Arc<dyn SerialIssues>,
@@ -120,12 +135,42 @@ pub(super) async fn read_issues(
 }
 
 /// `GET /equipe/periodicos/assinaturas/{id}/fasciculos` (item 28).
+/// What the list of issues says after a change (item 30).
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct Done {
+    /// How many issues the change changed.
+    #[serde(rename = "alterados")]
+    changed: Option<u64>,
+    /// Whether it added an issue.
+    #[serde(rename = "acrescentado")]
+    added: Option<u8>,
+}
+
+impl Done {
+    /// The line that says it, if the list follows a change.
+    fn text(&self, t: &I18n) -> Option<String> {
+        let changed = self
+            .changed
+            .filter(|count| *count > 0)
+            .map(|count| t.get_numbers("subscription-issues-done", &[("count", count)]));
+        let added = self
+            .added
+            .is_some()
+            .then(|| t.get("subscription-issues-done-added"));
+        match (changed, added) {
+            (Some(changed), Some(added)) => Some(format!("{changed} {added}")),
+            (changed, added) => changed.or(added),
+        }
+    }
+}
+
 pub(crate) async fn page(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(done): Query<Done>,
 ) -> Response {
-    let (_session, ports) = match open(&state, &headers) {
+    let (session, ports) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -152,6 +197,8 @@ pub(crate) async fn page(
         received: list_text(t, &lists.received),
         missing: list_text(t, &lists.missing),
         rows: rows(t, &found, &issues),
+        receive_url: receive_link(&session, &found, id),
+        done: done.text(t),
     })
     .into_response()
 }
