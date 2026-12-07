@@ -3474,11 +3474,50 @@ subscription-page-notes = Notes
 subscription-page-note = Note in the public catalog
 subscription-page-staff-note = Staff note
 subscription-page-preview = Issue preview
-subscription-page-preview-intro = From the first issue on, as the subscription predicts them.
+subscription-page-preview-intro = From the expected issue on, as the subscription predicts them.
+subscription-page-preview-none = No issue is expected.
 subscription-page-position = Position
 subscription-page-number = Number
 subscription-page-date = Date
 subscription-page-irregular-mark = Does not come out
+issue-state-expected = Expected
+issue-state-arrived = Arrived
+issue-state-circulating = Circulating
+issue-state-out_for_binding = Out for binding
+issue-state-bound = Bound
+issue-state-late = Late
+issue-state-missing = Missing
+issue-state-missing_never_received = Missing: never received
+issue-state-missing_sold_out = Missing: sold out
+issue-state-missing_damaged = Missing: damaged
+issue-state-missing_lost = Missing: lost
+issue-state-not_issued = Not issued
+issue-state-claimed = Claimed
+issue-state-stopped = Stopped
+subscription-page-issues = Latest issues
+subscription-page-all-issues = { $count ->
+    [one] See the { $count } issue
+   *[other] See all { $count } issues
+}
+subscription-issues-title = Issues of { $title }
+subscription-issues-back = Back to the subscription
+subscription-issues-count = { $count ->
+    [one] { $count } issue
+   *[other] { $count } issues
+}
+subscription-issues-closed = This subscription is closed: its issues are kept, but no more are received.
+subscription-issues-history = Received and missing
+subscription-issues-received = Received
+subscription-issues-missing = Missing
+subscription-issues-none-listed = None yet
+subscription-issues-not-issued = Not issued: { $number }
+subscription-issues-all = Every issue, newest first
+subscription-issues-empty = No issues yet.
+subscription-issues-number = Number
+subscription-issues-state = State
+subscription-issues-planned = Planned for
+subscription-issues-published = Published on
+subscription-issues-note = Note
 subscription-page-more = { $count ->
     [one] And { $count } more issue.
    *[other] And { $count } more issues.
@@ -3974,6 +4013,30 @@ funds-error-has-children = A fund with funds under it cannot be deleted. Delete 
 funds-error-code-taken = The code { $code } is already used in this budget.
 funds-error-not-yours = You may not change this fund.
 funds-error-branch = This branch is no longer on the list.
+funds-who = Who may use it
+funds-rule = Rule
+funds-owner = Owner
+funds-no-owner = No owner
+funds-owner-named = owner: { $login }
+funds-users = Users
+funds-users-count = { $count ->
+    [one] { $count } user
+   *[other] { $count } users
+}
+funds-people-hint = Who may order from the fund and change it. Staff with the permission "Every fund, whoever it names" always may.
+funds-access-anyone = Anyone who orders
+funds-access-owner = Only its owner (anyone while it has none)
+funds-access-owner_users_branch = Its owner, its users and staff at its branch
+funds-access-owner_users = Only its owner and its users
+funds-access-anyone-short = Anyone
+funds-access-owner-short = Owner only
+funds-access-owner_users_branch-short = Owner, users and branch
+funds-access-owner_users-short = Owner and users
+funds-desk = I work at
+funds-desk-none = Not chosen
+funds-desk-apply = Apply
+funds-desk-hint = Funds open to the staff of their branch take the branch you work at.
+funds-error-staff = This staff member is no longer on the list.
 
 ## Parts and host (docs/specs/catalog/parts-and-host.md, items 19 and 20)
 staff-field-in = In

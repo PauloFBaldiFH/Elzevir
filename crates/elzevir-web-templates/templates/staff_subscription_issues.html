@@ -1,0 +1,24 @@
+{# A subscription's list of issues (docs/specs/serials/receiving.md, item 28). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get_with("subscription-issues-title", "title", title) }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-page issue-list">
+<p class="contents-back"><a href="{{ subscription_url }}">{{ t.get("subscription-issues-back") }}</a></p>
+<header class="subscription-head">
+  <h1>{{ t.get_with("subscription-issues-title", "title", title) }}</h1>
+  <p class="subscription-head-tags"><span>{{ count }}</span>{% if closed %}<span class="contents-status status-draft">{{ t.get("subscriptions-state-closed") }}</span>{% endif %}</p>
+</header>
+{% if closed %}<p class="codes-alert" role="status">{{ t.get("subscription-issues-closed") }}</p>{% endif %}
+<section class="issue-history" aria-label="{{ t.get("subscription-issues-history") }}">
+  <dl class="account-facts subscription-facts">
+    <dt>{{ t.get("subscription-issues-received") }}</dt><dd>{{ received }}</dd>
+    <dt>{{ t.get("subscription-issues-missing") }}</dt><dd>{{ missing }}</dd>
+  </dl>
+</section>
+<section aria-labelledby="issue-list-title">
+  <h2 id="issue-list-title">{{ t.get("subscription-issues-all") }}</h2>
+  {% if rows.is_empty() %}<p class="muted">{{ t.get("subscription-issues-empty") }}</p>{% else %}{% include "staff_issue_table.html" %}{% endif %}
+</section>
+</div>
+{% endblock %}

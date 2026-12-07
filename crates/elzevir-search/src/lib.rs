@@ -13,12 +13,14 @@ mod browse;
 mod facets;
 mod fields;
 mod merge;
+mod pages;
 mod schema;
 mod spelling;
 mod subscriptions;
 
 pub use acquisitions::AcquisitionsIndex;
 pub use authorities::TantivyAuthorities;
+pub use pages::PagesIndex;
 
 use std::collections::HashSet;
 use std::ops::Bound;

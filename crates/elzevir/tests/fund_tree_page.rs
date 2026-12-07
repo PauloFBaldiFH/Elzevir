@@ -227,7 +227,14 @@ fn fund<'a>(code: &'a str, parent: &'a str, allocated: &'a str) -> Vec<(&'a str,
         ("parent", parent),
         ("branch", ""),
         ("allocated", allocated),
+        ("access", "anyone"),
     ]
+}
+
+/// The value of the owner select's option for `login`.
+fn staff_value(page: &str, login: &str) -> String {
+    let (before, _) = page.split_once(&format!("\">{login}</option>")).unwrap();
+    before.rsplit_once("value=\"").unwrap().1.to_owned()
 }
 
 #[test]
@@ -280,7 +287,7 @@ fn the_keeper_builds_the_fund_tree() {
     // The edit form keeps every decimal and offers no fund under itself.
     let edit = request(address, "GET", &format!("{PAGE}?editar=1"), &keeper, "");
     assert!(edit.contains("value=\"600.00\""), "{edit}");
-    assert!(!edit.contains("<option value=\"2\""), "{edit}");
+    assert!(!edit.contains("LIV-INF – LIV-INF</option>"), "{edit}");
     let under = request(address, "GET", &format!("{PAGE}?sob=1"), &keeper, "");
     assert!(under.contains("<option value=\"1\" selected>"), "{under}");
 
@@ -364,6 +371,7 @@ fn who_sees_and_who_changes_the_funds() {
             ("code", "X"),
             ("name", "X"),
             ("allocated", "1"),
+            ("access", "anyone"),
         ],
     );
     assert_status(&by_hand, 422);
@@ -389,4 +397,84 @@ fn who_sees_and_who_changes_the_funds() {
     let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
     assert!(bar(&funder).contains("/equipe/aquisicao/orcamentos"));
     assert!(!bar(&cat).contains("/equipe/aquisicao/orcamentos"));
+}
+
+#[test]
+fn the_fund_names_who_may_use_it() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let keeper = sign_in(address, "keeper");
+    let funder = sign_in(address, "funder");
+
+    // The keeper opens a fund to its owner, its users and the Central branch.
+    let page = request(address, "GET", PAGE, &keeper, "");
+    assert!(
+        !page.contains("name=\"unidade\""),
+        "all funds needs no desk: {page}"
+    );
+    let token = csrf(&page);
+    let (owner, user) = (staff_value(&page, "keeper"), staff_value(&page, "buyer"));
+    let mut fields = fund("LIV", "", "100");
+    fields.retain(|(name, _)| !matches!(*name, "access" | "branch"));
+    fields.extend([
+        ("branch", "1"),
+        ("owner", owner.as_str()),
+        ("access", "owner_users_branch"),
+        ("users", user.as_str()),
+    ]);
+    let saved = save(address, &keeper, &token, &fields);
+    assert_status(&saved, 200);
+    assert!(
+        saved.contains("Owner, users and branch")
+            && saved.contains("owner: keeper")
+            && saved.contains("1 user<"),
+        "{saved}"
+    );
+    let edit = request(address, "GET", &format!("{PAGE}?editar=1"), &keeper, "");
+    assert!(
+        edit.contains(&format!("value=\"{user}\" checked")),
+        "{edit}"
+    );
+    assert!(
+        edit.contains("<option value=\"owner_users_branch\" selected>"),
+        "{edit}"
+    );
+
+    // The funder is neither owner nor user: only at the fund's branch may they change it.
+    let page = request(address, "GET", PAGE, &funder, "");
+    assert!(page.contains("name=\"unidade\""), "{page}");
+    let funder_token = csrf(&page);
+    let delete = |desk: &str| {
+        post(
+            address,
+            &funder,
+            &format!("{PAGE}/apagar"),
+            &[("csrf", &funder_token), ("id", "1"), ("desk", desk)],
+        )
+    };
+    let elsewhere = delete("");
+    assert_status(&elsewhere, 422);
+    assert!(
+        elsewhere.contains("You may not change this fund."),
+        "{elsewhere}"
+    );
+    let at_desk = request(address, "GET", &format!("{PAGE}?unidade=1"), &funder, "");
+    assert!(at_desk.contains("name=\"desk\" value=\"1\""), "{at_desk}");
+    let deleted = delete("1");
+    assert_status(&deleted, 200);
+    assert!(deleted.contains("Fund deleted."), "{deleted}");
+
+    // A user the page never offers, too many users or an unknown field are refused.
+    let mut odd = fund("PER", "", "1");
+    odd.push(("users", "ana"));
+    assert_status(&save(address, &keeper, &token, &odd), 400);
+    let mut unknown = fund("PER", "", "1");
+    unknown.push(("role", "x"));
+    assert_status(&save(address, &keeper, &token, &unknown), 400);
+    let mut missing = fund("PER", "", "1");
+    missing.push(("owner", "999"));
+    let refused = save(address, &keeper, &token, &missing);
+    assert_status(&refused, 422);
+    assert!(refused.contains("no longer on the list"), "{refused}");
 }

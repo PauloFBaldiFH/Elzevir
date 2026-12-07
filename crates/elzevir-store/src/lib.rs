@@ -112,6 +112,7 @@ mod notice_destinations;
 mod notices;
 mod oai;
 mod overdue_fines;
+mod page_index;
 mod password_recovery;
 mod patron_desk;
 mod patron_details;

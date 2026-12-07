@@ -8,6 +8,7 @@ use std::sync::{Arc, OnceLock};
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::serial_issues::SerialIssues;
 use elzevir_app::serials::{Frequency, FrequencyId, Pattern, PatternId, SerialSettings};
 use elzevir_app::staff::Permission;
 use elzevir_app::subscription_search::{
@@ -44,16 +45,18 @@ pub(super) struct Ports {
     pub(super) subscriptions: Arc<dyn Subscriptions>,
     pub(super) index: Arc<dyn SubscriptionIndex>,
     pub(super) settings: Arc<dyn SerialSettings>,
+    pub(super) issues: Arc<dyn SerialIssues>,
 }
 
 /// Whether the staff member may see the subscriptions: any of the three permissions
-/// (item 22.1).
+/// (item 22.1), or receiving their issues (receiving.md, item 26).
 pub(crate) fn sees_subscriptions(state: &AppState, session: &ActiveSession) -> bool {
     state.subscriptions.is_some()
         && [
             Permission::CreateSubscriptions,
             Permission::EditSubscriptions,
             Permission::DeleteSubscriptions,
+            Permission::ReceiveIssues,
         ]
         .into_iter()
         .any(|permission| session.identity.can(permission))
@@ -68,10 +71,11 @@ pub(super) fn open(
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    let (Some(subscriptions), Some(index), Some(settings)) = (
+    let (Some(subscriptions), Some(index), Some(settings), Some(issues)) = (
         state.subscriptions.clone(),
         state.subscription_index.clone(),
         state.serials.clone(),
+        state.serial_issues.clone(),
     ) else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
@@ -84,6 +88,7 @@ pub(super) fn open(
             subscriptions,
             index,
             settings,
+            issues,
         },
     ))
 }

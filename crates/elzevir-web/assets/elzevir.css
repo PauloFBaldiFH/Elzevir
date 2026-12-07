@@ -2592,6 +2592,16 @@ main:has(.currencies) { max-width: 60rem; }
 .fund-name { margin-left: 4px; }
 .fund-table .currency-code { white-space: nowrap; }
 .fund-phone-label { display: none; }
+.fund-who { min-width: 10rem; font-size: 0.9rem; }
+.fund-who .currency-name { display: block; font-size: 0.82rem; white-space: nowrap; }
+.fund-desk { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 12px; margin: 10px 0 0; }
+.fund-desk .form-hint { flex-basis: 100%; margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.fund-desk button { padding: 7px 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; cursor: pointer; }
+.fund-people { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
+.fund-people legend { padding: 0 6px; font-weight: 700; }
+.fund-users-title { margin: 12px 0 4px; font-size: 0.9rem; font-weight: 600; }
+.fund-users { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: 2px 12px; max-height: 14rem; overflow-y: auto; }
+.fund-users .currency-check { padding-bottom: 4px; }
 .fund-table .fund-depth-1 { padding-left: 34px; }
 .fund-table .fund-depth-2 { padding-left: 56px; }
 .fund-table .fund-depth-3 { padding-left: 78px; }
@@ -2792,3 +2802,32 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 /* "Did you mean …?" under a search that found nothing (advanced-search.md, item 60). */
 .did-you-mean { margin: .5rem 0 var(--elzevir-space); }
 .did-you-mean a { font-weight: 600; }
+/* A subscription's issues (docs/specs/serials/receiving.md, items 27 and 28). */
+.issue-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.issue-table th, .issue-table td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--elzevir-color-border); }
+.issue-table thead th { font-size: 0.78rem; font-weight: 700; color: var(--elzevir-color-muted); white-space: nowrap; }
+.issue-table tbody th { font-weight: 600; }
+.issue-table tbody tr:last-child > * { border-bottom: 0; }
+.issue-table tbody tr { border-left: 4px solid transparent; }
+.issue-table tbody tr.issue-expected { border-left-color: var(--elzevir-color-in-transit-text); }
+.issue-table tbody tr.issue-late { border-left-color: var(--elzevir-color-warning-text); }
+.issue-table tbody tr.issue-missing { border-left-color: var(--elzevir-color-out-text); }
+.issue-table .issue-printed { display: block; font-weight: 400; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.issue-table .issue-note { color: var(--elzevir-color-muted); max-width: 22rem; overflow-wrap: anywhere; }
+.issue-state.issue-expected { background: var(--elzevir-color-in-transit-bg); color: var(--elzevir-color-in-transit-text); }
+.issue-state.issue-arrived { background: var(--elzevir-color-available-bg); color: var(--elzevir-color-available-text); }
+.issue-state.issue-shelf { background: var(--elzevir-color-on-loan-bg); color: var(--elzevir-color-on-loan-text); }
+.issue-state.issue-late { background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.issue-state.issue-missing { background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
+.issue-state.issue-none { background: var(--elzevir-color-soft); color: var(--elzevir-color-text); border: 1px dashed var(--elzevir-color-border-strong); }
+.issue-history dd { overflow-wrap: anywhere; }
+.subscription-issues .issue-history { margin-top: 12px; }
+@media (max-width: 40rem) {
+  .issue-table thead { display: none; }
+  .issue-table, .issue-table tbody, .issue-table tr, .issue-table th, .issue-table td { display: block; width: auto; }
+  .issue-table tbody tr { padding: 10px 12px; border-bottom: 1px solid var(--elzevir-color-border); }
+  .issue-table tbody tr:last-child { border-bottom: 0; }
+  .issue-table th, .issue-table td { padding: 2px 0; border-bottom: 0; }
+  .issue-table td[data-label]::before { content: attr(data-label) ": "; color: var(--elzevir-color-muted); font-size: 0.82rem; }
+  .issue-table td.issue-note:empty, .issue-table td.issue-note:empty::before { display: none; }
+}

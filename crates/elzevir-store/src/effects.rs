@@ -4,6 +4,7 @@
 use elzevir_app::acquisition_search::REINDEX_SUGGESTION;
 use elzevir_app::authority_search::REINDEX_AUTHORITY;
 use elzevir_app::authority_unlink::LinkedAuthority;
+use elzevir_app::page_search::REINDEX_PAGES;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::{Effect, EffectLog, EffectLogError, LoggedEffect, REINDEX_INSTANCE};
 use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
@@ -85,6 +86,8 @@ where
                         AuthorityPayload::Agent(id) => LinkedAuthority::Agent(AgentId(id)),
                         AuthorityPayload::Subject(id) => LinkedAuthority::Subject(SubjectId(id)),
                     })
+                } else if kind == REINDEX_PAGES {
+                    Effect::ReindexPages
                 } else {
                     Effect::Other
                 };

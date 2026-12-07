@@ -126,6 +126,12 @@ pub(crate) fn apply(
             ContentOutput::KohaMigrated(crate::koha_contents::migrate(connection, batch, *at)?)
         }
     };
+    if !matches!(
+        command,
+        ContentCommand::AddImage { .. } | ContentCommand::ForgetImages { .. }
+    ) {
+        crate::page_index::announce(tx)?;
+    }
     Ok(WriteOutput::Content(output))
 }
 

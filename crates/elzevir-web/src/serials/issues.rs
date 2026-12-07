@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A subscription's issues: the list of issues and the latest issues on its page
+//! (docs/specs/serials/receiving.md, items 26 to 28).
+
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use elzevir_app::serial_issues::{Issue, SerialIssues};
+use elzevir_app::serials::Pattern;
+use elzevir_app::subscriptions::{SubscriptionDraft, SubscriptionId};
+use elzevir_domain::serial::receiving::{HistoryLists, IssueState};
+use elzevir_web_templates::{I18n, IssueRow, StaffSubscriptionIssues};
+
+use super::subscription_page::{Read, read};
+use super::subscriptions::{LIST, number_of, open};
+use crate::patrons::shown;
+use crate::{AppState, render};
+
+/// The list of issues' address under a subscription's (item 28).
+pub(super) const ISSUES: &str = "fasciculos";
+
+/// The address of subscription `id`'s list of issues.
+pub(super) fn issues_url(id: SubscriptionId) -> String {
+    format!("{LIST}/{}/{ISSUES}", id.0)
+}
+
+/// The chip class of `state` (item 28): arrivals green, what is on its way amber, what
+/// is late orange, what is missing red, and what will never come plain.
+pub(super) const fn state_class(state: IssueState) -> &'static str {
+    match state {
+        IssueState::Expected => "issue-expected",
+        IssueState::Arrived => "issue-arrived",
+        IssueState::Circulating | IssueState::OutForBinding | IssueState::Bound => "issue-shelf",
+        IssueState::Late | IssueState::Claimed => "issue-late",
+        IssueState::Missing(_) => "issue-missing",
+        IssueState::NotIssued | IssueState::Stopped => "issue-none",
+    }
+}
+
+/// `state` in the interface's language.
+pub(super) fn state_label(t: &I18n, state: IssueState) -> String {
+    t.get(&format!("issue-state-{}", state.as_str()))
+}
+
+/// The number of `issue` as the list reads it (item 16): as typed, or the pattern's on
+/// its published date, else its planned date, else the first issue's date.
+pub(super) fn issue_number(
+    t: &I18n,
+    pattern: Option<&Pattern>,
+    draft: &SubscriptionDraft,
+    issue: &Issue,
+) -> String {
+    issue.number.clone().unwrap_or_else(|| {
+        let on = issue
+            .published
+            .or(issue.planned)
+            .unwrap_or(draft.terms.first_issue);
+        number_of(t, pattern, draft.language, issue.values, on)
+    })
+}
+
+/// A date, or the words for none.
+fn day(t: &I18n, date: Option<jiff::civil::Date>) -> String {
+    date.map_or_else(|| t.get("subscriptions-no-date"), |date| shown(t, date))
+}
+
+/// The rows of `issues`, in their order.
+pub(super) fn rows(t: &I18n, found: &Read, issues: &[Issue]) -> Vec<IssueRow> {
+    let draft = &found.line.subscription.draft;
+    issues
+        .iter()
+        .map(|issue| IssueRow {
+            id: issue.id.0,
+            number: issue_number(t, found.pattern.as_ref(), draft, issue),
+            planned: day(t, issue.planned),
+            published: day(t, issue.published),
+            published_on: issue.published_on.clone().unwrap_or_default(),
+            state: state_label(t, issue.state),
+            state_class: state_class(issue.state),
+            note: issue.note.clone().unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// A list of numbers, or the words for none (item 9).
+pub(super) fn list_text(t: &I18n, list: &str) -> String {
+    // Koha stores the list as typed text with English "not issued" markers, and a
+    // deletion leaves its separators behind: show the entries alone, translated.
+    let entries: Vec<String> = list
+        .split(';')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| match entry.strip_prefix("not issued ") {
+            Some(number) => t.get_with("subscription-issues-not-issued", "number", number),
+            None => entry.to_owned(),
+        })
+        .collect();
+    if entries.is_empty() {
+        t.get("subscription-issues-none-listed")
+    } else {
+        entries.join("; ")
+    }
+}
+
+/// The issues and lists of subscription `id`.
+pub(super) async fn read_issues(
+    issues: &Arc<dyn SerialIssues>,
+    id: SubscriptionId,
+) -> Result<(Vec<Issue>, HistoryLists), ()> {
+    let issues = Arc::clone(issues);
+    let read = tokio::task::spawn_blocking(move || {
+        Ok((
+            issues.issues(id).map_err(drop)?,
+            issues.history(id).map_err(drop)?,
+        ))
+    });
+    read.await.map_err(drop)?
+}
+
+/// `GET /equipe/periodicos/assinaturas/{id}/fasciculos` (item 28).
+pub(crate) async fn page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    let (_session, ports) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let Ok(id) = id.parse().map(SubscriptionId) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let issues_port = Arc::clone(&ports.issues);
+    let found = match read(&state, ports, id).await {
+        Ok(Some(found)) => found,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(()) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    let Ok((issues, lists)) = read_issues(&issues_port, id).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let t = &state.inner.i18n;
+    let count = u64::try_from(issues.len()).unwrap_or(u64::MAX);
+    render(&StaffSubscriptionIssues {
+        t,
+        title: found.line.title.clone(),
+        subscription_url: format!("{LIST}/{}", id.0),
+        count: t.get_numbers("subscription-issues-count", &[("count", count)]),
+        closed: found.line.subscription.closed,
+        received: list_text(t, &lists.received),
+        missing: list_text(t, &lists.missing),
+        rows: rows(t, &found, &issues),
+    })
+    .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_state_has_a_label_and_a_colour() {
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            for state in IssueState::ALL {
+                let label = state_label(&t, state);
+                assert!(
+                    !label.is_empty() && !label.starts_with("issue-state"),
+                    "{label}"
+                );
+                assert!(state_class(state).starts_with("issue-"));
+            }
+        }
+    }
+
+    #[test]
+    fn lists_show_translated_entries_without_leftover_separators() {
+        let t = I18n::portuguese().unwrap();
+        assert_eq!(list_text(&t, "8; ; not issued 11"), "8; Não publicado: 11");
+        assert_eq!(
+            list_text(&t, " ; "),
+            t.get("subscription-issues-none-listed")
+        );
+    }
+}
