@@ -1003,6 +1003,21 @@ pub trait SearchIndex: Send + Sync {
     ) -> Result<crate::browse::BrowsePage, SearchError> {
         Ok(crate::browse::BrowsePage::default())
     }
+
+    /// The word nearest `word` among those `field` holds, in its written form, when the
+    /// field does not hold `word` (docs/specs/catalog/advanced-search.md, item 60); `None`
+    /// to keep the word, and where the index keeps no spellings.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn nearest_word(
+        &self,
+        _field: crate::field_search::SearchField,
+        _word: &str,
+    ) -> Result<Option<String>, SearchError> {
+        Ok(None)
+    }
 }
 
 /// The index failed.

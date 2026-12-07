@@ -146,7 +146,9 @@ impl RowField {
         matches!(self, Self::Barcode | Self::Inventory | Self::Record)
     }
 
-    const fn search_field(self) -> SearchField {
+    /// The field the index searches for it.
+    #[must_use]
+    pub const fn search_field(self) -> SearchField {
         match self {
             Self::Any => SearchField::Any,
             Self::Title => SearchField::Title,

@@ -405,3 +405,47 @@ fn browsing_titles_pages_forward_and_back_from_the_typed_text() {
     assert_eq!(total(&get(&app, &href)), records);
     assert!(previous(&typed).is_some());
 }
+
+/// The "Did you mean" link of a page, unescaped, and its words.
+fn did_you_mean(page: &str) -> Option<(String, String)> {
+    let (_, rest) = page.split_once("<p class=\"did-you-mean\">")?;
+    let (_, rest) = rest.split_once("href=\"")?;
+    let (href, rest) = rest.split_once("\">")?;
+    let (text, _) = rest.split_once("</a>")?;
+    Some((
+        href.replace("&amp;", "&").replace("&#38;", "&"),
+        text.to_owned(),
+    ))
+}
+
+#[test]
+fn a_search_that_finds_nothing_offers_the_nearest_words_the_catalog_holds() {
+    let (_dir, app) = opac();
+    // A typing error in the search box.
+    let typo = get(&app, "/search?q=lanterma%20azul");
+    assert_eq!(total_or_zero(&typo), 0);
+    let (href, text) = did_you_mean(&typo).unwrap();
+    assert_eq!(text, "lanterna azul");
+    assert!(total(&get(&app, &href)) > 0, "{href}");
+    // In a row's field, with its field kept: the author is corrected, the title is not.
+    let rows = get(
+        &app,
+        "/search?q=Farol&in=title&q2=Duartte&in2=author&op2=and",
+    );
+    let (href, text) = did_you_mean(&rows).unwrap();
+    assert_eq!(text, "Farol · duarte");
+    assert!(href.contains("in2=author"), "{href}");
+    assert!(total(&get(&app, &href)) > 0, "{href}");
+    // Nothing near, or a search that finds something, offers nothing.
+    assert!(did_you_mean(&get(&app, "/search?q=xyzzyx")).is_none());
+    assert!(did_you_mean(&get(&app, "/search?q=lanterna")).is_none());
+}
+
+/// The records a results page says it found, 0 when it found none.
+fn total_or_zero(page: &str) -> usize {
+    if page.contains("result-title") {
+        total(page)
+    } else {
+        0
+    }
+}

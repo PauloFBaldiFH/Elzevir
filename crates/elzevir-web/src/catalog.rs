@@ -172,6 +172,9 @@ struct Read {
     /// The saved lists and searches; empty for rows alone.
     saved: Saved,
     params: CatalogParams,
+    /// The corrected rows, when a search with words found nothing (advanced-search.md,
+    /// item 60).
+    suggestion: Option<Rows>,
 }
 
 /// What the team saved, for the strip and the selection bar.
@@ -431,6 +434,18 @@ fn read_page(
     codes.digital_collections =
         facets::digital_collection_names(repository, counts.as_ref(), &params.filters)
             .map_err(drop)?;
+    let suggestion = match &page {
+        Page::Search(found, Scan::Text) if found.total == 0 && !rows_only => {
+            elzevir_app::spelling::suggestion(
+                index,
+                &params.rows,
+                params.asked(),
+                SearchScope::Staff,
+            )
+            .map_err(drop)?
+        }
+        _ => None,
+    };
     let saved = if rows_only {
         Saved::default()
     } else {
@@ -445,6 +460,7 @@ fn read_page(
         counts,
         saved,
         params,
+        suggestion,
     })
 }
 
@@ -496,6 +512,7 @@ pub(crate) async fn catalog(
             counts,
             saved,
             params,
+            suggestion,
         },
         decor,
     )) = read_with_covers(&state, params, list, rows_only, can_catalogue).await
@@ -528,6 +545,8 @@ pub(crate) async fn catalog(
         authority_sources: source_names(&state),
         notice_key,
         headings: shown.headings,
+        suggestion: suggestion
+            .map(|fixed| crate::browse_view::suggestion(&fixed, params.listing())),
     };
     respond(&page, rows_only)
 }

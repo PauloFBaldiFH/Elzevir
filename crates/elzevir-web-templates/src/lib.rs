@@ -6,7 +6,7 @@
 
 mod advanced_panel;
 mod browse_headings;
-pub use browse_headings::{HeadingLine, HeadingsView};
+pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod staff_repository;
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -29,6 +29,7 @@ mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
 mod staff_calendar;
@@ -87,6 +88,7 @@ pub use staff_authority_duplicates::{
 };
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
@@ -588,6 +590,8 @@ pub struct OpacResults<'a> {
     pub kept: Vec<(String, String)>,
     /// A page of headings in place of the results, when row 1 browses (item 58).
     pub headings: Option<HeadingsView>,
+    /// A corrected search, when this one found nothing (item 60).
+    pub suggestion: Option<Suggestion>,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).
