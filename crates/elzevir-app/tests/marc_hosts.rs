@@ -332,3 +332,68 @@ fn a_removed_host_entry_removes_its_field() {
     let exported = bibframe_to_marc(&model, Some(&original));
     assert_eq!(fields_773(&exported), fields_773(&original)[1..].to_vec());
 }
+
+#[test]
+fn a_constituent_unit_entry_names_a_part_and_comes_back() {
+    use elzevir_app::hosts::{described_part, part_keys};
+    let parts = vec![
+        data(
+            *b"774",
+            *b"0 ",
+            &[
+                (b'a', "Exemplo, Ana"),
+                (b't', "Primeiro conto"),
+                (b'w', "(XX-Ficticia)70002"),
+            ],
+        ),
+        data(
+            *b"774",
+            *b"0 ",
+            &[(b't', "Segundo conto"), (b'g', "p. 30-41")],
+        ),
+    ];
+    let original = round(&record(parts));
+    let model = marc_to_bibframe(&original, None).unwrap();
+    let statements = &model.instance.description.statements;
+    assert_eq!(
+        statements
+            .iter()
+            .filter(|s| described_part(s).is_some())
+            .count(),
+        2
+    );
+    assert!(entries(statements).is_empty(), "a 774 names no host");
+    assert_eq!(
+        part_keys(statements),
+        vec![
+            vec![ControlNumber::parse("(XX-Ficticia)70002").unwrap()],
+            Vec::new()
+        ]
+    );
+    assert_eq!(
+        iso(&bibframe_to_marc(&model, Some(&original))),
+        iso(&original)
+    );
+    // Written from scratch, each part goes back to a 774 that reads the same.
+    let written = bibframe_to_marc(&model, None);
+    let again = marc_to_bibframe(&round(&written), None).unwrap();
+    let parts_of = |statements: &[Statement]| -> Vec<Statement> {
+        statements
+            .iter()
+            .filter(|s| described_part(s).is_some())
+            .cloned()
+            .collect()
+    };
+    assert_eq!(
+        parts_of(&again.instance.description.statements),
+        parts_of(statements)
+    );
+    assert_eq!(
+        written
+            .fields
+            .iter()
+            .filter(|f| f.tag().as_bytes() == b"774")
+            .count(),
+        2
+    );
+}

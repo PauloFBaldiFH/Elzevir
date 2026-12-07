@@ -15,18 +15,21 @@ use super::mads::{describe_subject, name_elements};
 use super::{BF, BFLC, IriBase, MADSRDF, Node, Object, RDF};
 use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewInstance, NewRecord, NewSubject};
 use crate::covers::CoverId;
-use crate::export::{ExportedDeposit, StoredRecord};
+use crate::export::{ExportedDeposit, InstanceLinks, StoredRecord};
 
 /// The Work, the Instance and the Items of `stored`, in that order. The Items are `items`,
 /// read by name (item 28b), not the edge-coded ones of `stored`; the Instance's covers are
 /// `covers`, main cover first (covers.md, item 13); a published `deposit` adds its
-/// `bf:Item` and digital collections after the Items (deposit.md, stage 5, items 23 to 25).
+/// `bf:Item` and digital collections after the Items (deposit.md, stage 5, items 23 to 25);
+/// `links` adds `bf:partOf` and `bf:hasPart` to the Instances of this catalog it is linked
+/// to (parts-and-host.md, item 18).
 #[must_use]
 pub fn record_graph(
     stored: &StoredRecord,
     items: &[HeldItem],
     covers: &[CoverId],
     deposit: Option<&ExportedDeposit>,
+    links: &InstanceLinks,
     base: &IriBase,
 ) -> Vec<Node> {
     let work_iri = base.entity(entity(EntityKind::Work, stored.work.0));
@@ -38,6 +41,18 @@ pub fn record_graph(
     instance.add("instanceOf", Object::Iri(work_iri));
     for cover in covers {
         instance.node("coverArt", cover_node(*cover, base));
+    }
+    for host in &links.hosts {
+        instance.add(
+            "partOf",
+            Object::Iri(base.entity(entity(EntityKind::Instance, host.0))),
+        );
+    }
+    for part in &links.parts {
+        instance.add(
+            "hasPart",
+            Object::Iri(base.entity(entity(EntityKind::Instance, part.0))),
+        );
     }
     let items = items
         .iter()
@@ -628,6 +643,7 @@ pub(super) mod tests {
             &[],
             &[],
             Some(&deposit()),
+            &InstanceLinks::default(),
             &IriBase::new("https://biblioteca.example/bf/")
                 .with_server("https://biblioteca.example"),
         );
@@ -642,6 +658,7 @@ pub(super) mod tests {
             &[],
             &[],
             Some(&deposit()),
+            &InstanceLinks::default(),
             &IriBase::new("https://biblioteca.example/bf/"),
         );
         let text = write_turtle(&graph);
@@ -660,10 +677,36 @@ pub(super) mod tests {
             &items(),
             &[CoverId(4), CoverId(2)],
             None,
+            &InstanceLinks::default(),
             &IriBase::new("https://biblioteca.example/bf/")
                 .with_server("https://biblioteca.example"),
         );
         assert_eq!(foreign_terms(&graph), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_instance_names_the_instances_it_is_part_of_and_its_parts() {
+        // parts-and-host.md, item 18.
+        let graph = record_graph(
+            &record(),
+            &[],
+            &[],
+            None,
+            &InstanceLinks {
+                hosts: vec![InstanceId(90)],
+                parts: vec![InstanceId(91), InstanceId(92)],
+            },
+            &IriBase::new("https://biblioteca.example/bf/"),
+        );
+        assert_eq!(foreign_terms(&graph), Vec::<String>::new());
+        let text = write_turtle(&graph);
+        for expected in [
+            "bf:partOf <https://biblioteca.example/bf/instances/90>",
+            "bf:hasPart <https://biblioteca.example/bf/instances/91>",
+            "bf:hasPart <https://biblioteca.example/bf/instances/92>",
+        ] {
+            assert!(text.contains(expected), "{expected} in {text}");
+        }
     }
 
     #[test]
@@ -673,6 +716,7 @@ pub(super) mod tests {
             &items(),
             &[CoverId(4), CoverId(2)],
             None,
+            &InstanceLinks::default(),
             &IriBase::new("https://biblioteca.example/bf/")
                 .with_server("https://biblioteca.example"),
         );
@@ -686,6 +730,7 @@ pub(super) mod tests {
             &items(),
             &[CoverId(4), CoverId(2)],
             None,
+            &InstanceLinks::default(),
             &IriBase::new("https://biblioteca.example/bf/")
                 .with_server("https://biblioteca.example"),
         );

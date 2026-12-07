@@ -120,7 +120,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
                             'authority_distinct', 'currencies', 'koha_currencies',
                             'budgets', 'funds', 'fund_users',
-                            'control_numbers', 'host_keys', 'instance_hosts')
+                            'control_numbers', 'host_keys', 'instance_hosts',
+                            'part_keys', 'instance_parts')
          ORDER BY name",
     )?;
     statement

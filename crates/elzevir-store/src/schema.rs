@@ -14,8 +14,9 @@ use elzevir_app::marc_mapping::{
     source_admin, source_audience, source_books, source_classification, source_content,
     source_contributions, source_description, source_extent, source_fixed, source_forms,
     source_hosts, source_leader_conventions, source_notes, source_numbering, source_opac_hidden,
-    source_periods_and_numbers, source_physical, source_provision, source_publication,
-    source_relations, source_responsibility, source_subjects, source_titles, source_typed_notes,
+    source_parts, source_periods_and_numbers, source_physical, source_provision,
+    source_publication, source_relations, source_responsibility, source_subjects, source_titles,
+    source_typed_notes,
 };
 use elzevir_app::matching::{identifier_key, koha_biblionumber_key};
 use elzevir_domain::catalog::IdentifierKind;
@@ -926,6 +927,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_subscription_keys.sql"),
     include_str!("budgets.sql"),
     include_str!("host_links.sql"),
+    include_str!("part_links.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1012,6 +1014,9 @@ const NUMBERING_VERSION: i64 = 130;
 /// Migration that indexes the host entries and control numbers, after reading the host
 /// item entries (`773`) from the stored source records (parts-and-host.md, item 13).
 pub(crate) const HOSTS_VERSION: i64 = 143;
+/// The migration that indexes named parts (`774`) and rebuilds the whole index of parts
+/// and hosts.
+pub(crate) const PARTS_VERSION: i64 = 144;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1099,7 +1104,7 @@ fn migrate_range(
 
 /// The migrations that read statements from the stored source records, and what each reads;
 /// these run before any other step of the same migration.
-const FROM_SOURCE: [(i64, FromSource); 14] = [
+const FROM_SOURCE: [(i64, FromSource); 15] = [
     (TITLES_VERSION, source_titles),
     (TYPED_NOTES_VERSION, source_typed_notes),
     (PROVISION_VERSION, source_provision),
@@ -1114,6 +1119,7 @@ const FROM_SOURCE: [(i64, FromSource); 14] = [
     (FORMS_VERSION, source_forms),
     (NUMBERING_VERSION, source_numbering),
     (HOSTS_VERSION, source_hosts),
+    (PARTS_VERSION, source_parts),
 ];
 
 fn apply_migrations(
@@ -1182,7 +1188,7 @@ fn apply_migrations(
             if version == LOCAL_SUBJECTS_VERSION {
                 crate::local_subjects::backfill(&tx)?;
             }
-            if version == HOSTS_VERSION {
+            if version == PARTS_VERSION {
                 crate::host_links::backfill(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
