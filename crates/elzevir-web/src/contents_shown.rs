@@ -261,7 +261,7 @@ pub(crate) fn own_heading(body: &ContentBody) -> bool {
 /// (page-builder.md, item 16).
 pub(crate) fn body_html(t: &I18n, body: &ContentBody, pages: &PageAddresses) -> String {
     match body {
-        ContentBody::Markdown(text) => markdown_html(text.as_str()),
+        ContentBody::Markdown(text) => markdown_html(t, text.as_str()),
         ContentBody::Blocks(document) => blocks_html(t, document.blocks(), pages),
     }
 }
@@ -273,7 +273,7 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
         .enumerate()
         .filter_map(|(index, block)| match block {
             PageBlock::Text(text) => Some(DrawnBlock::Text {
-                html: markdown_html(text.as_str()),
+                html: markdown_html(t, text.as_str()),
             }),
             PageBlock::Links(links) => drawn_links(t, links, pages),
             PageBlock::Cards(cards) => drawn_cards(t, cards, pages),
@@ -345,7 +345,7 @@ fn drawn_cards(t: &I18n, cards: &Cards, pages: &PageAddresses) -> Option<DrawnBl
                 html: if card.text.is_empty() {
                     String::new()
                 } else {
-                    markdown_html(&card.text)
+                    markdown_html(t, &card.text)
                 },
                 link: card
                     .link
