@@ -16,8 +16,10 @@ use elzevir_app::purchase_suggestions::{
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_record::ManagerChoice;
 use elzevir_app::suggestion_worklist::{
-    StaffChange, SuggestionBatch, Worklist, WorklistQuery, WorklistRow, WorklistSearch,
+    FundFilter, StaffChange, SuggestionBatch, Worklist, WorklistQuery, WorklistRow, WorklistSearch,
 };
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
@@ -25,6 +27,7 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
+use crate::budgets::amount_text;
 use crate::circulation::{ok, refused};
 use crate::icons::content_badge;
 use crate::opac_suggestions::refusal_text;
@@ -32,6 +35,7 @@ use crate::patrons::{full_name, shown};
 use crate::purchase_suggestions::open;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
+use crate::suggestion_cost::fund_groups;
 use crate::{AppState, render};
 
 /// The worklist's address.
@@ -48,7 +52,13 @@ struct Filters {
     archived: bool,
     /// The search box's text, trimmed; `None` when empty.
     search: Option<String>,
+    /// The fund filter (budgets.md, item 21).
+    fund: FundFilter,
 }
+
+/// The fund filter's value for suggestions without a fund; the others are a fund's id or
+/// empty for every suggestion.
+const WITHOUT_FUND: &str = "nenhum";
 
 impl Filters {
     /// The filters a query string or a posted form names; unknown values fall back to
@@ -56,6 +66,7 @@ impl Filters {
     fn read(status: Option<&str>, branch: Option<&str>, archived: Option<&str>) -> Self {
         Self {
             search: None,
+            fund: FundFilter::Any,
             status: status
                 .and_then(SuggestionStatus::from_name)
                 .unwrap_or(SuggestionStatus::Pending),
@@ -80,6 +91,27 @@ impl Filters {
         self
     }
 
+    /// These filters with the fund filter's `value`; an unknown value filters nothing.
+    fn funding(mut self, value: Option<&str>) -> Self {
+        self.fund = match value.map(str::trim) {
+            Some(WITHOUT_FUND) => FundFilter::Without,
+            Some(id) => id
+                .parse()
+                .map_or(FundFilter::Any, |id| FundFilter::Fund(FundId(id))),
+            None => FundFilter::Any,
+        };
+        self
+    }
+
+    /// The fund filter as its select and the address carry it.
+    fn fund_value(&self) -> String {
+        match self.fund {
+            FundFilter::Any => String::new(),
+            FundFilter::Without => WITHOUT_FUND.to_owned(),
+            FundFilter::Fund(fund) => fund.0.to_string(),
+        }
+    }
+
     /// The worklist's address with these filters, on the tab `status`.
     fn url(&self, status: SuggestionStatus, notice: Option<&str>) -> String {
         let mut pairs = vec![format!("estado={}", status.as_str())];
@@ -88,6 +120,9 @@ impl Filters {
         }
         if self.archived {
             pairs.push("arquivadas=1".to_owned());
+        }
+        if self.fund != FundFilter::Any {
+            pairs.push(format!("fundo={}", self.fund_value()));
         }
         if let Some(search) = &self.search {
             // Encoding a pair of strings cannot fail.
@@ -109,6 +144,7 @@ impl Filters {
                 found,
                 card: card.clone(),
             }),
+            fund: self.fund,
         }
     }
 }
@@ -120,6 +156,7 @@ pub(crate) struct WorklistParams {
     biblioteca: Option<String>,
     arquivadas: Option<String>,
     busca: Option<String>,
+    fundo: Option<String>,
     aviso: Option<String>,
 }
 
@@ -142,8 +179,8 @@ fn status_label(t: &I18n, status: SuggestionStatus) -> String {
     t.get(&format!("worklist-status-{}", status.as_str()))
 }
 
-/// One row as the page shows it.
-fn line(t: &I18n, row: WorklistRow) -> WorklistLine {
+/// One row as the page shows it, its total in `currency`.
+fn line(t: &I18n, row: WorklistRow, currency: Option<CurrencyCode>) -> WorklistLine {
     WorklistLine {
         id: row.id.0,
         title: row.title,
@@ -167,6 +204,16 @@ fn line(t: &I18n, row: WorklistRow) -> WorklistLine {
         manager: row.manager,
         reason: row.staff_reason,
         archived: row.archived,
+        fund: row
+            .fund
+            .map(|fund| format!("{} – {}", fund.code, fund.name)),
+        total: row.total.map(|total| {
+            let amount = amount_text(t, total);
+            currency.map_or_else(
+                || amount.clone(),
+                |code| format!("{amount} {}", code.as_str()),
+            )
+        }),
     }
 }
 
@@ -259,7 +306,13 @@ async fn page(
             ..filters.clone()
         }
         .url(filters.status, None),
-        rows: worklist.rows.into_iter().map(|row| line(t, row)).collect(),
+        funds: fund_groups(t, &worklist.funds, &filters.fund_value()),
+        fund: filters.fund_value(),
+        rows: worklist
+            .rows
+            .into_iter()
+            .map(|row| line(t, row, worklist.currency))
+            .collect(),
         statuses: SuggestionStatus::ALL
             .into_iter()
             .filter(|status| status.set_by_staff())
@@ -319,7 +372,8 @@ pub(crate) async fn worklist(
         params.biblioteca.as_deref(),
         params.arquivadas.as_deref(),
     )
-    .searching(params.busca.as_deref());
+    .searching(params.busca.as_deref())
+    .funding(params.fundo.as_deref());
     let notice = notice_of(&state.inner.i18n, params.aviso.as_deref());
     page(&state, &session, port, filters, notice).await
 }
@@ -348,7 +402,8 @@ impl Default for Filters {
 impl Posted {
     fn read(pairs: Vec<(String, String)>) -> Self {
         let mut posted = Self::default();
-        let (mut tab, mut branch, mut archived, mut search) = (None, None, None, None);
+        let (mut tab, mut branch, mut archived, mut search, mut fund) =
+            (None, None, None, None, None);
         for (name, value) in pairs {
             match name.as_str() {
                 "csrf" => posted.csrf = value,
@@ -366,12 +421,14 @@ impl Posted {
                 "biblioteca" => branch = Some(value),
                 "arquivadas" => archived = Some(value),
                 "busca" => search = Some(value),
+                "fundo" => fund = Some(value),
                 // Other fields belong to no page of ours; ignoring them is harmless.
                 _ => {}
             }
         }
         posted.filters = Filters::read(tab.as_deref(), branch.as_deref(), archived.as_deref())
-            .searching(search.as_deref());
+            .searching(search.as_deref())
+            .funding(fund.as_deref());
         posted
     }
 
