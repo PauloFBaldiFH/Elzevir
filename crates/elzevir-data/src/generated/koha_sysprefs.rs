@@ -5050,7 +5050,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "autoBarcode",
         default: "OFF",
-        field: None,
+        field: Some("[catalog] auto_barcode"),
         secret: false,
     },
     KohaSyspref {
@@ -5254,7 +5254,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "makePreviousSerialAvailable",
         default: "0",
-        field: None,
+        field: Some("[serials] previous_issue_loanable"),
         secret: false,
     },
     KohaSyspref {

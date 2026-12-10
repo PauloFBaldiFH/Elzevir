@@ -210,7 +210,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `UseControlNumber` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `UseOCLCEncodingLevels` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `advancedMARCeditor` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
-| `autoBarcode` | `OFF` | To be decided: Decide in the cataloging spec (Phase 1). |
+| `autoBarcode` | `OFF` | **`[catalog] auto_barcode`**. incremental only; other formats stay in [koha_legacy]. See docs/specs/serials/receiving.md, item 22.5. |
 | `autoControlNumber` | `OFF` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `hide_marc` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `item-level_itypes` | `1` | To be decided: Decide in the cataloging spec (Phase 1). |
@@ -936,7 +936,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `StaffSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
 | `SubscriptionDuplicateDroppedInput` | (empty) | Outside v1: Serials are outside v1. |
 | `SubscriptionHistory` | `simplified` | Outside v1: Serials are outside v1. |
-| `makePreviousSerialAvailable` | `0` | Outside v1: Serials are outside v1. |
+| `makePreviousSerialAvailable` | `0` | **`[serials] previous_issue_loanable`**. See docs/specs/serials/receiving.md, item 23. |
 | `opacSerialDefaultTab` | `subscriptions` | Outside v1: Serials are outside v1. |
 
 ## Staff interface

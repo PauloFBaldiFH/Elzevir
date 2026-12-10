@@ -83,10 +83,10 @@ pub use opac_account::{
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
-    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionEdit,
-    StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions, SuggestionChoice,
-    SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
-    WorklistReader, WorklistTab,
+    FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
+    StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
+    SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder, SuggestionInput,
+    SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,

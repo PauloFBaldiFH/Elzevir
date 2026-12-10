@@ -38,6 +38,9 @@ pub(crate) struct Config {
     /// The library itself.
     #[serde(default)]
     library: Library,
+    /// How the catalog numbers Items (docs/specs/serials/receiving.md, item 22.5).
+    #[serde(default)]
+    catalog: Catalog,
     /// Circulation settings that are not rules.
     #[serde(default)]
     circulation: Circulation,
@@ -722,6 +725,17 @@ struct Serials {
     /// Whether the next expected issue takes the note of the issue received before it; on
     /// when absent (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
     carry_notes: Option<bool>,
+    /// Whether receiving an issue makes the issue before it loanable; off when absent
+    /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
+    previous_issue_loanable: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Catalog {
+    /// Whether an Item made without a barcode is numbered automatically; off when absent
+    /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
+    auto_barcode: Option<elzevir_domain::barcode::AutoBarcode>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -783,6 +797,10 @@ pub(crate) struct Loaded {
     pub(crate) complete_words: bool,
     /// Whether a new expected issue takes the note of the issue received before it.
     pub(crate) carry_notes: bool,
+    /// Whether receiving an issue makes the issue before it loanable.
+    pub(crate) previous_issue_loanable: bool,
+    /// Whether an Item made without a barcode is numbered automatically.
+    pub(crate) auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// How long history and expired patrons are kept.
     pub(crate) retention: elzevir_app::patrons::Retention,
     /// The mail server, when notices go out by e-mail.
@@ -895,12 +913,7 @@ pub(crate) fn from_text(
         .opac
         .settings(mail.is_some())
         .map_err(|e| format!("{}: opac: {e}", path.display()))?;
-    let templates = elzevir_print::Templates {
-        spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
-        patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
-        receipts: template(data_dir, config.printing.receipts.as_deref())?,
-        catalog_card: template(data_dir, config.printing.catalog_card.as_deref())?,
-    };
+    let templates = templates(data_dir, &config.printing)?;
     let (draft_sources, authority_sources) =
         draft_servers(&config.draft_sources).map_err(|e| format!("{}: {e}", path.display()))?;
     let sip2 = config
@@ -946,6 +959,8 @@ pub(crate) fn from_text(
         },
         complete_words: config.search.complete_words.unwrap_or(true),
         carry_notes: config.serials.carry_notes.unwrap_or(true),
+        previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
+        auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
         mail,
         password_reset,
@@ -962,6 +977,16 @@ pub(crate) fn from_text(
         oai,
         sru,
         z3950,
+    })
+}
+
+/// The templates of printed documents `printing` names, read from `data_dir`.
+fn templates(data_dir: &Path, printing: &Printing) -> Result<elzevir_print::Templates, String> {
+    Ok(elzevir_print::Templates {
+        spine_labels: template(data_dir, printing.spine_labels.as_deref())?,
+        patron_cards: template(data_dir, printing.patron_cards.as_deref())?,
+        receipts: template(data_dir, printing.receipts.as_deref())?,
+        catalog_card: template(data_dir, printing.catalog_card.as_deref())?,
     })
 }
 
@@ -1242,6 +1267,29 @@ mod tests {
         )
         .unwrap();
         assert!(load(dir.path()).unwrap().expire_waiting_holds);
+    }
+
+    #[test]
+    fn items_of_issues_are_numbered_and_made_loanable_only_when_asked() {
+        use elzevir_domain::barcode::AutoBarcode;
+        let dir = tempfile::tempdir().unwrap();
+        let loaded = load(dir.path()).unwrap();
+        assert_eq!(loaded.auto_barcode, AutoBarcode::Off);
+        assert!(!loaded.previous_issue_loanable);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[catalog]\nauto_barcode = \"incremental\"\n\n[serials]\nprevious_issue_loanable = true\n",
+        )
+        .unwrap();
+        let loaded = load(dir.path()).unwrap();
+        assert_eq!(loaded.auto_barcode, AutoBarcode::Incremental);
+        assert!(loaded.previous_issue_loanable);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[catalog]\nauto_barcode = \"annual\"\n",
+        )
+        .unwrap();
+        assert!(load(dir.path()).is_err());
     }
 
     #[test]

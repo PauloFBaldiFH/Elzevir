@@ -2752,6 +2752,11 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .suggestion-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .suggestion-history { margin: 6px 0 0; padding-left: 1.1rem; color: var(--elzevir-color-muted); font-size: 0.9rem; }
 .suggestion-staff-fields { padding-top: 14px; border-top: 1px dashed var(--elzevir-color-border-strong); }
+/* The fund, price and currency of a suggestion (budgets.md, item 21): a fieldset laid out as the field grid. */
+.suggestion-cost-fields { min-width: 0; margin: 14px 0 0; padding: 14px 0 0; border: 0; border-top: 1px dashed var(--elzevir-color-border-strong); }
+.suggestion-cost-fields legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; font-weight: 700; }
+.suggestion-cost-total { grid-column: 1 / -1; display: grid; gap: 2px; margin: 0; font-weight: 600; }
+.suggestion-cost-total .form-hint { font-weight: 400; }
 .suggestion-field .form-hint { font-weight: 400; color: var(--elzevir-color-muted); }
 /* A serial subscription's page (docs/specs/serials/subscriptions.md, item 24). */
 .subscription-head h1 { margin-bottom: 6px; }
