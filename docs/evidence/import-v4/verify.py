@@ -120,9 +120,10 @@ def verify_source_oracles(native_koha=None):
             if table is not None:
                 value = line.rstrip()
                 assert value.startswith(b"(") and value.endswith((b"),", b");"))
-                match = prefix[table].match(value)
-                assert match is not None, "unexpected numeric key layout"
-                keys[table].append(tuple(match.group(index + 1) for index in positions[table]))
+                if table in positions:
+                    match = prefix[table].match(value)
+                    assert match is not None, "unexpected numeric key layout"
+                    keys[table].append(tuple(match.group(index + 1) for index in positions[table]))
                 if table == "auth_header":
                     authority = KOHA_AUTHORITY.fullmatch(value)
                     assert authority is not None, "unexpected authority tuple"
@@ -148,12 +149,15 @@ def verify_source_oracles(native_koha=None):
                 elif line.startswith(b")"):
                     declaration = None
             statement = re.fullmatch(rb"INSERT INTO `(\w+)` VALUES", line.rstrip())
-            if statement and statement[1].decode("ascii") in expected:
+            if statement:
                 table = statement[1].decode("ascii")
     assert table is None
     assert declared_columns["auth_header"][8:] == ["marcxml"]
     assert source_sha.hexdigest() == "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
     assert len(declarations) == 297 and expected.keys() <= declarations
+    outside = sum(n for name, n in rows.items() if name not in ("biblio_metadata", "items"))
+    assert outside == 171132
+    print("MariaDB catalog selection: source rows outside metadata and items", outside)
     assert size == 149343360 and all(rows[t] == n for t, n in expected.items())
     for name, fields in positions.items():
         assert all(declared_columns[name][index] == column for index, column in fields.items())
