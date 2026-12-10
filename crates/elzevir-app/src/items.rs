@@ -315,6 +315,18 @@ pub trait ItemGridSource: Send + Sync {
     ///
     /// When storage fails.
     fn grid_items(&self, instance: InstanceId) -> Result<Vec<GridItem>, CatalogReadError>;
+
+    /// Each line of `list` with the Item it names, in the list's order
+    /// (docs/specs/catalog/item-batches.md, items 5 and 6). A barcode is matched as typed,
+    /// then without regard to case, as Koha does.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn listed_items(
+        &self,
+        list: &crate::item_list::ItemList,
+    ) -> Result<Vec<crate::item_list::ListLine>, CatalogReadError>;
 }
 
 /// A cell that names a registry row by its id: empty is `None`, anything but a positive
