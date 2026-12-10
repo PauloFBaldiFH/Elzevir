@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared prepared import operations for the local CLI and the running institution.
 
+mod catalog_pages;
 mod movements;
 mod registration;
 

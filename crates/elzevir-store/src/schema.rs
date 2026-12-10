@@ -932,6 +932,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("part_links.sql"),
     include_str!("koha_budget_keys.sql"),
     include_str!("content_versions.sql"),
+    "CREATE TABLE import_catalog_cursors (
+        batch TEXT PRIMARY KEY, selection TEXT NOT NULL,
+        committed INTEGER NOT NULL CHECK(committed > 0)
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// The migration that creates `match_keys`.

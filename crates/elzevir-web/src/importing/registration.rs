@@ -221,48 +221,28 @@ pub(super) async fn both(
         ))
         .await
     {
-        Ok(BatchReply::Registrations(r)) => session.page(
-            &state,
-            ImportView::Combined {
-                id,
-                revision: form.revision,
-                patron_plan: form.patron_plan,
-                authority_plan: form.authority_plan,
-                catalog_sha256: form.catalog_sha256.unwrap_or_default(),
-                catalog_copy: form.catalog_copy,
-                stamp: r.stamp,
-                confirmed,
-                counts: r
-                    .patrons
-                    .into_iter()
-                    .flat_map(|p| {
-                        [
-                            ("import-patron-create", p.create),
-                            ("import-patron-unchanged", p.unchanged),
-                        ]
-                    })
-                    .chain(r.authorities.into_iter().flat_map(|a| {
-                        [
-                            ("import-authority-create", a.create),
-                            ("import-authority-unchanged", a.unchanged),
-                            ("import-authority-linked", a.linked),
-                            ("import-authority-unprojected", a.unprojected_fields),
-                        ]
-                    }))
-                    .chain(r.catalog.into_iter().flat_map(|c| {
-                        [
-                            ("import-joint-create", c.create),
-                            ("import-joint-existing", c.previously_imported),
-                            ("import-joint-items", c.items),
-                            ("import-joint-pending", c.pending_headings),
-                        ]
-                    }))
-                    .collect(),
-            },
-            StatusCode::OK,
-            None,
-            None,
-        ),
+        Ok(BatchReply::Registrations(r)) => {
+            let progress = r.catalog.as_ref().and_then(|c| c.page);
+            let counts = registration_counts(&r, progress);
+            session.page(
+                &state,
+                ImportView::Combined {
+                    id,
+                    revision: form.revision,
+                    patron_plan: form.patron_plan,
+                    authority_plan: form.authority_plan,
+                    catalog_sha256: form.catalog_sha256.unwrap_or_default(),
+                    catalog_copy: form.catalog_copy,
+                    stamp: r.stamp,
+                    next_page: confirmed && progress.is_some_and(|p| p.end < p.total),
+                    confirmed: confirmed || progress.is_some_and(|p| p.committed == p.total),
+                    counts,
+                },
+                StatusCode::OK,
+                None,
+                None,
+            )
+        }
         Err(e) => session.failure(&state, e),
         Ok(_) => session.error(
             &state,
@@ -271,4 +251,42 @@ pub(super) async fn both(
             None,
         ),
     }
+}
+
+fn registration_counts(
+    r: &elzevir_app::import::independent::CombinedReview,
+    progress: Option<elzevir_app::import::joint_catalog::Page>,
+) -> Vec<(&'static str, usize)> {
+    r.patrons
+        .iter()
+        .flat_map(|p| {
+            [
+                ("import-patron-create", p.create),
+                ("import-patron-unchanged", p.unchanged),
+            ]
+        })
+        .chain(r.authorities.iter().flat_map(|a| {
+            [
+                ("import-authority-create", a.create),
+                ("import-authority-unchanged", a.unchanged),
+                ("import-authority-linked", a.linked),
+                ("import-authority-unprojected", a.unprojected_fields),
+            ]
+        }))
+        .chain(progress.into_iter().flat_map(|p| {
+            [
+                ("import-page-committed", p.committed),
+                ("import-page-end", p.end),
+                ("import-page-total", p.total),
+            ]
+        }))
+        .chain(r.catalog.iter().flat_map(|c| {
+            [
+                ("import-joint-create", c.create),
+                ("import-joint-existing", c.previously_imported),
+                ("import-joint-items", c.items),
+                ("import-joint-pending", c.pending_headings),
+            ]
+        }))
+        .collect()
 }
