@@ -330,7 +330,8 @@ fn verify_replay(replay: &Value, catalog: bool, patrons: bool, authorities: bool
 #[ignore = "full-size sanitized MariaDB cutover rehearsal"]
 fn reviewed_mariadb_authority_from_the_full_koha_snapshot() {
     let root = tempfile::tempdir().unwrap();
-    let file = unpack_koha_snapshot(root.path());
+    let file = unpack_koha_snapshot(root.path())
+        .expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
     mariadb_roundtrip(
         root.path(),
         &file,
@@ -341,7 +342,7 @@ fn reviewed_mariadb_authority_from_the_full_koha_snapshot() {
     );
 }
 
-fn unpack_koha_snapshot(directory: &Path) -> std::path::PathBuf {
+fn unpack_koha_snapshot(directory: &Path) -> std::io::Result<std::path::PathBuf> {
     let file = directory.join("snapshot.sql");
     let dump = std::env::var_os("ELZEVIR_TEST_KOHA_DUMP").map_or_else(
         || {
@@ -350,14 +351,13 @@ fn unpack_koha_snapshot(directory: &Path) -> std::path::PathBuf {
         },
         std::path::PathBuf::from,
     );
-    let gz =
-        std::fs::File::open(dump).expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
-    let mut sql = std::fs::File::create(&file).unwrap();
+    let gz = std::fs::File::open(dump)?;
+    let mut sql = std::fs::File::create(&file)?;
     assert_eq!(
-        std::io::copy(&mut flate2::read::MultiGzDecoder::new(gz), &mut sql).unwrap(),
+        std::io::copy(&mut flate2::read::MultiGzDecoder::new(gz), &mut sql)?,
         149_343_360
     );
-    file
+    Ok(file)
 }
 
 #[test]
@@ -467,7 +467,8 @@ fn mariadb_roundtrip(
 #[ignore = "full-size sanitized MariaDB dependency review"]
 fn catalog_dependency_review_counts_all_external_items_in_the_koha_snapshot() {
     let root = tempfile::tempdir().unwrap();
-    let file = unpack_koha_snapshot(root.path());
+    let file = unpack_koha_snapshot(root.path())
+        .expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
     review_mariadb_catalog(
         root.path(),
         &file,
