@@ -987,13 +987,13 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AdditionalContentsEditor` | `tinymce` | To be decided: Decide for each tool when it is specified. |
 | `AllNoticeCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
 | `AllNoticeStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `BarcodeSeparators` | `\s\r\n` | To be decided: Decide for each tool when it is specified. |
+| `BarcodeSeparators` | `\s\r\n` | Fixed behavior: Koha default, fixed: item batches split barcodes on spaces, tabs and line breaks (item-batches.md, item 2). |
 | `EmailNoticeCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
 | `EmailNoticeStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |
 | `ImageLimit` | `5` | To be decided: Decide for each tool when it is specified. |
-| `MaxItemsToDisplayForBatchDel` | `1000` | To be decided: Decide for each tool when it is specified. |
-| `MaxItemsToDisplayForBatchMod` | `1000` | To be decided: Decide for each tool when it is specified. |
-| `MaxItemsToProcessForBatchMod` | `1000` | To be decided: Decide for each tool when it is specified. |
+| `MaxItemsToDisplayForBatchDel` | `1000` | Fixed behavior: Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4). |
+| `MaxItemsToDisplayForBatchMod` | `1000` | Fixed behavior: Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4). |
+| `MaxItemsToProcessForBatchMod` | `1000` | Fixed behavior: Koha default, fixed: a list of item batches holds at most 1,000 Items (item-batches.md, item 4). |
 | `NewsAuthorDisplay` | `none` | To be decided: Decide for each tool when it is specified. |
 | `PrintNoticeCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
 | `PrintNoticeStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |

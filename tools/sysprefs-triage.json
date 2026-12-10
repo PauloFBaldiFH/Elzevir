@@ -499,8 +499,8 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "BarcodeSeparators": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "fixo",
+      "nota": "Koha default, fixed: item batches split barcodes on spaces, tabs and line breaks (item-batches.md, item 2)."
     },
     "BasketConfirmations": {
       "destino": "fora-v1",
@@ -1779,16 +1779,16 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "MaxItemsToDisplayForBatchDel": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "fixo",
+      "nota": "Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4)."
     },
     "MaxItemsToDisplayForBatchMod": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "fixo",
+      "nota": "Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4)."
     },
     "MaxItemsToProcessForBatchMod": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "fixo",
+      "nota": "Koha default, fixed: a list of item batches holds at most 1,000 Items (item-batches.md, item 4)."
     },
     "MaxOpenSuggestions": {
       "destino": "revisar",
