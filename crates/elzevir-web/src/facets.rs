@@ -664,6 +664,7 @@ pub(crate) const fn field_key(field: RowField) -> &'static str {
         RowField::Meeting => "search-field-meeting",
         RowField::Subject => "search-field-subject",
         RowField::Series => "search-field-series",
+        RowField::HostItem => "search-field-host-item",
         RowField::Publisher => "search-field-publisher",
         RowField::Place => "search-field-place",
         RowField::Note => "search-field-note",
@@ -673,6 +674,7 @@ pub(crate) const fn field_key(field: RowField) -> &'static str {
         RowField::Barcode => "search-field-barcode",
         RowField::Inventory => "search-field-inventory",
         RowField::Record => "search-field-record",
+        RowField::Host => "search-field-host",
     }
 }
 

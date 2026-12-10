@@ -44,7 +44,7 @@ impl HostReader for ElzevirStore {
 }
 
 /// The "In:" lines and the part count of `instance`.
-fn hosts(c: &Connection, instance: InstanceId) -> Result<InstanceHosts, StoreError> {
+pub(crate) fn hosts(c: &Connection, instance: InstanceId) -> Result<InstanceHosts, StoreError> {
     let own = if has_relations(c, instance)? {
         host_entries(&statements(c, instance)?)
     } else {

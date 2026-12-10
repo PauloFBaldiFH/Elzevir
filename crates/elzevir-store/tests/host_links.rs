@@ -235,6 +235,66 @@ fn a_host_stored_after_its_parts_links_them_and_raises_their_version() {
     assert_eq!(version(dir.path(), "Artigo quatro"), 1);
 }
 
+/// The titles of the Instances queued for the index after outbox entry `mark`, sorted.
+fn reindexed_since(path: &Path, mark: i64) -> Vec<String> {
+    let connection = rusqlite::Connection::open(path.join("elzevir.db")).unwrap();
+    let mut query = connection
+        .prepare(
+            "SELECT DISTINCT i.title FROM effect_outbox e
+             JOIN instances i ON i.id = json_extract(e.payload, '$.instance')
+             WHERE e.id > ?1 AND e.kind = 'catalog.reindex_instance' ORDER BY 1",
+        )
+        .unwrap();
+    query
+        .query_map([mark], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn last_effect(path: &Path) -> i64 {
+    rusqlite::Connection::open(path.join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT max(id) FROM effect_outbox", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_late_link_queues_the_parts_it_reaches_for_the_index() {
+    // docs/specs/catalog/parts-and-host.md, item 25: a part's document holds its hosts.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let records = catalog();
+    import(&store, &records[1..]);
+    let mark = last_effect(dir.path());
+    import(&store, &records[..1]);
+    // The three parts the host's number links, and the host; not the parts it misses.
+    assert_eq!(
+        reindexed_since(dir.path(), mark),
+        [
+            "Artigo dois",
+            "Artigo três",
+            "Artigo um",
+            "Revista inventada"
+        ]
+    );
+    // A part a host names in its `774`, stored after the host, links and is queued too;
+    // so is an earlier one when the host comes.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let records = collection();
+    import(&store, &records[1..2]);
+    let mark = last_effect(dir.path());
+    import(&store, &records[..1]);
+    assert_eq!(
+        reindexed_since(dir.path(), mark),
+        ["Coletânea inventada", "Conto um"]
+    );
+    let mark = last_effect(dir.path());
+    import(&store, &records[2..]);
+    assert_eq!(reindexed_since(dir.path(), mark), ["Conto dois"]);
+}
+
 #[test]
 fn a_number_two_records_share_links_only_with_its_agency() {
     let dir = tempfile::tempdir().unwrap();

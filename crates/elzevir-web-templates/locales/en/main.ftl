@@ -340,6 +340,7 @@ search-field-organization = Organization
 search-field-meeting = Event
 search-field-subject = Subject
 search-field-series = Series
+search-field-host-item = Host item
 search-field-publisher = Publisher
 search-field-place = Place of publication
 search-field-note = Notes
@@ -349,6 +350,7 @@ search-field-call-number = Call number
 search-field-barcode = Barcode
 search-field-inventory = Inventory number
 search-field-record = Record number
+search-field-host = Host record number
 search-row-or = or { $text }
 search-row-not = not { $text }
 search-row-phrase = “{ $text }”
@@ -4208,6 +4210,7 @@ parts-dialog-more = { $count ->
     [one] One more part is not listed: the first 300 by title are shown.
    *[other] { $count } more parts are not listed: the first 300 by title are shown.
 }
+parts-dialog-search = Search every part of this record
 parts-dialog-close = Close
 staff-fields-hosts = Contained in
 hosts-column-host = Host

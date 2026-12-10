@@ -169,6 +169,10 @@ async fn the_parts_dialog_lists_parts_by_title_with_their_places_and_counts_the_
     // A part whose Work is in a Hub opens the Hub's family.
     assert!(dialog.contains("#f-h7\""));
     assert!(dialog.contains("300 more parts are not listed"));
+    // The staff search by the host's number finds them all, by title (item 25).
+    assert!(dialog.contains(
+        r#"<a href="/equipe/acervo?q=20&#38;in=host&#38;sort=title">Search every part of this record</a>"#
+    ), "{dialog}");
 }
 
 #[tokio::test]

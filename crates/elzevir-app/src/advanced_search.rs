@@ -31,6 +31,9 @@ pub enum RowField {
     Subject,
     /// The series statement and the Work's series.
     Series,
+    /// The titles of the Instance's hosts (docs/specs/catalog/parts-and-host.md,
+    /// item 25).
+    HostItem,
     /// The publisher.
     Publisher,
     /// The place of publication.
@@ -49,11 +52,14 @@ pub enum RowField {
     Inventory,
     /// The Instance's number (staff only).
     Record,
+    /// The number of a host the Instance is part of (staff only; parts-and-host.md,
+    /// item 25).
+    Host,
 }
 
 impl RowField {
     /// Every field, in the order the panel lists them.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::Any,
         Self::Title,
         Self::Author,
@@ -62,6 +68,7 @@ impl RowField {
         Self::Meeting,
         Self::Subject,
         Self::Series,
+        Self::HostItem,
         Self::Publisher,
         Self::Place,
         Self::Note,
@@ -71,6 +78,7 @@ impl RowField {
         Self::Barcode,
         Self::Inventory,
         Self::Record,
+        Self::Host,
     ];
 
     /// The name in the address (`in=title`).
@@ -85,6 +93,7 @@ impl RowField {
             Self::Meeting => "meeting",
             Self::Subject => "subject",
             Self::Series => "series",
+            Self::HostItem => "host-item",
             Self::Publisher => "publisher",
             Self::Place => "place",
             Self::Note => "note",
@@ -94,6 +103,7 @@ impl RowField {
             Self::Barcode => "barcode",
             Self::Inventory => "inventory",
             Self::Record => "record",
+            Self::Host => "host",
         }
     }
 
@@ -143,7 +153,10 @@ impl RowField {
     /// Whether only the staff may search the field (item 8).
     #[must_use]
     pub const fn is_staff_only(self) -> bool {
-        matches!(self, Self::Barcode | Self::Inventory | Self::Record)
+        matches!(
+            self,
+            Self::Barcode | Self::Inventory | Self::Record | Self::Host
+        )
     }
 
     /// The field the index searches for it.
@@ -158,6 +171,7 @@ impl RowField {
             Self::Meeting => SearchField::Meeting,
             Self::Subject => SearchField::Subject,
             Self::Series => SearchField::Series,
+            Self::HostItem => SearchField::HostItem,
             Self::Publisher => SearchField::Publisher,
             Self::Place => SearchField::Place,
             Self::Note => SearchField::Note,
@@ -167,6 +181,7 @@ impl RowField {
             Self::Barcode => SearchField::Barcode,
             Self::Inventory => SearchField::InventoryNumber,
             Self::Record => SearchField::Record,
+            Self::Host => SearchField::Host,
         }
     }
 }

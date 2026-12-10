@@ -563,3 +563,74 @@ fn a_refused_host_leaves_no_new_part_behind() {
     );
     assert!(links(dir.path()).is_empty());
 }
+
+/// The Instances queued for the index after outbox entry `mark`, each once, in order.
+fn reindexed_since(path: &Path, mark: i64) -> Vec<i64> {
+    let connection = rusqlite::Connection::open(path.join("elzevir.db")).unwrap();
+    let mut query = connection
+        .prepare(
+            "SELECT DISTINCT json_extract(payload, '$.instance') FROM effect_outbox
+             WHERE id > ?1 AND kind = 'catalog.reindex_instance' ORDER BY 1",
+        )
+        .unwrap();
+    query
+        .query_map([mark], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn a_part_s_index_document_follows_its_host_s_title() {
+    // docs/specs/catalog/parts-and-host.md, item 25.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(
+        &store,
+        &[
+            record("h1", "Revista inventada", Vec::new()),
+            record(
+                "p1",
+                "Artigo inventado",
+                vec![data(*b"773", *b"0 ", &[(b'w', "(XX-Ficticia)h1")])],
+            ),
+            record(
+                "p2",
+                "Artigo de fora",
+                vec![data(*b"773", *b"0 ", &[(b't', "Anais inventados")])],
+            ),
+        ],
+    );
+    let host = id_of(dir.path(), "Revista inventada");
+    let part = id_of(dir.path(), "Artigo inventado");
+    let outside = id_of(dir.path(), "Artigo de fora");
+    // The part reads its linked host's title and number; a described host its title.
+    let hosts = store.instance(part).unwrap().unwrap().hosts;
+    assert_eq!(hosts.titles, ["Revista inventada"]);
+    assert_eq!(hosts.records, [host]);
+    let hosts = store.instance(outside).unwrap().unwrap().hosts;
+    assert_eq!(hosts.titles, ["Anais inventados"]);
+    assert!(hosts.records.is_empty());
+    assert!(
+        store
+            .instance(host)
+            .unwrap()
+            .unwrap()
+            .hosts
+            .titles
+            .is_empty()
+    );
+    // A new place leaves the parts' documents alone; a new title queues them.
+    let mark = count(dir.path(), "SELECT max(id) FROM effect_outbox");
+    let place = vec![InstanceChange::Place(Some("Cidade inventada".to_owned()))];
+    edit(&store, host, place).unwrap();
+    assert_eq!(reindexed_since(dir.path(), mark), [host.0]);
+    let mark = count(dir.path(), "SELECT max(id) FROM effect_outbox");
+    let title = vec![InstanceChange::Title("Revista renomeada".to_owned())];
+    edit(&store, host, title).unwrap();
+    assert_eq!(reindexed_since(dir.path(), mark), [host.0, part.0]);
+    assert_eq!(
+        store.instance(part).unwrap().unwrap().hosts.titles,
+        ["Revista renomeada"]
+    );
+}

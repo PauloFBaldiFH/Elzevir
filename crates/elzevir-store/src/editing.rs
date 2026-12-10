@@ -83,6 +83,14 @@ pub(crate) fn update_instance(tx: &WriteTx<'_>, update: &InstanceUpdate) -> Edit
         }
     }
     record_changed(tx, instance)?;
+    // A part's document holds its host's title (parts-and-host.md, item 25).
+    if update
+        .changes
+        .iter()
+        .any(|change| matches!(change, InstanceChange::Title(_)))
+    {
+        crate::host_links::reindex_parts(tx, instance)?;
+    }
     let row_version = version(
         connection,
         "SELECT row_version FROM instances WHERE id = ?1",

@@ -2069,6 +2069,7 @@ search-field-organization = Instituição
 search-field-meeting = Evento
 search-field-subject = Assunto
 search-field-series = Série
+search-field-host-item = Obra principal
 search-field-publisher = Editora
 search-field-place = Local de publicação
 search-field-note = Notas
@@ -2078,6 +2079,7 @@ search-field-call-number = Número de chamada
 search-field-barcode = Código de barras
 search-field-inventory = Número de tombo
 search-field-record = Número do registro
+search-field-host = Número da obra principal
 search-row-or = ou { $text }
 search-row-not = exceto { $text }
 search-row-phrase = “{ $text }”
@@ -4194,6 +4196,7 @@ parts-dialog-more = { $count ->
     [one] Mais uma parte não aparece: estão as 300 primeiras por título.
    *[other] Mais { $count } partes não aparecem: estão as 300 primeiras por título.
 }
+parts-dialog-search = Buscar todas as partes deste registro
 parts-dialog-close = Fechar
 staff-fields-hosts = Contido em
 hosts-column-host = Obra principal
