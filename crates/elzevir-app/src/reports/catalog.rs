@@ -22,16 +22,19 @@ pub enum InventorySource {
     Instances = 4,
     /// One row per ordered contribution to a Work.
     Contributions = 5,
+    /// One row per catalog Agent, including those with no Work contributions.
+    Agents = 6,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
         Self::Instances,
         Self::Contributions,
+        Self::Agents,
     ];
 
     /// Source used by a saved block definition.
@@ -43,6 +46,7 @@ impl InventorySource {
             3 => Some(Self::Works),
             4 => Some(Self::Instances),
             5 => Some(Self::Contributions),
+            6 => Some(Self::Agents),
             _ => None,
         }
     }
@@ -56,6 +60,7 @@ impl InventorySource {
             Self::Works => "works_v1",
             Self::Instances => "instances_v1",
             Self::Contributions => "contributions_v1",
+            Self::Agents => "agents_v1",
         }
     }
 
@@ -73,6 +78,7 @@ impl InventorySource {
         match self {
             Self::Inventory | Self::Bibliographic => &[Field::ItemId],
             Self::Works => &[Field::WorkId],
+            Self::Agents => &[Field::AgentId],
             Self::Instances => &[Field::InstanceId],
             Self::Contributions => &[Field::WorkId, Field::ContributionPosition],
         }
@@ -95,6 +101,7 @@ impl InventorySource {
             Self::Inventory | Self::Bibliographic => Field::Withdrawn,
             Self::Works | Self::Instances => Field::HasItems,
             Self::Contributions => Field::IsPrimary,
+            Self::Agents => Field::HasContributions,
         }
     }
 
@@ -118,6 +125,7 @@ impl InventorySource {
                 Field::IsPrimary,
             ],
             Self::Works => &[Field::WorkId, Field::HubId, Field::HasItems],
+            Self::Agents => &[Field::AgentId, Field::AgentKind, Field::HasContributions],
             Self::Instances => &[
                 Field::InstanceId,
                 Field::WorkId,
@@ -164,6 +172,10 @@ pub enum Field {
     ContributionPosition,
     /// Bibliographic authority participating in the contribution.
     AgentId,
+    /// Stable catalog code for the BIBFRAME Agent class.
+    AgentKind,
+    /// One when at least one Work credits this Agent.
+    HasContributions,
     /// Optional controlled role term identifier.
     RoleId,
     /// Primary contribution flag, zero or one.
@@ -217,6 +229,8 @@ impl Field {
             Self::ContributionPosition => ("contribution_position", "studio-contribution-position"),
             Self::AgentId => ("agent_id", "studio-agent-id"),
             Self::RoleId => ("role_id", "studio-role-id"),
+            Self::AgentKind => ("agent_kind", "studio-agent-kind"),
+            Self::HasContributions => ("has_contributions", "studio-has-contributions"),
             Self::IsPrimary => ("is_primary", "studio-primary-flag"),
         }
     }

@@ -120,8 +120,9 @@
 </details>{% endif %}
 {% if let Some(counts) = matching_items %}
 <p role="status">{% if default_field != "withdrawn" %}{{ t.get("studio-matching-entities") }}{% else %}{{ t.get("studio-matching-items") }}{% endif %} <strong>{{ counts.total() }}</strong></p>
-<figure class="report-chart"><figcaption>{% if default_field == "has_items" %}{{ t.get("studio-holdings-chart") }}{% else if default_field == "is_primary" %}{{ t.get("studio-primary-chart") }}{% else %}{{ t.get("studio-withdrawal-chart") }}{% endif %}</figcaption>
-<ul>{% for (key, value) in counts.categories(default_field) %}
+{% let (caption, categories) = counts.chart(default_field) %}
+<figure class="report-chart"><figcaption>{{ t.get(caption) }}</figcaption>
+<ul>{% for (key, value) in categories %}
 <li><span>{{ t.get(key) }}</span> <meter aria-label="{{ t.get(key) }}" min="0" max="{{ counts.meter_maximum() }}" value="{{ value }}">{{ value }}</meter> <strong>{{ value }}</strong></li>
 {% endfor %}</ul></figure>{% endif %}
 {% if let Some(data) = result %}

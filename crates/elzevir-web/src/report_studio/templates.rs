@@ -23,6 +23,7 @@ enum InventoryTemplate {
     WorksBySubject,
     ItemsBySubject,
     Contributions,
+    Agents,
     OwningBranch,
     HoldingBranch,
     Withdrawn,
@@ -136,6 +137,12 @@ pub(super) async fn open(
             InventorySource::Works,
             InventorySource::Works.fields().to_vec(),
             Some(Predicate::Equal(Field::HasItems)),
+        ),
+        InventoryTemplate::Agents => block_template(
+            t.get("studio-template-agents"),
+            InventorySource::Agents,
+            InventorySource::Agents.fields().to_vec(),
+            None,
         ),
         InventoryTemplate::Contributions => block_template(
             t.get("studio-template-contributions"),

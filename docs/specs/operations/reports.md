@@ -145,6 +145,15 @@ The SQL equivalent on `works_v1` and `inventory_v2` is
 or aggregate queries. Preview examines the usual first 1,000 parent rows.
 Full block counts and exports apply the filter across the complete source.
 
+**Bibliographic Agents** opens a version 6 block report over `agents_v1`. Each
+row represents one stored catalog Agent, ordered by `agent_id`, including Agents
+with no Work contribution. `agent_kind` is the catalog's stable integer code
+(1 Person, 2 Organization, 3 Meeting, 4 Family). `has_contributions` is 1 if
+any Work credits the Agent, otherwise 0. Multiple roles or Works still count
+as one Agent. The full-count chart splits Agents by that flag. Full block JSON
+uses the scope `full_agents`. Names and authority record identifiers are outside
+this projection.
+
 **Contributions by Work** lists one row per stored contribution in
 `contributions_v1`. Its row key is `work_id, contribution_position` in ascending
 order. Positions are local to a Work. `agent_id` identifies the bibliographic
