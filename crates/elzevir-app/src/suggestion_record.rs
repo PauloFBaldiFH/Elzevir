@@ -10,6 +10,7 @@ use crate::purchase_suggestions::{
     checked_fields,
 };
 use crate::staff::StaffId;
+use crate::suggestion_cost::{CostRead, SuggestionCost};
 use crate::suggestion_worklist::WorklistPatron;
 
 /// A suggestion as the staff save it from its page (item 18).
@@ -23,6 +24,8 @@ pub struct SuggestionUpdate {
     pub staff_note: Option<String>,
     /// The manager; none when `None`.
     pub manager: Option<StaffId>,
+    /// The fund and price (budgets item 21); the writer computes the total.
+    pub cost: SuggestionCost,
     /// Today in the library time zone, the day of the last change.
     pub today: Date,
 }
@@ -38,6 +41,7 @@ impl SuggestionUpdate {
         fields: SuggestionFields,
         staff_note: Option<String>,
         manager: Option<StaffId>,
+        cost: SuggestionCost,
         today: Date,
     ) -> Result<Self, SuggestionRefusal> {
         let fields = checked_fields(fields)?;
@@ -55,6 +59,7 @@ impl SuggestionUpdate {
             fields,
             staff_note,
             manager,
+            cost,
             today,
         })
     }
@@ -90,6 +95,8 @@ pub struct SuggestionRecord {
     pub manager: Option<StaffId>,
     /// The staff note.
     pub staff_note: Option<String>,
+    /// The fund, price and total (budgets item 21).
+    pub cost: CostRead,
 }
 
 /// A staff account that may manage suggestions (item 19).
@@ -118,6 +125,7 @@ mod tests {
             fields.clone(),
             Some("   ".to_owned()),
             None,
+            SuggestionCost::default(),
             today,
         )
         .unwrap();
@@ -129,6 +137,7 @@ mod tests {
                 fields.clone(),
                 Some("x".repeat(MAX_NOTE_CHARS + 1)),
                 None,
+                SuggestionCost::default(),
                 today,
             ),
             Err(SuggestionRefusal::BadField(SuggestionField::Note))
@@ -139,6 +148,7 @@ mod tests {
                 SuggestionFields::default(),
                 None,
                 None,
+                SuggestionCost::default(),
                 today
             ),
             Err(SuggestionRefusal::BadField(SuggestionField::Title))

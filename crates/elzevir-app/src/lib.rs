@@ -117,6 +117,7 @@ pub mod statement_rows;
 pub mod subscription_search;
 pub mod subscriptions;
 pub mod suggestion_catalog;
+pub mod suggestion_cost;
 pub mod suggestion_record;
 pub mod suggestion_worklist;
 pub mod suggestions;

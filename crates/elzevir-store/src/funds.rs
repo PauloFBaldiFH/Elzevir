@@ -9,12 +9,12 @@ use std::collections::BTreeSet;
 
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetOutput, FundDraft, FundLine};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::fund::{
     Fund, FundAccess, FundCode, FundGuard, FundId, FundNode, FundRefusal, FundTree, Percent,
-    Spender, may_edit,
+    Spender, may_edit, may_use,
 };
 use elzevir_domain::catalog::BranchId;
 use rusqlite::types::Type;
@@ -328,6 +328,62 @@ fn stored(connection: &Connection, id: FundId) -> Checked<Stored> {
     let mut stored = found.ok_or_else(|| refused(BudgetChangeRefusal::UnknownFund(id)))?;
     stored.users = users_of(connection, id).map_err(storage)?;
     Ok(stored)
+}
+
+/// Whether the staff member `actor` may name the fund `id` on a purchase suggestion:
+/// they hold an acquisitions permission (`budgets`, `funds` or `all_funds`) and may use
+/// the fund, without a desk (budgets.md, items 12 and 21); `None` when no fund has `id`.
+///
+/// Koha: `C4::Budgets::CanUserUseBudget`, which offers no fund to staff without an
+/// acquisitions permission.
+pub(crate) fn may_name(
+    connection: &Connection,
+    id: FundId,
+    actor: StaffId,
+) -> Result<Option<bool>, rusqlite::Error> {
+    let found = connection
+        .query_row(
+            "SELECT access, owner_id, branch_id FROM funds WHERE id = ?1",
+            [id.0],
+            |row| {
+                let access: String = row.get(0)?;
+                Ok((
+                    FundAccess::from_name(&access).ok_or_else(|| conversion(0, &access))?,
+                    row.get::<_, Option<i64>>(1)?.map(StaffId),
+                    row.get::<_, Option<i64>>(2)?.map(BranchId),
+                ))
+            },
+        )
+        .optional()?;
+    let Some((access, owner, branch)) = found else {
+        return Ok(None);
+    };
+    let held = |permission: &str| -> Result<bool, rusqlite::Error> {
+        connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM staff_permissions WHERE staff_id = ?1 AND permission = ?2)",
+            params![actor.0, permission],
+            |row| row.get(0),
+        )
+    };
+    let all_funds = held(Permission::AllFunds.as_str())?;
+    let edits_funds = held(Permission::Funds.as_str())?;
+    if !(all_funds || edits_funds || held(Permission::Budgets.as_str())?) {
+        return Ok(Some(false));
+    }
+    let users = users_of(connection, id)?;
+    let guard = FundGuard {
+        access,
+        owner: owner.as_ref(),
+        users: &users,
+        branch,
+    };
+    let spender = Spender {
+        id: &actor,
+        all_funds,
+        edits_funds,
+        desk: None,
+    };
+    Ok(Some(may_use(&guard, &spender)))
 }
 
 fn users_of(connection: &Connection, fund: FundId) -> Result<Vec<StaffId>, rusqlite::Error> {

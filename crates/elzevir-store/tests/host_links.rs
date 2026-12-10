@@ -387,7 +387,7 @@ fn the_migration_reads_the_hosts_and_parts_of_records_stored_before_it() {
                AND property = (SELECT id FROM ontology_names WHERE name = 'relation');
              DROP TABLE instance_parts; DROP TABLE part_keys;
              DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers;
-             DROP TABLE subscription_history;
+             DROP TABLE subscription_history; DROP TABLE suggestion_costs;
              PRAGMA user_version = 142;",
         )
         .unwrap();
@@ -412,7 +412,7 @@ fn the_parts_migration_rebuilds_the_host_index_of_the_step_before() {
         .unwrap()
         .execute_batch(
             "DELETE FROM instance_hosts;
-             DROP TABLE instance_parts; DROP TABLE part_keys;
+             DROP TABLE instance_parts; DROP TABLE part_keys; DROP TABLE suggestion_costs;
              PRAGMA user_version = 145;",
         )
         .unwrap();
