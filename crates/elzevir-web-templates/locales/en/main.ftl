@@ -266,6 +266,7 @@ selection-export-unimarc = Export UNIMARC
 selection-spine-labels = Spine labels (PDF)
 selection-clear = Clear selection
 batch-items-open = Change items
+batch-items-open-list = Open as a batch
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change

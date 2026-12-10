@@ -28,6 +28,7 @@
   <a class="selection-labels" href="/equipe/acervo/lote/etiquetas" download>{{ t.get("selection-spine-labels") }}</a>
   {% if let Some(batch) = batch %}
   <button type="button" class="selection-items">{{ t.get("batch-items-open") }}</button>
+  <a class="selection-item-batch" href="/equipe/acervo/exemplares/lote">{{ t.get("batch-items-open-list") }}</a>
   <span class="selection-list">
     <label class="visually-hidden" for="selection-list">{{ t.get("saved-list-choose") }}</label>
     <select id="selection-list">{% for option in batch.lists %}<option value="{{ option.key }}">{{ option.name }}</option>{% endfor %}<option value="new">{{ t.get("saved-list-new") }}</option></select>

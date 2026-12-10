@@ -1995,6 +1995,7 @@ selection-export-marcxml = Exportar MARCXML
 selection-export-unimarc = Exportar UNIMARC
 selection-clear = Limpar seleção
 batch-items-open = Alterar exemplares
+batch-items-open-list = Abrir como lote
 batch-items-title = Alterar os exemplares das famílias selecionadas
 batch-items-hint = Todos os exemplares de todos os registros das famílias selecionadas são alterados de uma vez, ou nenhum deles é alterado.
 batch-items-keep = Não alterar
@@ -4200,12 +4201,15 @@ item-batches-file = Ou um arquivo de texto (UTF-8, até 1 MiB), que substitui a 
 item-batches-read = Ler lista
 item-batches-report = Exemplares da lista
 item-batches-summary = { $found ->
+    [0] 0 exemplares encontrados
     [one] 1 exemplar encontrado
    *[other] { $found } exemplares encontrados
 }, { $missing ->
+    [0] 0 não encontrados
     [one] 1 não encontrado
    *[other] { $missing } não encontrados
 }, { $repeated ->
+    [0] 0 linhas repetidas ignoradas
     [one] 1 linha repetida ignorada
    *[other] { $repeated } linhas repetidas ignoradas
 }
@@ -4241,12 +4245,15 @@ item-batches-error-both = O campo "{ $field }" tem valor e Limpar ao mesmo tempo
 item-batches-error-nothing = Escolha ao menos um campo para alterar.
 item-batches-result = Resultado
 item-batches-result-summary = { $changed ->
+    [0] 0 alterados
     [one] 1 alterado
    *[other] { $changed } alterados
 }, { $unchanged } sem mudança, { $refused ->
+    [0] 0 recusados
     [one] 1 recusado
    *[other] { $refused } recusados
 }, { $missing ->
+    [0] 0 não encontrados
     [one] 1 não encontrado
    *[other] { $missing } não encontrados
 }
