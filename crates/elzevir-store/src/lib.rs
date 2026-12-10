@@ -26,7 +26,10 @@ mod authority_works;
 mod availability;
 mod joint_catalog;
 mod koha_authorities;
-pub use joint_catalog::{review_joint_catalog, review_joint_catalog_member};
+pub use joint_catalog::{
+    catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
+    review_joint_catalog_selection,
+};
 mod authority_matching;
 mod authority_occurrences;
 mod backup;

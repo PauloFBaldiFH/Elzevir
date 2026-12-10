@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 149: the fund, price and currency staff give a purchase suggestion, and the total the
+-- 150: the fund, price and currency staff give a purchase suggestion, and the total the
 -- writer computed when it was saved (docs/specs/acquisitions/budgets.md, item 21). A
 -- table of its own keeps `suggestions` as it is; a row exists while the suggestion has a
 -- fund or a price. Deleting a fund takes it off its suggestions, as Koha's foreign key

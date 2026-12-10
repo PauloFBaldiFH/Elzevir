@@ -430,6 +430,103 @@ cargo test --locked -p elzevir --test staff_import seven_native_selections_from_
 The Koha reference uses MariaDB INSERT statements and external holdings.
 Its independent source counts are verified by `python3 docs/evidence/import-v4/verify.py`.
 
+### Reviewing external item dependencies in a MariaDB snapshot
+
+The private mixed dependency review accepts a version 1 plan with
+`"reader":"mariadb_values"`. Tables and key columns come from the role
+bindings. Each selected member uses the specified reader. Omission keeps
+the PostgreSQL text COPY contract. A MariaDB member is scanned once through
+EOF, including unselected tables. Each INSERT resolves its own named layout.
+The review compares decoded keys exactly, keeping leading zeros. A missing
+or repeated key or an unresolved parent contributes to pending counts.
+Missing mapped columns, ambiguous table spellings, unsupported expressions
+in mapped cells, incomplete inputs and resource limits refuse the report.
+The review reports counts and binds them to staged source digests. It performs
+no native writes. Native catalog confirmation with external items is a
+separate step.
+
+### Confirming a catalog and external items from MariaDB VALUES
+
+In a staged source set, `register-selected --catalog-sha256 SHA --catalog-mapping FILE`
+and the Staff registration form accept this explicit mapping of two tables.
+
+```json
+{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},
+"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label",
+"home":"owner","holding":"location","policy":"kind"}}}
+```
+
+Keys are opaque text scoped to the import origin. Rows can arrive in either
+order. Each item needs a distinct key, a barcode, a single selected description
+and resolvable native branch and policy codes. This binding handles MARC21 XML
+with external holdings. Embedded 952 fields require separate reconciliation.
+The joint transaction accepts up to 8 MiB and 1,024 descriptions. The original
+XML cell is retained verbatim. The catalog export includes the mapped copies.
+Replaying the same selection checks the relational keys, the original and the
+projected holdings. Conflicting claims require reconciliation before any writes.
+
+The external-item cap is 32,768 per selection. Reproduce the Staff confirmation,
+MARC export, transaction rollback and CLI replay with this command.
+
+```sh
+cargo test --locked -p elzevir --test staff_import mariadb_relational_catalog
+```
+
+### Resuming a large relational catalog
+
+For catalog-only registration, add `"page_size":100` inside the `mariadb`
+mapping to review and confirm up to 100 descriptions at a time (1–1,024).
+The staged member can be up to the SQL reader's 512 MiB limit. Each page contains
+whole families in ascending source-key order and keeps the existing per-write
+item, byte and projection limits. Before selecting a page, check the entire
+source for duplicate description keys, item keys, barcodes and orphaned parents.
+Only the selected families undergo native semantic review for that transaction.
+
+Repeat the same selection to review the next page. Each approval is specific
+to its page and native observations. A durable cursor bound to the staged batch,
+source revision and mapping advances in the same database transaction as the
+native records. A writer failure leaves the page available for another review.
+After an interruption or lost reply, a fresh review reports the committed count,
+the end of the proposed page and the total. At completion a review reports all
+three counts equal. Changing the table or column bindings after the first
+commit requires a new batch. The operator can reduce the size of subsequent pages, for example when
+several large families would exceed one transaction's payload budget.
+Single-transaction selection remains the default. The key inventory is bounded to 500,000 source rows and 48 MiB of decoded keys. Each review and
+confirmation scans the staged member twice after source-set verification.
+
+The pinned Koha rehearsal includes 24 SQL NULL barcodes among 30,034 items.
+The catalog mapping requires a barcode for each item. Global review reports
+the first missing barcode at byte 137096022, before offering the first page.
+The optional test verifies the digest of the uncompressed SQL first.
+
+```sh
+cargo test --locked -p elzevir-app --lib windows_span_the_atomic_record_limit
+cargo test --locked -p elzevir --test staff_import mariadb_catalog_pages_resume
+ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import catalog_pages_report_the_missing_barcode -- --ignored
+```
+
+### Reviewing authority XML from MariaDB VALUES
+
+For a staged SQL member, choose the authority class and a version 1 recipe with
+`"reader":"mariadb_marcxml"`, the SHA-256 of the complete SQL member, and
+`"mariadb":{"table":"auth_header","column":"marcxml"}`. The names come from the
+operator's mapping. Use the member digest from the source set after archive
+extraction. Review, confirmation, permissions, replay, native semantic projection
+and length-prefixed evidence follow the same authority contract as COPY.
+
+The reader scans the entire member (up to 512 MiB) before returning a projection.
+The framed evidence budget is 8 MiB and the record limit is 8,192. It resolves
+each selected position from a declaration or explicit INSERT column list.
+A missing table or column, a nonliteral or empty selected cell, unknown session
+directives, a changed digest or an incomplete tail refuses the selection.
+An empty table requires a declaration containing the mapped column.
+The reader accepts ordinary snapshot DDL and VALUES plus the supported MariaDB
+dump session and index directives. It never executes SQL. Patrons, bibliographic
+records, external holdings and movements in the same dump stay outside this
+authority selection. MARCXML permits five spaces in each computed leader
+field (record length and base address). A partially numeric field is invalid.
+The retained original includes the leader supplied by the source.
+
 ### Confirming circulation against the institution
 
 Stage the circulation member with the installation origin used for its patrons

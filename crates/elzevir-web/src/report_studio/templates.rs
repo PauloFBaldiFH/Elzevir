@@ -20,6 +20,8 @@ enum InventoryTemplate {
     Bibliographic,
     WorksWithoutItems,
     InstancesWithoutItems,
+    WorksBySubject,
+    ItemsBySubject,
     Contributions,
     OwningBranch,
     HoldingBranch,
@@ -121,6 +123,14 @@ pub(super) async fn open(
             ],
             None,
         ),
+        InventoryTemplate::WorksBySubject => subject_template(
+            t.get("studio-template-subject-works"),
+            InventorySource::Works,
+        ),
+        InventoryTemplate::ItemsBySubject => subject_template(
+            t.get("studio-template-subject-items"),
+            InventorySource::Bibliographic,
+        ),
         InventoryTemplate::WorksWithoutItems => block_template(
             t.get("studio-template-works"),
             InventorySource::Works,
@@ -157,6 +167,15 @@ pub(super) async fn open(
     };
     let page = screen(&state, &session, &account, &input);
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+fn subject_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
+    block_template(
+        name,
+        source,
+        source.fields().to_vec(),
+        Some(Predicate::HasAnySubject(":value".into())),
+    )
 }
 
 fn block_template(

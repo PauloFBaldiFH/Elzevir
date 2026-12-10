@@ -1,0 +1,152 @@
+# Item batches (v0)
+
+> Status: v0, task 9.6 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, approved by Paulo on 2026-12-05; Paulo started it on 2026-12-07). Base: [batch actions](batch.md) (part b of task 2.17, which changes the Items of selected families), [items](items.md) (the grid and its "+N rows"), [lost, damaged and withdrawn Items](../circulation/lost-items.md) (the status rules), [holds](../circulation/holds.md), [complete BIBFRAME](complete-bibframe.md) (Item statements). Criterion: **the same barcode file changes and refuses the same Items as Koha's batch modification on the oracle, and a deletion refused in Koha is refused here with the same reason**.
+
+Task 2.17b changes the branch, policy, location and collection of every Item of the families selected in the listing. Libraries also work from a list of barcodes: an inventory spreadsheet, a pile of books scanned at the desk, the Items of a donation. This task lets them change those Items, with more fields than 2.17b, delete them, and add several copies of an Item at once.
+
+- **9.6a**: a list of barcodes, the change of its Items and a report per barcode (items 1 to 21), in three parts: a1 the list, the report and the catalog fields (items 1 to 14); a2 the statuses, by the circulation rules (items 15 to 18); a3 the Item notes (items 19 to 21).
+- **9.6b**: deleting the Items of a list (items 22 to 33), in two parts: b1 the Items, with Koha's refusals and a record of what was deleted (items 22 to 30); b2 the Instances left without Items (items 31 to 33).
+- **9.6c**: several copies at once, with incremented barcodes (items 34 to 38).
+- Each part ends with its proof on the oracle (item 39) and its screen in the real binary, on desktop and phone, in light and dark.
+
+## 1. Behavior
+
+### The list (part a1)
+
+1. **Where.** The staff tool "Item batches" is at `/equipe/acervo/exemplares/lote`, with the cataloguing permission (403 without it). It has two tabs, "Change" and "Delete" (part b). The selection bar of the listing ([batch](batch.md), item 9) keeps "Change items" for selected families. A new "Open as a batch" entry sends the barcodes of the selection's Items to this tool, so both ways meet in one screen.
+2. **Barcodes in.** The staff paste barcodes into a text box, or upload a text file (UTF-8, at most 1 MiB). The barcodes are split on spaces, tabs and line breaks (Koha's `BarcodeSeparators` default `\s\r\n`, fixed here). Each barcode is trimmed and nothing else, as Koha's `barcodedecode` does with `itemBarcodeInputFilter` empty, its default. A barcode met twice is kept once, at its first place. Empty pieces are ignored.
+3. **Item numbers in.** A file may hold Item numbers instead, one per line (Koha's `itemid_file`), picked by a choice beside the upload. Item numbers are Elzevir's own, and the screen shows them only to staff.
+4. **Limit.** One list holds at most 1,000 distinct barcodes or numbers (Koha's `MaxItemsToProcessForBatchMod` default, fixed here). A longer list is refused whole, with the count, before anything is read.
+5. **Matching.** Barcodes are matched without regard to case, as Koha does (`lc` on both sides). The Items are kept in the order of the list.
+6. **Report before the change.** The screen lists each line of the list:
+   - found: the barcode, title, call number, home branch, status and whether it is on loan;
+   - not found: the barcode as typed, under "Not found";
+   - repeated: the count of repeated lines, shown once.
+
+   Nothing has changed yet. The list stays in the form, so a correction re-reads it.
+7. **The change form.** Under the report, each field starts at "No change":
+   - home branch, current branch, circulation policy, location and collection (as in [batch](batch.md), item 9);
+   - call number, copy number, accession number;
+   - price, replacement price (`12,50`, `12.50` or `12`, as in [items](items.md), item 10);
+   - acquisition date;
+   - the statuses (part a2) and the notes (part a3).
+
+   A text field offers "No change", a value, or "Clear", which empties it (Koha: `disable_input`). The barcode is not in the form, as in Koha (`kohafields_to_ignore`): one barcode cannot go to several Items.
+8. **The command.** "Apply" sends one command, `catalog.change_item_list { items, set }`, with the Item numbers read in the report and the chosen changes. Koha runs each Item in its own transaction and skips the Items that fail (`Koha::Items::batch_update`). Elzevir checks each Item by the rule of the grid ([items](items.md), item 5, and [batch](batch.md), item 11) and writes, in one transaction, every Item that passes.
+9. **The result.** The result lists each Item:
+   - changed, with the fields that changed;
+   - unchanged, when the new values were the ones it had (Koha does not count it as modified);
+   - refused, with the field and the reason (for example, a location from another branch).
+
+   The counts lead the page: "38 changed, 2 unchanged, 1 refused, 3 not found".
+10. **Gone meanwhile.** An Item deleted between the report and "Apply" is listed as not found. The command takes Item numbers, not barcodes, so a barcode given to another Item meanwhile changes nothing.
+11. **Versions and index.** Each Instance with a changed Item has its version increased once and is queued for reindexing, as in [batch](batch.md), item 13. Its history shows "Items changed in batch (list)".
+12. **Audit.** The command goes to `audit_log` with who ran it, the Items and the changes.
+13. **Keyboard and size.** A barcode scanner types into the box like a keyboard, and `Enter` adds a line, so a pile of books is scanned straight into the list. The report and the result are tables that scroll inside the page, with the counts and the buttons always in view.
+14. **API.** `POST /equipe/acervo/exemplares/lote/leitura` (the report) and `POST /equipe/acervo/exemplares/lote/alteracao` (the change) take the form with the session's CSRF token. Without scripts, the page works by plain forms: the report is drawn by the server, and so is the result.
+
+### Statuses (part a2)
+
+15. The form offers the five statuses of an Item (not for loan, damaged, lost, withdrawn and restricted), each with "No change", 0 or the named numbers ([lost items](../circulation/lost-items.md), item 2).
+16. Statuses change by the rules of [lost items](../circulation/lost-items.md), items 4 to 8, run once per Item, as the desk does. Koha's batch modification calls `LostItem` with `batchmod`, which is in `MarkLostItemsAsReturned` by default:
+    - marking lost an Item on loan charges the patron and ends the loan;
+    - an open transfer is cancelled;
+    - a lost Item set back to 0 is found ([lost items](../circulation/lost-items.md), items 9 to 15), with the desk's branch taken as no desk (the Item's branch).
+17. A status change needs the circulation permission as well, as the desk does. Without it, the status fields are not offered, and a hand-made request that carries one is refused whole (403).
+18. Koha's batch form also has "Mark items returned" and "Exclude from local holds priority". Elzevir does not have Koha's local holds priority (`LocalHoldsPriority`, off by default), so that box is left out. "Mark items returned" ends the loans of the listed Items at the Item's branch without a checkin, so no fine is calculated and no hold is filled (Koha: `MarkIssueReturned`, not `AddReturn`). It needs the circulation permission and is listed in the result as "returned".
+
+### Item notes (part a3)
+
+19. An Item has a **public note** (Koha `itemnotes`, `952$z`), shown in the OPAC, and a **staff note** (Koha `itemnotes_nonpublic`, `952$x`), shown only to staff. Both are `bf:note` of the Item. The staff note has the note type `staff`, so it is left out of the OPAC, the OAI and the public API.
+20. The import and the switch bring `952$z` and `952$x` into these notes. Export writes them back to the same subfields. Items stored before this part get their notes from the `952` kept in their source record, by the migration of part a3.
+21. The change form offers each note as "No change", a text (up to 2,000 characters), "Clear", or "Add to the end", which appends the text after a space. The last one is Koha's regular expression `s/$/ text/` used by libraries in practice. The rest of Koha's regular expressions are out of this version (section 5).
+
+### Deleting Items (part b1)
+
+22. **Permission.** The "Delete" tab needs a new permission, **delete Items** (`delete_items`; Koha: `tools.items_batchdel`). The switch gives it to the staff who had that Koha permission, or the whole `tools` module. The tab takes the same list as item 2 and shows the same report.
+23. **Refusals.** For each Item, the first reason that applies, in Koha's order (`Koha::Item::safe_to_delete`):
+    1. **on loan** (`book_on_loan`);
+    2. **a hold it fills**: waiting, in transit or in processing (`book_reserved`);
+    3. **a hold on this Item**: an item-level hold not yet filled (`item_has_holds`);
+    4. **the last Item of a record with holds**: the Instance has holds on the record and this is its only Item (`last_item_for_hold`).
+
+    Koha's other two reasons do not apply. "Not same branch" (`not_same_branch`) needs `IndependentBranches`, which Elzevir does not have. "Linked analytics" (`linked_analytics`) counts Items linked from other records by `773$9`, and Elzevir links Instances, not Items ([parts and host](parts-and-host.md)).
+24. **One more refusal.** Elzevir also refuses an Item **in transit** between branches, which Koha deletes along with its transfer. Deleting it would leave the receiving branch waiting for an Item that no longer exists. This is a deviation (`docs/known-deviations.md`).
+25. **Last Item, counted in the list.** Item 23.4 counts the Items left in the Instance after the deletions already accepted in the same list, so deleting the two Items of a record with holds refuses the second one. Koha reads the database once per Item, inside the same transaction, and gives the same answer.
+26. **The command.** "Delete" asks for a second click that names the count, then sends `catalog.delete_items { items, delete_empty }`. The Items that pass are deleted in one transaction; the others are reported with their reason. The result counts "40 deleted, 2 refused (1 on loan, 1 last Item of a record with holds), 1 not found".
+27. **What is kept.** Each deleted Item is moved to `deleted_items` with its columns, its statements, when and by whom (Koha: `deleteditems`). The history that names it keeps its number: ended loans, ended holds, ended transfers, notices sent and local uses. Reports read the barcode and title from `deleted_items`. The migration of part b1 rebuilds those five tables so that their Item number refers to an Item that may be gone.
+28. **Index and versions.** Each Instance that lost an Item has its version increased once and is reindexed: availability, facets and the OPAC no longer show the Item.
+29. **Audit.** The command goes to `audit_log` with who ran it and the Items deleted, by number and barcode. The Instance's history shows "Item deleted" with the barcode.
+30. **One at a time.** The grid ([items](items.md)) gets "Delete Item" for its current row, which asks for a second click and sends the same command for that Item, with the same refusals.
+
+### Instances left without Items (part b2)
+
+31. The Delete tab has a box, "Also delete records left without Items" (Koha: `del_records`). With it ticked, each Instance whose last Item was deleted in this list is deleted too, unless:
+    - it has a subscription (Phase 10), which keeps it, as Koha's record page refuses to delete a record with subscriptions;
+    - it hosts parts or is a part of another record ([parts and host](parts-and-host.md)), which keeps it, so the links do not turn into descriptions without anyone asking.
+
+    The result lists each kept Instance with its reason.
+32. A deleted Instance goes with its statements, its holds (cancelled, as Koha's `DelBiblio` does, though item 23.4 leaves none), and its list memberships ([batch](batch.md), item 19). Its Work goes too when no other Instance is left and no other Work or Hub refers to it. A Hub is never deleted here. Each deleted Instance moves to `deleted_instances` with its MARC as exported (Koha: `deletedbiblio_metadata`), so it can be read back.
+33. A deleted Instance's address answers 404 in the OPAC and the staff interface, as in Koha, and the search index drops it through the writer's effect, as for any change.
+
+### Several copies at once (part c)
+
+34. In the grid, "+N rows" ([items](items.md), item 22) gets a starting barcode with an increment, next to the starting accession number. The new rows inherit from the last row, as today.
+35. **The next barcode** follows Koha's rule for its default `autoBarcode` format (`C4::Barcodes::next_value`): the last run of digits is the counter. It grows by one and keeps its width (`ABC0099` gives `ABC0100`); a run of nines widens (`ABC99` gives `ABC100`). A barcode with no digit at the end cannot be continued and is refused, as Koha refuses with `no_next_barcode`.
+36. **Barcodes already used** are skipped, as Koha does: the next free barcode is taken, and the grid says how many it skipped. The server gives the free barcodes, `GET /equipe/acervo/exemplares/codigos?de=ABC0099&quantos=20`, so the grid never saves a taken one. It tries at most 10,000 barcodes, and refuses past that.
+37. The copy number also grows when it holds digits only (Koha: `$copynumber++` when it matches `^\d+$`).
+38. At most 500 copies at once, the grid's batch limit ([items](items.md), item 11). Koha caps at 1,000.
+
+### Proof on the oracle (each part)
+
+39. Each part proves itself against Koha with **fictional** Items made in a rolled-back transaction on the oracle, never Paulo's data, as the earlier oracle proofs did:
+    - **a1:** one barcode file run through Koha's batch modification (`Koha::Items::batch_update`), recording each Item's changed fields and the unchanged ones;
+    - **a2:** one marking lost of an Item on loan, recording the charge and the return;
+    - **b1:** `safe_to_delete` for one fictional Item in each of the four refusals and one that passes;
+    - **c:** `C4::Barcodes::next_value` for a set of barcodes (`ABC0099`, `99`, `X-1`, `ABC`, `2026-0009`).
+
+    The recordings stay in `crates/elzevir-store/tests/data/`, and the tests replay them.
+
+## 2. Edge cases
+
+1. A list with `000123`, `000123 `, `000123` and `ABC` gives one Item for `000123` (repeated twice) and `ABC` under "Not found".
+2. `abc001` finds the Item with barcode `ABC001`, as in Koha.
+3. A list of 1,001 distinct barcodes is refused whole; a list of 1,000 is read.
+4. A file with bytes that are not UTF-8 is refused with the reason, before anything is read.
+5. A change of home branch to a branch where the Item's location does not exist refuses that Item (`NotInBranch`) and changes the others.
+6. A change that sets every field to what one Item already has lists it as unchanged, and its Instance's version stays.
+7. Marking lost an Item on loan in a batch charges its patron once, as at the desk; running the same batch again changes nothing (already lost) and charges nothing.
+8. A batch with a status change sent by staff without the circulation permission is refused whole (403).
+9. Deleting an Item on loan, an Item with a waiting hold, an Item with an item-level hold and the only Item of a record with a record-level hold gives the four reasons of item 23, in that order of priority when one Item has several.
+10. Deleting both Items of a record that has a record-level hold deletes the first and refuses the second (`last_item_for_hold`).
+11. A deleted Item's ended loans still show its barcode and title in the reports, read from `deleted_items`.
+12. With "Also delete records" ticked, an Instance with a subscription loses its Items and is kept, listed with "has a subscription".
+13. `ABC0099` with 3 copies, when `ABC0101` is taken, gives `ABC0100`, `ABC0102` and `ABC0103`, and says one barcode was skipped.
+14. `ABC` with 2 copies is refused: "this barcode has no number at its end to continue".
+
+## 3. Origin in Koha
+
+- `tools/batchMod.pl` (the list, the not-found barcodes and numbers, the form, `MaxItemsToProcessForBatchMod`, `del_records`), `koha-tmpl/intranet-tmpl/prog/en/modules/tools/batchMod-edit.tt` and `batchMod-del.tt`.
+- `Koha::Items::batch_update` (per Item, `modified` only when a value differs, `LostItem` with `batchmod`, `mark_items_returned`), `t/db_dependent/Koha/Items/BatchUpdate.t`.
+- `Koha::BackgroundJob::BatchDeleteItem` (`safe_delete` per Item, then `DelBiblio` for the records left empty when asked), `Koha::Item::safe_to_delete` and `t/db_dependent/Koha/Item.t` (the reasons and their order), `C4::Biblio::DelBiblio`.
+- `cataloguing/additem.pl` ("Add multiple copies", at most 1,000, skipping taken barcodes, copy number incremented) and `C4::Barcodes::next_value` and `parse`.
+- Permissions `tools.items_batchmod`, `tools.items_batchdel` and `tools.items_batchmod_restricted` (`installer/data/mysql/mandatory/userflags.sql`).
+
+## 4. Parity
+
+Parity is required for which Items a batch changes, the reasons a deletion is refused and the next barcode, each recorded on the oracle as item 39 says. The screen is free to improve on Koha's (interface). The VM is restored after each recording: the fictional rows removed and the counters (`AUTO_INCREMENT` of `items`, `biblio`, `action_logs`) reset.
+
+## 5. Deviations and choices
+
+- Koha runs a batch as a background job, one transaction per Item. Elzevir writes the accepted Items in one transaction and answers in the request, since a list holds at most 1,000 Items.
+- Koha deletes an Item in transit; Elzevir refuses it (item 24).
+- Koha deletes a record with subscriptions in a batch when asked; Elzevir keeps it, as Koha's record page does (item 31).
+- `BarcodeSeparators`, `MaxItemsToProcessForBatchMod`, `MaxItemsToDisplayForBatchMod` and `MaxItemsToDisplayForBatchDel` are fixed at their Koha defaults (`\s\r\n`, 1,000, all of them shown).
+- Koha's restricted batch modification (`items_batchmod_restricted` with `SubfieldsToAllowForRestrictedBatchmod`) is out of this version. Elzevir's staff profiles give or withhold the whole tool.
+
+## 6. Out of this version
+
+- Koha's regular expressions on any field, beyond "Add to the end" for the notes (item 21).
+- Koha's other `autoBarcode` formats (`annual`, `hbyymmincr`, `EAN13`) and barcodes made without a starting one.
+- Changing the barcodes themselves in a batch.
+- Deleting serial issues with their Items (Koha: `del_serial_issues`); an Item of a received issue is refused until Phase 10 says what to do with it.

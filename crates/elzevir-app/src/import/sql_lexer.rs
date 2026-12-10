@@ -86,6 +86,15 @@ impl<R: BufRead> Lexer<R> {
     }
 
     pub(super) fn head(&mut self) -> Result<Option<u8>, DumpError> {
+        self.skip_space(false)
+    }
+
+    /// Leave executable comments visible only between complete snapshot statements.
+    pub(super) fn snapshot_head(&mut self) -> Result<Option<u8>, DumpError> {
+        self.skip_space(true)
+    }
+
+    fn skip_space(&mut self, boundary: bool) -> Result<Option<u8>, DumpError> {
         loop {
             match self.peek(0)? {
                 Some(byte) if byte.is_ascii_whitespace() => {
@@ -100,9 +109,41 @@ impl<R: BufRead> Lexer<R> {
                 {
                     self.line_comment()?;
                 }
-                Some(b'/') if self.peek(1)? == Some(b'*') => self.block_comment()?,
+                Some(b'/') if self.peek(1)? == Some(b'*') => {
+                    if boundary
+                        && (self.peek(2)? == Some(b'!')
+                            || self.peek(2)? == Some(b'M') && self.peek(3)? == Some(b'!'))
+                    {
+                        return Ok(Some(b'/'));
+                    }
+                    self.block_comment()?;
+                }
                 next => return Ok(next),
             }
+        }
+    }
+
+    /// Consume bounded ASCII metadata at a statement boundary. The caller validates
+    /// the entire returned body before allowing another statement.
+    pub(super) fn snapshot_control(&mut self, comment: bool) -> Result<String, DumpError> {
+        let mut body = String::new();
+        loop {
+            if comment && self.peek(0)? == Some(b'*') && self.peek(1)? == Some(b'/') {
+                self.take()?;
+                self.take()?;
+                return Ok(body);
+            }
+            if !comment && self.peek(0)? == Some(b';') {
+                return Ok(body);
+            }
+            let byte = self
+                .take()?
+                .filter(u8::is_ascii)
+                .ok_or_else(|| self.syntax("invalid snapshot directive"))?;
+            if body.len() >= 256 {
+                return Err(self.error(DumpProblem::Limit("snapshot directive")));
+            }
+            body.push(char::from(byte));
         }
     }
 

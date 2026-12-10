@@ -113,7 +113,10 @@ impl Picker {
                             names.push(name);
                         } else if files
                             && kind.is_file()
-                            && (allow_all || name.to_ascii_lowercase().ends_with(".age"))
+                            && (allow_all
+                                || [".age", ".zst"]
+                                    .iter()
+                                    .any(|suffix| name.to_ascii_lowercase().ends_with(suffix)))
                         {
                             names.push(name);
                         }

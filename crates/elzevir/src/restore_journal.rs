@@ -21,6 +21,7 @@ const FILES: &[&str] = &[
     "author-table.txt",
     "secrets",
     "server-config",
+    "webdav-credentials",
 ];
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -108,16 +109,30 @@ pub(crate) fn create_safety(directory: &Path) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+// The last entry was added for keyless full restores. Keep v1 journals recoverable.
+fn journal_files(schema: u8) -> Result<&'static [&'static str], String> {
+    match schema {
+        1 => FILES
+            .split_last()
+            .map(|(_, original)| original)
+            .ok_or_else(|| "invalid restore targets".to_owned()),
+        2 => Ok(DATABASE_FILES),
+        3 => Ok(FILES),
+        _ => Err("unsupported restore journal".into()),
+    }
+}
+
 impl Journal {
     #[cfg(test)]
     fn begin(directory: &Path, safety: &Path, config: &Path) -> Result<Self, String> {
-        Self::begin_scoped(directory, safety, config, true)
+        Self::begin_scoped(directory, safety, config, true, false)
     }
     pub(crate) fn begin_scoped(
         directory: &Path,
         safety: &Path,
         config: &Path,
         full: bool,
+        reset_webdav: bool,
     ) -> Result<Self, String> {
         let config = absolute(config)?;
         let prefix = format!(".elzevir-restore-{}-", scope(directory)?);
@@ -128,7 +143,13 @@ impl Journal {
             .ok_or("invalid restore safety path")?
             .to_owned();
         let mut journal = Self {
-            schema: if full { 1 } else { 2 },
+            schema: if !full {
+                2
+            } else if reset_webdav {
+                3
+            } else {
+                1
+            },
             id,
             config,
             entries: Vec::new(),
@@ -136,7 +157,7 @@ impl Journal {
         if safety != safety_path(directory, &journal.id)? {
             return Err("restore safety directory does not match its institution".to_owned());
         }
-        for name in if full { FILES } else { DATABASE_FILES } {
+        for name in journal_files(journal.schema)? {
             let target = journal.target(directory, name)?;
             if std::fs::symlink_metadata(journal.saved(directory, name)?).is_ok() {
                 return Err("restore original destination must be new".to_owned());
@@ -272,11 +293,7 @@ pub(crate) fn recover(directory: &Path, config: Option<&Path>) -> Result<(), Str
         .and_then(|file| file.take(16_385).read_to_end(&mut bytes))
         .map_err(|_| "restore journal unavailable")?;
     let journal: Journal = serde_json::from_slice(&bytes).map_err(|_| "invalid restore journal")?;
-    let expected = match journal.schema {
-        1 => FILES,
-        2 => DATABASE_FILES,
-        _ => return Err("unsupported restore journal".into()),
-    };
+    let expected = journal_files(journal.schema)?;
     if journal.id.len() != 32
         || !journal.id.bytes().all(|byte| byte.is_ascii_hexdigit())
         || journal.entries.len() != expected.len()

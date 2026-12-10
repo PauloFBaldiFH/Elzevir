@@ -324,3 +324,466 @@ fn verify_replay(replay: &Value, catalog: bool, patrons: bool, authorities: bool
         }
     }
 }
+
+/// The source and cell digests come from independent decoding of the pinned dump.
+#[test]
+#[ignore = "full-size sanitized MariaDB cutover rehearsal"]
+fn reviewed_mariadb_authority_from_the_full_koha_snapshot() {
+    let root = tempfile::tempdir().unwrap();
+    let file = unpack_koha_snapshot(root.path())
+        .expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
+    mariadb_roundtrip(
+        root.path(),
+        &file,
+        "auth_header",
+        "marcxml",
+        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1",
+        "c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7",
+    );
+}
+
+fn unpack_koha_snapshot(directory: &Path) -> std::io::Result<std::path::PathBuf> {
+    let file = directory.join("snapshot.sql");
+    let dump = std::env::var_os("ELZEVIR_TEST_KOHA_DUMP").map_or_else(
+        || {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../samples-import-tool/koha sql sample.gz")
+        },
+        std::path::PathBuf::from,
+    );
+    let gz = std::fs::File::open(dump)?;
+    let mut sql = std::fs::File::create(&file)?;
+    assert_eq!(
+        std::io::copy(&mut flate2::read::MultiGzDecoder::new(gz), &mut sql)?,
+        149_343_360
+    );
+    Ok(file)
+}
+
+#[test]
+fn reviewed_mariadb_authority_from_an_operator_named_table() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("small.sql");
+    let xml = r#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>     nz  a22     n  4500</leader><controlfield tag="001">01</controlfield><controlfield tag="003">agency</controlfield><datafield tag="100" ind1="1" ind2=" "><subfield code="a">O'Brien</subfield></datafield></record>"#;
+    let dump = format!(
+        "/*!40101 SET NAMES utf8mb4 */;
+        CREATE TABLE refs (x text);
+        LOCK TABLES refs WRITE;
+        /*!40000 ALTER TABLE refs DISABLE KEYS */;
+        INSERT INTO refs VALUES ('{}');
+        /*!40000 ALTER TABLE refs ENABLE KEYS */;
+        UNLOCK TABLES;
+        INSERT INTO accounts (x) VALUES ('private');
+        /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;",
+        xml.replace('\\', "\\\\").replace('\'', "''")
+    );
+    std::fs::write(&file, &dump).unwrap();
+    mariadb_roundtrip(
+        root.path(),
+        &file,
+        "refs",
+        "x",
+        &digest(dump.as_bytes()),
+        &digest(xml.as_bytes()),
+    );
+}
+
+fn mariadb_roundtrip(
+    data: &Path,
+    file: &Path,
+    table: &str,
+    column: &str,
+    sha: &str,
+    original_sha: &str,
+) {
+    account(data);
+    let stage = command(data, "stage-set")
+        .args(["--origin", "snapshot"])
+        .arg(file)
+        .output()
+        .unwrap();
+    assert!(
+        stage.status.success(),
+        "{}",
+        String::from_utf8_lossy(&stage.stderr)
+    );
+    let staged = std::str::from_utf8(&stage.stdout).unwrap();
+    let id = staged.split_whitespace().nth(1).unwrap();
+    let plan = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,"mariadb":{"table":table,"column":column}}).to_string();
+    let path = data.join("authority.json");
+    std::fs::write(&path, &plan).unwrap();
+    let review = || {
+        let output = command(data, "register-selected")
+            .args([id, "1", "--authority-plan"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let first = review();
+    assert_eq!(first.pointer("/authorities/create"), Some(&json!(1)));
+    confirm_registrations_on_staff(
+        data,
+        id,
+        "",
+        &plan,
+        first.get("stamp").and_then(Value::as_str).unwrap(),
+        ("", ""),
+    );
+    let db = Connection::open(data.join("elzevir.db")).unwrap();
+    let (bytes, stored): (Vec<u8>, String) = db
+        .query_row(
+            "SELECT d.original,e.mapping FROM authority_documents d
+        JOIN authority_evidence e ON e.document=d.sha256 JOIN authority_nodes n ON n.id=e.node_id
+        JOIN agents a ON a.id=n.agent_id WHERE n.origin='snapshot'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    let (length, cell) = bytes.split_at(4);
+    assert_eq!(length, u32::try_from(cell.len()).unwrap().to_be_bytes());
+    assert_eq!(digest(cell), original_sha);
+    assert_eq!(
+        serde_json::from_str::<Value>(&stored).unwrap(),
+        serde_json::from_str::<Value>(&plan).unwrap()
+    );
+    for t in ["instances", "items", "patrons", "loans"] {
+        assert_eq!(
+            db.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
+    assert_eq!(review().pointer("/authorities/unchanged"), Some(&json!(1)));
+}
+
+#[test]
+#[ignore = "full-size sanitized MariaDB dependency review"]
+fn catalog_dependency_review_counts_all_external_items_in_the_koha_snapshot() {
+    let root = tempfile::tempdir().unwrap();
+    let file = unpack_koha_snapshot(root.path())
+        .expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
+    review_mariadb_catalog(
+        root.path(),
+        &file,
+        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1",
+        (18_919, 30_034, 0, 171_132),
+    );
+}
+
+#[test]
+fn catalog_dependency_review_in_staff_agrees_with_cli_for_mariadb() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("sample.sql");
+    let sql = b"INSERT INTO items (itemnumber,biblionumber) VALUES ('01','03'),('02','3');
+        INSERT INTO biblio_metadata (biblionumber) VALUES ('03');
+        INSERT INTO other (notes) VALUES ('private-test-value');";
+    std::fs::write(&file, sql).unwrap();
+    review_mariadb_catalog(root.path(), &file, &digest(sql), (1, 1, 1, 1));
+}
+
+fn review_mariadb_catalog(data: &Path, file: &Path, sha: &str, counts: (u64, u64, u64, u64)) {
+    account(data);
+    let staged = command(data, "stage-set")
+        .args(["--origin", "source"])
+        .arg(file)
+        .output()
+        .unwrap();
+    assert!(
+        staged.status.success(),
+        "{}",
+        String::from_utf8_lossy(&staged.stderr)
+    );
+    let staged = std::str::from_utf8(&staged.stdout).unwrap();
+    let id = staged.split_whitespace().nth(1).unwrap();
+    let plan = r#"{"version":1,"reader":"mariadb_values","descriptions":{"table":"biblio_metadata","id":"biblionumber"},"items":{"table":"items","id":"itemnumber","description":"biblionumber"}}"#;
+    let path = data.join("catalog-keys.json");
+    std::fs::write(&path, plan).unwrap();
+    let output = command(data, "mixed-review")
+        .args([id, "1", "--sha256", sha, "--class", "catalog", "--plan"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let cli: Value = serde_json::from_slice(&output.stdout).unwrap();
+    for (pointer, n) in [
+        ("/report/descriptions/ready", counts.0),
+        ("/report/descriptions/pending", 0),
+        ("/report/items/ready", counts.1),
+        ("/report/items/pending", counts.2),
+        ("/report/outside_selection", counts.3),
+    ] {
+        assert_eq!(
+            cli.pointer(pointer).and_then(Value::as_u64),
+            Some(n),
+            "{pointer}"
+        );
+    }
+    let (_server, addr) = start(data);
+    let cookie = sign_in(addr, "bia");
+    let batch = format!("{IMPORT}/{id}");
+    let page = request(addr, "GET", &batch, &format!("Cookie: {cookie}\r\n"), "");
+    let plan = elzevir_web_templates::url_encode(plan);
+    let page = form(
+        addr,
+        &format!("{batch}/dependencias"),
+        &cookie,
+        &format!(
+            "csrf={}&revision=1&digest={sha}&catalog=on&plan={plan}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&page, 200);
+    assert_eq!(header(&page, "cache-control"), "no-store");
+    let raw = page
+        .split_once("<pre>")
+        .unwrap()
+        .1
+        .split_once("</pre>")
+        .unwrap()
+        .0
+        .replace("&#34;", "\"");
+    assert_eq!(serde_json::from_str::<Value>(&raw).unwrap(), cli);
+    assert!(!page.contains("private-test-value"));
+    let db = Connection::open(data.join("elzevir.db")).unwrap();
+    assert_eq!(
+        db.query_row(
+            "SELECT (SELECT count(*) FROM instances) + (SELECT count(*) FROM items)",
+            [],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn mariadb_relational_catalog_confirms_on_staff_and_replays_with_external_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    let path = data.join("elzevir.db");
+    add_patron_registries(&path);
+    let db = Connection::open(path).unwrap();
+    add_catalog_registries(&db);
+    let xml = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 a 4500</leader><datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">Example</subfield></datafield></record>";
+    let sql = format!(
+        "INSERT INTO copies (cid,edition,label,owner,location,kind) VALUES ('0001','X','scan','B','B','BK');\nINSERT INTO editions (eid,payload) VALUES ('X','{xml}');"
+    );
+    let mapping = r#"{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}}"#;
+    let plan = data.join("catalog.json");
+    std::fs::write(&plan, mapping).unwrap();
+    let stage = |sql: &str| {
+        let path = data.join("selection.sql");
+        std::fs::write(&path, sql).unwrap();
+        let output = command(data, "stage-set")
+            .args(["--origin", "matrix"])
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        (
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .split_whitespace()
+                .nth(1)
+                .unwrap()
+                .to_owned(),
+            digest(sql.as_bytes()),
+        )
+    };
+    let run = |(id, sha): &(String, String), stamp: Option<&str>| {
+        let mut cmd = command(data, "register-selected");
+        cmd.args([id, "1", "--catalog-sha256", sha, "--catalog-mapping"])
+            .arg(&plan);
+        if let Some(s) = stamp {
+            cmd.args(["--confirm", s]);
+        }
+        cmd.output().unwrap()
+    };
+    let batch = stage(&sql);
+    let first = run(&batch, None);
+    assert!(first.status.success(), "{first:?}");
+    let review: Value = serde_json::from_slice(&first.stdout).unwrap();
+    assert_eq!(review["catalog"]["items"], 1);
+    let stamp = review["stamp"].as_str().unwrap();
+    db.execute_batch("CREATE TRIGGER stop_item BEFORE INSERT ON items BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert!(!run(&batch, Some(stamp)).status.success());
+    db.execute_batch("DROP TRIGGER stop_item").unwrap();
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM instances", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    confirm_registrations_on_staff(data, &batch.0, "", "", stamp, (&batch.1, mapping));
+    assert_eq!(
+        db.query_row("SELECT original FROM original_records", [], |r| r
+            .get::<_, Vec<u8>>(0))
+            .unwrap(),
+        xml.as_bytes()
+    );
+    let export = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["export", "--data-dir"])
+        .arg(data)
+        .output()
+        .unwrap();
+    assert!(export.status.success(), "{export:?}");
+    let record =
+        elzevir_marc::RecordRef::parse(&export.stdout, &elzevir_marc::Limits::default()).unwrap();
+    let field = record
+        .fields_with_tag(elzevir_marc::Tag::new(*b"952"))
+        .next()
+        .unwrap();
+    assert_eq!(field.subfield_values(b'p').next(), Some(b"scan".as_slice()));
+    assert_eq!(db.query_row("SELECT i.barcode FROM items i JOIN item_origins k ON k.item_id=i.id WHERE k.external_id='0001'",[],|r|r.get::<_,String>(0)).unwrap(),"scan");
+    let replay: Value = serde_json::from_slice(&run(&batch, None).stdout).unwrap();
+    assert_eq!(replay["catalog"]["previously_imported"], 1);
+    assert!(run(&batch, replay["stamp"].as_str()).status.success());
+    for changed in [
+        sql.replace("INSERT INTO copies (cid,edition,label,owner,location,kind) VALUES ('0001','X','scan','B','B','BK')",
+            "CREATE TABLE copies (cid text,edition text,label text,owner text,location text,kind text)"),
+        sql.replace("0001", "0002"),
+        sql.replace("'scan'", "'other'"),
+        sql.replace("Example", "Changed"),
+        sql.replace("'0001','X'", "'0001','orphan'"),
+    ] {
+        assert!(!run(&stage(&changed), None).status.success());
+    }
+}
+
+#[test]
+fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    let path = data.join("elzevir.db");
+    add_patron_registries(&path);
+    let db = Connection::open(path).unwrap();
+    add_catalog_registries(&db);
+    let xml = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 a 4500</leader><datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">Page</subfield></datafield></record>";
+    let mut sql = format!(
+        "INSERT INTO copies (cid,parent,bc,h,b,p) VALUES ('j','B','second','B','B','BK'),('i','A','first','B','B','BK'); INSERT INTO books (id,xml) VALUES ('B','{xml}'),('A','{xml}');\n"
+    );
+    // A large, unrelated table takes the source past the single-transaction byte bound.
+    let filler = format!(
+        "INSERT INTO unrelated (value) VALUES ('{}');\n",
+        "x".repeat(940)
+    );
+    sql.push_str(&filler.repeat(9000));
+    let source = data.join("pages.sql");
+    std::fs::write(&source, &sql).unwrap();
+    let sha = digest(sql.as_bytes());
+    let stage = command(data, "stage-set")
+        .args(["--origin", "pages"])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(stage.status.success(), "{stage:?}");
+    let id = String::from_utf8(stage.stdout)
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .to_owned();
+    let mapping = r#"{"mariadb":{"page_size":1,"descriptions":{"table":"books","key":"id","xml":"xml"},"items":{"table":"copies","key":"cid","parent":"parent","barcode":"bc","home":"h","holding":"b","policy":"p"}}}"#;
+    let plan = data.join("mapping.json");
+    std::fs::write(&plan, mapping).unwrap();
+    let run = |stamp: Option<&str>| {
+        let mut c = command(data, "register-selected");
+        c.args([&id, "1", "--catalog-sha256", &sha, "--catalog-mapping"])
+            .arg(&plan);
+        if let Some(stamp) = stamp {
+            c.args(["--confirm", stamp]);
+        }
+        c.output().unwrap()
+    };
+    let review = || {
+        let out = run(None);
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    let first = review();
+    assert_eq!(
+        first["catalog"]["page"],
+        json!({"committed":0,"end":1,"total":2})
+    );
+    let first_stamp = first["stamp"].as_str().unwrap();
+    assert!(run(Some(first_stamp)).status.success());
+    assert!(!run(Some(first_stamp)).status.success());
+    let changed_mapping =
+        mapping.replace(r#""home":"h","holding":"b""#, r#""home":"b","holding":"h""#);
+    std::fs::write(&plan, changed_mapping).unwrap();
+    let refused = run(None);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("mapping changed"));
+    let resized = mapping.replace("page_size\":1", "page_size\":2");
+    std::fs::write(&plan, &resized).unwrap();
+    let original = data.join("imports").join(&id).join("original");
+    let preserved = std::fs::read(&original).unwrap();
+    let mut damaged = preserved.clone();
+    *damaged.last_mut().unwrap() = b' ';
+    std::fs::write(&original, damaged).unwrap();
+    assert!(!run(None).status.success());
+    std::fs::write(&original, preserved).unwrap();
+    let second = review();
+    assert_eq!(
+        second["catalog"]["page"],
+        json!({"committed":1,"end":2,"total":2})
+    );
+    let second_stamp = second["stamp"].as_str().unwrap();
+    db.execute_batch("CREATE TRIGGER refuse_second BEFORE UPDATE OF committed ON import_catalog_cursors BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert!(!run(Some(second_stamp)).status.success());
+    db.execute_batch("DROP TRIGGER refuse_second").unwrap();
+    assert_eq!(review(), second);
+    confirm_registrations_on_staff(data, &id, "", "", second_stamp, (&sha, &resized));
+    assert_eq!(
+        review()["catalog"]["page"],
+        json!({"committed":2,"end":2,"total":2})
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM items", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+}
+
+#[test]
+#[ignore = "full-size sanitized MariaDB catalog page"]
+fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
+    use elzevir_app::import::joint_catalog::MariaDbMapping;
+    use sha2::{Digest, Sha256};
+    let root = tempfile::tempdir().unwrap();
+    let path = unpack_koha_snapshot(root.path()).unwrap();
+    let mut sha = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(&path).unwrap(), &mut sha).unwrap();
+    assert_eq!(
+        format!("{:x}", sha.finalize()),
+        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
+    );
+    let mapping: MariaDbMapping = serde_json::from_value(json!({"page_size":16,
+        "descriptions":{"table":"biblio_metadata","key":"biblionumber","xml":"metadata"},
+        "items":{"table":"items","key":"itemnumber","parent":"biblionumber","barcode":"barcode","home":"homebranch","holding":"holdingbranch","policy":"itype"}
+    })).unwrap();
+    let result = mapping.read_page(
+        || {
+            std::fs::File::open(&path)
+                .map(std::io::BufReader::new)
+                .map_err(|_| "missing fixture".to_owned())
+        },
+        0,
+    );
+    assert_eq!(
+        result.err().as_deref(),
+        Some("MariaDB VALUES at byte 137096022: missing mapped item barcode")
+    );
+}

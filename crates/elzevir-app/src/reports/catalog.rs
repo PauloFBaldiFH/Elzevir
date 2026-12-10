@@ -98,6 +98,12 @@ impl InventorySource {
         }
     }
 
+    /// The two parent populations that support filtering by the Work's subjects.
+    #[must_use]
+    pub const fn supports_subject_filter(self) -> bool {
+        matches!(self, Self::Works | Self::Bibliographic)
+    }
+
     /// Available columns in snapshot order.
     #[must_use]
     pub const fn fields(self) -> &'static [Field] {
@@ -288,5 +294,72 @@ impl IntegerComparison {
             .fields()
             .contains(&field)
             .then(|| format!("{} {} :value", field.name(), self.symbol))
+    }
+}
+
+/// Subject membership uses at most this many distinct authority IDs per query.
+pub const MAX_SUBJECTS: usize = 16;
+
+/// One operand of the subject membership predicate.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum SubjectOperand {
+    /// The report's runtime integer parameter.
+    Parameter,
+    /// Local catalog subject identifier.
+    Id(i64),
+}
+
+impl SubjectOperand {
+    /// Parse the shared SQL and visual-editor operand list.
+    #[must_use]
+    pub fn parse(list: &str) -> Option<Vec<Self>> {
+        let mut result = Vec::new();
+        for word in list.split(',').map(str::trim_ascii) {
+            if result.len() == MAX_SUBJECTS {
+                return None;
+            }
+            let operand = if word == ":value" {
+                Self::Parameter
+            } else {
+                if !word.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                let id = word.parse::<i64>().ok()?;
+                if id < 1 {
+                    return None;
+                }
+                Self::Id(id)
+            };
+            result.push(operand);
+        }
+        Some(result)
+    }
+
+    /// Keep the union of referenced operands within the per-query budget.
+    pub fn include(all: &mut Vec<Self>, operands: &[Self]) -> Option<()> {
+        for operand in operands {
+            if !all.contains(operand) {
+                if all.len() == MAX_SUBJECTS {
+                    return None;
+                }
+                all.push(*operand);
+            }
+        }
+        Some(())
+    }
+
+    /// Render the validated arguments of the analytical function.
+    #[must_use]
+    pub fn sql(list: &str, all: &mut Vec<Self>) -> Option<String> {
+        let args = Self::parse(list)?;
+        Self::include(all, &args)?;
+        let operands = args
+            .into_iter()
+            .map(|operand| match operand {
+                Self::Parameter => ":value".to_owned(),
+                Self::Id(id) => id.to_string(),
+            })
+            .collect::<Vec<_>>();
+        Some(format!("has_any_subject(work_id, {})", operands.join(", ")))
     }
 }

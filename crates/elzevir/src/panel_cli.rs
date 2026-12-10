@@ -492,7 +492,11 @@ impl Collector {
     fn validate_restore(&mut self, input: &str, key: &str) -> Result<(), String> {
         self.restore = None;
         let input = crate::installation::absolute(Path::new(input))?;
-        let key = crate::installation::absolute(Path::new(key))?;
+        let key = if key.is_empty() {
+            PathBuf::new()
+        } else {
+            crate::installation::absolute(Path::new(key))?
+        };
         let extracted = crate::backup_archive::extract(&input, &key)?;
         let m = extracted.manifest.clone();
         if input.parent()
