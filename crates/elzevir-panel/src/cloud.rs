@@ -35,11 +35,25 @@ pub struct RemotePage {
     pub pages: u16,
     /// Object identity and encrypted size.
     pub files: Vec<(String, u64)>,
+    /// Zstandard IDs on this page. Older cached pages contain age files.
+    #[serde(default)]
+    pub zstandard: Vec<String>,
     /// Available quota, when reported by the provider.
     pub free: Option<u64>,
 }
 
 impl RemotePage {
+    /// Reviewed filename on this page.
+    #[must_use]
+    pub fn filename(&self, id: &str) -> String {
+        if self.zstandard.iter().any(|key| key == id) {
+            crate::BackupFormat::Zstandard
+        } else {
+            crate::BackupFormat::Age
+        }
+        .filename(id)
+    }
+
     pub(crate) fn selected_index(
         &self,
         selection: Option<&(CloudTarget, String)>,

@@ -155,8 +155,8 @@ def exercise_existing_connection(program, root, data, config, cli, term, output)
     term.wait_for("Executar agora o plano")
     term.send(b"\x1b")
     term.size(80, 24)
-    archive = data / "backups" / f"elzevir-{attempt['id']}.age"
-    cli("backup", "verify", "--input", archive, "--recovery-key", data / "backup.key")
+    archive = data / "backups" / f"elzevir-{attempt['id']}.elzevir.zst"
+    cli("backup", "verify", "--input", archive)
     print("Worker receipt for selected plan:", attempt["state"], "— retained archive verified")
     assert (remote / "preservar.txt").read_bytes() == b"existing file"
     print("Cloud plan OK: cancel, pause, resume, destination preserved and stale edit refused.")

@@ -135,7 +135,7 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
         }
         Action::Recover { id, output } => {
             let t = target(dir)?;
-            let digest = recovery_digest(dir, &id, &t.binding())?;
+            let digest = recovery_receipt(dir, &id, &t.binding())?.sha256;
             runtime()?.block_on(async { get(&operator(dir, &t)?, &digest, &output).await })
         }
         Action::Get { digest, output } => {
@@ -320,12 +320,14 @@ async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Receipt {
+pub(super) struct Receipt {
+    #[serde(default)]
+    pub(super) format: elzevir_panel::BackupFormat,
     binding: String,
     sha256: String,
 }
 
-fn recovery_digest(dir: &Path, id: &str, binding: &str) -> Result<String, String> {
+pub(super) fn recovery_receipt(dir: &Path, id: &str, binding: &str) -> Result<Receipt, String> {
     if !crate::cloud::valid_id(id) {
         return Err("Enter a valid backup ID.".into());
     }
@@ -336,7 +338,7 @@ fn recovery_digest(dir: &Path, id: &str, binding: &str) -> Result<String, String
         return Err("Select the original account and folder to recover this backup.".into());
     }
     validate_digest(&receipt.sha256)?;
-    Ok(receipt.sha256)
+    Ok(receipt)
 }
 
 pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
@@ -351,7 +353,7 @@ pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
                 .to_str()?
                 .strip_prefix("webdav-copy-")?
                 .strip_suffix(".json")?;
-            recovery_digest(dir, id, binding).ok()?;
+            recovery_receipt(dir, id, binding).ok()?;
             Some((entry.metadata().ok()?.modified().ok()?, id.to_owned()))
         })
         .collect::<Vec<_>>();
@@ -383,8 +385,9 @@ pub(crate) fn recover_copy(
     if t.binding() != binding {
         return Err("Select the original storage account and folder.".into());
     }
-    let digest = recovery_digest(dir, id, binding)?;
-    let output = folder.join(format!("elzevir-{id}.age"));
+    let receipt = recovery_receipt(dir, id, binding)?;
+    let digest = receipt.sha256;
+    let output = folder.join(receipt.format.filename(id));
     runtime()?.block_on(async { get(&operator(dir, &t)?, &digest, &output).await })
 }
 
@@ -401,14 +404,18 @@ pub(crate) fn send_backup(
     if !crate::local_artifacts::ids(dir)?.iter().any(|v| v == id) {
         return Err("The selected backup is no longer available.".into());
     }
-    let relative = PathBuf::from("backups").join(format!("elzevir-{id}.age"));
+    let artifact = crate::backup_cli::artifact(dir, id)?;
+    let format = elzevir_panel::BackupFormat::from_path(&artifact);
+    let relative = artifact
+        .strip_prefix(dir)
+        .map_err(|_| "invalid backup path")?;
     let scope = cap_std::fs::Dir::open_ambient_dir(dir, cap_std::ambient_authority())
         .map_err(|_| "Institution unavailable.")?;
-    let data = bounded(crate::backup_archive::scoped_file(&scope, &relative)?.into_std())?;
+    let data = bounded(crate::backup_archive::scoped_file(&scope, relative)?.into_std())?;
     // Verify the same bytes that will be uploaded even if the source is replaced.
     let stage = crate::private_temp::directory_in(dir)
         .map_err(|_| "Cannot prepare a private backup check.")?;
-    let staged_file = stage.path().join("backup.age");
+    let staged_file = stage.path().join(format.filename(id));
     crate::backup_archive::write_new(&staged_file, &data)?;
     let cancelled = progress.cloned();
     let control = std::sync::Arc::new(move || cancelled.as_ref().is_some_and(|p| p(&[]).is_err()));
@@ -442,6 +449,7 @@ pub(crate) fn send_backup(
         dir,
         &dir.join(format!("webdav-copy-{id}.json")),
         &serde_json::to_vec(&Receipt {
+            format,
             binding: binding.to_owned(),
             sha256: digest,
         })
@@ -511,6 +519,7 @@ mod tests {
         let id = "f".repeat(32);
         let digest = hash(b"backup");
         let receipt = Receipt {
+            format: elzevir_panel::BackupFormat::Age,
             binding: "first".into(),
             sha256: digest.clone(),
         };
@@ -521,9 +530,12 @@ mod tests {
         .unwrap();
         assert_eq!(copies(dir.path(), "first").first().unwrap().0, id);
         assert!(copies(dir.path(), "second").is_empty());
-        assert_eq!(recovery_digest(dir.path(), &id, "first").unwrap(), digest);
-        assert!(recovery_digest(dir.path(), &id, "second").is_err());
-        assert!(recovery_digest(dir.path(), "../escaped", "first").is_err());
+        assert_eq!(
+            recovery_receipt(dir.path(), &id, "first").unwrap().sha256,
+            digest
+        );
+        assert!(recovery_receipt(dir.path(), &id, "second").is_err());
+        assert!(recovery_receipt(dir.path(), "../escaped", "first").is_err());
     }
 
     #[test]

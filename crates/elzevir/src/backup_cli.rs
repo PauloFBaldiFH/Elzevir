@@ -16,7 +16,7 @@ pub(crate) struct BackupArgs {
 
 #[derive(clap::Subcommand)]
 enum Action {
-    /// Start an encrypted backup; uses the running server when available.
+    /// Start a Zstandard backup; uses the running server when available.
     Now(Target),
     /// Save a stopped institution to an unencrypted .zst file (database only by default).
     SnapshotZst {
@@ -69,7 +69,7 @@ enum Action {
         #[arg(long)]
         confirm_restore: bool,
     },
-    /// Copy a completed encrypted artifact to a new destination.
+    /// Copy a completed backup to a new destination.
     Export {
         #[arg(long)]
         data_dir: PathBuf,
@@ -106,10 +106,26 @@ pub(crate) fn lock_existing(directory: &Path) -> Result<crate::InstitutionLock, 
 }
 
 pub(crate) fn artifact(directory: &Path, id: &str) -> Result<PathBuf, String> {
-    if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err("invalid backup identity".to_owned());
+    managed_path(&directory.join("backups"), id)
+}
+
+pub(crate) fn managed_path(folder: &Path, id: &str) -> Result<PathBuf, String> {
+    use elzevir_panel::BackupFormat;
+    if !crate::cloud::valid_id(id) {
+        return Err("invalid backup identity".into());
     }
-    Ok(directory.join("backups").join(format!("elzevir-{id}.age")))
+    let old = folder.join(BackupFormat::Age.filename(id));
+    let current = folder.join(BackupFormat::Zstandard.filename(id));
+    let present = |path: &Path| match std::fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(_) => Err("cannot inspect backup path"),
+    };
+    match (present(&old)?, present(&current)?) {
+        (true, true) => Err("ambiguous backup identity".into()),
+        (true, false) => Ok(old),
+        _ => Ok(current),
+    }
 }
 
 pub(crate) fn make_directory(directory: &Path) -> Result<(), String> {
@@ -259,8 +275,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
             id,
             output,
         } => {
-            let source = artifact(&data_dir, &id)?;
-            copy_new(&source, &output)?;
+            export_managed(&data_dir, &id, &output)?;
         }
         Action::Restore {
             input,
@@ -301,6 +316,11 @@ pub(crate) fn copy_new(source: &Path, output: &Path) -> Result<(), String> {
 /// Opens a managed artifact relative to its institution, even when the exporter is elevated.
 pub(crate) fn export_managed(directory: &Path, id: &str, output: &Path) -> Result<(), String> {
     let source = artifact(directory, id)?;
+    if elzevir_panel::BackupFormat::from_path(&source)
+        != elzevir_panel::BackupFormat::from_path(output)
+    {
+        return Err("use the same backup extension for the exported copy".into());
+    }
     let scope = cap_std::fs::Dir::open_ambient_dir(directory, cap_std::ambient_authority())
         .map_err(|_| "institution unavailable")?;
     let relative = source
