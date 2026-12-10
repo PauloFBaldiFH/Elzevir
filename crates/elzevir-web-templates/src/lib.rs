@@ -755,9 +755,23 @@ pub struct OpacRecord<'a> {
     /// Its covers, main cover first, read for each request like the Items
     /// (docs/specs/catalog/covers.md, item 10).
     pub covers: Vec<CoverLink>,
+    /// Its "In:" lines, read for each request (docs/specs/catalog/parts-and-host.md,
+    /// item 24).
+    pub hosts: Vec<HostLine>,
+    /// Its parts visible in the OPAC, by title, read for each request (item 24).
+    pub parts: Vec<HostPartView>,
 }
 
 impl OpacRecord<'_> {
+    /// "Parts (N)" of the record's parts list (parts-and-host.md, item 24).
+    #[must_use]
+    pub fn parts_text(&self) -> String {
+        self.t.get_numbers(
+            "staff-host-parts",
+            &[("count", u64::try_from(self.parts.len()).unwrap_or(u64::MAX))],
+        )
+    }
+
     /// The search for a heading of the canvas's authorities column.
     #[must_use]
     pub fn search_url(&self, heading: &str) -> String {

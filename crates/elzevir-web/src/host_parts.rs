@@ -38,7 +38,11 @@ pub(crate) fn with_hosts(mut line: FamilyLine, hosts: &PageHosts) -> FamilyLine 
         .flat_map(|work| work.instances.iter_mut())
     {
         if let Some(found) = hosts.get(&InstanceId(instance.id)) {
-            instance.hosts = found.entries.iter().map(host_line).collect();
+            instance.hosts = found
+                .entries
+                .iter()
+                .map(|entry| host_line(entry, family))
+                .collect();
             instance.parts = found.parts;
         }
     }
@@ -53,9 +57,11 @@ fn family(linked: &LinkedInstance) -> String {
     }
 }
 
-fn host_line(entry: &HostEntry) -> HostLine {
+/// One "In:" line, the linked host opened by `link`: its family on the catalog screen, or
+/// its OPAC record (item 24).
+pub(crate) fn host_line(entry: &HostEntry, link: fn(&LinkedInstance) -> String) -> HostLine {
     let (title, href, detail) = match &entry.host {
-        ShownHost::Linked(linked) => (linked.title.clone(), Some(family(linked)), None),
+        ShownHost::Linked(linked) => (linked.title.clone(), Some(link(linked)), None),
         ShownHost::Described(described) => {
             let detail: Vec<&str> = [&described.author, &described.publication]
                 .into_iter()

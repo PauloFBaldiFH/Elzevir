@@ -52,7 +52,7 @@ A library often catalogs a piece of a larger resource: an article in a journal i
 
 ### OPAC, search and API (part d)
 
-24. **Record page.** The OPAC record shows the "In:" of item 19, the host's title linked to its record when the host is visible in the OPAC and as text otherwise, and the parts of item 20 that are visible in the OPAC. Both are read for each request, like the copies ([OPAC search and record](../opac/search-and-record.md), item 9), so a host's new part or new title shows without changing the cached fields of either record.
+24. **Record page.** The OPAC record shows the "In:" of item 19, the host's title linked to its record when the host is visible in the OPAC and as text otherwise, and the parts of item 20 that are visible in the OPAC. Both are read for each request, like the copies ([OPAC search and record](../opac/search-and-record.md), item 9), so a host's new part or new title shows without changing the cached fields of either record. A host hidden from the OPAC is named by its title, without a link. The parts are listed under "Parts (N)", closed until opened, each linked to its record and followed by its place in the host; a part hidden from the OPAC is left out, and so is the list when no part is visible.
 25. **Search.** Each part's index document holds the title of each of its hosts (linked or described), searched by keyword and by a "Host item" field, as Koha's `Host-item` index holds `773 $a` and `$t`. A change to a host's title, edition or publication reindexes its parts. The "N more parts" link of item 20 searches for the host's record number.
 26. **API.** The record in `/api/v1` carries its entries (host record number or description, and place) and, for a host, the number of its parts.
 

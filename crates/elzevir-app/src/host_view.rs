@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the screens show of an Instance's hosts and of a host's parts
-//! (docs/specs/catalog/parts-and-host.md, items 19 and 20).
+//! (docs/specs/catalog/parts-and-host.md, items 19, 20 and 24).
 
 use std::collections::BTreeMap;
 
@@ -27,6 +27,9 @@ pub struct LinkedInstance {
     pub work_title: String,
     /// The Hub whose family its Work belongs to, with the Hub's title.
     pub hub: Option<(HubId, String)>,
+    /// Hidden from the public catalogue (docs/specs/catalog/opac-visibility.md): the OPAC
+    /// names it without a link, or leaves it out of a host's parts (item 24).
+    pub opac_hidden: bool,
 }
 
 /// A host as its entry describes it, when it links to no Instance of this catalog.
@@ -110,6 +113,34 @@ pub trait HostReader: Send + Sync {
     ///
     /// When storage fails.
     fn parts_of(&self, host: InstanceId) -> Result<Option<HostParts>, CatalogReadError>;
+}
+
+/// The "In:" lines as the OPAC shows them (item 24): a host hidden from the public
+/// catalogue is named by its title, as text, so its record is never linked.
+#[must_use]
+pub fn public_entries(entries: Vec<HostEntry>) -> Vec<HostEntry> {
+    entries
+        .into_iter()
+        .map(|entry| match entry.host {
+            ShownHost::Linked(linked) if linked.opac_hidden => HostEntry {
+                host: ShownHost::Described(DescribedHost {
+                    title: Some(linked.title),
+                    ..DescribedHost::default()
+                }),
+                ..entry
+            },
+            _ => entry,
+        })
+        .collect()
+}
+
+/// The parts the OPAC lists (item 24): those visible in the public catalogue.
+#[must_use]
+pub fn public_parts(parts: Vec<PartEntry>) -> Vec<PartEntry> {
+    parts
+        .into_iter()
+        .filter(|part| !part.part.opac_hidden)
+        .collect()
 }
 
 /// The text of one host entry or named part: its relationship text, its place and its
@@ -287,5 +318,44 @@ mod tests {
             }]
         );
         assert_eq!(part_entries(&statements).len(), 1);
+    }
+
+    #[test]
+    fn the_opac_names_a_hidden_host_without_a_link_and_leaves_out_hidden_parts() {
+        let linked = |id: i64, title: &str, opac_hidden: bool| LinkedInstance {
+            instance: InstanceId(id),
+            title: title.to_owned(),
+            work: WorkId(id),
+            work_title: title.to_owned(),
+            hub: None,
+            opac_hidden,
+        };
+        let entry = |host: ShownHost| HostEntry {
+            relationship: None,
+            host,
+            place: Some("v. 2".to_owned()),
+        };
+        let entries = public_entries(vec![
+            entry(ShownHost::Linked(linked(1, "Revista pública", false))),
+            entry(ShownHost::Linked(linked(2, "Coletânea interna", true))),
+        ]);
+        assert_eq!(
+            entries,
+            [
+                entry(ShownHost::Linked(linked(1, "Revista pública", false))),
+                entry(ShownHost::Described(DescribedHost {
+                    title: Some("Coletânea interna".to_owned()),
+                    ..DescribedHost::default()
+                })),
+            ]
+        );
+        let part = |id: i64, hidden: bool| PartEntry {
+            part: linked(id, "Capítulo", hidden),
+            place: None,
+        };
+        assert_eq!(
+            public_parts(vec![part(3, false), part(4, true), part(5, false)]),
+            [part(3, false), part(5, false)]
+        );
     }
 }

@@ -80,6 +80,7 @@ mod oai;
 mod opac;
 mod opac_account;
 mod opac_holds;
+mod opac_hosts;
 mod opac_suggestions;
 mod page_contact;
 mod patron_account;

@@ -502,4 +502,21 @@ fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
         ]
     );
     assert!(store.parts_of(InstanceId(99)).unwrap().is_none());
+    // Each linked Instance says whether the OPAC hides it (item 24).
+    assert!(parts.parts.iter().all(|part| !part.part.opac_hidden));
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE instances SET opac_hidden = 1 WHERE title = 'Artigo dois'",
+            [],
+        )
+        .unwrap();
+    let parts = store.parts_of(InstanceId(1)).unwrap().unwrap();
+    let hidden: Vec<&str> = parts
+        .parts
+        .iter()
+        .filter(|part| part.part.opac_hidden)
+        .map(|part| part.part.title.as_str())
+        .collect();
+    assert_eq!(hidden, ["Artigo dois"]);
 }
