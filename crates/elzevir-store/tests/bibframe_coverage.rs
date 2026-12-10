@@ -581,6 +581,15 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
     .unwrap() else {
         panic!("expected a Work");
     };
+    assert!(bibframe::class("Agent").is_some());
+    let agents = catalog
+        .store
+        .inventory_preview(
+            "SELECT count(*) FROM agents_v1 WHERE agent_kind=:value AND has_contributions=1",
+            i64::from(AgentKind::Person.code()),
+        )
+        .unwrap();
+    assert_eq!(agents.rows, [vec![Some(Cell::Integer(1))]]);
     let result = catalog.store.inventory_preview(
         "SELECT count(DISTINCT agent_id),count(*),count(DISTINCT role_id),sum(is_primary) FROM contributions_v1 WHERE work_id=:value",
         work.0).unwrap();
