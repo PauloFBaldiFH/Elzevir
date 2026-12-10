@@ -23,7 +23,7 @@ enum Action {
         /// Include server settings and repository files. Remote credentials are omitted.
         #[arg(long)]
         full: bool,
-        /// Server settings for a full backup (defaults to DATA_DIR/server.toml if present).
+        /// Server settings for a full backup (defaults to `DATA_DIR/server.toml` if present).
         #[arg(long, requires = "full")]
         config: Option<PathBuf>,
         #[arg(long)]
@@ -280,7 +280,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                 &data_dir,
                 config.as_deref(),
             )?;
-            println!("Restore completed. Start the institution and check its local catalog.");
+            eprintln!("Restore completed. Start the institution and check its local catalog.");
         }
     }
     Ok(())

@@ -824,8 +824,8 @@ fn read_archive(
         verify_inventory(&directory.path().join("database.sqlite"), &manifest)?;
     }
     Ok(Extracted {
-        unencrypted,
         directory,
+        unencrypted,
         manifest,
     })
 }
