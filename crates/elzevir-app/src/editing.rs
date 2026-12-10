@@ -43,6 +43,8 @@ pub enum Edit {
     /// Every Item of the selected families' Instances (docs/specs/catalog/batch.md,
     /// part b).
     BatchItems(Box<ItemsChange>),
+    /// The Items of a list of barcodes (docs/specs/catalog/item-batches.md, part a1).
+    ItemList(Box<crate::item_list::ItemListChange>),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).

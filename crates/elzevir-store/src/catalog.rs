@@ -89,6 +89,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             crate::instance_move::move_instance(tx, movement)?
         }
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
+        CatalogCommand::ChangeItemList(change) => crate::item_list::change_item_list(tx, change)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
