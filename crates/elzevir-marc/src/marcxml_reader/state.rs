@@ -129,13 +129,13 @@ impl State {
                     .as_slice()
                     .try_into()
                     .map_err(|_| XmlProblem::Invalid("leader"))?;
+                // MARCXML can leave record length and base address blank. The
+                // ISO 2709 writer computes both from the serialized directory.
+                let computed =
+                    |part: &[u8]| part == b"     " || part.iter().all(u8::is_ascii_digit);
                 if !leader.is_ascii()
-                    || !leader
-                        .get(..5)
-                        .is_some_and(|part| part.iter().all(u8::is_ascii_digit))
-                    || !leader
-                        .get(12..17)
-                        .is_some_and(|part| part.iter().all(u8::is_ascii_digit))
+                    || !leader.get(..5).is_some_and(computed)
+                    || !leader.get(12..17).is_some_and(computed)
                 {
                     return Err(XmlProblem::Invalid("leader"));
                 }

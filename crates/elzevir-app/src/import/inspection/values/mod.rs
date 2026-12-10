@@ -7,6 +7,11 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::BufRead;
 
+mod projection;
+mod snapshot;
+pub use projection::MariaDbColumn;
+use projection::Selection;
+
 #[derive(Default, Serialize)]
 /// Rows and distinct layouts observed in one source table.
 pub struct Table {
@@ -37,21 +42,53 @@ pub struct Layout {
 }
 
 pub(super) fn read(input: impl BufRead) -> Result<BTreeMap<String, Table>, DumpError> {
+    scan(input, None)
+}
+
+fn scan(
+    input: impl BufRead,
+    mut selection: Option<&mut Selection<'_>>,
+) -> Result<BTreeMap<String, Table>, DumpError> {
     let mut lex = Lexer::new(input, MAX_IMPORT_FILE_BYTES as u64);
     lex.reject_conditional_comments();
     lex.bom()?;
     let mut tables = BTreeMap::new();
     let mut columns_left = 65_536_usize;
     let mut layouts_left = 4096_usize;
-    while lex.head()?.is_some() {
+    let projecting = selection.is_some();
+    let mut trailer = false;
+    loop {
+        let next = if projecting {
+            lex.snapshot_head()?
+        } else {
+            lex.head()?
+        };
+        let Some(next) = next else { break };
+        if projecting && next == b'/' {
+            snapshot::directive(&mut lex, &mut trailer)?;
+            continue;
+        }
         if lex.accept(b';')? {
             continue;
         }
         lex.statement = Some(lex.offset);
+        if trailer {
+            return Err(lex.syntax("data after restoring MariaDB session settings"));
+        }
         let command = lex.keyword()?;
         match command.as_str() {
+            "set" if projecting => snapshot::session(&mut lex)?,
+            "commit" if projecting => {}
+            "lock" if projecting => snapshot::lock(&mut lex)?,
+            "unlock" if projecting => lex.word("tables")?,
             "insert" => {
-                insert(&mut lex, &mut tables, &mut columns_left, &mut layouts_left)?;
+                insert(
+                    &mut lex,
+                    &mut tables,
+                    &mut columns_left,
+                    &mut layouts_left,
+                    selection.as_deref_mut(),
+                )?;
             }
             "create" => {
                 lex.word("table")?;
@@ -71,7 +108,12 @@ pub(super) fn read(input: impl BufRead) -> Result<BTreeMap<String, Table>, DumpE
             "drop" => {
                 lex.word("table")?;
                 let name = conditional_name(&mut lex, false)?;
-                if tables.contains_key(&name) {
+                if tables.contains_key(&name)
+                    || projecting
+                        && tables
+                            .keys()
+                            .any(|seen| projection::same_table(seen, &name))
+                {
                     return Err(lex.syntax("DROP after observed table data"));
                 }
             }
@@ -110,15 +152,16 @@ fn insert<R: BufRead>(
     tables: &mut BTreeMap<String, Table>,
     columns_left: &mut usize,
     layouts_left: &mut usize,
+    mut selection: Option<&mut Selection<'_>>,
 ) -> Result<(), DumpError> {
     let word = lex.keyword()?;
-    if word == "ignore" {
+    if word == "ignore" && selection.is_none() {
         lex.word("into")?;
     } else if word != "into" {
         return Err(lex.syntax("expected INTO"));
     }
-    let table = table_name(lex)?;
-    let table = open_table(lex, tables, table)?;
+    let name = table_name(lex)?;
+    let table = open_table(lex, tables, name.clone())?;
     let explicit = if lex.accept(b'(')? {
         Some(lex.column_names(false)?)
     } else {
@@ -130,6 +173,12 @@ fn insert<R: BufRead>(
         return Err(lex.syntax("unknown INSERT column"));
     }
     let columns = explicit.or_else(|| table.declared_columns.clone());
+    let position = selection
+        .as_ref()
+        .map(|s| s.position(&name, columns.as_deref()))
+        .transpose()
+        .map_err(|problem| lex.error(problem))?
+        .flatten();
     lex.word("values")?;
     lex.head()?;
     let index = if let Some(i) = table.layouts.iter().position(|l| l.columns == columns) {
@@ -155,7 +204,7 @@ fn insert<R: BufRead>(
         .get_mut(index)
         .ok_or_else(|| lex.syntax("missing layout"))?;
     loop {
-        tuple(lex, layout)?;
+        tuple(lex, layout, selection.as_deref_mut(), position)?;
         layout.rows += 1;
         table.rows += 1;
         if !lex.accept(b',')? {
@@ -196,7 +245,12 @@ fn conditional_name<R: BufRead>(lex: &mut Lexer<R>, create: bool) -> Result<Stri
         Ok(name)
     }
 }
-fn tuple<R: BufRead>(lex: &mut Lexer<R>, layout: &mut Layout) -> Result<(), DumpError> {
+fn tuple<R: BufRead>(
+    lex: &mut Lexer<R>,
+    layout: &mut Layout,
+    mut selection: Option<&mut Selection<'_>>,
+    position: Option<usize>,
+) -> Result<(), DumpError> {
     lex.expect(b'(', "expected VALUES tuple")?;
     let mut width = 0;
     loop {
@@ -204,30 +258,49 @@ fn tuple<R: BufRead>(lex: &mut Lexer<R>, layout: &mut Layout) -> Result<(), Dump
         if width > MAX_SQL_COLUMNS {
             return Err(lex.error(DumpProblem::Limit("tuple width")));
         }
-        match lex.head()? {
-            Some(b'd' | b'D') => {
-                lex.word("date")?;
-                lex.expect(b'(', "expected DATE(NOW())")?;
-                lex.word("now")?;
-                lex.expect(b'(', "expected NOW()")?;
-                lex.expect(b')', "expected NOW()")?;
-                lex.expect(b')', "expected DATE(NOW())")?;
-                layout.pending_expressions += 1;
+        if let Some(selected) = selection
+            .as_deref_mut()
+            .filter(|_| position == Some(width - 1))
+        {
+            let offset = lex.offset;
+            if lex.head()? == Some(b'_') {
+                let charset = lex.keyword()?;
+                if !matches!(
+                    charset.as_str(),
+                    "_binary" | "_utf8" | "_utf8mb3" | "_utf8mb4"
+                ) || !matches!(lex.head()?, Some(b'\'' | b'"'))
+                {
+                    return Err(lex.syntax("unsupported mapped string introducer"));
+                }
             }
-            Some(b'n' | b'N') => match lex.keyword()?.as_str() {
-                "null" => layout.nulls += 1,
-                "now" => {
+            let cell = lex.literal(true)?;
+            selected.push(cell, offset)?;
+        } else {
+            match lex.head()? {
+                Some(b'd' | b'D') => {
+                    lex.word("date")?;
+                    lex.expect(b'(', "expected DATE(NOW())")?;
+                    lex.word("now")?;
                     lex.expect(b'(', "expected NOW()")?;
                     lex.expect(b')', "expected NOW()")?;
+                    lex.expect(b')', "expected DATE(NOW())")?;
                     layout.pending_expressions += 1;
                 }
-                _ => return Err(lex.syntax("unsupported VALUES expression")),
-            },
-            _ => {
-                let quoted = matches!(lex.head()?, Some(b'\'' | b'"'));
-                let value = lex.literal(true)?;
-                if quoted && value.as_ref().is_some_and(Vec::is_empty) {
-                    layout.empty_text += 1;
+                Some(b'n' | b'N') => match lex.keyword()?.as_str() {
+                    "null" => layout.nulls += 1,
+                    "now" => {
+                        lex.expect(b'(', "expected NOW()")?;
+                        lex.expect(b')', "expected NOW()")?;
+                        layout.pending_expressions += 1;
+                    }
+                    _ => return Err(lex.syntax("unsupported VALUES expression")),
+                },
+                _ => {
+                    let quoted = matches!(lex.head()?, Some(b'\'' | b'"'));
+                    let value = lex.literal(selection.is_none())?;
+                    if quoted && value.as_ref().is_some_and(Vec::is_empty) {
+                        layout.empty_text += 1;
+                    }
                 }
             }
         }

@@ -58,8 +58,14 @@ fn start(data: &Path) -> (Server, SocketAddr) {
 
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    // Confirming a registration can scan the full-size SQL fixture twice.
+    let seconds = if path.ends_with("/cadastros") {
+        180
+    } else {
+        10
+    };
     stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
+        .set_read_timeout(Some(Duration::from_secs(seconds)))
         .unwrap();
     write!(
         stream,

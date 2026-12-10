@@ -407,7 +407,7 @@ tuple prefixes after checking the column positions against the dump DDL.
 | Search documents after cutover | 18,919 |
 | Patrons | 1 |
 | Returned loans accounted for by native verification | 10 |
-| Standalone authority rows outside cutover | 1 |
+| Standalone authority rows reported by native verification | 1 |
 
 `verify-koha` checks original bytes, item fields, and circulation by source
 key. The script also queries SQLite read-only and independently decodes the SQL escapes in every metadata cell, compares
@@ -418,6 +418,33 @@ affected number.
 
 The cutover report accounts separately for unsupported borrower columns and
 8,318 excluded account offsets in this fixture. The ten returned loans are
-retained without patron history. Standalone authority ingestion requires its
-own native authority review. These results cover the dedicated Koha cutover
-command. The reviewed multi-class MariaDB workflow remains a separate milestone.
+retained without patron history. The dedicated Koha cutover also imports
+standalone authorities. The reviewed multi-class MariaDB workflow remains a separate milestone.
+
+### Reviewed MariaDB authority from the same snapshot
+
+The independent Python oracle checks the digest of the entire decompressed
+member, the declared `auth_header.marcxml` position and the SHA-256 of the XML
+after decoding the SQL literal. The full-size Rust rehearsal stages the member,
+previews one authority on the CLI, confirms it through an authenticated Staff
+session, and checks the native agent and its retained original in SQLite. A
+second review must report one unchanged authority. The temporary institution
+has zero bibliographic instances, items, patrons and loans after confirmation.
+
+| Evidence | Expected |
+| --- | --- |
+| SQL member | 149,343,360 bytes |
+| SQL SHA-256 | `6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1` |
+| Selected XML | 1,244 bytes |
+| XML SHA-256 | `c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7` |
+
+Run from the repository root. Set `ELZEVIR_TEST_KOHA_DUMP` to the local
+path of the sanitized gzip listed in `corpus.tsv` when using an external copy.
+The full-size rehearsal needs temporary space
+for the decompressed dump and its staged copy. The default suite also exercises
+the same CLI and Staff workflow with operator-defined table and column names.
+
+```sh
+python3 docs/evidence/import-v4/verify.py
+cargo test --locked -p elzevir --test staff_import reviewed_mariadb_authority_from_the_full_koha_snapshot -- --ignored
+```

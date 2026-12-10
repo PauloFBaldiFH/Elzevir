@@ -4,7 +4,7 @@ use super::{Batch, BatchError, BatchReply, Batches, LiveStore, check_revision};
 use elzevir_app::{
     commands::{WriteCommand, WriteOutput},
     import::{
-        authority,
+        authority::{self, document_from_reader},
         independent::{Plan, Review},
         patron,
     },
@@ -32,7 +32,9 @@ pub(super) fn run(
                 Plan::Patrons(p) => {
                     Candidates::Patrons(p.agency.clone(), patron::prepare(input, p)?)
                 }
-                Plan::Authorities(p) => Candidates::Authorities(document(input, p)?),
+                Plan::Authorities(p) => {
+                    Candidates::Authorities(document_from_reader(input, p.clone())?)
+                }
             })
         })
         .map_err(BatchError::Invalid)?;
@@ -76,18 +78,6 @@ pub(super) fn run(
 enum Candidates {
     Patrons(String, Vec<patron::Row>),
     Authorities(authority::Document),
-}
-fn document(
-    input: &mut dyn std::io::BufRead,
-    p: &authority::Plan,
-) -> Result<authority::Document, String> {
-    use std::io::Read;
-    let mut bytes = Vec::new();
-    input
-        .take(authority::MAX_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "authority source unavailable")?;
-    authority::document(bytes, p.clone())
 }
 pub(super) fn checked_batch(
     data: &Path,
@@ -147,7 +137,7 @@ pub(super) fn both(
             let authorities = plans
                 .authorities
                 .as_ref()
-                .map(|a| document(&mut members.open(&a.source_sha256)?, a))
+                .map(|a| document_from_reader(members.open(&a.source_sha256)?, a.clone()))
                 .transpose()?;
             let catalog = plans
                 .catalog

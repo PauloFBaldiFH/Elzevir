@@ -7,6 +7,7 @@ mod hybrid;
 mod values;
 
 pub use hybrid::Decision;
+pub use values::MariaDbColumn;
 
 /// Explicit structural reader for a member of a private inventory.
 #[derive(Debug, Copy, Clone)]

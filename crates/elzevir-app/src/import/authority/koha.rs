@@ -256,9 +256,8 @@ fn parse(row: &KohaAuthorityRow, seen: &mut BTreeSet<u64>) -> Result<Parsed, Lef
         return Err(LeftOut::Repeated);
     }
     let mut records = Vec::new();
-    let filled = filled_leader(xml);
     super::super::marc_input::visit(
-        filled.as_ref(),
+        xml,
         Transport::Xml,
         MAX_ROW_BYTES,
         2,
@@ -277,42 +276,6 @@ fn parse(row: &KohaAuthorityRow, seen: &mut BTreeSet<u64>) -> Result<Parsed, Lef
         original: xml.to_vec(),
         decoded,
     })
-}
-
-/// Koha writes a record without a leader with spaces where the lengths go
-/// (`C4::AuthoritiesMarc::AddAuthority`: `'     nz  a22     o  4500'`), which a MARCXML
-/// reader refuses; the lengths are recomputed when a record is written, so zeros stand in
-/// for them while it is read.
-fn filled_leader(xml: &[u8]) -> std::borrow::Cow<'_, [u8]> {
-    const OPEN: &[u8] = b"<leader>";
-    let Some(start) = xml
-        .windows(OPEN.len())
-        .position(|w| w == OPEN)
-        .map(|at| at + OPEN.len())
-    else {
-        return xml.into();
-    };
-    let closed = xml.get(start + 24..start + 26) == Some(b"</".as_slice());
-    let Some(leader) = xml.get(start..start + 24).filter(|_| closed) else {
-        return xml.into();
-    };
-    let blank = |range: std::ops::Range<usize>| {
-        leader
-            .get(range)
-            .is_some_and(|part| part.iter().all(|b| *b == b' '))
-    };
-    if !blank(0..5) && !blank(12..17) {
-        return xml.into();
-    }
-    let mut filled = xml.to_vec();
-    for position in (0..5).chain(12..17) {
-        if let Some(byte) = filled.get_mut(start + position)
-            && *byte == b' '
-        {
-            *byte = b'0';
-        }
-    }
-    filled.into()
 }
 
 fn valid_agency(code: &str) -> bool {
