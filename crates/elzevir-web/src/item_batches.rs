@@ -7,12 +7,15 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::extract::multipart::MultipartRejection;
-use axum::extract::{Multipart, State};
+use axum::extract::{Multipart, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use elzevir_app::batch::selection;
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::item_list::{ItemList, ListKind, ListLine, ListRefusal, MAX_LIST_BYTES};
+use elzevir_app::item_list::{
+    ItemList, ListKind, ListLine, ListRefusal, MAX_LIST_BYTES, selection_list,
+};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{
@@ -58,18 +61,40 @@ pub(crate) fn session_of(
     Ok(session)
 }
 
-/// `GET /equipe/acervo/exemplares/lote`: the empty list.
-async fn form(State(state): State<AppState>, headers: HeaderMap) -> Response {
+/// `GET /equipe/acervo/exemplares/lote[?head=…]`: the empty list, or the Items of the
+/// families selected in the listing, read into their report (item 1). Reading changes
+/// nothing (item 6), so the listing reaches it with a link.
+async fn form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
     let session = match session_of(&state, &headers) {
         Ok(session) => session,
         Err(response) => return *response,
     };
-    let posted = Posted {
+    let heads = selection(
+        pairs
+            .iter()
+            .filter(|(name, _)| name == "head")
+            .map(|(_, value)| value.as_str()),
+    );
+    let mut posted = Posted {
         csrf: String::new(),
         kind: ListKind::Barcodes,
         list: String::new(),
     };
-    page(&state, &session, &posted, Shown::default(), StatusCode::OK)
+    if heads.is_empty() {
+        return page(&state, &session, &posted, Shown::default(), StatusCode::OK);
+    }
+    let listing = Arc::clone(&state.inner.staff_ports.listing);
+    let read = tokio::task::spawn_blocking(move || selection_list(&*listing, &heads)).await;
+    let Ok(Ok((kind, list))) = read else {
+        return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
+    };
+    posted.kind = kind;
+    posted.list = list;
+    shown_list(&state, &session, &posted).await
 }
 
 /// The fields of a reading.
@@ -166,11 +191,17 @@ async fn read(
     if !tokens_match(&session.csrf, &posted.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    shown_list(&state, &session, &posted).await
+}
+
+/// The list of `posted` with its report and the change form, or its refusal.
+async fn shown_list(state: &AppState, session: &ActiveSession, posted: &Posted) -> Response {
+    let t = &state.inner.i18n;
     let list = match ItemList::read(posted.kind, &posted.list) {
         Ok(list) => list,
-        Err(refusal) => return refused_page(&state, &session, &posted, refusal_text(t, refusal)),
+        Err(refusal) => return refused_page(state, session, posted, refusal_text(t, refusal)),
     };
-    let (lines, repeated, codes) = match lines_of(&state, list).await {
+    let (lines, repeated, codes) = match lines_of(state, list).await {
         Ok(read) => read,
         Err(response) => return *response,
     };
@@ -181,7 +212,7 @@ async fn read(
         change,
         ..Shown::default()
     };
-    page(&state, &session, &posted, shown, StatusCode::OK)
+    page(state, session, posted, shown, StatusCode::OK)
 }
 
 /// What the page shows under the list.

@@ -1029,6 +1029,31 @@ mod tests {
     }
 
     #[test]
+    fn portuguese_counts_say_zero_in_the_plural() {
+        // CLDR puts 0 in Portuguese's `one` category, so counts read as "0" need a `[0]`.
+        let t = I18n::portuguese().unwrap();
+        assert_eq!(
+            t.get_numbers(
+                "item-batches-summary",
+                &[("found", 2), ("missing", 0), ("repeated", 0)]
+            ),
+            "2 exemplares encontrados, 0 não encontrados, 0 linhas repetidas ignoradas"
+        );
+        assert_eq!(
+            t.get_numbers(
+                "item-batches-result-summary",
+                &[
+                    ("changed", 0),
+                    ("unchanged", 1),
+                    ("refused", 1),
+                    ("missing", 0)
+                ]
+            ),
+            "0 alterados, 1 sem mudança, 1 recusado, 0 não encontrados"
+        );
+    }
+
+    #[test]
     fn missing_keys_render_as_the_key() {
         let t = I18n::english().unwrap();
         assert_eq!(t.get("no-such-key"), "no-such-key");
