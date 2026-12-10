@@ -2,6 +2,9 @@
 //! The staff worklist of purchase suggestions: what it reads and what selected rows take
 //! (docs/specs/acquisitions/suggestions.md, items 15 to 17, 19 and 20).
 
+use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suggestion::SuggestionStatus;
@@ -12,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::purchase_suggestions::{
     MAX_NOTE_CHARS, MAX_REASON_CHARS, SuggestionField, SuggestionId, SuggestionRefusal,
 };
+use crate::suggestion_cost::FundChoice;
 
 /// The most rows one change takes, so one request cannot hold the writer for long.
 pub const MAX_SELECTED: usize = 500;
@@ -130,6 +134,22 @@ pub struct WorklistQuery {
     pub archived: bool,
     /// Only the suggestions a search found, on every tab and in every count.
     pub search: Option<WorklistSearch>,
+    /// Only the suggestions with this fund, or with none (budgets.md, item 21).
+    pub fund: FundFilter,
+}
+
+/// The worklist's fund filter (budgets.md, item 21).
+///
+/// Koha: `suggestion/suggestion.pl`, `budgetid` with `__ANY__` (no filter) and `__NONE__`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FundFilter {
+    /// Every suggestion, with a fund or without.
+    #[default]
+    Any,
+    /// Only suggestions without a fund.
+    Without,
+    /// Only suggestions with this fund.
+    Fund(FundId),
 }
 
 /// What the worklist's search box found (item 25): the suggestions the acquisitions
@@ -168,6 +188,19 @@ pub struct WorklistRow {
     pub staff_reason: Option<String>,
     /// Whether staff archived it.
     pub archived: bool,
+    /// The fund's code and name, if it has one (budgets.md, item 21).
+    pub fund: Option<WorklistFund>,
+    /// The total in the library's currency, if it has a price.
+    pub total: Option<Amount>,
+}
+
+/// The fund of a worklist row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorklistFund {
+    /// Its code.
+    pub code: String,
+    /// Its name.
+    pub name: String,
 }
 
 /// The patron of a worklist row, for the staff only.
@@ -190,6 +223,11 @@ pub struct Worklist {
     pub counts: Vec<(SuggestionStatus, u32)>,
     /// The rows of the tab, newest first.
     pub rows: Vec<WorklistRow>,
+    /// The funds suggestions name, and the one filtered by, for the fund filter
+    /// (budgets.md, item 21).
+    pub funds: Vec<FundChoice>,
+    /// The library's active currency, the one totals are in; `None` without currencies.
+    pub currency: Option<CurrencyCode>,
 }
 
 #[cfg(test)]
