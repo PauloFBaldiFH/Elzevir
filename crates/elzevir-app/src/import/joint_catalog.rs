@@ -7,6 +7,41 @@ use super::{
 use crate::{catalog::NewRecord, koha_types::TypeTranslations};
 use serde::Serialize;
 
+#[path = "joint_catalog_mariadb.rs"]
+mod mariadb;
+pub use mariadb::Mapping as MariaDbMapping;
+
+/// Mapped SQL identities alongside a native unit, in its item order.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct SourceKeys {
+    /// Opaque source description identity.
+    pub description: String,
+    /// Opaque source item identities.
+    pub items: Vec<String>,
+}
+
+/// A native projection with its optional relational provenance.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct Unit {
+    /// Complete native record and original evidence.
+    #[serde(flatten)]
+    pub record: NewRecord,
+    /// Separate source keys when the description and items come from tables.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keys: Option<SourceKeys>,
+}
+
+/// Physical projection selected for the staged member.
+#[derive(Clone, Copy)]
+pub enum Binding<'a> {
+    /// A standalone record stream.
+    Direct,
+    /// A text COPY column.
+    Copy(&'a super::postgres::RecordColumn),
+    /// MARCXML descriptions and external holdings in VALUES tables.
+    MariaDb(&'a MariaDbMapping),
+}
+
 /// Bound the member held for one atomic confirmation.
 pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 /// Count of bibliographic units permitted in one transaction.
@@ -16,7 +51,7 @@ pub const MAX_RECORDS: usize = 1024;
 #[derive(Clone, PartialEq, Eq)]
 pub struct Command {
     /// Ordered native records, including their source evidence.
-    pub records: Vec<NewRecord>,
+    pub records: Vec<Unit>,
     /// Reviewed state before creating any selected class.
     pub stamp: String,
 }
@@ -77,6 +112,24 @@ pub fn project_member(
     origin: &str,
     translations: TypeTranslations,
 ) -> Result<Vec<NewRecord>, String> {
+    project_units(
+        bytes,
+        copy.map_or(Binding::Direct, Binding::Copy),
+        origin,
+        translations,
+    )
+    .map(|units| units.into_iter().map(|u| u.record).collect())
+}
+
+/// Prepare a complete bounded native selection before entering the writer.
+/// # Errors
+/// Refuses invalid bindings or incomplete projections.
+pub fn project_units(
+    bytes: &[u8],
+    binding: Binding<'_>,
+    origin: &str,
+    translations: TypeTranslations,
+) -> Result<Vec<Unit>, String> {
     if bytes.len() > MAX_BYTES {
         return Err("joint catalog byte limit exceeded".into());
     }
@@ -87,7 +140,8 @@ pub fn project_member(
     };
     let mut records = Vec::new();
     let mut budget = Budget(64 * 1024 * 1024);
-    let mut visit = |raw: Result<super::RawRecord, super::FailedRecord>| {
+    let mut visit = |raw: Result<super::RawRecord, super::FailedRecord>,
+                     keys: Option<SourceKeys>| {
         if records.len() >= MAX_RECORDS {
             return Err(PreviewError::Limit("joint catalog record count"));
         }
@@ -111,12 +165,17 @@ pub fn project_member(
                 )));
             }
         }
-        serde_json::to_writer(&mut budget, &record)
+        let unit = Unit { record, keys };
+        serde_json::to_writer(&mut budget, &unit)
             .map_err(|_| PreviewError::Limit("joint catalog projection bytes"))?;
-        records.push(record);
+        records.push(unit);
         Ok(())
     };
-    if let Some(copy) = copy {
+    if let Binding::MariaDb(mapping) = binding {
+        mapping.visit(bytes, |raw, keys| {
+            visit(Ok(raw), Some(keys)).map_err(projection_error)
+        })?;
+    } else if let Binding::Copy(copy) = binding {
         for (index, cell) in copy.read(bytes, MAX_RECORDS)?.into_iter().enumerate() {
             let row = index + 1;
             let mut seen = false;
@@ -127,7 +186,7 @@ pub fn project_member(
                     ));
                 }
                 seen = true;
-                visit(record)
+                visit(record, None)
             })
             .map_err(|e| format!("bibliographic COPY row {row}: {}", projection_error(e)))?;
             if !seen {
@@ -135,7 +194,7 @@ pub fn project_member(
             }
         }
     } else {
-        preview::scan(bytes, options.limits, visit).map_err(projection_error)?;
+        preview::scan(bytes, options.limits, |r| visit(r, None)).map_err(projection_error)?;
     }
     if records.is_empty() {
         return Err("empty joint catalog member".into());

@@ -3,10 +3,10 @@
 use crate::{CommandFailed, ReadPool, WriteTx, authority_matching::Usage, catalog};
 use elzevir_app::{
     catalog::{CatalogCommand, NewRecord, RecordItems},
-    commands::WriteRefusal,
+    commands::{WriteOutput, WriteRefusal},
     import::{
         independent::fingerprint,
-        joint_catalog::{Command, Review, project_member},
+        joint_catalog::{Binding, Command, Review, Unit, project_units},
     },
     matching::source_control_number,
 };
@@ -15,6 +15,8 @@ use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
 #[path = "joint_catalog_headings.rs"]
 mod headings;
 use elzevir_app::import::authority::Document;
+const DESCRIPTION_SYSTEM: &str = "relational.description";
+const ITEM_SYSTEM: &str = "relational.item";
 const UNAVAILABLE: &str = "joint catalog observation unavailable";
 
 /// Observe a bounded bibliographic member in a read-only snapshot.
@@ -41,6 +43,27 @@ pub fn review_joint_catalog_member(
     copy: Option<&elzevir_app::import::postgres::RecordColumn>,
     authorities: Option<&Document>,
 ) -> Result<(Review, Command), String> {
+    review_joint_catalog_selection(
+        path,
+        actor,
+        origin,
+        bytes,
+        copy.map_or(Binding::Direct, Binding::Copy),
+        authorities,
+    )
+}
+
+/// Observe all selected records, external identities and native destinations together.
+/// # Errors
+/// Refuses an incomplete selection, a changed source or a conflicting identity.
+pub fn review_joint_catalog_selection(
+    path: &Path,
+    actor: i64,
+    origin: &str,
+    bytes: &[u8],
+    binding: Binding<'_>,
+    authorities: Option<&Document>,
+) -> Result<(Review, Command), String> {
     ReadPool::open(path, NonZeroUsize::MIN)
         .map_err(|_| UNAVAILABLE)?
         .read(|c| {
@@ -49,14 +72,14 @@ pub fn review_joint_catalog_member(
                 return Err("inaccessible batch".into());
             }
             let translations = crate::koha_types::read(&tx).map_err(|_| UNAVAILABLE)?;
-            let records = project_member(bytes, copy, origin, translations)?;
+            let records = project_units(bytes, binding, origin, translations)?;
             let (stamp, create, pending) = observe(&tx, origin, &records, authorities)?;
             let count = create.iter().filter(|v| **v).count();
             let items = records
                 .iter()
                 .zip(create)
                 .filter(|(_, new)| *new)
-                .map(|(r, _)| r.items.len())
+                .map(|(r, _)| r.record.items.len())
                 .sum();
             Ok((
                 Review {
@@ -75,17 +98,28 @@ fn existing(
     origin: &str,
     key: &(String, String),
     record: &NewRecord,
+    check_holdings: bool,
 ) -> Result<Option<(i64, i64)>, String> {
     let raw = record
         .instance
         .original
         .as_ref()
         .ok_or("missing original bibliographic evidence")?;
-    let mut q=c.prepare_cached("SELECT i.id,i.row_version, coalesce(o.original=?4 AND o.origin=?1 AND o.serialization=?5,0)
+    let mut q=c.prepare_cached("SELECT i.id,i.row_version, coalesce(o.original=?4 AND o.origin=?1 AND o.serialization=?5
+            AND (NOT ?6 OR s.record=?7),0)
         FROM import_identities k JOIN instances i ON i.id=k.instance_id LEFT JOIN original_records o ON o.instance_id=i.id
+        LEFT JOIN source_records s ON s.instance_id=i.id
         WHERE k.entity='instance' AND k.origin=?1 AND k.system=?2 AND k.external_id=?3 LIMIT 2").map_err(|_|UNAVAILABLE)?;
     let mut rows = q
-        .query(params![origin, key.0, key.1, raw.bytes, raw.serialization])
+        .query(params![
+            origin,
+            key.0,
+            key.1,
+            raw.bytes,
+            raw.serialization,
+            check_holdings,
+            record.source
+        ])
         .map_err(|_| UNAVAILABLE)?;
     let Some(row) = rows.next().map_err(|_| UNAVAILABLE)? else {
         return Ok(None);
@@ -103,10 +137,41 @@ fn existing(
     Ok(Some(id))
 }
 
+fn prior_instance(
+    c: &Connection,
+    origin: &str,
+    unit: &Unit,
+    keys: &mut BTreeSet<(String, String)>,
+) -> Result<Option<(i64, i64)>, String> {
+    let record = &unit.record;
+    let control = source_control_number(record);
+    let external = unit
+        .keys
+        .as_ref()
+        .map(|k| (DESCRIPTION_SYSTEM.to_owned(), k.description.clone()));
+    let key = external
+        .as_ref()
+        .or(control.as_ref())
+        .ok_or("missing bibliographic control number")?;
+    let prior = existing(c, origin, key, record, external.is_some())?;
+    if external.is_some()
+        && let Some(control) = &control
+        && existing(c, origin, control, record, true)? != prior
+    {
+        return Err("relational and MARC identities disagree".into());
+    }
+    for key in external.into_iter().chain(control) {
+        if !keys.insert(key) {
+            return Err("duplicate bibliographic source identity".into());
+        }
+    }
+    Ok(prior)
+}
+
 fn observe(
     c: &Connection,
     origin: &str,
-    records: &[NewRecord],
+    records: &[Unit],
     authorities: Option<&Document>,
 ) -> Result<(String, Vec<bool>, usize), String> {
     let claims = headings::Claims::new(authorities)?;
@@ -115,20 +180,25 @@ fn observe(
     let mut barcodes = BTreeSet::new();
     let mut observations = Vec::new();
     let mut create = Vec::new();
-    for record in records {
+    let mut item_keys = BTreeSet::new();
+    for unit in records {
+        let record = &unit.record;
         if record.instance.origin.as_deref() != Some(origin) {
             return Err("invalid bibliographic origin".into());
         }
-        let key = source_control_number(record).ok_or("missing bibliographic control number")?;
-        let prior = existing(c, origin, &key, record)?;
-        if !keys.insert(key) {
-            return Err("duplicate bibliographic control number".into());
-        }
+        let prior = prior_instance(c, origin, unit, &mut keys)?;
         let RecordItems::Marc(items) = &record.items else {
             return Err("invalid bibliographic item mapping".into());
         };
         let mut destinations = Vec::new();
-        for item in items {
+        if unit
+            .keys
+            .as_ref()
+            .is_some_and(|k| k.items.len() != items.len())
+        {
+            return Err("external item identities differ from projection".into());
+        }
+        for (position, item) in items.iter().enumerate() {
             let barcode = item
                 .barcode
                 .as_deref()
@@ -153,6 +223,16 @@ fn observe(
                 .map_err(|_| UNAVAILABLE)?;
             if owner.map(|o| o.1) != prior.map(|p| p.0) {
                 return Err("item ownership differs from catalog selection".into());
+            }
+            if let Some(external) = unit.keys.as_ref().and_then(|k| k.items.get(position)) {
+                if !item_keys.insert(external) {
+                    return Err("duplicate external item identity".into());
+                }
+                let native = c.query_row("SELECT item_id FROM item_origins WHERE origin=?1 AND system=?2 AND external_id=?3",
+                    params![origin,ITEM_SYSTEM,external], |r|r.get::<_,i64>(0)).optional().map_err(|_|UNAVAILABLE)?;
+                if native != owner.map(|o| o.0) {
+                    return Err("external item identity differs from selected barcode".into());
+                }
             }
             let codes =
                 catalog::required_item_codes(c, item).map_err(|_| "unresolved item registry")?;
@@ -208,9 +288,34 @@ pub(crate) fn apply(
     command: &Command,
     create: Vec<bool>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    for (record, new) in command.records.iter().zip(create) {
-        if new {
-            catalog::apply(tx, &CatalogCommand::AddRecord(Box::new(record.clone())))?;
+    for (unit, new) in command.records.iter().zip(create) {
+        if !new {
+            continue;
+        }
+        let output = catalog::apply(
+            tx,
+            &CatalogCommand::AddRecord(Box::new(unit.record.clone())),
+        )?;
+        if let Some(keys) = &unit.keys {
+            let WriteOutput::Catalog(elzevir_app::catalog::CatalogOutput::Record {
+                instance,
+                items,
+                ..
+            }) = output
+            else {
+                return Err(catalog::refused(
+                    elzevir_app::catalog::CatalogRefusal::ImportConflict(
+                        "missing catalog receipt".into(),
+                    ),
+                ));
+            };
+            let origin = &unit.record.instance.origin;
+            tx.connection().execute("INSERT INTO import_identities(origin,entity,system,external_id,instance_id) VALUES (?1,'instance',?2,?3,?4)",
+                params![origin,DESCRIPTION_SYSTEM,keys.description,instance.0]).map_err(crate::StoreError::from)?;
+            for (external, item) in keys.items.iter().zip(items) {
+                tx.connection().execute("INSERT INTO item_origins(origin,system,external_id,item_id) VALUES (?1,?2,?3,?4)",
+                    params![origin,ITEM_SYSTEM,external,item.0]).map_err(crate::StoreError::from)?;
+            }
         }
     }
     Ok(())

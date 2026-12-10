@@ -445,6 +445,33 @@ The review reports counts and binds them to staged source digests. It performs
 no native writes. Native catalog confirmation with external items is a
 separate step.
 
+### Confirming a catalog and external items from MariaDB VALUES
+
+In a staged source set, `register-selected --catalog-sha256 SHA --catalog-mapping FILE`
+and the Staff registration form accept this explicit mapping of two tables.
+
+```json
+{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},
+"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label",
+"home":"owner","holding":"location","policy":"kind"}}}
+```
+
+Keys are opaque text scoped to the import origin. Rows can arrive in either
+order. Each item needs a distinct key, a barcode, a single selected description
+and resolvable native branch and policy codes. This binding handles MARC21 XML
+with external holdings. Embedded 952 fields require separate reconciliation.
+The joint transaction accepts up to 8 MiB and 1,024 descriptions. The original
+XML cell is retained verbatim. The catalog export includes the mapped copies.
+Replaying the same selection checks the relational keys, the original and the
+projected holdings. Conflicting claims require reconciliation before any writes.
+
+The external-item cap is 32,768 per selection. Reproduce the Staff confirmation,
+MARC export, transaction rollback and CLI replay with this command.
+
+```sh
+cargo test --locked -p elzevir --test staff_import mariadb_relational_catalog
+```
+
 ### Reviewing authority XML from MariaDB VALUES
 
 For a staged SQL member, choose the authority class and a version 1 recipe with

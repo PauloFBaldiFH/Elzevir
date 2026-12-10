@@ -150,13 +150,14 @@ pub(super) fn both(
     let origin = &prepared.sources.origin;
     let (patron_rows, document, bytes) = prepared.report;
     let (catalog_review, catalog_command) = bytes
-        .map(|bytes| {
-            elzevir_store::review_joint_catalog_member(
+        .zip(plans.catalog.as_ref())
+        .map(|(bytes, catalog)| {
+            elzevir_store::review_joint_catalog_selection(
                 &data.join("elzevir.db"),
                 actor,
                 origin,
                 &bytes,
-                plans.catalog.as_ref().and_then(|c| c.column()),
+                catalog.binding(),
                 document.as_ref(),
             )
         })
