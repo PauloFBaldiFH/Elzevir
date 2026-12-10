@@ -8,9 +8,10 @@ use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::{InstanceChange, NewInstanceOfWork, WorkChange};
-use elzevir_app::creating::{new_instance, new_record};
+use elzevir_app::creating::{new_instance, new_part};
 use elzevir_app::drafts::approved;
 use elzevir_app::editing::{Edit, FieldError};
+use elzevir_app::host_editing::NewPart;
 use elzevir_domain::catalog::WorkId;
 use serde::Deserialize;
 
@@ -71,10 +72,12 @@ pub(crate) async fn create_family(
             return invalid(&state, &errors);
         }
     };
-    let mut record = match new_record(work, instance) {
-        Ok(record) => record,
+    // A family with hosts is a new part (docs/specs/catalog/parts-and-host.md, item 23).
+    let part = match new_part(work, instance) {
+        Ok(part) => part,
         Err(errors) => return invalid(&state, &errors),
     };
+    let (mut record, hosts) = (part.record, part.hosts);
     if let Some(key) = draft {
         // The record as received, never as the browser sent it (item 14).
         let source = state
@@ -100,7 +103,12 @@ pub(crate) async fn create_family(
     {
         return duplicates;
     }
-    apply(&state, &session, Edit::NewRecord(Box::new(record))).await
+    let edit = if hosts.is_empty() {
+        Edit::NewRecord(Box::new(record))
+    } else {
+        Edit::NewPart(Box::new(NewPart { record, hosts }))
+    };
+    apply(&state, &session, edit).await
 }
 
 /// `POST /equipe/acervo/obra/{id}/instancias` (item 6).

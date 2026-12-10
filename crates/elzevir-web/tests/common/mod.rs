@@ -408,19 +408,27 @@ impl elzevir_app::export::RecordSource for Records {
     }
 }
 
-fn host_refusal(
-    update: &elzevir_app::catalog::InstanceUpdate,
-) -> Option<elzevir_app::catalog::CatalogRefusal> {
+/// A host row naming record 404, in an edit or a new part, stands for a record removed
+/// since the form was read (parts-and-host.md, items 22 and 23).
+fn host_refusal(edit: &elzevir_app::editing::Edit) -> Option<elzevir_app::catalog::CatalogRefusal> {
     use elzevir_app::catalog::{CatalogRefusal, InstanceChange};
+    use elzevir_app::editing::Edit;
     use elzevir_app::host_editing::{HostProblem, HostRefusal, HostTarget};
-    let refused: Vec<HostRefusal> = update
-        .changes
+    let choices = match edit {
+        Edit::Instance(update) => update
+            .changes
+            .iter()
+            .rev()
+            .find_map(|change| match change {
+                InstanceChange::Hosts(choices) => Some(choices),
+                _ => None,
+            })?,
+        Edit::NewPart(part) => &part.hosts,
+        _ => return None,
+    };
+    let refused: Vec<HostRefusal> = choices
         .iter()
-        .filter_map(|change| match change {
-            InstanceChange::Hosts(choices) => Some(choices),
-            _ => None,
-        })
-        .flat_map(|choices| choices.iter().enumerate())
+        .enumerate()
         .filter(|(_, choice)| matches!(choice.host, HostTarget::Record(record) if record.0 == 404))
         .map(|(row, _)| HostRefusal {
             row,
@@ -448,15 +456,12 @@ impl elzevir_app::editing::CatalogEditor for Editor {
     ) -> Result<elzevir_app::catalog::CatalogOutput, elzevir_app::editing::EditFailed> {
         use elzevir_app::catalog::CatalogRefusal;
         use elzevir_app::editing::{Edit, EditFailed};
-        if let Some(refusal) = heading_taken(&edit) {
+        if let Some(refusal) = heading_taken(&edit).or_else(|| host_refusal(&edit)) {
             return Err(EditFailed::Refused(refusal));
         }
         let read = match &edit {
             Edit::Work(update) => update.row_version,
-            // A host row naming record 404 stands for a record removed since the form was
-            // read (parts-and-host.md, item 22).
-            Edit::Instance(update) => host_refusal(update)
-                .map_or(Ok(update.row_version), |r| Err(EditFailed::Refused(r)))?,
+            Edit::Instance(update) => update.row_version,
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
             Edit::MoveInstance(movement) => movement.version,
@@ -533,6 +538,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 1
             }
             Edit::NewRecord(_)
+            | Edit::NewPart(_)
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
             | Edit::NewRelatedWork(_)
@@ -1308,7 +1314,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instance: update.instance,
             row_version: 2,
         },
-        Edit::NewRecord(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
+        Edit::NewRecord(_) | Edit::NewPart(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
             work: WorkId(900),
             instance: InstanceId(901),
             items: Vec::new(),
