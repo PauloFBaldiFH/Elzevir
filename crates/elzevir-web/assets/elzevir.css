@@ -2631,6 +2631,17 @@ main:has(.currencies) { max-width: 60rem; }
 .fund-table .fund-depth-5 { padding-left: 122px; }
 .fund-name-field { grid-column: span 2; }
 .currency-field textarea { padding: 7px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; min-width: 0; resize: vertical; }
+.item-batch-list form { display: grid; gap: 14px; }
+.item-batch-kind { margin: 0; padding: 0; border: 0; display: grid; gap: 2px; }
+.item-batch-kind legend { padding: 0 0 4px; font-size: 0.9rem; font-weight: 600; }
+.item-batch-kind .currency-check { padding-bottom: 0; }
+.item-batch-list textarea { font-family: var(--elzevir-font-mono, ui-monospace, monospace); }
+.item-batch-file input { padding: 6px; }
+.item-batch-list .currency-buttons { margin-top: 0; }
+.item-batch-report { margin-top: 20px; }
+.item-batch-scroll { overflow-x: auto; }
+.item-batch-missing-title { margin: 18px 0 6px; font-size: 1rem; }
+.item-batch-missing { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
 @media (max-width: 36rem) {
   .currency-table thead { display: none; }
   .currency-table, .currency-table tbody, .currency-table tr { display: block; }

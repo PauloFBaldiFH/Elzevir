@@ -310,6 +310,15 @@ pub(crate) fn add_grid_item(
 }
 
 impl ItemGridSource for ElzevirStore {
+    fn listed_items(
+        &self,
+        list: &elzevir_app::item_list::ItemList,
+    ) -> Result<Vec<elzevir_app::item_list::ListLine>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::item_list::listed_items(c, list))
+            .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
     fn grid_items(&self, instance: InstanceId) -> Result<Vec<GridItem>, CatalogReadError> {
         self.readers()
             .read(|c| {

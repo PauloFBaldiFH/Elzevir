@@ -254,7 +254,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 24] = [
+const TOOLS: [LinkEntry; 25] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -288,6 +288,13 @@ const TOOLS: [LinkEntry; 24] = [
         "mod-tools",
         "catalog",
         Some("/equipe/acervo/inventario"),
+        catalogues,
+    ),
+    link(
+        "tool-item-batches",
+        "mod-tools",
+        "catalog",
+        Some("/equipe/acervo/exemplares/lote"),
         catalogues,
     ),
     link(
