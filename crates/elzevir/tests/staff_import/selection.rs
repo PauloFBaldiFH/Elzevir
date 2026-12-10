@@ -331,12 +331,13 @@ fn verify_replay(replay: &Value, catalog: bool, patrons: bool, authorities: bool
 fn reviewed_mariadb_authority_from_the_full_koha_snapshot() {
     let root = tempfile::tempdir().unwrap();
     let file = root.path().join("snapshot.sql");
-    let dump = std::env::var_os("ELZEVIR_TEST_KOHA_DUMP")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| {
+    let dump = std::env::var_os("ELZEVIR_TEST_KOHA_DUMP").map_or_else(
+        || {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../samples-import-tool/koha sql sample.gz")
-        });
+        },
+        std::path::PathBuf::from,
+    );
     let gz =
         std::fs::File::open(dump).expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
     let mut sql = std::fs::File::create(&file).unwrap();
