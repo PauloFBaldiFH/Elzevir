@@ -79,7 +79,7 @@ pub(crate) fn pattern_name(t: &I18n, pattern: &Pattern) -> String {
 }
 
 /// The formula a factory row keeps until the library writes its own (item 12).
-fn factory_formula(t: &I18n, pattern: &Pattern) -> Option<String> {
+pub(crate) fn factory_formula(t: &I18n, pattern: &Pattern) -> Option<String> {
     if pattern.own_formula {
         return None;
     }

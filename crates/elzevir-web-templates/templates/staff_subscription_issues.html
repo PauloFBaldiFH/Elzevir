@@ -18,9 +18,39 @@
     <dt>{{ t.get("subscription-issues-missing") }}</dt><dd>{{ missing }}</dd>
   </dl>
 </section>
+{% for message in refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endfor %}
 <section aria-labelledby="issue-list-title">
   <h2 id="issue-list-title">{{ t.get("subscription-issues-all") }}</h2>
-  {% if rows.is_empty() %}<p class="muted">{{ t.get("subscription-issues-empty") }}</p>{% else %}{% include "staff_issue_table.html" %}{% endif %}
+  {% if rows.is_empty() %}<p class="muted">{{ t.get("subscription-issues-empty") }}</p>{% else %}{% if let Some(url) = actions_url %}
+  <form method="post" action="{{ url }}" class="issue-tick-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some(confirm) = confirm %}<div class="issue-delete-confirm" role="alert">
+      <p>{{ confirm.text }}</p>
+      <p class="muted">{{ t.get("issues-delete-warning") }}</p>
+      {% for tick in confirm.ticks %}<input type="hidden" name="confirmado" value="{{ tick }}">{% endfor %}
+      <p class="subscription-actions"><button type="submit" name="intent" value="apagar-confirmado" class="danger">{{ t.get("issues-delete-confirm") }}</button> <a class="tool-btn" href="{{ list_url }}">{{ t.get("issues-delete-cancel") }}</a></p>
+    </div>{% endif %}
+    {% let ticks = true %}{% include "staff_issue_table.html" %}
+    <p class="subscription-actions issue-tick-actions"><button type="submit" name="intent" value="receber" class="tool-btn">{{ t.get("issues-receive-ticked") }}</button> <button type="submit" name="intent" value="apagar" class="tool-btn issue-delete-ticked">{{ t.get("issues-delete-ticked") }}</button></p>
+  </form>{% else %}{% let ticks = false %}{% include "staff_issue_table.html" %}{% endif %}{% endif %}
 </section>
+{% if let Some(url) = actions_url %}<section class="issue-generate" aria-labelledby="issue-generate-title">
+  <h2 id="issue-generate-title">{{ t.get("issues-generate-title") }}</h2>
+  <p class="muted">{{ t.get("issues-generate-intro") }}</p>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset class="issue-generate-choice">
+      <legend class="visually-hidden">{{ t.get("issues-generate-title") }}</legend>
+      <label><input type="radio" name="gerar" value="atrasado"{% if generate.late %} checked{% endif %}> {{ t.get("issues-generate-late") }}</label>
+      <label><input type="radio" name="gerar" value="recebidos"{% if !generate.late %} checked{% endif %}> {{ t.get("issues-generate-arrived") }}</label>
+    </fieldset>
+    <div class="receive-fields issue-generate-fields">
+      <label>{{ t.get("issues-generate-count") }}<input name="quantos" type="number" min="1" max="99" inputmode="numeric" value="{{ generate.count }}"></label>
+      <label>{{ t.get("receive-skipped") }}<input name="skipped" type="number" min="0" max="99" inputmode="numeric" value="{{ generate.skipped }}"></label>
+    </div>
+    <label class="issue-generate-today"><input type="checkbox" name="hoje" value="1"{% if generate.today %} checked{% endif %}> {{ t.get("issues-generate-today") }}</label>
+    <p class="subscription-actions"><button type="submit" name="intent" value="gerar" class="tool-btn tool-primary">{{ t.get("issues-generate-button") }}</button></p>
+  </form>
+</section>{% endif %}
 </div>
 {% endblock %}

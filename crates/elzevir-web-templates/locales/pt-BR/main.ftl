@@ -2708,6 +2708,15 @@ contents-view = Ver
 contents-duplicate = Duplicar
 contents-copy-suffix = { $title } (cópia)
 contents-duplicated = Uma cópia em rascunho foi criada. Mude o que precisar e publique.
+contents-history = { $count ->
+    [one] Versões anteriores (1)
+   *[other] Versões anteriores ({ $count })
+}
+contents-history-hint = Cada gravação guarda o que a página dizia antes, até as 20 últimas versões. Restaurar põe uma versão de volta no formulário; nada muda até você salvar.
+contents-history-view = Ver
+contents-history-restore = Restaurar
+contents-history-restored = A versão gravada em { $when } está no formulário. Salve para mantê-la, ou saia sem salvar para deixar a página como está.
+contents-history-viewing = Versão anterior, gravada em { $when }. Os leitores veem a página atual, não esta.
 contents-link-standalone = Avulsa
 contents-preview-draft = Prévia: os leitores não veem esta página até ela ser publicada.
 contents-preview-scheduled = Prévia: os leitores só veem isto a partir do primeiro dia.
@@ -3511,6 +3520,35 @@ subscription-issues-done = { $count ->
    *[other] { $count } fascículos alterados.
 }
 subscription-issues-done-added = O fascículo não previsto foi acrescentado.
+subscription-issues-done-deleted = { $count ->
+    [one] { $count } fascículo apagado.
+   *[other] { $count } fascículos apagados.
+}
+subscription-issues-done-generated = { $count ->
+    [one] { $count } fascículo gerado.
+   *[other] { $count } fascículos gerados.
+}
+issues-tick-column = Marcar
+issues-tick-label = Marcar { $number }
+issues-receive-ticked = Receber ou alterar os marcados
+issues-delete-ticked = Apagar os marcados
+issues-none-ticked = Marque ao menos um fascículo antes.
+issues-stale = Um fascículo foi alterado ou apagado enquanto isso. A lista mostra como está agora: marque de novo.
+issues-delete-question = { $count ->
+    [one] Apagar { $count } fascículo: { $numbers }?
+   *[other] Apagar { $count } fascículos: { $numbers }?
+}
+issues-delete-warning = Não dá para desfazer. A numeração sai das listas de recebidos e faltando, e apagar o fascículo esperado prevê o próximo.
+issues-delete-confirm = Apagar
+issues-delete-cancel = Manter
+issues-generate-title = Gerar o próximo fascículo
+issues-generate-intro = Sem abrir o formulário: para passar de um fascículo que não chegou ou receber vários seguidos.
+issues-generate-late = Marcar o esperado como atrasado e prever o próximo
+issues-generate-arrived = Marcar esperados como recebidos, um após o outro
+issues-generate-count = Quantos marcar como recebidos
+issues-generate-today = A data prevista deles é hoje
+issues-generate-button = Gerar
+issues-generate-bad-count = Marque de 1 a 99 fascículos como recebidos.
 issue-receive = Receber fascículos
 receive-title = Receber fascículos de { $title }
 receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.

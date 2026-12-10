@@ -2722,6 +2722,15 @@ contents-view = View
 contents-duplicate = Duplicate
 contents-copy-suffix = { $title } (copy)
 contents-duplicated = A draft copy was made. Change what you need and publish it.
+contents-history = { $count ->
+    [one] Earlier versions (1)
+   *[other] Earlier versions ({ $count })
+}
+contents-history-hint = Each save keeps what the page said before, up to the last 20 versions. Restoring puts a version back into the form; nothing changes until you save.
+contents-history-view = View
+contents-history-restore = Restore
+contents-history-restored = The version saved on { $when } is in the form. Save to keep it, or leave without saving to keep the page as it is.
+contents-history-viewing = Earlier version, saved on { $when }. Readers see the current page, not this one.
 contents-link-standalone = Standalone
 contents-preview-draft = Preview: readers do not see this page until it is published.
 contents-preview-scheduled = Preview: readers see this from its first day.
@@ -3525,6 +3534,35 @@ subscription-issues-done = { $count ->
    *[other] { $count } issues changed.
 }
 subscription-issues-done-added = The issue the subscription did not expect was added.
+subscription-issues-done-deleted = { $count ->
+    [one] { $count } issue deleted.
+   *[other] { $count } issues deleted.
+}
+subscription-issues-done-generated = { $count ->
+    [one] { $count } issue generated.
+   *[other] { $count } issues generated.
+}
+issues-tick-column = Select
+issues-tick-label = Select { $number }
+issues-receive-ticked = Receive or change the ticked issues
+issues-delete-ticked = Delete the ticked issues
+issues-none-ticked = Tick at least one issue first.
+issues-stale = An issue changed or was deleted meanwhile. The list shows it as it is now: tick again.
+issues-delete-question = { $count ->
+    [one] Delete { $count } issue: { $numbers }?
+   *[other] Delete { $count } issues: { $numbers }?
+}
+issues-delete-warning = This cannot be undone. Their numbers leave the received and missing lists, and deleting the expected issue predicts the next one.
+issues-delete-confirm = Delete
+issues-delete-cancel = Keep them
+issues-generate-title = Generate the next issue
+issues-generate-intro = Without opening the form: to move past an issue that has not come, or to receive several in a row.
+issues-generate-late = Mark the expected issue late and predict the next
+issues-generate-arrived = Mark expected issues arrived, one after the other
+issues-generate-count = How many to mark arrived
+issues-generate-today = Their planned date is today
+issues-generate-button = Generate
+issues-generate-bad-count = Mark 1 to 99 issues arrived.
 issue-receive = Receive issues
 receive-title = Receive issues of { $title }
 receive-intro = Change what arrived, what is late or missing, then save: the next expected issue is predicted for you.

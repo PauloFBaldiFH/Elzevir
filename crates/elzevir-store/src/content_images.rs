@@ -70,7 +70,9 @@ pub(crate) fn forget(
         .collect();
     {
         let mut bodies = connection
-            .prepare("SELECT body FROM contents")
+            // An image only an earlier version of a page names is kept, so that
+            // version can be restored (page-builder.md, item 35).
+            .prepare("SELECT body FROM contents UNION ALL SELECT body FROM content_versions")
             .map_err(StoreError::from)?;
         let mut rows = bodies.query([]).map_err(StoreError::from)?;
         while let Some(row) = rows.next().map_err(StoreError::from)? {

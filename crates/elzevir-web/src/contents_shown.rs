@@ -72,10 +72,6 @@ pub(crate) fn reader_url(content: &Content) -> String {
 /// An editor's preview of a news item or page, whatever its state: the staff reading page
 /// with a note on why readers do not see it, when they do not (page-builder.md, item 8).
 pub(crate) async fn preview(state: &AppState, content: &Content) -> Response {
-    let pages = PageAddresses::for_preview(state, content.draft.audience)
-        .await
-        .with_branches(state, [&content.draft.body])
-        .await;
     let t = &state.inner.i18n;
     let note = match content.draft.dates.status(today(state)) {
         ContentStatus::Draft => Some("contents-preview-draft"),
@@ -83,10 +79,25 @@ pub(crate) async fn preview(state: &AppState, content: &Content) -> Response {
         ContentStatus::Expired => Some("contents-preview-expired"),
         ContentStatus::Published => None,
     };
+    preview_noted(state, content, note.map(|key| t.get(key))).await
+}
+
+/// `content` as readers will see it, under `note` when there is one: why they do not
+/// see it yet, or that it is an earlier version (page-builder.md, item 35).
+pub(crate) async fn preview_noted(
+    state: &AppState,
+    content: &Content,
+    note: Option<String>,
+) -> Response {
+    let pages = PageAddresses::for_preview(state, content.draft.audience)
+        .await
+        .with_branches(state, [&content.draft.body])
+        .await;
+    let t = &state.inner.i18n;
     render(&StaffContentPage {
         t,
         content: read(t, content, Side::Staff, true, &pages),
-        preview: note.map(|key| t.get(key)),
+        preview: note,
     })
 }
 

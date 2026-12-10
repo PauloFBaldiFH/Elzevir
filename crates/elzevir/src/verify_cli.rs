@@ -75,6 +75,8 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::StatusDates => ("item status dates", "itemnumber"),
         Table::Suggestions => ("purchase suggestions", "suggestionid"),
         Table::Currencies => ("currencies", "currency"),
+        Table::Budgets => ("budgets", "budget_period_id"),
+        Table::Funds => ("funds", "budget_id"),
     }
 }
 
@@ -106,6 +108,14 @@ fn cause(cause: &Cause) -> String {
         Cause::Currency(why) => format!(
             "a currency left out {}",
             crate::koha_currencies_cli::leftover(*why)
+        ),
+        Cause::Budget(why) => format!(
+            "a budget left out {}",
+            crate::koha_budgets_cli::budget_leftover(*why)
+        ),
+        Cause::Fund(why) => format!(
+            "a fund left out {}",
+            crate::koha_budgets_cli::fund_leftover(*why)
         ),
     }
 }

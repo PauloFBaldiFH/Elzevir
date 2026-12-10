@@ -104,7 +104,7 @@ Every example in this specification and in its tests is fictional. Nothing from 
 
 ### History (part i)
 
-35. **History.** Each save keeps the page's previous content (title, format, body) as a version, with its author and time, up to 20 versions per page; the oldest goes first. The form lists them with "View" and "Restore", which puts a version back into the form, to be saved as usual. Removing a page removes its history.
+35. **History.** Each save keeps the page's previous content (title, format, body) as a version, with its author and time, up to 20 versions per page; the oldest goes first. A save that leaves the title, format and body as they were (a new window or new links, say) keeps nothing, and news and area entries keep no history: only the words are versioned, while the address, state, window and links stay as the page has them now. The form lists the versions, newest first, under "Earlier versions" with "View" and "Restore". "View" (`/equipe/conteudo/{id}/versoes/{n}`) draws a version as readers would see it, with a note that it is not the current page. "Restore" (`/equipe/conteudo/{id}?versao={n}`) puts a version's words back into the form over the page's current version, to be saved as usual (and refused as usual if the page changed meanwhile); nothing changes until then. A version number of another page, or of news, gives 404. Removing a page removes its history. The hourly run keeps an image that only an earlier version names, so that version can still be restored ([news and pages](news-and-pages.md), item 19). The versions live in `content_versions` (migration 148); the switch brings none, since Koha keeps no history of its pages.
 
 ### The Koha switch (parts a and f)
 
@@ -133,6 +133,7 @@ Every example in this specification and in its tests is fictional. Nothing from 
 18. A Showcase on a public list that becomes private, or is removed, shows nothing to readers and "No titles to show" in the preview.
 19. A search for `horario` finds the page `Horário de funcionamento`; a draft, an expired page, a staff page and another branch's page are not found; the catalog's count for the same words does not change.
 20. `opac-page.pl?page_id=99` for a page Koha had but the switch left behind gives 404; `opac-page.pl?page_id=abc` gives 404.
+21. A page saved 25 times keeps its last 20 earlier versions; restoring the oldest one, written in Markdown, into a page now in blocks gives the Markdown form with that text, and saving it keeps the blocks as the newest version and drops the oldest, so 20 remain.
 
 ## 3. Origin in Koha
 

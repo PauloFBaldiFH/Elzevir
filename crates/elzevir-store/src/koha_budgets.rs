@@ -7,13 +7,14 @@
 //! has free, which Koha only warns about, are not refused here (item 10 holds for the
 //! changes staff make afterward). The plan already left out what breaks the tree.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::budgets::BudgetOutput;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaBudget, KohaFund};
+use elzevir_app::koha_verify::FoundFund;
 use elzevir_domain::acquisitions::amount::Amount;
-use elzevir_domain::acquisitions::budget::BudgetId;
+use elzevir_domain::acquisitions::budget::{Budget, BudgetId};
 use elzevir_domain::acquisitions::fund::Percent;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -181,4 +182,76 @@ fn write_fund(
     }
     remember(connection, FUND_KEY, koha.koha_id, id)?;
     Ok(id)
+}
+
+/// The budgets the switch brought, by Koha number, for `verify-koha`.
+pub(crate) fn koha_budgets(
+    connection: &Connection,
+) -> Result<BTreeMap<String, Budget>, rusqlite::Error> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, b.description, b.first_day, b.last_day, b.total, b.active, b.locked
+         FROM koha_keys k JOIN budgets b ON b.id = k.local_id WHERE k.kind = ?1",
+    )?;
+    statement
+        .query_map([BUDGET_KEY], |row| {
+            Ok((row.get(0)?, crate::budgets::budget_row(row)?))
+        })?
+        .collect()
+}
+
+/// The funds the switch brought, by Koha number, with their budget, parent and branch as
+/// Koha's numbers and code and their staff as logins, for `verify-koha`.
+pub(crate) fn koha_funds(
+    connection: &Connection,
+) -> Result<BTreeMap<String, FoundFund>, rusqlite::Error> {
+    // The columns 1 to 10 are those `fund_row` reads; 9 is the owner's login here.
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, f.parent_id, f.code, f.name, f.branch_id, f.allocated,
+                f.warn_percent, f.warn_amount, f.notes, s.login, f.access,
+                kb.koha_key, kp.koha_key, kc.code, f.id
+         FROM koha_keys k
+         JOIN funds f ON f.id = k.local_id
+         LEFT JOIN staff_accounts s ON s.id = f.owner_id
+         LEFT JOIN koha_keys kb ON kb.kind = ?2 AND kb.local_id = f.budget_id
+         LEFT JOIN koha_keys kp ON kp.kind = ?1 AND kp.local_id = f.parent_id
+         LEFT JOIN koha_codes kc ON kc.kind = ?3 AND kc.local_id = f.branch_id
+         WHERE k.kind = ?1",
+    )?;
+    let rows: Vec<(String, i64, FoundFund)> = statement
+        .query_map(params![FUND_KEY, BUDGET_KEY, Coded::Branch as i64], |row| {
+            let mut fund = crate::funds::fund_row(row)?;
+            fund.parent = None;
+            fund.branch = None;
+            Ok((
+                row.get(0)?,
+                row.get(14)?,
+                FoundFund {
+                    budget: row.get(11)?,
+                    parent: row.get(12)?,
+                    branch: row.get(13)?,
+                    fund,
+                    owner: row.get(9)?,
+                    users: BTreeSet::new(),
+                },
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut users = connection.prepare(
+        "SELECT s.login FROM fund_users u JOIN staff_accounts s ON s.id = u.staff_id
+         WHERE u.fund_id = ?1",
+    )?;
+    rows.into_iter()
+        .map(|(number, id, mut found)| {
+            found.users = users
+                .query_map([id], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
+            Ok((number, found))
+        })
+        .collect()
+}
+
+/// The logins of every staff account, for the owners and users `verify-koha` expects.
+pub(crate) fn staff_logins(connection: &Connection) -> Result<BTreeSet<String>, rusqlite::Error> {
+    let mut statement = connection.prepare("SELECT login FROM staff_accounts")?;
+    statement.query_map([], |row| row.get(0))?.collect()
 }

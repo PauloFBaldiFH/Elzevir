@@ -30,6 +30,7 @@ mod circulation;
 mod circulation_rules;
 mod citation;
 mod content_blocks;
+mod content_history;
 mod content_media;
 mod contents;
 mod contents_shown;
@@ -1018,13 +1019,14 @@ fn appearance_routes() -> Router<AppState> {
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
     use serials::{
-        frequencies, issues, patterns, receive, subscription_form, subscription_page, subscriptions,
+        frequencies, issue_actions, issues, patterns, receive, subscription_form,
+        subscription_page, subscriptions,
     };
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
         .route(
             "/equipe/periodicos/assinaturas/{id}/fasciculos",
-            get(issues::page),
+            get(issues::page).post(issue_actions::act),
         )
         .route(
             "/equipe/periodicos/assinaturas/{id}/receber",
@@ -1179,6 +1181,10 @@ fn content_routes() -> Router<AppState> {
         .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
         .route("/equipe/conteudo/{id}/duplicar", post(contents::duplicate))
         .route("/equipe/conteudo/{id}/ver", get(contents::view))
+        .route(
+            "/equipe/conteudo/{id}/versoes/{version}",
+            get(content_history::view),
+        )
         .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
         .route("/equipe/pagina/{address}", get(contents_shown::staff_page))
         .route("/news", get(contents_shown::opac_news_list))
