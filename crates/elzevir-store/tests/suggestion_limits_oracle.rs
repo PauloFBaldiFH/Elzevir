@@ -18,6 +18,7 @@ use elzevir_app::patrons::{
 use elzevir_app::purchase_suggestions::{
     NewSuggestion, PurchaseSuggestions, SuggestionFields, SuggestionRefusal,
 };
+use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::suggestion::{LimitRefusal, SuggestionLimits, SuggestionStatus};
@@ -208,6 +209,7 @@ fn the_form_accepts_and_refuses_what_koha_s_did() {
                 instance: None,
                 today: TODAY,
                 limits: Some(limits),
+                cost: SuggestionCost::default(),
             },
         );
         let expected = if name == "same: accent left out" {
