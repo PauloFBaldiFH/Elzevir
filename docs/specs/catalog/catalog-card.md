@@ -1,0 +1,58 @@
+# Catalog card and reference (v0)
+
+> Status: v0, part 10 of the catalog interface review (Paulo approved the plan on 2026-12-04: "printed catalog card and references, with a spec"). Based on the [record toolbar](listing.md), items 45f to 45i, the [citation and interchange formats](citation-and-interchange.md), the [labels](labels.md) printer, ABNT NBR 6023:2018 (with its 2025 update, which does not change books) and the Brazilian practice for the catalog card printed on the back of the title page (AACR2 and ISBD punctuation, 7.5 cm by 12.5 cm).
+
+The "Catalog card / References" button of the record toolbar opens a dialog with the Instance's catalog card, ready to print, and its reference in the ABNT format, ready to copy. Both come from the MARC21 record the export already writes, like the citation formats, so what the cataloguer sees is what a MARC export carries.
+
+## 1. Behavior
+
+### Where
+
+1. **Record toolbar.** "Catalog card / References" (until now disabled, "Coming soon") opens the dialog for the Instance in focus, else for the first Instance of the Work in focus, else for the family's first Instance, as the "+" buttons of the column headers do ([listing](listing.md), item 45h). The Export menu of each Instance block also gains "Catalog card / Reference", for that Instance.
+2. `GET /equipe/acervo/instancia/{id}/ficha` answers the dialog's content (a fragment). It requires a staff session (401 without one). A missing Instance answers 404; a record that cannot be written as MARC answers 500 with the reason, as the staff citation does ([citation](citation-and-interchange.md), item 4).
+3. The dialog has two parts, the card first, then the reference, and ends with the four citation formats as downloads (RIS, BibTeX, MODS, Dublin Core). `Esc` or "Close" closes it. It is a `<dialog>`, modal, with focus on its first button.
+
+### Reference (ABNT NBR 6023)
+
+4. One reference of the Instance as a book (NBR 6023, 7.1), in this order: authorship, **title** (bold): subtitle, edition, place: publisher, date, pages or volumes, (series). Elements are separated by `. ` and the reference ends with a full stop; an element that already ends with a full stop (`ed.`, an initial) does not get a second one.
+5. **Authorship.** The names come from `100`, `110`, `111` and, after them, from each `700`, `710` and `711` without a second indicator `2` whose relator (`$4`, else `$e`) is empty or author (`aut`, `author`, `autor`). All of them are given, separated by `; ` (NBR 6023, 8.1.1.2, recommends giving all of them when there are four or more).
+   - A person whose name is entered by the surname (first indicator `1`, or blank, as many records leave it, when the name has a comma) is `SURNAME, Forenames`: the text before the first `, ` in capitals, then the rest as recorded. A person entered by the forename (indicator `0`) or a family (indicator `3`) is the whole `$a` in capitals. Dates (`$d`), fuller forms (`$q`), titles (`$c`) and relators are left out; a trailing `,` or `:` is removed, and a trailing `.` only after a word of two or more letters, so `Smith, J. R.` keeps its initial's full stop.
+   - An organization (`110`, `710`) is `$a` in capitals, followed by each `$b` as recorded (`BRASIL. Ministério da Justiça`). A meeting (`111`, `711`) is `$a` in capitals followed by its number, date and place as recorded.
+6. **Responsibility.** With no author, the names of `700`, `710` and `711` whose relator is editor (`edt`, `editor`), organizer (`org.`, `organizer`, `organizador`), coordinator (`coord.`, `coordinator`, `coordenador`) or compiler (`com`, `compiler`, `compilador`) take the authorship, written as in item 5, followed by the first one's role in parentheses: `(ed.)`, `(org.)`, `(coord.)` or `(comp.)` (NBR 6023, 8.1.1.5).
+7. **No authorship.** The reference starts with the title, whose first word is in capitals, and, when the title begins with an article (the nonfiling characters of the second indicator of `245`), the word after it too (`O GUARANI`, `DEMOCRACIA e participação`; NBR 6023, 8.1.1.8). The title is then not bold.
+8. **Title.** `245 $a`, `$n` and `$p`, without the trailing ISBD punctuation (` /`, ` :`, ` ;`, ` =`); then, when there is a `$b`, `: ` and `$b` the same way. The subtitle is not bold.
+9. **Edition.** `250 $a` as recorded (`2. ed.`, `3. ed. rev. e atual.`). A first edition (`1. ed.`, `1a ed.`, `1st ed.`) is left out, since NBR 6023 gives the edition from the second on.
+10. **Publication.** From the first `264` with second indicator `1`, else the first `260`: the first `$a`, the first `$b` and the first `$c`, each without trailing ISBD punctuation, as `Place: Publisher, date`. An unknown place is `[S. l.]`, an unknown publisher `[s. n.]`, both `[S. l.: s. n.]`.
+11. **Date.** As recorded (`2004`, `c1993`, `[1969?]`). Without one, the first date of `008` (positions 07 to 10) in brackets, a `u` in it read as an unknown digit: `[1983]`, `[198-?]`, `[19--?]`. When `008` has no date either, `[s. d.]`, which NBR 6023:2018 no longer accepts: the cataloguer should give the record a date.
+12. **Pages and series** (complementary elements, always given when the record has them). `300 $a` without its trailing ` :`, ` ;` and ` +` (`215 p.`, `xv, 320 p.`, `4 v.`). The series from the first `490`, else `440`, else `830`: `$a` without trailing punctuation and, when there is a `$v`, `, ` and the number, in parentheses (`(Formação Humana na Escola, 4)`).
+13. Translators, illustrators and other responsibilities, notes and the ISBN are not given (complementary elements left out of every reference alike, NBR 6023, 7.1.2).
+14. The dialog shows the reference with the title in bold and a "Copy" button that copies it as formatted text (the title in bold) and as plain text, for editors that take only text.
+
+### Catalog card
+
+15. The card follows the Brazilian practice for the card printed on the back of the title page: AACR2 descriptive cataloguing with ISBD punctuation as recorded in the MARC record, on a 12.5 cm by 7.5 cm card that grows downwards when the text needs it. Its parts, from the top:
+    - **Call number**, in the left margin, beside the heading: the call number of the Instance's first Item with a call number (`952 $o`), without its classification number (the class goes at the foot), one part per line, as on a spine label ([labels](labels.md)): `A848d`. Without a call number, the margin is empty.
+    - **Heading** (main entry), at the first indention: `100`, `110`, `111` or `130`, its subfields as recorded, without relators (`$e`, `$4`) and links (`$0`, `$1`).
+    - **Body**, a paragraph whose first line starts at the second indention and whose other lines go back to the first: `245` (subfields `a`, `n`, `p`, `b`, `c`, as recorded), then the edition (`250`), then the publication (`264` with second indicator `1`, else `260`), the areas separated by `. – ` (an area that already ends with a full stop gets only ` – `).
+    - **Physical description**, a paragraph at the second indention: `300` as recorded, then the series in parentheses (`490`, else `440`, else `830`), separated by `. – `.
+    - **Notes**, one paragraph each at the second indention: every `5XX` in the record's order, except the summary (`520`) and local notes (`59X`).
+    - **Standard numbers**, a paragraph each at the second indention: `ISBN` and each `020 $a` (with `$q` in parentheses), `ISSN` and each `022 $a`.
+    - **Tracings**, one paragraph at the second indention: the subjects numbered in Arabic numerals (`1. Democracia. 2. Participação política – Brasil.`), each `6XX` except `69X` as its main part followed by its subdivisions (`$v`, `$x`, `$y`, `$z`) joined by ` – `; then the added entries numbered in Roman numerals: each `700`, `710`, `711` and `730` without relators or links, `Título.` when the title is traced (first indicator `1` of `245`) and there is a main entry, and `Série.` for a traced series (`440`, `800`, `810`, `811`, `830`).
+    - **Classification**, at the foot, aligned right: `CDD` and `082 $a`, and `CDU` and `080 $a`, when the record has them.
+16. With no main entry (a title main entry), the body starts at the first indention and its other lines go to the second (hanging indention), as AACR2 lays out a title main entry card.
+17. The dialog shows the card at its printed proportions, in the page's colors and in a serif face, with "Print" and "Copy text". "Print" opens `GET /equipe/acervo/instancia/{id}/ficha.pdf`, a PDF typeset by the labels printer (Typst) on a 12.5 cm by 7.5 cm page with the card's border, in the serif face built into Typst, 10 points; without a staff session it sends to the login, as the spine labels do. "Copy text" copies the card as lines of text.
+18. The library can replace the card template, like the label templates: `catalog_card = "templates/card.typ"` under `[printing]` in `elzevir.toml`, relative to the data directory ([labels](labels.md), item 5).
+
+### Out of scope
+
+19. The line with the name and registration number (CRB) of the librarian who made the card, required for theses and dissertations; the thesis note (`502`) is printed as recorded. References in other formats (APA, Vancouver), in the OPAC, and for articles, chapters and electronic documents; the reference of a Work with no Instance. Cards for more than one Instance at a time.
+
+## 2. Origin in Koha
+
+Koha prints neither cards nor ABNT references. Its closest feature is the ISBD view (`ISBD` and `OPACISBD` preferences, `C4::Biblio::GetISBDView`), a template over MARC subfields. Elzevir keeps its formats fixed, as it does with the citation formats, and follows the Brazilian practice; the card template can be replaced (item 18).
+
+## 3. Tests
+
+- App unit tests per element of the reference (each kind of name, more than one author, responsibility, no author with and without an article, edition, unknown place, publisher and date, `008` dates, pages, series) and of the card (heading, body with and without a main entry, areas and their punctuation, notes, standard numbers, tracings in Arabic and Roman numerals, classification, call number without its class).
+- Snapshots (`insta`) of the reference and the card of records from the 200-record staff export.
+- Web: the dialog (401, 404, the reference and the card in it, the four formats), the PDF (401, 404, a PDF of one page), and the toolbar button enabled.

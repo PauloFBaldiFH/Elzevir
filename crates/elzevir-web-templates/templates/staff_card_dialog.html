@@ -1,0 +1,39 @@
+<div class="card-dialog-body">
+  <header class="card-dialog-head">
+    <h2 id="card-dialog-title">{{ t.get("card-dialog-title") }}</h2>
+    <button type="button" class="tool-btn card-dialog-close" data-action="card-close" aria-label="{{ t.get("card-close") }}" title="{{ t.get("card-close") }}">×</button>
+  </header>
+  <section class="card-part" aria-labelledby="card-card-title">
+    <h3 id="card-card-title">{{ t.get("card-card") }}</h3>
+    <div class="catalog-card{% if card.heading.is_none() %} title-entry{% endif %}" lang="pt">
+      <div class="catalog-card-top">
+        <div class="catalog-card-margin">{% for line in card.call_number %}<span>{{ line }}</span>{% endfor %}</div>
+        <div class="catalog-card-entry">{% if let Some(heading) = card.heading %}<p class="catalog-card-heading">{{ heading }}</p>{% endif %}<p class="catalog-card-body">{{ card.body }}</p></div>
+      </div>
+      {% for paragraph in card.paragraphs %}<p class="catalog-card-paragraph">{{ paragraph }}</p>{% endfor %}
+      {% if !card.tracings.is_empty() %}<p class="catalog-card-paragraph catalog-card-tracings">{{ card.tracings }}</p>{% endif %}
+      {% if !card.classification.is_empty() %}<p class="catalog-card-class">{% for number in card.classification %}<span>{{ number }}</span>{% endfor %}</p>{% endif %}
+    </div>
+    <div class="card-buttons">
+      <a class="tool-btn" href="/equipe/acervo/instancia/{{ id }}/ficha.pdf" target="_blank" rel="noopener"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-slip"></use></svg>{{ t.get("card-print") }}</a>
+      <button type="button" class="tool-btn" data-action="card-copy" data-text="{{ card_text }}" autofocus>{{ t.get("card-copy-text") }}</button>
+    </div>
+  </section>
+  <section class="card-part" aria-labelledby="card-reference-title">
+    <h3 id="card-reference-title">{{ t.get("card-reference") }}</h3>
+    <p class="card-reference" lang="pt">{{ before }}{% if !title.is_empty() %}<strong>{{ title }}</strong>{% endif %}{{ after }}</p>
+    <div class="card-buttons">
+      <button type="button" class="tool-btn" data-action="card-copy" data-text="{{ reference_text }}" data-html="1">{{ t.get("card-copy") }}</button>
+    </div>
+  </section>
+  <section class="card-part card-formats" aria-labelledby="card-formats-title">
+    <h3 id="card-formats-title">{{ t.get("card-formats") }}</h3>
+    <p class="card-buttons">
+      <a class="tool-btn" href="/equipe/acervo/instancia/{{ id }}/citacao?format=ris" download>RIS</a>
+      <a class="tool-btn" href="/equipe/acervo/instancia/{{ id }}/citacao?format=bibtex" download>BibTeX</a>
+      <a class="tool-btn" href="/equipe/acervo/instancia/{{ id }}/citacao?format=mods" download>MODS</a>
+      <a class="tool-btn" href="/equipe/acervo/instancia/{{ id }}/citacao?format=dc" download>Dublin Core</a>
+    </p>
+  </section>
+  <p class="card-copied" role="status" aria-live="polite" data-copied="{{ t.get("card-copied") }}"></p>
+</div>

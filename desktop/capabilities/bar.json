@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "bar",
+  "description": "The local bar and panel webview. The web view of the server is not listed, so it has no IPC access.",
+  "local": true,
+  "webviews": ["bar"],
+  "permissions": [
+    "allow-bar-open",
+    "allow-download-open",
+    "allow-download-folder",
+    "allow-panel-copy",
+    "allow-clipboard-write",
+    "allow-clipboard-read",
+    "allow-close-keep",
+    "allow-close-stop",
+    "allow-show-panel",
+    "allow-show-web",
+    "allow-panel-start",
+    "allow-panel-write",
+    "allow-panel-resize",
+    "allow-update-install"
+  ]
+}

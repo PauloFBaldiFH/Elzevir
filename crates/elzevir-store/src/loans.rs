@@ -22,6 +22,7 @@ use crate::calendar::read_calendar;
 use crate::catalog::exists;
 use crate::circulation_rules::read_rules;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
+use crate::guarantors::family_debt;
 use crate::holds::{ItemHold, fill_at_checkout, hold_for_checkout};
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
@@ -275,6 +276,7 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
             suspended,
             patron_expired: expires < request.at.date(),
             owed,
+            family: family_debt(connection, request.patron).map_err(storage)?,
             item: item.facts,
             too_many: too_many(&rules, &query, &loans),
             held_for_another: held_for_another(answered, request.patron),

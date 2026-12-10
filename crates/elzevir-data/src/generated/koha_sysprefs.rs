@@ -562,7 +562,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AutoApprovePatronProfileSettings",
         default: "0",
-        field: None,
+        field: Some("[opac] approve_details"),
         secret: false,
     },
     KohaSyspref {
@@ -778,7 +778,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "BorrowerRenewalPeriodBase",
         default: "now",
-        field: None,
+        field: Some("[circulation] enrolment_renewal_base"),
         secret: false,
     },
     KohaSyspref {
@@ -1762,7 +1762,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "GoogleJackets",
         default: "0",
-        field: None,
+        field: Some("[covers] sources"),
         secret: false,
     },
     KohaSyspref {
@@ -2668,7 +2668,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACAmazonCoverImages",
         default: "0",
-        field: None,
+        field: Some("[covers] sources"),
         secret: false,
     },
     KohaSyspref {
@@ -2680,7 +2680,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACBaseURL",
         default: "",
-        field: Some("[oai] base_url"),
+        field: Some("[oai] base_url, [opac] address"),
         secret: false,
     },
     KohaSyspref {
@@ -2824,7 +2824,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACPatronDetails",
         default: "1",
-        field: None,
+        field: Some("[opac] patron_details"),
         secret: false,
     },
     KohaSyspref {
@@ -3298,7 +3298,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacResetPassword",
         default: "0",
-        field: None,
+        field: Some("[opac] password_reset"),
         secret: false,
     },
     KohaSyspref {
@@ -3364,7 +3364,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpenLibraryCovers",
         default: "0",
-        field: None,
+        field: Some("[covers] sources"),
         secret: false,
     },
     KohaSyspref {
@@ -3538,7 +3538,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistration",
         default: "0",
-        field: None,
+        field: Some("[opac] self_registration"),
         secret: false,
     },
     KohaSyspref {
@@ -3574,7 +3574,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistrationDefaultCategory",
         default: "",
-        field: None,
+        field: Some("[opac] self_registration_category"),
         secret: false,
     },
     KohaSyspref {
@@ -3586,13 +3586,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistrationExpireTemporaryAccountsDelay",
         default: "0",
-        field: None,
+        field: Some("[opac] self_registration_waiting_days"),
         secret: false,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationLibraryList",
         default: "",
-        field: None,
+        field: Some("[opac] self_registration_branches"),
         secret: false,
     },
     KohaSyspref {
@@ -3604,7 +3604,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistrationVerifyByEmail",
         default: "0",
-        field: None,
+        field: Some("[opac] self_registration_verify"),
         secret: false,
     },
     KohaSyspref {
@@ -3658,7 +3658,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PreserveSerialNotes",
         default: "1",
-        field: None,
+        field: Some("[serials] carry_notes"),
         secret: false,
     },
     KohaSyspref {

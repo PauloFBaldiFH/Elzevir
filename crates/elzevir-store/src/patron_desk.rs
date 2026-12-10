@@ -14,6 +14,7 @@ use elzevir_app::patrons::{
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -36,17 +37,18 @@ fn optional_day(text: Option<&str>) -> rusqlite::Result<Option<Date>> {
     text.map(day).transpose()
 }
 
-const PATRON: &str = "SELECT p.id, p.row_version, p.cardnumber, p.surname, p.first_name, p.cpf,
+pub(crate) const PATRON: &str =
+    "SELECT p.id, p.row_version, p.cardnumber, p.surname, p.first_name, p.cpf,
                              p.date_of_birth, p.email, p.phone, p.address, p.branch_id,
                              p.category_id, p.enrolled, p.expires, p.staff_note,
                              p.reading_history, b.name, c.name,
-                             p.password_hash IS NOT NULL, p.auto_renew
+                             p.password_hash IS NOT NULL, p.auto_renew, p.mobile_number
                       FROM patrons p
                       JOIN branches b ON b.id = p.branch_id
                       JOIN patron_categories c ON c.id = p.category_id
                       WHERE p.id = ?1 AND p.anonymized_at IS NULL";
 
-fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
+pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
     let cpf: Option<String> = row.get(5)?;
     Ok(Patron {
         id: PatronId(row.get(0)?),
@@ -60,6 +62,10 @@ fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
             date_of_birth: optional_day(row.get::<_, Option<String>>(6)?.as_deref())?,
             email: row.get(7)?,
             phone: row.get(8)?,
+            // A number that no longer parses is shown as absent, as the CPF is.
+            mobile_number: row
+                .get::<_, Option<String>>(20)?
+                .and_then(|number| MobileNumber::try_from(number).ok()),
             address: row.get(9)?,
             branch: BranchId(row.get(10)?),
             category: PatronCategoryId(row.get(11)?),
@@ -77,6 +83,7 @@ fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
         category_name: row.get(17)?,
         has_password: row.get(18)?,
         extra_lines: Vec::new(),
+        guarantors: elzevir_app::guarantors::Guarantors::default(),
         due_notices: DueNotices::default(),
         auto_renew: row.get(19)?,
     })
@@ -101,6 +108,8 @@ const SEARCH: &str = "SELECT p.id, p.cardnumber, p.surname, p.first_name, c.name
                       JOIN branches b ON b.id = p.branch_id
                       WHERE p.anonymized_at IS NULL
                         AND (p.cardnumber = ?1
+                         OR p.id IN (SELECT patron_id FROM patron_former_cards
+                                     WHERE cardnumber = ?1)
                          OR p.cpf = ?2
                          OR (?3 IS NOT NULL
                              AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'
@@ -176,6 +185,7 @@ impl PatronDesk for ElzevirStore {
                 };
                 patron.fields.extra = crate::patron_fields::values_of(c, id.0)?;
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, false)?;
+                patron.guarantors = crate::guarantors::read(c, id)?;
                 patron.due_notices = crate::due_notices::read(c, DueNoticeOwner::Patron(id))?;
                 Ok(Some(patron))
             })
@@ -227,7 +237,8 @@ impl PatronDesk for ElzevirStore {
             .read(|c| {
                 let mut statement = c.prepare_cached(
                     "SELECT c.id, c.name, c.enrolment_months, c.enrolment_until,
-                            (SELECT count(*) FROM patrons p WHERE p.category_id = c.id)
+                            (SELECT count(*) FROM patrons p WHERE p.category_id = c.id),
+                            c.guarantee, c.may_guarantee, c.guarantees_limit, c.family_limit
                      FROM patron_categories c ORDER BY c.name, c.id",
                 )?;
                 let rows = statement.query_map([], |row| {
@@ -245,10 +256,33 @@ impl PatronDesk for ElzevirStore {
                         name: row.get(1)?,
                         enrolment,
                         patrons: u64::try_from(row.get::<_, i64>(4)?).unwrap_or(0),
+                        guarantee: elzevir_domain::guarantor::GuaranteeRule::from_number(
+                            row.get(5)?,
+                        ),
+                        may_guarantee: row.get::<_, i64>(6)? != 0,
+                        limits: elzevir_domain::guarantor::GuaranteeLimits {
+                            guarantees: row.get::<_, Option<i64>>(7)?.map(Money),
+                            family: row.get::<_, Option<i64>>(8)?.map(Money),
+                        },
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
             })
+            .map_err(unavailable)
+    }
+
+    fn guarantors(
+        &self,
+        id: PatronId,
+    ) -> Result<elzevir_app::guarantors::Guarantors, PatronDeskError> {
+        self.readers()
+            .read(|c| crate::guarantors::read(c, id))
+            .map_err(unavailable)
+    }
+
+    fn relationships(&self) -> Result<Vec<String>, PatronDeskError> {
+        self.readers()
+            .read(crate::guarantors::relationships)
             .map_err(unavailable)
     }
 
@@ -292,11 +326,13 @@ impl PatronAccounts for ElzevirStore {
                 };
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, true)?;
                 patron.due_notices = crate::due_notices::read(c, DueNoticeOwner::Patron(id))?;
-                Ok(Some(patron))
+                let view = crate::guarantors::opac_view(c, id)?;
+                let shared = crate::guarantors::shared(c, id)?;
+                Ok(Some((patron, view, shared)))
             })
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
             .map(|patron| {
-                patron.map(|patron| PatronAccount {
+                patron.map(|(patron, guarantor_view, shared)| PatronAccount {
                     name: patron.fields.first_name.as_deref().map_or_else(
                         || patron.fields.surname.clone(),
                         |first| format!("{first} {}", patron.fields.surname),
@@ -310,6 +346,8 @@ impl PatronAccounts for ElzevirStore {
                     extra_lines: patron.extra_lines,
                     due_notices: patron.due_notices,
                     auto_renew: patron.auto_renew,
+                    guarantor_view,
+                    shared,
                     has_email: patron
                         .fields
                         .email
@@ -355,6 +393,22 @@ impl PatronAccounts for ElzevirStore {
 
     fn set_auto_renew(&self, id: PatronId, on: bool) -> Result<(), PatronAccountError> {
         let command = WriteCommand::Patrons(PatronCommand::SetAutoRenew { patron: id, on });
+        // No staff member acts: the audit log keeps the patron inside the command.
+        let pending = self
+            .submit(command)
+            .map_err(|error| PatronAccountError(error.to_string()))?;
+        match pending.wait() {
+            Ok(_) => Ok(()),
+            Err(failure) => Err(PatronAccountError(failure.to_string())),
+        }
+    }
+
+    fn set_guarantor_view(
+        &self,
+        id: PatronId,
+        view: elzevir_domain::guarantor::GuarantorView,
+    ) -> Result<(), PatronAccountError> {
+        let command = WriteCommand::Patrons(PatronCommand::SetGuarantorView { patron: id, view });
         // No staff member acts: the audit log keeps the patron inside the command.
         let pending = self
             .submit(command)

@@ -1,0 +1,5 @@
+{# The pages under a home's board (docs/specs/interface/news-and-pages.md, items 14 and 15). #}
+{% if !pages.is_empty() %}<nav class="home-pages" aria-labelledby="home-pages-title">
+  <h2 class="eyebrow" id="home-pages-title">{{ t.get("home-pages") }}</h2>
+  <ul>{% for page in pages %}<li><a href="{{ page.url }}">{{ page.title }}</a></li>{% endfor %}</ul>
+</nav>{% endif %}

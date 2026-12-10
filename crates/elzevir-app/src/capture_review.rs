@@ -3,16 +3,16 @@
 
 use std::collections::BTreeSet;
 
-use elzevir_domain::capture::CaptureFields;
+use elzevir_domain::capture::{CaptureFields, GapRequest, capture_isbn};
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use thiserror::Error;
 
-use crate::capture_lookup::{CaptureLookup, canonical};
+use crate::capture_lookup::CaptureLookup;
 use crate::catalog::{CatalogReadError, CatalogReader};
 use crate::drafts::SourceOutcome;
 
 /// Where the selected edition values were observed.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, Debug, Eq, PartialEq)]
 pub enum EditionOrigin {
     /// Institution's Instance at the time of review.
     Local(InstanceId, i64),
@@ -42,6 +42,8 @@ pub enum FieldStatus {
 
 /// Evidence and deterministic classifications. This is never a write command.
 pub struct CaptureReview {
+    selected_isbn: String,
+    pub(crate) local_work: Option<(elzevir_domain::catalog::WorkId, i64)>,
     /// Values observed on the photographed publication.
     pub photograph: CaptureFields,
     /// Native evidence from the selected edition.
@@ -70,11 +72,13 @@ pub enum ReviewError {
     Catalog(#[from] CatalogReadError),
 }
 
-fn contains_isbn(fields: &CaptureFields, isbn: &str) -> bool {
-    fields
-        .isbns
-        .iter()
-        .any(|v| canonical(v).as_deref() == Some(isbn))
+impl CaptureReview {
+    /// Plans one optional suggestion for the ISBN chosen in the lookup. A
+    /// complete review produces no provider request.
+    #[must_use]
+    pub fn gap_request(&self) -> Option<GapRequest> {
+        GapRequest::from_evidence(&self.selected_isbn, &self.photograph, &self.edition)
+    }
 }
 
 fn compare<T: PartialEq>(photo: Option<T>, edition: Option<T>) -> FieldStatus {
@@ -85,14 +89,6 @@ fn compare<T: PartialEq>(photo: Option<T>, edition: Option<T>) -> FieldStatus {
         (Some(a), Some(b)) if a == b => FieldStatus::Agrees,
         (Some(_), Some(_)) => FieldStatus::NeedsReview,
     }
-}
-
-fn title(fields: &CaptureFields) -> Option<&str> {
-    fields
-        .work_title
-        .as_deref()
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
 }
 
 fn headings(fields: &CaptureFields) -> Option<Vec<(elzevir_domain::catalog::AgentKind, &str)>> {
@@ -106,7 +102,7 @@ fn headings(fields: &CaptureFields) -> Option<Vec<(elzevir_domain::catalog::Agen
 }
 
 fn isbn_set(fields: &CaptureFields) -> Option<BTreeSet<String>> {
-    fields.isbns.iter().map(|v| canonical(v)).collect()
+    fields.isbns.iter().map(|v| capture_isbn(v)).collect()
 }
 
 impl CaptureLookup {
@@ -164,7 +160,10 @@ impl CaptureLookup {
                 .map(|(_, v)| v)
                 .collect(),
         };
-        self.review(photograph, edition, EditionOrigin::Local(id, view.version))
+        let mut review =
+            self.review(photograph, edition, EditionOrigin::Local(id, view.version))?;
+        review.local_work = Some((view.work, view.work_version));
+        Ok(review)
     }
 
     fn review(
@@ -173,10 +172,10 @@ impl CaptureLookup {
         edition: CaptureFields,
         origin: EditionOrigin,
     ) -> Result<CaptureReview, ReviewError> {
-        if !contains_isbn(&photograph, &self.isbn) {
+        if !photograph.contains_isbn(&self.isbn) {
             return Err(ReviewError::DifferentReading);
         }
-        if !contains_isbn(&edition, &self.isbn) {
+        if !edition.contains_isbn(&self.isbn) {
             return Err(ReviewError::Unavailable);
         }
         // Both have the lookup ISBN. A second invalid ISBN is still evidence to review.
@@ -185,7 +184,9 @@ impl CaptureLookup {
             _ => FieldStatus::NeedsReview,
         };
         Ok(CaptureReview {
-            title: compare(title(&photograph), title(&edition)),
+            local_work: None,
+            selected_isbn: self.isbn.clone(),
+            title: compare(photograph.observed_title(), edition.observed_title()),
             contributions: compare(headings(&photograph), headings(&edition)),
             isbns,
             photograph,

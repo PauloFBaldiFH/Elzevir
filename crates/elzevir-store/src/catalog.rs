@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Catalog commands and reads on SQLite (docs/specs/catalog/bibliographic-model.md).
 
+use crate::authority_linking::link_to_records;
+use crate::authority_merge::merge_authorities;
+use crate::authority_unlink::unlink_authority;
+use crate::authority_unused::delete_authorities;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
-    CodeLists, InstanceView, ItemData, ItemState, ItemStatus, ItemView, Movement, NamePart,
-    NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote, NewRecord, NewSubject,
-    NewWorkRelation, RecentInstance,
+    CodeLists, HubLink, InstanceView, ItemData, ItemState, ItemStatus, ItemView, Movement,
+    NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote, NewRecord,
+    NewSubject, NewWorkRelation, RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::history::touched;
@@ -14,8 +18,9 @@ use elzevir_app::matching::{identifier_key, match_keys};
 use elzevir_app::material::{Material, material_of};
 use elzevir_app::search::REINDEX_INSTANCE;
 use elzevir_domain::catalog::{
-    AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, NamePartKind, NoteKind,
-    PolicyId, SourceFormat, SubjectKind, SublocationId, Vocabulary, WorkId, WorkRelationKind,
+    AgentKind, BranchId, CollectionId, HubId, IdentifierKind, InstanceId, ItemId, NamePartKind,
+    NoteKind, PolicyId, SourceFormat, SubjectKind, SublocationId, Vocabulary, WorkId,
+    WorkRelationKind,
 };
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
@@ -71,23 +76,24 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             CatalogOutput::Imported(crate::matching::import_record(tx, import)?)
         }
         CatalogCommand::ReplaceRecord { instance, record } => {
-            if !exists(
-                connection,
-                "SELECT 1 FROM instances WHERE id = ?1",
-                instance.0,
-            )? {
-                return Err(refused(CatalogRefusal::UnknownInstance(*instance)));
-            }
-            crate::matching::replace_description(tx, *instance, record)?;
-            CatalogOutput::Replaced(*instance)
+            replace_record(tx, *instance, record)?
         }
         CatalogCommand::UpdateWork(update) => crate::editing::update_work(tx, update)?,
         CatalogCommand::UpdateInstance(update) => crate::editing::update_instance(tx, update)?,
         CatalogCommand::AddInstance(new) => add_instance_of_work(tx, new)?,
+        CatalogCommand::AddExpression(new) => crate::expression::add_expression(tx, new)?,
+        CatalogCommand::AddRelatedWork(new) => crate::expression::add_related_work(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,
+        CatalogCommand::MoveItem(movement) => crate::item_move::move_item(tx, movement)?,
+        CatalogCommand::MoveInstance(movement) => {
+            crate::instance_move::move_instance(tx, movement)?
+        }
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
+        }
+        CatalogCommand::ChangeSavedSearch(change) => {
+            crate::saved_searches::change_saved_search(tx, change)?
         }
         CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes)?,
         CatalogCommand::ChangeRegistry(change) => crate::registries::change_registry(tx, change)?,
@@ -98,20 +104,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::EditStatements(edit) => crate::statements::edit_statements(tx, edit)?,
         CatalogCommand::UpdateAgent(update) => crate::authorities::update_agent(tx, update)?,
         CatalogCommand::LinkAuthority(link) => crate::authorities::link_authority(tx, link)?,
+        CatalogCommand::UnlinkAuthority(unlink) => unlink_authority(tx, unlink)?,
+        CatalogCommand::MergeAuthorities(merge) => merge_authorities(tx, merge)?,
+        CatalogCommand::MarkDistinct(marked) => crate::authority_merge::mark_distinct(tx, marked)?,
+        CatalogCommand::DeleteAuthorities(deletion) => delete_authorities(tx, deletion)?,
+        CatalogCommand::LinkToRecords(linking) => link_to_records(tx, linking)?,
+        CatalogCommand::HubToSeries(change) => crate::hub_series::hub_to_series(tx, change)?,
         CatalogCommand::UpdateSubject(update) => crate::authorities::update_subject(tx, update)?,
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
-        CatalogCommand::AddItem(new) => {
-            if !exists(
-                connection,
-                "SELECT 1 FROM instances WHERE id = ?1",
-                new.instance.0,
-            )? {
-                return Err(refused(CatalogRefusal::UnknownInstance(new.instance)));
-            }
-            let item = add_item(connection, new.instance, &new.item)?;
-            record_changed(tx, new.instance)?;
-            CatalogOutput::Item(item)
-        }
+        CatalogCommand::AddItem(new) => add_new_item(tx, new)?,
     };
     for entity in touched(command, &output) {
         tx.connection()
@@ -127,6 +128,41 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             .map_err(StoreError::from)?;
     }
     Ok(WriteOutput::Catalog(output))
+}
+
+/// `catalog.replace_record`: a stored Instance's description from an imported record.
+fn replace_record(
+    tx: &WriteTx<'_>,
+    instance: InstanceId,
+    record: &NewRecord,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    if !exists(
+        tx.connection(),
+        "SELECT 1 FROM instances WHERE id = ?1",
+        instance.0,
+    )? {
+        return Err(refused(CatalogRefusal::UnknownInstance(instance)));
+    }
+    crate::matching::replace_description(tx, instance, record)?;
+    Ok(CatalogOutput::Replaced(instance))
+}
+
+/// `catalog.add_item`: one Item on a stored Instance.
+fn add_new_item(
+    tx: &WriteTx<'_>,
+    new: &elzevir_app::catalog::NewItem,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    if !exists(
+        connection,
+        "SELECT 1 FROM instances WHERE id = ?1",
+        new.instance.0,
+    )? {
+        return Err(refused(CatalogRefusal::UnknownInstance(new.instance)));
+    }
+    let item = add_item(connection, new.instance, &new.item)?;
+    record_changed(tx, new.instance)?;
+    Ok(CatalogOutput::Item(item))
 }
 
 pub(crate) fn refused(refusal: CatalogRefusal) -> CommandFailed<WriteRefusal> {
@@ -190,8 +226,30 @@ fn add_record(
     connection: &Connection,
     record: &NewRecord,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let (work, instance, items) = add_record_parts(connection, record)?;
+    Ok(CatalogOutput::Record {
+        work,
+        instance,
+        items,
+    })
+}
+
+/// Stores a record with its Items: the new Work, Instance and Items.
+pub(crate) fn add_record_parts(
+    connection: &Connection,
+    record: &NewRecord,
+) -> Result<(WorkId, InstanceId, Vec<ItemId>), CommandFailed<WriteRefusal>> {
+    add_record_parts_from(connection, record, HeadingSource::of(record))
+}
+
+/// Stores a record with its Items, its headings read as `source` says.
+pub(crate) fn add_record_parts_from(
+    connection: &Connection,
+    record: &NewRecord,
+    source: HeadingSource<'_>,
+) -> Result<(WorkId, InstanceId, Vec<ItemId>), CommandFailed<WriteRefusal>> {
     crate::native_items::check_record(record)?;
-    let (work, instance) = add_work_and_instance(connection, record)?;
+    let (work, instance) = add_work_and_instance_from(connection, record, source)?;
     let items = record
         .items
         .entries()
@@ -207,11 +265,7 @@ fn add_record(
             Some(source),
         )?;
     }
-    Ok(CatalogOutput::Record {
-        work,
-        instance,
-        items,
-    })
+    Ok((work, instance, items))
 }
 
 pub(crate) fn remember_item(
@@ -232,16 +286,70 @@ pub(crate) fn remember_item(
     Ok(())
 }
 
+/// The Hub of `title` and of the record's main entry: the oldest stored Hub whose sort
+/// key is the title's and that holds a Work with the same main entry (or, for a record
+/// with none, a Work with none), else a new Hub of that title (marc21-mapping.md, §1.2).
+fn titled_hub(
+    connection: &Connection,
+    title: &str,
+    record: &NewRecord,
+) -> Result<i64, CommandFailed<WriteRefusal>> {
+    let main_entry = record
+        .contributions
+        .iter()
+        .find(|contribution| contribution.primary)
+        .map_or("", |contribution| contribution.heading.as_str());
+    let key = sort_key(title);
+    let found: Option<i64> = connection
+        .query_row(
+            "SELECT hubs.id FROM hubs WHERE hubs.sort_key = ?1 AND EXISTS (
+                 SELECT 1 FROM works
+                 LEFT JOIN contributions ON contributions.work_id = works.id
+                                        AND contributions.is_primary = 1
+                 LEFT JOIN agents ON agents.id = contributions.agent_id
+                 WHERE works.hub_id = hubs.id AND coalesce(agents.heading, '') = ?2)
+             ORDER BY hubs.id LIMIT 1",
+            params![key, main_entry],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    if let Some(hub) = found {
+        return Ok(hub);
+    }
+    connection
+        .execute(
+            "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
+            params![title, key],
+        )
+        .map_err(StoreError::from)?;
+    Ok(connection.last_insert_rowid())
+}
+
 /// Stores the Work, its Instance, the source record and the match keys, without Items.
 pub(crate) fn add_work_and_instance(
     connection: &Connection,
     record: &NewRecord,
 ) -> Result<(WorkId, InstanceId), CommandFailed<WriteRefusal>> {
-    if let Some(hub) = record.hub
-        && !exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)?
-    {
-        return Err(refused(CatalogRefusal::UnknownHub(hub)));
-    }
+    add_work_and_instance_from(connection, record, HeadingSource::of(record))
+}
+
+/// [`add_work_and_instance`] with the headings read as `source` says.
+fn add_work_and_instance_from(
+    connection: &Connection,
+    record: &NewRecord,
+    source: HeadingSource<'_>,
+) -> Result<(WorkId, InstanceId), CommandFailed<WriteRefusal>> {
+    let hub = match &record.hub {
+        Some(HubLink::Stored(hub)) => {
+            if !exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)? {
+                return Err(refused(CatalogRefusal::UnknownHub(*hub)));
+            }
+            Some(hub.0)
+        }
+        Some(HubLink::Titled(title)) => Some(titled_hub(connection, title, record)?),
+        None => None,
+    };
     let scheme = optional_term(
         connection,
         Vocabulary::ClassificationScheme,
@@ -254,7 +362,7 @@ pub(crate) fn add_work_and_instance(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 record.work_title,
-                record.hub.map(|hub| hub.0),
+                hub,
                 record.classification,
                 scheme,
                 record.summary,
@@ -266,20 +374,8 @@ pub(crate) fn add_work_and_instance(
     let work = connection.last_insert_rowid();
     link_relations(connection, work, &record.relations)?;
     link_languages(connection, work, &record.languages)?;
-    link_contributions_at_from(
-        connection,
-        work,
-        0,
-        &record.contributions,
-        HeadingSource::of(record),
-    )?;
-    link_subjects_at_from(
-        connection,
-        work,
-        0,
-        &record.subjects,
-        HeadingSource::of(record),
-    )?;
+    link_contributions_at_from(connection, work, 0, &record.contributions, source)?;
+    link_subjects_at_from(connection, work, 0, &record.subjects, source)?;
     store_description(
         connection,
         EntityRef {
@@ -424,15 +520,19 @@ pub(crate) fn link_contributions_at_from(
     origin: HeadingSource<'_>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     for (contribution, position) in contributions.iter().zip(start..) {
-        let agent = if let Some(agent) = authority_matching::resolve(
+        let agent = if let Some(agent) = picked_agent(connection, contribution)? {
+            agent
+        } else if let Some(agent) = authority_matching::resolve(
             connection,
             origin,
             Usage::Contributor(contribution.kind),
             &contribution.identifiers,
         )? {
             agent
+        } else if let Some(agent) = shared_agent(connection, origin, contribution)? {
+            agent
         } else {
-            let identity = occurrence_identity(origin, work, position, &contribution.identifiers)?;
+            let identity = heading_identity(origin, &contribution.identifiers)?;
             let args = params![contribution.kind.code(), contribution.heading, identity];
             connection
             .execute(
@@ -602,12 +702,18 @@ pub(crate) fn link_subjects_at_from(
     origin: HeadingSource<'_>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     for (subject, position) in subjects.iter().zip(start..) {
-        let subject_id = if let Some(id) = authority_matching::resolve(
+        let subject = as_stored(subject);
+        let subject = subject.as_ref();
+        let subject_id = if let Some(id) = picked_subject(connection, subject)? {
+            id
+        } else if let Some(id) = authority_matching::resolve(
             connection,
             origin,
             Usage::Subject(subject),
             &subject.identifiers,
         )? {
+            id
+        } else if let Some(id) = shared_subject(connection, origin, subject)? {
             id
         } else {
             let thesaurus = optional_term(
@@ -615,17 +721,18 @@ pub(crate) fn link_subjects_at_from(
                 Vocabulary::Thesaurus,
                 subject.thesaurus.as_deref(),
             )?;
-            let identity = occurrence_identity(origin, work, position, &subject.identifiers)?;
+            let identity = heading_identity(origin, &subject.identifiers)?;
             let subdivisions = subdivisions_column(&subject.subdivisions);
             let args = params![
                 subject.kind.code(),
                 subject.heading,
                 thesaurus,
                 subdivisions,
-                identity
+                identity,
+                subject.uncontrolled
             ];
-            connection.execute("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity) VALUES(?1,?2,?3,?4,?5) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
-            let subject_id:i64 = connection.query_row("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5",args,|r|r.get(0)).map_err(StoreError::from)?;
+            connection.execute("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity,uncontrolled) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
+            let subject_id:i64 = connection.query_row("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5 AND uncontrolled=?6",args,|r|r.get(0)).map_err(StoreError::from)?;
             if !subject.name_parts.is_empty() {
                 connection
                     .execute(
@@ -648,8 +755,122 @@ pub(crate) fn link_subjects_at_from(
     Ok(())
 }
 
+/// The Agent the cataloguer chose from the suggestions, while it still has the row's kind
+/// and heading (editing.md, item 43); a row typed over after the choice is a heading.
+fn picked_agent(
+    connection: &Connection,
+    contribution: &NewContribution,
+) -> Result<Option<i64>, StoreError> {
+    let Some(agent) = contribution.authority else {
+        return Ok(None);
+    };
+    Ok(connection
+        .query_row(
+            "SELECT id FROM agents WHERE id = ?1 AND kind = ?2 AND heading = ?3",
+            params![agent.0, contribution.kind.code(), contribution.heading],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// The subject with subdivisions of topics only stated as none, as import writes them, so
+/// a heading of topics typed with its kinds and the same heading imported are one Subject
+/// (editing.md, item 47).
+fn as_stored(subject: &NewSubject) -> std::borrow::Cow<'_, NewSubject> {
+    if !subject.subdivisions.is_empty()
+        && subject
+            .subdivisions
+            .iter()
+            .all(|kind| *kind == SubjectKind::Topic)
+    {
+        let mut plain = subject.clone();
+        plain.subdivisions.clear();
+        std::borrow::Cow::Owned(plain)
+    } else {
+        std::borrow::Cow::Borrowed(subject)
+    }
+}
+
+/// The Subject the cataloguer chose from the suggestions, while it still has the row's
+/// kind, heading and thesaurus (editing.md, item 43).
+fn picked_subject(
+    connection: &Connection,
+    subject: &NewSubject,
+) -> Result<Option<i64>, StoreError> {
+    let Some(id) = subject.authority else {
+        return Ok(None);
+    };
+    Ok(connection
+        .query_row(
+            "SELECT subjects.id FROM subjects LEFT JOIN terms ON terms.id = subjects.thesaurus
+             WHERE subjects.id = ?1 AND subjects.kind = ?2 AND subjects.heading = ?3
+               AND terms.code IS ?4 AND subjects.uncontrolled = ?5",
+            params![
+                id.0,
+                subject.kind.code(),
+                subject.heading,
+                subject.thesaurus,
+                subject.uncontrolled
+            ],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// The agent of the stored Work beside which `contribution` is typed, when one of its
+/// contributions names an agent of the same kind and heading (record-creation.md,
+/// item 25).
+fn shared_agent(
+    connection: &Connection,
+    origin: HeadingSource<'_>,
+    contribution: &NewContribution,
+) -> Result<Option<i64>, StoreError> {
+    let HeadingSource::Beside(work) = origin else {
+        return Ok(None);
+    };
+    Ok(connection
+        .query_row(
+            "SELECT agents.id FROM contributions JOIN agents ON agents.id = contributions.agent_id
+             WHERE contributions.work_id = ?1 AND agents.kind = ?2 AND agents.heading = ?3
+             ORDER BY contributions.position LIMIT 1",
+            params![work, contribution.kind.code(), contribution.heading],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// The subject of the stored Work beside which `subject` is typed, when it has one of the
+/// same kind, heading and subdivisions (record-creation.md, item 25).
+fn shared_subject(
+    connection: &Connection,
+    origin: HeadingSource<'_>,
+    subject: &NewSubject,
+) -> Result<Option<i64>, StoreError> {
+    let HeadingSource::Beside(work) = origin else {
+        return Ok(None);
+    };
+    Ok(connection
+        .query_row(
+            "SELECT subjects.id FROM work_subjects JOIN subjects ON subjects.id = work_subjects.subject_id
+             WHERE work_subjects.work_id = ?1 AND subjects.kind = ?2 AND subjects.heading = ?3
+               AND subjects.subdivisions = ?4 AND subjects.uncontrolled = ?5
+             ORDER BY work_subjects.position LIMIT 1",
+            params![
+                work,
+                subject.kind.code(),
+                subject.heading,
+                subdivisions_column(&subject.subdivisions),
+                subject.uncontrolled
+            ],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
 /// The id of `subject`, which is created when no subject has its kind, heading, thesaurus
-/// and subdivisions, and which gets the name parts of `subject` when it has none.
+/// and subdivisions, and which gets the name parts of `subject` when it has none. Only the
+/// backfills of migrations older than local subjects call it, so it never names a term as
+/// uncontrolled.
 pub(crate) fn subject_id(
     connection: &Connection,
     subject: &NewSubject,
@@ -747,7 +968,7 @@ fn add_instance(
             entity: EntityKind::Instance,
             id: instance_id,
         },
-        &instance.description,
+        &crate::statements::without_deposit_pages(connection, &instance.description)?,
     )?;
     Ok(instance_id)
 }
@@ -954,6 +1175,9 @@ pub(crate) fn lookup(
 #[derive(Clone, Copy)]
 pub(crate) enum HeadingSource<'a> {
     Catalog,
+    /// Typed in the catalog beside a stored Work: a heading of that Work's names the same
+    /// authority (record-creation.md, item 25).
+    Beside(i64),
     Import(Option<&'a str>),
     Retained(&'a str),
 }
@@ -974,21 +1198,22 @@ impl<'a> HeadingSource<'a> {
     }
 }
 
-fn occurrence_identity(
+/// What tells apart Agents or Subjects of the same heading: nothing for an unlinked
+/// heading, else its links and the origin of the record.
+fn heading_identity(
     source: HeadingSource<'_>,
-    work: i64,
-    position: i64,
     links: &[AuthorityLink],
 ) -> Result<String, StoreError> {
     let origin = match source {
         HeadingSource::Retained(identity) => return Ok(identity.to_owned()),
-        HeadingSource::Catalog if links.is_empty() => return Ok(String::new()),
-        HeadingSource::Catalog => None,
+        // A heading with no authority link is the same Agent or Subject wherever it is
+        // written, imported or typed (bibliographic-model.md, items 5 and 6).
+        _ if links.is_empty() => return Ok(String::new()),
+        HeadingSource::Catalog | HeadingSource::Beside(_) => None,
         HeadingSource::Import(origin) => origin,
     };
-    if links.is_empty() || origin.is_none() {
-        return Ok(serde_json::to_string(&(origin, work, position, links))?);
-    }
+    // Linked headings are the same authority when they carry the same links from the
+    // same origin, and two authorities when their links differ.
     Ok(serde_json::to_string(&(origin, links))?)
 }
 
@@ -1027,7 +1252,8 @@ impl CatalogReader for ElzevirStore {
                 let mut statement = c.prepare(&format!(
                     "SELECT items.id, barcode, inventory_number, home_branch, policy_id,
                                 call_number, sublocation_id, not_for_loan, damaged, lost,
-                                withdrawn, restricted, loans.due, {MOVEMENT}
+                                withdrawn, restricted, loans.due, {MOVEMENT}, collection_id,
+                                acquired_on
                          FROM items LEFT JOIN loans ON loans.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
@@ -1041,14 +1267,65 @@ impl CatalogReader for ElzevirStore {
                             policy: PolicyId(row.get(4)?),
                             call_number: row.get(5)?,
                             location: row.get::<_, Option<i64>>(6)?.map(SublocationId),
+                            collection: row.get::<_, Option<i64>>(14)?.map(CollectionId),
                             status: status_at(row, 7)?,
                             due: due_day(row, 12)?,
                             movement: movement_at(row, 13)?,
+                            acquired_on: row.get(15)?,
                         })
                     })?
                     .collect::<Result<Vec<_>, _>>()
             })
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
+    fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT title FROM works WHERE id = ?1",
+                    params![id.0],
+                    |row| row.get(0),
+                )
+                .optional()
+            })
+            .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
+    fn moving_item(
+        &self,
+        id: ItemId,
+    ) -> Result<Option<elzevir_app::item_move::MovingItem>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::item_move::moving_item(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn moving_instance(
+        &self,
+        id: InstanceId,
+    ) -> Result<Option<elzevir_app::instance_move::MovingInstance>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::instance_move::moving_instance(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn series_hub(
+        &self,
+        id: HubId,
+    ) -> Result<Option<elzevir_app::hub_series::SeriesHub>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::hub_series::series_hub(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn move_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<elzevir_app::instance_move::MoveWork>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::instance_move::move_work(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
     }
 
     fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
@@ -1104,6 +1381,18 @@ impl CatalogReader for ElzevirStore {
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
         self.readers()
             .read(crate::items::code_lists)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn koha_instance(&self, biblionumber: u64) -> Result<Option<InstanceId>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::koha_addresses::instance(c, biblionumber))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn koha_places(&self) -> Result<elzevir_app::koha_addresses::KohaPlaces, CatalogReadError> {
+        self.readers()
+            .read(crate::koha_addresses::places)
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
@@ -1239,6 +1528,15 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
     .optional()
 }
 
+/// The texts the query gives for `id`, in its order.
+fn texts(c: &Connection, sql: &str, id: i64) -> Result<Vec<String>, ReadFailure> {
+    let mut statement = c.prepare_cached(sql)?;
+    let texts = statement
+        .query_map(params![id], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(texts)
+}
+
 fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>, ReadFailure> {
     let Some(row) = instance_row(c, id)? else {
         return Ok(None);
@@ -1261,6 +1559,18 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         work,
         "subject kind",
         SubjectKind::from_code,
+    )?;
+    let contributor_variants = texts(
+        c,
+        "SELECT v.heading FROM contributions c JOIN agent_variants v ON v.agent_id = c.agent_id
+         WHERE c.work_id = ?1 ORDER BY c.position, v.position",
+        work,
+    )?;
+    let subject_variants = texts(
+        c,
+        "SELECT v.heading FROM work_subjects s JOIN subject_variants v ON v.subject_id = s.subject_id
+         WHERE s.work_id = ?1 ORDER BY s.position, v.position",
+        work,
     )?;
     let identifiers = coded_list(
         c,
@@ -1297,6 +1607,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         title: row.title,
         other_titles: described.other_titles,
         series: row.series,
+        series_titles: described.series_titles,
         place: row.place,
         publisher: row.publisher,
         date: row.date,
@@ -1304,8 +1615,13 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         summary: row.summary,
         audience: row.audience,
         genres: described.genres,
+        audience_codes: described.audience_codes,
+        supplements: described.supplements,
+        original_languages: described.original_languages,
         contributors,
         subjects,
+        contributor_variants,
+        subject_variants,
         identifiers,
         notes,
         typed_notes: described.typed_notes,
@@ -1324,6 +1640,14 @@ struct Described {
     material: Material,
     /// The Work's genres and forms (item 17b).
     genres: Vec<String>,
+    /// The titles of the Work's series (advanced-search.md, item 21).
+    series_titles: Vec<String>,
+    /// The Work's coded audiences (advanced-search.md, item 25).
+    audience_codes: Vec<String>,
+    /// The Work's supplementary contents (advanced-search.md, item 27).
+    supplements: Vec<String>,
+    /// The languages of the Work's original (advanced-search.md, item 29).
+    original_languages: Vec<String>,
 }
 
 fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described, ReadFailure> {
@@ -1337,6 +1661,18 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
         typed_notes: elzevir_app::description::typed_notes(&both),
         material: material_of(both[0], both[1]),
         genres: elzevir_app::description::genres(both[0]),
+        series_titles: elzevir_app::description::series_titles(both[0]),
+        audience_codes: elzevir_app::description::concept_codes(
+            both[0],
+            "intendedAudience",
+            "maudience",
+        ),
+        supplements: elzevir_app::description::concept_codes(
+            both[0],
+            "supplementaryContent",
+            "msupplcont",
+        ),
+        original_languages: elzevir_app::description::original_languages(both[0]),
     })
 }
 

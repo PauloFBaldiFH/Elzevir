@@ -182,6 +182,7 @@ mod tests {
             AuthorityHeading {
                 kind: SubjectKind::Person,
                 heading: "Lemos, Teodora, 1950-".to_owned(),
+                subdivisions: Vec::new(),
                 dates: Some("1950-".to_owned()),
                 identifier: Some("(DLC)n  00000001".to_owned()),
                 variants: vec!["Lemos, T. 1950-".to_owned(), "Teodora Lemos".to_owned()],
@@ -202,12 +203,21 @@ mod tests {
             b'z',
             vec![
                 control(*b"001", "sh00000002"),
-                data(*b"150", b' ', &[(b'a', "Rios"), (b'z', "Paraná")]),
+                data(
+                    *b"150",
+                    b' ',
+                    &[(b'a', "Rios"), (b'z', "Paraná"), (b'y', "Século XX")],
+                ),
             ],
         );
         let heading = AuthorityDraft::of(&topic, "sru:A").unwrap().heading;
         assert_eq!(heading.kind, SubjectKind::Topic);
-        assert_eq!(heading.heading, "Rios -- Paraná");
+        assert_eq!(heading.heading, "Rios -- Paraná -- Século XX");
+        // The subfields say the kind of each subdivision (editing.md, item 53).
+        assert_eq!(
+            heading.subdivisions,
+            [SubjectKind::Place, SubjectKind::Temporal]
+        );
         assert_eq!(heading.identifier.as_deref(), Some("sh00000002"));
         assert_eq!(heading.dates, None);
 

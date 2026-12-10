@@ -23,7 +23,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
 
 ### Public catalog (4.7a)
 
-6. `GET /api/v1/search?q=&page=`: the OPAC [search and record](search-and-record.md) search with the same bounds: query truncated to 256 characters, 20 results per page, pages 1 to 500, a nonnumeric page read as 1, and an empty query giving an empty list. Hidden Instances are omitted. The response:
+6. `GET /api/v1/search?q=&page=`: the OPAC [search and record](search-and-record.md) search with the same bounds: query truncated to 256 characters, 20 results per page, pages 1 to 500, a nonnumeric page read as 1, and an empty query giving an empty list. Hidden Instances are omitted. It also reads the OPAC's [advanced search](../catalog/advanced-search.md) parameters (item 61): rows (`in`, `m`, and `q2`…`q8` with `in`, `m` and `op` of the same number), filters (`f`, repeatable), years (`year_from`, `year_to`) and order (`sort`), read as the OPAC's Catalog scope reads them; staff-only fields, filters and orders are ignored, and a browse row searches its words. The response:
    - `query`, `total`, `page`, `has_next`;
    - `results`: for each Instance, `instance` (number), `work`, `hub` (or `null`), `title`, `contributor`, `date`, `call_number` (or `null`), `content` and `carrier` (stable `ContentKind` and `CarrierKind` names such as `text` and `print`, or `null`), `items` and `available` (counts).
 7. `GET /api/v1/instances/{id}`: the record for an Instance visible in OPAC. A hidden or missing Instance returns `not_found`, as does a nonnumeric `id`. The response includes what the record page shows, without MARC or Koha codes:

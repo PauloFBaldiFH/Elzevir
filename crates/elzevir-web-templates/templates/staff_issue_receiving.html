@@ -1,0 +1,28 @@
+{# The receiving form of a subscription (docs/specs/serials/receiving.md, item 29). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get_with("receive-title", "title", title) }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-page issue-receiving">
+<p class="contents-back"><a href="{{ subscription_url }}">{{ t.get("subscription-issues-back") }}</a></p>
+<header class="subscription-head">
+  <h1>{{ t.get_with("receive-title", "title", title) }}</h1>
+</header>
+{% for message in refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endfor %}
+{% if closed %}<p class="codes-alert" role="status">{{ t.get("subscription-issues-closed") }}</p>{% else %}
+<form method="post" action="{{ action }}" class="receive-form" data-receive-today="{{ today }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="muted">{% if blocks.is_empty() %}{{ t.get("receive-none") }}{% else %}{{ t.get("receive-intro") }}{% endif %}</p>
+  {% for entry in blocks %}{% include "staff_issue_receive_block.html" %}{% endfor %}
+  {% let entry = added.clone() %}{% include "staff_issue_receive_block.html" %}
+  <div class="receive-skip">
+    <label for="receive-skipped">{{ t.get("receive-skipped") }}</label>
+    <input id="receive-skipped" name="skipped" type="number" min="0" max="99" inputmode="numeric" value="{{ skipped }}" aria-describedby="receive-skipped-hint{% if skipped_error.is_some() %} receive-skipped-error{% endif %}"{% if skipped_error.is_some() %} aria-invalid="true"{% endif %}>
+    <p class="muted" id="receive-skipped-hint">{{ t.get("receive-skipped-hint") }}</p>
+    {% if let Some(message) = skipped_error %}<p class="field-error" id="receive-skipped-error">{{ message }}</p>{% endif %}
+  </div>
+  <p class="receive-actions"><button type="submit" class="desk-primary-btn">{{ t.get("receive-save") }}</button> <a class="tool-btn" href="{{ subscription_url }}">{{ t.get("receive-cancel") }}</a></p>
+</form>
+{% endif %}
+</div>
+{% endblock %}

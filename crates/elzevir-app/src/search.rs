@@ -8,12 +8,13 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
+use elzevir_domain::catalog::{AgentKind, HubId, IdentifierKind, InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView};
+use crate::field_search::FieldQuery;
 use crate::material::Material;
 use crate::parallelism::Parallelism;
-use crate::repository::{DigitalCollectionId, DiscoveryReader, PublishedDeposit};
+use crate::repository::{DepositState, DiscoveryReader, PublishedDeposit};
 
 /// Effect kind asking the index to rebuild one Instance's document after commit.
 pub const REINDEX_INSTANCE: &str = "catalog.reindex_instance";
@@ -23,6 +24,18 @@ pub const REINDEX_INSTANCE: &str = "catalog.reindex_instance";
 pub enum Effect {
     /// Rebuild (or remove, if it no longer exists) this Instance's document.
     ReindexInstance(InstanceId),
+    /// Rebuild (or remove) this purchase suggestion's document in the acquisitions index
+    /// (docs/specs/acquisitions/suggestions.md, item 25); the catalog's indexer skips it.
+    ReindexSuggestion(crate::purchase_suggestions::SuggestionId),
+    /// Rebuild (or remove) this subscription's document in the subscriptions' index
+    /// (docs/specs/serials/subscriptions.md, item 20.1); the catalog skips it.
+    ReindexSubscription(crate::subscriptions::SubscriptionId),
+    /// Rebuild (or remove) this agent's or subject's document in the authorities' index
+    /// (docs/specs/catalog/editing.md, item 63); the catalog skips it.
+    ReindexAuthority(crate::authority_unlink::LinkedAuthority),
+    /// Rebuild the pages' index from the stored pages
+    /// (docs/specs/interface/page-builder.md, item 34); the catalog skips it.
+    ReindexPages,
     /// An effect for another worker (notices, caches); the indexer skips it.
     Other,
 }
@@ -56,6 +69,9 @@ pub struct EffectLogError(pub String);
 pub struct SearchDocument {
     /// Visible repository metadata, loaded once per outbox batch.
     pub repository: Option<PublishedDeposit>,
+    /// The state of the Instance's deposit, hidden Instances included, for the staff's
+    /// filter (docs/specs/repository/deposit.md, stage 5, item 20).
+    pub deposit: Option<DepositState>,
     /// The Instance; one document per Instance.
     pub instance: InstanceId,
     /// Its Work.
@@ -72,8 +88,25 @@ pub struct SearchDocument {
     pub main_contributor: Option<String>,
     /// Every contributor heading, in order.
     pub contributors: Vec<String>,
+    /// The series the Instance belongs to, by title without numbering, for the series
+    /// facet (docs/specs/catalog/advanced-search.md, item 40).
+    pub series_headings: Vec<String>,
+    /// The series statement and the titles of the Work's series
+    /// (docs/specs/catalog/advanced-search.md, item 21).
+    pub series: Vec<String>,
+    /// The headings of the contributors and subjects that are persons or families.
+    pub persons: Vec<String>,
+    /// The headings of the contributors and subjects that are organizations.
+    pub organizations: Vec<String>,
+    /// The headings of the contributors and subjects that are meetings.
+    pub meetings: Vec<String>,
     /// Every subject heading, in order.
     pub subjects: Vec<String>,
+    /// The variant forms of the contributors' agents: searched as contributors, never
+    /// shown or faceted (docs/specs/catalog/authority-merge.md, item 9).
+    pub contributor_variants: Vec<String>,
+    /// The variant forms of the subjects: searched as subjects, never faceted (item 9).
+    pub subject_variants: Vec<String>,
     /// Publisher.
     pub publisher: Option<String>,
     /// Place of publication, as written.
@@ -92,6 +125,9 @@ pub struct SearchDocument {
     pub identifiers: Vec<String>,
     /// Call numbers of the Items, distinct, in Item order.
     pub call_numbers: Vec<String>,
+    /// The shelf key of the first Item's call number, for the call number order
+    /// (docs/specs/catalog/advanced-search.md, item 49).
+    pub shelf_key: Option<String>,
     /// Shelving locations of the Items, distinct, in Item order.
     pub locations: Vec<String>,
     /// Barcodes of the Items.
@@ -104,13 +140,76 @@ pub struct SearchDocument {
     pub branches: Vec<String>,
     /// The labels of the Work's genres and forms.
     pub genres: Vec<String>,
-    /// The Work's target audience, as written.
-    pub audience: Option<String>,
+    /// The Work's target audiences: as written (`521`), then each coded one as
+    /// [`CODED_AUDIENCE`] and its code (docs/specs/catalog/advanced-search.md, item 25).
+    pub audiences: Vec<String>,
+    /// The codes of the Work's supplementary contents (`msupplcont`, item 27).
+    pub supplements: Vec<String>,
+    /// The codes of the languages of the Work's original (item 29).
+    pub original_languages: Vec<String>,
+    /// The collections of the Items, by number, distinct (item 30).
+    pub collections: Vec<String>,
+    /// At least one Item can be lent now (item 32).
+    pub available: bool,
+    /// Every status an Item has now, distinct, in [`ITEM_STATUSES`] order (item 45).
+    pub item_statuses: Vec<&'static str>,
+    /// The Items' acquisition days that read as dates, as `yyyymmdd` numbers, distinct
+    /// and in order (items 47 and 48).
+    pub acquired: Vec<u32>,
     /// The year of publication, read from the date.
     pub year: Option<String>,
     /// Hidden from the public catalogue: only the staff finds it.
     pub opac_hidden: bool,
 }
+
+/// The one value of [`Facet::Availability`]: an Instance with an Item that can be lent now
+/// (docs/specs/catalog/advanced-search.md, item 32).
+pub const AVAILABLE: &str = "available";
+
+/// The values of [`Facet::ItemStatus`], in the order the panel lists them
+/// (docs/specs/catalog/advanced-search.md, item 45).
+pub const ITEM_STATUSES: [&str; 8] = [
+    "on_loan",
+    "in_transit",
+    "on_hold_shelf",
+    "lost",
+    "withdrawn",
+    "damaged",
+    "restricted",
+    "not_for_loan",
+];
+
+/// An Item's acquisition date as a `yyyymmdd` number, when it reads as a calendar date
+/// written `YYYY-MM-DD`; free text from an older system reads as none
+/// (docs/specs/catalog/advanced-search.md, item 47).
+#[must_use]
+pub fn acquisition_day(text: &str) -> Option<u32> {
+    let text = text.trim();
+    let bytes = text.as_bytes();
+    let shaped = bytes.len() == 10
+        && bytes.iter().enumerate().all(|(at, byte)| {
+            if at == 4 || at == 7 {
+                *byte == b'-'
+            } else {
+                byte.is_ascii_digit()
+            }
+        });
+    if !shaped {
+        return None;
+    }
+    let year = text.get(0..4)?.parse::<i16>().ok()?;
+    let month = text.get(5..7)?.parse::<i8>().ok()?;
+    let day = text.get(8..10)?.parse::<i8>().ok()?;
+    let date = jiff::civil::Date::new(year, month, day).ok()?;
+    let year = u32::try_from(date.year()).ok()?;
+    let month = u32::try_from(date.month()).ok()?;
+    let day = u32::try_from(date.day()).ok()?;
+    Some(year * 10_000 + month * 100 + day)
+}
+
+/// What starts an audience facet value that is a `maudience` code rather than a written
+/// audience (docs/specs/catalog/advanced-search.md, item 25).
+pub const CODED_AUDIENCE: &str = "maudience:";
 
 /// Who searches: the public catalogue leaves out hidden Instances, the staff finds them
 /// all (docs/specs/catalog/opac-visibility.md).
@@ -118,8 +217,6 @@ pub struct SearchDocument {
 pub enum SearchScope {
     /// The OPAC.
     Public,
-    /// Published deposits, optionally filtered by exact digital collection.
-    Repository(Option<DigitalCollectionId>),
     /// The staff screens.
     Staff,
 }
@@ -129,6 +226,7 @@ pub enum SearchScope {
 pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocument {
     SearchDocument {
         repository: None,
+        deposit: None,
         instance: instance.id,
         work: instance.work,
         hub: instance.hub,
@@ -140,8 +238,19 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .other_titles
             .iter()
             .chain(&instance.series)
+            .chain(&instance.series_titles)
             .cloned()
             .collect(),
+        series: instance
+            .series
+            .iter()
+            .chain(&instance.series_titles)
+            .cloned()
+            .collect(),
+        series_headings: series_headings(instance),
+        persons: names(instance, &[AgentKind::Person, AgentKind::Family]),
+        organizations: names(instance, &[AgentKind::Organization]),
+        meetings: names(instance, &[AgentKind::Meeting]),
         main_contributor: instance
             .contributors
             .first()
@@ -151,11 +260,13 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .iter()
             .map(|(_, heading)| heading.clone())
             .collect(),
+        contributor_variants: instance.contributor_variants.clone(),
         subjects: instance
             .subjects
             .iter()
             .map(|(_, heading)| heading.clone())
             .collect(),
+        subject_variants: instance.subject_variants.clone(),
         publisher: instance.publisher.clone(),
         place: instance.place.clone(),
         summary: instance.summary.clone(),
@@ -174,13 +285,9 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .map(|(kind, value)| normalized_identifier(*kind, value))
             .collect(),
         call_numbers: distinct(items.iter().filter_map(|item| item.call_number.as_deref())),
-        // The shelving place's id: stage 2.10 turns it into a facet with its name.
-        locations: items
-            .iter()
-            .filter_map(|item| item.location.map(|id| id.0.to_string()))
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect(),
+        shelf_key: shelf_key(items),
+        // The shelving place's number: a facet named by its registered name (item 30).
+        locations: numbers(items.iter().filter_map(|item| item.location.map(|id| id.0))),
         barcodes: items
             .iter()
             .filter_map(|item| item.barcode.clone())
@@ -191,17 +298,103 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
                 .filter_map(|item| item.inventory_number.as_deref()),
         ),
         languages: instance.languages.clone(),
-        branches: items
-            .iter()
-            .map(|item| item.home_branch.0.to_string())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect(),
+        branches: numbers(items.iter().map(|item| item.home_branch.0)),
         genres: instance.genres.clone(),
-        audience: instance.audience.clone(),
+        audiences: instance
+            .audience
+            .iter()
+            .cloned()
+            .chain(
+                instance
+                    .audience_codes
+                    .iter()
+                    .map(|code| format!("{CODED_AUDIENCE}{code}")),
+            )
+            .collect(),
+        supplements: instance.supplements.clone(),
+        original_languages: instance.original_languages.clone(),
+        available: items.iter().any(|item| item.state().is_available()),
+        item_statuses: item_statuses(items),
+        acquired: acquired_days(items),
+        collections: numbers(
+            items
+                .iter()
+                .filter_map(|item| item.collection.map(|id| id.0)),
+        ),
         year: instance.date.as_deref().and_then(year_of),
         opac_hidden: instance.opac_hidden,
     }
+}
+
+/// The shelf key of the first Item with a call number (item 49).
+fn shelf_key(items: &[ItemView]) -> Option<String> {
+    items
+        .iter()
+        .find_map(|item| item.call_number.as_deref())
+        .filter(|call_number| !call_number.trim().is_empty())
+        .map(elzevir_domain::inventory::shelf_key)
+}
+
+/// The Items' acquisition days that read as dates, each once, in order.
+fn acquired_days(items: &[ItemView]) -> Vec<u32> {
+    items
+        .iter()
+        .filter_map(|item| item.acquired_on.as_deref().and_then(acquisition_day))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+/// The statuses the Items have, each once, in [`ITEM_STATUSES`] order.
+fn item_statuses(items: &[ItemView]) -> Vec<&'static str> {
+    let had: BTreeSet<&'static str> = items.iter().flat_map(ItemView::statuses).collect();
+    ITEM_STATUSES
+        .into_iter()
+        .filter(|status| had.contains(status))
+        .collect()
+}
+
+/// Row numbers as facet values, distinct, in number order.
+fn numbers(rows: impl Iterator<Item = i64>) -> Vec<String> {
+    rows.collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|number| number.to_string())
+        .collect()
+}
+
+/// The series of an Instance as its facet names them: the titles of the Work's series,
+/// or else the series statement without the numbering after ` ; `, as Koha's series
+/// facet reads `440 $a` and `490 $a` (docs/specs/catalog/advanced-search.md, item 40).
+fn series_headings(instance: &InstanceView) -> Vec<String> {
+    if !instance.series_titles.is_empty() {
+        return instance.series_titles.clone();
+    }
+    instance
+        .series
+        .iter()
+        .filter_map(|statement| {
+            let title = statement.split(" ; ").next().unwrap_or(statement).trim();
+            (!title.is_empty()).then(|| title.to_owned())
+        })
+        .collect()
+}
+
+/// The headings of the contributors, then of the subjects, whose agent is one of `kinds`,
+/// as Koha's name indexes hold `1XX`, `6XX` and `7XX` alike
+/// (docs/specs/catalog/advanced-search.md, item 21).
+fn names(instance: &InstanceView, kinds: &[AgentKind]) -> Vec<String> {
+    let contributors = instance
+        .contributors
+        .iter()
+        .filter(|(kind, _)| kinds.contains(kind));
+    let subjects = instance
+        .subjects
+        .iter()
+        .filter(|(kind, _)| kind.agent().is_some_and(|agent| kinds.contains(&agent)));
+    contributors
+        .map(|(_, heading)| heading.clone())
+        .chain(subjects.map(|(_, heading)| heading.clone()))
+        .collect()
 }
 
 /// The first run of four digits in `date` that is a year from 1000 to 2999, so
@@ -271,24 +464,88 @@ pub enum Facet {
     Genre,
     /// The Work's target audience.
     Audience,
+    /// A supplementary content of the Work, by its `msupplcont` code.
+    Supplement,
     /// A language of the Work.
     Language,
+    /// A language of the Work's original (`041 $h`).
+    OriginalLanguage,
+    /// The shelving place of an Item, by its number.
+    Location,
+    /// The collection of an Item, by its number.
+    Collection,
+    /// Whether an Item can be lent now: its one value is [`AVAILABLE`].
+    Availability,
     /// A subject of the Work.
     Subject,
+    /// A contributor of the Instance or its Work, by heading (Koha's `au` facet).
+    Author,
+    /// A series the Instance belongs to, by title, without its numbering (Koha's `se`
+    /// facet).
+    Series,
     /// The year of publication.
     Year,
+    /// The state of the Instance's digital deposit: `draft`, `published` or `withdrawn`,
+    /// and `any` for every deposit. A filter only, never counted; the OPAC turns every
+    /// value into `published` (docs/specs/repository/deposit.md, stage 5, items 5 and 15).
+    Deposit,
+    /// A digital collection of a published deposit, by its 32-digit ID (stage 5, item 6).
+    DigitalCollection,
+    /// The format of a current public file of a published deposit ([`file_format`]).
+    FileFormat,
+    /// A status an Item has now, one of [`ITEM_STATUSES`]: staff only, the OPAC never
+    /// reads or counts it (docs/specs/catalog/advanced-search.md, item 45).
+    ItemStatus,
 }
 
 impl Facet {
-    /// Every facet, in the order the listing shows them.
-    pub const ALL: [Self; 8] = [
+    /// The facets counted only in a repository search, one with a [`Facet::Deposit`]
+    /// filter (docs/specs/repository/deposit.md, stage 5, item 6).
+    pub const REPOSITORY: [Self; 2] = [Self::DigitalCollection, Self::FileFormat];
+
+    /// The facets counted only for the staff (docs/specs/catalog/advanced-search.md,
+    /// item 45).
+    pub const STAFF: [Self; 1] = [Self::ItemStatus];
+
+    /// Every facet a filter may name: the listing's, the staff's, then the repository's.
+    pub const EVERY: [Self; 19] = [
+        Self::Availability,
+        Self::ItemStatus,
         Self::Branch,
+        Self::Location,
+        Self::Collection,
         Self::Content,
         Self::Carrier,
         Self::Genre,
         Self::Audience,
+        Self::Supplement,
         Self::Language,
+        Self::OriginalLanguage,
         Self::Subject,
+        Self::Author,
+        Self::Series,
+        Self::Year,
+        Self::Deposit,
+        Self::DigitalCollection,
+        Self::FileFormat,
+    ];
+
+    /// Every facet of the listing, in the order it shows them.
+    pub const ALL: [Self; 15] = [
+        Self::Availability,
+        Self::Branch,
+        Self::Location,
+        Self::Collection,
+        Self::Content,
+        Self::Carrier,
+        Self::Genre,
+        Self::Audience,
+        Self::Supplement,
+        Self::Language,
+        Self::OriginalLanguage,
+        Self::Subject,
+        Self::Author,
+        Self::Series,
         Self::Year,
     ];
 
@@ -301,16 +558,67 @@ impl Facet {
             Self::Carrier => "carrier",
             Self::Genre => "genre",
             Self::Audience => "audience",
+            Self::Supplement => "supplement",
             Self::Language => "language",
+            Self::OriginalLanguage => "original_language",
+            Self::Location => "location",
+            Self::Collection => "collection",
+            Self::Availability => "availability",
             Self::Subject => "subject",
+            Self::Author => "author",
+            Self::Series => "series",
             Self::Year => "year",
+            Self::Deposit => "deposit",
+            Self::DigitalCollection => "digital_collection",
+            Self::FileFormat => "file_format",
+            Self::ItemStatus => "item_status",
         }
     }
 
     /// The facet called `name`.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|facet| facet.name() == name)
+        Self::EVERY.into_iter().find(|facet| facet.name() == name)
+    }
+}
+
+/// The value of [`Facet::Deposit`] that every deposit has, whatever its state.
+pub const ANY_DEPOSIT: &str = "any";
+
+/// The format group of a media type, as the repository filter offers them
+/// (docs/specs/repository/deposit.md, stage 5, item 22): `pdf`, `image`, `audio`,
+/// `video`, `spreadsheet`, `text` or `other`. Parameters and case are ignored.
+#[must_use]
+pub fn file_format(media_type: &str) -> &'static str {
+    let essence = media_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let (kind, subtype) = essence.split_once('/').unwrap_or((essence.as_str(), ""));
+    match (kind, subtype) {
+        ("application", "pdf") => "pdf",
+        ("image", _) => "image",
+        ("audio", _) => "audio",
+        ("video", _) => "video",
+        ("text", "csv" | "tab-separated-values")
+        | (
+            "application",
+            "vnd.ms-excel"
+            | "vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            | "vnd.oasis.opendocument.spreadsheet",
+        ) => "spreadsheet",
+        ("text", _)
+        | (
+            "application",
+            "msword"
+            | "vnd.openxmlformats-officedocument.wordprocessingml.document"
+            | "vnd.oasis.opendocument.text"
+            | "rtf"
+            | "epub+zip",
+        ) => "text",
+        _ => "other",
     }
 }
 
@@ -361,21 +669,231 @@ impl Filter {
     }
 }
 
-/// What to look for: words typed and filters; with no words, everything that passes the
-/// filters.
+/// The first and last year a range keeps (docs/specs/catalog/advanced-search.md, item 3).
+pub const YEARS: std::ops::RangeInclusive<u16> = 1000..=2999;
+
+/// Years of publication, both ends included; an end left out is open
+/// (docs/specs/catalog/advanced-search.md, item 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct YearRange {
+    /// The first year kept, if any.
+    pub from: Option<u16>,
+    /// The last year kept, if any.
+    pub to: Option<u16>,
+}
+
+impl YearRange {
+    /// The range `from`..`to` as typed: each end a year in [`YEARS`] or ignored, the ends
+    /// swapped when the start comes after the end; `None` when neither end is a year.
+    #[must_use]
+    pub fn parse(from: Option<&str>, to: Option<&str>) -> Option<Self> {
+        let year = |text: Option<&str>| {
+            let text = text?.trim();
+            if text.len() != 4 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+                return None;
+            }
+            text.parse::<u16>().ok().filter(|year| YEARS.contains(year))
+        };
+        match (year(from), year(to)) {
+            (None, None) => None,
+            (Some(from), Some(to)) if from > to => Some(Self {
+                from: Some(to),
+                to: Some(from),
+            }),
+            (from, to) => Some(Self { from, to }),
+        }
+    }
+
+    /// Whether `year` is in the range.
+    #[must_use]
+    pub fn contains(self, year: u16) -> bool {
+        self.from.is_none_or(|from| from <= year) && self.to.is_none_or(|to| year <= to)
+    }
+}
+
+/// Acquisition days, both ends included, each a `yyyymmdd` number; an end left out is
+/// open (docs/specs/catalog/advanced-search.md, item 47).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DayRange {
+    /// The first day kept, if any.
+    pub from: Option<u32>,
+    /// The last day kept, if any.
+    pub to: Option<u32>,
+}
+
+impl DayRange {
+    /// The range `from`..`to` as typed (`YYYY-MM-DD`): an end that is not a calendar date
+    /// is ignored, the ends are swapped when the start comes after the end; `None` when
+    /// neither end is a date.
+    #[must_use]
+    pub fn parse(from: Option<&str>, to: Option<&str>) -> Option<Self> {
+        let day = |text: Option<&str>| text.and_then(acquisition_day);
+        match (day(from), day(to)) {
+            (None, None) => None,
+            (Some(from), Some(to)) if from > to => Some(Self {
+                from: Some(to),
+                to: Some(from),
+            }),
+            (from, to) => Some(Self { from, to }),
+        }
+    }
+
+    /// An end as typed: `20250324` gives `2025-03-24`.
+    #[must_use]
+    pub fn written(day: u32) -> String {
+        format!(
+            "{:04}-{:02}-{:02}",
+            day / 10_000,
+            day / 100 % 100,
+            day % 100
+        )
+    }
+}
+
+/// The order of a search's hits (docs/specs/catalog/advanced-search.md, item 10). Ties
+/// keep the Instance order; Instances without the key come last either way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Sort {
+    /// Best match first.
+    Relevance,
+    /// By the Work's title sort key, A to Z.
+    Title,
+    /// By the Work's title sort key, Z to A.
+    TitleDesc,
+    /// By the main contributor, A to Z.
+    Author,
+    /// By the main contributor, Z to A.
+    AuthorDesc,
+    /// By year of publication, newest first.
+    Date,
+    /// The records catalogued or imported last first (Paulo, 2026-12-06: the strip's
+    /// "Newest").
+    Newest,
+    /// By year of publication, oldest first.
+    DateAsc,
+    /// By the shelf key of the first Item's call number, as on the shelf; staff only
+    /// (item 49).
+    CallNumber,
+    /// By the shelf key, from the end of the shelf; staff only.
+    CallNumberDesc,
+    /// By the oldest Item's acquisition date, oldest first; staff only (item 49).
+    Acquired,
+    /// By the newest Item's acquisition date, newest first; staff only.
+    AcquiredDesc,
+}
+
+impl Sort {
+    /// Every order, as the panel lists them.
+    pub const ALL: [Self; 12] = [
+        Self::Relevance,
+        Self::Title,
+        Self::TitleDesc,
+        Self::Author,
+        Self::AuthorDesc,
+        Self::Date,
+        Self::DateAsc,
+        Self::Newest,
+        Self::CallNumber,
+        Self::CallNumberDesc,
+        Self::Acquired,
+        Self::AcquiredDesc,
+    ];
+
+    /// Whether only the staff may ask for this order: the OPAC keeps its default
+    /// (docs/specs/catalog/advanced-search.md, item 50).
+    #[must_use]
+    pub const fn is_staff_only(self) -> bool {
+        matches!(
+            self,
+            Self::CallNumber | Self::CallNumberDesc | Self::Acquired | Self::AcquiredDesc
+        )
+    }
+
+    /// The name in the address (`sort=title-desc`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Relevance => "relevance",
+            Self::Title => "title",
+            Self::TitleDesc => "title-desc",
+            Self::Author => "author",
+            Self::AuthorDesc => "author-desc",
+            Self::Date => "date",
+            Self::DateAsc => "date-asc",
+            Self::Newest => "newest",
+            Self::CallNumber => "call-number",
+            Self::CallNumberDesc => "call-number-desc",
+            Self::Acquired => "acquired",
+            Self::AcquiredDesc => "acquired-desc",
+        }
+    }
+
+    /// The order named `name`, if any.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|sort| sort.name() == name)
+    }
+}
+
+/// What to look for: words typed, advanced rows, filters and a range of years; with no
+/// words or rows, everything that passes the filters and the range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchQuery<'a> {
     /// What a person typed.
     pub text: &'a str,
-    /// Filters, all of which must hold.
+    /// The rows of an advanced search, joined; they and `text` must both hold
+    /// (docs/specs/catalog/advanced-search.md, item 11).
+    pub rows: Option<&'a FieldQuery>,
+    /// Filters: values of one facet are alternatives, facets must all hold
+    /// (docs/specs/catalog/advanced-search.md, item 1).
     pub filters: &'a [Filter],
+    /// The years of publication kept, if limited.
+    pub years: Option<YearRange>,
+    /// The Items' acquisition days kept, if limited; staff only (item 47).
+    pub acquired: Option<DayRange>,
+    /// The order asked for; `None` is relevance with words or rows and title without.
+    pub sort: Option<Sort>,
 }
 
 impl<'a> SearchQuery<'a> {
     /// Words alone, without filters.
     #[must_use]
     pub const fn words(text: &'a str) -> Self {
-        Self { text, filters: &[] }
+        Self {
+            text,
+            rows: None,
+            filters: &[],
+            years: None,
+            acquired: None,
+            sort: None,
+        }
+    }
+
+    /// The order the hits come in: the one asked for, or relevance with words or rows and
+    /// title without (docs/specs/catalog/advanced-search.md, item 10).
+    #[must_use]
+    pub fn order(&self) -> Sort {
+        self.sort.unwrap_or(if self.has_words() {
+            Sort::Relevance
+        } else {
+            Sort::Title
+        })
+    }
+
+    /// Whether the query has words or rows to rank by.
+    #[must_use]
+    pub fn has_words(&self) -> bool {
+        !self.text.trim().is_empty() || self.rows.is_some()
+    }
+
+    /// Whether the query asks for nothing: no words, no rows, no filter and no range.
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        self.text.trim().is_empty()
+            && self.rows.is_none()
+            && self.filters.is_empty()
+            && self.years.is_none()
+            && self.acquired.is_none()
     }
 }
 
@@ -472,6 +990,37 @@ pub trait SearchIndex: Send + Sync {
         query: &SearchQuery<'_>,
         scope: SearchScope,
     ) -> Result<FacetCounts, SearchError>;
+
+    /// One page of `field`'s headings from `from`, each with the Instances `scope` sees
+    /// that carry it (docs/specs/catalog/advanced-search.md, item 58); none where the
+    /// index keeps no headings.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn browse(
+        &self,
+        _field: crate::browse::BrowseField,
+        _from: &crate::browse::BrowseFrom,
+        _scope: SearchScope,
+    ) -> Result<crate::browse::BrowsePage, SearchError> {
+        Ok(crate::browse::BrowsePage::default())
+    }
+
+    /// The word nearest `word` among those `field` holds, in its written form, when the
+    /// field does not hold `word` (docs/specs/catalog/advanced-search.md, item 60); `None`
+    /// to keep the word, and where the index keeps no spellings.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn nearest_word(
+        &self,
+        _field: crate::field_search::SearchField,
+        _word: &str,
+    ) -> Result<Option<String>, SearchError> {
+        Ok(None)
+    }
 }
 
 /// The index failed.
@@ -580,11 +1129,16 @@ where
             .iter()
             .filter_map(|logged| match logged.effect {
                 Effect::ReindexInstance(instance) => Some(instance),
-                Effect::Other => None,
+                Effect::ReindexSubscription(_)
+                | Effect::ReindexSuggestion(_)
+                | Effect::ReindexAuthority(_)
+                | Effect::ReindexPages
+                | Effect::Other => None,
             })
             .filter(|instance| seen.insert(*instance))
             .collect();
         let mut deposits = catalog.published_deposits(&instances)?;
+        let mut states = catalog.deposit_states(&instances)?;
         let built = options
             .parallelism
             .map(instances, |instance| build(catalog, instance));
@@ -596,6 +1150,7 @@ where
         for (instance, document) in built {
             match document? {
                 Some(mut document) => {
+                    document.deposit = states.remove(&instance);
                     if !document.opac_hidden {
                         document.repository = deposits.remove(&instance);
                     }
@@ -631,6 +1186,94 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn a_sort_is_read_by_name_and_defaults_to_relevance_only_with_words() {
+        for sort in Sort::ALL {
+            assert_eq!(Sort::from_name(sort.name()), Some(sort));
+        }
+        assert_eq!(Sort::from_name("price"), None);
+        assert_eq!(SearchQuery::words("dom").order(), Sort::Relevance);
+        assert_eq!(SearchQuery::words(" ").order(), Sort::Title);
+        let asked = SearchQuery {
+            sort: Some(Sort::Date),
+            ..SearchQuery::words("dom")
+        };
+        assert_eq!(asked.order(), Sort::Date);
+    }
+
+    #[test]
+    fn acquisition_days_read_calendar_dates_only() {
+        // docs/specs/catalog/advanced-search.md, item 47.
+        assert_eq!(acquisition_day("2025-03-24"), Some(20_250_324));
+        assert_eq!(acquisition_day(" 2024-02-29 "), Some(20_240_229));
+        for unread in [
+            "2025-02-29",
+            "2025-13-01",
+            "2025-3-24",
+            "24/03/2025",
+            "comprado",
+            "",
+        ] {
+            assert_eq!(acquisition_day(unread), None, "{unread}");
+        }
+        let range = |from, to| DayRange::parse(from, to);
+        assert_eq!(
+            range(Some("2026-01-15"), Some("2025-03-24")),
+            Some(DayRange {
+                from: Some(20_250_324),
+                to: Some(20_260_115)
+            })
+        );
+        assert_eq!(
+            range(Some("x"), Some("2025-03-24")),
+            Some(DayRange {
+                from: None,
+                to: Some(20_250_324)
+            })
+        );
+        assert_eq!(range(Some(""), None), None);
+        assert_eq!(DayRange::written(20_250_304), "2025-03-04");
+    }
+
+    #[test]
+    fn a_year_range_reads_open_ends_swapped_ends_and_ignores_what_is_not_a_year() {
+        let range = |from, to| YearRange::parse(from, to);
+        assert_eq!(
+            range(Some("1950"), Some("1970")),
+            Some(YearRange {
+                from: Some(1950),
+                to: Some(1970)
+            })
+        );
+        assert_eq!(
+            range(Some("1970"), Some(" 1950 ")),
+            Some(YearRange {
+                from: Some(1950),
+                to: Some(1970)
+            })
+        );
+        assert_eq!(
+            range(Some("1950"), Some("")),
+            Some(YearRange {
+                from: Some(1950),
+                to: None
+            })
+        );
+        assert_eq!(
+            range(Some("19a0"), Some("2001")),
+            Some(YearRange {
+                from: None,
+                to: Some(2001)
+            })
+        );
+        for invalid in ["999", "0999", "3000", "12345", "-195", "+1950", ""] {
+            assert_eq!(range(Some(invalid), None), None, "{invalid}");
+        }
+        assert_eq!(range(None, None), None);
+        let open = range(None, Some("2000")).unwrap();
+        assert!(open.contains(1000) && open.contains(2000) && !open.contains(2001));
+    }
+
     /// An outbox, a catalog holding only `existing`, and an index that records batches.
     struct Fake {
         effects: Vec<LoggedEffect>,
@@ -658,6 +1301,21 @@ mod tests {
         {
             Ok(std::collections::BTreeMap::new())
         }
+        fn deposit_states(
+            &self,
+            _: &[InstanceId],
+        ) -> crate::repository::Result<std::collections::BTreeMap<InstanceId, DepositState>>
+        {
+            Ok(std::collections::BTreeMap::new())
+        }
+        fn collection_names(
+            &self,
+            _: &[crate::repository::DigitalCollectionId],
+        ) -> crate::repository::Result<
+            std::collections::BTreeMap<crate::repository::DigitalCollectionId, String>,
+        > {
+            Ok(std::collections::BTreeMap::new())
+        }
     }
     impl CatalogReader for Fake {
         fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError> {
@@ -673,6 +1331,7 @@ mod tests {
                 title: format!("Title {}", id.0),
                 other_titles: Vec::new(),
                 series: None,
+                series_titles: Vec::new(),
                 place: None,
                 typed_notes: Vec::new(),
                 publisher: None,
@@ -681,8 +1340,13 @@ mod tests {
                 summary: None,
                 audience: None,
                 genres: Vec::new(),
+                audience_codes: Vec::new(),
+                supplements: Vec::new(),
+                original_languages: Vec::new(),
                 contributors: Vec::new(),
                 subjects: Vec::new(),
+                contributor_variants: Vec::new(),
+                subject_variants: Vec::new(),
                 identifiers: Vec::new(),
                 notes: Vec::new(),
                 languages: Vec::new(),
@@ -698,6 +1362,10 @@ mod tests {
             Ok(None)
         }
 
+        fn work_title(&self, _: WorkId) -> Result<Option<String>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn item_statuses(
             &self,
             _: &[InstanceId],
@@ -707,6 +1375,34 @@ mod tests {
 
         fn codes(&self) -> Result<crate::catalog::CodeLists, CatalogReadError> {
             Ok(crate::catalog::CodeLists::default())
+        }
+
+        fn moving_item(
+            &self,
+            _: elzevir_domain::catalog::ItemId,
+        ) -> Result<Option<crate::item_move::MovingItem>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn moving_instance(
+            &self,
+            _: InstanceId,
+        ) -> Result<Option<crate::instance_move::MovingInstance>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn move_work(
+            &self,
+            _: WorkId,
+        ) -> Result<Option<crate::instance_move::MoveWork>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn series_hub(
+            &self,
+            _: HubId,
+        ) -> Result<Option<crate::hub_series::SeriesHub>, CatalogReadError> {
+            Ok(None)
         }
 
         fn recent_instances(
@@ -758,6 +1454,156 @@ mod tests {
             id,
             effect: Effect::ReindexInstance(InstanceId(instance)),
         }
+    }
+
+    #[test]
+    fn names_and_series_reach_their_own_fields() {
+        use elzevir_domain::catalog::SubjectKind;
+        let fake = Fake {
+            effects: Vec::new(),
+            existing: vec![InstanceId(1)],
+            batches: Mutex::new(Vec::new()),
+        };
+        let mut view = fake.instance(InstanceId(1)).unwrap().unwrap();
+        let agent = |kind: AgentKind, heading: &str| (kind, heading.to_owned());
+        let subject = |kind: SubjectKind, heading: &str| (kind, heading.to_owned());
+        view.contributors = vec![
+            agent(AgentKind::Person, "Lima, Teodora"),
+            agent(AgentKind::Organization, "Sociedade dos Faroleiros"),
+            agent(AgentKind::Family, "Prado (Família)"),
+        ];
+        view.subjects = vec![
+            subject(SubjectKind::Topic, "Faróis"),
+            subject(SubjectKind::Person, "Souza, Inês"),
+            subject(SubjectKind::Meeting, "Encontro de Marinheiros"),
+        ];
+        view.series = Some("Coleção Farol ; 2".to_owned());
+        view.series_titles = vec!["Coleção Farol".to_owned()];
+        let document = document_of(&view, &[]);
+        assert_eq!(
+            document.persons,
+            ["Lima, Teodora", "Prado (Família)", "Souza, Inês"]
+        );
+        assert_eq!(document.organizations, ["Sociedade dos Faroleiros"]);
+        assert_eq!(document.meetings, ["Encontro de Marinheiros"]);
+        assert_eq!(document.series, ["Coleção Farol ; 2", "Coleção Farol"]);
+        // Author stays the contributors only; the series stays among the titles.
+        assert_eq!(document.contributors.len(), 3);
+        assert_eq!(document.other_titles, document.series);
+        // The series facet names the series by its title, without the numbering.
+        assert_eq!(document.series_headings, ["Coleção Farol"]);
+        // An untraced series statement gives its title, cut before ` ; `.
+        view.series_titles = Vec::new();
+        assert_eq!(document_of(&view, &[]).series_headings, ["Coleção Farol"]);
+        view.series = Some(" ; 3".to_owned());
+        assert!(document_of(&view, &[]).series_headings.is_empty());
+        // A written audience first, then each coded one with its prefix.
+        view.audience = Some("Ensino médio.".to_owned());
+        view.audience_codes = vec!["juv".to_owned()];
+        view.supplements = vec!["bibliography".to_owned()];
+        let document = document_of(&view, &[]);
+        assert_eq!(document.audiences, ["Ensino médio.", "maudience:juv"]);
+        assert_eq!(document.supplements, ["bibliography"]);
+    }
+
+    #[test]
+    fn an_instance_is_available_while_one_item_can_be_lent_now() {
+        use crate::catalog::{ItemStatus, Movement};
+        use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
+        let fake = Fake {
+            effects: Vec::new(),
+            existing: vec![InstanceId(1)],
+            batches: Mutex::new(Vec::new()),
+        };
+        let view = fake.instance(InstanceId(1)).unwrap().unwrap();
+        let shelved = ItemView {
+            id: ItemId(1),
+            barcode: None,
+            inventory_number: None,
+            home_branch: BranchId(1),
+            policy: PolicyId(1),
+            call_number: None,
+            location: None,
+            collection: None,
+            status: ItemStatus::default(),
+            due: None,
+            movement: Movement::Shelved,
+            acquired_on: None,
+        };
+        let on_loan = ItemView {
+            due: jiff::civil::Date::new(2026, 12, 20).ok(),
+            ..shelved.clone()
+        };
+        let in_transit = ItemView {
+            movement: Movement::InTransit,
+            ..shelved.clone()
+        };
+        let waiting = ItemView {
+            movement: Movement::OnHoldShelf,
+            ..shelved.clone()
+        };
+        let damaged = ItemView {
+            status: ItemStatus {
+                damaged: 1,
+                ..ItemStatus::default()
+            },
+            ..shelved.clone()
+        };
+        assert!(document_of(&view, std::slice::from_ref(&shelved)).available);
+        assert!(!document_of(&view, &[]).available);
+        for item in [&on_loan, &in_transit, &waiting, &damaged] {
+            assert!(!document_of(&view, std::slice::from_ref(item)).available);
+        }
+        // One Item on the shelf is enough, whatever the others do.
+        assert!(document_of(&view, &[on_loan.clone(), damaged.clone(), shelved.clone()]).available);
+        // Each status of each Item counts, in the panel's order (item 45): a damaged Item
+        // on loan is both.
+        let lent_damaged = ItemView {
+            due: on_loan.due,
+            acquired_on: Some("2025-03-24".to_owned()),
+            ..damaged.clone()
+        };
+        let lost = ItemView {
+            status: ItemStatus {
+                lost: 2,
+                not_for_loan: -1,
+                ..ItemStatus::default()
+            },
+            acquired_on: Some("comprado em 1999".to_owned()),
+            ..waiting
+        };
+        assert_eq!(lent_damaged.statuses(), ["on_loan", "damaged"]);
+        let document = document_of(&view, &[lost, in_transit, lent_damaged, shelved.clone()]);
+        assert_eq!(
+            document.item_statuses,
+            [
+                "on_loan",
+                "in_transit",
+                "on_hold_shelf",
+                "lost",
+                "damaged",
+                "not_for_loan"
+            ]
+        );
+        assert_eq!(document.acquired, [20_250_324]);
+        assert_eq!(document.shelf_key, None);
+        // The call number order reads the first Item that has a call number (item 49).
+        let shelved_at = |call_number: &str| ItemView {
+            call_number: Some(call_number.to_owned()),
+            ..shelved.clone()
+        };
+        let document = document_of(
+            &view,
+            &[
+                shelved.clone(),
+                shelved_at("869.3 A848d"),
+                shelved_at("82 L732c"),
+            ],
+        );
+        assert_eq!(
+            document.shelf_key,
+            Some(elzevir_domain::inventory::shelf_key("869.3 A848d"))
+        );
     }
 
     #[test]
@@ -846,8 +1692,31 @@ mod tests {
         let many: Vec<String> = (0..40).map(|n| n.to_string()).collect();
         let pairs = many.iter().map(|value| ("year", value.as_str()));
         assert_eq!(Filter::parse(pairs).len(), MAX_FILTERS);
-        for facet in Facet::ALL {
+        for facet in Facet::EVERY {
             assert_eq!(Facet::from_name(facet.name()), Some(facet));
+        }
+        assert!(Facet::REPOSITORY.iter().all(|f| !Facet::ALL.contains(f)));
+    }
+
+    #[test]
+    fn media_types_fall_into_the_repository_format_groups() {
+        let groups = [
+            ("application/pdf", "pdf"),
+            ("Image/PNG", "image"),
+            ("audio/mpeg", "audio"),
+            ("video/mp4", "video"),
+            ("text/csv; charset=utf-8", "spreadsheet"),
+            (
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "spreadsheet",
+            ),
+            ("text/plain", "text"),
+            ("application/epub+zip", "text"),
+            ("application/octet-stream", "other"),
+            ("", "other"),
+        ];
+        for (media_type, group) in groups {
+            assert_eq!(file_format(media_type), group, "{media_type}");
         }
     }
 

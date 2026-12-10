@@ -11,6 +11,7 @@ use std::time::Duration;
 use elzevir_app::drafts::DraftField;
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
+use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_sources::{
     DEFAULT_TIMEOUT, DEFAULT_Z3950_PORT, DraftServer, MAX_NAME_CHARS, RecordCharset, SruServer,
     SruVersion, Z3950Server,
@@ -19,6 +20,7 @@ use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::notice_mail::{MailSettings, Security};
+use crate::notice_phone::{Channel, Gateway};
 
 /// Most bytes of `elzevir.toml`.
 const MAX_CONFIG: u64 = 1 << 20;
@@ -45,6 +47,9 @@ pub(crate) struct Config {
     /// How the search box reads what is typed (docs/specs/catalog/search.md).
     #[serde(default)]
     search: Search,
+    /// The library's serials (docs/specs/serials/receiving.md, item 20).
+    #[serde(default)]
+    serials: Serials,
     /// How notices go out (docs/specs/circulation/notices.md).
     #[serde(default)]
     notices: Notices,
@@ -64,6 +69,16 @@ pub(crate) struct Config {
     /// The SRU server of the public catalog (docs/specs/opac/sru.md).
     #[serde(default)]
     sru: crate::sru_config::SruSection,
+    /// The OPAC's public address and password recovery
+    /// (docs/specs/opac/patron-account.md, item 28).
+    #[serde(default)]
+    opac: crate::opac_config::OpacSection,
+    /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
+    #[serde(default)]
+    covers: crate::covers_config::CoversSection,
+    /// Purchase suggestions (docs/specs/acquisitions/suggestions.md, item 4).
+    #[serde(default)]
+    suggestions: crate::suggestions_config::SuggestionsSection,
     /// Koha preferences left for review by `import-koha-prefs`; accepted and never read
     /// (docs/specs/migration/koha-preferences.md, item 6).
     #[serde(rename = "koha_legacy")]
@@ -354,6 +369,184 @@ fn draft_servers(entries: &[DraftSourceEntry]) -> Result<Servers, String> {
 struct Notices {
     /// The mail server; no e-mail goes out when absent.
     email: Option<Email>,
+    /// The calling code of a mobile number typed without one, digits only; 55 when
+    /// absent (docs/specs/circulation/message-preferences.md, item 14).
+    country: Option<String>,
+    /// The area code of a mobile number typed without one; such numbers are refused
+    /// when absent.
+    area: Option<String>,
+    /// The library's Telegram bot; off when absent (message-preferences.md, item 25).
+    telegram: Option<Telegram>,
+    /// The `WhatsApp` gateway; off when absent (message-preferences.md, item 20).
+    whatsapp: Option<WhatsApp>,
+    /// The SMS provider; off when absent.
+    sms: Option<Sms>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WhatsApp {
+    /// The gateway's address.
+    url: String,
+    /// `evolution` (when absent), for Evolution API v2, or `json`.
+    gateway: Option<String>,
+    /// The Evolution API instance.
+    instance: Option<String>,
+    /// The environment variable that holds the token, so it is not written here.
+    token_env: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Telegram {
+    /// The environment variable that holds the bot's token.
+    token_env: String,
+    /// The Bot API's address; `https://api.telegram.org` when absent.
+    api: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sms {
+    /// The provider's address.
+    url: String,
+    /// The environment variable that holds the token.
+    token_env: String,
+    /// Most characters of one message; 160 when absent, 0 for no limit.
+    max_chars: Option<usize>,
+}
+
+/// The value of the variable `name` names, or why there is none.
+fn token(name: &str) -> Result<String, String> {
+    std::env::var(name)
+        .ok()
+        .filter(|token| !token.is_empty())
+        .ok_or_else(|| format!("the variable {name} of token_env is not set"))
+}
+
+/// `url` when it is an HTTP or HTTPS address.
+fn web_address(url: &str) -> Result<String, String> {
+    if url.starts_with("https://") || url.starts_with("http://") {
+        Ok(url.to_owned())
+    } else {
+        Err(format!(
+            "url must start with https:// or http://, not {url}"
+        ))
+    }
+}
+
+impl WhatsApp {
+    fn channel(&self) -> Result<Channel, String> {
+        let gateway = match (
+            self.gateway.as_deref().unwrap_or("evolution"),
+            &self.instance,
+        ) {
+            ("evolution", Some(instance)) if !instance.trim().is_empty() => Gateway::Evolution {
+                instance: instance.trim().to_owned(),
+            },
+            ("evolution", _) => return Err("the evolution gateway needs an instance".to_owned()),
+            ("json", None) => Gateway::Json,
+            ("json", Some(_)) => return Err("instance goes with the evolution gateway".to_owned()),
+            (other, _) => return Err(format!("gateway must be evolution or json, not {other}")),
+        };
+        Ok(Channel::WhatsApp {
+            url: web_address(&self.url)?,
+            gateway,
+            token: token(&self.token_env)?,
+        })
+    }
+}
+
+impl Telegram {
+    fn channel(&self) -> Result<Channel, String> {
+        Ok(Channel::Telegram {
+            api: web_address(self.api.as_deref().unwrap_or("https://api.telegram.org"))?,
+            token: token(&self.token_env)?,
+        })
+    }
+}
+
+impl Sms {
+    fn channel(&self) -> Result<Channel, String> {
+        Ok(Channel::Sms {
+            url: web_address(&self.url)?,
+            token: token(&self.token_env)?,
+            max_chars: self.max_chars.unwrap_or(160),
+        })
+    }
+}
+
+impl Notices {
+    /// The mail server, the defaults of mobile numbers and the channels to the phone, or
+    /// why `path` does not give them.
+    fn settings(
+        &self,
+        path: &Path,
+    ) -> Result<(Option<MailSettings>, NumberDefaults, Vec<Channel>), String> {
+        let mail = match &self.email {
+            Some(section) => Some(
+                section
+                    .settings()
+                    .map_err(|e| format!("{}: notices.email: {e}", path.display()))?,
+            ),
+            None => None,
+        };
+        let numbers = self
+            .numbers()
+            .map_err(|e| format!("{}: notices: {e}", path.display()))?;
+        let mut phone = Vec::new();
+        // Telegram first: it takes only the numbers whose chat is linked (item 25).
+        if let Some(section) = &self.telegram {
+            phone.push(
+                section
+                    .channel()
+                    .map_err(|e| format!("{}: notices.telegram: {e}", path.display()))?,
+            );
+        }
+        if let Some(section) = &self.whatsapp {
+            phone.push(
+                section
+                    .channel()
+                    .map_err(|e| format!("{}: notices.whatsapp: {e}", path.display()))?,
+            );
+        }
+        if let Some(section) = &self.sms {
+            phone.push(
+                section
+                    .channel()
+                    .map_err(|e| format!("{}: notices.sms: {e}", path.display()))?,
+            );
+        }
+        Ok((mail, numbers, phone))
+    }
+
+    /// The country and area code mobile numbers are completed with, or why they are
+    /// not ones.
+    fn numbers(&self) -> Result<NumberDefaults, String> {
+        let digits = |value: &Option<String>, most: usize, name: &str| match value {
+            Some(code)
+                if code.is_empty()
+                    || code.len() > most
+                    || !code.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                Err(format!("{name} is 1 to {most} digits"))
+            }
+            other => Ok(other.clone().unwrap_or_default()),
+        };
+        let defaults = NumberDefaults::default();
+        let numbers = NumberDefaults {
+            country: Some(digits(&self.country, 3, "country")?)
+                .filter(|code| !code.is_empty())
+                .unwrap_or(defaults.country),
+            area: digits(&self.area, 4, "area")?,
+        };
+        // A Brazilian area code must be one in use, or every number typed without one
+        // would be refused.
+        if !numbers.area.is_empty() && MobileNumber::read("9876-5432", &numbers).is_err() {
+            return Err(format!("area {} is not an area code in use", numbers.area));
+        }
+        Ok(numbers)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -441,6 +634,10 @@ struct Circulation {
     /// Whether a check-in of an Item not on loan records an in-house use; off when absent
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     record_local_use: Option<bool>,
+    /// Where a renewed enrolment's new period starts, `now`, `expiry` or `combination`;
+    /// `now` when absent (docs/specs/circulation/patrons.md, item 27; Koha:
+    /// `BorrowerRenewalPeriodBase`).
+    enrolment_renewal_base: Option<elzevir_domain::patron::EnrolmentRenewalBase>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -497,6 +694,8 @@ struct Printing {
     patron_cards: Option<PathBuf>,
     /// The receipt template, likewise (receipts.md, item 5).
     receipts: Option<PathBuf>,
+    /// The catalog card template, likewise (catalog-card.md, item 18).
+    catalog_card: Option<PathBuf>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -515,6 +714,14 @@ struct Search {
     /// Complete each word typed in the search box; on when absent (docs/specs/catalog/search.md,
     /// item 5a; Koha: `QueryAutoTruncate`).
     complete_words: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Serials {
+    /// Whether the next expected issue takes the note of the issue received before it; on
+    /// when absent (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
+    carry_notes: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -568,14 +775,30 @@ pub(crate) struct Loaded {
     pub(crate) on_site_checkouts: bool,
     /// Whether a check-in of an Item not on loan records an in-house use.
     pub(crate) record_local_use: bool,
+    /// Where a renewed enrolment's new period starts.
+    pub(crate) enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
     /// The automatic renewals.
     pub(crate) automatic_renewal: AutomaticRenewal,
     /// Whether the search box completes each word.
     pub(crate) complete_words: bool,
+    /// Whether a new expected issue takes the note of the issue received before it.
+    pub(crate) carry_notes: bool,
     /// How long history and expired patrons are kept.
     pub(crate) retention: elzevir_app::patrons::Retention,
     /// The mail server, when notices go out by e-mail.
     pub(crate) mail: Option<MailSettings>,
+    /// The OPAC's public address, when patrons recover their password from it.
+    pub(crate) password_reset: Option<String>,
+    /// Whether patrons ask to change their details, and whether those apply at once
+    /// (docs/specs/opac/patron-account.md, items 47 and 50); `None` when off.
+    pub(crate) patron_details: Option<bool>,
+    /// Self-registration's names, found in the store when the server starts
+    /// (docs/specs/opac/patron-account.md, item 35).
+    pub(crate) self_registration: Option<crate::opac_config::SelfRegistrationNames>,
+    /// The country and area code mobile numbers are completed with.
+    pub(crate) numbers: NumberDefaults,
+    /// The channels to the phone, in the order a notice tries them.
+    pub(crate) phone: Vec<Channel>,
     /// The library's own print templates.
     pub(crate) templates: elzevir_print::Templates,
     /// The enabled bibliographic draft sources, in priority order.
@@ -590,6 +813,36 @@ pub(crate) struct Loaded {
     pub(crate) sru: Option<elzevir_app::sru::SruSettings>,
     /// The Z39.50 server, when `[z3950]` is set.
     pub(crate) z3950: Option<crate::z3950_server::Z3950Settings>,
+    /// The outside sources of covers.
+    pub(crate) covers: crate::covers_config::CoverSettings,
+    /// Purchase suggestions when readers make them, with category names still to find.
+    pub(crate) suggestions: Option<crate::suggestions_config::SuggestionNames>,
+}
+
+/// The OAI-PMH, SRU and Z39.50 servers of the public catalog, as `config` sets them.
+type PublicServers = (
+    Option<elzevir_app::oai::OaiSettings>,
+    Option<elzevir_app::sru::SruSettings>,
+    Option<crate::z3950_server::Z3950Settings>,
+);
+
+/// The servers `config` turns on, or what is wrong with them.
+fn servers(config: &Config, path: &Path) -> Result<PublicServers, String> {
+    let oai = config
+        .oai
+        .settings()
+        .map_err(|e| format!("{}: oai: {e}", path.display()))?;
+    let sru = config
+        .sru
+        .settings()
+        .map_err(|e| format!("{}: sru: {e}", path.display()))?;
+    let z3950 = config
+        .z3950
+        .as_ref()
+        .map(crate::z3950_server::Z3950Section::settings)
+        .transpose()
+        .map_err(|e| format!("{}: z3950: {e}", path.display()))?;
+    Ok((oai, sru, z3950))
 }
 
 /// Reads `data_dir/elzevir.toml` and what it points to; no file is no configuration.
@@ -631,19 +884,22 @@ pub(crate) fn from_text(
     let retention = elzevir_app::patrons::Retention {
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
+        suggestions_days: config
+            .suggestions
+            .keep_days()
+            .map_err(|e| format!("{}: {e}", path.display()))?,
+        ..elzevir_app::patrons::Retention::default()
     };
-    let mail = match &config.notices.email {
-        Some(section) => Some(
-            section
-                .settings()
-                .map_err(|e| format!("{}: notices.email: {e}", path.display()))?,
-        ),
-        None => None,
-    };
+    let (mail, numbers, phone) = config.notices.settings(path)?;
+    let (password_reset, self_registration) = config
+        .opac
+        .settings(mail.is_some())
+        .map_err(|e| format!("{}: opac: {e}", path.display()))?;
     let templates = elzevir_print::Templates {
         spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
         patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
         receipts: template(data_dir, config.printing.receipts.as_deref())?,
+        catalog_card: template(data_dir, config.printing.catalog_card.as_deref())?,
     };
     let (draft_sources, authority_sources) =
         draft_servers(&config.draft_sources).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -653,20 +909,15 @@ pub(crate) fn from_text(
         .map(crate::sip2_server::Sip2Section::settings)
         .transpose()
         .map_err(|e| format!("{}: sip2: {e}", path.display()))?;
-    let oai = config
-        .oai
+    let (oai, sru, z3950) = servers(&config, path)?;
+    let covers = config
+        .covers
         .settings()
-        .map_err(|e| format!("{}: oai: {e}", path.display()))?;
-    let sru = config
-        .sru
+        .map_err(|e| format!("{}: covers: {e}", path.display()))?;
+    let suggestions = config
+        .suggestions
         .settings()
-        .map_err(|e| format!("{}: sru: {e}", path.display()))?;
-    let z3950 = config
-        .z3950
-        .as_ref()
-        .map(crate::z3950_server::Z3950Section::settings)
-        .transpose()
-        .map_err(|e| format!("{}: z3950: {e}", path.display()))?;
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let (author_table, table_report) = match config.call_number.author_table {
         Some(table) => {
             let (table, report) = author_table(&data_dir.join(table))?;
@@ -674,34 +925,40 @@ pub(crate) fn from_text(
         }
         None => (None, None),
     };
+    let circulation = &config.circulation;
     Ok(Loaded {
         author_table,
         table_report,
         time_zone,
         long_overdue,
-        expire_waiting_holds: config.circulation.holds.expire_waiting.unwrap_or(false),
-        patrons_suspend_holds: config.circulation.holds.patrons_suspend.unwrap_or(true),
-        renewal_base: config.circulation.renewal_base.unwrap_or_default(),
-        on_site_checkouts: config.circulation.on_site_checkouts.unwrap_or(false),
-        record_local_use: config.circulation.record_local_use.unwrap_or(false),
+        expire_waiting_holds: circulation.holds.expire_waiting.unwrap_or(false),
+        patrons_suspend_holds: circulation.holds.patrons_suspend.unwrap_or(true),
+        renewal_base: circulation.renewal_base.unwrap_or_default(),
+        on_site_checkouts: circulation.on_site_checkouts.unwrap_or(false),
+        record_local_use: circulation.record_local_use.unwrap_or(false),
+        enrolment_renewal_base: circulation.enrolment_renewal_base.unwrap_or_default(),
         automatic_renewal: AutomaticRenewal {
-            base: config
-                .circulation
-                .automatic_renewal_base
-                .unwrap_or_default(),
-            notices: config.circulation.automatic_renewal_notices.unwrap_or(true),
-            patrons_control: config
-                .circulation
+            base: circulation.automatic_renewal_base.unwrap_or_default(),
+            notices: circulation.automatic_renewal_notices.unwrap_or(true),
+            patrons_control: circulation
                 .patrons_control_automatic_renewal
                 .unwrap_or(false),
         },
         complete_words: config.search.complete_words.unwrap_or(true),
+        carry_notes: config.serials.carry_notes.unwrap_or(true),
         retention,
         mail,
+        password_reset,
+        patron_details: config.opac.details(),
+        self_registration,
+        numbers,
+        phone,
         templates,
         draft_sources,
         authority_sources,
         sip2,
+        covers,
+        suggestions,
         oai,
         sru,
         z3950,
@@ -784,6 +1041,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn mobile_numbers_are_completed_with_the_librarys_codes() {
+        let numbers = |text: &str| {
+            from_text(Path::new("."), Path::new("elzevir.toml"), Some(text)).map(|l| l.numbers)
+        };
+        assert_eq!(numbers("").unwrap(), NumberDefaults::default());
+        let ours = numbers("[notices]\ncountry = \"55\"\narea = \"44\"\n").unwrap();
+        assert_eq!(ours.area, "44");
+        for wrong in [
+            "area = \"20\"",
+            "area = \"4a\"",
+            "country = \"\"",
+            "country = \"1234\"",
+        ] {
+            let refused = numbers(&format!("[notices]\n{wrong}\n")).unwrap_err();
+            assert!(refused.contains("notices:"), "{refused}");
+        }
+    }
+
+    #[test]
     fn the_mail_server_is_read_and_its_password_comes_from_a_variable() {
         let dir = tempfile::tempdir().unwrap();
         assert!(load(dir.path()).unwrap().mail.is_none());
@@ -812,6 +1088,65 @@ mod tests {
         ] {
             write(&format!("[notices.email]\n{wrong}"));
             assert!(load(dir.path()).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn the_channels_to_the_phone_are_read_in_order_with_their_tokens_from_variables() {
+        let phone = |text: &str| {
+            from_text(Path::new("."), Path::new("elzevir.toml"), Some(text)).map(|l| l.phone)
+        };
+        assert!(phone("").unwrap().is_empty());
+        // `PATH` is always set; its value stands in for a token.
+        let both = phone(
+            "[notices.sms]\nurl = \"https://sms.example.org\"\ntoken_env = \"PATH\"\n\
+             [notices.whatsapp]\nurl = \"http://localhost:8080\"\ninstance = \"b\"\n\
+             token_env = \"PATH\"\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            both.as_slice(),
+            [
+                Channel::WhatsApp {
+                    gateway: Gateway::Evolution { .. },
+                    ..
+                },
+                Channel::Sms { max_chars: 160, .. }
+            ]
+        ));
+        let json = phone(
+            "[notices.whatsapp]\nurl = \"https://gw.example.org\"\ngateway = \"json\"\n\
+             token_env = \"PATH\"\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            json.as_slice(),
+            [Channel::WhatsApp {
+                gateway: Gateway::Json,
+                ..
+            }]
+        ));
+        let all = phone(
+            "[notices.whatsapp]\nurl = \"https://gw.example.org\"\ngateway = \"json\"\n\
+             token_env = \"PATH\"\n[notices.telegram]\ntoken_env = \"PATH\"\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            all.as_slice(),
+            [Channel::Telegram { api, .. }, Channel::WhatsApp { .. }]
+                if api == "https://api.telegram.org"
+        ));
+        for wrong in [
+            "[notices.telegram]\napi = \"t\"\ntoken_env = \"PATH\"\n",
+            "[notices.telegram]\ntoken_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
+            "[notices.whatsapp]\nurl = \"https://g\"\ntoken_env = \"PATH\"\n",
+            "[notices.whatsapp]\nurl = \"https://g\"\ngateway = \"json\"\ninstance = \"b\"\ntoken_env = \"PATH\"\n",
+            "[notices.whatsapp]\nurl = \"https://g\"\ngateway = \"baileys\"\ntoken_env = \"PATH\"\n",
+            "[notices.sms]\nurl = \"ftp://s\"\ntoken_env = \"PATH\"\n",
+            "[notices.sms]\nurl = \"https://s\"\ntoken_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
+            "[notices.sms]\nurl = \"https://s\"\ntoken = \"x\"\n",
+        ] {
+            assert!(phone(wrong).is_err(), "{wrong}");
         }
     }
 
@@ -922,6 +1257,18 @@ mod tests {
     }
 
     #[test]
+    fn notes_carry_over_to_the_next_issue_unless_turned_off() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(load(dir.path()).unwrap().carry_notes);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\ncarry_notes = false\n",
+        )
+        .unwrap();
+        assert!(!load(dir.path()).unwrap().carry_notes);
+    }
+
+    #[test]
     fn a_renewal_starts_at_the_due_date_unless_set_to_now() {
         use elzevir_domain::circulation::RenewalBase;
         let dir = tempfile::tempdir().unwrap();
@@ -930,6 +1277,31 @@ mod tests {
         std::fs::write(&path, "[circulation]\nrenewal_base = \"now\"\n").unwrap();
         assert_eq!(load(dir.path()).unwrap().renewal_base, RenewalBase::Now);
         std::fs::write(&path, "[circulation]\nrenewal_base = \"today\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn enrolments_renew_from_today_unless_set() {
+        use elzevir_domain::patron::EnrolmentRenewalBase;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("elzevir.toml");
+        assert_eq!(
+            load(dir.path()).unwrap().enrolment_renewal_base,
+            EnrolmentRenewalBase::Now
+        );
+        for (text, base) in [
+            ("expiry", EnrolmentRenewalBase::Expiry),
+            ("combination", EnrolmentRenewalBase::Combination),
+        ] {
+            let line = format!("[circulation]\nenrolment_renewal_base = \"{text}\"\n");
+            std::fs::write(&path, line).unwrap();
+            assert_eq!(load(dir.path()).unwrap().enrolment_renewal_base, base);
+        }
+        std::fs::write(
+            &path,
+            "[circulation]\nenrolment_renewal_base = \"dateexpiry\"\n",
+        )
+        .unwrap();
         assert!(load(dir.path()).is_err());
     }
 

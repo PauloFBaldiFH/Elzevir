@@ -1,0 +1,473 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The staff pages of the serial frequencies and numbering patterns
+//! (docs/specs/serials/frequencies-and-patterns.md, items 16 to 19).
+
+use askama::Template;
+
+use crate::{ContentChoice, I18n};
+
+/// One frequency or pattern of the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SerialRowLine {
+    /// The row's id.
+    pub id: i64,
+    /// Where its form opens.
+    pub url: String,
+    /// Its name, the library's or the factory one in the reader's language.
+    pub name: String,
+    /// A frequency's rule in words, or a pattern's formula.
+    pub rule: String,
+    /// A pattern's sample number (item 18); empty for a frequency.
+    pub sample: String,
+    /// How many subscriptions use it, in words (subscriptions.md, item 18).
+    pub uses: String,
+    /// Whether it is retired (item 13).
+    pub retired: bool,
+    /// Whether it is first of the list, so it cannot move up.
+    pub first: bool,
+    /// Whether it is last of the list, so it cannot move down.
+    pub last: bool,
+}
+
+/// The message keys of one of the two lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SerialListKeys {
+    /// The heading.
+    pub title: &'static str,
+    /// The text under the heading.
+    pub intro: &'static str,
+    /// What an empty list says.
+    pub none: &'static str,
+    /// The button that opens an empty form.
+    pub new: &'static str,
+    /// The heading of the rule column, when the list has one.
+    pub rule: Option<&'static str>,
+}
+
+/// `GET /equipe/periodicos/frequencias` or `/padroes`: the rows in the library's order.
+#[derive(Template)]
+#[template(path = "staff_serial_rows.html")]
+pub struct StaffSerialRows<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The list's address; each row's lies under it.
+    pub base: &'static str,
+    /// The list's texts.
+    pub keys: SerialListKeys,
+    /// Whether the list has a sample column (patterns).
+    pub has_sample: bool,
+    /// The rows, in order.
+    pub rows: Vec<SerialRowLine>,
+    /// What the last change did, as shown.
+    pub notice: Option<String>,
+    /// Why the last change was refused, as shown.
+    pub refused: Option<String>,
+}
+
+/// The form of a new or a stored frequency (item 17).
+#[derive(Template)]
+#[template(path = "staff_serial_frequency_form.html")]
+pub struct StaffSerialFrequencyForm<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Message key of the heading.
+    pub heading_key: &'static str,
+    /// Where the form posts.
+    pub action: String,
+    /// Where the delete button posts, for a stored row.
+    pub delete: Option<String>,
+    /// The version the form edits, 0 for a new row.
+    pub row_version: i64,
+    /// The name as typed or stored.
+    pub name: String,
+    /// Hint under the name: the factory name a factory row keeps when the field is cleared.
+    pub name_hint: Option<String>,
+    /// The chosen kind of rule: `irregular`, `per-unit` or `every`.
+    pub rule: &'static str,
+    /// Issues per unit, as typed.
+    pub per_unit: String,
+    /// Units between issues, as typed.
+    pub every: String,
+    /// The units of time, with the chosen one selected.
+    pub units: Vec<ContentChoice>,
+    /// Why the last change was refused, as shown.
+    pub refused: Option<String>,
+}
+
+/// One counter of the pattern form, as typed or stored (item 8).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CounterFields {
+    /// `x`, `y` or `z`, for the field names.
+    pub slot: &'static str,
+    /// The label as typed.
+    pub label: String,
+    /// The factory label a factory row keeps when the field is empty.
+    pub label_hint: Option<String>,
+    /// The increment as typed.
+    pub add: String,
+    /// The step as typed.
+    pub every: String,
+    /// The ceiling as typed, empty for "never".
+    pub ceiling: String,
+    /// The reset value as typed.
+    pub reset_to: String,
+    /// The displays, with the chosen one selected.
+    pub displays: Vec<ContentChoice>,
+    /// Why this counter was refused, as shown next to it.
+    pub refused: Option<String>,
+}
+
+/// What a part of the issue's number is (item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PartBody {
+    /// A text printed as typed.
+    Text(String),
+    /// A number that moves from issue to issue.
+    Counter(CounterFields),
+    /// The same number as an earlier part, by its name.
+    Repeat(String),
+    /// A part of the publication date, with the chosen one selected.
+    Date(Vec<ContentChoice>),
+}
+
+/// One part of the issue's number on the pattern form (item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatternPart {
+    /// The part's place, from 0, for its buttons.
+    pub index: usize,
+    /// 1 and up, as read aloud.
+    pub number: String,
+    /// `text`, `counter` or `date`, as posted.
+    pub kind: &'static str,
+    /// `x`, `y` or `z` for a number, empty otherwise.
+    pub slot: &'static str,
+    /// What the part holds.
+    pub body: PartBody,
+    /// Whether it is the first part, which cannot move up.
+    pub first: bool,
+    /// Whether it is the last part, which cannot move down.
+    pub last: bool,
+    /// Whether it was just added, to take the focus.
+    pub fresh: bool,
+}
+
+/// The form of a new or a stored numbering pattern (item 18).
+#[derive(Template)]
+#[template(path = "staff_serial_pattern_form.html")]
+pub struct StaffSerialPatternForm<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Message key of the heading.
+    pub heading_key: &'static str,
+    /// Where the form posts.
+    pub action: String,
+    /// Where the delete button posts, for a stored row.
+    pub delete: Option<String>,
+    /// The version the form edits, 0 for a new row.
+    pub row_version: i64,
+    /// The name as typed or stored.
+    pub name: String,
+    /// The factory name a factory row keeps when the name is empty.
+    pub name_hint: Option<String>,
+    /// The description as typed or stored.
+    pub description: String,
+    /// The parts of the issue's number, in order.
+    pub parts: Vec<PatternPart>,
+    /// Counters no part prints, kept as they are.
+    pub kept: Vec<CounterFields>,
+    /// The first issues' numbers, empty while the parts are incomplete.
+    pub issues: Vec<String>,
+    /// Why the last change was refused, as shown next to [`Self::refused_at`].
+    pub refused: Option<String>,
+    /// Where the refusal shows: `name`, `description`, `parts` or `form`; a number's
+    /// refusal is on its part instead.
+    pub refused_at: &'static str,
+}
+
+/// One subscription of the list (docs/specs/serials/subscriptions.md, item 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionRow {
+    /// Its page.
+    pub url: String,
+    /// Its Instance's title.
+    pub title: String,
+    /// Its Instance's ISSNs, joined.
+    pub issn: String,
+    /// The branch of new Items.
+    pub branch: String,
+    /// The call number of new Items, if any.
+    pub call_number: Option<String>,
+    /// The frequency's name.
+    pub frequency: String,
+    /// The expected issue's number and date, if any.
+    pub expected: Option<(String, String)>,
+    /// The end date, if any.
+    pub end_date: Option<String>,
+    /// The state's label.
+    pub state: String,
+    /// The state's chip class.
+    pub state_class: &'static str,
+}
+
+/// A link of the list: a state tab or a page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionLink {
+    /// Its text.
+    pub label: String,
+    /// Where it goes.
+    pub url: String,
+    /// Whether it is the one shown.
+    pub current: bool,
+}
+
+/// `GET /equipe/periodicos/assinaturas`: the subscriptions (item 22).
+#[derive(Template)]
+#[template(path = "staff_subscriptions.html")]
+pub struct StaffSubscriptions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What the last change did, when it is told (item 24).
+    pub notice: Option<String>,
+    /// The address of a new subscription, for staff who may create one.
+    pub new_url: Option<String>,
+    /// The state tabs.
+    pub tabs: Vec<SubscriptionLink>,
+    /// The state of the tab shown, sent back with the search; empty for every state.
+    pub state: &'static str,
+    /// The search box's text.
+    pub search: String,
+    /// The branches of the filter, the chosen one selected.
+    pub branches: Vec<ContentChoice>,
+    /// The address without the search.
+    pub clear_url: String,
+    /// The rows of the page.
+    pub rows: Vec<SubscriptionRow>,
+    /// How many subscriptions match, in words.
+    pub total: String,
+    /// The page before, if any.
+    pub previous: Option<String>,
+    /// The page after, if any.
+    pub next: Option<String>,
+}
+
+/// A labelled fact of a subscription's page (item 24.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionFact {
+    /// Its label.
+    pub label: String,
+    /// Its value, as shown.
+    pub value: String,
+}
+
+/// An issue of a subscription's preview (item 24.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionIssue {
+    /// Its position, 1 for the first issue.
+    pub position: i64,
+    /// Its number.
+    pub number: String,
+    /// Its date, or the words for none.
+    pub date: String,
+    /// Whether it will not come out (item 9).
+    pub irregular: bool,
+}
+
+/// A subscription's page (docs/specs/serials/subscriptions.md, item 24).
+#[derive(Template)]
+#[template(path = "staff_subscription.html")]
+pub struct StaffSubscription<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// The form token of the delete button.
+    pub csrf: &'a str,
+    /// The edit form's address, for staff who may edit.
+    pub edit_url: Option<String>,
+    /// The delete button's address and the version read, for staff who may delete.
+    pub delete: Option<(String, i64)>,
+    /// Why deleting was refused.
+    pub refused: Option<String>,
+    /// Its Instance's title.
+    pub title: String,
+    /// Its Instance's ISSNs, joined.
+    pub issn: String,
+    /// The state's label.
+    pub state: String,
+    /// The state's chip class.
+    pub state_class: &'static str,
+    /// The expected issue's number and date, if any.
+    pub expected: Option<(String, String)>,
+    /// Where issues go.
+    pub delivery: Vec<SubscriptionFact>,
+    /// How issues are predicted.
+    pub prediction: Vec<SubscriptionFact>,
+    /// The notes written, each with its label.
+    pub notes: Vec<SubscriptionFact>,
+    /// The first issues of the preview.
+    pub issues: Vec<SubscriptionIssue>,
+    /// How many more issues the preview has, in words, if any.
+    pub more: Option<String>,
+    /// The latest issues (receiving.md, item 27).
+    pub latest: Vec<IssueRow>,
+    /// The list of issues' address.
+    pub issues_url: String,
+    /// The link to the list of issues, with how many there are.
+    pub all_issues: String,
+    /// The received list, or the words for none.
+    pub received: String,
+    /// The missing list, or the words for none.
+    pub missing: String,
+    /// The receiving form's address, for staff who may receive while it is open.
+    pub receive_url: Option<String>,
+}
+
+/// An issue of a subscription (receiving.md, item 28).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IssueRow {
+    /// Which issue.
+    pub id: i64,
+    /// Its number, as typed or as the pattern reads it.
+    pub number: String,
+    /// Its planned date, or the words for none.
+    pub planned: String,
+    /// Its published date, or the words for none.
+    pub published: String,
+    /// Its "published on" text, empty for none.
+    pub published_on: String,
+    /// Its state, in words.
+    pub state: String,
+    /// The state's chip class.
+    pub state_class: &'static str,
+    /// Its note, empty for none.
+    pub note: String,
+    /// Its tick box's value, the id and the version read, where staff may tick it.
+    pub tick: Option<String>,
+    /// Whether its box is ticked.
+    pub ticked: bool,
+}
+
+/// The question before ticked issues are deleted (receiving.md, item 28).
+#[derive(Debug, Clone)]
+pub struct DeleteConfirm {
+    /// The question, naming the issues.
+    pub text: String,
+    /// The tick values of the issues, sent again with the answer.
+    pub ticks: Vec<String>,
+}
+
+/// The fields of "generate next" (receiving.md, items 15 and 28).
+#[derive(Debug, Clone, Default)]
+pub struct GenerateFields {
+    /// Whether the expected issue is marked late rather than arrived.
+    pub late: bool,
+    /// How many expected issues are marked arrived.
+    pub count: String,
+    /// The skip issues field.
+    pub skipped: String,
+    /// Whether the planned dates are today.
+    pub today: bool,
+}
+
+/// A subscription's list of issues (receiving.md, item 28).
+#[derive(Template)]
+#[template(path = "staff_subscription_issues.html")]
+pub struct StaffSubscriptionIssues<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// The form token.
+    pub csrf: &'a str,
+    /// The list's own address.
+    pub list_url: String,
+    /// Where the tick boxes and "generate next" post, for staff who may receive while
+    /// the subscription is open.
+    pub actions_url: Option<String>,
+    /// Why an action was refused.
+    pub refused: Vec<String>,
+    /// The question before deleting ticked issues.
+    pub confirm: Option<DeleteConfirm>,
+    /// The fields of "generate next".
+    pub generate: GenerateFields,
+    /// Its Instance's title.
+    pub title: String,
+    /// The subscription's page.
+    pub subscription_url: String,
+    /// How many issues there are, in words.
+    pub count: String,
+    /// Whether the subscription is closed (item 17).
+    pub closed: bool,
+    /// The received list, or the words for none.
+    pub received: String,
+    /// The missing list, or the words for none.
+    pub missing: String,
+    /// Every issue, newest first.
+    pub rows: Vec<IssueRow>,
+    /// The receiving form's address, for staff who may receive while it is open.
+    pub receive_url: Option<String>,
+    /// What the last change did (item 30), if the list follows one.
+    pub done: Option<String>,
+}
+
+/// One issue of the receiving form (receiving.md, item 29), or its line for an issue the
+/// subscription did not expect.
+#[derive(Debug, Clone)]
+pub struct ReceiveBlock {
+    /// What its field names end with: the issue's id, or `new`.
+    pub key: String,
+    /// The version read, sent back; 0 for the new line.
+    pub version: i64,
+    /// The number as stored or read, its heading; empty for the new line.
+    pub heading: String,
+    /// The state it is in now, in words, and its chip class; none for the new line.
+    pub current: Option<(String, &'static str)>,
+    /// The number field.
+    pub number: String,
+    /// The planned date field, `YYYY-MM-DD` or empty.
+    pub planned: String,
+    /// The planned date read, which the script puts back when the state is not a receipt.
+    pub planned_was: String,
+    /// The published date field.
+    pub published: String,
+    /// The "published on" text field.
+    pub published_on: String,
+    /// The note field.
+    pub note: String,
+    /// The states offered (item 3), the one sent or stored chosen.
+    pub states: Vec<ContentChoice>,
+    /// Why the change was refused at this issue.
+    pub errors: Vec<String>,
+}
+
+/// The receiving form of a subscription (receiving.md, item 29).
+#[derive(Template)]
+#[template(path = "staff_issue_receiving.html")]
+pub struct StaffIssueReceiving<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// The form token.
+    pub csrf: &'a str,
+    /// Its Instance's title.
+    pub title: String,
+    /// The subscription's page.
+    pub subscription_url: String,
+    /// Where the form posts.
+    pub action: String,
+    /// Today, `YYYY-MM-DD`, which the script puts in the planned date of a receipt.
+    pub today: String,
+    /// Whether the subscription is closed (item 17): no form then.
+    pub closed: bool,
+    /// Why the change was refused as a whole.
+    pub refused: Vec<String>,
+    /// The issues, in the order of the list.
+    pub blocks: Vec<ReceiveBlock>,
+    /// The line for an issue the subscription did not expect.
+    pub added: ReceiveBlock,
+    /// The skip issues field.
+    pub skipped: String,
+    /// Why the skip issues field was refused.
+    pub skipped_error: Option<String>,
+}

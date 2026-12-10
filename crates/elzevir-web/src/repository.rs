@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Anonymous OPAC transport. Every request resolves the link before opening bytes.
-use crate::{AppState, render};
+use crate::AppState;
+use crate::delivery::{self, Delivery};
 use axum::{
     Router,
     body::Body,
-    extract::{Path, State},
-    http::{Method, StatusCode, header},
+    extract::{Path, Query, State},
+    http::{HeaderMap, Method, StatusCode, header},
     middleware,
-    response::{IntoResponse, Response},
+    response::{Redirect, Response},
     routing::get,
 };
+use elzevir_app::opac::OpacScope;
 use elzevir_app::repository::{DepositId, FileId, PublicRepository, RepositoryError, VersionRef};
+use elzevir_web_templates::url_encode;
+use serde::Deserialize;
 use std::{
     io::{self, Read},
     sync::Arc,
@@ -20,24 +24,26 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 #[derive(Clone)]
 pub(super) struct Access {
     pub(super) port: Arc<dyn PublicRepository>,
-    slots: Arc<Semaphore>,
+    /// File transfers only: pages and search never wait on a download (deposit.md, stage 5,
+    /// item 12).
+    transfers: Arc<Semaphore>,
 }
 impl Access {
     pub(super) fn new(port: Arc<dyn PublicRepository>) -> Self {
         Self {
             port,
-            slots: Arc::new(Semaphore::new(2)),
+            transfers: Arc::new(Semaphore::new(2)),
         }
     }
-    pub(super) fn slot(&self) -> Result<OwnedSemaphorePermit, StatusCode> {
-        Arc::clone(&self.slots)
+    fn transfer_slot(&self) -> Result<OwnedSemaphorePermit, StatusCode> {
+        Arc::clone(&self.transfers)
             .try_acquire_owned()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
     }
 }
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/repository", get(crate::repository_discovery::search))
+        .route("/repository", get(old_search))
         .route("/repository/{deposit}", get(page))
         .route(
             "/repository/{deposit}/files/{file}/versions/{seq}",
@@ -52,6 +58,39 @@ pub(super) fn routes() -> Router<AppState> {
                 response
             },
         ))
+}
+
+/// `GET /repository?q=&collection=&page=`: the address of the former repository search,
+/// sent to the OPAC search in the Repository scope with 308. An invalid collection ID is
+/// dropped (docs/specs/repository/deposit.md, stage 5, item 8).
+async fn old_search(
+    State(state): State<AppState>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Result<Redirect, StatusCode> {
+    if state.repository.is_none() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let last = |name: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    };
+    let collection = last("collection")
+        .and_then(|value| id(value).ok())
+        .map(|collection| format!("&f=digital_collection:{collection:032x}"))
+        .unwrap_or_default();
+    let page = last("page")
+        .and_then(|page| page.parse::<usize>().ok())
+        .map(|page| format!("&page={page}"))
+        .unwrap_or_default();
+    let target = format!(
+        "/search?escopo={}&q={}{collection}{page}",
+        OpacScope::Repository.key(),
+        url_encode(last("q").unwrap_or_default())
+    );
+    Ok(Redirect::permanent(&target))
 }
 
 pub(super) fn id(value: &str) -> Result<u128, StatusCode> {
@@ -77,40 +116,28 @@ async fn page(
 ) -> Result<Response, StatusCode> {
     let deposit = DepositId(id(&deposit)?);
     let access = state.repository.as_ref().ok_or(StatusCode::NOT_FOUND)?;
-    let permit = access.slot()?;
     let port = Arc::clone(&access.port);
-    let page = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        port.page(deposit)
-    })
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-    .map_err(status)?;
-    let files = page
-        .files
-        .into_iter()
-        .filter_map(|(file, revision)| {
-            let v = revision?;
-            Some((
-                file.label,
-                format!(
-                    "/repository/{:032x}/files/{:032x}/versions/{}",
-                    v.deposit.0, v.file.0, v.seq
-                ),
-            ))
-        })
-        .collect();
-    Ok(render(&elzevir_web_templates::RepositoryPage {
-        t: &state.inner.i18n,
-        instance: page.instance.0,
-        files,
-    }))
+    let page = tokio::task::spawn_blocking(move || port.page(deposit))
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .map_err(status)?;
+    // The stable address shows the record of its Instance (stage 5, item 10).
+    Ok(crate::opac::record_page(state, page.instance, Some(page)).await)
+}
+
+/// The query of a file address: `view=1` asks to show it in the browser (deposit.md, stage
+/// 5, item 13).
+#[derive(Default, Deserialize)]
+struct Shown {
+    view: Option<String>,
 }
 
 async fn download(
     State(state): State<AppState>,
     Path((deposit, file, seq)): Path<(String, String, String)>,
+    Query(shown): Query<Shown>,
     method: Method,
+    headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     let seq = seq
         .parse::<u64>()
@@ -123,45 +150,27 @@ async fn download(
         seq,
     };
     let access = state.repository.as_ref().ok_or(StatusCode::NOT_FOUND)?;
-    let permit = access.slot()?;
+    let permit = access.transfer_slot()?;
     let port = Arc::clone(&access.port);
+    // Authorization and the SHA-256 check of the whole object come before any range
+    // (item 14).
     let (download, permit) =
         tokio::task::spawn_blocking(move || port.download(version).map(|d| (d, permit)))
             .await
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
             .map_err(status)?;
-    Ok(download_response(download, permit, &method))
-}
-
-pub(super) fn download_response(
-    download: elzevir_app::repository::Download,
-    permit: OwnedSemaphorePermit,
-    method: &Method,
-) -> Response {
-    let name = download
-        .name
-        .rsplit(['/', '\\'])
-        .next()
-        .filter(|s| !s.is_empty() && s.len() <= 255 && !s.chars().any(char::is_control))
-        .unwrap_or("download");
-    let disposition = format!(
-        "attachment; filename*=UTF-8''{}",
-        elzevir_web_templates::url_encode(name)
-    );
-    let body = if method == Method::HEAD {
-        Body::empty()
+    let delivery = if shown.view.as_deref() == Some("1") {
+        Delivery::View
     } else {
-        stream(download.reader.take(download.bytes), permit)
+        Delivery::Attachment
     };
-    (
-        [
-            (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
-            (header::CONTENT_DISPOSITION, disposition),
-            (header::CONTENT_LENGTH, download.bytes.to_string()),
-        ],
-        body,
-    )
-        .into_response()
+    Ok(delivery::respond(
+        download,
+        permit,
+        &method,
+        delivery,
+        headers.get(header::RANGE),
+    ))
 }
 
 pub(crate) fn stream(reader: io::Take<Box<dyn Read + Send>>, permit: OwnedSemaphorePermit) -> Body {

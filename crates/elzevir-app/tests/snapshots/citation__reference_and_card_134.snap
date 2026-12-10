@@ -1,0 +1,18 @@
+---
+source: crates/elzevir-app/tests/citation.rs
+expression: "format!(\"{}\\n\\n{}\\n\", abnt(record).text(), catalog_card(record).text())"
+---
+UNIVERSIDADE DE SÃO PAULO. Departamento de Economia. Economia aplicada: EA / [Universidade de Sao Paulo, Departamento de Economia; Fundacao Instituto de Pesquisas Economicas]. São Paulo: Departamento de Economia da Universidade de Sao Paulo : FIPE, 1997-.
+
+D47	Economia aplicada EA / [Universidade de Sao Paulo, Departamento de Economia; Fundacao Instituto de Pesquisas Economicas]. – São Paulo Departamento de Economia da Universidade de Sao Paulo : FIPE 1997-
+		Trimestral
+		Alguns artigos em ingles
+		Resumos em portugues e ingles
+		Jan./mar.2000-    titulo tambem em ingles: Brazilian journal of applied economics
+		Formato varia.
+		Depósito legal
+		Português b
+		Não publica índice
+		ISSN 1413-8050
+
+		1. Economia. 2. Brasil – Condições econômicas. 3. Brasil – Política econômica. I. Universidade de São Paulo. Departamento de Economia. Fundação Instituto de Pesquisas Econômicas (SP).

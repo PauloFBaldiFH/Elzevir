@@ -9,6 +9,7 @@ use thiserror::Error;
 
 pub mod capture;
 pub mod provider;
+pub mod suggestions;
 
 mod wire;
 

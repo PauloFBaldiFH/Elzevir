@@ -34,6 +34,7 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
    | Date of birth | `dateofbirth` |
    | Email | `email`, falling back to `emailpro` |
    | Phone | `phone`, falling back to `mobile`, then `phonepro` |
+   | Mobile number for messages | `smsalertnumber`, completed with the library's country and area code; one that makes no number is left out and counted ([message preferences](../circulation/message-preferences.md), item 14) |
    | Address | `streettype` and `address`, `streetnumber`, `address2`, `city`, `state`, `zipcode`, `country`, with nonempty parts separated by commas |
    | Branch, category | `branchcode`, `categorycode`, looked up in the boundary table |
    | Enrollment date | `dateenrolled`, or today if empty |

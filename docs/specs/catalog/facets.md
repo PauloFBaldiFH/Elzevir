@@ -6,7 +6,7 @@
 
 ### Facets
 
-1. Eight facets, each with a stable name in the URL:
+1. These facets, each with a stable name in the URL:
 
    | Facet | Name | Value in the index |
    |---|---|---|
@@ -14,9 +14,16 @@
    | Content | `content` | content name (`bf:content`) given by the description |
    | Carrier | `carrier` | carrier name (`bf:carrier`) |
    | Genre | `genre` | label of each `bf:genreForm` of the Work (LCGFT label for an IRI, complete BIBFRAME item 12) |
-   | Audience | `audience` | target audience as written (`521`), in full |
+   | Audience | `audience` | target audience as written (`521`), in full, and `maudience:` followed by the code of each `bf:intendedAudience` of the `maudience` list (`008/22`; [advanced search](advanced-search.md) item 25) |
+   | Supplementary content | `supplement` | code of each `bf:supplementaryContent` of the `msupplcont` list (`008/24-27` and `31`; advanced search item 27) |
    | Language | `language` | code of each language of the Work |
+   | Language of the original | `original_language` | code of each language of the Work whose part is `original` (`041 $h`; [advanced search](advanced-search.md) item 29) |
+   | Shelving location | `location` | number of each Item's shelving place, with no duplicates (advanced search item 30) |
+   | Collection | `collection` | number of each Item's collection, with no duplicates (advanced search item 30) |
+   | Availability | `availability` | `available` while one Item of the Instance can be lent now (advanced search items 32 and 33) |
    | Subject | `subject` | heading of each Work subject, in full |
+   | Author | `author` | heading of each contributor, in full ([advanced search](advanced-search.md) item 39) |
+   | Series | `series` | title of each series of the Work, or else the series statement up to ` ; ` (advanced search item 40) |
    | Year | `year` | first four consecutive digits in the publication date, from `1000` to `2999` |
 
    There is no item type facet because Elzevir has no item type (Paulo, 2026-11-15).
@@ -25,9 +32,9 @@
 
 ### Filters
 
-4. A filter is a facet and a value, matched in full. Filters on different facets are combined with AND. Two values of the same facet are also combined with AND: `language=por` and `language=eng` ask for families with an Instance in both languages. Up to 16 filters per request apply. Extra filters and values longer than 200 characters are ignored.
+4. A filter is a facet and a value, matched in full. Filters on different facets are combined with AND. Two values of the same facet are combined with OR: `language=por` and `language=eng` ask for families with an Instance in either language, and a facet's counts leave out its own filters (task 9.10, [advanced search](advanced-search.md) items 1 and 2; until then this item said AND). A publication year range (`year_from`, `year_to`) narrows like one more filter ([advanced search](advanced-search.md) item 3). Up to 16 filters per request apply. Extra filters and values longer than 200 characters are ignored.
 5. Search with text and filters uses text matching as before ([search](search.md)), with filters narrowing the results. With no text and with filters, listing comes from the index: all Instances that pass the filters, grouped by family as in search. Without text or filters, listing follows the database's alphabetical order ([listing](listing.md)).
-6. The OPAC does not use filters in this part.
+6. The OPAC does not use filters in this part. Task 9.11 gave its Repository scope one filter, the digital collection ([deposit](../repository/deposit.md), stage 5, item 6).
 
 ### Listing strip (part b)
 
@@ -36,14 +43,14 @@
    - the number of matching families;
    - a menu for each facet with values (`<details>`, with no script), each value with its name and family count. Clicking adds the filter, while a value already active is highlighted with no link. With 16 filters, no value can add another;
    - each active filter as a chip that removes only itself on click, and "Clear filters."
-9. Names for each value: the registered branch name, interface labels for content and carrier, the LC name for language, and genre, audience, subject, and year as they are in the index.
+9. Names for each value: the registered branch, shelving place and collection name (followed by the branch when two branches share it), interface labels for content and carrier, the LC name for a language and a language of the original, interface labels for a coded audience, a supplementary content and availability ("Available now"), and genre, a written audience, subject, and year as they are in the index.
 10. The search form carries filters as hidden fields, so a new search keeps them. With filters, an entered code is just text (barcode scanning item 8 in [barcode scanning](barcode-scan.md) applies without filters).
 11. The strip appears in listing, search, and filtered search. It does not appear on the page for a scanned code (the family alone) or among the next page's rows. The next page carries the same filters.
 12. Facets for the whole catalog (no text and no filters), shown on every browse page, are cached by index reader generation and recalculated after each commit.
 
 ### Worklists (part c)
 
-13. The strip starts with worklists as segmented buttons (interface §20, item 8): **Entire catalog**, **My recent**, and **Imported today**. The chosen list is marked (`aria-current`). Outside a list, "Entire catalog" is marked.
+13. The strip starts with segmented buttons (interface §20, item 8): **Entire catalog**, **Catalogued last**, **Newest published** and **Most relevant**. "Entire catalog" leads to the listing without text, filters or order. The other three keep the search shown and set its order ([advanced search](advanced-search.md) item 10): `sort=newest`, `sort=date` and `sort=relevance`, and the one in force is marked (`aria-current`). Otherwise, outside a list, "Entire catalog" is marked. On a list's page none is marked, and the three lead to the whole catalog in their order. Paulo, 2026-12-06: these replace the **My recent** and **Imported today** buttons. Those lists keep their addresses (items 14 to 17) but have no button.
 14. Each list is a view of the listing with its own address: `/equipe/acervo?list=recent` and `?list=imported-today`. Unknown list names are ignored. Lists do not combine with text or filters. With `q` or `f`, search applies. Searching through the form leaves the list, and the buttons lead to the list without text or filters.
 15. **My recent**: families the signed-in user touched (created, edited, linked an authority to, or saved items for), read from `audit_log` through the entities of each command (the same source as [history](history.md)): a Work through its family, an Instance through its Work's family. Most recently touched family first. Families touched by the user's 2,000 latest commands are included.
 16. **Imported today**: families of Instances from a file (`catalog.import_record` and `catalog.add_record` with a source record) since today's midnight in the library's time zone, most recent first, among the day's 2,000 latest import commands. The time zone is `[library] time_zone` in `elzevir.toml` (IANA name such as `America/Sao_Paulo`), otherwise the system time zone.

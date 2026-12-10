@@ -8,6 +8,8 @@ use std::io::BufRead;
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::guarantor::GuarantorView;
+use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::civil::{Date, DateTime};
@@ -22,18 +24,28 @@ use crate::patrons::{
 
 mod accounts;
 mod attributes;
+mod budgets;
 mod calendar;
 mod circulation;
+mod contents;
+mod contents_html;
+mod covers;
+mod currencies;
 mod due_notices;
 mod dump;
 mod ended_holds;
+mod guarantors;
 mod history;
 mod item_statuses;
 mod local_uses;
 mod rules;
+mod search_filters;
+mod serials;
 mod staff;
+mod suggestions;
 mod transfer_limits;
 mod transfers;
+mod uploads;
 
 pub use accounts::{
     ACCOUNT_LINES_PER_COMMAND, AccountsRead, KohaAccount, KohaAccountBatch, KohaAccountLine,
@@ -45,6 +57,10 @@ pub use attributes::{
     SETTINGS_NOT_KEPT, VALUES_PER_COMMAND, ValueLeftover,
 };
 
+pub use budgets::{
+    BudgetLeftOut, BudgetsRead, FundLeftOut, KohaBudget, KohaBudgetRow, KohaBudgetsBatch, KohaFund,
+    KohaFundRow,
+};
 pub use calendar::{
     HOLIDAYS_PER_COMMAND, HolidayLeftover, HolidayTable, KohaCalendarBatch, KohaCalendarMigrated,
     KohaHoliday, UNTITLED, holiday_name,
@@ -55,10 +71,27 @@ pub use circulation::{
     KohaHold, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use contents::{
+    ContentLeftover, ContentsRead, KohaContent, KohaContentRow, KohaContentText, KohaContentsBatch,
+    KohaContentsMigrated, UNTITLED_CHARS,
+};
+pub use contents_html::{HtmlDropped, KohaHtml, MAX_HTML_DEPTH, html_to_markdown};
+pub use covers::{
+    CoverLeftover, CoversRead, KohaCover, KohaCoverRow, KohaCoversBatch, KohaCoversMigrated,
+    KohaCoversShown,
+};
+pub use currencies::{
+    CurrenciesRead, CurrencyLeftover, KohaCurrenciesBatch, KohaCurrenciesMigrated, KohaCurrency,
+    KohaCurrencyRow,
+};
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
 pub use ended_holds::{KohaEndedHold, KohaHoldEnd};
+pub use guarantors::{
+    GuarantorsRead, KohaGuarantee, KohaGuarantorsBatch, KohaGuarantorsMigrated, KohaLink,
+    KohaOutsideGuarantor, LINKS_PER_COMMAND, LinkLeftover,
+};
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
 pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
@@ -68,9 +101,27 @@ pub use local_uses::KohaLocalUse;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
+pub use search_filters::{
+    KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
+};
+pub use serials::subscriptions::{
+    KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
+};
+pub use serials::{
+    FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
+    KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
+};
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
+pub use suggestions::{
+    KohaMark, KohaSuggestion, KohaSuggestionRow, KohaSuggestionsBatch, KohaSuggestionsMigrated,
+    SuggestionLeftover, SuggestionsRead,
+};
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
 pub use transfers::{KohaTransfer, TransferLeftover};
+pub use uploads::{
+    KohaUpload, PlannedDeposit, PlannedUpload, UploadLeftover, UploadsPlan, media_type,
+    upload_addresses, upload_hash, without_addresses,
+};
 
 /// Most patrons in one write command (item 16).
 pub const PATRONS_PER_COMMAND: usize = 500;
@@ -107,6 +158,10 @@ pub struct KohaCategory {
     /// The notices before and on the due date its new patrons start from
     /// (due-notices.md, item 16).
     pub due_notices: DueNotices,
+    /// Its guarantee rules and limits (guarantors.md, item 15); left out of the record
+    /// when they are the default.
+    #[serde(default, skip_serializing_if = "KohaGuarantee::is_default")]
+    pub guarantee: KohaGuarantee,
 }
 
 /// A restriction of a migrated patron, one per kind (item 15).
@@ -141,6 +196,9 @@ pub struct KohaPatron {
     pub email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
+    /// `smsalertnumber`, completed with the library's country and area code; one that
+    /// makes no number does not come (message-preferences.md, item 14).
+    pub mobile_number: Option<MobileNumber>,
     /// Postal address.
     pub address: Option<String>,
     /// Day of enrolment.
@@ -161,6 +219,20 @@ pub struct KohaPatron {
     /// `autorenew_checkouts`: whether the loans are renewed automatically
     /// (automatic-renewal.md, item 18).
     pub auto_renew: bool,
+    /// What the patron lets their guarantors see (guarantors.md, item 15).
+    #[serde(default, skip_serializing_if = "is_default_view")]
+    pub guarantor_view: GuarantorView,
+    /// The guarantor outside the library, when the category has guarantors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside_guarantor: Option<KohaOutsideGuarantor>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` passes a reference"
+)]
+fn is_default_view(view: &GuarantorView) -> bool {
+    *view == GuarantorView::default()
 }
 
 impl KohaPatron {
@@ -175,6 +247,7 @@ impl KohaPatron {
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
             phone: self.phone.clone(),
+            mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
             branch,
             category,
@@ -192,6 +265,7 @@ impl KohaPatron {
             PatronField::DateOfBirth => self.date_of_birth = None,
             PatronField::Email => self.email = None,
             PatronField::Phone => self.phone = None,
+            PatronField::MobileNumber => self.mobile_number = None,
             PatronField::Address => self.address = None,
             PatronField::Expires => self.expires = None,
             PatronField::StaffNote => self.staff_note = None,
@@ -265,6 +339,35 @@ pub enum Leftover {
     UnknownCategory,
 }
 
+/// Koha's `smsalertnumber`, by how each came (message-preferences.md, item 14).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MobileNumbersRead {
+    /// Already complete.
+    pub complete: usize,
+    /// Completed or corrected.
+    pub corrected: usize,
+    /// Brazilian landlines, kept.
+    pub landlines: usize,
+    /// No number could be made of them: not brought.
+    pub invalid: usize,
+}
+
+impl MobileNumbersRead {
+    /// The number `raw` makes with `defaults`, counted.
+    fn read(&mut self, raw: &str, defaults: &NumberDefaults) -> Option<MobileNumber> {
+        let Ok((number, kind)) = MobileNumber::read(raw, defaults) else {
+            self.invalid += 1;
+            return None;
+        };
+        *match kind {
+            NumberKind::Complete => &mut self.complete,
+            NumberKind::Corrected => &mut self.corrected,
+            NumberKind::Landline => &mut self.landlines,
+        } += 1;
+        Some(number)
+    }
+}
+
 /// What the migration reads and changes, before the writes (item 17).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KohaPlan {
@@ -290,6 +393,8 @@ pub struct KohaPlan {
     pub ended_restrictions: usize,
     /// Passwords in a format older than bcrypt, not brought.
     pub old_passwords: usize,
+    /// The patrons' `smsalertnumber`, by how they came (message-preferences.md, item 14).
+    pub mobile_numbers: MobileNumbersRead,
     /// For each column of `borrowers` not kept, how many patrons had it filled.
     pub left_out: Vec<(&'static str, usize)>,
     /// The current loans.
@@ -363,6 +468,42 @@ pub struct KohaPlan {
     pub transfers: Vec<KohaTransfer>,
     /// Open transfers left out, by `branchtransfer_id`.
     pub transfers_left: Vec<(u64, TransferLeftover)>,
+    /// Koha's list of relationships (guarantors.md, item 15).
+    pub relationships: Vec<String>,
+    /// The links of guarantees to guarantors that come.
+    pub links: Vec<KohaLink>,
+    /// What reading the guarantors left out.
+    pub guarantors_read: GuarantorsRead,
+    /// The news, pages and HTML blocks, with their HTML (news-and-pages.md, item 20).
+    pub contents: Vec<KohaContentRow>,
+    /// The local covers, with their images (covers.md, item 14).
+    pub covers: Vec<KohaCoverRow>,
+    /// Whether Koha showed its local covers (covers.md, item 17).
+    pub covers_shown: KohaCoversShown,
+    /// The serial frequencies (frequencies-and-patterns.md, item 21).
+    pub serial_frequencies: Vec<KohaFrequencyRow>,
+    /// The numbering patterns (frequencies-and-patterns.md, item 21).
+    pub serial_patterns: Vec<KohaPatternRow>,
+    /// The serial subscriptions (subscriptions.md, item 25).
+    pub subscriptions: Vec<KohaSubscriptionRow>,
+    /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
+    pub suggestions: Vec<KohaSuggestionRow>,
+    /// The rows of `currency` (budgets.md, item 7).
+    pub currencies: Vec<KohaCurrencyRow>,
+    /// The rows of `aqbudgetperiods`, by Koha number (budgets.md, item 22).
+    pub budgets: Vec<KohaBudgetRow>,
+    /// The rows of `aqbudgets`, by Koha number.
+    pub funds: Vec<KohaFundRow>,
+    /// The rows of `aqbudgets_planning`, only counted.
+    pub fund_planning: usize,
+    /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
+    pub suggestion_reader_reasons: Vec<String>,
+    /// The `SUGGEST` authorised values, the staff reasons.
+    pub suggestion_staff_reasons: Vec<String>,
+    /// The uploaded files (deposit.md, item 28).
+    pub uploads: Vec<KohaUpload>,
+    /// The search filters (advanced-search.md, item 57).
+    pub search_filters: Vec<KohaSearchFilter>,
 }
 
 /// A patron field, ordered for the report.
@@ -389,12 +530,25 @@ impl KohaPlan {
     }
 }
 
+/// [`plan_with`] for a Brazilian library without a default area code.
+///
+/// # Errors
+/// As [`plan_with`].
+pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPlan, DumpError> {
+    plan_with(input, today, zone, &NumberDefaults::default())
+}
+
 /// Reads a whole Koha database dump and turns its four tables into what the writer adds,
-/// as of `today` in the library's `zone`.
+/// as of `today` in the library's `zone`; mobile numbers are completed with `numbers`.
 ///
 /// # Errors
 /// A located, value-free grammar, budget or table failure; nothing is written then.
-pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPlan, DumpError> {
+pub fn plan_with(
+    input: impl BufRead,
+    today: Date,
+    zone: &TimeZone,
+    numbers: &NumberDefaults,
+) -> Result<KohaPlan, DumpError> {
     let tables = koha_sql::read(input, KohaTables::default())?;
     let rows = |table| tables.rows.get(&table).map_or(&[][..], Vec::as_slice);
     let mut plan = KohaPlan {
@@ -431,6 +585,8 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
                 patron.password_hash = bcrypt;
+                patron.mobile_number = text(row, "smsalertnumber")
+                    .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
                 plan.old_passwords += usize::from(old.is_some());
                 plan.patrons.push(patron);
             }
@@ -445,12 +601,22 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
     rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
+    contents::read(&tables.rows, &mut plan);
+    covers::read(&tables.rows, &mut plan);
+    uploads::read(&tables.rows, &mut plan);
+    serials::read(&tables.rows, &mut plan);
+    serials::subscriptions::read(&tables.rows, &mut plan);
+    suggestions::read(&tables.rows, &mut plan);
+    currencies::read(&tables.rows, &mut plan);
+    budgets::read(&tables.rows, &mut plan);
+    search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
     item_statuses::read(&tables.rows, zone, &mut plan);
+    guarantors::read(&tables.rows, &mut plan);
     Ok(plan)
 }
 
@@ -500,6 +666,16 @@ fn branch(row: &Row) -> Option<KohaBranch> {
     })
 }
 
+/// The name a Koha category gets: its description, or its code without one, cut to the
+/// longest name; names are unique and short in the Elzevir (leitores, item 1).
+pub(crate) fn category_name(description: Option<String>, code: &str) -> String {
+    description
+        .unwrap_or_else(|| code.to_owned())
+        .chars()
+        .take(crate::patrons::MAX_NAME)
+        .collect()
+}
+
 /// The category, and whether it took the default period.
 fn category(row: &Row) -> Option<(KohaCategory, bool)> {
     let code = text(row, "categorycode")?;
@@ -514,15 +690,11 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
     };
     Some((
         KohaCategory {
-            // Names are unique and short in the Elzevir (leitores, item 1).
-            name: text(row, "description")
-                .unwrap_or_else(|| code.clone())
-                .chars()
-                .take(crate::patrons::MAX_NAME)
-                .collect(),
+            name: category_name(text(row, "description"), &code),
             code,
             enrolment,
             due_notices: DueNotices::default(),
+            guarantee: KohaGuarantee::default(),
         },
         default,
     ))
@@ -618,6 +790,8 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         phone: text(row, "phone")
             .or_else(|| text(row, "mobile"))
             .or_else(|| text(row, "phonepro")),
+        // Read by `plan_with`, which has the library's country and area code.
+        mobile_number: None,
         address: joined([
             street,
             text(row, "streetnumber"),
@@ -641,6 +815,8 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         password_hash: None,
         // Koha's column is on by default.
         auto_renew: text(row, "autorenew_checkouts").as_deref() != Some("0"),
+        guarantor_view: GuarantorView::default(),
+        outside_guarantor: None,
     })
 }
 
@@ -673,6 +849,7 @@ const fn field_name(field: PatronField) -> &'static str {
         PatronField::DateOfBirth => "date_of_birth",
         PatronField::Email => "email",
         PatronField::Phone => "phone",
+        PatronField::MobileNumber => "mobile_number",
         PatronField::Address => "address",
         PatronField::Expires => "expires",
         PatronField::StaffNote => "staff_note",

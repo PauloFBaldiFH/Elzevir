@@ -13,6 +13,9 @@ enum Reader {
     CopyMarcxml {
         copy: crate::import::postgres::RecordColumn,
     },
+    MariadbMarcxml {
+        mariadb: crate::import::inspection::MariaDbColumn,
+    },
     Iso,
     Mrk,
     Unimarc {
@@ -40,7 +43,10 @@ impl Plan {
     /// Reading a SQL container requires mixed-source permissions.
     #[must_use]
     pub fn is_mixed_source(&self) -> bool {
-        matches!(self.reader, Reader::CopyMarcxml { .. })
+        matches!(
+            self.reader,
+            Reader::CopyMarcxml { .. } | Reader::MariadbMarcxml { .. }
+        )
     }
 
     /// Decode the versioned mapping. Diagnostics omit all source values.
@@ -68,6 +74,9 @@ impl Plan {
         }
         if let Reader::CopyMarcxml { copy } = &plan.reader {
             copy.validate()?;
+        }
+        if let Reader::MariadbMarcxml { mariadb } = &plan.reader {
+            mariadb.validate()?;
         }
         if let Reader::Table { columns, .. } = &plan.reader {
             super::table::check(columns)?;
@@ -102,7 +111,7 @@ impl Document {
     pub fn plan(&self) -> &Plan {
         &self.plan
     }
-    /// Exact authority member, or length-prefixed XML cells for a mixed COPY source.
+    /// Exact authority member, or length-prefixed XML cells for a mixed SQL source.
     #[must_use]
     pub fn original(&self) -> &[u8] {
         &self.original
@@ -136,14 +145,20 @@ pub struct Command {
 /// Prepare all records before starting a write transaction.
 /// # Errors
 /// Digest mismatch, size, wrong record class or structural/semantic error.
-pub fn document(mut bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
-    if bytes.len() > MAX_BYTES || digest(&bytes) != plan.source_sha256 {
+pub fn document(bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
+    if !matches!(plan.reader, Reader::MariadbMarcxml { .. })
+        && (bytes.len() > MAX_BYTES || digest(&bytes) != plan.source_sha256)
+    {
         return Err("authority source size or digest changed".into());
     }
+    let mut bytes = bytes;
     let prepared = match &plan.reader {
+        Reader::MariadbMarcxml { mariadb } => {
+            return maria_document(bytes.as_slice(), mariadb, &plan);
+        }
         Reader::CopyMarcxml { copy } => {
             let (archive, prepared) =
-                copy_authorities(copy.read(bytes.as_slice(), super::MAX_RECORDS)?)?;
+                sql_authorities(copy.read(bytes.as_slice(), super::MAX_RECORDS)?)?;
             bytes = archive;
             prepared
         }
@@ -159,26 +174,42 @@ pub fn document(mut bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
         Reader::Mrk => super::read(bytes.as_slice(), Transport::Mnemonic)?,
         Reader::Iso => super::read(bytes.as_slice(), Transport::Iso)?,
     };
+    finish(bytes, prepared, plan)
+}
+
+/// Prepare a staged source while retaining only the bounded authority evidence.
+/// # Errors
+/// Invalid source, digest, budget or native projection.
+pub fn document_from_reader(input: impl std::io::Read, plan: Plan) -> Result<Document, String> {
+    use std::io::Read;
+    if let Reader::MariadbMarcxml { mariadb } = &plan.reader {
+        return maria_document(input, mariadb, &plan);
+    }
+    let mut bytes = Vec::new();
+    input
+        .take(MAX_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "authority source unavailable")?;
+    document(bytes, plan)
+}
+
+fn maria_document(
+    input: impl std::io::Read,
+    binding: &crate::import::inspection::MariaDbColumn,
+    plan: &Plan,
+) -> Result<Document, String> {
+    let cells = binding.read(input, &plan.source_sha256, super::MAX_RECORDS, MAX_BYTES)?;
+    let (archive, prepared) = sql_authorities(cells)?;
+    finish(archive, prepared, plan.clone())
+}
+
+fn finish(bytes: Vec<u8>, prepared: Prepared, plan: Plan) -> Result<Document, String> {
     for (position, unit) in prepared.units.iter().enumerate() {
-        let forms = std::iter::once(&unit.authorized)
-            .chain(&unit.variants)
-            .chain(unit.relations.iter().filter_map(|r| r.form.as_ref()));
-        for form in forms {
-            if form.heading.trim().is_empty()
-                || form.heading.chars().count() > crate::authorities::MAX_HEADING
-                || form.heading.chars().any(char::is_control)
-                || form.identifiers.iter().any(|link| {
-                    link.value.trim().is_empty()
-                        || link.value.chars().any(char::is_control)
-                        || link.kind == elzevir_domain::catalog::AuthorityLinkKind::RealWorldObject
-                            && oxrdf::NamedNode::new(&*link.value).is_err()
-                })
-            {
-                return Err(format!(
-                    "record {}: invalid native authority form or identifier",
-                    position + 1
-                ));
-            }
+        if !forms_valid(unit) {
+            return Err(format!(
+                "record {}: invalid native authority form or identifier",
+                position + 1
+            ));
         }
     }
     Ok(Document {
@@ -188,20 +219,40 @@ pub fn document(mut bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
     })
 }
 
+/// Whether every form of `unit` has a usable heading and identifiers: not empty, within
+/// [`crate::authorities::MAX_HEADING`], without control characters, and a real-world
+/// object link that is an IRI.
+pub(super) fn forms_valid(unit: &super::Unit) -> bool {
+    let forms = std::iter::once(&unit.authorized)
+        .chain(&unit.variants)
+        .chain(unit.relations.iter().filter_map(|r| r.form.as_ref()));
+    forms.into_iter().all(|form| {
+        !(form.heading.trim().is_empty()
+            || form.heading.chars().count() > crate::authorities::MAX_HEADING
+            || form.heading.chars().any(char::is_control)
+            || form.identifiers.iter().any(|link| {
+                link.value.trim().is_empty()
+                    || link.value.chars().any(char::is_control)
+                    || link.kind == elzevir_domain::catalog::AuthorityLinkKind::RealWorldObject
+                        && oxrdf::NamedNode::new(&*link.value).is_err()
+            }))
+    })
+}
+
 /// Frame exact decoded XML cells so every evidence offset addresses the retained bytes.
-/// The parent dump digest and the COPY binding remain in the authority plan.
-fn copy_authorities(cells: Vec<Vec<u8>>) -> Result<(Vec<u8>, Prepared), String> {
+/// The parent dump digest and the SQL binding remain in the authority plan.
+fn sql_authorities(cells: Vec<Vec<u8>>) -> Result<(Vec<u8>, Prepared), String> {
     let mut archive = Vec::new();
     let mut prepared = Prepared::default();
     for (index, cell) in cells.into_iter().enumerate() {
         let row = index + 1;
         let records = super::read(cell.as_slice(), Transport::Xml)
-            .map_err(|e| format!("authority COPY row {row}: {e}"))?;
+            .map_err(|e| format!("authority SQL row {row}: {e}"))?;
         let [mut unit] = records
             .units
             .try_into()
-            .map_err(|_| format!("expected one authority record at COPY row {row}"))?;
-        let length = u32::try_from(cell.len()).map_err(|_| "COPY record too large")?;
+            .map_err(|_| format!("expected one authority record at SQL row {row}"))?;
+        let length = u32::try_from(cell.len()).map_err(|_| "SQL record too large")?;
         archive.extend_from_slice(&length.to_be_bytes());
         unit.offset += archive.len() as u64;
         archive.extend_from_slice(&cell);

@@ -1,5 +1,6 @@
 <div class="due-notice">
   <label class="due-notice-main"><input type="checkbox" name="antes{{ due.suffix }}" value="1"{% if due.advance.chosen %} checked{% endif %}> {{ t.get("due-notices-advance") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="antes_celular{{ due.suffix }}" value="1"{% if due.advance.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
   <div class="due-notice-options">
     <label class="due-notice-days">{{ t.get("due-notices-days") }} <input type="number" name="dias{{ due.suffix }}" value="{{ due.days }}" min="1" max="30" step="1" inputmode="numeric"></label>
     <label><input type="checkbox" name="antes_resumo{{ due.suffix }}" value="1"{% if due.advance.digest %} checked{% endif %}> {{ t.get("due-notices-digest") }}</label>
@@ -7,25 +8,35 @@
 </div>
 <div class="due-notice">
   <label class="due-notice-main"><input type="checkbox" name="no_dia{{ due.suffix }}" value="1"{% if due.due.chosen %} checked{% endif %}> {{ t.get("due-notices-due") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="no_dia_celular{{ due.suffix }}" value="1"{% if due.due.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
   <div class="due-notice-options">
     <label><input type="checkbox" name="no_dia_resumo{{ due.suffix }}" value="1"{% if due.due.digest %} checked{% endif %}> {{ t.get("due-notices-digest") }}</label>
   </div>
 </div>
 <div class="due-notice">
   <label class="due-notice-main"><input type="checkbox" name="renovacao{{ due.suffix }}" value="1"{% if due.renewal.chosen %} checked{% endif %}> {{ t.get("due-notices-renewal") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="renovacao_celular{{ due.suffix }}" value="1"{% if due.renewal.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
   <div class="due-notice-options">
     <label><input type="checkbox" name="renovacao_resumo{{ due.suffix }}" value="1"{% if due.renewal.digest %} checked{% endif %}> {{ t.get("due-notices-renewal-digest") }}</label>
   </div>
 </div>
 <div class="due-notice">
   <label class="due-notice-main"><input type="checkbox" name="reserva{{ due.suffix }}" value="1"{% if due.hold.chosen %} checked{% endif %}> {{ t.get("due-notices-hold") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="reserva_celular{{ due.suffix }}" value="1"{% if due.hold.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
   <div class="due-notice-options">
     <label><input type="checkbox" name="reserva_resumo{{ due.suffix }}" value="1"{% if due.hold.digest %} checked{% endif %}> {{ t.get("due-notices-hold-digest") }}</label>
   </div>
 </div>
 <div class="due-notice">
   <label class="due-notice-main"><input type="checkbox" name="emprestimo{{ due.suffix }}" value="1"{% if due.checkout.chosen %} checked{% endif %}> {{ t.get("due-notices-checkout") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="emprestimo_celular{{ due.suffix }}" value="1"{% if due.checkout.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
 </div>
 <div class="due-notice">
   <label class="due-notice-main"><input type="checkbox" name="devolucao{{ due.suffix }}" value="1"{% if due.checkin.chosen %} checked{% endif %}> {{ t.get("due-notices-checkin") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="devolucao_celular{{ due.suffix }}" value="1"{% if due.checkin.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
 </div>
+{% if due.suggestions %}<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="sugestao{{ due.suffix }}" value="1"{% if due.suggestion.chosen %} checked{% endif %}> {{ t.get("due-notices-suggestion") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="sugestao_celular{{ due.suffix }}" value="1"{% if due.suggestion.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
+</div>
+{% endif %}

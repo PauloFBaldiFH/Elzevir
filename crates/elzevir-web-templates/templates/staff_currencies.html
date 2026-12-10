@@ -1,0 +1,97 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("currencies-title") }}{% endblock %}
+{% block content %}
+<div class="currencies">
+<h1>{{ t.get("currencies-title") }}</h1>
+<p class="form-hint">{{ t.get("currencies-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if rows.is_empty() %}
+<p class="currency-empty">{{ t.get("currencies-empty") }}</p>
+{% else %}
+<table class="currency-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("currencies-code") }}</th>
+    <th scope="col">{{ t.get("currencies-sample") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("currencies-rate") }}</th>
+    <th scope="col">{{ t.get("currencies-state") }}</th>
+    <th scope="col"><span class="visually-hidden">{{ t.get("currencies-actions") }}</span></th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr class="currency-{{ row.state }}">
+    <th scope="row"><span class="currency-code">{{ row.code }}</span> <span class="currency-name">{{ row.name }}</span></th>
+    <td>{{ row.sample }}</td>
+    <td class="currency-rate">{{ row.rate }}</td>
+    <td><span class="currency-state state-{{ row.state }}">{{ row.state_label }}</span></td>
+    <td class="currency-actions"><div>
+      <a class="currency-link" href="/equipe/aquisicao/moedas?editar={{ row.code }}#currency-form" aria-label="{{ t.get("currencies-edit") }}: {{ row.code }}">{{ t.get("currencies-edit") }}</a>
+      {% if row.state != "active" %}
+      <form method="post" action="/equipe/aquisicao/moedas/apagar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="code" value="{{ row.code }}">
+        <button type="submit" class="quiet danger" aria-label="{{ t.get("currencies-delete") }}: {{ row.code }}">{{ t.get("currencies-delete") }}</button>
+      </form>
+      {% endif %}
+    </div></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<section class="currency-form" id="currency-form" aria-labelledby="currency-form-title">
+  {% match form.editing %}
+  {% when Some(code) %}<h2 id="currency-form-title">{{ t.get("currencies-editing") }} {{ code }}</h2>
+  {% when None %}<h2 id="currency-form-title">{{ t.get("currencies-add") }}</h2>
+  {% endmatch %}
+  <form method="post" action="/equipe/aquisicao/moedas">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="currency-fields">
+    {% match form.editing %}
+    {% when Some(code) %}
+      <input type="hidden" name="editing" value="{{ code }}">
+      <input type="hidden" name="code" value="{{ code }}">
+    {% when None %}
+      <label class="currency-field currency-code-field">
+        <span>{{ t.get("currencies-code") }}</span>
+        <select name="code" required>
+          <option value="">{{ t.get("currencies-choose") }}</option>
+          {% for choice in form.codes %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+    {% endmatch %}
+      <label class="currency-field">
+        <span>{{ t.get("currencies-symbol") }}</span>
+        <input type="text" name="symbol" value="{{ form.symbol }}" maxlength="5" required>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("currencies-place") }}</span>
+        <select name="place">
+          <option value="before"{% if form.symbol_first %} selected{% endif %}>{{ t.get("currencies-place-before") }}</option>
+          <option value="after"{% if !form.symbol_first %} selected{% endif %}>{{ t.get("currencies-place-after") }}</option>
+        </select>
+      </label>
+      <label class="currency-check">
+        <input type="checkbox" name="space" value="1"{% if form.symbol_space %} checked{% endif %}>
+        <span>{{ t.get("currencies-space") }}</span>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("currencies-rate") }}</span>
+        <input type="text" name="rate" value="{{ form.rate }}" inputmode="decimal" maxlength="20" aria-describedby="currency-rate-hint">
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("currencies-state") }}</span>
+        <select name="state">
+          {% for choice in form.states %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <p class="form-hint" id="currency-rate-hint">{{ t.get("currencies-rate-hint") }}</p>
+    <div class="currency-buttons">
+      <button type="submit">{{ t.get("registries-save") }}</button>
+      {% if form.editing.is_some() %}<a class="currency-link" href="/equipe/aquisicao/moedas">{{ t.get("currencies-cancel") }}</a>{% endif %}
+    </div>
+  </form>
+</section>
+</div>
+{% endblock %}

@@ -79,6 +79,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetNoticeText { kind, text } => {
             crate::notices::set_text(tx.connection(), *kind, text.clone())
         }
+        CirculationCommand::ReadTelegram {
+            changes,
+            next_update,
+            at,
+        } => crate::telegram::read_telegram(tx.connection(), changes, *next_update, at),
+        CirculationCommand::SetShortNoticeText { kind, text } => {
+            crate::notices::set_short_text(tx.connection(), *kind, text.as_deref())
+        }
         CirculationCommand::MarkNotice {
             notice,
             outcome,

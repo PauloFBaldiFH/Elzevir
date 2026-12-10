@@ -1,0 +1,66 @@
+name: Desktop
+
+# The desktop window (ADR 0010) is a workspace of its own, so the root CI and
+# the release stay free of WebKitGTK. This job builds it on each system.
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "rust-toolchain.toml"]
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "rust-toolchain.toml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  desktop:
+    name: desktop (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+      - name: Install WebKitGTK and the other Tauri build packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-dev libxdo-dev libayatana-appindicator3-dev
+      - if: runner.os == 'Linux'
+        run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.2
+      - name: Check dependency policy with the root deny.toml
+        if: runner.os == 'Linux'
+        run: cargo deny --config ../deny.toml check
+      - name: Build the window for manual tests
+        if: runner.os == 'Windows'
+        run: cargo build --release --locked
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: elzevir-desktop-windows-x86_64
+          path: desktop/target/release/elzevir-desktop.exe
+          if-no-files-found: error

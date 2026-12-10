@@ -55,7 +55,7 @@ pub(super) const AUDIENCES: [(u8, &str); 8] = [
 
 /// What a code of the nature of the contents names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Content {
+pub(crate) enum Content {
     /// An LCGFT term, by its identifier.
     Genre(&'static str),
     /// A concept of `msupplcont`.
@@ -115,6 +115,35 @@ const BIOGRAPHIES: [(u8, &str); 3] = [
     (b'b', "gf2014026049"),
     (b'c', "gf2014026049"),
 ];
+
+/// The `maudience` concept of a code of `008/22`, as Koha's `aud` limit names it.
+pub(crate) fn audience(code: u8) -> Option<&'static str> {
+    AUDIENCES
+        .iter()
+        .find_map(|(each, concept)| (*each == code).then_some(*concept))
+}
+
+/// What a code of `008/24-27` names, as Koha's `ctype` limit names it.
+pub(crate) fn nature_of_contents(code: u8) -> Option<Content> {
+    CONTENTS
+        .iter()
+        .find_map(|(each, content)| (*each == code).then_some(*content))
+}
+
+/// The LCGFT term of a literary form of `008/33`, as Koha's `fic` limit names it; none
+/// for `0`, not fiction.
+pub(crate) fn literary_form(code: u8) -> Option<&'static str> {
+    LITERARY_FORMS
+        .iter()
+        .find_map(|(each, term)| (*each == code).then_some(*term))
+}
+
+/// The LCGFT term of a biography code of `008/34`, as Koha's `bio` limit names it.
+pub(crate) fn biography(code: u8) -> Option<&'static str> {
+    BIOGRAPHIES
+        .iter()
+        .find_map(|(each, term)| (*each == code).then_some(*term))
+}
 
 /// Whether the Leader describes a book (`008` "BK"): language material or a manuscript
 /// that is not a continuing resource.

@@ -8,13 +8,25 @@
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{BarLink, BarScope, ScopeKind, StaffBar};
-use serde::Deserialize;
+use elzevir_web_templates::{BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar};
 
+use crate::catalog::CatalogParams;
+use crate::facets;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
+
+/// The catalog's scope, whose bar carries the advanced search's other rows and filters.
+const CATALOG_SCOPE: &str = "acervo";
+
+/// The repository's scope: the catalog listing kept to Instances with a deposit
+/// (docs/specs/repository/deposit.md, stage 5, item 15).
+const REPOSITORY_SCOPE: &str = "repositorios";
+
+/// The Repository scope with every deposit, whatever its state.
+const REPOSITORY_LISTING: &str = "/equipe/acervo?f=deposit%3Aany";
 
 /// Who may use an entry, judged on the server for the header and again for the dispatch.
 type Allowed = fn(&AppState, &ActiveSession) -> bool;
@@ -77,7 +89,7 @@ const SCOPES: [ScopeEntry; 6] = [
         allowed: sees_patrons,
     },
     ScopeEntry {
-        key: "acervo",
+        key: CATALOG_SCOPE,
         label_key: "bar-scope-catalog",
         hint_key: "bar-hint-catalog",
         icon: "bar-catalog",
@@ -99,15 +111,17 @@ const SCOPES: [ScopeEntry; 6] = [
         allowed: any_staff,
     },
     ScopeEntry {
-        key: "repositorios",
+        key: REPOSITORY_SCOPE,
         label_key: "bar-scope-repositories",
         hint_key: "bar-hint-repositories",
         icon: "mod-repositories",
-        tone: "patrons",
+        // The repository is part of the catalog (§22 item 8).
+        tone: "catalog",
         shortcut: 'p',
-        target: None,
+        // The catalog listing with a deposit filter (deposit.md, stage 5, item 15).
+        target: Some(("/equipe/acervo", "q")),
         operation: false,
-        allowed: any_staff,
+        allowed: repository_staff,
     },
     ScopeEntry {
         key: "devolucao",
@@ -157,12 +171,14 @@ const NEW_ENTRIES: [LinkEntry; 5] = [
         None,
         any_staff,
     ),
+    // A deposit belongs to an Instance without one, so the entry opens the catalog with a
+    // notice (deposit.md, stage 5, item 17).
     link(
         "bar-new-repository",
         "mod-repositories",
-        "patrons",
-        None,
-        any_staff,
+        "catalog",
+        Some("/equipe/acervo?novo=deposito"),
+        repository_staff,
     ),
     link(
         "bar-new-subscription",
@@ -174,7 +190,7 @@ const NEW_ENTRIES: [LinkEntry; 5] = [
 ];
 
 /// The main modules of the home and the drawer, in the draft's order and tones.
-const MODULES: [LinkEntry; 10] = [
+const MODULES: [LinkEntry; 9] = [
     link(
         "module-circulation",
         "bar-circulation",
@@ -203,18 +219,13 @@ const MODULES: [LinkEntry; 10] = [
         None,
         any_staff,
     ),
+    // One Repositories module (§22 item 11), leading to the Repository scope of the
+    // catalog (deposit.md, stage 5, item 17).
     link(
         "module-repositories",
         "mod-repositories",
-        "patrons",
-        None,
-        any_staff,
-    ),
-    link(
-        "desk-title",
-        "mod-repositories",
         "catalog",
-        Some("/equipe/repositorio"),
+        Some(REPOSITORY_LISTING),
         repository_staff,
     ),
     link(
@@ -243,7 +254,7 @@ const MODULES: [LinkEntry; 10] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 11] = [
+const TOOLS: [LinkEntry; 24] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -259,6 +270,13 @@ const TOOLS: [LinkEntry; 11] = [
         patron_imports,
     ),
     link(
+        "tool-patron-sheet",
+        "mod-import",
+        "patrons",
+        Some("/equipe/leitores/planilha"),
+        manages_patrons,
+    ),
+    link(
         "tool-import",
         "mod-import",
         "catalog",
@@ -270,6 +288,27 @@ const TOOLS: [LinkEntry; 11] = [
         "mod-tools",
         "catalog",
         Some("/equipe/acervo/inventario"),
+        catalogues,
+    ),
+    link(
+        "tool-authority-duplicates",
+        "mod-tools",
+        "catalog",
+        Some("/equipe/acervo/autoridades/duplicadas"),
+        catalogues,
+    ),
+    link(
+        "tool-authority-unused",
+        "mod-tools",
+        "catalog",
+        Some("/equipe/acervo/autoridades/sem-uso"),
+        catalogues,
+    ),
+    link(
+        "tool-authority-linking",
+        "mod-tools",
+        "catalog",
+        Some("/equipe/acervo/autoridades/ligar"),
         catalogues,
     ),
     link(
@@ -313,6 +352,69 @@ const TOOLS: [LinkEntry; 11] = [
         "admin",
         Some("/equipe/admin/calendario"),
         administers,
+    ),
+    link(
+        "tool-appearance",
+        "mod-appearance",
+        "admin",
+        Some("/equipe/admin/aparencia"),
+        sets_appearance,
+    ),
+    link(
+        "tool-contents",
+        "mod-news",
+        "admin",
+        Some("/equipe/conteudo"),
+        writes_contents,
+    ),
+    link(
+        "tool-subscriptions",
+        "mod-serials",
+        "circulation",
+        Some("/equipe/periodicos/assinaturas"),
+        crate::serials::subscriptions::sees_subscriptions,
+    ),
+    link(
+        "tool-serial-frequencies",
+        "mod-serials",
+        "circulation",
+        Some("/equipe/periodicos/frequencias"),
+        sets_serials,
+    ),
+    link(
+        "tool-serial-patterns",
+        "mod-serials",
+        "circulation",
+        Some("/equipe/periodicos/padroes"),
+        sets_serials,
+    ),
+    link(
+        "tool-suggestions",
+        "mod-acquisitions",
+        "circulation",
+        Some("/equipe/aquisicao/sugestoes"),
+        works_suggestions,
+    ),
+    link(
+        "tool-suggestion-reasons",
+        "mod-acquisitions",
+        "circulation",
+        Some("/equipe/aquisicao/motivos"),
+        works_suggestions,
+    ),
+    link(
+        "tool-currencies",
+        "mod-acquisitions",
+        "circulation",
+        Some("/equipe/aquisicao/moedas"),
+        crate::currencies::keeps_currencies,
+    ),
+    link(
+        "tool-budgets",
+        "mod-acquisitions",
+        "circulation",
+        Some("/equipe/aquisicao/orcamentos"),
+        crate::budgets::keeps_budgets,
     ),
     link(
         "tool-staff-profiles",
@@ -363,8 +465,25 @@ fn manages_staff(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::StaffAccounts)
 }
 
+fn writes_contents(state: &AppState, session: &ActiveSession) -> bool {
+    state.contents.is_some() && session.identity.can(Permission::NewsAndPages)
+}
+
+/// Whether the operator may work the purchase suggestions (suggestions.md, item 23).
+pub(crate) fn works_suggestions(state: &AppState, session: &ActiveSession) -> bool {
+    state.suggestions.is_some() && session.identity.can(Permission::PurchaseSuggestions)
+}
+
 fn administers(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Administration)
+}
+
+fn sets_appearance(state: &AppState, session: &ActiveSession) -> bool {
+    state.appearance.is_some() && session.identity.can(Permission::Administration)
+}
+
+fn sets_serials(state: &AppState, session: &ActiveSession) -> bool {
+    state.serials.is_some() && session.identity.can(Permission::SerialSettings)
 }
 
 fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
@@ -391,24 +510,39 @@ pub(crate) fn home_modules(state: &AppState, session: &ActiveSession) -> Vec<Bar
     links(&MODULES, state, session)
 }
 
-/// The query of the header and of its dispatch.
-#[derive(Deserialize)]
-pub(crate) struct BarParams {
-    #[serde(default)]
-    escopo: String,
-    #[serde(default)]
-    q: String,
+/// The last value of the parameter `name`, empty when absent.
+fn last(pairs: &[(String, String)], name: &str) -> String {
+    pairs
+        .iter()
+        .rev()
+        .find(|(key, _)| key == name)
+        .map_or_else(String::new, |(_, value)| value.clone())
+}
+
+/// On the catalog the bar is row 1 of the advanced search: its text, its field when not
+/// "any", and the rest of the search as hidden fields (advanced-search.md, items 12 and 14).
+fn catalog_search(pairs: &[(String, String)], t: &I18n) -> BarSearch {
+    let catalog = CatalogParams::from_pairs(pairs);
+    let asked = catalog.listing();
+    let first = &asked.rows.first;
+    BarSearch {
+        query: first.text.clone(),
+        field: (first.field != RowField::Any)
+            .then(|| t.get_with("bar-field", "field", &t.get(facets::field_key(first.field)))),
+        kept: asked.kept(),
+    }
 }
 
 /// `GET /equipe/barra?escopo=`: the header fragment, with only what this operator may use.
 pub(crate) async fn bar(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(params): Query<BarParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     let Some(session) = current_session(&state, &headers) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
+    let escopo = last(&pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
         .iter()
         .filter(|entry| (entry.allowed)(&state, &session))
@@ -418,7 +552,7 @@ pub(crate) async fn bar(
     let chosen = permitted
         .iter()
         .filter(|entry| entry.target.is_some())
-        .find(|entry| entry.key == params.escopo)
+        .find(|entry| entry.key == escopo)
         .or_else(|| permitted.iter().find(|entry| entry.target.is_some()))
         .map(|entry| entry.key);
     let mut after_search = false;
@@ -452,6 +586,11 @@ pub(crate) async fn bar(
         new_entries: links(&NEW_ENTRIES, &state, &session),
         modules: links(&MODULES, &state, &session),
         tools: links(&TOOLS, &state, &session),
+        search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
+            catalog_search(&pairs, &state.inner.i18n)
+        } else {
+            BarSearch::default()
+        },
     })
 }
 
@@ -460,12 +599,14 @@ pub(crate) async fn bar(
 pub(crate) async fn search(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(params): Query<BarParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
+    let escopo = last(&pairs, "escopo");
+    let query = last(&pairs, "q");
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let Some(entry) = SCOPES.iter().find(|entry| entry.key == params.escopo) else {
+    let Some(entry) = SCOPES.iter().find(|entry| entry.key == escopo) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     if !(entry.allowed)(&state, &session) {
@@ -475,11 +616,40 @@ pub(crate) async fn search(
     let Some((target, parameter)) = entry.target else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let query = params.q.trim();
+    // On the catalog the bar is row 1 of the advanced search and carries the rest of it
+    // (docs/specs/catalog/advanced-search.md, items 12 and 17). The Repository scope is the
+    // same listing with a deposit filter, which the Catalog scope drops (deposit.md,
+    // stage 5, item 15).
+    if entry.key == CATALOG_SCOPE || entry.key == REPOSITORY_SCOPE {
+        let pairs = scoped(pairs, entry.key == REPOSITORY_SCOPE);
+        let catalog = CatalogParams::from_pairs(&pairs);
+        let asked = catalog.listing();
+        if !asked.kept().is_empty() {
+            return Redirect::to(&asked.url()).into_response();
+        }
+    }
+    let query = query.trim();
     if query.is_empty() {
         return Redirect::to(target).into_response();
     }
     Redirect::to(&format!("{target}?{parameter}={}", query_value(query))).into_response()
+}
+
+/// The search's parameters for the catalog listing: in the Repository scope with a deposit
+/// filter, `any` unless it names one; in the Catalog scope without one.
+fn scoped(mut pairs: Vec<(String, String)>, repository: bool) -> Vec<(String, String)> {
+    let deposit = |(name, value): &(String, String)| {
+        name == facets::FILTER_PARAM && value.starts_with("deposit:")
+    };
+    if !repository {
+        pairs.retain(|pair| !deposit(pair));
+    } else if !pairs.iter().any(deposit) {
+        pairs.push((
+            facets::FILTER_PARAM.to_owned(),
+            format!("deposit:{}", elzevir_app::search::ANY_DEPOSIT),
+        ));
+    }
+    pairs
 }
 
 /// `value` percent-encoded for a query string: everything but the unreserved characters of
@@ -506,8 +676,9 @@ mod tests {
 
     #[test]
     fn scope_keys_and_shortcuts_are_unique_and_not_reserved() {
-        // N opens "New"; I and L stay reserved for the AI and Lists tools of the draft.
-        let reserved = ['i', 'l', 'n'];
+        // N opens "New" and K the advanced search; I and L stay reserved for the AI and
+        // Lists tools of the draft.
+        let reserved = ['i', 'k', 'l', 'n'];
         for (index, entry) in SCOPES.iter().enumerate() {
             assert!(!reserved.contains(&entry.shortcut), "{}", entry.key);
             for other in &SCOPES[index + 1..] {
@@ -515,6 +686,29 @@ mod tests {
                 assert_ne!(entry.shortcut, other.shortcut);
             }
         }
+    }
+
+    #[test]
+    fn each_module_appears_once_and_the_repository_keeps_the_catalog_tone() {
+        for (index, entry) in MODULES.iter().enumerate() {
+            for other in &MODULES[index + 1..] {
+                assert_ne!(entry.label_key, other.label_key);
+                assert_ne!(entry.icon, other.icon, "{}", entry.label_key);
+            }
+        }
+        let tones = SCOPES
+            .iter()
+            .filter(|entry| entry.icon == "mod-repositories")
+            .map(|entry| entry.tone)
+            .chain(
+                MODULES
+                    .iter()
+                    .chain(&NEW_ENTRIES)
+                    .filter(|entry| entry.icon == "mod-repositories")
+                    .map(|entry| entry.tone),
+            )
+            .collect::<Vec<_>>();
+        assert_eq!(tones, ["catalog"; 3]);
     }
 
     #[test]

@@ -20,16 +20,17 @@ bar-scope-renewal = Renewal
 bar-hint-patrons = Name, ID number or card number…
 bar-hint-catalog = Title, author, ISBN or subject…
 bar-hint-authorities = Person, organization or controlled subject…
-bar-hint-repositories = Institution, Z39.50 or SRU server…
+bar-hint-repositories = Title, author or subject of a digital deposit…
 bar-hint-checkin = Scan or type the item barcode…
 bar-hint-renewal = Scan or type the barcode to renew…
 bar-soon = coming soon
 bar-advanced = Advanced search
+bar-field = in { $field }
 bar-new = New
 bar-new-record = New record
 bar-new-patron = New patron
 bar-new-authority = New authority
-bar-new-repository = New repository
+bar-new-repository = Digital deposit
 bar-new-subscription = New subscription
 bar-theme = Switch between light and dark
 bar-product = Staff area
@@ -76,6 +77,9 @@ opac-home-search-label = Search the catalog
 opac-home-search-placeholder = Title, author, subject or ISBN…
 opac-home-search-button = Search
 opac-scope = Catalog
+opac-scope-repository = Repository
+opac-hint-repository = Title, author, subject or digital collection…
+opac-repository-none = No published digital deposits.
 opac-recent = Last catalogued
 opac-recent-none = Nothing catalogued yet.
 opac-recent-previous = Previous titles
@@ -98,6 +102,8 @@ staff-login-title = Staff sign in
 staff-login-user = Username
 staff-login-password = Password
 staff-login-submit = Sign in
+staff-login-welcome = Welcome to the staff area
+staff-login-welcome-lead = Sign in to catalog, lend and look after the collection.
 staff-login-invalid = Invalid username or password.
 staff-login-not-staff = This account cannot use the staff interface.
 staff-login-unavailable = Sign in is temporarily unavailable. Try again shortly.
@@ -109,12 +115,14 @@ staff-home-administration = Administration
 staff-home-logout = Sign out
 
 ## OPAC results
+opac-library-pages = Library pages
 opac-results-title = Search results
 opac-results-count = { $count ->
     [one] 1 result
    *[other] { $count } results
 }
 opac-results-none = Nothing found for “{ $query }”.
+opac-results-none-asked = Nothing matches this search.
 opac-results-pages = Result pages
 opac-results-previous = Previous
 opac-results-next = Next
@@ -136,8 +144,36 @@ opac-record-genres = Genre and form
 opac-record-other-titles = Other titles
 opac-record-contents = Contents
 opac-record-notes = Notes
+opac-record-series = Series
+opac-canvas-here = You are here
+opac-canvas-more-works = { $count ->
+    [one] One more work in this family
+   *[other] { $count } more works in this family
+}
 opac-record-items = Copies
 opac-record-no-items = This record has no copies.
+opac-record-files = Digital files
+opac-record-files-link = Permanent link
+opac-record-no-files = No files are currently available for download.
+opac-record-file-label = File
+opac-record-file-role = Role
+opac-record-file-format = Format
+opac-record-file-size = Size
+opac-record-file-actions = Actions
+opac-record-file-download = Download
+opac-record-file-view = View
+opac-digital = Digital
+file-format-pdf = PDF
+file-format-image = Image
+file-format-audio = Audio
+file-format-video = Video
+file-format-spreadsheet = Spreadsheet
+file-format-text = Text document
+file-format-other = Other file
+file-size-bytes = { $bytes } B
+file-size-kilobytes = { $whole }.{ $tenth } KB
+file-size-megabytes = { $whole }.{ $tenth } MB
+file-size-gigabytes = { $whole }.{ $tenth } GB
 opac-record-item-branch = Library
 opac-record-item-location = Shelf
 opac-record-item-call-number = Call number
@@ -176,13 +212,11 @@ carrier-disc = Disc
 # Staff catalog listing
 staff-home-catalog = Catalog
 staff-catalog-title = Catalog
-staff-catalog-search-label = Search the catalog
-staff-catalog-search-placeholder = Title, author, subject, ISBN, call number, barcode
-staff-catalog-search-button = Search
 staff-catalog-next = More records
 staff-catalog-empty = Nothing to show.
 facet-strip-label = Narrow the listing
 facet-families = { $count ->
+    [0] No families
     [one] One family
    *[other] { $count } families
 }
@@ -190,10 +224,11 @@ facet-remove = Remove this filter
 facet-clear = Clear filters
 list-label = Work lists
 list-all = Whole catalog
-list-recent = My recent
-list-imported-today = Imported today
+list-newest = Catalogued last
+list-published = Newest published
+list-relevant = Most relevant
 list-empty = Nothing in this list.
-saved-list-menu = Saved lists
+saved-list-menu = Saved
 saved-list-none = No saved list yet.
 saved-list-choose = Saved list
 saved-list-new = New list…
@@ -206,6 +241,21 @@ saved-list-error-name = Give the list a name of up to 100 characters.
 saved-list-error-taken = Another list has this name.
 saved-list-error-full = A list holds at most 5,000 families.
 saved-list-error-unknown = This list no longer exists.
+saved-list-part = Lists
+saved-search-part = Searches
+saved-search-none = No saved search yet.
+saved-search-menu = Save search
+saved-search-name = Name
+saved-search-save = Save
+saved-search-create = Save as new
+saved-search-replace = Update “{ $name }”
+saved-search-rename = Rename
+saved-search-delete = Delete
+saved-search-delete-confirm = Delete this saved search?
+saved-search-error-name = Give the search a name of up to 100 characters.
+saved-search-error-taken = Another saved search has this name.
+saved-search-error-address = This search is too long to save.
+saved-search-error-unknown = This saved search no longer exists.
 selection-select = Select this family
 selection-label = Selected families
 selection-count = Selected:
@@ -226,12 +276,145 @@ batch-items-failed = The items were not changed:
 facet-branch = Branch
 facet-content = Content
 facet-carrier = Carrier
-facet-genre = Genre
+facet-genre = Form and genre
 facet-audience = Audience
+facet-supplement = Supplementary content
+audience-code-pre = Preschool
+audience-code-pri = Primary
+audience-code-pad = Pre-adolescent
+audience-code-ado = Adolescent
+audience-code-adu = Adult
+audience-code-spe = Specialized
+audience-code-gen = General
+audience-code-juv = Juvenile
+supplement-bibliography = Bibliography
+supplement-creatorbio = Biography of the creator
+supplement-discography = Discography
+supplement-ethnologicinfo = Ethnologic information
+supplement-film = Filmography
+supplement-historicalinfo = Historical information
+supplement-index = Index
+supplement-instructmaterial = Instructional materials
+supplement-libretto = Libretto or text
+supplement-music = Music
+supplement-noindex = No index
+supplement-performerhistory = History of the performer or ensemble
+supplement-techinstruments = Technical or historical information on instruments
+supplement-techmusic = Technical information on music
+supplement-thematicindex = Thematic index
 facet-language = Language
+facet-original-language = Language of the original
+facet-location = Shelving location
+facet-collection = Collection
+facet-availability = Availability
+facet-available-now = Available now
 facet-subject = Subject
+facet-author = Author
+facet-series = Series
 facet-year = Year
+facet-deposit = Digital deposit
+facet-deposit-any = Any state
+facet-digital-collection = Digital collection
+facet-file-format = File format
+facet-years = Years
+facet-years-from = from { $year }
+facet-years-until = until { $year }
+facet-item-status = Item status
+facet-item-status-on-loan = On loan
+facet-item-status-in-transit = In transit
+facet-item-status-on-hold-shelf = On the hold shelf
+facet-item-status-lost = Lost
+facet-item-status-withdrawn = Withdrawn
+facet-item-status-damaged = Damaged
+facet-item-status-restricted = Restricted
+facet-item-status-not-for-loan = Not for loan
+facet-acquired = Acquired
+advanced-acquired-from = Acquired from
+advanced-acquired-to = Acquired until
+search-field-any = Any field
+search-field-title = Title
+search-field-author = Author
+search-field-person = Person or family
+search-field-organization = Organization
+search-field-meeting = Event
+search-field-subject = Subject
+search-field-series = Series
+search-field-publisher = Publisher
+search-field-place = Place of publication
+search-field-note = Notes
+search-field-identifier = ISBN, ISSN and identifiers
+search-field-classification = Classification
+search-field-call-number = Call number
+search-field-barcode = Barcode
+search-field-inventory = Inventory number
+search-field-record = Record number
+search-row-or = or { $text }
+search-row-not = not { $text }
+search-row-phrase = “{ $text }”
+search-row-any = any of { $text }
+search-row-start = starts with { $text }
+search-row-approximate = ≈ { $text }
+search-row-exact = exactly “{ $text }”
+search-row-browse = headings from “{ $text }”
+advanced-title = Advanced search
+advanced-rows = Search for
+advanced-operator = Operator
+advanced-field = Field
+advanced-mode = Match
+advanced-text = Text to search
+advanced-year-from = From
+advanced-year-to = To
+advanced-sort = Sort
+advanced-clear = Clear
+advanced-close = Close
+advanced-search = Search
+advanced-show = { $count ->
+    [one] Show one family
+   *[other] Show { $count } families
+}
+advanced-more = { $count } more…
+advanced-filter = Filter
+advanced-deposit-state = Deposit state
+advanced-keys = Alt+K opens and closes · Esc closes and keeps it · Enter searches
+advanced-filters = Filters
+advanced-add-row = Add row
+advanced-remove-row = Remove row
+advanced-stale = The list shows the previous search.
+search-mode-all = All words
+search-mode-phrase = Exact phrase
+search-mode-any = Any word
+search-mode-start = Starts with
+search-mode-approximate = Approximate
+search-mode-exact = Exact field
+search-mode-browse = Browse headings
+browse-title = Headings: { $field }
+browse-records = { $count ->
+    [one] 1 record
+   *[other] { $count } records
+}
+browse-none = No heading from here on.
+browse-pages = Pages of headings
+browse-previous = Previous
+browse-next = Next
+did-you-mean = Did you mean:
+search-op-and = and
+search-op-or = or
+search-op-not = not
+sort-auto = Default order
+sort-relevance = Relevance
+sort-title = Title (A–Z)
+sort-title-desc = Title (Z–A)
+sort-author = Author (A–Z)
+sort-author-desc = Author (Z–A)
+sort-date = Newest published
+sort-date-asc = Oldest published
+sort-newest = Catalogued last
+sort-call-number = Call number (shelf order)
+sort-call-number-desc = Call number (reverse)
+sort-acquired = Oldest acquisition
+sort-acquired-desc = Newest acquisition
 staff-catalog-count = { $count ->
+    [0] No records found
     [one] One record found
    *[other] { $count } records found
 }
@@ -242,10 +425,64 @@ staff-catalog-more-items = { $count ->
 shelf-signal-available = Available
 shelf-signal-on-loan = On loan
 shelf-signal-not-for-loan = Not for loan
-shelf-signal-out-of-circulation = Out of circulation
+shelf-signal-out-of-circulation = Lost or damaged
+shelf-signal-on-hold = On hold
+shelf-signal-in-transit = In transit
+shelf-signal-withdrawn = Withdrawn
+staff-items-total = { $count ->
+    [one] 1 item
+   *[other] { $count } items
+}
+staff-items-summary = Items by status
+record-toolbar = Record actions
+record-collapse = Close the record
+record-soon = Coming soon
+record-ai = Catalog with AI
+record-import = Import
+record-export = Export
+record-card = Catalog card / References
+record-new-subscription = Subscription
+card-dialog-title = Catalog card and reference
+card-close = Close
+card-card = Catalog card
+card-print = Print
+card-copy-text = Copy text
+card-reference = Reference (ABNT NBR 6023)
+card-copy = Copy
+card-formats = Other formats
+card-copied = Copied.
+card-menu = Catalog card / Reference
+record-list = List
+record-item = Item
+record-edit = Edit
+record-edit-label = Edit this block
+staff-compact-other-title = Other title
+staff-compact-form = Form
+staff-compact-audience = Audience
+staff-compact-coverage = Coverage
+staff-compact-series = Series
+staff-compact-imprint = Imprint
+staff-compact-extent = Physical
+staff-compact-carrier = Carrier
+staff-compact-more-items = { $count ->
+    [one] 1 more item
+   *[other] { $count } more items
+}
+staff-compact-more-instances = { $count ->
+    [one] 1 more instance
+   *[other] { $count } more instances
+}
+shelf-count-available = { $count } available
+shelf-count-on-loan = { $count } on loan
+shelf-count-on-hold = { $count } on hold
+shelf-count-in-transit = { $count } in transit
+shelf-count-not-for-loan = { $count } not for loan
+shelf-count-out-of-circulation = { $count } lost or damaged
+shelf-count-withdrawn = { $count } withdrawn
 staff-cord-work = work
 staff-cord-edition = edition
 staff-cord-items = items
+staff-cord-digital = digital copy
 staff-column-hub = Hub
 staff-catalog-columns = Columns shown
 staff-row-shape = { $works ->
@@ -255,7 +492,6 @@ staff-row-shape = { $works ->
     [one] one instance
    *[other] { $instances } instances
 }
-staff-row-available = { $available } of { $items } available
 staff-catalog-focus-label = Family in focus
 staff-export = Export
 staff-column-authorities = Authorities
@@ -297,6 +533,7 @@ authority-from = From
 link-error-no-instance = The Work has no Instance to give a place of publication.
 link-error-already-linked = The Work already names this authority in this role.
 staff-cord-written-by = written by
+staff-cord-contributor = contribution
 staff-cord-about = about
 staff-badge-work = Work
 staff-badge-instance = Instance
@@ -315,6 +552,22 @@ staff-fields-work = Work
 staff-fields-instance = Instance
 staff-fields-items = Items
 staff-fields-preferred-title = Preferred title
+staff-summary-other-titles = Other titles
+staff-summary-origin-date = Origin date
+staff-summary-content = Content
+staff-summary-genre = Genre or form
+staff-summary-geographic = Geographic coverage
+staff-summary-temporal = Temporal coverage
+staff-summary-responsibility = Responsibility statement
+staff-summary-provision = Publication
+staff-summary-copyright = Copyright date
+staff-summary-media = Media
+staff-summary-illustrative = Illustrative content
+staff-summary-color = Color content
+staff-summary-acquisition = Acquisition terms
+staff-summary-series = Series statement
+staff-summary-notes = Notes
+staff-summary-contents = Table of contents
 staff-fields-material = Content
 staff-fields-carrier = Carrier
 staff-fields-work-classes = Classes of the Work
@@ -323,6 +576,7 @@ staff-fields-classification = Classification
 staff-fields-languages = Languages
 staff-fields-contributions = Contributions
 staff-fields-primary = main entry
+staff-fields-uncontrolled = uncontrolled
 staff-fields-subjects = Subjects
 staff-fields-summary = Summary
 staff-fields-audience = Intended audience
@@ -405,6 +659,7 @@ history-items = { $count ->
    *[other] { $count } Items saved
 }
 history-batch-items = Items changed in a batch
+history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
 edit-saved = Saved
@@ -423,6 +678,7 @@ edit-column-number = Number
 edit-column-scheme = Scheme
 edit-column-heading = Heading
 edit-column-thesaurus = Thesaurus
+edit-column-uncontrolled = Uncontrolled
 edit-column-value = Value
 edit-column-qualifier = Qualifier
 edit-column-text = Text
@@ -431,7 +687,7 @@ edit-column-concept = Term
 edit-column-class = Class
 edit-column-label = Name
 edit-column-iri = IRI
-edit-column-details = Its own statements, one per line (property: value)
+edit-column-details = Details
 edit-column-work = Work number
 edit-column-kept = Stored value
 edit-section-title = Title
@@ -492,6 +748,24 @@ new-instance = Instance
 new-instance-label = New Instance of this Work
 new-family-heading = New family
 new-instance-heading = New Instance
+new-work = Work
+new-work-label = New Work beside the Work in focus
+new-work-heading = New Work
+new-work-relation = How the new Work stands to
+new-work-expression = Another expression of the same work
+new-work-expression-hint = A revised text or another version. Both Works go in one Hub, created now if there is none.
+new-work-translation = Translation
+new-work-translation-hint = Another expression in the same Hub, which also names this Work as its original.
+new-work-derivative = Adaptation
+new-work-derivative-hint = A different work based on this one. No Hub: the new Work is its own family.
+new-work-part-of = Part of this Work
+new-work-part-of-hint = A different work contained in this one. No Hub.
+new-work-supplement = Supplement
+new-work-supplement-hint = A different work that supplements this one. No Hub.
+new-work-continues = Continuation
+new-work-continues-hint = A different work that continues this one. No Hub.
+new-work-relation-unknown = Choose how the new Work stands to this one.
+new-work-inherited = from the stored Work
 new-instance-copy = Like this
 new-instance-copy-label = New Instance like this one, without its identifiers and Items
 new-instance-copy-heading = New Instance like this one
@@ -788,11 +1062,47 @@ patron-expires = Enrolled until
 patron-enrolled = Enrolled on
 patron-expired = expired
 patron-expired-alert = This patron's enrolment is over.
+patron-enrolment-title = Enrolment and card
+patron-enrolment-renew = Renew enrolment
+patron-enrolment-renewed = Enrolment renewed until { $date }.
+patron-card-new = New card number
+patron-card-next = Empty: the next number
+patron-card-replace = Replace card
+patron-card-replaced = New card number: { $cardnumber }. The former number no longer works; print the new card with the card button.
+patron-merge-title = Merge a duplicate record
+patron-merge-cardnumber = Card number of the duplicate
+patron-merge-confirm = Both records are the same person; the other one is deleted for good
+patron-merge = Merge into this record
+patron-merged = The record with card { $cardnumber } was merged into this one and deleted. Moved: { $loans } loans, { $holds } holds, { $lines } account entries.
+patron-merge-unconfirmed = Tick the box that says both records are the same person to merge them.
+opac-details-title = Your details
+opac-details-hint = Change what is out of date and send it to the library. The card number, CPF and branch change at the library.
+opac-details-submit = Send changes
+opac-details-waiting = These changes wait for the library:
+opac-details-cleared = (cleared)
+opac-details-sent = Your changes went to the library, which checks them before they show.
+opac-details-saved = Your details were saved.
+opac-details-unchanged = You changed nothing.
+detail-requests-title = Requests to change details
+detail-requests-none = No patron asked to change their details.
+detail-requests-field = Field
+detail-requests-now = Now
+detail-requests-asked = Asked
+detail-requests-approve = Approve
+detail-requests-deny = Deny
+detail-requests-approved = The changes are on the patron's record.
+detail-requests-denied = The request was denied and deleted.
+detail-requests-link = { $count ->
+    [one] One patron asked to change their details.
+   *[other] { $count } patrons asked to change their details.
+}
 patron-cpf = ID number
 patron-cpf-show = Show ID number
 patron-date-of-birth = Date of birth
 patron-email = E-mail
 patron-phone = Phone
+patron-mobile-number = Mobile number
+patron-mobile-number-hint = For messages to the phone. Typed without the area code, it gets the library's.
 patron-address = Address
 patron-staff-note = Staff note
 patron-reading-history = Reading history
@@ -882,6 +1192,7 @@ patron-error-first-name = The first name takes at most 256 characters.
 patron-error-date-of-birth = The date of birth cannot come after the enrolment.
 patron-error-email = Give an e-mail address like name@example.org, of at most 254 characters.
 patron-error-phone = The phone takes at most 50 characters.
+patron-error-mobile-number = The mobile number is not one: type it with the area code, such as (44) 99876-5432.
 patron-error-address = The address takes at most 512 characters.
 patron-error-expires = The expiry cannot come before the enrolment.
 patron-error-staff-note = The staff note takes at most 1,000 characters.
@@ -889,6 +1200,10 @@ patron-error-category = Give the category a name of at most 256 characters and e
 patron-error-category-taken = Another category already has this name.
 patron-error-category-in-use = Patrons, rules or fields use this category, so it stays. Move them first.
 patron-error-cardnumber-taken = Another patron already has this card number.
+patron-error-same-cardnumber = The patron already has this card number.
+patron-error-no-cardholder = No patron has or had this card number.
+patron-error-merge-itself = This is the card number of this record.
+patron-error-no-detail-request = This patron has no request waiting.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -989,12 +1304,34 @@ notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
 notices-text-checkout = Checkout notice
 notices-text-checkin = Check-in notice
+notices-text-suggestion-accepted = Purchase suggestion accepted
+notices-text-suggestion-rejected = Purchase suggestion declined
+notices-text-suggestion-ordered = Purchase suggestion ordered
+notices-text-suggestion-available = Purchase suggestion available
 notices-text-own = library text
 notices-text-built-in = built-in text
 notices-text-subject = Subject
 notices-text-body = Text
 notices-text-placeholders = Placeholders: { $list }
 notices-text-default = Go back to the built-in text
+notices-short-text = Text for the phone, one line
+notices-test = Test message to the phone
+notices-test-hint = Sends one message by the library's channels, in their order. Nothing is recorded.
+notices-test-send = Send test
+notices-test-text = Test message from the library system.
+notices-test-sent-whatsapp = WhatsApp took the test message.
+notices-test-sent-sms = The SMS provider took the test message.
+notices-test-sent-telegram = Telegram took the test message.
+telegram-start = Hello! To receive the library's notices here, share your contact with the button below. Send /stop at any time to stop them.
+telegram-button = Share my contact
+telegram-linked = Done: the library's notices to this number now come to this chat. Send /stop to stop them.
+telegram-no-patron = The library has no patron with this mobile number. Ask the library to record it, then share your contact again.
+telegram-not-own = Please share your own contact, with the button below the message box.
+telegram-stopped = Done: the library's notices no longer come to this chat.
+notices-test-not-taken = No channel took the test message. Check the gateway and the number.
+notices-test-unreachable = A channel could not be reached or is busy. Try again later.
+notices-test-bad-number = The mobile number is not one: type it with the area code.
+notices-error-text-short-lines = The text for the phone is one line.
 notices-error-text-empty = A notice needs a subject and a text.
 notices-error-text-long = The subject takes at most 200 characters and the text at most 8,000.
 notices-error-text-subject = The subject is a single line.
@@ -1205,6 +1542,8 @@ checkout-impossible-suspended = The patron is suspended until { $date }.
 checkout-impossible-suspended-lifted = The patron is suspended until the staff lift it.
 checkout-impossible-expired = The patron's enrolment is over.
 checkout-impossible-debt = The patron owes { $amount }, more than the limit.
+checkout-impossible-guarantees-debt = The patron's guarantees owe { $amount }, more than the limit.
+checkout-impossible-family-debt = The patron's family owes { $amount }, more than the limit.
 checkout-impossible-too-many = The loan limit is reached: { $count } of { $max }.
 checkout-impossible-not-for-loan = The item is not for loan.
 checkout-impossible-withdrawn = The item is withdrawn.
@@ -1213,6 +1552,8 @@ checkout-confirm-renew = The patron already has this item.
 checkout-confirm-issued-to-another = Another patron has this item; it will be returned first.
 checkout-confirm-cannot-borrow = The rules let this patron borrow none of these.
 checkout-confirm-debt = The patron owes { $amount }.
+checkout-confirm-guarantees-debt = The patron's guarantees owe { $amount }.
+checkout-confirm-family-debt = The patron's family owes { $amount }.
 checkout-confirm-too-many = The loan limit is reached: { $count } of { $max }.
 checkout-confirm-not-for-loan = The item is not for loan.
 checkout-confirm-lost = The item is lost.
@@ -1513,6 +1854,43 @@ notice-renewal-too-many = you have reached the maximum number of renewals.
 notice-renewal-overdue = you have overdue items.
 notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
+notice-mobile-overdue = { $library }: overdue items: { $items }.
+notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-advance = { $library }: due soon: { $items }.
+notice-mobile-due = { $library }: due today: { $items }.
+notice-mobile-renewal = { $library }: automatic renewal: { $items }.
+notice-mobile-checkout = { $library }: you borrowed { $items }. Thank you for your visit!
+notice-mobile-checkin = { $library }: you returned { $items }. Thank you!
+notice-mobile-item-due = { $title } (due { $date })
+notice-mobile-not-renewed = { $title } (not renewed)
+notice-suggestion-body =
+    Dear { $name },
+
+    You suggested that the library acquire:
+
+    { $title }
+    Author: { $author }
+
+    { $decision }
+
+    { $library }
+notice-suggestion-accepted-subject = Your purchase suggestion was accepted
+notice-suggestion-accepted-body = The library accepted your suggestion. It will be ordered as soon as possible, and you will hear from us again when it is ordered and when it arrives.
+notice-suggestion-rejected-subject = Your purchase suggestion was declined
+notice-suggestion-rejected-body =
+    The library decided not to acquire it this time.
+
+    Reason: { $reason }
+notice-suggestion-ordered-subject = Your purchase suggestion was ordered
+notice-suggestion-ordered-body = The library ordered it. You will hear from us again when it is ready for loan.
+notice-suggestion-available-subject = Your purchase suggestion is available
+notice-suggestion-available-body = It is now part of the collection and ready for loan.
+notice-suggestion-no-author = not given
+notice-suggestion-no-reason = not given
+notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
+notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
+notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
+notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan.
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and check-in. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
 due-notices-advance = E-mail before the due date
@@ -1525,6 +1903,8 @@ due-notices-hold = E-mail when a hold is waiting
 due-notices-hold-digest = One e-mail for all holds waiting that day
 due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each check-in
+due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
+due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
 auto-renew-hint = Loans the library's rules allow are renewed once a day, when they could be renewed at the desk.
@@ -1574,6 +1954,44 @@ opac-sign-out = Sign out
 opac-login-invalid = Card number or password is wrong.
 opac-login-locked = Too many attempts; try again later.
 opac-login-unavailable = Sign-in is unavailable right now; try again shortly.
+opac-password-forgot = Forgot your password?
+opac-password-ask-hint = Type your card number or your e-mail address. If they belong to an account with an e-mail address, we send a link to choose a new password.
+opac-password-who = Card number or e-mail
+opac-password-ask = Send the link
+opac-password-sent = If this card number or e-mail belongs to an account with an e-mail address, a link to choose a new password is on its way. It works once, for 2 days.
+opac-password-back = Back to sign in
+opac-password-choose = Choose a new password
+patron-password-hint-own = At least 8 characters, and not your card number or your ID number.
+opac-password-repeat = Repeat the password
+opac-password-save = Save the password
+opac-password-mismatch = The two passwords are not the same.
+opac-password-gone = This link no longer works. Ask for a new one.
+opac-password-ask-again = Ask for a new link
+opac-password-done = Your password changed. You can sign in with it now.
+opac-registration-open = Create an account
+opac-registration-title = Create an account
+opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.
+opac-registration-submit = Create account
+opac-registration-done = Your account is ready. Your card number is { $card }: sign in with it and your password.
+opac-registration-duplicate = An account with these details may already exist; ask at the library.
+opac-registration-no-cardnumber = The library cannot give out a card number now; ask at the library.
+opac-registration-sent = A link to create your account went to { $email }. Open it within 2 days; it works once.
+opac-registration-confirm-hint = Your e-mail address is confirmed. Create the account to get your card number.
+opac-registration-gone = This link no longer works; fill in the form again.
+opac-registration-again = Fill in the form again
+opac-registration-mail-failed = The library could not send the e-mail now; try again later.
+opac-registration-mail-subject = Confirm your library account
+opac-registration-mail-body = Someone asked for a library account with this e-mail address. To create it, open this link within 2 days:
+
+    { $link }
+
+    If you did not ask for it, ignore this message: no account is created.
+opac-password-mail-subject = Choose a new password for the library catalog
+opac-password-mail-body = Someone asked to change the password of your library account. To choose a new one, open this link within 2 days:
+
+    { $link }
+
+    The link works once. If you did not ask for it, ignore this message: your password stays as it is.
 opac-account-branch = Library
 opac-account-category = Category
 opac-account-expires = Enrolment valid until
@@ -1650,16 +2068,9 @@ import-notes-staff = Staff only
 import-notes-public = Publish in the catalog
 import-notes-invalid = Choose a valid note visibility.
 
-repository-title = Digital deposit
-repository-record = Bibliographic record
-repository-no-files = No files are currently available for download.
 repository-search-title = Institutional repository
-repository-search-label = Search deposits and digital collections
-repository-all-collections = Search all collections
-repository-search-empty = No public deposits on this page.
 
 desk-title = Institutional repository
-desk-instance = Instance number
 desk-draft = Draft
 desk-published = Published
 desk-withdrawn = Withdrawn
@@ -1673,10 +2084,26 @@ desk-current = Current version
 desk-no-current = No current version
 desk-new-version = File for the new version
 desk-upload = Upload version
-desk-version = Version number
-desk-download = Download version
-desk-retire = Withdraw version
-desk-together = Also withdraw the deposit if the current public primary file is removed
+desk-versions = Versions
+desk-col-version = Version
+desk-col-uploaded = Uploaded
+desk-col-operator = By
+desk-col-name = File name
+desk-col-size = Size
+desk-col-status = Status
+desk-col-actions = Actions
+desk-status-current = Current
+desk-status-older = Older
+desk-status-withdrawn = Withdrawn
+desk-operator-offline = Command line
+desk-move-earlier = Move up
+desk-move-later = Move down
+desk-print-note = This Instance is a printed edition: its files are a digital copy of it.
+desk-no-versions = No version uploaded yet.
+desk-row-download = Download
+desk-row-withdraw = Withdraw
+desk-confirm-withdraw = Confirm withdrawal
+desk-together = Withdraw the deposit too: this is its current public primary file
 desk-file-name = File label
 desk-role = Role
 desk-primary = Primary
@@ -1692,6 +2119,15 @@ desk-join = Associate collection
 desk-collection-name = New collection name
 desk-create-collection = Create collection
 desk-create-draft = Create draft for this instance
+digital-card-title = Digital files
+digital-card-add = Digital files
+digital-card-add-label = Create a digital deposit for this Instance
+digital-card-empty = No files yet
+digital-card-manage = Manage
+digital-card-download = Download
+digital-card-view = View
+digital-card-close = Close the file
+digital-card-new-notice = To start a digital deposit, open the Instance it belongs to and use "+ Digital files" in its block.
 desk-file-policy = A deposit can have one primary file. Choose public access for that file to publish. Administrative files require staff-only access.
 desk-error-invalid_request = Check the form fields and try again.
 desk-error-invalid_multipart = The file transfer was incomplete or exceeded the size limit. Select the file and try again.
@@ -1910,6 +2346,37 @@ import-authority-pending = Pending references
 import-authority-unprojected = Fields with unprojected information
 import-patron-plan = Patron mapping (JSON)
 import-patron-review = Review patron registrations
+tool-patron-sheet = Import patrons from a Koha spreadsheet
+patron-sheet-title = Import patrons from a Koha spreadsheet
+patron-sheet-intro = A CSV whose first line names Koha's patron columns (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Preview first: nothing is written until you send the file again with Import.
+patron-sheet-file = CSV file
+patron-sheet-matchpoint = Match patrons by (cardnumber, or the code of a unique additional field)
+patron-sheet-overwrite = Overwrite patrons that match
+patron-sheet-overwrite-passwords = Also overwrite their OPAC passwords
+patron-sheet-preserve-fields = Replace only the additional fields the file names
+patron-sheet-preserve = Columns a matched patron keeps (separated by commas)
+patron-sheet-expiry = Expiry
+patron-sheet-expiry-kept = From the file, else from the category
+patron-sheet-expiry-enrolment = From the category, counted from the enrolment
+patron-sheet-expiry-today = From the category, counted from today
+patron-sheet-expiry-existing = From the category, counted from the current expiry
+patron-sheet-defaults = Default values, one COLUMN=VALUE per line
+patron-sheet-do-preview = Preview
+patron-sheet-do-import = Import
+patron-sheet-preview = Preview: nothing was written
+patron-sheet-written = Imported
+patron-sheet-imported = New patrons
+patron-sheet-overwritten = Patrons overwritten
+patron-sheet-already = Already in the library
+patron-sheet-invalid = Lines refused
+patron-sheet-restrictions = Restrictions added
+patron-sheet-lines = Lines by number
+patron-sheet-line = Line
+patron-sheet-why = What happened
+patron-sheet-column = Column
+patron-sheet-not-kept = Columns the Elzevir does not keep (lines with a value)
+patron-sheet-again = To import, choose the file again and press Import.
+patron-sheet-unreadable = The file could not be read: it is not a CSV in UTF-8, it is larger than 8 MiB or has more than 10,000 patrons, or a default names a column that is not read.
 import-patron-done = Patron import confirmed
 import-patron-create = New registrations
 import-patron-unchanged = Existing registrations with the same data
@@ -2093,6 +2560,347 @@ import-joint-existing = Records previously imported
 import-joint-items = Items to create
 import-joint-pending = Bibliographic headings with unresolved identifiers
 tool-staff-profiles = Staff profiles
+tool-contents = News and pages
+tool-suggestions = Purchase suggestions
+tool-suggestion-new = Suggest a purchase
+tool-suggestion-reasons = Purchase suggestion reasons
+# News and pages (docs/specs/interface/news-and-pages.md).
+contents-title = News and pages
+contents-new-news = + News
+contents-new-page = + Page
+contents-news = News
+contents-pages = Pages
+contents-none-news = No news yet. News are dated announcements, such as a holiday closing.
+contents-none-pages = No pages yet. Pages are lasting texts, such as the loan rules or the opening hours.
+contents-status = Status
+contents-status-scheduled = Scheduled
+contents-status-published = Published
+contents-status-expired = Expired
+contents-period-head = Period
+contents-period = { $from } – { $until }
+contents-period-open = From { $from }
+contents-period-until = Until { $until }
+board-kind-news = News
+board-news-read = Read
+home-pages = Library pages
+content-published-on = Published on { $day }
+content-back-home = ← Home
+content-all-news = All news
+content-no-news = No news right now.
+contents-add-image = Add image
+contents-image-hint = PNG, JPEG, GIF or WebP, up to 5 MB. The image goes where the cursor is.
+contents-image-description = Image description
+contents-image-sending = Sending the image…
+contents-image-too-big = The image is larger than 5 MB.
+contents-image-kind = Only PNG, JPEG, GIF and WebP images can be added.
+contents-image-failed = The image could not be sent. Try again.
+contents-error-images-full = The library already keeps 10,000 images.
+contents-audience-opac = OPAC
+contents-audience-staff = Staff interface
+contents-audience-both = OPAC and staff interface
+contents-every-branch = Every branch
+contents-back = ← News and pages
+contents-new-news-title = New news item
+contents-edit-news-title = Edit news item
+contents-new-page-title = New page
+contents-edit-page-title = Edit page
+contents-field-title = Title
+contents-field-text = Text
+contents-text-hint = Markdown: **bold**, *italics*, [link](https://example.org), "- " for a list, "## " for a heading. HTML is shown as text.
+contents-field-published = Published on
+contents-field-expires = Expires after
+contents-expires-hint = Empty: shown with no end. Still shown on its expiry day.
+contents-field-audience = Shown on
+contents-field-branch = Branch
+contents-field-position = Position
+contents-position-hint = Optional, 1 to 9,999. Contents with a position come first.
+contents-save = Save
+contents-preview = Preview
+contents-preview-empty = Press Preview to see the text as readers will.
+contents-md-bar = Text formatting
+contents-md-bold = Bold
+contents-md-italic = Italic
+contents-md-heading = Heading
+contents-md-subheading = Subheading
+contents-md-list = List
+contents-md-numbered = Numbered list
+contents-md-link = Link
+contents-md-quote = Quote
+contents-md-table = Table
+contents-md-notice = Notice
+# The labels of the notice boxes of Markdown (page-builder.md, item 31).
+markdown-notice-note = Note
+markdown-notice-tip = Tip
+markdown-notice-important = Important
+markdown-notice-warning = Warning
+markdown-notice-caution = Caution
+contents-md-sample-text = text
+contents-md-sample-heading = Heading
+contents-md-sample-item = Item
+contents-md-sample-column = Column
+contents-preview-pane = Preview
+contents-preview-loading = Drawing the preview…
+contents-preview-frame = The page as readers will see it
+contents-preview-width = Preview width
+contents-preview-phone = Phone
+contents-preview-full = Full width
+contents-preview-theme = Preview colors
+contents-preview-light = Light
+contents-preview-dark = Dark
+contents-editor-view = Show
+contents-editor-edit = Edit
+contents-preview-stale = The preview shows the last version that could be drawn.
+contents-cancel = Cancel
+contents-remove = Remove…
+contents-remove-warning = Readers will no longer see it. This cannot be undone.
+contents-remove-confirm = Remove for good
+contents-saved = Saved.
+contents-removed = Removed.
+contents-error-title-empty = Give it a title.
+contents-error-title-long = The title can have at most 250 characters.
+contents-error-title-control = The title must fit on one line.
+contents-error-text-empty = Write the text.
+contents-error-text-long = The text can have at most 200,000 characters.
+contents-error-position = The position is a whole number from 1 to 9,999.
+contents-error-expires = The last day cannot come before the first.
+contents-error-date = Write the day as a date.
+contents-error-full = The library already keeps 5,000 news and pages. Remove old ones first.
+contents-error-stale = Someone changed this meanwhile. Your text is still here; saving again replaces their change.
+contents-error-branch = That branch no longer exists.
+contents-new-block = + Area entry
+contents-areas = Site areas
+contents-none-areas = No area entries yet. An area entry is a text shown in a fixed place of the site, such as the address at the foot of the catalog.
+contents-new-block-title = New area entry
+contents-edit-block-title = Edit area entry
+contents-field-place = Place
+contents-place-hint = The footer and the sign-in places show only blocks for every branch.
+contents-place-opac-home = OPAC home, under the noticeboard
+contents-place-opac-footer = Foot of every OPAC page
+contents-place-opac-sign-in = OPAC patron sign-in
+contents-place-staff-home = Staff home, under the noticeboard
+contents-place-staff-sign-in = Staff sign-in page
+contents-error-block-branch = This place shows only blocks for every branch. Choose "Every branch" or another place.
+contents-field-address = Address
+contents-address-hint = Lowercase letters without accents, digits and hyphens, such as opening-hours. Leave it empty to make it from the title. A changed address keeps the old one working.
+contents-copy-address = Copy address
+contents-address-copied = Address copied.
+contents-error-slug-long = The address has more than 80 characters.
+contents-error-slug-characters = The address takes only lowercase letters without accents, digits and single hyphens between them, such as opening-hours.
+contents-error-slug-digits = The address cannot be digits only: add a word.
+contents-error-slug-taken = Another page has this address. Choose another one.
+contents-status-draft = Draft
+contents-field-first-day = First day
+contents-field-last-day = Last day
+contents-window-hint = Optional, by the library's calendar. Outside these days readers do not see the page; it is still shown on its last day.
+contents-field-links = Where readers find it
+contents-link-home = Home list
+contents-link-home-hint = Listed under the board of the home page of its interface.
+contents-link-footer = Footer links
+contents-link-footer-hint = In the row of links at the foot of every OPAC page. Only for an OPAC page for every branch.
+contents-links-standalone = With neither ticked, the page opens only by its address.
+contents-save-draft = Save draft
+contents-publish = Publish
+contents-unpublish = Return to draft
+contents-unpublish-hint = Readers stop seeing the page; its address and text stay.
+contents-published = Published.
+contents-unpublished = The page is a draft again.
+contents-reach-draft = Readers do not see this page until it is published.
+contents-reach-address = Readers find this page at { $address }.
+contents-reach-home = It is listed under the board of the home page.
+contents-reach-footer = It is linked at the foot of every OPAC page.
+contents-reach-standalone = No list shows it: share its address to bring readers to it.
+contents-error-footer = Only an OPAC page for every branch can go in the footer links.
+footer-links-label = Library pages
+contents-tabs = Kinds of content
+contents-filter = Filter by title
+contents-filter-apply = Filter
+contents-show-expired = Show expired
+contents-none-match = Nothing here matches the filter.
+contents-changed = Last change
+contents-actions = Actions
+contents-view = View
+contents-duplicate = Duplicate
+contents-copy-suffix = { $title } (copy)
+contents-duplicated = A draft copy was made. Change what you need and publish it.
+contents-history = { $count ->
+    [one] Earlier versions (1)
+   *[other] Earlier versions ({ $count })
+}
+contents-history-hint = Each save keeps what the page said before, up to the last 20 versions. Restoring puts a version back into the form; nothing changes until you save.
+contents-history-view = View
+contents-history-restore = Restore
+contents-history-restored = The version saved on { $when } is in the form. Save to keep it, or leave without saving to keep the page as it is.
+contents-history-viewing = Earlier version, saved on { $when }. Readers see the current page, not this one.
+contents-link-standalone = Standalone
+contents-preview-draft = Preview: readers do not see this page until it is published.
+contents-preview-scheduled = Preview: readers see this from its first day.
+contents-preview-expired = Preview: readers no longer see this; its last day has passed.
+contents-blocks-legend = Blocks
+contents-blocks-hint = The page is drawn from these blocks, in this order. Moving, adding or removing a block changes only this form; "Save" or "Publish" keeps it.
+contents-block-number = Block { $number }: { $type }
+contents-block-type-text = Text
+contents-block-up = Move up
+contents-block-down = Move down
+contents-block-duplicate = Duplicate
+contents-block-remove = Remove
+contents-block-more = More
+contents-block-drag = Drag { $block }
+contents-block-drag-hint = Drag to move, or press Alt+↑ and Alt+↓
+contents-block-moved = { $type } moved to position { $position } of { $count }.
+contents-block-removed = { $type } removed.
+contents-block-about-text = Paragraphs, headings, lists and pictures, written in Markdown.
+contents-block-about-hero = A large title with a short line and up to two buttons, to open the page.
+contents-block-about-links = Buttons, tiles or a list that lead to pages, searches or other sites.
+contents-block-about-cards = Up to six short cards, written here or showing a branch's contact.
+contents-block-added = { $type } added at position { $position } of { $count }.
+contents-block-undo = Undo
+contents-block-add = Add block
+contents-block-add-type = Type of the new block
+contents-convert = Convert to blocks
+contents-convert-hint = Puts the whole text in one Text block. A page in blocks does not go back to a single text.
+contents-error-in-block = Block { $number }, { $type }: { $problem }
+contents-error-no-blocks = A page in blocks needs at least one block.
+contents-error-many-blocks = A page holds at most 40 blocks.
+contents-error-blocks-long = The texts of the blocks together are longer than 200,000 characters.
+contents-error-blocks-here = News and the sign-in areas are written in Markdown only.
+contents-error-footer-blocks = The footer is on every page, so it takes Text and Links blocks only.
+contents-block-type-hero = Hero
+contents-block-type-links = Links
+contents-item-legend = Item { $number }
+contents-links-heading = Heading (optional)
+contents-links-style = Drawn as
+contents-links-hint = Fill one item per service; an item whose label, page, text and description are empty is left out. Save to get another empty item.
+contents-style-buttons = Buttons in a row
+contents-style-tiles = Tiles, like the staff home
+contents-style-list = A list
+contents-item-description = Description (tiles and list)
+contents-item-icon = Icon
+contents-icon-none = No icon
+contents-icon-book = Book
+contents-icon-calendar = Calendar
+contents-icon-clock = Clock
+contents-icon-news = News
+contents-icon-lists = Lists
+contents-icon-repository = Repository
+contents-icon-search = Search
+contents-icon-patrons = People
+contents-icon-place = Place
+contents-icon-phone = Phone
+contents-icon-email = E-mail
+contents-icon-wireless = Wireless network
+contents-icon-computer = Computer
+contents-icon-form = Form
+contents-icon-accessibility = Accessibility
+contents-icon-children = Children
+contents-error-in-item = Block { $number }, { $type }, item { $button }: { $problem }
+contents-error-item-label-long = The label is longer than 60 characters.
+contents-error-description-empty = Write the description.
+contents-error-description-long = The description is longer than 160 characters.
+contents-error-description-control = The description has a line break.
+contents-error-many-items = A Links block holds at most 12 items.
+contents-error-no-items = Fill at least one item.
+contents-block-type-cards = Cards
+contents-card-legend = Card { $number }
+contents-cards-heading = Heading (optional)
+contents-cards-hint = Fill one card per subject, such as opening hours or how to sign up; a card whose title, text and link are empty is left out. The link is optional. Save to get another empty card.
+contents-card-title = Title
+contents-card-text = Text (Markdown, optional)
+contents-card-icon = Icon
+contents-card-link-label = Link label (optional)
+contents-error-in-card = Block { $number }, { $type }, card { $button }: { $problem }
+contents-error-card-title-empty = Give the card a title.
+contents-error-card-title-long = The card's title has more than 80 characters.
+contents-error-card-title-control = The card's title has a line break.
+contents-error-card-text-long = The card's text has more than 2,000 characters.
+contents-error-many-cards = A Cards block holds at most 6 cards.
+contents-error-no-cards = Fill at least one card.
+contents-card-shows = This card shows
+contents-card-written = What I write below
+contents-card-branch = Contact of { $branch }
+contents-card-address = Address
+contents-card-phone = Phone
+contents-card-email = E-mail
+contents-card-site = Website
+contents-error-branch-card-written = A contact card takes its data from the branch: clear its title, icon, text and link, or choose "What I write below".
+contents-hero-title = Title
+contents-hero-subtitle = Subtitle (optional)
+contents-hero-tone = Colors
+contents-hero-height = Height
+contents-hero-image = Background image (optional)
+contents-hero-image-hint = Add an image, or type the address of one already sent, such as /media/12. It is decoration: the text stays on a panel of the chosen colors.
+contents-hero-focus = Part of the image in view
+contents-focus-top = Top
+contents-focus-center = Middle
+contents-focus-bottom = Bottom
+contents-error-hero-image = The image must be one sent here, with an address such as /media/12.
+contents-block-type-columns = Columns
+contents-block-about-columns = Two cells side by side, each a text or an image, one under the other on phones.
+contents-columns-ratio = Widths
+contents-ratio-even = Half and half
+contents-ratio-wide-left = Wider left
+contents-ratio-wide-right = Wider right
+contents-cell-left = Left cell (first on phones)
+contents-cell-right = Right cell
+contents-cell-holds = Holds
+contents-cell-text = Text
+contents-cell-image = Image
+contents-cell-image-address = Image address
+contents-cell-image-hint = Add an image, or type the address of one already sent, such as /media/12.
+contents-cell-description = Description of the image
+contents-cell-description-hint = What the image shows, for readers who cannot see it.
+contents-cell-caption = Caption (optional)
+contents-error-in-cell = Block { $number }, { $type }, cell { $button }: { $problem }
+contents-error-cells = A Columns block has two cells.
+contents-error-cell-text-empty = Write the cell's text, or make it an image.
+contents-error-cell-text-long = The cell's text has more than 20,000 characters.
+contents-error-cell-no-image = Add the cell's image, or make it a text.
+contents-error-image-description-empty = Describe the image for readers who cannot see it.
+contents-error-image-description-long = The image's description has more than 250 characters.
+contents-error-image-text-control = The image's description and caption take a single line.
+contents-error-caption-long = The caption has more than 250 characters.
+contents-error-missing-image = Block { $number }: the image is no longer kept; add it again.
+contents-error-missing-branch = Block { $number }: a card shows a branch that no longer exists; choose another.
+contents-tone-accent = Library accent
+contents-tone-dark = Dark
+contents-tone-light = Light
+contents-height-compact = Compact
+contents-height-tall = Tall
+contents-button-legend = Button { $number }
+contents-button-label = Label
+contents-button-destination = Goes to
+contents-button-page = Page
+contents-button-no-page = Choose a page
+contents-button-page-draft = { $title } (not shown to readers now)
+contents-button-text = Search words, path or address
+contents-button-hint = For a page, choose it in the list. For a catalog search, type the words; for a path of this site, start with /; for an outside address, start with https://, mailto: or tel:. Leave the label empty for no button.
+contents-button-new-tab = Open in a new tab
+contents-destination-page = A page
+contents-destination-news = The news
+contents-destination-search = A catalog search
+contents-destination-account = The patron account
+contents-destination-path = A path of this site
+contents-destination-outside = An outside address
+contents-destination-unavailable = Destination unavailable: readers do not see this page now, so they do not see this button.
+contents-link-new-tab = (opens in a new tab)
+contents-link-outside = (leaves the site)
+contents-link-outside-new-tab = (leaves the site, in a new tab)
+contents-error-in-button = Block { $number }, { $type }, button { $button }: { $problem }
+contents-error-block-title-empty = Give it a title.
+contents-error-block-title-long = The title is longer than 120 characters.
+contents-error-block-title-control = The title has a line break.
+contents-error-subtitle-empty = Write the subtitle.
+contents-error-subtitle-long = The subtitle is longer than 240 characters.
+contents-error-subtitle-control = The subtitle has a line break.
+contents-error-label-empty = Give the button a label.
+contents-error-label-long = The label is longer than 40 characters.
+contents-error-label-control = The label has a line break.
+contents-error-many-buttons = A Hero holds at most 2 buttons.
+contents-error-no-page = Choose the page.
+contents-error-search-empty = Type the search words.
+contents-error-search-long = The search words are longer than 256 characters or have a line break.
+contents-error-path = The path must start with one /, with no space.
+contents-error-unsafe = The address must start with https://, http://, mailto: or tel:, with no space.
+contents-error-address-long = The address is longer than 2,000 characters.
 staff-profiles-title = Staff profiles
 staff-profiles-hint = A profile is a named set of permissions. Editing a profile changes every account that follows it, at once.
 staff-profiles-name = Name
@@ -2126,6 +2934,17 @@ staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
 staff-permission-fines = Fines and payments
 staff-permission-staff_accounts = Staff profiles and accounts
+staff-permission-news_and_pages = News and pages
+staff-permission-serial_settings = Serial frequencies and patterns
+staff-permission-create_subscriptions = Create serial subscriptions
+staff-permission-edit_subscriptions = Edit serial subscriptions
+staff-permission-delete_subscriptions = Delete serial subscriptions
+staff-permission-receive_issues = Receive serial issues
+staff-permission-purchase_suggestions = Purchase suggestions
+staff-permission-currencies = Currencies and exchange rates
+staff-permission-budgets = Budgets and closing the year
+staff-permission-funds = Funds one may use
+staff-permission-all_funds = Every fund, whoever it names
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -2143,3 +2962,1174 @@ staff-account-enabled = Account enabled.
 staff-account-invalid-login = A login has 1 to 64 letters, digits, dots, underscores or hyphens, without spaces or accents.
 staff-account-invalid-password = A password has at least 8 characters.
 staff-account-login-taken = Another account already uses the login “{ $name }”.
+
+## Guarantors (docs/specs/circulation/guarantors.md)
+guarantors-title = Guarantors
+guarantors-hint = A guarantor answers for this patron. Type the card number of each guarantor who is a patron; a guarantor outside the library goes by name.
+guarantors-patrons = Guarantors who are patrons
+guarantors-outside = Guarantor outside the library
+guarantors-change = Change guarantors
+guarantor-relationship = Relationship
+guarantor-outside-name = Name of the guarantor outside the library
+guarantor-of = Guarantor
+guarantee-of = Answers for
+guarantor-outside = (not a patron)
+guarantor-missing = This patron's category requires a guarantor, and there is none.
+guarantee-rule = Guarantors
+guarantee-rule-never = None
+guarantee-rule-allowed = Allowed
+guarantee-rule-required = Required
+guarantee-may-guarantee = May be guarantors
+guarantee-limit-guarantees = Guarantees' debt limit
+guarantee-limit-family = Family debt limit
+guarantor-view-title = What the guarantors see
+guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
+guarantor-view-checkouts = Current loans
+guarantor-view-fines = Fines and charges
+guarantor-view-own-hint = Your guarantors who are patrons may see these on their own account.
+guarantor-view-checkouts-own = Let my guarantors see my current loans
+guarantor-view-fines-own = Let my guarantors see my fines and charges
+guarantor-view-saved = Your choice was saved.
+opac-relative-title = Guarantee: { $name }
+opac-relative-owes = Owes { $amount }.
+opac-relative-loans-none = No loans.
+relationships-title = Relationships of guarantors
+relationships-hint = One per line, such as mother, father or legal guardian. With none, a guarantor has no relationship.
+guarantor-error-not-allowed = This patron's category has no guarantors.
+guarantor-error-required = This patron's category requires a guarantor: keep at least one.
+guarantor-error-itself = A patron cannot be their own guarantor.
+guarantor-error-unknown = No patron has that card number.
+guarantor-error-repeated = A guarantor comes twice, or there is more than one guarantor outside the library.
+guarantor-error-is-guarantee = That patron has guarantors of their own, so they cannot be a guarantor.
+guarantor-error-is-minor = That patron's category cannot be a guarantor.
+guarantor-error-patron-is-guarantor = This patron is a guarantor of someone, so they cannot have guarantors.
+guarantor-error-relationship = Choose a relationship from the library's list, at most 100 characters each, without repeats.
+guarantor-error-invalid = At most 5 guarantors, and the name of the one outside the library from 1 to 256 characters.
+
+## Moving an Item to another record (docs/specs/catalog/moving.md)
+move-item-label = Move this item to another record
+move-item-title = Move item
+move-from = From
+move-to = To
+move-to-none = Find where it goes below, or drop the item on a record.
+move-destination = Find the record by title, author, ISBN or barcode
+move-find = Find
+move-not-found = Nothing matches. Try other words from the title or the author.
+move-already-there = The item already belongs to this record.
+move-holds = { $count ->
+    [0] No holds name this item.
+    [one] 1 hold names this item and moves with it.
+   *[other] { $count } holds name this item and move with it.
+}
+move-record = record { $id }
+move-confirm = Move
+move-cancel = Cancel
+move-stale = Someone else changed this item. Reload the page and try again.
+move-failed = The item could not be moved. Try again.
+
+## Moving an Instance to another Work (docs/specs/catalog/moving.md, §4 and §5)
+move-instance-label = Move this Instance to another Work
+move-instance-button = Move to…
+move-instance-title = Move Instance
+move-work-none = Find where it goes below, or drop the Instance on a Work.
+move-work-destination = Find the Work by title, author, ISBN or barcode
+move-work-not-found = Nothing matches. Try other words from the title or the author.
+move-instance-already-there = The Instance already belongs to this Work.
+move-work-number = Work { $id }
+move-instance-items = { $count ->
+    [0] It has no items.
+    [one] Its 1 item moves with it.
+   *[other] Its { $count } items move with it.
+}
+move-emptied-question = Remove the Work?
+move-emptied-why = This is the Work's last Instance. Removing it deletes the Work, never its authorities.
+move-emptied-yes = Yes
+move-emptied-no = No, keep it without Instances
+move-work-related = Another Work relates to this Work, so it stays.
+move-instance-stale = Someone else changed this Instance. Reload the page and try again.
+move-instance-failed = The Instance could not be moved. Try again.
+history-instance-moved = Instance moved to another Work
+staff-work-empty = No Instance yet. Drop an Instance here or add one.
+move-placeholder = Title or author
+move-choices = Found
+move-choose = Choose one of those found below.
+
+## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
+works-dialog = Works
+works-dialog-label = See the Works that name this authority
+works-dialog-title = Works of the authority
+works-dialog-total = { $count ->
+    [0] named by no Work
+    [one] named by one Work
+   *[other] named by { $count } Works
+}
+works-dialog-none = No Work names it.
+works-dialog-more = The first 50 by title are listed; the catalog search shows them all.
+works-dialog-search = Search the catalog for it
+works-dialog-close = Close
+
+unlink-button = Unlink…
+unlink-label = Unlink this authority from Works of this family
+unlink-title = Unlink authority
+unlink-works = Unlink from which Works?
+unlink-none = No Work of this family names this authority any more. Reload the page.
+unlink-as-subject = subject
+unlink-as-contributor = contributor
+unlink-main-entry = main entry
+unlink-records = { $count ->
+    [one] 1 record
+   *[other] { $count } records
+}
+unlink-main-warning = The Work loses its main entry: its title becomes the main entry in MARC, and the call numbers already on its Items do not change. A new main entry is chosen in the Work form.
+unlink-stays = The authority stays in the catalog and in the other Works that name it.
+unlink-confirm = Unlink
+unlink-stale = Someone else changed one of these Works. Reload the page and try again.
+unlink-failed = The authority could not be unlinked. Try again.
+unlink-error-not-linked = A Work no longer names this authority. Reload the page.
+unlink-error-nothing = Choose a Work.
+
+## Merging two authorities (docs/specs/catalog/authority-merge.md)
+merge-label = Merge this authority into another one
+merge-title = Merge authority
+merge-removed = Removed
+merge-kept = Kept
+merge-choose = Choose the authority to keep below.
+merge-none-chosen = None chosen yet
+merge-find-label = Authority to keep
+merge-placeholder = Heading or variant
+merge-works = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+merge-usage = { $works ->
+    [one] 1 Work
+   *[other] { $works } Works
+} · { $records ->
+    [one] 1 record
+   *[other] { $records } records
+}
+merge-moves = { $works ->
+    [one] 1 Work
+   *[other] { $works } Works
+} and { $records ->
+    [one] 1 record
+   *[other] { $records } records
+} change.
+merge-both = { $count ->
+    [one] 1 Work names both and keeps one link.
+   *[other] { $count } Works name both and keep one link each.
+}
+merge-variant = “{ $removed }” becomes a variant form of “{ $kept }”, so searches for it still find these records.
+merge-deleted = The removed authority is deleted, and links to it lead to the kept one.
+merge-swap = Swap
+merge-swap-label = Keep this one and remove the other
+merge-confirm = Merge
+merge-stale = Someone else changed one of these authorities. Reload the page and try again.
+merge-failed = The authorities could not be merged. Try again.
+merge-not-found = No authority of the same class starts with that.
+merge-error-itself = Choose another authority: this is the same one.
+merge-error-kind = Only authorities of the same class merge: a person with a person, a topic with a topic.
+merge-error-records = Both have an authority record. Review the two records before merging them.
+merge-with-it = Merge with it…
+
+## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
+tool-authority-duplicates = Duplicate authorities
+authority-duplicates-title = Likely duplicate authorities
+authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
+authority-duplicates-none = No likely duplicates.
+authority-duplicates-total = { $count ->
+    [one] { $count } group
+   *[other] { $count } groups
+}
+authority-duplicates-same-heading = Same heading
+authority-duplicates-same-identifier = Same identifier { $value }
+authority-duplicates-merge = Merge into the most used
+authority-duplicates-most-used = Most used
+authority-duplicates-distinct = Not the same
+authority-duplicates-distinct-label = Keep this authority apart from the others of the group
+authority-duplicates-pages = Pages of groups
+authority-duplicates-previous = Previous page
+authority-duplicates-next = Next page
+authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
+authority-duplicates-error = Only authorities of one class can be marked as not the same.
+tool-authority-unused = Unused authorities
+unused-authorities-title = Authorities no Work names
+unused-authorities-hint = Agents and subjects left without Works, by unlinking or by editing Works. Deleting one changes no record.
+unused-authorities-none = No unused authorities.
+unused-authorities-total = { $count ->
+    [one] One unused authority
+   *[other] { $count } unused authorities
+}
+unused-authorities-records = { $count ->
+    [one] One more has its own authority record and waits to be linked, so it is not listed.
+   *[other] { $count } more have their own authority record and wait to be linked, so they are not listed.
+}
+unused-authorities-variants = { $count ->
+    [one] 1 variant form
+   *[other] { $count } variant forms
+}
+unused-authorities-select = Select { $heading }
+unused-authorities-delete = Delete
+unused-authorities-delete-label = Delete this authority
+unused-authorities-delete-selected = Delete selected
+unused-authorities-pages = Pages of unused authorities
+unused-authorities-deleted = { $count ->
+    [one] One authority deleted.
+   *[other] { $count } authorities deleted.
+}
+unused-authorities-in-use = A Work now names “{ $heading }”. Nothing was deleted.
+unused-authorities-has-record = “{ $heading }” has its own authority record. Nothing was deleted.
+unused-authorities-outdated = The list was out of date. Nothing was deleted; here it is again.
+unused-authorities-nothing = Select at least one authority to delete.
+tool-authority-linking = Link headings to authority records
+authority-linking-title = Link headings to authority records
+authority-linking-hint = Catalog headings that repeat the authorized form or a variant of exactly one authority record go into that record's authority: their Works move to it and the old heading stays as a variant form. Nothing is written until you confirm.
+authority-linking-summary = { $records ->
+    [0] No record authority compared
+    [one] One record authority compared
+   *[other] { $records } record authorities compared
+} · { $links ->
+    [0] no heading to link
+    [one] 1 heading to link
+   *[other] { $links } headings to link
+} · { $ambiguous ->
+    [0] none ambiguous
+    [one] 1 ambiguous
+   *[other] { $ambiguous } ambiguous
+} · { $unmatched ->
+    [0] every record found something
+    [one] 1 record found nothing
+   *[other] { $unmatched } records found nothing
+}
+authority-linking-none = No heading to link.
+authority-linking-links = Headings to link
+authority-linking-hidden = { $count ->
+    [one] One more heading to link.
+   *[other] { $count } more headings to link.
+}
+authority-linking-confirm = { $count ->
+    [one] Link 1 heading
+   *[other] Link { $count } headings
+}
+authority-linking-ambiguous = Ambiguous headings
+authority-linking-ambiguous-hint = These headings repeat forms of two or more records, so they stay as they are. Merge each one by hand into the right authority.
+authority-linking-done = { $count ->
+    [one] One heading linked.
+   *[other] { $count } headings linked.
+}
+authority-linking-changed = The catalog changed since this plan was shown. Nothing was linked; here is the new plan.
+
+## Turning a Hub into a series (docs/specs/catalog/series.md)
+series-warning = Different titles in one language: these may be volumes of a series.
+series-button = It is a series…
+series-button-label = Turn this Hub into a series whose volumes are its Works
+series-title = Turn into a series
+series-explain = Each Work leaves the Hub and becomes a volume of the series, with its own title. The Hub is deleted; Works, Instances, items and authorities stay.
+series-field-title = Series title
+series-volumes = Volumes
+series-field-number = Number in the series
+series-confirm = Turn into a series
+series-stale = The Hub or one of its Works changed since this dialog opened. Close it and open it again.
+series-failed = The series could not be saved. Try again.
+series-error-title = Type the series title.
+series-error-title-long = The series title is too long (2,000 characters at most).
+series-error-number = A number in the series is too long (64 characters at most).
+
+## Possible duplicates on creation (docs/specs/catalog/record-creation.md, items 29 to 36)
+duplicates-title = This may already be in the catalog
+duplicates-why-isbn = same ISBN
+duplicates-why-title = same title and author
+duplicates-open = Open
+duplicates-use-work = Add as Instance of this Work
+duplicates-hint = Open a record to compare, or create this one anyway.
+duplicates-create-anyway = Create anyway
+isbn-existing = Already in the catalog:
+authority-local = local
+authority-works = { $count ->
+    [one] in 1 Work
+   *[other] in { $count } Works
+}
+authority-create = Create “{ $name }” as { $kind }
+edit-add-subdivision = + Subdivision
+edit-column-subdivision = Subdivision
+edit-column-subdivision-kind = Kind of subdivision
+edit-remove-subdivision = Remove subdivision
+edit-error-subdivision-kind = Each subdivision is a topic, a place, a period or a genre/form.
+edit-error-uncontrolled = An uncontrolled term has no source and no subdivisions.
+edit-error-host-too-many = An Instance can be contained in at most 20 hosts.
+edit-error-host-empty = Give the host a title, an ISSN or an ISBN.
+edit-error-host-too-long = A host's text or place can have at most 500 characters.
+edit-error-host-itself = A record cannot be contained in itself.
+edit-error-host-twice = This host is already in the list.
+edit-error-host-circle = This host is contained in this record, directly or through another one.
+edit-error-host-unknown = This host is not in the catalog any more.
+edit-error-host-ambiguous = Another record has the same control number as this host, so the link cannot find it.
+edit-scheme-none = No scheme
+edit-scheme-ddc = DDC (Dewey)
+edit-scheme-udc = UDC (Universal Decimal)
+edit-scheme-lcc = LCC (Library of Congress)
+edit-other-code = Other…
+edit-other-code-label = Scheme code
+edit-column-edition = Edition
+edit-column-edition-example = e.g. 23
+edit-column-version = Full or abridged
+edit-version-none = Full or abridged?
+edit-version-full = Full
+edit-version-abridged = Abridged
+edit-error-classification = A classification cannot be stored: check its scheme and edition.
+edit-error-authority-link = The control number of an approved authority record is empty or longer than 256 characters.
+suggest-sources = Search “{ $name }” in the authority sources
+authority-sources-close = Close the authority sources
+
+## The library's appearance (docs/specs/interface/appearance.md).
+tool-appearance = Appearance
+appearance-title = Appearance
+appearance-intro = The library's name, logo and color, as readers see them on the OPAC.
+appearance-preview = How the OPAC bar looks
+appearance-sample-link = A link
+appearance-name = Library name
+appearance-name-hint = Shown in the OPAC and staff bars and in the browser tab. Leave it empty to show “Elzevir”.
+appearance-accent = OPAC color
+appearance-accent-hint = Every color was checked for reading in the light and dark themes.
+appearance-accent-teal = Teal
+appearance-accent-blue = Blue
+appearance-accent-indigo = Indigo
+appearance-accent-violet = Violet
+appearance-accent-rose = Rose
+appearance-accent-orange = Orange
+appearance-accent-amber = Amber
+appearance-accent-green = Green
+appearance-accent-graphite = Graphite
+appearance-save = Save
+appearance-saved = Appearance saved.
+appearance-logo = Logo
+appearance-logo-current = Current logo
+appearance-logo-none = No logo yet: the bars show the name.
+appearance-logo-send = Send logo
+appearance-logo-hint = PNG, JPEG, GIF or WebP up to 1 MiB, shown at most 40 pixels high. It is also the browser tab's icon.
+appearance-logo-remove = Remove logo
+appearance-logo-saved = Logo saved.
+appearance-logo-removed = Logo removed.
+appearance-error-name-long = The name has more than 80 characters.
+appearance-error-name-control = The name must fit on one line.
+appearance-error-accent = Pick a color from the list.
+appearance-error-stale = Someone changed the appearance meanwhile. Review it and save again.
+appearance-error-logo-big = The logo is larger than 1 MiB.
+appearance-error-logo-kind = The logo must be a PNG, JPEG, GIF or WebP image.
+appearance-error-images-full = The library already keeps 10,000 images.
+
+detail-add = + Detail
+detail-add-inner = Add a detail to this resource
+detail-remove = Remove this line and the ones under it
+detail-pick = Choose a property…
+detail-pick-anywhere = Of any resource
+detail-link-example = https://…
+detail-name-example = Name or https://…
+detail-open-link = Open the link
+
+## Covers (docs/specs/catalog/covers.md)
+covers-menu = Covers
+covers-title = Covers
+covers-back = Back to the record
+covers-none = This record has no cover yet.
+covers-alt = Cover of { $title }
+covers-main = Main cover
+covers-make-main = Make main
+covers-remove = Remove
+covers-file = Image of the cover
+covers-hint = PNG, JPEG, GIF or WebP, up to 5 MB and 10,000 pixels on a side. The cover is kept at up to 600 × 800 pixels, without the photo's metadata.
+covers-add-first = Add as the main cover
+covers-add = Add cover
+covers-full = This record has 10 covers, the most it can have. Remove one to add another.
+covers-source-local = Sent by the library
+covers-source-open-library = Open Library, cover { $number }
+covers-source-internet-archive = Internet Archive, item { $identifier }
+covers-source-google = Google Books: the reader's browser loads this address
+covers-source-amazon = Amazon: the reader's browser loads this address
+covers-size = { $width } × { $height } pixels
+covers-added = Cover added.
+covers-removed = Cover removed.
+covers-made-main = Main cover changed.
+covers-error-too-big = The image is larger than 5 MB.
+covers-error-kind = The file is not a PNG, JPEG, GIF or WebP image.
+covers-error-damaged = The image is damaged and cannot be read.
+covers-error-pixels = The image has { $width } × { $height } pixels: at most 10,000 on a side and 40 million in all.
+covers-look = Look for covers
+covers-look-title = Look for covers
+covers-look-back = Back to the covers
+covers-look-hint = Pictures found at Open Library and the Internet Archive by title and author, those of the same publisher and year first. Choose the one of this edition.
+covers-look-none = No picture was found for this title and author.
+covers-look-failed = The sources could not be reached. Try again later.
+covers-look-choose = Use this cover
+covers-look-gone = The chosen picture could not be fetched or is not a usable image.
+covers-look-from-open-library = Open Library
+covers-look-from-internet-archive = Internet Archive
+
+## Serial frequencies (docs/specs/serials/frequencies-and-patterns.md).
+tool-subscriptions = Serial subscriptions
+subscriptions-title = Subscriptions
+subscriptions-intro = The serials the library receives. Each subscription predicts its next issue from its frequency and numbering.
+subscriptions-states = Subscriptions by state
+subscriptions-tab-open = Open
+subscriptions-tab-expired = Expired
+subscriptions-tab-closed = Closed
+subscriptions-tab-all = All
+subscriptions-search = Search subscriptions
+subscriptions-search-hint = Title, ISSN or call number, in any order.
+subscriptions-branch = Library
+subscriptions-branch-any = Every library
+subscriptions-filter = Search
+subscriptions-search-clear = Clear the search
+subscriptions-total = { $count ->
+    [one] { $count } subscription
+   *[other] { $count } subscriptions
+}
+subscriptions-none = No subscription here yet.
+subscriptions-none-search = No subscription matches “{ $search }”.
+subscriptions-field-title = Title
+subscriptions-field-branch = Library and call number
+subscriptions-field-frequency = Frequency
+subscriptions-field-expected = Next issue
+subscriptions-field-end = Ends on
+subscriptions-field-state = State
+subscriptions-no-expected = No expected issue
+subscriptions-no-end = No end date
+subscriptions-no-date = No date
+subscriptions-state-open = Open
+subscriptions-state-expired = Expired
+subscriptions-state-closed = Closed
+subscriptions-pages = Pages of subscriptions
+subscriptions-previous = Previous page
+subscriptions-next = Next page
+subscription-page-edit = Edit
+subscription-delete = Delete this subscription
+subscription-delete-warning = Deleting cannot be undone. Its expected issue goes with it. A subscription whose issues were already received cannot be deleted: close it instead.
+subscription-delete-confirm = Delete for good
+subscription-deleted = Subscription deleted.
+subscription-new = New subscription
+subscription-edit = Edit subscription
+subscription-pick-intro = Which serial will the library receive? Search the catalog by title, ISSN or any words.
+subscription-pick-search = Title, ISSN or words
+subscription-pick-none = No title matches “{ $search }”. Catalog the serial first, then come back.
+subscription-form-back = Back
+subscription-form-change-title = Choose another title
+subscription-form-step-delivery = 1. Where issues go
+subscription-form-step-prediction = 2. Prediction
+subscription-form-choose = Choose…
+subscription-form-adds-items = Add an item for each issue received
+subscription-form-pattern-hint = How issues are numbered. The numbers below follow the pattern saved with the subscription.
+subscription-form-counters = The first issue's numbers
+subscription-form-counter = Number { $position }
+subscription-form-inner = { $every ->
+    [one] Issues already counted
+   *[other] Issues already counted (it moves every { $every })
+}
+subscription-form-expected-on = Next issue's date
+subscription-form-expected-on-hint = Moving it moves the issue expected now.
+subscription-form-length-unit = What the length counts
+subscription-form-unit-issues = issues
+subscription-form-unit-weeks = weeks
+subscription-form-unit-months = months
+subscription-form-end = End date
+subscription-form-end-hint = Optional with a length; when empty, the length gives it.
+subscription-form-grace-hint = Days to wait before an expected issue is late.
+subscription-form-save = Save subscription
+subscription-form-cancel = Cancel
+subscription-preview-title = Issues it will receive
+subscription-preview-hint = Tick an issue that will not come out. The list follows every change above.
+subscription-preview-refresh = Show the issues again
+subscription-preview-skip-numbers = Issues that do not come out skip their numbers
+subscription-preview-weekdays = Days it does not come out
+subscription-preview-comes-out = Does not come out
+subscription-preview-skip-issue = { $number } does not come out
+subscription-preview-incomplete = The issues show here once the prediction is filled in.
+subscription-page-back = All subscriptions
+subscription-page-expected = Next expected issue
+subscription-page-none-expected = No issue is expected.
+subscription-page-delivery = Where issues go
+subscription-page-branch = Library
+subscription-page-sublocation = Shelving location
+subscription-page-collection = Collection
+subscription-page-none = None
+subscription-page-adds-items = On receiving
+subscription-page-adds-items-yes = Adds an item for the issue
+subscription-page-adds-items-no = Adds no item
+subscription-page-call-number = Call number
+subscription-page-prediction = Prediction
+subscription-page-frequency = Frequency
+subscription-page-pattern = Numbering
+subscription-page-language = Language of names
+subscription-page-language-library = The library's
+subscription-page-language-en = English
+subscription-page-language-pt-BR = Portuguese
+subscription-page-first-issue = First issue
+subscription-page-start = Starts
+subscription-page-length = Length
+subscription-page-length-issues = { $count ->
+    [one] { $count } issue
+   *[other] { $count } issues
+}
+subscription-page-length-weeks = { $count ->
+    [one] { $count } week
+   *[other] { $count } weeks
+}
+subscription-page-length-months = { $count ->
+    [one] { $count } month
+   *[other] { $count } months
+}
+subscription-page-length-none = Until the end date
+subscription-page-end = Ends
+subscription-page-end-computed = { $date } (from the length)
+subscription-page-grace = Grace period before late
+subscription-page-grace-days = { $count ->
+    [0] None
+    [one] { $count } day
+   *[other] { $count } days
+}
+subscription-page-irregular = Issues that do not come out
+subscription-page-irregular-skip = { $positions } (their numbers are skipped too)
+subscription-page-notes = Notes
+subscription-page-note = Note in the public catalog
+subscription-page-staff-note = Staff note
+subscription-page-preview = Issue preview
+subscription-page-preview-intro = From the expected issue on, as the subscription predicts them.
+subscription-page-preview-none = No issue is expected.
+subscription-page-position = Position
+subscription-page-number = Number
+subscription-page-date = Date
+subscription-page-irregular-mark = Does not come out
+issue-state-expected = Expected
+issue-state-arrived = Arrived
+issue-state-circulating = Circulating
+issue-state-out_for_binding = Out for binding
+issue-state-bound = Bound
+issue-state-late = Late
+issue-state-missing = Missing
+issue-state-missing_never_received = Missing: never received
+issue-state-missing_sold_out = Missing: sold out
+issue-state-missing_damaged = Missing: damaged
+issue-state-missing_lost = Missing: lost
+issue-state-not_issued = Not issued
+issue-state-claimed = Claimed
+issue-state-stopped = Stopped
+subscription-page-issues = Latest issues
+subscription-page-all-issues = { $count ->
+    [one] See the { $count } issue
+   *[other] See all { $count } issues
+}
+subscription-issues-title = Issues of { $title }
+subscription-issues-back = Back to the subscription
+subscription-issues-count = { $count ->
+    [one] { $count } issue
+   *[other] { $count } issues
+}
+subscription-issues-closed = This subscription is closed: its issues are kept, but no more are received.
+subscription-issues-history = Received and missing
+subscription-issues-received = Received
+subscription-issues-missing = Missing
+subscription-issues-none-listed = None yet
+subscription-issues-not-issued = Not issued: { $number }
+subscription-issues-done = { $count ->
+    [one] { $count } issue changed.
+   *[other] { $count } issues changed.
+}
+subscription-issues-done-added = The issue the subscription did not expect was added.
+subscription-issues-done-deleted = { $count ->
+    [one] { $count } issue deleted.
+   *[other] { $count } issues deleted.
+}
+subscription-issues-done-generated = { $count ->
+    [one] { $count } issue generated.
+   *[other] { $count } issues generated.
+}
+issues-tick-column = Select
+issues-tick-label = Select { $number }
+issues-receive-ticked = Receive or change the ticked issues
+issues-delete-ticked = Delete the ticked issues
+issues-none-ticked = Tick at least one issue first.
+issues-stale = An issue changed or was deleted meanwhile. The list shows it as it is now: tick again.
+issues-delete-question = { $count ->
+    [one] Delete { $count } issue: { $numbers }?
+   *[other] Delete { $count } issues: { $numbers }?
+}
+issues-delete-warning = This cannot be undone. Their numbers leave the received and missing lists, and deleting the expected issue predicts the next one.
+issues-delete-confirm = Delete
+issues-delete-cancel = Keep them
+issues-generate-title = Generate the next issue
+issues-generate-intro = Without opening the form: to move past an issue that has not come, or to receive several in a row.
+issues-generate-late = Mark the expected issue late and predict the next
+issues-generate-arrived = Mark expected issues arrived, one after the other
+issues-generate-count = How many to mark arrived
+issues-generate-today = Their planned date is today
+issues-generate-button = Generate
+issues-generate-bad-count = Mark 1 to 99 issues arrived.
+issue-receive = Receive issues
+receive-title = Receive issues of { $title }
+receive-intro = Change what arrived, what is late or missing, then save: the next expected issue is predicted for you.
+receive-none = No issue is expected or late. Add below an issue the subscription did not expect.
+receive-new = An issue the subscription did not expect
+receive-new-hint = A supplement or special issue, for example. Leave the number empty to add none.
+receive-published-on = Date as printed
+receive-skipped = Issues to skip
+receive-skipped-hint = For issues that came out but that the library will never receive: the next expected number moves on that many more.
+receive-save = Save
+receive-cancel = Cancel
+receive-bad-date = A date is not valid.
+issue-bad-number = The number needs 1 to 255 characters.
+issue-published-on-too-long = The date as printed has at most 255 characters.
+issue-note-too-long = The note has at most 2,000 characters.
+issue-no-published-date = The expected issue needs its published date: the next date is counted from it.
+issue-state-not-offered = This state is not offered for the expected issue.
+issue-unknown-subscription = This subscription does not exist.
+issue-subscription-closed = This subscription is closed: no more issues are received.
+issue-unknown = An issue of the form is no longer in this subscription. Open the form again.
+issue-stale = Someone changed these issues meanwhile. The form now shows their latest version with what you typed: check it and save again.
+issue-repeated = The form lists an issue twice.
+issue-none-listed = Change an issue or add one before saving.
+issue-too-many-skipped = Skip 0 to 99 issues.
+issue-bad-count = Generate 1 to 99 issues.
+issue-another-expected = Another issue is already expected: a subscription expects one at a time.
+issue-invalid = Some issues need changes: see the reasons beside them.
+subscription-issues-all = Every issue, newest first
+subscription-issues-empty = No issues yet.
+subscription-issues-number = Number
+subscription-issues-state = State
+subscription-issues-planned = Planned for
+subscription-issues-published = Published on
+subscription-issues-note = Note
+subscription-page-more = { $count ->
+    [one] And { $count } more issue.
+   *[other] And { $count } more issues.
+}
+tool-serial-frequencies = Serial frequencies
+serial-frequencies-title = Serial frequencies
+serial-frequencies-intro = How often each serial comes out. A subscription picks one, and its next issues are predicted from it. A retired frequency keeps working for the subscriptions that use it and is not offered for new ones.
+serial-frequencies-none = No frequency yet.
+serial-frequencies-back = Back to the frequencies
+serial-frequency-new = New frequency
+serial-frequency-edit = Edit frequency
+serial-frequency-saved = Frequency saved.
+serial-frequency-deleted = Frequency deleted.
+serial-frequency-retired = Frequency retired. Subscriptions that use it keep it.
+serial-frequency-restored = Frequency back in use.
+serial-field-name = Name
+serial-field-rule = Rule
+serial-field-state = State
+serial-field-uses = Subscriptions
+serial-uses-none = No subscriptions
+serial-uses = { $subscriptions ->
+    [one] { $subscriptions } subscription
+   *[other] { $subscriptions } subscriptions
+}
+serial-field-actions = Actions
+serial-state-in-use = In use
+serial-state-retired = Retired
+serial-move-up = Move { $name } up
+serial-move-up-short = Move up
+serial-move-down = Move { $name } down
+serial-move-down-short = Move down
+serial-retire = Retire
+serial-restore = Bring back
+serial-name-factory-hint = Leave empty to keep the standard name, which follows the interface language: { $name }.
+serial-rule-choice-irregular = Irregular: no date can be predicted
+serial-rule-choice-per-unit = Several issues in each unit of time
+serial-rule-choice-every = One issue every so many units of time
+serial-field-per-unit = Issues per unit
+serial-per-unit-hint = 2 to 99.
+serial-field-every = Units between issues
+serial-every-hint = 1 to 99.
+serial-field-unit = Unit of time
+serial-unit-day = Day
+serial-unit-week = Week
+serial-unit-month = Month
+serial-unit-year = Year
+serial-save = Save
+serial-cancel = Cancel
+serial-delete = Delete this frequency
+serial-delete-warning = Deleting cannot be undone. To stop offering it while keeping it for the subscriptions that use it, retire it instead.
+serial-delete-confirm = Delete for good
+serial-rule-irregular = No predictable dates
+serial-rule-per-day = { $count } issues per day
+serial-rule-per-week = { $count } issues per week
+serial-rule-per-month = { $count } issues per month
+serial-rule-per-year = { $count } issues per year
+serial-rule-every-day = { $count ->
+    [one] 1 issue per day
+   *[other] 1 issue every { $count } days
+}
+serial-rule-every-week = { $count ->
+    [one] 1 issue per week
+   *[other] 1 issue every { $count } weeks
+}
+serial-rule-every-month = { $count ->
+    [one] 1 issue per month
+   *[other] 1 issue every { $count } months
+}
+serial-rule-every-year = { $count ->
+    [one] 1 issue per year
+   *[other] 1 issue every { $count } years
+}
+serial-frequency-twice-per-day = 2 per day
+serial-frequency-daily = 1 per day
+serial-frequency-thrice-per-week = 3 per week
+serial-frequency-weekly = 1 per week
+serial-frequency-every-two-weeks = 1 every 2 weeks
+serial-frequency-every-three-weeks = 1 every 3 weeks
+serial-frequency-monthly = 1 per month
+serial-frequency-every-two-months = 1 every 2 months
+serial-frequency-every-three-months = 1 every 3 months
+serial-frequency-twice-per-year = 2 per year
+serial-frequency-yearly = 1 per year
+serial-frequency-every-two-years = 1 every 2 years
+serial-frequency-irregular = Irregular
+serial-bad-name = A name needs 1 to 100 characters.
+serial-name-taken = Another row already has this name.
+serial-bad-description = A description has at most 500 characters.
+serial-unknown-row = This row no longer exists.
+serial-stale-row = Someone changed this row meanwhile. Open it again to see the change.
+serial-row-in-use = { $subscriptions ->
+    [one] A subscription uses this row. Retire it instead: it keeps working for that subscription and leaves the list of choices.
+   *[other] { $subscriptions } subscriptions use this row. Retire it instead: it keeps working for them and leaves the list of choices.
+}
+subscription-unknown = This subscription no longer exists.
+subscription-stale = Someone changed this subscription meanwhile. Open it again to see the change.
+subscription-unknown-instance = This title no longer exists.
+subscription-unknown-branch = Choose a library.
+subscription-sublocation-of-another-branch = Choose a shelving place of the chosen library.
+subscription-collection-of-another-branch = Choose a collection of the chosen library.
+subscription-unknown-frequency = Choose a frequency.
+subscription-unknown-pattern = Choose a numbering.
+subscription-retired-frequency = This frequency was retired. Choose another one.
+subscription-retired-pattern = This numbering was retired. Choose another one.
+subscription-irregular-needs-issues = With an irregular frequency, give the length as a number of issues or type an end date.
+subscription-has-issues = { $issues ->
+    [one] An issue of this subscription was already handled, so it cannot be deleted. Close it instead.
+   *[other] { $issues } issues of this subscription were already handled, so it cannot be deleted. Close it instead.
+}
+subscription-not-switched = The record, library, frequency or numbering of this Koha subscription did not arrive.
+subscription-no-first-issue = Type the date of the first issue.
+subscription-no-start = Type the start date.
+subscription-no-length-or-end = Give a length or type an end date.
+subscription-bad-length = The length must be 1 to 9999.
+subscription-end-before-start = The end date comes before the start date.
+subscription-bad-grace-period = The grace period must be 0 to 365 days.
+subscription-bad-irregular = Issues that will not come out are counted from 1, up to 1000 of them.
+subscription-bad-counter = A starting number is out of range.
+subscription-call-number-too-long = The call number has at most 255 characters.
+subscription-note-too-long = The note has at most 2000 characters.
+subscription-staff-note-too-long = The staff note has at most 2000 characters.
+serial-frequency-bad-count = Issues per unit must be 2 to 99, and units between issues 1 to 99.
+serial-frequency-both-above-one = A frequency cannot have several issues per unit and several units per issue.
+serial-frequency-unknown-unit = Choose a day, week, month or year.
+
+## Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md).
+tool-serial-patterns = Serial numbering patterns
+serial-patterns-title = Numbering patterns
+serial-patterns-intro = How each issue of a serial is numbered: texts, numbers that move from issue to issue, and parts of the publication date. A subscription picks one. A retired pattern keeps working for the subscriptions that use it and is not offered for new ones.
+serial-patterns-none = No pattern yet.
+serial-patterns-back = Back to the patterns
+serial-pattern-new = New pattern
+serial-pattern-edit = Edit pattern
+serial-pattern-saved = Pattern saved.
+serial-pattern-deleted = Pattern deleted.
+serial-pattern-retired = Pattern retired. Subscriptions that use it keep it.
+serial-pattern-restored = Pattern back in use.
+serial-pattern-delete = Delete this pattern
+serial-pattern-delete-warning = Deleting cannot be undone. To stop offering it while keeping it for the subscriptions that use it, retire it instead.
+serial-field-sample = Sample
+serial-field-description = Description
+serial-builder = Number as printed
+serial-builder-hint = Add the parts of the issue's number in order: texts such as "Vol. ", numbers that move from issue to issue, and parts of the publication date. The sample below shows the first issues.
+serial-parts-none = No parts yet. Add a text or a number below.
+serial-part-text = Text
+serial-part-text-label = Text, with its spaces
+serial-part-counter = Number that moves
+serial-part-date = Publication date
+serial-part-date-label = Which part
+serial-part-repeat = Repeats the number { $name }.
+serial-part-up = Move part { $number } up
+serial-part-down = Move part { $number } down
+serial-part-remove = Remove part { $number }
+serial-part-remove-short = Remove
+serial-part-add = Add:
+serial-part-add-text = + Text
+serial-part-add-counter = + Number that moves
+serial-part-add-date = + Date
+serial-parts-counters-full = A pattern has at most three numbers that move.
+serial-parts-full = A pattern has at most 20 parts.
+serial-value-day = Day (number)
+serial-value-day-name = Weekday
+serial-value-month = Month (number)
+serial-value-month-name = Month (name)
+serial-value-year = Year
+serial-counter-label = Name
+serial-counter-label-example = e.g. Volume
+serial-counter-reset = Starts at
+serial-counter-add = Adds
+serial-counter-every = Every (issues)
+serial-counter-ceiling = Starts again after
+serial-counter-never = never
+serial-counter-display = Shown as
+serial-counter-hint = The number starts at its first value and adds its step every so many issues. When it passes "starts again after", it goes back to its first value; leave that empty for a number that never starts again.
+serial-sample-hint = One issue a month from today, from each number's first value. The real prediction comes with the subscription and its frequency.
+serial-sample-incomplete = Fill in the parts to see the first issues.
+serial-preview = Show the sample
+serial-display-number = Number
+serial-display-day = Day of the week
+serial-display-day-short = Day of the week, abbreviated
+serial-display-month = Month
+serial-display-month-short = Month, abbreviated
+serial-display-season = Season
+serial-display-season-short = Season, abbreviated
+serial-pattern-number = Number
+serial-pattern-number-formula = No. {"{"}X{"}"}
+serial-pattern-number-label-x = Number
+serial-pattern-volume-number-issue = Volume, number, issue
+serial-pattern-volume-number-issue-formula = Vol. {"{"}X{"}"}, Number {"{"}Y{"}"}, Issue {"{"}Z{"}"}
+serial-pattern-volume-number-issue-label-x = Volume
+serial-pattern-volume-number-issue-label-y = Number
+serial-pattern-volume-number-issue-label-z = Issue
+serial-pattern-volume-number = Volume, number
+serial-pattern-volume-number-formula = Vol. {"{"}X{"}"}, No. {"{"}Y{"}"}
+serial-pattern-volume-number-label-x = Volume
+serial-pattern-volume-number-label-y = Number
+serial-pattern-seasonal = Seasonal
+serial-pattern-seasonal-formula = {"{"}X{"}"} {"{"}Y{"}"}
+serial-pattern-seasonal-label-x = Season
+serial-pattern-seasonal-label-y = Year
+serial-pattern-bad-formula = Add at least one part; the printed number holds up to 255 characters.
+serial-pattern-unknown-placeholder = A text has {"{"}{ $word }{"}"} in braces, which Elzevir does not use. Remove the braces.
+serial-pattern-missing-counter = This number needs "Starts at", "Adds" and "Every".
+serial-pattern-bad-step = "Every" must be 1 or more.
+serial-pattern-out-of-range = Each number must be a whole number from -999999 to 999999.
+serial-weekday-0 = Sunday
+serial-weekday-1 = Monday
+serial-weekday-2 = Tuesday
+serial-weekday-3 = Wednesday
+serial-weekday-4 = Thursday
+serial-weekday-5 = Friday
+serial-weekday-6 = Saturday
+serial-weekday-short-0 = Sun
+serial-weekday-short-1 = Mon
+serial-weekday-short-2 = Tue
+serial-weekday-short-3 = Wed
+serial-weekday-short-4 = Thu
+serial-weekday-short-5 = Fri
+serial-weekday-short-6 = Sat
+serial-month-0 = January
+serial-month-1 = February
+serial-month-2 = March
+serial-month-3 = April
+serial-month-4 = May
+serial-month-5 = June
+serial-month-6 = July
+serial-month-7 = August
+serial-month-8 = September
+serial-month-9 = October
+serial-month-10 = November
+serial-month-11 = December
+serial-month-short-0 = Jan
+serial-month-short-1 = Feb
+serial-month-short-2 = Mar
+serial-month-short-3 = Apr
+serial-month-short-4 = May
+serial-month-short-5 = Jun
+serial-month-short-6 = Jul
+serial-month-short-7 = Aug
+serial-month-short-8 = Sep
+serial-month-short-9 = Oct
+serial-month-short-10 = Nov
+serial-month-short-11 = Dec
+serial-season-0 = Spring
+serial-season-1 = Summer
+serial-season-2 = Fall
+serial-season-3 = Winter
+serial-season-short-0 = Spr
+serial-season-short-1 = Sum
+serial-season-short-2 = Fal
+serial-season-short-3 = Win
+## Purchase suggestions (docs/specs/acquisitions/suggestions.md)
+suggestion-reasons-title = Purchase suggestion reasons
+suggestion-reasons-hint = Each list starts empty. A suggestion keeps the name a reason had when it was chosen, so renaming or removing one changes no suggestion.
+suggestion-reasons-reader = Reasons readers give
+suggestion-reasons-reader-hint = Offered on the reader's suggestion form.
+suggestion-reasons-staff = Reasons staff give
+suggestion-reasons-staff-hint = Offered when staff accept, reject or check a suggestion.
+suggestion-reasons-empty = No reasons yet.
+suggestion-reasons-saved = Saved.
+suggestion-reason-error-name = A reason needs a name of 1 to 100 characters.
+suggestion-reason-error-taken = Another reason of this list already has this name.
+suggestion-reason-error-unknown = This reason no longer exists.
+opac-suggestions-title = Purchase suggestions
+opac-suggestions-none = You have not suggested any title yet. Suggest one the library does not have.
+opac-suggestion-new = Suggest a purchase
+opac-suggestion-hint = Tell the library about a title it does not have. You will hear when it decides.
+opac-suggestion-required = Required
+opac-suggestion-none = None
+opac-suggestion-send = Send suggestion
+opac-suggestion-anyway = Suggest anyway
+opac-suggestion-cancel = Cancel
+opac-suggestion-duplicate = The library already has this title. Look at it before suggesting it again:
+opac-suggestion-on = suggested on { $date }
+opac-suggestion-reason = Library's reason: { $reason }
+opac-suggestion-delete = Delete
+opac-suggestion-sent = Your suggestion was sent.
+opac-suggestion-deleted = Your suggestion was deleted.
+staff-suggestion-title = Suggest a purchase
+staff-suggestion-hint = For a patron, type their card number; leave it empty for a suggestion of the library itself. The reader's limits do not apply here.
+staff-suggestion-card = Patron's card number
+staff-suggestion-card-hint = Empty: the library suggests it.
+staff-suggestion-duplicate = The catalog already has this title. Look at it before saving the suggestion:
+staff-suggestion-save = Save suggestion
+staff-suggestion-saved = Suggestion saved.
+opac-account-suggestions = Purchase suggestions
+suggestion-field-title = Title
+suggestion-field-author = Author
+suggestion-field-publisher = Publisher
+suggestion-field-place = Place of publication
+suggestion-field-series = Series
+suggestion-field-isbn = ISBN
+suggestion-field-year = Year of publication
+suggestion-field-quantity = Copies
+suggestion-field-format = Format
+suggestion-field-reason = Reason
+suggestion-field-note = Note
+suggestion-field-branch = Library
+suggestion-status-pending = Requested
+suggestion-status-checked = Checked by the library
+suggestion-status-accepted = Accepted by the library
+suggestion-status-rejected = Declined
+suggestion-status-ordered = Ordered by the library
+suggestion-status-available = Available in the library
+suggestion-error-field = Check the field “{ $field }”.
+suggestion-error-missing = Fill in the field “{ $field }”.
+suggestion-error-period = You have reached the number of suggestions allowed for this period ({ $limit } in { $days } days).
+suggestion-error-open = You have reached the number of open suggestions allowed ({ $limit }).
+suggestion-error-identical = You already made this suggestion.
+suggestion-error-patron = No patron with this card number can make suggestions.
+suggestion-error-branch = This library does not exist.
+suggestion-error-record = This record does not exist.
+suggestion-error-unknown = This suggestion does not exist.
+suggestion-error-not-deletable = The library has started working on this suggestion, so it can no longer be deleted.
+suggestion-error-has-order = A suggestion with an order cannot be deleted; archive it instead.
+suggestion-error-none-selected = Select at least one suggestion.
+suggestion-error-too-many = Select at most 500 suggestions at a time.
+suggestion-error-not-staff-status = The library sets this status only through an order.
+suggestion-error-manager = This staff account cannot manage purchase suggestions.
+worklist-title = Purchase suggestions
+worklist-tabs = Suggestions by status
+worklist-status-pending = Pending
+worklist-status-checked = Checked
+worklist-status-accepted = Accepted
+worklist-status-rejected = Declined
+worklist-status-ordered = Ordered
+worklist-status-available = Available
+worklist-set-pending = Pending
+worklist-set-checked = Checked
+worklist-set-accepted = Accepted
+worklist-set-rejected = Declined
+worklist-set-ordered = Ordered
+worklist-set-available = Available
+worklist-branch = Library
+worklist-branch-any = Every library
+worklist-show-archived = Show archived
+worklist-filter = Filter
+worklist-empty = No suggestions here.
+worklist-search = Search
+worklist-search-hint = Words of the title, author, publisher or series, an ISBN, or a reader's card number
+worklist-search-clear = Clear search
+worklist-empty-search = No suggestion on this tab matches “{ $search }”.
+worklist-pick = Select “{ $title }”
+worklist-reason = Reason: { $reason }
+worklist-library-own = Suggested by the library
+worklist-manager = Managed by { $login }
+worklist-archived-chip = Archived
+worklist-selected = With the selected suggestions
+worklist-new-status = New status
+worklist-reason-field = Reason
+worklist-reason-keep = Keep the current one
+worklist-reason-other = Other (type below)
+worklist-reason-typed = Other reason
+worklist-note = Note for the staff
+worklist-change-status = Change status
+worklist-unarchive = Bring back
+worklist-archive = Archive
+worklist-delete = Delete
+worklist-delete-warning = The selected suggestions are deleted for good; the readers no longer see them. To keep them out of the way instead, archive them.
+worklist-delete-confirm = Delete for good
+worklist-saved-status = Status changed.
+worklist-saved-archive = Suggestions archived.
+worklist-saved-unarchive = Suggestions brought back.
+worklist-saved-delete = Suggestions deleted.
+worklist-set-manager = Set manager
+worklist-saved-manager = Manager changed.
+suggestion-edit-back = Back to the suggestions
+suggestion-edit-reader = Suggested by
+suggestion-edit-manager = Manager
+suggestion-edit-no-manager = No manager
+suggestion-edit-note-hint = Only the staff see this note.
+suggestion-edit-save = Save changes
+suggestion-edit-gone-account = a removed account
+suggestion-edit-suggested = Suggested on { $day }.
+suggestion-edit-suggested-by = Suggested on { $day } by { $login }.
+suggestion-edit-accepted = Accepted on { $day } by { $login }.
+suggestion-edit-rejected = Declined on { $day } by { $login }.
+suggestion-edit-managed = Status last changed on { $day } by { $login }.
+suggestion-edit-changed = Last edited on { $day } by { $login }.
+
+## Currencies (docs/specs/acquisitions/budgets.md)
+tool-currencies = Currencies
+currencies-title = Currencies
+currencies-hint = The active currency is the library's own: budgets, funds and prices are kept in it, and its rate is always 1. A foreign price times its currency's rate is the price in the library's currency.
+currencies-empty = No currency yet. Add the library's own first: it becomes the active one.
+currencies-code = Currency
+currencies-sample = Written as
+currencies-sample-amount = 10.00
+currencies-rate = Rate
+currencies-state = State
+currencies-actions = Actions
+currencies-edit = Edit
+currencies-delete = Delete
+currencies-add = Add a currency
+currencies-editing = Edit
+currencies-choose = Choose a currency
+currencies-symbol = Symbol
+currencies-place = Symbol goes
+currencies-place-before = Before the amount
+currencies-place-after = After the amount
+currencies-space = Space between symbol and amount
+currencies-rate-hint = How much one unit of this currency is worth in the library's currency, with up to 5 decimal places, such as 5.4321. Left empty for the active currency.
+currencies-cancel = Cancel
+currencies-state-active = Active (the library's own)
+currencies-state-offered = Offered
+currencies-state-archived = Archived
+currencies-saved = Saved.
+currencies-deleted = { $code } deleted.
+currencies-took-active = { $code } is now the library's currency, and { $former } is offered. Amounts already stored were not converted.
+currencies-error-code = Choose a currency from the ISO 4217 list.
+currencies-error-rate = Type the rate as a number with up to 5 decimal places, such as 5.4321.
+currencies-error-rate-range = The rate must be above zero and at most 99,999.99999.
+currencies-error-symbol = The symbol takes 1 to 5 characters.
+currencies-error-taken = This currency is already on the list.
+currencies-error-unknown = This currency is no longer on the list.
+currencies-error-no-active = The library needs its own currency: the first one is active, and the active one stays so until another is made active.
+currencies-error-active-deleted = The active currency cannot be deleted. Make another one active first.
+tool-budgets = Budgets
+budgets-title = Budgets
+budgets-hint = A budget is the money of one period, usually a year, split into funds. Funds of active budgets are offered for new orders; a locked budget's funds cannot be changed.
+budgets-empty = No budget yet. Add the first one below.
+budgets-description = Description
+budgets-period = Period
+budgets-days = { $first } to { $last }
+budgets-total = Total
+budgets-no-total = No total
+budgets-state = State
+budgets-actions = Actions
+budgets-funds-count = { $count ->
+    [0] no funds
+    [one] { $count } fund
+   *[other] { $count } funds
+}
+budgets-active = Active
+budgets-inactive = Inactive
+budgets-locked = Locked
+budgets-edit = Edit
+budgets-lock = Lock
+budgets-unlock = Unlock
+budgets-delete = Delete
+budgets-add = Add a budget
+budgets-editing = Edit
+budgets-first-day = First day
+budgets-last-day = Last day
+budgets-total-hint = The money of the whole budget in the library's currency, such as { $example }. Left empty, the budget has no total and its funds may add up to any amount.
+budgets-active-box = Active
+budgets-active-hint = Its funds are offered for new orders.
+budgets-locked-box = Locked
+budgets-locked-hint = Its funds and their amounts cannot be changed.
+budgets-cancel = Cancel
+budgets-saved = Saved.
+budgets-deleted = Budget deleted.
+budgets-error-day = Choose the first and the last day.
+budgets-error-total = Type the total as an amount, such as 1234.50.
+budgets-error-total-large = The total is too large.
+budgets-error-description = The description takes 1 to 200 characters.
+budgets-error-days = The last day cannot come before the first.
+budgets-error-below-funds = The total cannot be below the { $given } already given to its funds.
+budgets-error-has-funds = A budget with funds cannot be deleted. Delete its funds first.
+budgets-error-unknown = This budget is no longer on the list.
+funds-title = Funds
+funds-given = Given to its funds
+funds-free = Still free
+funds-locked-hint = This budget is locked: its funds and their amounts cannot be changed. Unlock it on the budgets page first.
+funds-empty = No fund yet. Add the first one below.
+funds-fund = Fund
+funds-branch = Branch
+funds-allocated = Amount
+funds-free-below = Free for its funds
+funds-any-branch = Any branch
+funds-add-under = Add under it
+funds-add = Add a fund
+funds-code = Code
+funds-name = Name
+funds-parent = Under
+funds-no-parent = No fund (top of the budget)
+funds-warn-percent = Warn at (%)
+funds-warn-amount = Warn at amount
+funds-notes = Notes
+funds-amount-hint = Amounts in the library's currency, such as { $example }. A fund cannot be given more than is free in its budget or under its parent fund.
+funds-warn-hint = Orders warn when what was spent and ordered from the fund passes either threshold. Left empty, there is no warning.
+funds-deleted = Fund deleted.
+funds-error-unknown = This fund is no longer on the list.
+funds-error-code = The code takes 1 to 30 characters.
+funds-error-name = The name takes 1 to 80 characters.
+funds-error-notes = The notes take at most 10,000 characters.
+funds-error-amount = Type the amount as a number, such as 1234.50.
+funds-error-percent = Type the percentage as a number above zero and up to 1000, with up to 2 decimal places.
+funds-error-parent = A fund cannot go under itself or one of its own funds.
+funds-error-over-free = Only { $free } is free there.
+funds-error-below-children = The amount cannot be below the { $given } already given to the funds under it.
+funds-error-has-children = A fund with funds under it cannot be deleted. Delete or move them first.
+funds-error-code-taken = The code { $code } is already used in this budget.
+funds-error-not-yours = You may not change this fund.
+funds-error-branch = This branch is no longer on the list.
+funds-who = Who may use it
+funds-rule = Rule
+funds-owner = Owner
+funds-no-owner = No owner
+funds-owner-named = owner: { $login }
+funds-users = Users
+funds-users-count = { $count ->
+    [one] { $count } user
+   *[other] { $count } users
+}
+funds-people-hint = Who may order from the fund and change it. Staff with the permission "Every fund, whoever it names" always may.
+funds-access-anyone = Anyone who orders
+funds-access-owner = Only its owner (anyone while it has none)
+funds-access-owner_users_branch = Its owner, its users and staff at its branch
+funds-access-owner_users = Only its owner and its users
+funds-access-anyone-short = Anyone
+funds-access-owner-short = Owner only
+funds-access-owner_users_branch-short = Owner, users and branch
+funds-access-owner_users-short = Owner and users
+funds-desk = I work at
+funds-desk-none = Not chosen
+funds-desk-apply = Apply
+funds-desk-hint = Funds open to the staff of their branch take the branch you work at.
+funds-error-staff = This staff member is no longer on the list.
+
+## Parts and host (docs/specs/catalog/parts-and-host.md, items 19 and 20)
+staff-field-in = In
+staff-host-parts = Parts ({ $count })
+staff-host-parts-label = See the parts of this record
+parts-dialog-title = Parts of the record
+parts-dialog-total = { $count ->
+    [0] no parts
+    [one] one part
+   *[other] { $count } parts
+}
+parts-dialog-none = No record is part of this one any more. Reload the page.
+parts-dialog-more = { $count ->
+    [one] One more part is not listed: the first 300 by title are shown.
+   *[other] { $count } more parts are not listed: the first 300 by title are shown.
+}
+parts-dialog-close = Close

@@ -8,19 +8,23 @@ use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{CatalogReadError, ItemView};
+use elzevir_app::description::{genres, labels, other_titles, physical_description};
 use elzevir_app::listing::{
     CatalogListing, Family, FamilyCursor, FamilyHead, FamilyInstance, FamilyWork, ScanCode,
-    Scanned, ShownSubject,
+    Scanned, ShownAgent, ShownSubject,
 };
 use elzevir_app::material::Material;
+use elzevir_app::material::material_of;
 use elzevir_domain::catalog::{
-    AgentId, AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, MatchRule, PolicyId,
-    SubjectId, SubjectKind, SublocationId, WorkId,
+    AgentId, AgentKind, BranchId, CollectionId, HubId, IdentifierKind, InstanceId, ItemId,
+    MatchRule, PolicyId, SubjectId, SubjectKind, SublocationId, WorkId,
 };
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 
 use crate::ElzevirStore;
-use crate::catalog::{ReadFailure, material, status_at};
+use crate::catalog::{ReadFailure, status_at};
+use crate::statements::read_description;
 
 impl CatalogListing for ElzevirStore {
     fn families_after(
@@ -29,13 +33,34 @@ impl CatalogListing for ElzevirStore {
         limit: NonZeroUsize,
     ) -> Result<Vec<Family>, CatalogReadError> {
         self.readers()
-            .read(|c| load(c, heads_after(c, after, limit)?))
+            .read(|c| load(c, heads_after(c, after, limit)?, None))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
     fn families(&self, heads: &[FamilyHead]) -> Result<Vec<Family>, CatalogReadError> {
         self.readers()
-            .read(|c| load(c, cursors_of(c, heads)?))
+            .read(|c| load(c, cursors_of(c, heads)?, None))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn public_members(
+        &self,
+        hub: HubId,
+    ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, CatalogReadError> {
+        self.readers()
+            .read(|c| public_members(c, hub))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn family_with(
+        &self,
+        head: FamilyHead,
+        works: &[WorkId],
+    ) -> Result<Option<Family>, CatalogReadError> {
+        let only: Vec<i64> = works.iter().map(|work| work.0).collect();
+        self.readers()
+            .read(|c| load(c, cursors_of(c, &[head])?, Some(&only)))
+            .map(|families| families.into_iter().next())
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
@@ -132,8 +157,38 @@ fn cursors_of(c: &Connection, heads: &[FamilyHead]) -> Result<Vec<FamilyCursor>,
         .collect())
 }
 
-/// The families of these heads, complete, in the given order.
-fn load(c: &Connection, heads: Vec<FamilyCursor>) -> Result<Vec<Family>, ReadFailure> {
+/// The Works of `hub` in listing order, each with its Instances not hidden from the OPAC.
+fn public_members(
+    c: &Connection,
+    hub: HubId,
+) -> Result<Vec<(WorkId, Vec<InstanceId>)>, ReadFailure> {
+    let mut statement = c.prepare_cached(
+        "SELECT works.id, instances.id FROM works
+         LEFT JOIN instances ON instances.work_id = works.id AND instances.opac_hidden = 0
+         WHERE works.hub_id = ?1 ORDER BY works.id, instances.id",
+    )?;
+    let mut rows = statement.query(params![hub.0])?;
+    let mut members: Vec<(WorkId, Vec<InstanceId>)> = Vec::new();
+    while let Some(row) = rows.next()? {
+        let work = WorkId(row.get(0)?);
+        let instance: Option<i64> = row.get(1)?;
+        if members.last().is_none_or(|(last, _)| *last != work) {
+            members.push((work, Vec::new()));
+        }
+        if let (Some(instance), Some((_, shown))) = (instance, members.last_mut()) {
+            shown.push(InstanceId(instance));
+        }
+    }
+    Ok(members)
+}
+
+/// The families of these heads in the given order: complete, or with only the Works in
+/// `only` when given.
+fn load(
+    c: &Connection,
+    heads: Vec<FamilyCursor>,
+    only: Option<&[i64]>,
+) -> Result<Vec<Family>, ReadFailure> {
     let hub_ids: Vec<i64> = heads
         .iter()
         .filter_map(|cursor| match cursor.head {
@@ -142,7 +197,7 @@ fn load(c: &Connection, heads: Vec<FamilyCursor>) -> Result<Vec<Family>, ReadFai
         })
         .collect();
     let hub_titles = hub_titles(c, &hub_ids)?;
-    let mut works = works_of(c, &heads, &hub_ids)?;
+    let mut works = works_of(c, &heads, &hub_ids, only)?;
     let mut families = Vec::with_capacity(heads.len());
     for cursor in heads {
         let (hub_title, members) = match cursor.head {
@@ -242,6 +297,7 @@ fn works_of(
     c: &Connection,
     heads: &[FamilyCursor],
     hubs: &[i64],
+    only: Option<&[i64]>,
 ) -> Result<BTreeMap<Owner, Vec<FamilyWork>>, ReadFailure> {
     let lone: Vec<i64> = heads
         .iter()
@@ -258,18 +314,25 @@ fn works_of(
         // `column` is one of two constants above, never input.
         let sql = format!(
             "SELECT works.id, works.hub_id, works.title, works.classification,
-                    main.kind, main.heading, main.id
+                    main.kind, main.heading, main.id, works.audience, works.summary,
+                    EXISTS (SELECT 1 FROM contributions
+                            WHERE work_id = works.id AND is_primary = 1)
              FROM works
              LEFT JOIN agents main ON main.id =
                     (SELECT agent_id FROM contributions
                      WHERE contributions.work_id = works.id
                      ORDER BY is_primary DESC, position LIMIT 1)
-             WHERE works.{column} IN ({}) ORDER BY works.id",
-            placeholders(ids.len())
+             WHERE works.{column} IN ({}){} ORDER BY works.id",
+            placeholders(ids.len()),
+            only.map_or_else(String::new, |only| format!(
+                " AND works.id IN ({})",
+                placeholders(only.len())
+            ))
         );
         let mut statement = c.prepare(&sql)?;
+        let parameters = ids.iter().chain(only.unwrap_or_default());
         let found = statement
-            .query_map(params_from_iter(ids.iter()), |row| {
+            .query_map(params_from_iter(parameters), |row| {
                 let id: i64 = row.get(0)?;
                 let hub: Option<i64> = row.get(1)?;
                 Ok((
@@ -280,7 +343,14 @@ fn works_of(
                         classification: row.get(3)?,
                         main_contributor: main_contributor(row.get(4)?, row.get(5)?)?,
                         main_agent: row.get::<_, Option<i64>>(6)?.map(AgentId),
+                        main_entry: row.get(9)?,
+                        other_agents: Vec::new(),
                         languages: Vec::new(),
+                        other_titles: Vec::new(),
+                        genres: Vec::new(),
+                        audience: row.get(7)?,
+                        summary: row.get(8)?,
+                        coverage: Vec::new(),
                         subjects: Vec::new(),
                         instances: Vec::new(),
                     },
@@ -298,12 +368,36 @@ fn works_of(
         &ids,
     )?;
     let mut subjects = subjects_of(c, &ids)?;
+    let mut agents = agents_of(c, &ids)?;
     let mut instances = instances_of(c, &ids)?;
     let mut families: BTreeMap<Owner, Vec<FamilyWork>> = BTreeMap::new();
     for (owner, mut work) in rows {
         work.languages = languages.remove(&work.id.0).unwrap_or_default();
         work.subjects = subjects.remove(&work.id.0).unwrap_or_default();
+        let main = work.main_agent;
+        let mut others: Vec<ShownAgent> = Vec::new();
+        for agent in agents.remove(&work.id.0).unwrap_or_default() {
+            // The main entry has its own block, and an agent with two roles is one block.
+            if Some(agent.id) != main && !others.iter().any(|known| known.id == agent.id) {
+                others.push(agent);
+            }
+        }
+        work.other_agents = others;
         work.instances = instances.remove(&work.id.0).unwrap_or_default();
+        let description = read_description(
+            c,
+            EntityRef {
+                entity: EntityKind::Work,
+                id: work.id.0,
+            },
+        )?;
+        work.other_titles = other_titles(&[&description]);
+        work.genres = genres(&description);
+        work.coverage = labels(&description, "geographicCoverage");
+        if work.audience.is_none() {
+            let audiences = labels(&description, "intendedAudience");
+            work.audience = (!audiences.is_empty()).then(|| audiences.join(" / "));
+        }
         families.entry(owner).or_default().push(work);
     }
     Ok(families)
@@ -361,6 +455,35 @@ fn subjects_of(
     Ok(grouped)
 }
 
+/// The contributors of these Works, by Work, in contribution order.
+fn agents_of(c: &Connection, works: &[i64]) -> Result<BTreeMap<i64, Vec<ShownAgent>>, ReadFailure> {
+    let mut grouped: BTreeMap<i64, Vec<ShownAgent>> = BTreeMap::new();
+    if works.is_empty() {
+        return Ok(grouped);
+    }
+    let sql = format!(
+        "SELECT work_id, agents.id, agents.kind, agents.heading FROM contributions
+         JOIN agents ON agents.id = contributions.agent_id
+         WHERE work_id IN ({}) ORDER BY work_id, position",
+        placeholders(works.len())
+    );
+    let mut statement = c.prepare(&sql)?;
+    let mut rows = statement.query(params_from_iter(works))?;
+    while let Some(row) = rows.next()? {
+        let code: u8 = row.get(2)?;
+        let kind = AgentKind::from_code(code).ok_or(ReadFailure::UnknownCode {
+            what: "agent kind",
+            code,
+        })?;
+        grouped.entry(row.get(0)?).or_default().push(ShownAgent {
+            id: AgentId(row.get(1)?),
+            kind,
+            heading: row.get(3)?,
+        });
+    }
+    Ok(grouped)
+}
+
 /// The Instances of these Works with their Items, by Work, in id order.
 fn instances_of(
     c: &Connection,
@@ -374,7 +497,8 @@ fn instances_of(
         "SELECT work_id, id, row_version, title, edition, publisher, date,
                 (SELECT value FROM instance_identifiers
                  WHERE instance_id = instances.id AND kind = ?
-                 ORDER BY position LIMIT 1)
+                 ORDER BY position LIMIT 1),
+                place, extent, series, opac_hidden
          FROM instances WHERE work_id IN ({}) ORDER BY id",
         placeholders(works.len())
     );
@@ -391,18 +515,29 @@ fn instances_of(
                 version: row.get(2)?,
                 title: row.get(3)?,
                 edition: row.get(4)?,
+                place: row.get(8)?,
                 publisher: row.get(5)?,
                 date: row.get(6)?,
+                extent: row.get(9)?,
+                responsibility: None,
+                series: row.get(10)?,
                 material: Material::default(),
                 isbn: row.get(7)?,
                 items: Vec::new(),
+                opac_hidden: row.get(11)?,
             },
         ));
     }
     let ids: Vec<i64> = found.iter().map(|(_, instance)| instance.id.0).collect();
     let mut items = items_of(c, &ids)?;
     for (work, mut instance) in found {
-        instance.material = material(c, work, instance.id.0)?;
+        let described = |entity, id| read_description(c, EntityRef { entity, id });
+        let edition = described(EntityKind::Instance, instance.id.0)?;
+        instance.material = material_of(&described(EntityKind::Work, work)?, &edition);
+        instance.extent = physical_description(instance.extent.as_deref(), &edition);
+        instance.responsibility = labels(&edition, "responsibilityStatement")
+            .into_iter()
+            .next();
         instance.items = items.remove(&instance.id.0).unwrap_or_default();
         grouped.entry(work).or_default().push(instance);
     }
@@ -439,7 +574,8 @@ fn items_of(
     let sql = format!(
         "SELECT items.instance_id, items.id, barcode, inventory_number, items.home_branch,
                 items.policy_id, call_number, items.sublocation_id, not_for_loan, damaged,
-                lost, withdrawn, restricted, loans.due, {}
+                lost, withdrawn, restricted, loans.due, {}, items.collection_id,
+                items.acquired_on
          FROM items LEFT JOIN loans ON loans.item_id = items.id
          WHERE items.instance_id IN ({}) ORDER BY items.id",
         crate::catalog::MOVEMENT,
@@ -456,9 +592,11 @@ fn items_of(
             policy: PolicyId(row.get(5)?),
             call_number: row.get(6)?,
             location: row.get::<_, Option<i64>>(7)?.map(SublocationId),
+            collection: row.get::<_, Option<i64>>(15)?.map(CollectionId),
             status: status_at(row, 8)?,
             due: crate::catalog::due_day(row, 13)?,
             movement: crate::catalog::movement_at(row, 14)?,
+            acquired_on: row.get(16)?,
         });
     }
     Ok(grouped)

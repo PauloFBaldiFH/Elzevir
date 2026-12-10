@@ -1,0 +1,76 @@
+# Desktop window for Elzevir (ADR 0010). A workspace of its own, outside the root
+# one, so the release binary stays static musl and the root CI needs no WebKitGTK.
+[package]
+name = "elzevir-desktop"
+description = "Desktop window for Elzevir: drives the elzevir binary as a sidecar."
+version = "0.1.0-alpha.2"
+edition = "2024"
+rust-version = "1.97"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/PauloFBaldiFH/Elzevir"
+publish = false
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+# Child webviews (`Window::add_child`) need the `unstable` feature, so the version
+# is pinned exactly (ADR 0010, item 4).
+tauri = { version = "=2.13.0", features = ["unstable"] }
+# Pseudo-terminal for the panel: Unix PTY and Windows ConPTY; MIT.
+portable-pty = "0.9"
+# The window's own text in English and pt-BR, as in the rest of Elzevir; MIT or
+# Apache-2.0.
+fluent-bundle = "0.16"
+unic-langid = { version = "0.9", features = ["macros"] }
+# The system language when LC_ALL is unset, as `elzevir` reads it; MIT or Apache-2.0.
+sys-locale = "0.3.2"
+# The system clipboard for the panel's copy and paste (text only); MIT or
+# Apache-2.0.
+arboard = { version = "3", default-features = false }
+# Decodes the panel's OSC 52 clipboard writes; MIT or Apache-2.0.
+base64 = "0.22"
+# Hands external links and downloaded files to the system's programs; MIT.
+open = "5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+# The window's own updates: signed manifest check, download and install
+# (desktop-app.md, item 9). Pinned with tauri; MIT or Apache-2.0.
+tauri-plugin-updater = "=2.14.1"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+rust_2024_compatibility = { level = "warn", priority = -1 }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+exit = "deny"
+dbg_macro = "deny"
+print_stderr = "deny"
+float_arithmetic = "deny"
+allow_attributes_without_reason = "deny"
+allow_attributes = "deny"
+undocumented_unsafe_blocks = "deny"
+let_underscore_must_use = "deny"
+mem_forget = "deny"
+rc_mutex = "deny"
+clone_on_ref_ptr = "deny"
+self_named_module_files = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

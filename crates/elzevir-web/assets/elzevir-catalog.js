@@ -1,163 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Cords and focus of the staff catalog listing (docs/specs/catalog/listing.md, sketch v9): one
-// Bezier curve from each parent block to each child block, with the label the server wrote
-// in Fluent. A block may have several parents: `data-parent` lists them separated by
-// spaces and `data-cord-label` lists their labels, in the same order, separated by `|`.
-// A cord never runs behind a block: between neighbouring columns it stays in the gap, and
-// when it skips a column (an authority straight to its Work, past the Hub) it crosses that
-// column through a free lane above, between or below the blocks there.
+// Focus and editing of the staff catalog listing (docs/specs/catalog/listing.md, sketch v9).
+// The cords are drawn by elzevir-cords.js, shared with the OPAC record.
 // The bar's toggles hide the Hub and Authorities columns; the choice is a per-viewer
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
-const SVG = "http://www.w3.org/2000/svg";
-// Below this horizontal distance a label would cover the blocks it joins.
-const MIN_LABEL_DISTANCE = 45;
-// Clearance between a cord crossing a column and the blocks it passes.
-const LANE_MARGIN = 10;
-
-function element(name, attributes) {
-  const node = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
-  return node;
-}
-
-function cordClass(parent) {
-  if (parent.classList.contains("card-auth")) return "cord-path dashed";
-  if (parent.classList.contains("card-hub") || parent.classList.contains("card-work")) {
-    return "cord-path primary";
-  }
-  return "cord-path";
-}
-
-// The y where a cord can cross the blocks in its way: the one closest to where it is going.
-function lane(target, obstacles, height) {
-  const blocked = (y) => obstacles.some((o) => y > o.top - LANE_MARGIN && y < o.bottom + LANE_MARGIN);
-  if (!blocked(target)) return target;
-  const candidates = obstacles
-    .flatMap((o) => [o.top - LANE_MARGIN, o.bottom + LANE_MARGIN])
-    .filter((y) => y >= 0 && y <= height && !blocked(y));
-  return candidates.reduce((best, y) => (Math.abs(y - target) < Math.abs(best - target) ? y : best), height);
-}
-
-function route(link, cards, box) {
-  const { x1, x2 } = link;
-  const obstacles = cards
-    .filter((card) => card.left - box.left < x2 - 1 && card.right - box.left > x1 + 1)
-    .map((card) => ({ left: card.left - box.left, right: card.right - box.left, top: card.top - box.top, bottom: card.bottom - box.top }));
-  if (obstacles.length === 0) return link;
-  const xa = Math.min(...obstacles.map((o) => o.left));
-  const xb = Math.max(...obstacles.map((o) => o.right));
-  if (xa - x1 < 8 || x2 - xb < 8) return link;
-  return { ...link, lane: { xa, xb, y: lane(link.y2, obstacles, box.height) } };
-}
-
-function curve(x1, y1, x2, y2) {
-  const dx = Math.abs(x2 - x1) * 0.48;
-  return `C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
-}
-
-function measure(family) {
-  const box = family.getBoundingClientRect();
-  const blocks = [...family.querySelectorAll(".card, .item-pill")];
-  const rects = new Map(blocks.map((block) => [block, block.getBoundingClientRect()]));
-  const links = [];
-  const labelled = new Set();
-  const ports = new Map();
-  for (const child of family.querySelectorAll("[data-parent]")) {
-    const parents = child.dataset.parent.split(" ").filter(Boolean);
-    const labels = (child.dataset.cordLabel || "").split("|");
-    const to = child.getBoundingClientRect();
-    parents.forEach((id, index) => {
-      const parent = family.querySelector(`[data-node="${id}"]`);
-      if (!parent) return;
-      const from = parent.getBoundingClientRect();
-      if (from.width < 10 || to.width < 10 || to.left < from.right) return; // stacked
-      // One label per parent and kind of link: its children share the meaning.
-      const label = labels[index] || "";
-      const key = `${id}|${label}`;
-      const show = label !== "" && !labelled.has(key);
-      if (show) labelled.add(key);
-      const x1 = from.right - box.left;
-      const y1 = from.top + from.height / 2 - box.top;
-      ports.set(id, { x: x1, y: y1, auth: parent.classList.contains("card-auth") });
-      const others = blocks.filter((block) => block !== parent && block !== child).map((block) => rects.get(block)).filter((rect) => rect.width > 0);
-      const link = {
-        x1,
-        y1,
-        x2: to.left - box.left,
-        y2: to.top + to.height / 2 - box.top,
-        kind: cordClass(parent),
-        label: show ? label : "",
-      };
-      links.push(route(link, others, box));
-    });
-  }
-  return { width: box.width, height: box.height, links, ports: [...ports.values()] };
-}
-
-function draw(family, { width, height, links, ports }) {
-  let svg = family.querySelector(":scope > svg.cords");
-  if (!svg) {
-    svg = element("svg", { class: "cords", "aria-hidden": "true" });
-    family.prepend(svg);
-  }
-  svg.setAttribute("width", String(width));
-  svg.setAttribute("height", String(height));
-  const paths = [];
-  const labels = [];
-  for (const { x1, y1, x2, y2, kind, label, lane: crossing } of links) {
-    const d = crossing
-      ? `M ${x1} ${y1} ${curve(x1, y1, crossing.xa, crossing.y)} L ${crossing.xb} ${crossing.y} ${curve(crossing.xb, crossing.y, x2, y2)}`
-      : `M ${x1} ${y1} ${curve(x1, y1, x2, y2)}`;
-    paths.push(element("path", { class: kind, d }));
-    if (!label || Math.abs(x2 - x1) <= MIN_LABEL_DISTANCE) continue;
-    // A routed cord carries its label on the straight stretch across the skipped column.
-    const midX = crossing ? (crossing.xa + crossing.xb) / 2 : (x1 + x2) / 2;
-    const midY = crossing ? crossing.y : (y1 + y2) / 2;
-    const labelWidth = label.length * 6.2 + 12;
-    labels.push(
-      element("rect", { class: "cord-label-bg", x: midX - labelWidth / 2, y: midY - 9, width: labelWidth, height: 18, rx: 5 }),
-    );
-    const text = element("text", { class: "cord-label-text", x: midX, y: midY + 3.5, "text-anchor": "middle" });
-    text.textContent = label;
-    labels.push(text);
-  }
-  // One port on the edge of each parent, as in the sketch.
-  const dots = ports.map(({ x, y, auth }) =>
-    element("circle", { class: auth ? "cord-port auth" : "cord-port", cx: x, cy: y, r: 5 }),
-  );
-  // Labels and ports go last so no cord crosses over them.
-  svg.replaceChildren(...paths, ...labels, ...dots);
-}
-
-// Redrawn whenever rows change size: new font, window, wrapped text, or a row that
-// becomes visible (rows off screen are not laid out). Every position is read before
-// anything is written, so layout runs once per batch.
-const observer = new ResizeObserver((entries) => {
-  const measured = entries.map((entry) => [entry.target, measure(entry.target)]);
-  for (const [family, geometry] of measured) draw(family, geometry);
-});
-
-function watch() {
-  for (const grid of document.querySelectorAll(".family-grid:not([data-cords])")) {
-    grid.dataset.cords = "";
-    observer.observe(grid);
-  }
-}
-
-// Only families on screen: in the full view every family is open (interface §24.5), and
-// the rows off screen are drawn by the observer when they scroll in.
-function onScreen(grid) {
-  const box = grid.getBoundingClientRect();
-  return box.bottom > 0 && box.top < window.innerHeight && box.height > 0;
-}
-
-function redrawAll() {
-  const families = [...document.querySelectorAll(".family-focus[open] > .family-grid")].filter(onScreen);
-  const measured = families.map((family) => [family, measure(family)]);
-  for (const [family, geometry] of measured) draw(family, geometry);
-}
-
+import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
 function storedHidden(name) {
   try {
@@ -200,7 +47,7 @@ function trail(details) {
   const family = details?.open ? details.closest("li.family") : null;
   nav.hidden = !family;
   const name = nav.querySelector(".trail-family");
-  if (name) name.textContent = family?.querySelector(".row-title strong")?.textContent ?? "";
+  if (name) name.textContent = family?.querySelector(".row-title")?.textContent ?? "";
   // The level in focus, named as its column header names it.
   const level = nav.querySelector(".trail-level");
   const grid = family?.querySelector(".family-grid");
@@ -292,8 +139,13 @@ function focusLevel(card) {
       }
     }
     layout(grid);
-    loadFields(card);
+    // A cataloguer's block opens its form only through Edit (listagem.md, item 45h).
+    if (!card.querySelector(":scope > .card-top .card-edit")) loadFields(card);
   }
+  // The focused block keeps its chain lit (item 45j).
+  const now = grid.querySelector(".card.focused");
+  if (now) light(grid, nodeId(now));
+  else unlight(grid);
   follow(grid);
   trail(grid.closest(".family-focus"));
 }
@@ -320,6 +172,99 @@ async function loadFields(card) {
     // The short fields stay; focusing the block again tries once more.
     delete card.dataset.fieldsState;
   }
+}
+
+// The filled fields of every Work and Instance block in an open family (listagem.md,
+// items 45a to 45e): fetched once, the first time the block comes into view, in place of
+// the short listing fields. Blocks of a closed family are not rendered, so they wait.
+async function loadSummary(card) {
+  const url = card.dataset.summary;
+  const box = card.querySelector(".card-summary:not(.loaded)");
+  if (!url || !box || card.dataset.summaryState) return;
+  card.dataset.summaryState = "loading";
+  try {
+    const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
+    if (!response.ok) throw new Error(String(response.status));
+    // Server-rendered by Askama, which escapes every value.
+    box.outerHTML = await response.text();
+    card.dataset.summaryState = "loaded";
+    const grid = card.closest(".family-grid");
+    if (grid) follow(grid);
+  } catch {
+    // The short fields stay; the next time the block comes into view tries again.
+    delete card.dataset.summaryState;
+  }
+}
+
+const summaryWatch = "IntersectionObserver" in window
+  ? new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      summaryWatch.unobserve(entry.target);
+      loadSummary(entry.target).then(() => {
+        if (!entry.target.dataset.summaryState) summaryWatch.observe(entry.target);
+      });
+    }
+  }, { rootMargin: "200px" })
+  : null;
+
+function watchSummaries(root) {
+  if (!summaryWatch) return;
+  for (const card of root.querySelectorAll(".card[data-summary]:not([data-summary-state])")) {
+    summaryWatch.observe(card);
+  }
+}
+watchSummaries(document);
+document.addEventListener("htmx:afterSwap", (event) => {
+  if (event.target instanceof Element) watchSummaries(event.target);
+});
+
+// Edit (listagem.md, item 45h): the block takes the focus, if it has not, and loads its
+// form.
+function editBlock(card) {
+  if (!card) return;
+  if (!card.classList.contains("focused")) focusLevel(card);
+  if (card.classList.contains("focused")) loadFields(card);
+}
+
+// The record toolbar (listagem.md, item 45f).
+function collapseFamily(button) {
+  const details = button.closest(".family-focus");
+  if (!details) return;
+  details.open = false;
+  details.querySelector(":scope > summary")?.focus();
+}
+
+function familyToList(head) {
+  const box = head ? document.querySelector(`.family-select[value="${CSS.escape(head)}"]`) : null;
+  if (!(box instanceof HTMLInputElement)) return;
+  if (!box.checked) {
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  document.getElementById("selection-list")?.focus();
+}
+
+// "+ Item" in the Items header (item 45g): the items of the focused Instance, else the
+// first.
+function itemsButton(header) {
+  const grid = header.closest(".family-grid");
+  const instance = grid?.querySelector(`.card-instance[data-node="i${focusedInstance(header)}"]`);
+  return instance?.querySelector('[data-action="edit-items"]') ?? header;
+}
+
+// The Instance a "+" in a column header starts from: the Instance in focus, the first
+// Instance of the Work in focus, or the one the button names, the family's first
+// (listing.md, item 45h).
+export function focusedInstance(button) {
+  const family = button.closest(".family-focus");
+  const card = family?.querySelector(".card.focused");
+  if (card?.dataset.level === "instance") return card.dataset.node.slice(1);
+  if (card?.dataset.level === "work") {
+    const first = family.querySelector(`.card-instance[data-parent~="${card.dataset.node}"]`);
+    if (first) return first.dataset.node.slice(1);
+  }
+  return button.dataset.from;
 }
 
 // Cords follow the columns while they animate.
@@ -398,7 +343,7 @@ document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
   if (event.key === "/") {
     event.preventDefault();
-    document.getElementById("q")?.focus();
+    document.getElementById("bar-query")?.focus();
     return;
   }
   // N creates (criacao.md, item 14), where the screen offers it.
@@ -413,11 +358,21 @@ document.addEventListener("keydown", (event) => {
     focusLevel(card);
     return;
   }
+  // F2 edits the block (listagem.md, item 45h), where the person may catalogue.
+  if (card && event.key === "F2" && card.querySelector(":scope > .card-top .card-edit")) {
+    event.preventDefault();
+    editBlock(card);
+    return;
+  }
   if (card && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
     event.preventDefault();
     neighbour(card, event.key === "ArrowLeft" ? -1 : 1)?.focus();
     return;
   }
+  // A dialog closes itself on Esc; the canvas behind it stays as it was.
+  if (event.key === "Escape" && document.querySelector("dialog[open]")) return;
+  // A file shown in a "Digital files" card closes before the focus is left.
+  if (event.key === "Escape" && closeCardViewer()) return;
   if (event.key === "Escape") {
     const creating = newPanel()?.querySelector(".record-form");
     if (creating) {
@@ -506,11 +461,145 @@ document.addEventListener("htmx:afterSettle", () => {
 
 // Editing in the focused block (edicao.md, items 25 to 32). The form's field names are the
 // edit's own JSON names, so the value of each field goes into the edit as it is.
+// A subject's subdivisions (edicao.md, items 46 and 47): the heading takes the main term
+// and every piece with text, joined by " -- ", and the kind of every piece is sent.
+function pieces(cell) {
+  return [...cell.querySelectorAll(":scope > .piece")]
+    .map((piece) => ({ kind: piece.querySelector(".piece-kind").value, text: piece.querySelector(".piece-text").value.trim() }))
+    .filter((piece) => piece.text);
+}
+
+// A nested resource's statements as named lines (editing.md, items 57 to 59): each line
+// is one statement, the lines one level further in are the statements of the resource
+// above them. The value goes as the model's JSON; an empty line is left out.
+const isLink = (text) => /^https?:\/\//.test(text);
+
+function detailStatements(cell) {
+  const root = { children: [] };
+  const open = [{ depth: -1, node: root }];
+  for (const line of cell.querySelectorAll(":scope > .detail-line")) {
+    const depth = Number(line.dataset.depth) || 0;
+    while (open.length > 1 && open.at(-1).depth >= depth) open.pop();
+    const node = { line, children: [] };
+    open.at(-1).node.children.push(node);
+    open.push({ depth, node });
+  }
+  return root.children.map(detailStatement).filter(Boolean);
+}
+
+function detailStatement(node) {
+  const line = node.line;
+  const field = line.querySelector(".detail-value");
+  const statements = node.children.map(detailStatement).filter(Boolean);
+  const property = line.dataset.property;
+  switch (field?.dataset.kind) {
+    case "literal": {
+      const text = field.value.trim();
+      const language = line.querySelector(".detail-language")?.value.trim() || null;
+      return text ? { property, value: { Literal: { text, language } } } : null;
+    }
+    case "concept": {
+      const [scheme, ...code] = field.value.split("/");
+      return field.value ? { property, value: { Concept: { scheme, code: code.join("/") } } } : null;
+    }
+    case "named": {
+      const name = field.value.trim();
+      if (!statements.length && isLink(name)) return { property, value: { Iri: name } };
+      if (!name && !statements.length) return null;
+      return { property, value: { Resource: { class: field.dataset.class, label: name || null, statements } } };
+    }
+    case "kept":
+      return { property, value: JSON.parse(field.dataset.value) };
+    default:
+      return null;
+  }
+}
+
+// The lines of `line` and the ones under it, in order.
+function withInner(line) {
+  const depth = Number(line.dataset.depth) || 0;
+  const lines = [line];
+  for (let next = line.nextElementSibling; next?.classList.contains("detail-line") && Number(next.dataset.depth) > depth; next = next.nextElementSibling) {
+    lines.push(next);
+  }
+  return lines;
+}
+
+const detailPickers = new Map();
+
+// "+ Detail" and "+" on a resource line: the properties of its class, then the new line
+// where it belongs (item 58).
+async function addDetail(button) {
+  const cell = button.closest(".cell-details");
+  if (!cell) return;
+  cell.querySelector(":scope > .detail-pick")?.remove();
+  const kind = button.dataset.class;
+  if (!detailPickers.has(kind)) {
+    detailPickers.set(kind, fetch(`/equipe/acervo/detalhes/${encodeURIComponent(kind)}`, { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status))))));
+  }
+  let html;
+  try {
+    html = await detailPickers.get(kind);
+  } catch {
+    detailPickers.delete(kind);
+    return;
+  }
+  const holder = document.createElement("template");
+  holder.innerHTML = html.trim();
+  const pick = holder.content.firstElementChild;
+  if (!(pick instanceof HTMLSelectElement)) return;
+  const parent = button.closest(".detail-line");
+  const after = parent ? withInner(parent).at(-1) : null;
+  if (after) after.after(pick);
+  else button.before(pick);
+  pick.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    pick.remove();
+    button.focus();
+  });
+  pick.addEventListener("change", async () => {
+    if (!pick.value) return;
+    const response = await fetch(`/equipe/acervo/detalhe/${encodeURIComponent(pick.value)}?depth=${button.dataset.depth}`, { credentials: "same-origin" });
+    if (!response.ok) return;
+    const made = document.createElement("template");
+    made.innerHTML = (await response.text()).trim();
+    const line = made.content.firstElementChild;
+    if (!line) return;
+    pick.replaceWith(line);
+    line.querySelector(".detail-value")?.focus();
+  });
+  pick.focus();
+}
+
+function removeDetail(button) {
+  const line = button.closest(".detail-line");
+  if (!line) return;
+  const cell = line.closest(".cell-details");
+  for (const gone of withInner(line)) gone.remove();
+  cell?.querySelector(":scope > .detail-add")?.focus();
+}
+
 function rowObject(row) {
   const object = {};
   for (const cell of row.querySelectorAll("[data-name]")) {
-    if (cell.dataset.type === "bool") object[cell.dataset.name] = cell.checked;
+    if (cell.dataset.type === "details") {
+      const statements = detailStatements(cell);
+      object[cell.dataset.name] = statements.length ? statements : null;
+    } else if (cell.dataset.type === "pieces") {
+      const typed = pieces(cell);
+      const main = (object.heading ?? "").trim();
+      object.heading = main && typed.length ? [main, ...typed.map((piece) => piece.text)].join(" -- ") : object.heading;
+      object.subdivisions = main ? typed.map((piece) => piece.kind) : [];
+    } else if (cell.dataset.type === "bool") object[cell.dataset.name] = cell.checked;
     else if (cell.dataset.type === "number") object[cell.dataset.name] = cell.value.trim() ? Number(cell.value.trim()) : null;
+    // The control number of a record approved from a source (editing.md, item 54); none
+    // sends nothing, and the heading keeps the links it had.
+    else if (cell.dataset.type === "links") {
+      if (cell.value.trim()) object[cell.dataset.name] = [{ kind: "authority_record", value: cell.value.trim() }];
+    }
     else object[cell.dataset.name] = cell.hasAttribute("data-optional") && !cell.value.trim() ? null : cell.value;
   }
   return object;
@@ -589,6 +678,9 @@ function createBody(form) {
   if (form.dataset.create !== "family") return { changes: filled(form) };
   const part = (name) => form.querySelector(`[data-part="${name}"]`);
   const body = { work: filled(part("work")), instance: filled(part("instance")) };
+  // "+ Work" names how the new Work stands to the stored one (criacao.md, item 24).
+  const relation = form.querySelector('input[name="relation"]:checked');
+  if (relation) body.relation = relation.value;
   // The server keeps the draft's MARC; the page only names it (estacao-de-captura.md, item 14).
   const draft = form.querySelector(".draft-note")?.dataset.draft;
   if (draft) body.draft = draft;
@@ -687,9 +779,29 @@ async function submitForm(form) {
   if (response.status === 409) return showAlert(form, form.dataset.stale);
   if (response.status === 422) {
     const answer = await response.json().catch(() => null);
-    if (answer?.errors) return showFieldErrors(form, answer);
+    if (answer?.errors) {
+      showFieldErrors(form, answer);
+      if (answer.merge) offerMerge(form, answer.merge);
+      return;
+    }
   }
   showAlert(form, form.dataset.failed);
+}
+
+// A rename to another authority's heading offers "Merge with it…": the merge dialog of
+// this authority with the other one chosen (authority-merge.md, item 15). The click goes
+// through the same handler as the block's merge button.
+function offerMerge(form, merge) {
+  const line = form.querySelector('.form-field[data-error="heading"] .field-error');
+  if (!line) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "merge-offer";
+  button.dataset.action = "merge-authority";
+  button.dataset.merge = merge.endpoint;
+  button.dataset.choose = merge.choose;
+  button.textContent = merge.label;
+  line.append(" ", button);
 }
 
 // Creating (criacao.md, items 13 to 20). The blank form comes from the server, with what
@@ -766,12 +878,28 @@ async function newFamily(isbn) {
   }
 }
 
-function newInstance(from, copy) {
-  openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova${copy ? "?copiar=1" : ""}`, (panel) => {
+// "+ Work" beside the Work of Instance `from` (criacao.md, items 23 to 25).
+function newWork(from) {
+  openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova-obra`, (panel) => {
     const grid = document.querySelector(".family-focus[open] > .family-grid");
     if (grid) grid.after(panel);
     else document.getElementById("families")?.before(panel);
   });
+}
+
+function newInstance(from, copy) {
+  openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova${copy ? "?copiar=1" : ""}`, placeBelowFamily);
+}
+
+// A Work left without Instances gets its first one from its own block (moving.md, item 27).
+function newInstanceOfWork(work) {
+  openNew(`/equipe/acervo/obra/${encodeURIComponent(work)}/nova-instancia`, placeBelowFamily);
+}
+
+function placeBelowFamily(panel) {
+  const grid = document.querySelector(".family-focus[open] > .family-grid");
+  if (grid) grid.after(panel);
+  else document.getElementById("families")?.before(panel);
 }
 
 // "+ Authority" links an authority to the Work in focus, or to the family's first Work
@@ -822,23 +950,29 @@ function instanceChoice(form, instances, caption) {
 function newFromKey() {
   const open = document.querySelector(".family-focus[open]");
   if (!open) return newFamily();
-  const focusedCard = open.querySelector(".card.focused");
-  if (focusedCard?.dataset.level === "instance") return newInstance(focusedCard.dataset.node.slice(1));
-  const work = focusedCard?.dataset.level === "work" ? focusedCard : open.querySelector(".card-work");
-  const from = work?.querySelector("[data-action=new-instance]")?.dataset.from;
+  const header = open.querySelector("[data-action=new-instance]");
+  const from = header ? focusedInstance(header) : null;
   return from ? newInstance(from) : newFamily();
 }
 
-async function submitNew(form) {
+// A creation may be sent again from the duplicates panel: "Create anyway" repeats it as
+// confirmed, "Add as Instance of this Work" sends the Instance part to that Work
+// (criacao.md, items 33 and 34).
+const pendingCreation = new WeakMap();
+
+async function submitNew(form, options = {}) {
   clearErrors(form);
+  form.querySelector(".duplicates")?.remove();
+  const endpoint = options.endpoint ?? form.dataset.endpoint;
+  const body = options.body ?? createBody(form);
   const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
   let response;
   try {
-    response = await fetch(form.dataset.endpoint, {
+    response = await fetch(endpoint, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-      body: JSON.stringify(createBody(form)),
+      body: JSON.stringify(body),
     });
   } catch {
     showAlert(form, form.dataset.failed);
@@ -849,7 +983,9 @@ async function submitNew(form) {
     const answer = await response.json().catch(() => ({}));
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
-    if (form.dataset.create === "family") {
+    if (options.family) {
+      goTo(options.family);
+    } else if (form.dataset.create === "family") {
       remember(PREVIOUS, String(answer.instance));
       if (answer.family) location.assign(answer.family);
       else location.reload();
@@ -857,6 +993,10 @@ async function submitNew(form) {
       location.reload();
     }
     return;
+  }
+  if (response.status === 409) {
+    const answer = await response.json().catch(() => null);
+    if (answer?.duplicates) return showDuplicates(form, answer.duplicates, { endpoint, body, family: options.family });
   }
   if (response.status === 422) {
     const answer = await response.json().catch(() => null);
@@ -866,6 +1006,37 @@ async function submitNew(form) {
   }
   showAlert(form, form.dataset.failed);
 }
+
+// The records the new one may repeat go above the form's buttons, never in its place.
+function showDuplicates(form, html, sent) {
+  pendingCreation.set(form, sent);
+  const actions = form.querySelector(".form-actions");
+  const holder = document.createElement("div");
+  holder.innerHTML = html;
+  const panel = holder.firstElementChild;
+  if (!panel) return;
+  if (actions) actions.before(panel);
+  else form.append(panel);
+  panel.querySelector(".duplicate-open, .duplicate-anyway")?.focus();
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest(".duplicates [data-action]") : null;
+  const form = button?.closest("form");
+  const sent = form ? pendingCreation.get(form) : null;
+  if (!button || !sent) return;
+  event.preventDefault();
+  if (button.dataset.action === "create-anyway") {
+    submitNew(form, { ...sent, body: { ...sent.body, confirmed: true } });
+  } else if (button.dataset.action === "use-work") {
+    const instance = form.querySelector('[data-part="instance"]');
+    submitNew(form, {
+      endpoint: `/equipe/acervo/obra/${encodeURIComponent(button.dataset.work)}/instancias`,
+      body: { changes: instance ? filled(instance) : [] },
+      family: button.dataset.family,
+    });
+  }
+});
 
 // The capture station (estacao-de-captura.md, items 1 to 6): it takes the place of the
 // form's blocks while open; every source is asked on its own, and each answer shows as
@@ -945,7 +1116,7 @@ function searchStation(form) {
 }
 
 function nextPage(form, button) {
-  const station = button.closest(".draft-station, .authority-station");
+  const station = button.closest(".draft-station, .authority-station, .row-sources");
   const slot = button.closest(".draft-source");
   if (!station || !slot) return;
   const params = new URLSearchParams(slot.dataset.query ?? "");
@@ -1036,11 +1207,17 @@ document.addEventListener("click", (event) => {
   const action = target.closest("[data-action]");
   const form = target.closest(".record-form");
   if (action && !form) {
-    if (action.dataset.action === "edit-items" && action.dataset.from) openItemGrid(action);
+    if (action.dataset.action === "edit-items" && action.dataset.pick === "focused") openItemGrid(itemsButton(action));
+    else if (action.dataset.action === "edit-items" && action.dataset.from) openItemGrid(action);
+    else if (action.dataset.action === "edit-block") editBlock(action.closest(".card[data-level]"));
+    else if (action.dataset.action === "collapse-family") collapseFamily(action);
+    else if (action.dataset.action === "family-to-list") familyToList(action.dataset.head);
     if (action.dataset.action === "new-family") newFamily();
-    else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(action.dataset.from);
+    else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(focusedInstance(action));
+    else if (action.dataset.action === "new-work" && action.dataset.from) newWork(focusedInstance(action));
     else if (action.dataset.action === "link-authority") linkAuthority(action);
     else if (action.dataset.action === "copy-instance" && action.dataset.from) newInstance(action.dataset.from, true);
+    else if (action.dataset.action === "new-instance-of-work" && action.dataset.work) newInstanceOfWork(action.dataset.work);
     if (action.dataset.action.startsWith("new-") || action.dataset.action === "edit-items" || action.dataset.action === "copy-instance") return;
   }
   if (action && form) {
@@ -1058,6 +1235,15 @@ document.addEventListener("click", (event) => {
       case "remove-row":
         action.closest(".form-row")?.remove();
         break;
+      case "add-piece":
+        addPieces(action.closest(".cell-subdivisions"), [{ kind: "topic", text: "" }], false)?.querySelector(".piece-text")?.focus();
+        break;
+      case "remove-piece": {
+        const cell = action.closest(".cell-subdivisions");
+        action.closest(".piece")?.remove();
+        cell?.querySelector(".piece-add")?.focus();
+        break;
+      }
       case "discard": {
         if (form.dataset.create) {
           closeNew();
@@ -1094,7 +1280,17 @@ document.addEventListener("click", (event) => {
         searchAuthorities(form);
         break;
       case "authority-approve":
-        approveAuthority(form, action);
+        if (action.closest(".row-sources")) approveInRow(action);
+        else approveAuthority(form, action);
+        break;
+      case "row-sources-close":
+        closeRowSources(action.closest(".form-row"), true);
+        break;
+      case "detail-add":
+        addDetail(action);
+        break;
+      case "detail-remove":
+        removeDetail(action);
         break;
       default:
         break;
@@ -1173,14 +1369,133 @@ function markNew(input, isNew) {
   }
 }
 
+// New pieces of a subject's subdivisions, from its template; before the stored ones when
+// `first`, else after them. Returns the last piece added.
+function addPieces(cell, list, first) {
+  const template = cell?.querySelector(":scope > template");
+  if (!template) return null;
+  const anchor = first ? cell.querySelector(":scope > .piece") ?? cell.querySelector(".piece-add") : cell.querySelector(".piece-add");
+  let last = null;
+  for (const { kind, text } of list) {
+    const piece = template.content.firstElementChild.cloneNode(true);
+    piece.querySelector(".piece-kind").value = kind;
+    piece.querySelector(".piece-text").value = text;
+    anchor.before(piece);
+    last = piece;
+  }
+  return last;
+}
+
+// The heading's main term, and what follows " -- " as pieces: from a suggestion with
+// the stored kinds of its last subdivisions (item 48), or typed, as topics (item 46).
+function splitHeading(row, heading, kinds, replace) {
+  const cell = row?.querySelector(".cell-subdivisions");
+  const input = row?.querySelector('.cell[data-name="heading"]');
+  if (!cell || !input) return false;
+  const parts = heading.split(" -- ");
+  if (parts.length < 2 && !replace) return false;
+  const rest = parts.slice(1).map((text) => text.trim());
+  const untyped = rest.length - kinds.length;
+  input.value = parts[0];
+  if (replace) for (const piece of cell.querySelectorAll(":scope > .piece")) piece.remove();
+  addPieces(cell, rest.map((text, at) => ({ kind: at >= untyped ? kinds[at - untyped] : "topic", text })), true);
+  return true;
+}
+
+// The authority sources searched from a form row (editing.md, items 51 to 54): one
+// answer per source under the row; "Approve" fills the row and stores nothing.
+function openRowSources(row, input) {
+  const template = document.getElementById("row-sources");
+  if (!row || !(template instanceof HTMLTemplateElement)) return;
+  closeRowSources(row, false);
+  const box = template.content.firstElementChild.cloneNode(true);
+  row.append(box);
+  const kind = row.querySelector('[data-name="kind"]');
+  const params = new URLSearchParams();
+  params.set("name", input.value.trim());
+  params.set("class", kind?.value ?? "");
+  for (const slot of box.querySelectorAll(".draft-source")) {
+    askSource(box, slot, params).then(() => offerable(kind, slot));
+  }
+}
+
+// A record of a class the row cannot hold, such as a topic in a contribution, cannot be
+// approved there (item 53).
+function offerable(kind, slot) {
+  if (!(kind instanceof HTMLSelectElement)) return;
+  const classes = new Set([...kind.options].map((option) => option.value));
+  for (const button of slot.querySelectorAll('[data-action="authority-approve"]')) {
+    if (!classes.has(button.dataset.kind)) button.remove();
+  }
+}
+
+function closeRowSources(row, refocus) {
+  const box = row?.querySelector(":scope > .row-sources");
+  if (!box) return false;
+  box.remove();
+  if (refocus) row.querySelector('.cell[data-name="heading"]')?.focus();
+  return true;
+}
+
+function approveInRow(button) {
+  const box = button.closest(".row-sources");
+  const row = box?.closest(".form-row");
+  const heading = row?.querySelector('.cell[data-name="heading"]');
+  if (!row || !heading) return;
+  const kind = row.querySelector('[data-name="kind"]');
+  if (kind) kind.value = button.dataset.kind;
+  heading.value = button.dataset.heading;
+  // The record's subfields say the kind of each subdivision.
+  const kinds = (button.dataset.subdivisions ?? "").split(" ").filter(Boolean);
+  splitHeading(row, button.dataset.heading, kinds, true);
+  setChosen(row, "");
+  markNew(heading, false);
+  setLink(row, button.dataset.identifier, `${box.dataset.from} ${button.dataset.source}`);
+  box.remove();
+  heading.focus();
+}
+
+// The control number the row sends, and the line that says where it came from.
+function setLink(row, identifier, from) {
+  const cell = row?.querySelector('[data-type="links"]');
+  if (!cell) return;
+  cell.value = identifier ?? "";
+  let note = row.querySelector(":scope > .row-link-note");
+  if (!cell.value) return note?.remove();
+  if (!note) {
+    note = document.createElement("span");
+    note.className = "row-link-note";
+    row.append(note);
+  }
+  note.textContent = `${from}: ${cell.value}`;
+}
+
+// The stored entity the row links, kept from the chosen suggestion (edicao.md, item 43).
+function setChosen(row, id) {
+  const chosen = row?.querySelector('[data-name="authority"]');
+  if (chosen) chosen.value = id ?? "";
+}
+
 function pick(input, option) {
   const row = input.closest(".form-row");
+  if (option.dataset.sources === "true") {
+    closeSuggestions(row);
+    const form = input.closest(".record-form");
+    if (row?.closest('[data-change="Link"]')) {
+      if (form) searchAuthorities(form);
+    } else openRowSources(row, input);
+    return;
+  }
   input.value = option.dataset.heading;
   const kind = row?.querySelector('[data-name="kind"]');
   if (kind) kind.value = option.dataset.kind;
   const thesaurus = row?.querySelector('[data-name="thesaurus"]');
   if (thesaurus) thesaurus.value = option.dataset.thesaurus ?? "";
-  markNew(input, false);
+  // "Create … as …" keeps the typed name as a new heading (item 44).
+  const creating = option.dataset.create === "true";
+  if (!creating) splitHeading(row, option.dataset.heading, JSON.parse(option.dataset.subdivisions ?? "[]"), true);
+  setChosen(row, creating ? "" : option.dataset.id);
+  markNew(input, creating);
   closeSuggestions(row);
   input.focus();
 }
@@ -1189,9 +1504,8 @@ function showSuggestions(input, found) {
   const row = input.closest(".form-row");
   closeSuggestions(row);
   const typed = input.value.trim();
-  markNew(input, typed.length > 0 && !found.some((entry) => entry.heading === typed));
+  markNew(input, typed.length > 0 && !found.some((entry) => !entry.create && entry.heading === typed));
   if (!row || found.length === 0) return;
-  const kinds = row.querySelector('[data-name="kind"]');
   const list = document.createElement("ul");
   list.className = "suggestions";
   list.setAttribute("role", "listbox");
@@ -1200,14 +1514,29 @@ function showSuggestions(input, found) {
     option.setAttribute("role", "option");
     option.dataset.heading = entry.heading;
     option.dataset.kind = entry.kind;
+    option.dataset.create = String(Boolean(entry.create));
+    if (entry.id) option.dataset.id = String(entry.id);
     if (entry.thesaurus) option.dataset.thesaurus = entry.thesaurus;
-    option.textContent = entry.heading;
-    const kind = [...(kinds?.options ?? [])].find((choice) => choice.value === entry.kind)?.textContent;
-    if (kind || entry.thesaurus) {
+    if (entry.subdivisions) option.dataset.subdivisions = JSON.stringify(entry.subdivisions);
+    if (entry.sources) {
+      // Only where the page has the sources, or in the "+ Authority" panel (item 51).
+      if (!document.getElementById("row-sources") && !row.closest('[data-change="Link"]')) continue;
+      option.dataset.sources = "true";
+      option.className = "suggestion-sources";
+      option.textContent = entry.detail;
+    } else if (entry.create) {
+      // The server wrote the whole label, in the screen's language.
+      option.className = "suggestion-create";
+      option.textContent = entry.detail;
+    } else {
+      const heading = document.createElement("span");
+      heading.className = "suggestion-heading";
+      heading.textContent = entry.heading;
       const detail = document.createElement("span");
       detail.className = "suggestion-detail";
-      detail.textContent = [kind, entry.thesaurus].filter(Boolean).join(" · ");
-      option.append(" ", detail);
+      detail.textContent = entry.detail;
+      option.append(heading, detail);
+      if (entry.id && worksLabel) option.append(worksButton(input, entry.id));
     }
     option.addEventListener("mousedown", (event) => {
       event.preventDefault(); // keep the focus in the input
@@ -1216,6 +1545,27 @@ function showSuggestions(input, found) {
     list.append(option);
   }
   row.append(list);
+}
+
+// "Works" on a suggestion shows the Works that name it without choosing it
+// (authorities.md, item 31); the label comes with the page.
+const worksLabel = document.querySelector(".catalog")?.dataset.worksLabel ?? "";
+
+function worksButton(input, id) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "suggestion-works";
+  button.dataset.action = "authority-works";
+  const subject = (suggestUrl(input) ?? "").endsWith("/assuntos");
+  button.dataset.works = `/equipe/acervo/${subject ? "assunto" : "autoridade"}/${id}/obras`;
+  button.textContent = worksLabel;
+  button.title = document.querySelector(".catalog")?.dataset.worksTitle ?? "";
+  // Keep the focus in the field and the suggestion unchosen.
+  button.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  return button;
 }
 
 async function lookup(input) {
@@ -1227,7 +1577,8 @@ async function lookup(input) {
     return;
   }
   try {
-    const response = await fetch(`${suggestUrl(input)}?q=${encodeURIComponent(typed)}`, { credentials: "same-origin" });
+    const kind = input.closest(".form-row")?.querySelector('[data-name="kind"]')?.value ?? "";
+    const response = await fetch(`${suggestUrl(input)}?q=${encodeURIComponent(typed)}&kind=${encodeURIComponent(kind)}`, { credentials: "same-origin" });
     if (!response.ok || round !== suggestRound) return;
     showSuggestions(input, await response.json());
   } catch {
@@ -1238,8 +1589,59 @@ async function lookup(input) {
 document.addEventListener("input", (event) => {
   const input = suggestInput(event.target);
   if (!input) return;
+  // A name typed over after the choice is a heading again (item 43), and no longer the
+  // approved record's (item 53).
+  setChosen(input.closest(".form-row"), "");
+  setLink(input.closest(".form-row"), "", "");
   clearTimeout(suggestTimer);
   suggestTimer = setTimeout(() => lookup(input), 150);
+});
+
+// Another kind is another entity: the choice goes (item 43).
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLSelectElement && target.matches('.cell[data-name="kind"]')) {
+    setChosen(target.closest(".form-row"), "");
+    setLink(target.closest(".form-row"), "", "");
+  }
+});
+
+// The LC relators the relator cells offer, asked once per page (item 45).
+let relatorsAsked = false;
+document.addEventListener("focusin", async (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) return;
+  const id = target.getAttribute("list");
+  if (id !== "lc-relators" || document.getElementById(id) || relatorsAsked) return;
+  relatorsAsked = true;
+  try {
+    const response = await fetch("/equipe/acervo/relatores", { credentials: "same-origin" });
+    if (response.ok) document.body.insertAdjacentHTML("beforeend", await response.text());
+    else relatorsAsked = false;
+  } catch {
+    // The cell is still free text; the next focus asks again.
+    relatorsAsked = false;
+  }
+});
+
+// " -- " typed in a subject's main term starts topic pieces when the field is left (item 46).
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLInputElement && target.matches('.cell[data-name="heading"]') && target.value.includes(" -- ")) {
+    splitHeading(target.closest(".form-row"), target.value, [], false);
+  }
+});
+
+// A scheme chosen from the list is its code; "Other…" asks for the code (item 49).
+document.addEventListener("change", (event) => {
+  const select = event.target;
+  if (!(select instanceof HTMLSelectElement) || !select.matches(".coded-choice")) return;
+  const code = select.nextElementSibling;
+  if (!(code instanceof HTMLInputElement)) return;
+  const other = select.value === "*";
+  code.hidden = !other;
+  code.value = other ? "" : select.value;
+  if (other) code.focus();
 });
 
 document.addEventListener("focusout", (event) => {
@@ -1260,6 +1662,11 @@ document.addEventListener("keydown", (event) => {
       else other.after(row);
       target.focus();
     }
+    return;
+  }
+  if (event.key === "Escape" && closeRowSources(target.closest(".row-sources")?.closest(".form-row") ?? (suggestInput(target) ? row : null), true)) {
+    event.preventDefault();
+    event.stopPropagation();
     return;
   }
   const list = row?.querySelector(":scope > .suggestions");
@@ -1338,18 +1745,33 @@ function showIsbn(input, answer) {
   else input.removeAttribute("aria-invalid");
   if (answer.value !== undefined && input.value !== answer.value) input.value = answer.value;
   const text = answer.error ?? answer.note;
-  if (!text || !row) return;
+  if (!row || (!text && !answer.existing)) return;
   const note = document.createElement("span");
   note.className = answer.error ? "isbn-note error" : "isbn-note";
-  note.setAttribute("role", answer.error ? "alert" : "status");
-  note.textContent = text;
+  note.setAttribute("role", answer.error || answer.existing ? "alert" : "status");
+  if (text) note.textContent = text;
+  if (answer.existing && !answer.error) {
+    const stored = document.createElement("span");
+    stored.className = "isbn-existing";
+    const link = document.createElement("a");
+    link.href = answer.existing.page;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = answer.existing.open;
+    const title = document.createElement("strong");
+    title.textContent = answer.existing.title;
+    stored.append(`${answer.existing.label} `, title, " ", link);
+    note.append(stored);
+  }
   row.append(note);
 }
 
 async function checkIsbn(input) {
   const round = ++isbnRound;
   try {
-    const response = await fetch(`/equipe/acervo/isbn?q=${encodeURIComponent(input.value)}`, { credentials: "same-origin" });
+    // A new Instance also asks whether the catalog has the ISBN (criacao.md, item 35).
+    const fresh = input.closest("form")?.dataset.create ? "&nova=1" : "";
+    const response = await fetch(`/equipe/acervo/isbn?q=${encodeURIComponent(input.value)}${fresh}`, { credentials: "same-origin" });
     if (!response.ok || round !== isbnRound) return;
     showIsbn(input, await response.json());
   } catch {
@@ -2150,4 +2572,322 @@ document.addEventListener("toggle", (event) => {
 }, true);
 document.addEventListener("htmx:afterSwap", (event) => {
   event.target?.querySelector?.("details.lend-box[open] input[name=cardnumber]")?.focus();
+});
+
+// Moving an Item to another record (moving.md, items 10 to 13): the pill is dragged onto
+// an Instance block, or its "Move to…" button asks where it goes. Either way the dialog
+// shows the server's reading of both records and what moves with the Item.
+const itemMover = (item) => `/equipe/acervo/exemplar/${encodeURIComponent(item)}/mover`;
+const instanceMover = (instance) => `/equipe/acervo/instancia/${encodeURIComponent(instance)}/mover`;
+
+// A destination chosen from the list or dropped is sent as its record number; the field
+// keeps what the person typed, never that number.
+async function openMove(endpoint, destination, typed) {
+  const dialog = document.querySelector("dialog.move-dialog");
+  if (!dialog || !endpoint) return;
+  const query = destination ? `?para=${encodeURIComponent(destination)}` : "";
+  let response;
+  try {
+    response = await fetch(`${endpoint}${query}`, { credentials: "same-origin" });
+  } catch {
+    return;
+  }
+  if (!response.ok) return;
+  dialog.innerHTML = await response.text();
+  const field = dialog.querySelector("[name=para]");
+  if (field instanceof HTMLInputElement && destination?.startsWith("bf:")) field.value = typed ?? "";
+  if (!dialog.open) dialog.showModal();
+  // Focus stays in the dialog when its content is replaced: the field, Move, or the
+  // first answer to "Remove the Work?".
+  const focus = dialog.querySelector("[autofocus]") ?? dialog.querySelector("[name=emptied]:not(:disabled)") ?? dialog.querySelector(".move-choice") ?? dialog.querySelector("[name=para]") ?? dialog.querySelector("[name=work]") ?? dialog.querySelector("button");
+  if (focus instanceof HTMLElement) focus.focus();
+}
+
+async function confirmMove(form) {
+  const confirm = form.querySelector(".move-confirm");
+  const problem = form.querySelector(".move-problem");
+  // The list of likely duplicates opens the merge dialog outside the catalog screen.
+  const token = document.querySelector(".catalog, .authority-duplicates")?.dataset.csrf ?? "";
+  confirm.disabled = true;
+  let response;
+  try {
+    response = await fetch(form.dataset.endpoint, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
+      body: JSON.stringify(moveBody(form)),
+    });
+  } catch {
+    problem.textContent = form.dataset.failed;
+    confirm.disabled = false;
+    return;
+  }
+  if (response.ok) {
+    // An Instance opens the destination's family; an Item's records are read again, and
+    // the open family stays open by its fragment.
+    if (form.dataset.family) goTo(form.dataset.family);
+    else location.reload();
+    return;
+  }
+  if (response.status === 409) problem.textContent = form.dataset.stale;
+  else if (response.status === 422) {
+    const answer = await response.json().catch(() => null);
+    problem.textContent = answer?.errors?.[0]?.message ?? form.dataset.failed;
+  } else problem.textContent = form.dataset.failed;
+}
+
+// The command as the dialog sends it; "Remove the Work?" is answered only when asked.
+// Unlinking sends the checked Works with the versions the dialog read (authorities.md,
+// item 20).
+// The series dialog sends the title and each Work's number (series.md, item 6).
+// Merging names the authority kept and both versions the dialog read (authority-merge.md,
+// item 16).
+function moveBody(form) {
+  if (form.classList.contains("merge-form")) {
+    return { into: Number(form.dataset.to), from_version: Number(form.dataset.version), into_version: Number(form.dataset.toVersion) };
+  }
+  if (form.classList.contains("unlink-form")) {
+    const works = [...form.querySelectorAll("[name=work]:checked")];
+    return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
+  }
+  if (form.classList.contains("series-form")) {
+    return {
+      version: Number(form.dataset.version),
+      title: form.querySelector("[name=title]").value,
+      volumes: [...form.querySelectorAll("[name=enumeration]")].map((input) => ({
+        work: Number(input.dataset.work),
+        version: Number(input.dataset.version),
+        enumeration: input.value,
+      })),
+    };
+  }
+  const body = { version: Number(form.dataset.version), to: Number(form.dataset.to) };
+  const emptied = form.querySelector("[name=emptied]:checked");
+  if (emptied) body.emptied = emptied.value;
+  return body;
+}
+
+function goTo(page) {
+  const target = new URL(page, location.href);
+  if (target.pathname === location.pathname && target.search === location.search) {
+    location.hash = target.hash;
+    location.reload();
+  } else location.assign(target);
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const unlink = target?.closest('[data-action="unlink-authority"]');
+  if (unlink) {
+    event.preventDefault();
+    openMove(unlinker(unlink));
+    return;
+  }
+  const merge = target?.closest('[data-action="merge-authority"]');
+  if (merge) {
+    event.preventDefault();
+    // The list of likely duplicates opens it with the most used authority chosen.
+    openMove(merge.dataset.merge, merge.dataset.choose);
+    return;
+  }
+  // An authority's Works, from its block, a suggestion or the list of likely duplicates
+  // (authorities.md, items 28 to 31).
+  const works = target?.closest('[data-action="authority-works"]');
+  if (works) {
+    event.preventDefault();
+    event.stopPropagation();
+    openMove(works.dataset.works);
+    return;
+  }
+  const parts = target?.closest('[data-action="host-parts"]');
+  if (parts) {
+    event.preventDefault();
+    event.stopPropagation();
+    openMove(parts.dataset.parts);
+    return;
+  }
+  const series = target?.closest('[data-action="hub-series"]');
+  if (series) {
+    event.preventDefault();
+    openMove(`/equipe/acervo/matriz/${encodeURIComponent(series.dataset.hub)}/serie`);
+    return;
+  }
+  const open = target?.closest('[data-action="move-item"], [data-action="move-instance"]');
+  if (open) {
+    event.preventDefault();
+    openMove(open.dataset.item ? itemMover(open.dataset.item) : instanceMover(open.dataset.instance));
+    return;
+  }
+  const form = target?.closest("form.move-form");
+  if (!form) return;
+  const choice = target.closest(".move-choice");
+  // "Swap" opens the other authority's dialog with this one chosen (item 14).
+  const swap = target.closest(".merge-swap");
+  if (swap) openMove(swap.dataset.endpoint, swap.dataset.choose);
+  else if (choice) openMove(form.dataset.endpoint, choice.dataset.choose, form.querySelector("[name=para]")?.value);
+  else if (target.closest(".move-search")) openMove(form.dataset.endpoint, form.querySelector("[name=para]").value);
+  else if (target.closest(".move-confirm")) confirmMove(form);
+});
+
+// The unlink dialog of an authority block lists the Works of its family that name it
+// (authorities.md, items 17 and 18).
+function unlinker(button) {
+  const family = button.closest(".family-grid");
+  const works = [...(family?.querySelectorAll(".card-work[data-node]") ?? [])].map((card) => card.dataset.node.slice(1));
+  return `${button.dataset.unlink}?obras=${works.slice(0, 64).join(",")}`;
+}
+
+// "Unlink" waits for a Work, and warns when a checked Work loses its main entry
+// (items 18 and 19).
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "work") return;
+  const form = input.closest("form.unlink-form");
+  if (!form) return;
+  const checked = [...form.querySelectorAll("[name=work]:checked")];
+  form.querySelector(".move-confirm").disabled = checked.length === 0;
+  form.querySelector(".unlink-main").hidden = !checked.some((box) => box.dataset.main);
+});
+
+// "Move" waits for the answer to "Remove the Work?" (moving.md, item 25).
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "emptied") return;
+  const form = input.closest("form.move-form");
+  const confirm = form?.querySelector(".move-confirm");
+  if (confirm && form.dataset.ready) confirm.disabled = false;
+});
+
+// Enter in the series dialog turns the Hub into a series; it never submits the cancel.
+document.addEventListener("keydown", (event) => {
+  const input = event.target;
+  if (event.key !== "Enter" || !(input instanceof HTMLInputElement)) return;
+  const form = input.closest("form.series-form");
+  if (!form) return;
+  event.preventDefault();
+  confirmMove(form);
+});
+
+document.addEventListener("keydown", (event) => {
+  const input = event.target;
+  if (event.key !== "Enter" || !(input instanceof HTMLInputElement) || input.name !== "para") return;
+  const form = input.closest("form.move-form");
+  if (!form) return;
+  // Enter looks the destination up; it never submits the dialog's cancel.
+  event.preventDefault();
+  openMove(form.dataset.endpoint, input.value);
+});
+
+// An Item pill drops on an Instance block (items 10), an Instance block, by its top bar,
+// on a Work block (item 23).
+let dragged = null;
+
+function dropTarget(event) {
+  const card = event.target instanceof Element && dragged ? event.target.closest(dragged.targets) : null;
+  if (!card || card.dataset.node === dragged.parent) return null;
+  return card;
+}
+
+document.addEventListener("dragstart", (event) => {
+  const element = event.target instanceof Element ? event.target : null;
+  const pill = element?.closest('li.item-pill[draggable="true"]');
+  const top = pill ? null : element?.closest('.card-instance > .card-top[draggable="true"]');
+  if (pill) dragged = { mover: itemMover(pill.dataset.item), parent: pill.dataset.parent, targets: ".card-instance", prefix: "bf:Instance/" };
+  else if (top) {
+    const card = top.closest(".card-instance");
+    dragged = { mover: instanceMover(card.dataset.node.slice(1)), parent: card.dataset.parent, targets: ".card-work", prefix: "bf:Work/" };
+  } else return;
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", dragged.mover);
+  document.querySelector(".catalog")?.classList.add("moving-item");
+  for (const card of document.querySelectorAll(dragged.targets)) {
+    if (card.dataset.node !== dragged.parent) card.classList.add("drop-ready");
+  }
+});
+
+document.addEventListener("dragend", () => {
+  dragged = null;
+  document.querySelector(".catalog")?.classList.remove("moving-item");
+  for (const card of document.querySelectorAll(".drop-ready, .drop-over")) card.classList.remove("drop-ready", "drop-over");
+});
+
+document.addEventListener("dragover", (event) => {
+  const card = dropTarget(event);
+  if (!card) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  for (const other of document.querySelectorAll(".drop-over")) if (other !== card) other.classList.remove("drop-over");
+  card.classList.add("drop-over");
+});
+
+document.addEventListener("dragleave", (event) => {
+  const card = event.target instanceof Element ? event.target.closest(".drop-over") : null;
+  if (card && !card.contains(event.relatedTarget)) card.classList.remove("drop-over");
+});
+
+document.addEventListener("drop", (event) => {
+  const card = dropTarget(event);
+  if (!card) return;
+  event.preventDefault();
+  openMove(dragged.mover, `${dragged.prefix}${card.dataset.node.slice(1)}`);
+});
+
+// A line's name that is an IRI shows the link that opens it (editing.md, item 57).
+document.addEventListener("input", (event) => {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || field.dataset.kind !== "named") return;
+  const link = field.parentElement?.querySelector(".detail-link");
+  if (!link) return;
+  const name = field.value.trim();
+  link.hidden = !isLink(name);
+  if (!link.hidden) link.href = name;
+});
+
+// The viewer inside a "Digital files" card (deposit.md, stage 5, item 16): "View" shows a
+// PDF in a frame for the browser's own viewer, or an image, in the card itself, which grows
+// like the item grid. Esc closes it before anything else. Without this script the link
+// opens the file in a new tab.
+let cardViewerLink = null;
+function closeCardViewer() {
+  const card = document.querySelector(".digital-card.viewing");
+  if (!card) return false;
+  card.classList.remove("viewing");
+  const viewer = card.querySelector(".digital-viewer");
+  if (viewer instanceof HTMLElement) {
+    viewer.hidden = true;
+    // A closed viewer lets go of the file, so a long PDF stops loading.
+    viewer.querySelector(".digital-viewer-body")?.replaceChildren();
+  }
+  if (cardViewerLink?.isConnected) cardViewerLink.focus();
+  cardViewerLink = null;
+  return true;
+}
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  if (target.closest("[data-card-viewer-close]")) {
+    closeCardViewer();
+    return;
+  }
+  const link = target.closest("a[data-card-viewer]");
+  if (!(link instanceof HTMLAnchorElement) || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const card = link.closest(".digital-card");
+  const viewer = card?.querySelector(".digital-viewer");
+  const body = viewer?.querySelector(".digital-viewer-body");
+  if (!card || !(viewer instanceof HTMLElement) || !body) return;
+  event.preventDefault();
+  closeCardViewer();
+  const label = link.dataset.label ?? "";
+  const shown = document.createElement(link.dataset.cardViewer === "image" ? "img" : "iframe");
+  shown.setAttribute("src", link.getAttribute("href") ?? link.href);
+  if (shown instanceof HTMLImageElement) shown.alt = label;
+  else shown.title = label;
+  const title = viewer.querySelector(".digital-viewer-title");
+  if (title) title.textContent = label;
+  body.replaceChildren(shown);
+  viewer.hidden = false;
+  card.classList.add("viewing");
+  cardViewerLink = link;
+  const close = viewer.querySelector("[data-card-viewer-close]");
+  if (close instanceof HTMLElement) close.focus();
 });

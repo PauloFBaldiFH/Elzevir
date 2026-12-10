@@ -45,7 +45,7 @@ pub(super) fn publication<'a>(marc: &Marc<'a>) -> Option<DataField<'a>> {
 }
 
 /// `245`: `$a`, `$n`, `$p` in field order, then ` : ` and `$b`.
-fn title(field: DataField<'_>) -> String {
+pub(super) fn title(field: DataField<'_>) -> String {
     let main = field.joined(b"anp", " ").unwrap_or_default();
     match field.text(b'b') {
         Some(rest) if !main.is_empty() => format!("{main} : {rest}"),

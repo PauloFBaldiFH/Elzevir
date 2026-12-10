@@ -158,6 +158,11 @@ pub(crate) trait Target {
         cells: Vec<(Self::Column, Option<Vec<u8>>)>,
     ) -> Result<(), DumpError>;
 
+    /// Most bytes kept of one value of `column`.
+    fn max_value_bytes(&self, _column: Self::Column) -> usize {
+        MAX_SQL_VALUE_BYTES
+    }
+
     /// Observe the row count of a skipped INSERT without retaining its cells.
     fn skipped_insert(&mut self, _table: &str, _rows: u64) {}
 
@@ -231,6 +236,8 @@ enum Table {
     Items,
     /// `itemtypes`, read only from a whole database (troca-do-koha.md, item 7).
     ItemTypes,
+    /// `auth_header`, read only from a whole database (authority-merge.md, item 36).
+    Authorities,
     Ignored,
 }
 
@@ -240,6 +247,7 @@ impl Table {
             "biblio_metadata" => Self::Metadata,
             "items" => Self::Items,
             "itemtypes" => Self::ItemTypes,
+            "auth_header" => Self::Authorities,
             _ => Self::Ignored,
         }
     }
@@ -252,11 +260,14 @@ impl Table {
         if self == Self::ItemTypes {
             return layout.contains(&Column::ItemType);
         }
+        if self == Self::Authorities {
+            return layout.contains(&Column::AuthId) && layout.contains(&Column::AuthXml);
+        }
         layout.contains(&Column::Biblio)
             && layout.contains(&match self {
                 Self::Metadata => Column::Metadata,
                 Self::Items => Column::Item(b'9'),
-                Self::ItemTypes | Self::Ignored => return false,
+                Self::ItemTypes | Self::Authorities | Self::Ignored => return false,
             })
     }
 
@@ -270,6 +281,8 @@ impl Table {
             (Self::Items, name) => item_column(name),
             (Self::ItemTypes, "itemtype") => Column::ItemType,
             (Self::ItemTypes, "description") => Column::Description,
+            (Self::Authorities, "authid") => Column::AuthId,
+            (Self::Authorities, "marcxml") => Column::AuthXml,
             _ => Column::Ignored,
         }
     }
@@ -320,6 +333,8 @@ enum Column {
     Item(u8),
     ItemType,
     Description,
+    AuthId,
+    AuthXml,
     Ignored,
 }
 

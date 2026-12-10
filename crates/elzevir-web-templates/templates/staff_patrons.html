@@ -51,6 +51,7 @@
 {% else if searched %}
 <p role="status">{{ t.get("patrons-none") }}</p>
 {% endif %}
+{% if can_manage && detail_requests > 0 %}<p class="codes-alert" role="status"><a href="/equipe/leitores/alteracoes">{{ t.get_numbers("detail-requests-link", [("count", detail_requests)]) }}</a></p>{% endif %}
 {% if can_manage %}<p><a href="/equipe/leitores/novo">{{ t.get("patron-new") }}</a></p>
 <p><a href="/equipe/leitores/categorias">{{ t.get("patron-categories-title") }}</a></p>{% endif %}
 </div>

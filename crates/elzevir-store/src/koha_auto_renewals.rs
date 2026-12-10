@@ -126,6 +126,7 @@ fn notices(connection: &Connection, day: Date) -> rusqlite::Result<Vec<KohaDueNo
                 "branch",
             )?,
             itemnumbers,
+            message_transport_type: "email".to_owned(),
         });
     }
     Ok(notices)

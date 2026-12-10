@@ -430,6 +430,28 @@ cargo test --locked -p elzevir --test staff_import seven_native_selections_from_
 The Koha reference uses MariaDB INSERT statements and external holdings.
 Its independent source counts are verified by `python3 docs/evidence/import-v4/verify.py`.
 
+### Reviewing authority XML from MariaDB VALUES
+
+For a staged SQL member, choose the authority class and a version 1 recipe with
+`"reader":"mariadb_marcxml"`, the SHA-256 of the complete SQL member, and
+`"mariadb":{"table":"auth_header","column":"marcxml"}`. The names come from the
+operator's mapping. Use the member digest from the source set after archive
+extraction. Review, confirmation, permissions, replay, native semantic projection
+and length-prefixed evidence follow the same authority contract as COPY.
+
+The reader scans the entire member (up to 512 MiB) before returning a projection.
+The framed evidence budget is 8 MiB and the record limit is 8,192. It resolves
+each selected position from a declaration or explicit INSERT column list.
+A missing table or column, a nonliteral or empty selected cell, unknown session
+directives, a changed digest or an incomplete tail refuses the selection.
+An empty table requires a declaration containing the mapped column.
+The reader accepts ordinary snapshot DDL and VALUES plus the supported MariaDB
+dump session and index directives. It never executes SQL. Patrons, bibliographic
+records, external holdings and movements in the same dump stay outside this
+authority selection. MARCXML permits five spaces in each computed leader
+field (record length and base address). A partially numeric field is invalid.
+The retained original includes the leader supplied by the source.
+
 ### Confirming circulation against the institution
 
 Stage the circulation member with the installation origin used for its patrons

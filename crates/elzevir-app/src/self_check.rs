@@ -5,6 +5,7 @@
 
 use elzevir_domain::account::{DebtCheck, DebtSettings, check_debt};
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
+use elzevir_domain::checkout::FamilyDebt;
 use elzevir_domain::hold::HoldId;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -94,22 +95,37 @@ pub struct Standing {
     pub suspended: bool,
     /// The enrolment ended before today.
     pub expired: bool,
-    /// The debt is over the limit (Koha: `fine_blocked`).
-    pub over_limit: bool,
+    /// Whose debt is over the limit, if any (Koha: `fine_blocked`).
+    pub over_limit: Option<OverLimit>,
+}
+
+/// Whose debt blocks a patron at a terminal, as Koha's SIP2 server tells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverLimit {
+    /// Their own debt (`Patron blocked by fines`).
+    Own,
+    /// Their family's debt, this much (`... on related accounts`;
+    /// docs/specs/circulation/guarantors.md, item 12).
+    Related(Money),
+    /// Their own debt and their guarantees', this much together (`... on guaranteed
+    /// accounts`).
+    Guaranteed(Money),
 }
 
 impl Standing {
     /// A patron's standing: `restricted` when a restriction holds today, the last day of
     /// the enrolment and what they owe.
     ///
+    /// The own debt counts first; then the family debt where the patron's category sets
+    /// its limit, else the guarantees' debt.
+    ///
     /// Koha: `C4::SIP::ILS::Patron::new` (`charge_ok`, `debarred`, `expired`,
     /// `fine_blocked`).
     #[must_use]
     pub fn of(
         restricted: bool,
-        expires: Date,
-        today: Date,
-        owed: Money,
+        (expires, today): (Date, Date),
+        (owed, family): (Money, FamilyDebt),
         debt: &DebtSettings,
     ) -> Self {
         let strict = DebtSettings {
@@ -117,17 +133,31 @@ impl Standing {
             all_need_override: false,
             ..*debt
         };
+        let over = |owed: Money, limit: Option<Money>| {
+            let settings = DebtSettings { limit, ..strict };
+            matches!(check_debt(owed, &settings), DebtCheck::Impossible(_))
+        };
+        let over_limit = if over(owed, strict.limit) {
+            Some(OverLimit::Own)
+        } else if let Some(family) = family.family {
+            over(family.owed, Some(family.limit)).then_some(OverLimit::Related(family.owed))
+        } else if let Some(guarantees) = family.guarantees {
+            over(guarantees.owed, Some(guarantees.limit))
+                .then_some(OverLimit::Guaranteed(Money(owed.0 + guarantees.owed.0)))
+        } else {
+            None
+        };
         Self {
             suspended: restricted,
             expired: expires < today,
-            over_limit: matches!(check_debt(owed, &strict), DebtCheck::Impossible(_)),
+            over_limit,
         }
     }
 
     /// Whether the patron may borrow, renew and place holds.
     #[must_use]
     pub const fn blocked(self) -> bool {
-        self.suspended || self.expired || self.over_limit
+        self.suspended || self.expired || self.over_limit.is_some()
     }
 }
 
@@ -155,6 +185,7 @@ pub fn two_decimals(money: Money) -> String {
 
 #[cfg(test)]
 mod tests {
+    use elzevir_domain::checkout::LimitedDebt;
     use jiff::civil::date;
 
     use super::*;
@@ -163,16 +194,60 @@ mod tests {
     fn a_patron_is_blocked_by_a_restriction_an_old_enrolment_or_a_debt_over_the_limit() {
         let today = date(2026, 11, 26);
         let debt = DebtSettings::default();
-        let clear = Standing::of(false, today, today, Money(500), &debt);
+        let alone = |owed| (Money(owed), FamilyDebt::default());
+        let clear = Standing::of(false, (today, today), alone(500), &debt);
         assert!(!clear.blocked());
-        assert!(Standing::of(false, date(2026, 11, 25), today, Money(0), &debt).expired);
-        assert!(Standing::of(false, today, today, Money(501), &debt).over_limit);
-        assert!(Standing::of(true, today, today, Money(0), &debt).blocked());
+        assert!(Standing::of(false, (date(2026, 11, 25), today), alone(0), &debt).expired);
+        assert_eq!(
+            Standing::of(false, (today, today), alone(501), &debt).over_limit,
+            Some(OverLimit::Own)
+        );
+        assert!(Standing::of(true, (today, today), alone(0), &debt).blocked());
         let lenient = DebtSettings {
             allow_override: true,
             ..debt
         };
-        assert!(Standing::of(false, today, today, Money(501), &lenient).over_limit);
+        assert_eq!(
+            Standing::of(false, (today, today), alone(501), &lenient).over_limit,
+            Some(OverLimit::Own)
+        );
+    }
+
+    #[test]
+    fn the_family_debt_blocks_after_the_own_and_before_the_guarantees() {
+        let today = date(2026, 11, 26);
+        let debt = DebtSettings::default();
+        let limited = |owed, limit| {
+            Some(LimitedDebt {
+                owed: Money(owed),
+                limit: Money(limit),
+            })
+        };
+        let standing = |owed, guarantees, family| {
+            Standing::of(
+                false,
+                (today, today),
+                (Money(owed), FamilyDebt { guarantees, family }),
+                &debt,
+            )
+            .over_limit
+        };
+        // Koha's `elsif`: the own debt first, the family where its limit is set, else the
+        // guarantees, whose debt adds to the own in the message.
+        assert_eq!(
+            standing(600, limited(900, 500), limited(900, 500)),
+            Some(OverLimit::Own)
+        );
+        assert_eq!(
+            standing(100, limited(900, 500), limited(1200, 1000)),
+            Some(OverLimit::Related(Money(1200)))
+        );
+        assert_eq!(standing(100, limited(900, 500), limited(800, 1000)), None);
+        assert_eq!(
+            standing(100, limited(900, 500), None),
+            Some(OverLimit::Guaranteed(Money(1000)))
+        );
+        assert_eq!(standing(100, limited(400, 500), None), None);
     }
 
     #[test]

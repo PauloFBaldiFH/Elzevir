@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::io::BufRead;
 
-use super::{DumpError, DumpProblem, MAX_SQL_COLUMNS, Target};
+use super::{DumpError, DumpProblem, MAX_SQL_COLUMNS, MAX_SQL_VALUE_BYTES, Target};
 use crate::import::sql_lexer::Lexer;
 
 type Cells<C> = Vec<(C, Option<Vec<u8>>)>;
@@ -211,7 +211,10 @@ impl<R: BufRead, T: Target> Parser<R, T> {
                 .and_then(|layout| layout.get(count))
                 .copied()
                 .flatten();
-            let value = self.lexer.literal(column.is_some())?;
+            let limit = column.map_or(MAX_SQL_VALUE_BYTES, |column| {
+                self.target.max_value_bytes(column)
+            });
+            let value = self.lexer.literal_within(column.is_some(), limit)?;
             if let Some(column) = column {
                 values.push((column, value));
             }

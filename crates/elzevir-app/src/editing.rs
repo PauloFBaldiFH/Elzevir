@@ -3,18 +3,19 @@
 //! items 16 to 24, and docs/specs/catalog/record-creation.md): content validation before the command, and the port the store
 //! implements.
 
-use elzevir_domain::catalog::{IdentifierKind, isbn10, isbn13};
+use elzevir_domain::catalog::{IdentifierKind, SubjectKind, isbn10, isbn13};
 use elzevir_domain::statement::{Description, EntityKind, check_description};
 
 use crate::batch::ItemsChange;
 use crate::catalog::{
-    AgentUpdate, CatalogOutput, CatalogRefusal, ClassChoice, InstanceChange, InstanceUpdate,
-    NewIdentifier, NewInstanceOfWork, NewRecord, PropertyEdit, SubjectUpdate, WorkAuthority,
-    WorkChange, WorkUpdate,
+    AgentUpdate, AuthorityLink, CatalogOutput, CatalogRefusal, ClassChoice, InstanceChange,
+    InstanceUpdate, NewIdentifier, NewInstanceOfWork, NewRecord, NewSubject, PropertyEdit,
+    SubjectUpdate, WorkAuthority, WorkChange, WorkUpdate,
 };
 use crate::items::ItemsUpdate;
 use crate::registries::RegistryChange;
 use crate::staff::StaffId;
+use crate::typed_names::typed_name_parts;
 
 /// One edit from the screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,13 +28,25 @@ pub enum Edit {
     NewRecord(Box<NewRecord>),
     /// A new Instance of a stored Work (docs/specs/catalog/record-creation.md).
     NewInstance(Box<NewInstanceOfWork>),
+    /// A new Work and its first Instance as another expression of a stored Work, in its
+    /// Hub (docs/specs/catalog/record-creation.md, items 23 to 28).
+    NewExpression(Box<crate::expression::NewWorkBeside>),
+    /// A new Work and its first Instance related to a stored Work, outside any Hub
+    /// (docs/specs/catalog/record-creation.md, items 23 to 28).
+    NewRelatedWork(Box<crate::expression::NewWorkBeside>),
     /// A batch of an Instance's Items (docs/specs/catalog/items.md).
     Items(Box<ItemsUpdate>),
+    /// An Item moved to another Instance (docs/specs/catalog/moving.md).
+    MoveItem(crate::item_move::ItemMove),
+    /// Moves an Instance to another Work (docs/specs/catalog/moving.md, §4).
+    MoveInstance(crate::instance_move::InstanceMove),
     /// Every Item of the selected families' Instances (docs/specs/catalog/batch.md,
     /// part b).
     BatchItems(Box<ItemsChange>),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
+    /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
+    SavedSearch(crate::saved_searches::SavedSearchChange),
     /// A change to the registries (docs/specs/catalog/complete-bibframe.md, item 23d).
     Registry(RegistryChange),
     /// The statements of some properties of a Hub or an Item (bibframe-completo.md,
@@ -43,6 +56,22 @@ pub enum Edit {
     Agent(Box<AgentUpdate>),
     /// An authority linked to a Work (docs/specs/catalog/authorities.md).
     Link(Box<WorkAuthority>),
+    /// An authority unlinked from Works (docs/specs/catalog/authorities.md, items 17 to
+    /// 27).
+    Unlink(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Two authorities merged into one (docs/specs/catalog/authority-merge.md, items 1
+    /// to 16).
+    Merge(Box<crate::authority_merge::AuthorityMerge>),
+    /// Authorities marked as not the same (docs/specs/catalog/authority-merge.md, item
+    /// 18).
+    Distinct(Box<crate::authority_duplicates::DistinctAuthorities>),
+    /// Unused authorities deleted (docs/specs/catalog/authority-merge.md, item 25).
+    DeleteUnused(Box<crate::authority_unused::AuthorityDeletion>),
+    /// Headings linked to authority records (docs/specs/catalog/authority-merge.md, item
+    /// 32).
+    LinkToRecords(Box<crate::authority_linking::RecordLinking>),
+    /// A Hub turned into a series (docs/specs/catalog/series.md).
+    HubToSeries(Box<crate::hub_series::HubToSeries>),
     /// A subject, and so every record that names it (docs/specs/catalog/authorities.md).
     Subject(Box<SubjectUpdate>),
     /// A reading of the shelf (docs/specs/catalog/inventory.md).
@@ -122,15 +151,39 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
                 for contribution in contributions.iter_mut() {
                     trim(&mut contribution.heading);
                     optional(&mut contribution.role);
+                    if contribution.name_parts.is_empty() {
+                        contribution.name_parts =
+                            typed_name_parts(contribution.kind, &contribution.heading);
+                    }
                 }
                 contributions.retain(|contribution| !contribution.heading.is_empty());
+                if !contributions
+                    .iter_mut()
+                    .all(|c| links_fit(&mut c.identifiers))
+                {
+                    errors.push(error("contributions", "edit-error-authority-link"));
+                }
             }
             WorkChange::Subjects(subjects) => {
                 for subject in subjects.iter_mut() {
                     trim(&mut subject.heading);
                     optional(&mut subject.thesaurus);
+                    name_subject_parts(subject);
                 }
                 subjects.retain(|subject| !subject.heading.is_empty());
+                if !subjects.iter().all(subdivisions_fit) {
+                    errors.push(error("subjects", "edit-error-subdivision-kind"));
+                }
+                if !subjects.iter_mut().all(|s| links_fit(&mut s.identifiers)) {
+                    errors.push(error("subjects", "edit-error-authority-link"));
+                }
+                // A term from no list names no list and has no subdivisions
+                // (local-subjects.md, items 3 and 13).
+                if subjects.iter().any(|s| {
+                    s.uncontrolled && (s.thesaurus.is_some() || s.heading.contains(" -- "))
+                }) {
+                    errors.push(error("subjects", "edit-error-uncontrolled"));
+                }
             }
             // The form's rows were read and checked by `statement_rows`; the store checks
             // the whole description again.
@@ -190,6 +243,15 @@ pub fn validate_instance_changes(changes: &mut [InstanceChange]) -> Result<(), V
             }
             // Read and checked by `statement_rows`; the store checks them again.
             InstanceChange::Statements { .. } | InstanceChange::OpacHidden(_) => {}
+            InstanceChange::Hosts(choices) => {
+                if let Err(refused) = crate::host_editing::normalize(choices) {
+                    let mut keys: Vec<&'static str> =
+                        refused.iter().map(|r| r.problem.message_key()).collect();
+                    keys.sort_unstable();
+                    keys.dedup();
+                    errors.extend(keys.into_iter().map(|key| error("hosts", key)));
+                }
+            }
         }
     }
     if errors.is_empty() {
@@ -221,6 +283,46 @@ fn normalize_classes(entity: EntityKind, classes: &mut Vec<ClassChoice>) -> bool
         },
     )
     .is_ok()
+}
+
+/// The parts of a subject that names a person or a family, typed as text: counted in
+/// its name, before the subdivisions (item 56).
+fn name_subject_parts(subject: &mut NewSubject) {
+    if !subject.name_parts.is_empty() {
+        return;
+    }
+    if let Some(agent) = subject.kind.agent() {
+        let name = subject
+            .heading
+            .split_once(" -- ")
+            .map_or(subject.heading.as_str(), |(name, _)| name);
+        subject.name_parts = typed_name_parts(agent, name);
+    }
+}
+
+/// Whether the links a heading carries can be stored, trimmed: each one not empty and no
+/// longer than an approved control number (editing.md, item 54).
+fn links_fit(links: &mut [AuthorityLink]) -> bool {
+    links.iter_mut().all(|link| {
+        trim(&mut link.value);
+        !link.value.is_empty() && link.value.chars().count() <= crate::authorities::MAX_IDENTIFIER
+    })
+}
+
+/// Whether a subject's kinds of subdivisions name each of its subdivisions, with a kind a
+/// subdivision can have (docs/specs/catalog/editing.md, item 47). None says nothing.
+fn subdivisions_fit(subject: &NewSubject) -> bool {
+    subject.subdivisions.is_empty()
+        || (subject.subdivisions.len() == subject.heading.matches(" -- ").count()
+            && subject.subdivisions.iter().all(|kind| {
+                matches!(
+                    kind,
+                    SubjectKind::Topic
+                        | SubjectKind::Place
+                        | SubjectKind::Temporal
+                        | SubjectKind::GenreForm
+                )
+            }))
 }
 
 const fn error(field: &'static str, message_key: &'static str) -> FieldError {
@@ -379,6 +481,74 @@ mod tests {
             value: value.to_owned(),
             qualifier: Some("  ".to_owned()),
         }
+    }
+
+    fn subject(heading: &str, subdivisions: Vec<SubjectKind>) -> NewSubject {
+        NewSubject {
+            kind: SubjectKind::Topic,
+            heading: heading.to_owned(),
+            thesaurus: None,
+            uncontrolled: false,
+            subdivisions,
+            name_parts: Vec::new(),
+            identifiers: Vec::new(),
+            authority: None,
+        }
+    }
+
+    #[test]
+    fn an_approved_control_number_is_trimmed_and_bounded() {
+        use elzevir_domain::catalog::AuthorityLinkKind;
+
+        let with_link = |value: &str| {
+            let mut subject = subject("Democracia", Vec::new());
+            subject.identifiers = vec![AuthorityLink {
+                kind: AuthorityLinkKind::AuthorityRecord,
+                value: value.to_owned(),
+            }];
+            vec![WorkChange::Subjects(vec![subject])]
+        };
+        let mut changes = with_link(" (DLC)sh 85037203 ");
+        assert!(validate_work_changes(&mut changes).is_ok());
+        let WorkChange::Subjects(subjects) = &changes[0] else {
+            panic!("the subjects");
+        };
+        assert_eq!(subjects[0].identifiers[0].value, "(DLC)sh 85037203");
+        let refused = Err(vec![error("subjects", "edit-error-authority-link")]);
+        assert_eq!(validate_work_changes(&mut with_link("  ")), refused);
+        let long = "1".repeat(crate::authorities::MAX_IDENTIFIER + 1);
+        assert_eq!(validate_work_changes(&mut with_link(&long)), refused);
+    }
+
+    #[test]
+    fn subdivision_kinds_name_every_subdivision_with_a_subdivision_kind() {
+        let check = |subjects: Vec<NewSubject>| {
+            validate_work_changes(&mut [WorkChange::Subjects(subjects)])
+        };
+        let typed = vec![SubjectKind::Place, SubjectKind::Temporal];
+        assert!(
+            check(vec![subject(
+                " Contos -- Brasil -- Século XX ",
+                typed.clone()
+            )])
+            .is_ok()
+        );
+        assert!(check(vec![subject("Contos -- Crítica", Vec::new())]).is_ok());
+        let refused = Err(vec![error("subjects", "edit-error-subdivision-kind")]);
+        // One kind for two subdivisions, or two for none.
+        assert_eq!(
+            check(vec![subject(
+                "Contos -- Brasil -- Século XX",
+                vec![SubjectKind::Place]
+            )]),
+            refused
+        );
+        assert_eq!(check(vec![subject("Contos", typed)]), refused);
+        // A person is a subject, never a subdivision.
+        assert_eq!(
+            check(vec![subject("Contos -- Assis", vec![SubjectKind::Person])]),
+            refused
+        );
     }
 
     #[test]

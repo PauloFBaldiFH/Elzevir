@@ -1,86 +1,135 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("desk-title") }}{% endblock %}
+{% block scope %}repositorios{% endblock %}
 {% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
 {% block content %}
-<div class="registries">
-<h1>{{ t.get("desk-title") }}</h1>
-<form method="get" action="/equipe/repositorio" class="rules-chooser">
-  <label>{{ t.get("desk-instance") }} <input type="number" name="instance" min="1" required {% if let Some(i)=instance %}value="{{ i }}"{% endif %}></label>
-  <button>{{ t.get("rules-open") }}</button>
-</form>
-{% if !title.is_empty() %}<h2>{{ title }}</h2>{% endif %}
+{# The deposit screen in staff cards (docs/specs/repository/deposit.md, stage 5, item 19). #}
+<div class="registries deposit-desk">
 {% if let Some(key)=id %}
-{% if opac_hidden %}<p class="form-hint">{{ t.get("desk-hidden") }}</p>{% endif %}
-<p>{{ t.get(state_key) }}</p>
-{% if state_key == "desk-published" && !opac_hidden %}<a href="/repository/{{ key }}">{{ t.get("desk-public-page") }}</a>{% endif %}
-<form method="post" action="/equipe/repositorio/{{ key }}">
-  {% call token() %}{% endcall %}
-  {% if state_key == "desk-published" %}<button name="action" value="withdraw">{{ t.get("desk-withdraw") }}</button>
-  {% else %}<button name="action" value="publish">{{ t.get("desk-publish") }}</button>{% endif %}
-</form>
+<header class="desk-card desk-head">
+  <p class="desk-eyebrow">{{ t.get("desk-title") }}</p>
+  <div class="desk-head-row">
+    <h1>{{ title }}</h1>
+    <span class="desk-state desk-state-{{ state_key }}">{{ t.get(state_key) }}</span>
+  </div>
+  {% if opac_hidden %}<p class="form-hint">{{ t.get("desk-hidden") }}</p>{% endif %}
+  {% if print %}<p class="desk-note">{{ t.get("desk-print-note") }}</p>{% endif %}
+  <div class="desk-actions">
+    {% if state_key == "desk-published" && !opac_hidden %}<a class="tool-btn" href="/repository/{{ key }}">{{ t.get("desk-public-page") }}</a>{% endif %}
+    <form method="post" action="/equipe/repositorio/{{ key }}">
+      {% call token() %}{% endcall %}
+      {% if state_key == "desk-published" %}<button class="tool-btn" name="action" value="withdraw">{{ t.get("desk-withdraw") }}</button>
+      {% else %}<button class="desk-primary-btn" name="action" value="publish">{{ t.get("desk-publish") }}</button>{% endif %}
+    </form>
+  </div>
+</header>
 <h2>{{ t.get("desk-files") }}</h2>
 {% for f in files %}
-<section class="registry-card">
-  <h3>{{ f.label }}</h3>
-  <p>{{ t.get(f.role) }} · {% if f.restricted %}{{ t.get("desk-staff") }}{% else %}{{ t.get("desk-public") }}{% endif %} ·
-    {% if f.current > 0 %}{{ t.get("desk-current") }} {{ f.current }}{% else %}{{ t.get("desk-no-current") }}{% endif %}</p>
-  <form method="post" enctype="multipart/form-data" action="/equipe/repositorio/{{ key }}/files/{{ f.id }}/upload">
+<article class="desk-card desk-file" id="file-{{ f.id }}">
+  <header class="desk-file-head">
+    <div class="desk-file-title">
+    <h3>{{ f.label }}</h3>
+    {% if f.earlier || f.later %}<form class="desk-move" method="post" action="/equipe/repositorio/{{ key }}">
+      {% call token() %}{% endcall %}<input type="hidden" name="file" value="{{ f.id }}">
+      <button class="tool-btn" name="action" value="earlier" title="{{ t.get("desk-move-earlier") }}" aria-label="{{ t.get("desk-move-earlier") }}: {{ f.label }}"{% if !f.earlier %} disabled{% endif %}><svg class="badge-icon desk-up" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-chevron"></use></svg></button>
+      <button class="tool-btn" name="action" value="later" title="{{ t.get("desk-move-later") }}" aria-label="{{ t.get("desk-move-later") }}: {{ f.label }}"{% if !f.later %} disabled{% endif %}><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-chevron"></use></svg></button>
+    </form>{% endif %}
+    </div>
+    <p class="desk-file-facts">
+      <span class="desk-pill">{{ t.get(f.role) }}</span>
+      <span class="desk-pill{% if f.restricted %} desk-pill-staff{% endif %}">{% if f.restricted %}{{ t.get("desk-staff") }}{% else %}{{ t.get("desk-public") }}{% endif %}</span>
+      {% if let Some(shown) = f.shown %}<span class="desk-file-format"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ shown.format.icon }}"></use></svg>{{ t.get(shown.format.label_key) }} · {{ shown.size }} · {{ t.get("desk-current") }} {{ f.current }}</span>
+      {% else %}<span class="desk-file-format muted">{{ t.get("desk-no-current") }}</span>{% endif %}
+    </p>
+  </header>
+  {% if f.versions.is_empty() %}<p class="desk-empty">{{ t.get("desk-no-versions") }}</p>
+  {% else %}
+  <div class="desk-scroll">
+  <table class="desk-versions">
+    <caption class="visually-hidden">{{ t.get("desk-versions") }}: {{ f.label }}</caption>
+    <thead><tr>
+      <th scope="col">{{ t.get("desk-col-version") }}</th><th scope="col">{{ t.get("desk-col-uploaded") }}</th>
+      <th scope="col">{{ t.get("desk-col-operator") }}</th><th scope="col">{{ t.get("desk-col-name") }}</th>
+      <th scope="col" class="desk-number">{{ t.get("desk-col-size") }}</th><th scope="col">{{ t.get("desk-col-status") }}</th>
+      <th scope="col"><span class="visually-hidden">{{ t.get("desk-col-actions") }}</span></th>
+    </tr></thead>
+    <tbody>
+    {% for v in f.versions %}
+    <tr class="desk-version {{ v.status_key }}">
+      <th scope="row" data-label="{{ t.get("desk-col-version") }}">{{ v.seq }}</th>
+      <td data-label="{{ t.get("desk-col-uploaded") }}" class="desk-when">{{ v.uploaded }}</td>
+      <td data-label="{{ t.get("desk-col-operator") }}">{{ v.operator }}</td>
+      <td data-label="{{ t.get("desk-col-name") }}" class="desk-name">{{ v.name }}</td>
+      <td data-label="{{ t.get("desk-col-size") }}" class="desk-number">{{ v.size }}</td>
+      <td data-label="{{ t.get("desk-col-status") }}"><span class="desk-status">{{ t.get(v.status_key) }}</span></td>
+      <td class="desk-row-actions"><div class="desk-row-buttons">
+        <a class="tool-btn" href="{{ v.download_url }}">{{ t.get("desk-row-download") }}</a>
+        {% if v.withdrawable %}<details class="desk-withdraw"><summary class="tool-btn">{{ t.get("desk-row-withdraw") }}</summary>
+          <form method="post" action="/equipe/repositorio/{{ key }}">
+            {% call token() %}{% endcall %}<input type="hidden" name="file" value="{{ f.id }}"><input type="hidden" name="seq" value="{{ v.seq }}">
+            {% if v.takes_deposit %}<label><input type="checkbox" name="together" value="yes" required> {{ t.get("desk-together") }}</label>{% endif %}
+            <button class="desk-danger" name="action" value="retire">{{ t.get("desk-confirm-withdraw") }}</button>
+          </form>
+        </details>{% endif %}
+      </div></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <form class="desk-upload" method="post" enctype="multipart/form-data" action="/equipe/repositorio/{{ key }}/files/{{ f.id }}/upload">
     {% call token() %}{% endcall %}
     <input type="hidden" name="operation" value="{{ f.operation }}">
     <input type="hidden" name="expected" value="{{ f.current }}">
     <label>{{ t.get("desk-new-version") }} <input type="file" name="file" required></label>
-    <button>{{ t.get("desk-upload") }}</button>
+    <button class="tool-btn">{{ t.get("desk-upload") }}</button>
   </form>
-  {% if f.last > 0 %}
-  <form method="get" action="/equipe/repositorio/{{ key }}/files/{{ f.id }}/download">
-    <label>{{ t.get("desk-version") }} <input type="number" name="seq" min="1" max="{{ f.last }}" value="{{ f.last }}" required></label>
-    <button>{{ t.get("desk-download") }}</button>
-  </form>
-  <details><summary>{{ t.get("desk-retire") }}</summary>
-    <form method="post" action="/equipe/repositorio/{{ key }}">
-      {% call token() %}{% endcall %}<input type="hidden" name="file" value="{{ f.id }}">
-      <label>{{ t.get("desk-version") }} <input type="number" name="seq" min="1" max="{{ f.last }}" required></label>
-      {% if state_key == "desk-published" && f.role == "desk-primary" && f.current > 0 %}<label><input type="checkbox" name="together" value="yes"> {{ t.get("desk-together") }}</label>{% endif %}
-      <button name="action" value="retire">{{ t.get("desk-retire") }}</button>
-    </form>
-  </details>
-  {% endif %}
-</section>
+</article>
 {% endfor %}
-<form method="post" action="/equipe/repositorio/{{ key }}" class="rules-chooser">
-  {% call token() %}{% endcall %}
-  <label>{{ t.get("desk-file-name") }} <input name="name" maxlength="256" required></label>
-  <label>{{ t.get("desk-role") }} <select name="role">
-    <option value="primary">{{ t.get("desk-primary") }}</option><option value="supplement" selected>{{ t.get("desk-supplement") }}</option>
-    <option value="administrative">{{ t.get("desk-administrative") }}</option><option value="label">{{ t.get("desk-label") }}</option>
-  </select></label>
-  <label>{{ t.get("desk-access") }} <select name="access"><option value="staff">{{ t.get("desk-staff") }}</option><option value="public">{{ t.get("desk-public") }}</option></select></label>
-  <p class="form-hint">{{ t.get("desk-file-policy") }}</p>
-  <button name="action" value="file">{{ t.get("desk-add-file") }}</button>
-</form>
+<section class="desk-card desk-add">
+  <h3>{{ t.get("desk-add-file") }}</h3>
+  <form method="post" action="/equipe/repositorio/{{ key }}" class="desk-fields">
+    {% call token() %}{% endcall %}
+    <label>{{ t.get("desk-file-name") }} <input name="name" maxlength="256" required></label>
+    <label>{{ t.get("desk-role") }} <select name="role">
+      <option value="primary">{{ t.get("desk-primary") }}</option><option value="supplement" selected>{{ t.get("desk-supplement") }}</option>
+      <option value="administrative">{{ t.get("desk-administrative") }}</option><option value="label">{{ t.get("desk-label") }}</option>
+    </select></label>
+    <label>{{ t.get("desk-access") }} <select name="access"><option value="staff">{{ t.get("desk-staff") }}</option><option value="public">{{ t.get("desk-public") }}</option></select></label>
+    <p class="form-hint">{{ t.get("desk-file-policy") }}</p>
+    <button class="tool-btn" name="action" value="file">{{ t.get("desk-add-file") }}</button>
+  </form>
+</section>
 <h2>{{ t.get("desk-collections") }}</h2>
-<ul>{% for c in collections %}{% if c.2 %}<li>{{ c.1 }}</li>{% endif %}{% endfor %}</ul>
-<form method="get" action="/equipe/repositorio/{{ key }}">
-  <label>{{ t.get("desk-find-collection") }} <input type="search" name="filter" value="{{ filter }}"></label>
-  <button>{{ t.get("bar-search") }}</button>
-</form>
-<form method="post" action="/equipe/repositorio/{{ key }}">
-  {% call token() %}{% endcall %}
-  <label>{{ t.get("desk-collection") }} <select name="collection" required>
-    <option value=""></option>
-    {% for c in collections %}{% if !c.2 %}<option value="{{ c.0 }}">{{ c.1 }}</option>{% endif %}{% endfor %}
-  </select></label><button name="action" value="join">{{ t.get("desk-join") }}</button>
-</form>
-<form method="post" action="/equipe/repositorio/{{ key }}">
-  {% call token() %}{% endcall %}
-  <label>{{ t.get("desk-collection-name") }} <input name="name" maxlength="256" required></label>
-  <button name="action" value="collection">{{ t.get("desk-create-collection") }}</button>
-</form>
+<section class="desk-card desk-collections">
+  <ul class="desk-joined">{% for c in collections %}{% if c.2 %}<li class="desk-pill">{{ c.1 }}</li>{% endif %}{% endfor %}</ul>
+  <form method="get" action="/equipe/repositorio/{{ key }}" class="desk-fields">
+    <label>{{ t.get("desk-find-collection") }} <input type="search" name="filter" value="{{ filter }}"></label>
+    <button class="tool-btn">{{ t.get("bar-search") }}</button>
+  </form>
+  <form method="post" action="/equipe/repositorio/{{ key }}" class="desk-fields">
+    {% call token() %}{% endcall %}
+    <label>{{ t.get("desk-collection") }} <select name="collection" required>
+      <option value=""></option>
+      {% for c in collections %}{% if !c.2 %}<option value="{{ c.0 }}">{{ c.1 }}</option>{% endif %}{% endfor %}
+    </select></label><button class="tool-btn" name="action" value="join">{{ t.get("desk-join") }}</button>
+  </form>
+  <form method="post" action="/equipe/repositorio/{{ key }}" class="desk-fields">
+    {% call token() %}{% endcall %}
+    <label>{{ t.get("desk-collection-name") }} <input name="name" maxlength="256" required></label>
+    <button class="tool-btn" name="action" value="collection">{{ t.get("desk-create-collection") }}</button>
+  </form>
+</section>
 {% else if let Some(i)=instance %}
-<form method="post" action="/equipe/repositorio">
-  {% call token() %}{% endcall %}<input type="hidden" name="instance" value="{{ i }}">
-  <button>{{ t.get("desk-create-draft") }}</button>
-</form>
+<section class="desk-card desk-head">
+  <p class="desk-eyebrow">{{ t.get("desk-title") }}</p>
+  {% if !title.is_empty() %}<h1>{{ title }}</h1>{% endif %}
+  <form method="post" action="/equipe/acervo/instancia/{{ i }}/deposito">
+    {% call token() %}{% endcall %}
+    <button class="desk-primary-btn">{{ t.get("desk-create-draft") }}</button>
+  </form>
+</section>
 {% endif %}
 </div>
 {% endblock %}

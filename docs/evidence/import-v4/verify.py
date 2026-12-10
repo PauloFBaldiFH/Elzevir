@@ -5,6 +5,7 @@ import csv
 import gzip
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -18,6 +19,7 @@ from xml.etree import ElementTree
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CORPUS = ROOT / "samples-import-tool"
+KOHA_DUMP = Path(os.environ.get("ELZEVIR_TEST_KOHA_DUMP", CORPUS / "koha sql sample.gz"))
 FIXTURES = ROOT / "crates/elzevir-store/tests/data/import-v4"
 
 
@@ -27,7 +29,7 @@ def verify_manifest():
     with (HERE / "corpus.tsv").open() as manifest:
         for row in csv.DictReader(manifest, delimiter="\t"):
             assert row["perfil"] in profiles
-            path = CORPUS / row["arquivo"]
+            path = KOHA_DUMP if row["arquivo"] == "koha sql sample.gz" else CORPUS / row["arquivo"]
             assert path.stat().st_size == int(row["bytes"])
             with path.open("rb") as src:
                 assert hashlib.file_digest(src, "sha256").hexdigest() == row["sha256"], path
@@ -61,6 +63,8 @@ def copy_rows(lines):
 # full metadata row, validating the trailing columns and all escape sequences.
 KOHA_METADATA = re.compile(
     rb"^\(\d+,(\d+),'marcxml','MARC21','((?:[^'\\]++|\\.)*+)','[^']+',(?:NULL|\d+)\)[,;]$")
+KOHA_STRING = rb"'(?:[^'\\]++|\\.)*+'"
+KOHA_AUTHORITY = re.compile(rb"^\(\d+,((?:" + KOHA_STRING + rb"|NULL),){7}'((?:[^'\\]++|\\.)*+)'\)[,;]$")
 KOHA_ESCAPES = {b'"': b'"', b"'": b"'", b"\\": b"\\", b"n": b"\n", b"r": b"\r"}
 
 
@@ -107,16 +111,24 @@ def verify_source_oracles(native_koha=None):
     declarations = set()
     rows = Counter()
     size = 0
+    source_sha = hashlib.sha256()
     table = None
-    with gzip.open(CORPUS / "koha sql sample.gz", "rb") as src:
+    with gzip.open(KOHA_DUMP, "rb") as src:
         for line in src:
             size += len(line)
+            source_sha.update(line)
             if table is not None:
                 value = line.rstrip()
                 assert value.startswith(b"(") and value.endswith((b"),", b");"))
                 match = prefix[table].match(value)
                 assert match is not None, "unexpected numeric key layout"
                 keys[table].append(tuple(match.group(index + 1) for index in positions[table]))
+                if table == "auth_header":
+                    authority = KOHA_AUTHORITY.fullmatch(value)
+                    assert authority is not None, "unexpected authority tuple"
+                    xml = re.sub(rb"\\(.)", lambda escape: KOHA_ESCAPES[escape[1]], authority[2])
+                    assert len(xml) == 1244
+                    assert hashlib.sha256(xml).hexdigest() == "c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7"
                 if native_koha and table == "biblio_metadata":
                     number, digest = metadata_digest(value)
                     originals[number] = digest
@@ -139,6 +151,8 @@ def verify_source_oracles(native_koha=None):
             if statement and statement[1].decode("ascii") in expected:
                 table = statement[1].decode("ascii")
     assert table is None
+    assert declared_columns["auth_header"][8:] == ["marcxml"]
+    assert source_sha.hexdigest() == "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
     assert len(declarations) == 297 and expected.keys() <= declarations
     assert size == 149343360 and all(rows[t] == n for t, n in expected.items())
     for name, fields in positions.items():
@@ -164,7 +178,7 @@ def verify_source_oracles(native_koha=None):
 
 def verify_native_koha(binary, keys, originals):
     """Compare the native catalog with source keys and independently decoded XML."""
-    dump = CORPUS / "koha sql sample.gz"
+    dump = KOHA_DUMP
     binary = Path(binary).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="elzevir-koha-") as directory:
         data = Path(directory)
@@ -173,10 +187,12 @@ def verify_native_koha(binary, keys, originals):
                                  capture_output=True, check=True)
             lines = run.stdout.decode("utf-8").splitlines()
             authorities = len(keys["auth_header"])
-            assert f"standalone authorities: {authorities} auth_header rows outside the Koha cutover" in lines
             if command == "switch-from-koha":
+                assert any(line.startswith("authority records: ") for line in lines)
                 assert f"search index: {len(keys['biblio'])} documents" in lines
             else:
+                assert (f"standalone authorities: {authorities} auth_header rows, "
+                        "brought as authority records") in lines
                 total = len(keys["old_issues"])
                 assert (f"returned loans: {total} in the dump, {total} in the Elzevir, "
                         "0 left out with a cause, 0 differences without a cause") in lines
@@ -206,7 +222,7 @@ def verify_native_koha(binary, keys, originals):
             for table, source in (("instances", "biblio"), ("items", "items"), ("patrons", "borrowers")):
                 assert catalog.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == len(keys[source])
         print("Koha native cutover verified", len(keys["biblio"]), "originals,",
-              len(keys["items"]), "item-parent pairs,", authorities, "standalone authority outside cutover")
+              len(keys["items"]), "item-parent pairs,", authorities, "standalone authority in the source")
 
 
 def verify_openbiblio():

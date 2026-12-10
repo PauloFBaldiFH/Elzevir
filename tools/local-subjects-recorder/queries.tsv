@@ -1,0 +1,22 @@
+# The subject searches of task 9.3b (docs/specs/catalog/local-subjects.md, item 15), over
+# the fictional catalog of fictional.py. Columns: name, Koha OPAC advanced search
+# parameters, Elzevir catalog parameters. Values are plain UTF-8; record.pl encodes them.
+local words	idx=su&q=acervo vila	q=acervo vila&in=subject
+local phrase	idx=su,phr&q=Acervo da Vila Exemplo	q=Acervo da Vila Exemplo&in=subject&m=phrase
+local two words	idx=su&q=memória escolar	q=memória escolar&in=subject
+local subdivision	idx=su&q=fotografias	q=fotografias&in=subject
+local phrase with subdivision	idx=su,phr&q=Memória escolar	q=Memória escolar&in=subject&m=phrase
+local and controlled	idx=su&q=cerâmica	q=cerâmica&in=subject
+uncontrolled second term	idx=su&q=olaria	q=olaria&in=subject
+uncontrolled person	idx=su&q=souza	q=souza&in=subject
+uncontrolled person phrase	idx=su,phr&q=Souza, Ana Lírio	q=Souza, Ana Lírio&in=subject&m=phrase
+uncontrolled organization	idx=su&q=cooperativa	q=cooperativa&in=subject
+uncontrolled meeting	idx=su&q=oleiros	q=oleiros&in=subject
+uncontrolled chronological	idx=su&q=século xix	q=século xix&in=subject
+uncontrolled place	idx=su&q=rio fictício	q=rio fictício&in=subject
+uncontrolled genre	idx=su&q=cordel	q=cordel&in=subject
+uncontrolled and geographic	idx=su&q=vila exemplo	q=vila exemplo&in=subject
+uncontrolled phrase	idx=su,phr&q=Vila Exemplo	q=Vila Exemplo&in=subject&m=phrase
+word in several kinds	idx=su&q=lírio	q=lírio&in=subject
+local word	idx=su&q=coleção	q=coleção&in=subject
+memory	idx=su&q=memória	q=memória&in=subject

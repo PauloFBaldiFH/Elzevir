@@ -110,6 +110,11 @@ instance:
                   Literal:
                     text: index
                     language: ~
+      - property: firstIssue
+        value:
+          Literal:
+            text: "Vol.1,n.1(jan./mar.1997)"
+            language: ~
       - property: provisionActivity
         value:
           Resource:

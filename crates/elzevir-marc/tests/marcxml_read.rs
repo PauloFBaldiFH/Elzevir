@@ -111,6 +111,22 @@ fn io_errors_are_terminal_without_exposing_the_underlying_payload() {
 }
 
 #[test]
+fn xml_allows_blank_computed_leader_positions_and_refuses_partial_numbers() {
+    let xml = document("").replace("00000", "     ");
+    let parsed = records(&xml);
+    assert_eq!(parsed.first().unwrap().leader.get(..5), Some(&b"     "[..]));
+    for malformed in [" 0000", "0000 ", "0000x"] {
+        let xml = document("").replace("00000", malformed);
+        assert!(
+            MarcXmlReader::new(xml.as_bytes(), XmlLimits::default())
+                .next()
+                .unwrap()
+                .is_err()
+        );
+    }
+}
+
+#[test]
 fn xml_text_is_utf8_even_when_the_marc_leader_was_blank() {
     let xml = document("<controlfield tag='001'>café</controlfield>").replace("nam a", "nam  ");
     let parsed = records(&xml);

@@ -15,6 +15,8 @@ pub(super) struct Lexer<R> {
     reject_conditional: bool,
     pub(super) offset: u64,
     pub(super) statement: Option<u64>,
+    /// Most bytes kept of the value being read.
+    value_limit: usize,
 }
 
 impl<R: BufRead> Lexer<R> {
@@ -24,6 +26,7 @@ impl<R: BufRead> Lexer<R> {
             ahead: VecDeque::with_capacity(3),
             max_bytes,
             reject_conditional: false,
+            value_limit: MAX_SQL_VALUE_BYTES,
             offset: 0,
             statement: None,
         }
@@ -83,6 +86,15 @@ impl<R: BufRead> Lexer<R> {
     }
 
     pub(super) fn head(&mut self) -> Result<Option<u8>, DumpError> {
+        self.skip_space(false)
+    }
+
+    /// Leave executable comments visible only between complete snapshot statements.
+    pub(super) fn snapshot_head(&mut self) -> Result<Option<u8>, DumpError> {
+        self.skip_space(true)
+    }
+
+    fn skip_space(&mut self, boundary: bool) -> Result<Option<u8>, DumpError> {
         loop {
             match self.peek(0)? {
                 Some(byte) if byte.is_ascii_whitespace() => {
@@ -97,9 +109,41 @@ impl<R: BufRead> Lexer<R> {
                 {
                     self.line_comment()?;
                 }
-                Some(b'/') if self.peek(1)? == Some(b'*') => self.block_comment()?,
+                Some(b'/') if self.peek(1)? == Some(b'*') => {
+                    if boundary
+                        && (self.peek(2)? == Some(b'!')
+                            || self.peek(2)? == Some(b'M') && self.peek(3)? == Some(b'!'))
+                    {
+                        return Ok(Some(b'/'));
+                    }
+                    self.block_comment()?;
+                }
                 next => return Ok(next),
             }
+        }
+    }
+
+    /// Consume bounded ASCII metadata at a statement boundary. The caller validates
+    /// the entire returned body before allowing another statement.
+    pub(super) fn snapshot_control(&mut self, comment: bool) -> Result<String, DumpError> {
+        let mut body = String::new();
+        loop {
+            if comment && self.peek(0)? == Some(b'*') && self.peek(1)? == Some(b'/') {
+                self.take()?;
+                self.take()?;
+                return Ok(body);
+            }
+            if !comment && self.peek(0)? == Some(b';') {
+                return Ok(body);
+            }
+            let byte = self
+                .take()?
+                .filter(u8::is_ascii)
+                .ok_or_else(|| self.syntax("invalid snapshot directive"))?;
+            if body.len() >= 256 {
+                return Err(self.error(DumpProblem::Limit("snapshot directive")));
+            }
+            body.push(char::from(byte));
         }
     }
 
@@ -180,6 +224,18 @@ impl<R: BufRead> Lexer<R> {
             return Err(self.syntax(word));
         }
         Ok(())
+    }
+
+    /// [`Self::literal`], keeping up to `limit` bytes of it.
+    pub(super) fn literal_within(
+        &mut self,
+        keep: bool,
+        limit: usize,
+    ) -> Result<Option<Vec<u8>>, DumpError> {
+        self.value_limit = limit;
+        let value = self.literal(keep);
+        self.value_limit = MAX_SQL_VALUE_BYTES;
+        value
     }
 
     pub(super) fn literal(&mut self, keep: bool) -> Result<Option<Vec<u8>>, DumpError> {
@@ -342,7 +398,7 @@ impl<R: BufRead> Lexer<R> {
 
     fn collect(&self, value: &mut Option<Vec<u8>>, byte: u8) -> Result<(), DumpError> {
         if let Some(value) = value {
-            if value.len() == MAX_SQL_VALUE_BYTES {
+            if value.len() >= self.value_limit {
                 return Err(self.error(DumpProblem::Limit("retained value bytes")));
             }
             value.push(byte);

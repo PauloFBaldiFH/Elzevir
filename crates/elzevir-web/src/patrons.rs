@@ -12,11 +12,14 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronQuery, PatronRefusal,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::Money;
+use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_web_templates::{CategoryLine, I18n, StaffPatronCategories, StaffPatrons};
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::patron_account::typed_amount;
 use crate::patron_card::{ZoomScreen, patron_line, zoom};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -117,6 +120,14 @@ pub(crate) async fn search(
     {
         return Redirect::to(&format!("/equipe/leitores/{}", only.id.0)).into_response();
     }
+    let can_manage = session.identity.can(Permission::Patrons);
+    let detail_requests = match state.details.clone().filter(|_| can_manage) {
+        Some(details) => match tokio::task::spawn_blocking(move || details.waiting()).await {
+            Ok(Ok(waiting)) => waiting.len() as u64,
+            Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        },
+        None => 0,
+    };
     let t = &state.inner.i18n;
     let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
     render(&StaffPatrons {
@@ -128,8 +139,9 @@ pub(crate) async fn search(
             .map(|row| patron_line(t, row, &now))
             .collect(),
         zoom: zoom(&headers, ZoomScreen::PatronList),
-        can_manage: session.identity.can(Permission::Patrons),
+        can_manage,
         anonymized: params.anonimizado.as_deref() == Some("1"),
+        detail_requests,
     })
 }
 
@@ -175,6 +187,75 @@ pub(crate) struct CategoryForm {
     months: String,
     #[serde(default)]
     until: String,
+    /// `never`, `allowed` or `required` (docs/specs/circulation/guarantors.md, item 2).
+    #[serde(default)]
+    guarantee: String,
+    #[serde(default)]
+    may_guarantee: Option<String>,
+    /// The list of relationships, one per line (item 1).
+    #[serde(default)]
+    relationships: String,
+    /// What the guarantees may owe, empty for no limit (item 10).
+    #[serde(default)]
+    guarantees_limit: String,
+    /// What the family may owe, empty for no limit (item 10).
+    #[serde(default)]
+    family_limit: String,
+}
+
+/// A limit typed on the categories screen; `Ok(None)` when empty.
+fn typed_limit(text: &str) -> Result<Option<Money>, PatronRefusal> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    typed_amount(text)
+        .map(Some)
+        .ok_or(PatronRefusal::BadCategory)
+}
+
+/// A limit as its input shows it: empty for none.
+fn shown_limit(limit: Option<Money>) -> String {
+    limit.map_or_else(String::new, |Money(cents)| {
+        format!("{},{:02}", cents / 100, cents % 100)
+    })
+}
+
+/// The commands a form asks for, in order; `Err` with a refusal for a period that is
+/// neither months nor a date, an empty list for a form that makes no sense.
+fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRefusal> {
+    if form.action == "relationships" {
+        let names = form
+            .relationships
+            .lines()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect();
+        return Ok(vec![PatronCommand::SetRelationships(names)]);
+    }
+    let mut commands: Vec<PatronCommand> = category_change(form)?
+        .into_iter()
+        .map(PatronCommand::ChangeCategory)
+        .collect();
+    if let ("update", Some(id)) = (form.action.as_str(), form.id) {
+        let rule = match form.guarantee.as_str() {
+            "allowed" => GuaranteeRule::Allowed,
+            "required" => GuaranteeRule::Required,
+            _ => GuaranteeRule::Never,
+        };
+        commands.push(PatronCommand::ChangeCategory(
+            CategoryChange::SetGuarantee {
+                category: PatronCategoryId(id),
+                rule,
+                may_guarantee: form.may_guarantee.is_some(),
+                limits: GuaranteeLimits {
+                    guarantees: typed_limit(&form.guarantees_limit)?,
+                    family: typed_limit(&form.family_limit)?,
+                },
+            },
+        ));
+    }
+    Ok(commands)
 }
 
 /// The change a form asks for; `Err` with a refusal for a period that is neither months
@@ -221,17 +302,22 @@ pub(crate) async fn change_category(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let change = match category_change(&form) {
-        Ok(Some(change)) => change,
-        Ok(None) => return (StatusCode::BAD_REQUEST, "unknown change").into_response(),
+    let commands = match category_commands(&form) {
+        Ok(commands) if commands.is_empty() => {
+            return (StatusCode::BAD_REQUEST, "unknown change").into_response();
+        }
+        Ok(commands) => commands,
         Err(refusal) => {
             return refused_page(&state, &session, desk, refusal).await;
         }
     };
     let actor = session.identity.id;
     let writer = Arc::clone(&desk);
+    // The rules follow the name and period, and stop at the first refusal.
     let outcome = tokio::task::spawn_blocking(move || {
-        writer.apply(actor, PatronCommand::ChangeCategory(change))
+        commands
+            .into_iter()
+            .try_fold(None, |_, command| writer.apply(actor, command).map(Some))
     })
     .await;
     match outcome {
@@ -269,8 +355,12 @@ async fn categories_page(
     saved: bool,
     refused: Option<&'static str>,
 ) -> Response {
-    let categories = match tokio::task::spawn_blocking(move || desk.categories()).await {
-        Ok(Ok(categories)) => categories,
+    let read = tokio::task::spawn_blocking(move || {
+        Ok::<_, PatronDeskError>((desk.categories()?, desk.relationships()?))
+    })
+    .await;
+    let (categories, relationships) = match read {
+        Ok(Ok(read)) => read,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
@@ -292,9 +382,18 @@ async fn categories_page(
                     until,
                     patrons: t
                         .get_numbers("patron-category-patrons", &[("count", category.patrons)]),
+                    guarantee: match category.guarantee {
+                        GuaranteeRule::Never => "never",
+                        GuaranteeRule::Allowed => "allowed",
+                        GuaranteeRule::Required => "required",
+                    },
+                    may_guarantee: category.may_guarantee,
+                    guarantees_limit: shown_limit(category.limits.guarantees),
+                    family_limit: shown_limit(category.limits.family),
                 }
             })
             .collect(),
+        relationships: relationships.join("\n"),
         saved,
         refused,
     })

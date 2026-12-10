@@ -9,6 +9,9 @@ use crate::catalog::{AuthorityLink, NamePart, NewContribution, NewSubject};
 /// What the record says about the Work.
 pub(super) struct Work {
     pub(super) title: String,
+    /// The Hub the Work is an expression of: the uniform title (`130`, else `240`),
+    /// as LC's MARC-to-BIBFRAME conversion makes it (`bf:expressionOf` a `bf:Hub`).
+    pub(super) hub: Option<String>,
     pub(super) classification: Option<String>,
     pub(super) classification_scheme: Option<String>,
     pub(super) summary: Option<String>,
@@ -19,14 +22,25 @@ pub(super) struct Work {
 }
 
 pub(super) fn map(marc: &Marc<'_>) -> Result<Work, MappingError> {
-    let title = marc
+    let uniform = marc
         .first_text(b"130", b'a')
-        .or_else(|| marc.first_text(b"240", b'a'))
-        .or_else(|| marc.first_text(b"245", b'a'))
-        .ok_or(MappingError::MissingTitle)?;
+        .or_else(|| marc.first_text(b"240", b'a'));
+    // The uniform title names the Hub; the Work of a Hub is told apart from the other
+    // expressions by its own title, the title proper with its parts and subtitle
+    // (marc21-mapping.md, §1.5). A Work with no Hub keeps the title proper alone.
+    let title = if uniform.is_some() {
+        marc.first(b"245")
+            .map(super::instance::title)
+            .filter(|title| !title.is_empty())
+            .or_else(|| uniform.clone())
+    } else {
+        marc.first_text(b"245", b'a')
+    }
+    .ok_or(MappingError::MissingTitle)?;
     let (classification, classification_scheme) = super::classification::main(marc);
     Ok(Work {
         title,
+        hub: uniform,
         classification,
         classification_scheme,
         summary: marc.first_text(b"520", b'a'),
@@ -70,9 +84,17 @@ pub(super) fn split_codes(joined: &str) -> Vec<String> {
 pub(super) const CONTRIBUTION_TAGS: [&[u8; 3]; 6] =
     [b"100", b"110", b"111", b"700", b"710", b"711"];
 
-/// Tags of the subject fields.
+/// Tags of the subject fields of a thesaurus, as the model first read them; the stored
+/// records' backfills still read these alone.
 pub(super) const SUBJECT_TAGS: [&[u8; 3]; 8] = [
     b"600", b"610", b"611", b"630", b"648", b"650", b"651", b"655",
+];
+
+/// Tags of every subject field: those of [`SUBJECT_TAGS`], the uncontrolled index terms
+/// (`653`) and the local subjects (`690`), read in the record's order
+/// (local-subjects.md, item 1).
+pub(super) const ALL_SUBJECT_TAGS: [&[u8; 3]; 10] = [
+    b"600", b"610", b"611", b"630", b"648", b"650", b"651", b"653", b"655", b"690",
 ];
 
 fn contributions(marc: &Marc<'_>) -> Vec<NewContribution> {
@@ -115,6 +137,7 @@ fn contribution(tag: [u8; 3], field: DataField<'_>, primary: bool) -> Option<New
         primary,
         name_parts,
         identifiers,
+        authority: None,
     })
 }
 
@@ -196,9 +219,80 @@ pub(super) const fn name_part_code(agent: AgentKind, part: NamePartKind) -> u8 {
 }
 
 fn subjects(marc: &Marc<'_>) -> Vec<NewSubject> {
-    marc.data_in(&SUBJECT_TAGS)
-        .filter_map(|(tag, field)| subject_of(*tag, field))
+    marc.data_in(&ALL_SUBJECT_TAGS)
+        .flat_map(|(tag, field)| subjects_in(*tag, field))
         .collect()
+}
+
+/// The subjects one field of [`ALL_SUBJECT_TAGS`] describes: one for each `$a` of a `653`,
+/// at most one otherwise (local-subjects.md, items 5 and 6).
+pub(super) fn subjects_in(tag: [u8; 3], field: DataField<'_>) -> Vec<NewSubject> {
+    match &tag {
+        b"653" => uncontrolled_terms(field),
+        b"690" => local_subject(field).into_iter().collect(),
+        _ => subject_of(tag, field).into_iter().collect(),
+    }
+}
+
+/// A `690`: a topic read like a `650`, whose source is its `$2` or else `local`, the LC
+/// code of a locally assigned term (local-subjects.md, items 2 and 5).
+fn local_subject(field: DataField<'_>) -> Option<NewSubject> {
+    let mut subject = subject(SubjectKind::Topic, field)?;
+    subject.thesaurus = Some(field.raw(b'2').unwrap_or_else(|| LOCAL_SOURCE.to_owned()));
+    Some(subject)
+}
+
+/// The LC code of a locally assigned term (`id.loc.gov/vocabulary/subjectSchemes/local`).
+pub(super) const LOCAL_SOURCE: &str = "local";
+
+/// Each `$a` of a `653` as an uncontrolled term of the kind its second indicator gives,
+/// as LC's conversion reads it (`ConvSpec-600-662.xsl`; local-subjects.md, items 4 and 6).
+fn uncontrolled_terms(field: DataField<'_>) -> Vec<NewSubject> {
+    let kind = uncontrolled_kind(field.indicators[1]);
+    let identifiers = authority_links(field);
+    field
+        .subfields
+        .iter()
+        .filter(|subfield| subfield.code == b'a')
+        .filter_map(|subfield| text::clean(&subfield.value))
+        .map(|heading| NewSubject {
+            kind,
+            heading,
+            thesaurus: None,
+            uncontrolled: true,
+            subdivisions: Vec::new(),
+            name_parts: Vec::new(),
+            identifiers: identifiers.clone(),
+            authority: None,
+        })
+        .collect()
+}
+
+/// The kind of an uncontrolled term by the `653` second indicator.
+pub(super) const fn uncontrolled_kind(indicator: u8) -> SubjectKind {
+    match indicator {
+        b'1' => SubjectKind::Person,
+        b'2' => SubjectKind::Organization,
+        b'3' => SubjectKind::Meeting,
+        b'4' => SubjectKind::Temporal,
+        b'5' => SubjectKind::Place,
+        b'6' => SubjectKind::GenreForm,
+        _ => SubjectKind::Topic,
+    }
+}
+
+/// The `653` second indicator of an uncontrolled term's kind: the way back of
+/// [`uncontrolled_kind`], a topic blank as the oracle copy writes it.
+pub(super) const fn uncontrolled_indicator(kind: SubjectKind) -> u8 {
+    match kind {
+        SubjectKind::Person | SubjectKind::Family => b'1',
+        SubjectKind::Organization => b'2',
+        SubjectKind::Meeting => b'3',
+        SubjectKind::Temporal => b'4',
+        SubjectKind::Place => b'5',
+        SubjectKind::GenreForm => b'6',
+        SubjectKind::Topic | SubjectKind::Title => b' ',
+    }
 }
 
 /// The subject one field describes.
@@ -256,9 +350,11 @@ fn subject(kind: SubjectKind, field: DataField<'_>) -> Option<NewSubject> {
         kind,
         heading,
         thesaurus,
+        uncontrolled: false,
         subdivisions,
         name_parts,
         identifiers: authority_links(field),
+        authority: None,
     })
 }
 

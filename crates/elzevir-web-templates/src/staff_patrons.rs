@@ -24,6 +24,9 @@ pub struct StaffPatrons<'a> {
     pub can_manage: bool,
     /// Whether a patron was just anonymized.
     pub anonymized: bool,
+    /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
+    /// item 51).
+    pub detail_requests: u64,
 }
 
 /// One patron found.
@@ -85,6 +88,9 @@ pub struct StaffPatron<'a> {
     pub expired: bool,
     /// The edit form, for who manages patrons.
     pub edit_url: Option<String>,
+    /// The staff form of a purchase suggestion for this patron, for those who may make one
+    /// (docs/specs/acquisitions/suggestions.md, item 12).
+    pub suggest_url: Option<String>,
     /// The patron's id, for the circulation form.
     pub id: i64,
     /// Anti-forgery token of the session.
@@ -146,6 +152,23 @@ pub struct PatronHeader {
     /// The additional fields: name and value, a list value by its label
     /// (docs/specs/circulation/patron-attributes.md, item 12).
     pub extra: Vec<(String, String)>,
+    /// Who answers for the patron (docs/specs/circulation/guarantors.md, item 6).
+    pub guarantors: Vec<GuarantorRow>,
+    /// Whom the patron answers for.
+    pub guarantees: Vec<GuarantorRow>,
+    /// Whether the category requires a guarantor and there is none (item 5).
+    pub guarantor_missing: bool,
+}
+
+/// One guarantor or guarantee on the patron's page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GuarantorRow {
+    /// Their page, for a patron.
+    pub link: Option<String>,
+    /// Their name.
+    pub name: String,
+    /// The relationship; may be empty.
+    pub relationship: String,
 }
 
 /// One mark of how the patron stands, never colour alone.
@@ -305,6 +328,8 @@ pub struct StaffPatronCategories<'a> {
     pub csrf: &'a str,
     /// Every category, by name.
     pub categories: Vec<CategoryLine>,
+    /// The library's relationships, one per line (docs/specs/circulation/guarantors.md).
+    pub relationships: String,
     /// Whether the last change was stored.
     pub saved: bool,
     /// Message key of why the last change was refused.
@@ -324,6 +349,14 @@ pub struct CategoryLine {
     pub until: String,
     /// How many patrons it has, as a sentence.
     pub patrons: String,
+    /// `never`, `allowed` or `required`: whether its patrons have guarantors.
+    pub guarantee: &'static str,
+    /// Whether its patrons may be guarantors.
+    pub may_guarantee: bool,
+    /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
+    pub guarantees_limit: String,
+    /// What its patrons' families may owe (`12,50`), empty for no limit.
+    pub family_limit: String,
 }
 
 /// The additional patron fields (docs/specs/circulation/patron-attributes.md, item 3).
@@ -407,6 +440,9 @@ pub struct StaffPatronForm<'a> {
     pub anonymize: Option<AnonymizeSection>,
     /// The notices before and on the due date, on the edit form.
     pub due_notices: Option<crate::DueNoticesSection>,
+    /// Whether the mobile number shows: only when the library has a channel to the phone
+    /// (docs/specs/circulation/message-preferences.md, item 22).
+    pub mobile: bool,
 }
 
 /// The OPAC password part of the patron form (docs/specs/opac/patron-account.md, item 2).
@@ -451,6 +487,8 @@ pub struct PatronFormValues {
     pub email: String,
     /// Phone number.
     pub phone: String,
+    /// Mobile number, as typed or stored with `+`.
+    pub mobile_number: String,
     /// Postal address.
     pub address: String,
     /// Chosen branch id.
@@ -570,4 +608,115 @@ pub struct SlipLine {
     pub barcode: String,
     /// When it is due, as shown.
     pub due: String,
+}
+
+/// The form of a patron's guarantors (docs/specs/circulation/guarantors.md, items 3, 4
+/// and 6).
+#[derive(Template)]
+#[template(path = "staff_patron_guarantors.html")]
+pub struct StaffPatronGuarantors<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The patron's id.
+    pub id: i64,
+    /// The patron's name.
+    pub name: String,
+    /// One row per possible guarantor of the library: its index, card number and
+    /// relationship, as stored or typed.
+    pub rows: Vec<(usize, String, String)>,
+    /// The guarantor outside the library: name and relationship.
+    pub outside: (String, String),
+    /// The library's relationships, with any a stored link keeps that left the list;
+    /// empty when the library keeps none.
+    pub relationships: Vec<String>,
+    /// Whether the last change was stored.
+    pub saved: bool,
+    /// Message key of why the last change was refused.
+    pub refused: Option<&'static str>,
+    /// What the patron lets their guarantors see on the OPAC (item 13).
+    pub view: crate::OpacGuarantorView,
+}
+
+/// The import of patrons from a Koha spreadsheet
+/// (docs/specs/circulation/patron-sheet.md, item 15).
+#[derive(Template)]
+#[template(path = "staff_patron_sheet.html")]
+pub struct StaffPatronSheet<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The choices of the form, as sent last.
+    pub choices: &'a SheetChoices,
+    /// What the last preview or import did.
+    pub result: Option<SheetResult>,
+    /// Message key of why the file could not be read.
+    pub refused: Option<&'static str>,
+}
+
+/// The choices of the import form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetChoices {
+    /// `cardnumber`, or the Koha code or name of a unique additional field.
+    pub matchpoint: String,
+    /// `COLUMN=VALUE` lines.
+    pub defaults: String,
+    /// Koha columns a matched patron keeps, separated by commas.
+    pub preserve: String,
+    /// `kept`, `enrolment`, `today` or `existing`.
+    pub expiry: &'static str,
+    /// Whether a matched patron is overwritten.
+    pub overwrite: bool,
+    /// Whether a matched patron's password is overwritten.
+    pub overwrite_passwords: bool,
+    /// Whether the file's additional fields replace only those it names.
+    pub preserve_fields: bool,
+}
+
+impl Default for SheetChoices {
+    fn default() -> Self {
+        Self {
+            matchpoint: "cardnumber".to_owned(),
+            defaults: String::new(),
+            preserve: String::new(),
+            expiry: "kept",
+            overwrite: false,
+            overwrite_passwords: false,
+            preserve_fields: false,
+        }
+    }
+}
+
+/// What a preview or an import did: totals and lines by number, never a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetResult {
+    /// Whether it was written.
+    pub written: bool,
+    /// New patrons.
+    pub imported: usize,
+    /// Patrons overwritten.
+    pub overwritten: usize,
+    /// Lines that matched a patron left as it was.
+    pub already: usize,
+    /// Lines refused.
+    pub invalid: usize,
+    /// Restrictions added.
+    pub restrictions: usize,
+    /// Refused lines and guarantors left out, by number.
+    pub lines: Vec<SheetLineView>,
+    /// Columns not kept, with how many lines had them filled.
+    pub not_kept: Vec<(String, usize)>,
+}
+
+/// One line of the report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetLineView {
+    /// Its number in the file.
+    pub number: u64,
+    /// Koha's key of what happened.
+    pub key: &'static str,
+    /// The column it names.
+    pub column: String,
 }

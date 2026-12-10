@@ -1,0 +1,32 @@
+{# A purchase suggestion made by the staff for a patron or the library (docs/specs/acquisitions/suggestions.md, item 12). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("staff-suggestion-title") }}{% endblock %}
+{% block content %}
+<div class="staff-suggestion">
+<h1>{{ t.get("staff-suggestion-title") }}</h1>
+<p class="form-hint">{{ t.get("staff-suggestion-hint") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(found) = duplicate %}
+<div class="suggestion-duplicate" role="alert">
+  <p>{{ t.get("staff-suggestion-duplicate") }}</p>
+  <p><a href="{{ found.url }}">{{ found.title }}</a></p>
+</div>
+{% endif %}
+<form method="post" action="/equipe/aquisicao/sugestoes/nova">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if duplicate.is_some() %}<input type="hidden" name="confirmar" value="1">{% endif %}
+  <div class="suggestion-fields">
+    <label class="suggestion-field suggestion-card">
+      <span>{{ t.get("staff-suggestion-card") }}</span>
+      <input type="text" name="cartao" value="{{ card }}" maxlength="32" autocomplete="off">
+      <span class="form-hint">{% if let Some(holder) = holder %}<a href="{{ holder.url }}">{{ holder.name }}</a>{% else %}{{ t.get("staff-suggestion-card-hint") }}{% endif %}</span>
+    </label>
+  </div>
+  {% include "suggestion_fields.html" %}
+  <div class="suggestion-actions">
+    <button type="submit">{% if duplicate.is_some() %}{{ t.get("opac-suggestion-anyway") }}{% else %}{{ t.get("staff-suggestion-save") }}{% endif %}</button>
+  </div>
+</form>
+</div>
+{% endblock %}

@@ -17,7 +17,7 @@ use elzevir_app::opac::{self, RecordPage, ResultsPage};
 use elzevir_domain::catalog::{
     AgentKind, IdentifierKind, InstanceId, NoteKind, SubjectKind, WorkRelationKind,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::AppState;
 
@@ -128,15 +128,6 @@ async fn openapi() -> Response {
     response
 }
 
-/// Query string of the search.
-#[derive(Deserialize)]
-pub(crate) struct SearchParams {
-    #[serde(default)]
-    q: String,
-    #[serde(default)]
-    page: Option<String>,
-}
-
 /// One page of results (spec, item 6).
 #[derive(Serialize)]
 struct SearchJson {
@@ -201,16 +192,24 @@ fn material(material: Material) -> (Option<&'static str>, Option<&'static str>) 
     )
 }
 
-/// `GET /api/v1/search?q=&page=`.
-async fn search(State(state): State<AppState>, Query(params): Query<SearchParams>) -> Response {
-    // A page that is not a number is read as the first one, as on the OPAC.
-    let page = params
-        .page
-        .and_then(|page| page.parse::<usize>().ok())
-        .unwrap_or(1);
+/// `GET /api/v1/search?q=&page=` with the OPAC's advanced parameters (spec, item 6;
+/// advanced-search.md, item 61).
+async fn search(
+    State(state): State<AppState>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
     let ports = state.inner.opac.clone();
     let found = tokio::task::spawn_blocking(move || {
-        opac::search(&*ports.index, &*ports.catalog, &params.q, page)
+        // The API searches the catalog; the repository scope is the OPAC's (deposit.md,
+        // stage 5, item 4). A page that is not a number is read as the first one.
+        let params = crate::opac::SearchParams::of_api(&pairs);
+        let asked = opac::OpacSearch {
+            text: &params.q,
+            page: params.page,
+            refined: params.refined(),
+            ..opac::OpacSearch::default()
+        };
+        opac::search(&*ports.index, &*ports.catalog, None, &asked)
     })
     .await;
     match found {

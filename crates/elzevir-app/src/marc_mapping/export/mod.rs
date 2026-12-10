@@ -8,17 +8,22 @@
 use elzevir_domain::catalog::{
     AgentKind, AuthorityLinkKind, IdentifierKind, NoteKind, SubjectKind,
 };
+use elzevir_domain::statement::{Description, Value};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use std::borrow::Cow;
 
 use super::instance::{IDENTIFIER_TAGS, NOTE_TAGS, identifier_of, note_of};
 use super::items::{defaults, item_of};
-use super::work::{CONTRIBUTION_TAGS, SUBJECT_TAGS, contribution_of, name_part_code, subject_of};
+use super::work::{
+    ALL_SUBJECT_TAGS, CONTRIBUTION_TAGS, LOCAL_SOURCE, contribution_of, name_part_code,
+    subjects_in, uncontrolled_indicator,
+};
 use super::{DataField, Marc, marc_to_bibframe, responsibility};
 use crate::catalog::{
-    AuthorityLink, ItemData, NamePart, NewContribution, NewIdentifier, NewNote, NewRecord,
+    AuthorityLink, HubLink, ItemData, NamePart, NewContribution, NewIdentifier, NewNote, NewRecord,
     NewSubject,
 };
+use crate::listing::sort_key;
 
 mod admin;
 mod books;
@@ -29,9 +34,11 @@ mod described;
 mod fields;
 mod fixed;
 mod form;
+mod hosts;
 mod locators;
 mod national;
 mod notes;
+mod numbering;
 mod physical;
 mod provision;
 mod relations;
@@ -89,6 +96,16 @@ pub fn bibframe_to_marc(model: &NewRecord, original: Option<&Record>) -> Record 
     write_titles(&mut out, model, before.as_ref());
     write_publication(&mut out, model, before.as_ref());
     provision::write(
+        &mut out,
+        &model.instance.description,
+        before.as_ref().map(|b| &b.instance.description),
+    );
+    numbering::write(
+        &mut out,
+        &model.instance.description,
+        before.as_ref().map(|b| &b.instance.description),
+    );
+    hosts::write(
         &mut out,
         &model.instance.description,
         before.as_ref().map(|b| &b.instance.description),
@@ -189,21 +206,60 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
     if before.is_none_or(|b| {
         b.instance.title != instance.title
             || responsibility::of_description(&b.instance.description) != statement
+            || title_added(b) != title_added(model)
     }) {
         write_245(out, model, before, &statement);
     }
-    if before.is_none_or(|b| b.work_title != model.work_title) {
-        let main_title = instance.title.split(" : ").next().unwrap_or_default();
-        let tag = if first_index(out, *b"130").is_some() {
-            Some(*b"130")
-        } else if first_index(out, *b"240").is_some() || model.work_title != main_title {
-            Some(*b"240")
-        } else {
-            None
-        };
-        if let Some(tag) = tag {
-            set_subfield(out, tag, *b"10", b'a', Some(&model.work_title));
+    // The uniform title (`130`, else `240`) is the Hub's title: a Work of a Hub keeps its
+    // own title in the model, and the Hub comes back on import (marc21-mapping.md, §1.5).
+    let hub_title = |record: &NewRecord| match &record.hub {
+        Some(HubLink::Titled(title)) => Some(title.clone()),
+        _ => None,
+    };
+    // A Work taken out of its Hub into a series (series.md, item 10) drops the uniform
+    // title that named the Hub, language included; a `240` comes back below only for a
+    // Work title of its own. Records stored before Hubs came from `240` have no Hub either,
+    // so the new series relation is what tells the two apart.
+    let left_hub = model.hub.is_none()
+        && before.is_some_and(|b| {
+            b.hub.is_some()
+                && series_count(&model.work_description) > series_count(&b.work_description)
+        });
+    if left_hub {
+        out.fields
+            .retain(|field| !matches!(field.tag().as_bytes(), b"130" | b"240"));
+    }
+    let uniform = match (&model.hub, hub_title(model)) {
+        (_, Some(title)) => before
+            .is_none_or(|b| hub_title(b).as_ref() != Some(&title))
+            .then_some(title),
+        // A stored Hub keeps the uniform title the record already has.
+        (Some(_), None) => None,
+        (None, None) if left_hub => {
+            let main_title = instance.title.split(" : ").next().unwrap_or_default();
+            let own = sort_key(&model.work_title);
+            (own != sort_key(&instance.title) && own != sort_key(main_title))
+                .then(|| model.work_title.clone())
         }
+        (None, None) => {
+            let main_title = instance.title.split(" : ").next().unwrap_or_default();
+            (before.is_none_or(|b| b.work_title != model.work_title)
+                && (first_index(out, *b"240").is_some() || model.work_title != main_title))
+                .then(|| model.work_title.clone())
+        }
+    };
+    if let Some(uniform) = uniform {
+        let main_entry = model.contributions.iter().any(|c| c.primary);
+        let tag = if first_index(out, *b"130").is_some() {
+            *b"130"
+        } else if first_index(out, *b"240").is_some() || main_entry {
+            *b"240"
+        } else {
+            *b"130"
+        };
+        // `130`: no characters to ignore, second indicator blank; `240`: printed, none.
+        let indicators = if tag == *b"130" { *b"0 " } else { *b"10" };
+        set_subfield(out, tag, indicators, b'a', Some(&uniform));
     }
     let scalar =
         |part: fn(&NewRecord) -> &Option<String>| before.is_none_or(|b| part(b) != part(model));
@@ -237,11 +293,28 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
     classification::write(out, model, before);
 }
 
+/// How many series the Work is in (`relation` of relationship `series`).
+fn series_count(work: &Description) -> usize {
+    work.statements
+        .iter()
+        .filter(|statement| statement.property == "relation")
+        .filter(|statement| match &statement.value {
+            Value::Resource(relation) => relation.statements.iter().any(|part| {
+                part.property == "relationship"
+                    && matches!(&part.value, Value::Concept { scheme, code }
+                        if scheme == "relationship" && code == "series")
+            }),
+            _ => false,
+        })
+        .count()
+}
+
 /// The `245` with the ISBD punctuation of the LC way back: ` :` before the subtitle, ` /`
 /// before the statement of responsibility and a period at the end of `$b` or `$c`. The
 /// first indicator says whether the title is an added entry: it is when the Work has a main
 /// entry or a preferred title of its own; the second (characters to ignore) has no source
-/// in the model and is `0`.
+/// in the model and is `0`. Exporting from a stored source keeps its `245` and changes the
+/// first indicator only when the main entry came or went.
 fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, statements: &[&str]) {
     let statement = statements.first();
     let title = model.instance.title.as_str();
@@ -249,7 +322,7 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
         Some((main, rest)) => (main, Some(rest)),
         None => (title, None),
     };
-    let added = model.contributions.iter().any(|c| c.primary) || model.work_title != main;
+    let added = title_added(model);
     let indicators = [if added { b'1' } else { b'0' }, b'0'];
     let main = match (rest, statement) {
         (Some(_), _) => format!("{main} :"),
@@ -262,8 +335,17 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
     });
     if let Some(previous) = before
         && let Some(index) = first_index(out, *b"245")
-        && let Some(Field::Data { subfields, .. }) = out.fields.get_mut(index)
+        && let Some(Field::Data {
+            subfields,
+            indicators: kept,
+            ..
+        }) = out.fields.get_mut(index)
     {
+        // The source's indicator stays unless the main entry came or went (authorities.md,
+        // item 26): a record catalogued without a `1XX` has its title as main entry.
+        if title_added(previous) != added {
+            kept[0] = indicators[0];
+        }
         let (old_main, old_rest) = previous
             .instance
             .title
@@ -305,6 +387,14 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
     {
         edit_responsibilities(subfields, &[], statements);
     }
+}
+
+/// Whether the `245` is an added entry: the Work has a main entry, or a preferred title
+/// other than the Instance's main title (up to ` : `).
+fn title_added(record: &NewRecord) -> bool {
+    let title = record.instance.title.as_str();
+    let main = title.split_once(" : ").map_or(title, |(main, _)| main);
+    record.contributions.iter().any(|c| c.primary) || record.work_title != main
 }
 
 fn edit_responsibilities(fields: &mut Vec<Subfield>, prior: &[&str], edited: &[&str]) {
@@ -467,8 +557,8 @@ fn write_lists(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) 
         );
     }
     if before.is_none_or(|b| b.subjects != model.subjects) {
-        let current = mapped(out, &SUBJECT_TAGS, subject_of);
-        rebuild(out, &current, &model.subjects, subject_field, |_, _| None);
+        let current = mapped_many(out, &ALL_SUBJECT_TAGS, subjects_in);
+        rebuild_many(out, &current, &model.subjects, subject_field);
     }
     if before.is_none_or(|b| b.instance.identifiers != model.instance.identifiers) {
         let current = mapped(out, &IDENTIFIER_TAGS, |tag, field| {
@@ -623,8 +713,15 @@ fn rebuild<T: PartialEq>(
             }
         })
         .collect();
-    let insert_at = current.first().map(|(index, _, _)| *index);
-    for (index, _, _) in current.iter().rev() {
+    let indexes: Vec<usize> = current.iter().map(|(index, _, _)| *index).collect();
+    replace_fields(out, &indexes, fields);
+}
+
+/// Removes the fields at `indexes`, in ascending order, and puts `fields` where the first
+/// of them was, or in tag order when there was none.
+fn replace_fields(out: &mut Record, indexes: &[usize], fields: Vec<Field>) {
+    let insert_at = indexes.first().copied();
+    for index in indexes.iter().rev() {
         if *index < out.fields.len() {
             out.fields.remove(*index);
         }
@@ -635,6 +732,49 @@ fn rebuild<T: PartialEq>(
         }
         _ => insert_in_tag_order(out, fields),
     }
+}
+
+/// The fields of `tags` with the values each maps to, for a list where one field can give
+/// several values (a `653` gives one subject per `$a`); a field that gives none is left
+/// alone.
+fn mapped_many<T>(
+    out: &Record,
+    tags: &[&[u8; 3]],
+    mut map: impl FnMut([u8; 3], DataField<'_>) -> Vec<T>,
+) -> Vec<(usize, Vec<T>, Field)> {
+    mapped(out, tags, |tag, field| {
+        let values = map(tag, field);
+        (!values.is_empty()).then_some(values)
+    })
+}
+
+/// [`rebuild`] for [`mapped_many`]: an original field is reused when the wanted values
+/// that follow are exactly those it gives, in order; any other value gets a new field.
+fn rebuild_many<T: PartialEq>(
+    out: &mut Record,
+    current: &[(usize, Vec<T>, Field)],
+    wanted: &[T],
+    new: impl Fn(&T) -> Field,
+) {
+    let mut used = vec![false; current.len()];
+    let mut fields = Vec::new();
+    let mut rest = wanted;
+    while let Some(value) = rest.first() {
+        let reusable = current
+            .iter()
+            .zip(used.iter_mut())
+            .find(|((_, values, _), used)| !**used && rest.starts_with(values));
+        if let Some(((_, values, field), used)) = reusable {
+            *used = true;
+            fields.push(field.clone());
+            rest = rest.get(values.len()..).unwrap_or_default();
+        } else {
+            fields.push(new(value));
+            rest = rest.get(1..).unwrap_or_default();
+        }
+    }
+    let indexes: Vec<usize> = current.iter().map(|(index, _, _)| *index).collect();
+    replace_fields(out, &indexes, fields);
 }
 
 fn contribution_field(contribution: &NewContribution) -> Field {
@@ -714,6 +854,12 @@ fn link_subfield(link: &AuthorityLink) -> (u8, &str) {
 }
 
 fn subject_field(subject: &NewSubject) -> Field {
+    if subject.uncontrolled {
+        return uncontrolled_field(subject);
+    }
+    if subject.kind == SubjectKind::Topic && subject.thesaurus.as_deref() == Some(LOCAL_SOURCE) {
+        return local_field(subject);
+    }
     let (tag, first_indicator) = match subject.kind {
         SubjectKind::Person => (*b"600", b'1'),
         SubjectKind::Family => (*b"600", b'3'),
@@ -736,6 +882,14 @@ fn subject_field(subject: &NewSubject) -> Field {
         Some(other) => (b'7', Some(other)),
     };
     // The name cut into its parts, the subdivisions, the links, then the thesaurus.
+    let mut subfields = heading_subfields(subject);
+    subfields.extend(subject.identifiers.iter().map(link_subfield));
+    subfields.extend(source.map(|source| (b'2', source)));
+    data_field(tag, [first_indicator, second_indicator], &subfields)
+}
+
+/// A subject's heading as subfields: the name cut into its parts, then the subdivisions.
+fn heading_subfields(subject: &NewSubject) -> Vec<(u8, &str)> {
     let mut subfields: Vec<(u8, &str)> = Vec::new();
     for (kind, part) in subject_parts(subject) {
         match (kind, subject.kind.agent()) {
@@ -746,9 +900,27 @@ fn subject_field(subject: &NewSubject) -> Field {
             (None, None) => subfields.push((b'a', part)),
         }
     }
+    subfields
+}
+
+/// A local topic as `690`, both indicators blank, read back with the source `local`
+/// (local-subjects.md, item 9).
+fn local_field(subject: &NewSubject) -> Field {
+    let mut subfields = heading_subfields(subject);
     subfields.extend(subject.identifiers.iter().map(link_subfield));
-    subfields.extend(source.map(|source| (b'2', source)));
-    data_field(tag, [first_indicator, second_indicator], &subfields)
+    data_field(*b"690", *b"  ", &subfields)
+}
+
+/// An uncontrolled term as `653`: no level, the second indicator by its kind, the term in
+/// `$a` (local-subjects.md, item 9).
+fn uncontrolled_field(subject: &NewSubject) -> Field {
+    let mut subfields = vec![(b'a', subject.heading.as_str())];
+    subfields.extend(subject.identifiers.iter().map(link_subfield));
+    data_field(
+        *b"653",
+        [b' ', uncontrolled_indicator(subject.kind)],
+        &subfields,
+    )
 }
 
 /// The main heading (`None`) and each subdivision with its kind. The typed subdivisions are

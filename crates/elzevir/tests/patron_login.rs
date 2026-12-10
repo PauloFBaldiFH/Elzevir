@@ -20,6 +20,7 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::patron::{Cpf, Enrolment};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -136,6 +137,7 @@ fn library(data: &Path) -> i64 {
             date_of_birth: None,
             email: Some("ana@example.org".to_owned()),
             phone: None,
+            mobile_number: Some(MobileNumber::try_from("+5544998765432".to_owned()).unwrap()),
             address: None,
             branch,
             category,
@@ -664,4 +666,40 @@ fn the_staff_set_the_automatic_renewal_and_the_patron_only_when_allowed() {
     assert_eq!(location(&done), "/conta?aviso=avisos#due-notices-title");
     let account = request(address, "GET", "/conta", &patron, "");
     assert_eq!(auto_renew_box(&account), Some(true));
+}
+
+/// The form has no mobile number until a channel sends to it, so saving the patron keeps
+/// the stored one (message-preferences.md, item 14).
+#[test]
+fn saving_the_patron_keeps_the_mobile_number() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let (server, address) = start(data.path());
+    let lei = sign_in(address, "lei");
+    let edit = format!("/equipe/leitores/{ana}/editar");
+    let form = request(address, "GET", &edit, &lei, "");
+    assert!(!form.contains("+5544998765432"), "not on the form yet");
+    let saved = post(
+        address,
+        &edit,
+        &lei,
+        &format!(
+            "csrf={}&row_version=1&cardnumber=000123&cpf=&surname=Silva&first_name=Ana&branch=1&category=1&expires=2030-01-31",
+            csrf(&form)
+        ),
+    );
+    assert_status(&saved, 303);
+    drop(server);
+    let store = open(data.path());
+    let number: Option<String> = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT mobile_number FROM patrons WHERE id = ?1",
+                [ana],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(number.as_deref(), Some("+5544998765432"));
 }

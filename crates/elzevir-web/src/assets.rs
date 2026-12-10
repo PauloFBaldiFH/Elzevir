@@ -6,9 +6,13 @@ use axum::response::IntoResponse;
 
 const STYLESHEET: &str = include_str!("../assets/elzevir.css");
 const CATALOG_SCRIPT: &str = include_str!("../assets/elzevir-catalog.js");
+const ADVANCED_SCRIPT: &str = include_str!("../assets/elzevir-advanced.js");
+const PAGES_SCRIPT: &str = include_str!("../assets/elzevir-pages.js");
+const MARKDOWN_SCRIPT: &str = include_str!("../assets/elzevir-markdown.js");
 const IMPORT_SCRIPT: &str = include_str!("../assets/elzevir-import.js");
 const ICONS: &str = include_str!("../assets/elzevir-icons.svg");
 const MARK: &str = include_str!("../assets/elzevir-mark.svg");
+const WELCOME_CRAB: &str = include_str!("../assets/elzevir-welcome-crab.svg");
 const THEME_SCRIPT: &str = include_str!("../assets/elzevir-theme.js");
 const STAFF_SCRIPT: &str = include_str!("../assets/elzevir-staff.js");
 const OPAC_SCRIPT: &str = include_str!("../assets/elzevir-opac.js");
@@ -45,6 +49,38 @@ pub(crate) async fn catalog_script() -> impl IntoResponse {
     )
 }
 
+pub(crate) async fn advanced_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        ADVANCED_SCRIPT,
+    )
+}
+
+/// The page editor's script (page-builder.md, item 26).
+pub(crate) async fn pages_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        PAGES_SCRIPT,
+    )
+}
+
+/// The Markdown bar's script (page-builder.md, item 23).
+pub(crate) async fn markdown_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        MARKDOWN_SCRIPT,
+    )
+}
+
 pub(crate) async fn report_script() -> impl IntoResponse {
     (
         [
@@ -52,6 +88,29 @@ pub(crate) async fn report_script() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         include_str!("../assets/elzevir-reports.js"),
+    )
+}
+
+/// The canvas cords, shared by the staff listing and the OPAC record
+/// (docs/specs/opac/search-and-record.md, item 21).
+pub(crate) async fn cords_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-cords.js"),
+    )
+}
+
+/// The catalog card dialog (docs/specs/catalog/catalog-card.md, items 1 to 3).
+pub(crate) async fn card_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-card.js"),
     )
 }
 
@@ -82,6 +141,18 @@ pub(crate) async fn mark() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         MARK,
+    )
+}
+
+/// The librarian crab that greets the staff on the sign-in page
+/// (docs/specs/interface/appearance.md, item 14).
+pub(crate) async fn welcome_crab() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        WELCOME_CRAB,
     )
 }
 

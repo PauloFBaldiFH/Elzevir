@@ -37,12 +37,13 @@ fn may_change(session: &ActiveSession, audience: Audience) -> bool {
 }
 
 /// The cards of `notes` in board order; `session` is the staff member looking, `None`
-/// on the OPAC, which never names who wrote a note (spec, item 6).
-fn cards(notes: Vec<BoardNote>, session: Option<&ActiveSession>) -> Vec<BoardCard> {
+/// on the OPAC, which never names who wrote a note (spec, item 6). `before` cards come
+/// first on the board, so the colours carry on from them.
+fn cards(notes: Vec<BoardNote>, session: Option<&ActiveSession>, before: usize) -> Vec<BoardCard> {
     notes
         .into_iter()
         .enumerate()
-        .map(|(position, note)| BoardCard {
+        .map(|(index, note)| BoardCard {
             edit: session
                 .filter(|session| may_change(session, note.audience))
                 .map(|_| format!("/equipe/mural/{}", note.id.0)),
@@ -50,7 +51,7 @@ fn cards(notes: Vec<BoardNote>, session: Option<&ActiveSession>) -> Vec<BoardCar
             text: note.text,
             author: session.map(|_| note.author),
             day: note.on.strftime("%d/%m/%Y").to_string(),
-            color: note_color(position),
+            color: note_color(before + index),
             public: note.audience == Audience::Public,
         })
         .collect()
@@ -77,16 +78,25 @@ async fn read_notes(
     }
 }
 
-/// The notes of the staff home.
-pub(crate) async fn staff_cards(state: &AppState, session: &ActiveSession) -> Vec<BoardCard> {
-    cards(read_notes(state.board.clone(), None).await, Some(session))
+/// The notes of the staff home, after `before` news.
+pub(crate) async fn staff_cards(
+    state: &AppState,
+    session: &ActiveSession,
+    before: usize,
+) -> Vec<BoardCard> {
+    cards(
+        read_notes(state.board.clone(), None).await,
+        Some(session),
+        before,
+    )
 }
 
-/// The public notes of the OPAC home.
-pub(crate) async fn opac_cards(state: &AppState) -> Vec<BoardCard> {
+/// The public notes of the OPAC home, after `before` news.
+pub(crate) async fn opac_cards(state: &AppState, before: usize) -> Vec<BoardCard> {
     cards(
         read_notes(state.board.clone(), Some(Audience::Public)).await,
         None,
+        before,
     )
 }
 
@@ -415,7 +425,7 @@ mod tests {
 
     #[test]
     fn the_opac_never_names_the_author_nor_links_to_the_form() {
-        let shown = cards(vec![note(1, Audience::Public)], None);
+        let shown = cards(vec![note(1, Audience::Public)], None, 0);
         assert_eq!(shown[0].author, None);
         assert_eq!(shown[0].edit, None);
         assert_eq!(shown[0].day, "20/11/2026");
@@ -425,11 +435,11 @@ mod tests {
     #[test]
     fn only_administrators_get_to_edit_public_notes() {
         let notes = || vec![note(1, Audience::Public), note(2, Audience::Staff)];
-        let desk = cards(notes(), Some(&session(&[Permission::StaffInterface])));
+        let desk = cards(notes(), Some(&session(&[Permission::StaffInterface])), 0);
         assert_eq!(desk[0].edit, None);
         assert_eq!(desk[1].edit.as_deref(), Some("/equipe/mural/2"));
         assert_eq!(desk[1].color, "note-blue");
-        let admin = cards(notes(), Some(&session(&[Permission::Administration])));
+        let admin = cards(notes(), Some(&session(&[Permission::Administration])), 0);
         assert_eq!(admin[0].edit.as_deref(), Some("/equipe/mural/1"));
         assert_eq!(admin[0].author.as_deref(), Some("ana"));
     }

@@ -3,42 +3,51 @@
 //! (docs/specs/catalog/listing.md).
 
 use elzevir_app::authorities::AuthorityReader;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use elzevir_app::history::HistoryReader;
+use elzevir_app::hub_series::looks_like_series;
 
 use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
+use elzevir_app::advanced_search::Rows;
+use elzevir_app::browse::{BrowseField, BrowseFrom, BrowsePage};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReader};
+use elzevir_app::covers::ShownCover;
 use elzevir_app::editing::CatalogEditor;
 use elzevir_app::export::{
-    ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
+    Addressed, ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
 };
+use elzevir_app::field_search::FieldQuery;
 use elzevir_app::items::ItemGridSource;
 use elzevir_app::listing::{
     self, CatalogListing, FamilyCursor, FamilyHead, FamilyRow, InstanceRow, ItemPill, Match, Scan,
-    WorkRow,
+    SignalCount, WorkRow,
 };
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
-use elzevir_app::search::{FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope};
+use elzevir_app::repository::DiscoveryReader;
+use elzevir_app::search::{
+    DayRange, FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange,
+};
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_web_templates::{
-    AuthorityLine, BatchChoices, Cord, FacetStrip, FamilyLine, HubLine, I18n, InstanceLine,
-    PillLine, ScanLine, StaffCatalog, WorkLine, url_encode,
+    AuthorityLine, BatchChoices, CompactMeta, Cord, FacetStrip, FamilyLine, HeadingsView, HubLine,
+    I18n, InstanceLine, PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
-use crate::facets;
 use crate::icons::{
     NO_CONTENT, agent_icon, content_badge, item_icon, material_badges, signal_icon, subject_icon,
 };
 use crate::staff::current_session;
 use crate::{AppState, render};
+use crate::{facets, saved_searches};
 
 /// What the staff listing reads.
 #[derive(Clone)]
@@ -65,7 +74,7 @@ pub struct StaffPorts {
 }
 
 /// Query string of `/equipe/acervo`.
-struct CatalogParams {
+pub(crate) struct CatalogParams {
     q: String,
     /// Browsing: the family the page starts after.
     after: Option<String>,
@@ -73,13 +82,27 @@ struct CatalogParams {
     from: Option<String>,
     /// The filters in force (facetas.md, item 4).
     filters: Vec<Filter>,
+    /// The years of publication kept (advanced-search.md, item 3).
+    years: Option<YearRange>,
+    /// The acquisition range (advanced-search.md, item 47).
+    acquired: Option<DayRange>,
+    /// The advanced rows (advanced-search.md, item 6).
+    rows: Rows,
+    /// The rows joined, unless they are the plain search box (advanced-search.md, item 11).
+    advanced: Option<FieldQuery>,
+    /// The order asked for (advanced-search.md, item 10).
+    sort: Option<Sort>,
+    /// Whether the advanced search panel opens shown (advanced-search.md, item 13).
+    advanced_open: bool,
     /// The work list asked for, which text and filters override (facetas.md, item 14).
     list: Option<WorkList>,
+    /// The field row 1 browses and where its page starts (advanced-search.md, item 58).
+    browse: Option<(BrowseField, BrowseFrom)>,
 }
 
 impl CatalogParams {
     /// Reads the parameters, the last of each name winning, and every filter.
-    fn from_pairs(pairs: &[(String, String)]) -> Self {
+    pub(crate) fn from_pairs(pairs: &[(String, String)]) -> Self {
         let last = |name: &str| {
             pairs
                 .iter()
@@ -87,14 +110,56 @@ impl CatalogParams {
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.clone())
         };
+        let rows = Rows::from_pairs(pairs, true);
+        let advanced = if rows.is_box() { None } else { rows.query() };
+        let browse = elzevir_app::browse::browsed(&rows, pairs);
         Self {
+            browse,
             q: last("q").unwrap_or_default(),
             after: last("after"),
             from: last("from"),
             filters: facets::filters_of(pairs),
+            years: facets::years_of(pairs),
+            acquired: facets::acquired_of(pairs),
+            rows,
+            advanced,
+            sort: last(facets::SORT_PARAM)
+                .as_deref()
+                .and_then(Sort::from_name),
+            advanced_open: last("advanced").as_deref() == Some("1"),
             list: last(facets::LIST_PARAM)
                 .as_deref()
                 .and_then(WorkList::from_name),
+        }
+    }
+
+    /// What the index is asked: the box's text, or the rows joined when they are more
+    /// than the box, with the filters and the range.
+    pub(crate) fn asked(&self) -> SearchQuery<'_> {
+        // Browsing lists the whole catalog's headings; the panel counts the whole catalog.
+        if self.browse.is_some() {
+            return SearchQuery::words("");
+        }
+        SearchQuery {
+            text: if self.advanced.is_some() { "" } else { &self.q },
+            rows: self.advanced.as_ref(),
+            filters: &self.filters,
+            years: self.years,
+            sort: self.sort,
+            acquired: self.acquired,
+        }
+    }
+
+    /// What the strip and the next page's link carry.
+    pub(crate) fn listing(&self) -> facets::Asked<'_> {
+        facets::Asked {
+            path: facets::STAFF_LISTING,
+            query: &self.rows.first.text,
+            rows: &self.rows,
+            filters: &self.filters,
+            years: self.years,
+            acquired: self.acquired,
+            sort: self.sort,
         }
     }
 }
@@ -104,9 +169,19 @@ struct Read {
     page: Page,
     codes: CodeLists,
     counts: Option<FacetCounts>,
-    /// The saved lists, for the strip and the selection bar; empty for rows alone.
-    saved: Vec<SavedList>,
+    /// The saved lists and searches; empty for rows alone.
+    saved: Saved,
     params: CatalogParams,
+    /// The corrected rows, when a search with words found nothing (advanced-search.md,
+    /// item 60).
+    suggestion: Option<Rows>,
+}
+
+/// What the team saved, for the strip and the selection bar.
+#[derive(Default)]
+struct Saved {
+    lists: Vec<SavedList>,
+    searches: Vec<elzevir_app::saved_searches::SavedSearch>,
 }
 
 /// One page, as read.
@@ -116,6 +191,130 @@ enum Page {
     Search(listing::SearchPage, Scan),
     /// A work list.
     List(worklist::ListPage, WorkList),
+    /// A page of a field's headings (advanced-search.md, item 58).
+    Headings(BrowsePage, BrowseField),
+}
+
+impl Page {
+    /// The families of the page.
+    fn rows(&self) -> &[FamilyRow] {
+        match self {
+            Self::Browse(page) => &page.rows,
+            Self::Search(page, _) => &page.rows,
+            Self::List(page, _) => &page.rows,
+            Self::Headings(..) => &[],
+        }
+    }
+}
+
+/// The main cover of each Instance of `page`, read for all at once. Without covers, or
+/// when they cannot be read, the page shows the placeholders (covers.md, item 11).
+fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, ShownCover> {
+    let Some(covers) = &state.covers else {
+        return BTreeMap::new();
+    };
+    covers
+        .main_covers(&page_instances(page))
+        .unwrap_or_default()
+}
+
+/// Every Instance of a page's rows.
+fn page_instances(page: &Page) -> Vec<InstanceId> {
+    page.rows()
+        .iter()
+        .flat_map(|row| row.works.iter())
+        .flat_map(|work| work.instances.iter())
+        .map(|instance| instance.id)
+        .collect()
+}
+
+/// The deposit state of each Instance of a page that has a deposit, read when the canvas
+/// draws digital files (docs/specs/repository/deposit.md, stage 5, item 16).
+pub(crate) type DepositStates = BTreeMap<InstanceId, elzevir_app::repository::DepositState>;
+
+/// `line` with the main cover of each of its Instances, read for all at once: the OPAC
+/// canvas draws them as the staff card does (search-and-record.md, item 21). Covers that
+/// cannot be read leave the placeholders.
+pub(crate) fn with_main_covers(state: &AppState, line: FamilyLine) -> FamilyLine {
+    let Some(covers) = &state.covers else {
+        return line;
+    };
+    let instances: Vec<InstanceId> = line
+        .works
+        .iter()
+        .flat_map(|work| work.instances.iter())
+        .map(|instance| InstanceId(instance.id))
+        .collect();
+    // Unreadable covers leave the placeholders, as on the staff page (covers.md, item 11).
+    let found = covers.main_covers(&instances).unwrap_or_default();
+    with_covers(line, &found)
+}
+
+/// Puts each Instance's main cover on its line (covers.md, item 11).
+/// The notice "New → Digital deposit" lands with (deposit.md, stage 5, item 17).
+fn new_notice(
+    state: &AppState,
+    can_catalogue: bool,
+    pairs: &[(String, String)],
+) -> Option<&'static str> {
+    let asked = pairs
+        .iter()
+        .any(|(name, value)| name == "novo" && value == "deposito");
+    (asked && can_catalogue && state.desk.is_some()).then_some("digital-card-new-notice")
+}
+
+/// What a page's lines carry besides their rows, read with them.
+struct Decor {
+    /// Each Instance's main cover (covers.md, item 11).
+    covers: BTreeMap<InstanceId, ShownCover>,
+    /// Each Instance's deposit, when the canvas draws digital files.
+    deposits: Option<DepositStates>,
+    /// Each Instance's hosts and part count (parts-and-host.md, items 19 and 20).
+    hosts: crate::host_parts::PageHosts,
+}
+
+impl Decor {
+    /// A row as the listing draws it.
+    fn line(&self, row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
+        let line = with_covers(family_line(row, codes, t), &self.covers);
+        let line = crate::host_parts::with_hosts(line, &self.hosts);
+        with_deposits(line, self.deposits.as_ref())
+    }
+}
+
+/// `line` with each Instance's "Digital files" card or offer, when the canvas draws them.
+fn with_deposits(mut line: FamilyLine, deposits: Option<&DepositStates>) -> FamilyLine {
+    let Some(deposits) = deposits else {
+        return line;
+    };
+    for instance in line
+        .works
+        .iter_mut()
+        .flat_map(|work| work.instances.iter_mut())
+    {
+        instance.digital = deposits.get(&InstanceId(instance.id)).map_or(
+            elzevir_web_templates::DigitalFiles::Offer,
+            |state| elzevir_web_templates::DigitalFiles::Deposit {
+                state_key: crate::repository_staff::state_key(*state),
+            },
+        );
+    }
+    line
+}
+
+fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, ShownCover>) -> FamilyLine {
+    for instance in line
+        .works
+        .iter_mut()
+        .flat_map(|work| work.instances.iter_mut())
+    {
+        let shown = covers.get(&InstanceId(instance.id));
+        instance.cover_image = shown.map(ShownCover::thumbnail_url);
+        instance.cover_sketch = shown
+            .and_then(ShownCover::sketch)
+            .map(|sketch| sketch.as_str().to_owned());
+    }
+    line
 }
 
 /// The ports a page reads, borrowed.
@@ -124,6 +323,9 @@ struct Readers<'a> {
     index: &'a dyn SearchIndex,
     catalog: &'a dyn CatalogReader,
     work_lists: &'a dyn WorkListReader,
+    /// The repository, for the names of its digital collections (deposit.md, stage 5,
+    /// item 22).
+    repository: Option<&'a dyn DiscoveryReader>,
 }
 
 impl<'a> Readers<'a> {
@@ -133,6 +335,10 @@ impl<'a> Readers<'a> {
             index: &*state.inner.opac.index,
             catalog: &*state.inner.opac.catalog,
             work_lists: &*state.inner.staff_ports.work_lists,
+            repository: state
+                .repository
+                .as_ref()
+                .map(|access| &*access.port as &dyn DiscoveryReader),
         }
     }
 }
@@ -151,7 +357,13 @@ fn read_rows(
         ..
     } = *readers;
     let filters = &params.filters;
-    if let Some((list, query)) = list.filter(|_| plain) {
+    if let Some((field, from)) = &params.browse {
+        readers
+            .index
+            .browse(*field, from, SearchScope::Staff)
+            .map(|page| Page::Headings(page, *field))
+            .map_err(drop)
+    } else if let Some((list, query)) = list.filter(|_| plain) {
         // A malformed offset is read as the first page.
         let from = params.from.as_deref().and_then(|from| from.parse().ok());
         worklist::page(work_lists, listing, query, from.unwrap_or(0))
@@ -166,12 +378,12 @@ fn read_rows(
     } else if let Some(from) = &params.from {
         // A later page of a text search: the scan rule saw the first one.
         let from = from.parse::<usize>().unwrap_or(0);
-        listing::search(index, listing, &params.q, filters, from)
+        listing::search(index, listing, &params.asked(), from)
             .map(|page| Page::Search(page, Scan::Text))
             .map_err(drop)
-    } else if !filters.is_empty() {
-        // A filtered search lists what passes; a code typed there is just text.
-        listing::search(index, listing, &params.q, filters, 0)
+    } else if !filters.is_empty() || params.years.is_some() || params.advanced.is_some() {
+        // A filtered or advanced search lists what passes; a code typed there is just text.
+        listing::search(index, listing, &params.asked(), 0)
             .map(|page| Page::Search(page, Scan::Text))
             .map_err(drop)
     } else {
@@ -180,7 +392,7 @@ fn read_rows(
         match &scan {
             Scan::Known(owner) => listing::scanned_page(listing, &params.q, owner).map_err(drop),
             Scan::NewIsbn(_) | Scan::Text => {
-                listing::search(index, listing, &params.q, &[], 0).map_err(drop)
+                listing::search(index, listing, &SearchQuery::words(&params.q), 0).map_err(drop)
             }
         }
         .map(|page| Page::Search(page, scan))
@@ -200,19 +412,16 @@ fn read_page(
         index,
         catalog,
         work_lists,
+        repository,
         ..
     } = *readers;
-    let codes = catalog.codes().map_err(drop)?;
-    let filters = &params.filters;
-    let plain = params.q.trim().is_empty() && filters.is_empty();
+    let mut codes = catalog.codes().map_err(drop)?;
+    let asked = params.asked();
+    let plain = asked.is_plain();
     // The facets are counted on other cores while the page is read: over a filter that
     // matches most of a large catalog they take as long as the rest of the page
     // (facetas.md, item 12). A work list has none; a scanned code's are dropped.
     let faceted = !(rows_only || plain && list.is_some());
-    let asked = SearchQuery {
-        text: &params.q,
-        filters,
-    };
     let (page, counts) = std::thread::scope(|scope| {
         let counting = faceted.then(|| scope.spawn(|| index.facets(&asked, SearchScope::Staff)));
         let page = read_rows(readers, &params, list, plain);
@@ -225,10 +434,28 @@ fn read_page(
     })?;
     // A scanned code's page is that family alone.
     let counts = counts.filter(|_| !matches!(&page, Page::Search(_, Scan::Known(_))));
+    codes.digital_collections =
+        facets::digital_collection_names(repository, counts.as_ref(), &params.filters)
+            .map_err(drop)?;
+    let suggestion = match &page {
+        Page::Search(found, Scan::Text) if found.total == 0 && !rows_only => {
+            elzevir_app::spelling::suggestion(
+                index,
+                &params.rows,
+                params.asked(),
+                SearchScope::Staff,
+            )
+            .map_err(drop)?
+        }
+        _ => None,
+    };
     let saved = if rows_only {
-        Vec::new()
+        Saved::default()
     } else {
-        work_lists.saved_lists().map_err(drop)?
+        Saved {
+            lists: work_lists.saved_lists().map_err(drop)?,
+            searches: work_lists.saved_searches().map_err(drop)?,
+        }
     };
     Ok(Read {
         page,
@@ -236,10 +463,34 @@ fn read_page(
         counts,
         saved,
         params,
+        suggestion,
     })
 }
 
-/// `GET /equipe/acervo?q=&after=&from=&f=`: the listing, or a search when `q` or a filter
+/// The strip over a page: a work list's menu, or the facets of a search or browse page
+/// when they were counted.
+fn facet_strip(
+    page: &Page,
+    counts: Option<FacetCounts>,
+    params: &CatalogParams,
+    rows_only: bool,
+    t: &I18n,
+    codes: &CodeLists,
+) -> Option<FacetStrip> {
+    match (page, counts) {
+        (Page::List(list, _), _) if !rows_only => Some(facets::list_strip(list.rows.is_empty())),
+        (_, Some(counts)) => Some(facets::strip(
+            params.listing(),
+            counts,
+            params.advanced_open,
+            t,
+            codes,
+        )),
+        _ => None,
+    }
+}
+
+/// `GET /equipe/acervo?q=&after=&from=&f=&year_from=&year_to=`: the listing, or a search when `q` or a filter
 /// is given, with the facets strip. An HTMX request for the next page gets only the rows.
 pub(crate) async fn catalog(
     State(state): State<AppState>,
@@ -250,51 +501,75 @@ pub(crate) async fn catalog(
         return Redirect::to("/equipe/login").into_response();
     };
     let params = CatalogParams::from_pairs(&pairs);
-    let list = params
-        .list
-        .map(|list| list_query(list, session.identity.id, &state.inner.config.time_zone));
-    if list.as_ref().is_some_and(Option::is_none) {
+    let Some(list) = params.list.map_or(Some(None), |list| {
+        list_query(list, session.identity.id, &state.inner.config.time_zone).map(Some)
+    }) else {
         return (StatusCode::SERVICE_UNAVAILABLE, "clock unavailable").into_response();
-    }
-    let list = list.flatten();
-    let reading = state.clone();
+    };
     let rows_only = rows_only(&headers);
-    let read = tokio::task::spawn_blocking(move || {
-        read_page(&Readers::of(&reading), params, list, rows_only)
-    })
-    .await;
-    let Ok(Ok(Read {
-        page,
-        codes,
-        counts,
-        saved,
-        params,
-    })) = read
+    let can_catalogue = session.identity.can(Permission::Cataloguing);
+    let Some((
+        Read {
+            page,
+            codes,
+            counts,
+            saved,
+            params,
+            suggestion,
+        },
+        decor,
+    )) = read_with_covers(&state, params, list, rows_only, can_catalogue).await
     else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
-    let query = params.q.trim();
-    let strip = match (&page, counts) {
-        (Page::List(list, name), _) if !rows_only => {
-            Some(facets::list_strip(*name, list.rows.is_empty()))
-        }
-        (_, Some(counts)) => Some(facets::strip(query, &params.filters, counts, t, &codes)),
-        _ => None,
-    };
-    let can_catalogue = session.identity.can(Permission::Cataloguing);
+    let strip = facet_strip(&page, counts, &params, rows_only, t, &codes);
+    let notice_key = new_notice(&state, can_catalogue, &pairs);
     let can_circulate = state.loans.is_some() && session.identity.can(Permission::Circulation);
-    let (strip, batch) = with_saved(strip, &page, &saved, &codes, can_catalogue, rows_only);
+    let (mut strip, batch) =
+        with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
+    let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
+    saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
-    let lines = |rows: &[FamilyRow]| -> Vec<FamilyLine> {
-        rows.iter().map(|row| family_line(row, &codes, t)).collect()
+    let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
+    let page = StaffCatalog {
+        t: &state.inner.i18n,
+        csrf: &session.csrf,
+        can_catalogue,
+        can_circulate,
+        can_subscribe: state.subscriptions.is_some()
+            && session.identity.can(Permission::CreateSubscriptions),
+        query: shown.query,
+        total: shown.total,
+        scan: shown.scan,
+        rows: shown.rows,
+        next_url: shown.next_url,
+        strip,
+        batch,
+        zoom,
+        authority_sources: source_names(&state),
+        notice_key,
+        headings: shown.headings,
+        suggestion: suggestion
+            .map(|fixed| crate::browse_view::suggestion(&fixed, params.listing())),
     };
-    let page = match &page {
-        Page::Browse(page) => StaffCatalog {
-            t: &state.inner.i18n,
-            csrf: &session.csrf,
-            can_catalogue,
-            can_circulate,
+    respond(&page, rows_only)
+}
+
+/// What the listing shows of the page read.
+fn shown<'a>(
+    page: &'a Page,
+    params: &'a CatalogParams,
+    decor: &Decor,
+    codes: &CodeLists,
+    t: &I18n,
+    can_catalogue: bool,
+) -> Shown<'a> {
+    let lines = |rows: &[FamilyRow]| -> Vec<FamilyLine> {
+        rows.iter().map(|row| decor.line(row, codes, t)).collect()
+    };
+    match page {
+        Page::Browse(page) => Shown {
             query: "",
             total: None,
             scan: None,
@@ -303,34 +578,24 @@ pub(crate) async fn catalog(
                 .next
                 .as_ref()
                 .map(|next| format!("/equipe/acervo?after={}", url_encode(&next.token()))),
-            strip,
-            batch,
-            zoom,
+            headings: None,
         },
-        Page::Search(page, scan) => StaffCatalog {
-            t: &state.inner.i18n,
-            csrf: &session.csrf,
-            can_catalogue,
-            can_circulate,
-            query: &page.query,
+        Page::Search(page, scan) => Shown {
+            // An advanced search's box shows row 1's text.
+            query: if params.advanced.is_some() {
+                &params.rows.first.text
+            } else {
+                &page.query
+            },
             total: Some(page.total),
             scan: scan_line(scan, can_catalogue),
             rows: opened(lines(&page.rows)),
-            next_url: page.next.map(|from| {
-                format!(
-                    "{}&from={from}",
-                    facets::listing_url(&page.query, &params.filters)
-                )
-            }),
-            strip,
-            batch,
-            zoom,
+            next_url: page
+                .next
+                .map(|from| format!("{}&from={from}", params.listing().url())),
+            headings: None,
         },
-        Page::List(page, list) => StaffCatalog {
-            t: &state.inner.i18n,
-            csrf: &session.csrf,
-            can_catalogue,
-            can_circulate,
+        Page::List(page, list) => Shown {
             query: "",
             total: None,
             scan: None,
@@ -338,12 +603,65 @@ pub(crate) async fn catalog(
             next_url: page
                 .next
                 .map(|from| format!("{}&from={from}", facets::list_url(*list))),
-            strip,
-            batch,
-            zoom,
+            headings: None,
         },
-    };
-    respond(&page, rows_only)
+        Page::Headings(page, field) => Shown {
+            query: &params.rows.first.text,
+            total: None,
+            scan: None,
+            rows: Vec::new(),
+            next_url: None,
+            headings: Some(crate::browse_view::view(page, *field, params.listing())),
+        },
+    }
+}
+
+/// What a listing page shows of what it read.
+struct Shown<'a> {
+    query: &'a str,
+    total: Option<usize>,
+    scan: Option<ScanLine>,
+    rows: Vec<FamilyLine>,
+    next_url: Option<String>,
+    headings: Option<HeadingsView>,
+}
+
+/// The page, and the main cover of each of its Instances, read off the async runtime.
+async fn read_with_covers(
+    state: &AppState,
+    params: CatalogParams,
+    list: Option<(WorkList, WorkListQuery)>,
+    rows_only: bool,
+    catalogues: bool,
+) -> Option<(Read, Decor)> {
+    let reading = state.clone();
+    tokio::task::spawn_blocking(move || {
+        let read = read_page(&Readers::of(&reading), params, list, rows_only).ok()?;
+        let covers = main_covers(&reading, &read.page);
+        let instances = page_instances(&read.page);
+        let deposits = crate::repository_staff::deposit_states(&reading, catalogues, &instances);
+        let hosts = crate::host_parts::page_hosts(&reading, &instances);
+        Some((
+            read,
+            Decor {
+                covers,
+                deposits,
+                hosts,
+            },
+        ))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// The names of the authority sources a form row searches (editing.md, item 51).
+fn source_names(state: &AppState) -> Vec<String> {
+    state
+        .authority_sources
+        .as_ref()
+        .map(|sources| sources.authority_sources())
+        .unwrap_or_default()
 }
 
 /// The search form swaps the whole list and picks it from a full page; the next-page loader
@@ -474,10 +792,10 @@ pub(crate) async fn export_marc(
     let Some(format) = RecordFormat::of(params.format.as_deref()) else {
         return (StatusCode::BAD_REQUEST, "unknown format").into_response();
     };
-    let records = Arc::clone(&state.inner.staff_ports.records);
+    let records = addressed_records(&state, &headers);
     let written = tokio::task::spawn_blocking(move || {
         export_record(
-            &*records,
+            &records,
             InstanceId(id),
             format,
             &ExportOptions::default().limits,
@@ -558,13 +876,35 @@ pub(crate) async fn export_bibframe(
     }
 }
 
-/// The configured base of the BIBFRAME IRIs, else the requested host's `/bibframe`. A host
-/// with characters no host name has is refused, so it never reaches an IRI.
+/// The configured base of the BIBFRAME IRIs, else the requested host's `/bibframe`, with
+/// the requested host as the server's address for the covers' images (covers.md, item 13).
+/// A host with characters no host name has is refused, so it never reaches an IRI.
 fn iri_base(state: &AppState, headers: &HeaderMap) -> Option<IriBase> {
-    if let Some(base) = &state.inner.config.iri_base {
-        return Some(IriBase::new(base));
-    }
-    request_origin(state, headers).map(|origin| IriBase::new(&format!("{origin}/bibframe")))
+    let origin = request_origin(state, headers);
+    let base = match (&state.inner.config.iri_base, &origin) {
+        (Some(base), _) => IriBase::new(base),
+        (None, Some(origin)) => IriBase::new(&format!("{origin}/bibframe")),
+        (None, None) => return None,
+    };
+    Some(match origin {
+        Some(origin) => base.with_server(&origin),
+        None => base,
+    })
+}
+
+/// The staff's records with the address a deposit's `856` is written with: the configured
+/// public address, else the requested host (docs/specs/repository/deposit.md, item 26).
+pub(crate) fn addressed_records(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Addressed<Arc<dyn RecordSource + Send + Sync>> {
+    let address = state
+        .inner
+        .config
+        .public_address
+        .clone()
+        .or_else(|| request_origin(state, headers));
+    Addressed::new(Arc::clone(&state.inner.staff_ports.records), address)
 }
 
 /// `https://` (or `http://` without secure cookies) and the requested host. A host with
@@ -583,32 +923,98 @@ pub(crate) fn request_origin(state: &AppState, headers: &HeaderMap) -> Option<St
     valid.then(|| format!("{scheme}://{host}"))
 }
 
-fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
-    let hub = match (row.cursor.head, &row.hub_title) {
-        (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
-            id: id.0,
-            title: title.clone(),
-        }),
-        _ => None,
-    };
-    let mut authorities: Vec<AuthorityLine> = Vec::new();
-    // Each agent and subject once in the column, whichever Works name it.
-    let mut key_of = |fields: Option<String>, line: AuthorityLine| {
-        let known = authorities
+/// The other title, forms, audience, coverage and summary of the family's first Work.
+fn compact_meta(row: &FamilyRow) -> CompactMeta {
+    row.works
+        .first()
+        .map_or_else(CompactMeta::default, |work| CompactMeta {
+            other_title: work.other_titles.first().cloned(),
+            genres: (!work.genres.is_empty()).then(|| work.genres.join(" / ")),
+            audience: work.audience.clone(),
+            coverage: (!work.coverage.is_empty()).then(|| work.coverage.join(" / ")),
+            summary: work.summary.clone(),
+        })
+}
+
+/// The cords from a Work's authorities: its main entry, other contributors and subjects,
+/// each given its block in `column` once, whichever Works name it (listing.md, item 45j).
+fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord> {
+    let mut cords = Vec::new();
+    let mut add = |fields: Option<String>, line: AuthorityLine, label_key: &'static str| {
+        let known = column
             .iter()
-            .find(|a| a.subject == line.subject && a.name == line.name && a.fields == fields);
-        if let Some(known) = known {
-            known.key
-        } else {
-            let key = authorities.len();
-            authorities.push(AuthorityLine {
+            .find(|a| a.subject == line.subject && a.name == line.name && a.fields == fields)
+            .map(|known| known.key);
+        let key = known.unwrap_or_else(|| {
+            let key = column.len();
+            column.push(AuthorityLine {
                 key,
                 fields,
                 ..line
             });
             key
-        }
+        });
+        cords.push(Cord {
+            node: format!("a{key}"),
+            label_key,
+        });
     };
+    let agent_line = |name: &str, kind: AgentKind| AuthorityLine {
+        key: 0,
+        name: name.to_owned(),
+        fields: None,
+        pill_key: "staff-badge-agent",
+        subject: false,
+        icon: agent_icon(kind),
+    };
+    if let Some((kind, name)) = &work.main_contributor {
+        let fields = work
+            .main_agent
+            .map(|agent| format!("/equipe/acervo/autoridade/{}/campos", agent.0));
+        let label = if work.main_entry {
+            "staff-cord-written-by"
+        } else {
+            "staff-cord-contributor"
+        };
+        add(fields, agent_line(name, *kind), label);
+    }
+    for agent in &work.other_agents {
+        let fields = Some(format!("/equipe/acervo/autoridade/{}/campos", agent.id.0));
+        add(
+            fields,
+            agent_line(&agent.heading, agent.kind),
+            "staff-cord-contributor",
+        );
+    }
+    for subject in &work.subjects {
+        let line = AuthorityLine {
+            key: 0,
+            name: subject.heading.clone(),
+            fields: None,
+            pill_key: "staff-badge-subject",
+            subject: true,
+            icon: subject_icon(subject.kind),
+        };
+        let fields = Some(format!("/equipe/acervo/assunto/{}/campos", subject.id.0));
+        add(fields, line, "staff-cord-about");
+    }
+    cords
+}
+
+pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
+    let hub = match (row.cursor.head, &row.hub_title) {
+        (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
+            id: id.0,
+            title: title.clone(),
+            series_warning: looks_like_series(
+                row.works
+                    .iter()
+                    .map(|work| (work.title.as_str(), work.languages.as_slice())),
+            ),
+        }),
+        _ => None,
+    };
+    let mut authorities: Vec<AuthorityLine> = Vec::new();
     let works = row
         .works
         .iter()
@@ -620,41 +1026,7 @@ fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
                     label_key: "staff-cord-work",
                 });
             }
-            if let Some((kind, name)) = &work.main_contributor {
-                let key = key_of(
-                    work.main_agent
-                        .map(|agent| format!("/equipe/acervo/autoridade/{}/campos", agent.0)),
-                    AuthorityLine {
-                        key: 0,
-                        name: name.clone(),
-                        fields: None,
-                        pill_key: "staff-badge-agent",
-                        subject: false,
-                        icon: agent_icon(*kind),
-                    },
-                );
-                cords.push(Cord {
-                    node: format!("a{key}"),
-                    label_key: "staff-cord-written-by",
-                });
-            }
-            for subject in &work.subjects {
-                let key = key_of(
-                    Some(format!("/equipe/acervo/assunto/{}/campos", subject.id.0)),
-                    AuthorityLine {
-                        key: 0,
-                        name: subject.heading.clone(),
-                        fields: None,
-                        pill_key: "staff-badge-subject",
-                        subject: true,
-                        icon: subject_icon(subject.kind),
-                    },
-                );
-                cords.push(Cord {
-                    node: format!("a{key}"),
-                    label_key: "staff-cord-about",
-                });
-            }
+            cords.extend(authority_cords(work, &mut authorities));
             work_line(work, cords, codes, t)
         })
         .collect();
@@ -676,15 +1048,29 @@ fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
         icon: instances()
             .find_map(|instance| instance.material.content)
             .map_or(NO_CONTENT, |kind| content_badge(kind).icon),
-        classification: first_work.and_then(|work| work.classification.clone()),
+        call_number: shelf_call_number(row),
+        meta: compact_meta(row),
         instances: instances().count(),
-        items: instances().map(|instance| instance.items).sum(),
-        available: instances().map(|instance| instance.available).sum(),
         open: false,
         authorities,
         hub,
         works,
     }
+}
+
+/// The whole call number of the family's first Item that has one, as on the shelf; the
+/// first Work's classification when no Item has one (listing.md, item 27).
+fn shelf_call_number(row: &FamilyRow) -> Option<String> {
+    row.works
+        .iter()
+        .flat_map(|work| work.instances.iter())
+        .flat_map(|instance| instance.pills.iter())
+        .find_map(|pill| pill.call_number.clone())
+        .or_else(|| {
+            row.works
+                .first()
+                .and_then(|work| work.classification.clone())
+        })
 }
 
 fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> WorkLine {
@@ -698,6 +1084,7 @@ fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> W
         subjects: work
             .subjects
             .iter()
+            .take(listing::SUBJECTS_PER_WORK)
             .map(|subject| subject.heading.clone())
             .collect(),
         more_subjects: work.more_subjects,
@@ -709,31 +1096,62 @@ fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> W
     }
 }
 
+/// The publication as ISBD writes it: `place : publisher, date`.
+pub(crate) fn imprint(
+    place: Option<&str>,
+    publisher: Option<&str>,
+    date: Option<&str>,
+) -> Option<String> {
+    let mut text = String::new();
+    for (part, separator) in [(place, ""), (publisher, " : "), (date, ", ")] {
+        if let Some(part) = part {
+            if !text.is_empty() {
+                text.push_str(separator);
+            }
+            text.push_str(part);
+        }
+    }
+    (!text.is_empty()).then_some(text)
+}
+
 fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> InstanceLine {
-    let imprint = match (&instance.publisher, &instance.date) {
-        (Some(publisher), Some(date)) => Some(format!("{publisher}, {date}")),
-        (Some(only), None) | (None, Some(only)) => Some(only.clone()),
-        (None, None) => None,
-    };
+    let imprint = imprint(
+        instance.place.as_deref(),
+        instance.publisher.as_deref(),
+        instance.date.as_deref(),
+    );
     InstanceLine {
         id: instance.id.0,
         title: instance.title.clone(),
         edition: instance.edition.clone(),
         imprint,
+        extent: instance.extent.clone(),
+        responsibility: instance.responsibility.clone(),
+        series: instance.series.clone(),
         isbn: instance.isbn.clone(),
         material: material_badges(instance.material),
         icon: item_icon(instance.material),
         found: instance.matched == Match::Found,
         // Neighbouring editions get different colours; the cover itself is a placeholder
         // until real covers arrive (UI spec §6.4).
-        cover: u8::try_from(instance.id.0.rem_euclid(4)).unwrap_or(0),
+        cover_image: None,
+        cover_sketch: None,
         items: instance.items,
+        serial: instance.material.content == Some(elzevir_app::material::ContentKind::Serial),
+        signals: instance
+            .signals
+            .iter()
+            .map(|counted| signal_count(*counted, t))
+            .collect(),
         pills: instance
             .pills
             .iter()
             .map(|pill| pill_line(pill, codes, t))
             .collect(),
         more_items: instance.more_items,
+        digital: elzevir_web_templates::DigitalFiles::Hidden,
+        hosts: Vec::new(),
+        parts: 0,
     }
 }
 
@@ -751,10 +1169,37 @@ pub(crate) fn pill_line(pill: &ItemPill, codes: &CodeLists, t: &I18n) -> PillLin
         signal_class,
         signal_key,
         signal_icon: signal_icon(pill.signal),
+        barcode: pill.barcode.clone(),
         item: pill.id.0,
         lendable: pill.signal == ShelfSignal::Available && pill.barcode.is_some(),
         due: pill.due.map(|day| crate::patrons::shown(t, day)),
         refused: Vec::new(),
+    }
+}
+
+/// One signal of an Instance's summary, as words and icon (listing.md, item 23a).
+fn signal_count(counted: SignalCount, t: &I18n) -> SignalCountLine {
+    let (signal_class, _) = signal(counted.signal);
+    SignalCountLine {
+        signal_class,
+        signal_icon: signal_icon(counted.signal),
+        text: t.get_numbers(
+            count_key(counted.signal),
+            &[("count", u64::try_from(counted.count).unwrap_or(u64::MAX))],
+        ),
+    }
+}
+
+/// The message key that counts Items of a signal.
+const fn count_key(signal: ShelfSignal) -> &'static str {
+    match signal {
+        ShelfSignal::Available => "shelf-count-available",
+        ShelfSignal::OnLoan => "shelf-count-on-loan",
+        ShelfSignal::OnHold => "shelf-count-on-hold",
+        ShelfSignal::InTransit => "shelf-count-in-transit",
+        ShelfSignal::NotForLoan => "shelf-count-not-for-loan",
+        ShelfSignal::OutOfCirculation => "shelf-count-out-of-circulation",
+        ShelfSignal::Withdrawn => "shelf-count-withdrawn",
     }
 }
 
@@ -763,10 +1208,13 @@ pub(crate) const fn signal(signal: ShelfSignal) -> (&'static str, &'static str) 
     match signal {
         ShelfSignal::Available => ("signal-available", "shelf-signal-available"),
         ShelfSignal::OnLoan => ("signal-on-loan", "shelf-signal-on-loan"),
+        ShelfSignal::OnHold => ("signal-on-hold", "shelf-signal-on-hold"),
+        ShelfSignal::InTransit => ("signal-in-transit", "shelf-signal-in-transit"),
         ShelfSignal::NotForLoan => ("signal-not-for-loan", "shelf-signal-not-for-loan"),
         ShelfSignal::OutOfCirculation => (
             "signal-out-of-circulation",
             "shelf-signal-out-of-circulation",
         ),
+        ShelfSignal::Withdrawn => ("signal-withdrawn", "shelf-signal-withdrawn"),
     }
 }

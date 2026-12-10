@@ -6,57 +6,97 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod advanced_panel;
 mod api;
+mod appearance;
 mod assets;
 mod authorities;
+mod authority_duplicates;
+mod authority_linking;
+mod authority_merge;
 mod authority_station;
+mod authority_unlink;
+mod authority_unused;
+mod authority_works;
 mod batch;
 mod board;
+mod browse_view;
+mod budgets;
 mod calendar;
+mod card_summary;
 mod catalog;
 mod checkout_slip;
 mod circulation;
 mod circulation_rules;
 mod citation;
+mod content_blocks;
+mod content_history;
+mod content_media;
+mod contents;
+mod contents_shown;
+mod cover_choices;
+mod covers;
 mod creating;
 mod credit_receipt;
+mod currencies;
+mod delivery;
 mod described;
+mod detail_lines;
 mod draft_station;
 mod due_notices;
+mod duplicates;
 mod editing;
 mod facets;
 mod form_sections;
+mod fund_form;
+mod funds;
 mod history;
 mod hold_history;
 mod hold_reasons;
 mod holds_to_pull;
+mod host_parts;
+mod hub_series;
 mod icons;
 mod import_cells;
 mod import_rules;
 mod import_sheets;
 mod importing;
+mod instance_move;
 mod inventory;
 mod inventory_snapshot;
+mod item_move;
 mod item_status;
 mod items;
+mod koha_addresses;
+mod move_search;
 mod new_record;
+mod new_work;
 mod notice_rules;
 mod oai;
 mod opac;
 mod opac_account;
 mod opac_holds;
+mod opac_suggestions;
+mod page_contact;
 mod patron_account;
 mod patron_card;
 mod patron_cards;
+mod patron_details;
+mod patron_enrolment;
 mod patron_fields;
 mod patron_form;
+mod patron_guarantors;
 mod patron_holds;
 mod patron_login;
 mod patron_password;
 mod patron_privacy;
+mod patron_recovery;
+mod patron_registration;
+mod patron_sheet;
 mod patrons;
 mod pill_loans;
 mod print_notices;
+mod purchase_suggestions;
 mod record_fields;
 mod record_form;
 mod registries;
@@ -64,14 +104,19 @@ mod report_download;
 mod report_studio;
 mod reports;
 mod repository;
-mod repository_discovery;
 mod repository_staff;
+mod saved_searches;
 mod security;
+mod serials;
 mod session;
+mod short_notices;
 mod sru;
 mod staff;
 mod staff_bar;
 mod staff_profiles;
+mod suggesting;
+mod suggestion_page;
+mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
 
@@ -94,6 +139,7 @@ pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::notice_text;
 pub use session::Sessions;
+pub use short_notices::{cut_to, short_notice_text};
 pub use sru::{SruEvent, SruServer};
 
 /// Web settings.
@@ -110,6 +156,10 @@ pub struct WebConfig {
     /// Where the IRIs of the BIBFRAME export start; the requested host's `/bibframe` when
     /// `None` (bibframe-completo.md, item 28b).
     pub iri_base: Option<String>,
+    /// The address readers reach the server at, which the staff's MARC downloads write a
+    /// deposit's `856` with; the requested host when `None`
+    /// (docs/specs/repository/deposit.md, item 26).
+    pub public_address: Option<String>,
     /// The library's author table, which the item grid's suggested call number reads
     /// (docs/specs/catalog/call-number.md); no suggestion without one.
     pub author_table: Option<Arc<AuthorTable>>,
@@ -129,9 +179,25 @@ pub struct WebConfig {
     /// Whether the desk lends Items to be used inside the library, due the same day
     /// (docs/specs/circulation/checkout.md, item 19; Koha: `OnSiteCheckouts`).
     pub on_site_checkouts: bool,
+    /// Whether a new expected issue takes the note of the issue received before it
+    /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
+    pub carry_notes: bool,
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
+    /// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
+    /// item 27; Koha: `BorrowerRenewalPeriodBase`).
+    pub enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
+    /// Whether patrons ask to change their details on the OPAC, and whether those apply
+    /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
+    /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
+    pub patron_details: Option<bool>,
+    /// The country and area code a typed mobile number is completed with
+    /// (docs/specs/circulation/message-preferences.md, item 14).
+    pub numbers: elzevir_domain::mobile_number::NumberDefaults,
+    /// The hosts the reader's browser may load covers from: those of the outside cover
+    /// sources that are on (docs/specs/catalog/covers.md, item 12).
+    pub cover_hosts: Vec<&'static str>,
 }
 
 impl Default for WebConfig {
@@ -140,13 +206,19 @@ impl Default for WebConfig {
             secure_cookies: true,
             session_idle: Duration::from_hours(8),
             iri_base: None,
+            public_address: None,
             author_table: None,
             time_zone: jiff::tz::TimeZone::UTC,
             patrons_suspend_holds: true,
             renewal_base: elzevir_domain::circulation::RenewalBase::DueDate,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
+            carry_notes: true,
             record_local_use: false,
+            enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
+            patron_details: None,
+            numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
+            cover_hosts: Vec::new(),
         }
     }
 }
@@ -164,10 +236,43 @@ pub struct AppState {
     rules: Option<Arc<dyn elzevir_app::circulation_rules::RuleBook>>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
+    phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
+    recovery: Option<Arc<patron_recovery::Recovery>>,
+    registration: Option<Arc<patron_registration::Registration>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
+    contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
+    suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
+    /// The library's currencies (docs/specs/acquisitions/budgets.md).
+    currencies: Option<Arc<dyn elzevir_app::currencies::Currencies>>,
+    /// The library's budgets and funds (docs/specs/acquisitions/budgets.md).
+    budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
+    /// `[suggestions]` when readers suggest purchases on the OPAC.
+    suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
+    /// The acquisitions' search index, for the suggestion worklist's search box.
+    acquisitions: Option<Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>>,
+    /// The pages' search index, for the OPAC search's "Library pages" box
+    /// (docs/specs/interface/page-builder.md, item 34).
+    pages: Option<Arc<dyn elzevir_app::page_search::PageIndex>>,
+    covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
+    /// The hosts and parts of Instances (docs/specs/catalog/parts-and-host.md, items 19
+    /// and 20).
+    hosts: Option<Arc<dyn elzevir_app::host_view::HostReader>>,
+    /// The network for "Look for covers" (covers.md, item 33).
+    cover_finder: Option<Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>>,
+    /// The page security policy: images only from the server and from the hosts of the
+    /// outside cover sources that are on (covers.md, item 12).
+    policy: axum::http::HeaderValue,
+    appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
+    serials: Option<Arc<dyn elzevir_app::serials::SerialSettings>>,
+    subscriptions: Option<Arc<dyn elzevir_app::subscriptions::Subscriptions>>,
+    /// A subscription's issues (docs/specs/serials/receiving.md).
+    serial_issues: Option<Arc<dyn elzevir_app::serial_issues::SerialIssues>>,
+    /// The subscriptions' search index, for their list (subscriptions.md, item 20).
+    subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
+    details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     oai: Option<OaiRepository>,
@@ -219,10 +324,30 @@ impl AppState {
             rules: None,
             calendar: None,
             notices: None,
+            phone: None,
+            recovery: None,
+            registration: None,
             board: None,
+            contents: None,
+            suggestions: None,
+            currencies: None,
+            budgets: None,
+            suggestion_settings: None,
+            acquisitions: None,
+            pages: None,
+            covers: None,
+            hosts: None,
+            cover_finder: None,
+            policy: security::policy(&config.cover_hosts),
+            appearance: None,
+            serials: None,
+            subscriptions: None,
+            serial_issues: None,
+            subscription_index: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
+            details: None,
             drafts: None,
             authority_sources: None,
             oai: None,
@@ -262,6 +387,7 @@ impl AppState {
         port: Arc<dyn elzevir_app::repository::PublicRepository>,
     ) -> Self {
         self.repository = Some(repository::Access::new(port));
+        self.inner.i18n.set_repository(true);
         self
     }
     /// Connects the prepared imports for this institution.
@@ -327,11 +453,208 @@ impl AppState {
         self
     }
 
+    /// Connects the library's channels to the phone
+    /// (docs/specs/circulation/message-preferences.md, items 22 to 24). Without them the
+    /// screens show no mobile number, box or short text, as Koha without `SMSSendDriver`.
+    #[must_use]
+    pub fn with_phone(mut self, phone: Arc<dyn elzevir_app::notices::PhoneTest>) -> Self {
+        self.phone = Some(phone);
+        self
+    }
+
+    /// Turns on password recovery from the OPAC (docs/specs/opac/patron-account.md,
+    /// items 28 to 34): the links, the mail server they go through, and the OPAC's public
+    /// address the e-mailed link points to. Without it, and without patron accounts, the
+    /// sign-in panel has no link and the routes answer 404.
+    #[must_use]
+    pub fn with_password_recovery(
+        mut self,
+        links: Arc<dyn elzevir_app::password_recovery::PasswordRecoveries>,
+        mail: Arc<dyn elzevir_app::notices::MailNow>,
+        address: &str,
+    ) -> Self {
+        self.recovery = Some(Arc::new(patron_recovery::Recovery {
+            links,
+            mail,
+            address: address.trim_end_matches('/').to_owned(),
+        }));
+        self
+    }
+
+    /// Turns on self-registration from the OPAC (docs/specs/opac/patron-account.md,
+    /// items 35 to 46): the writes, the category and branches new patrons go to, and,
+    /// to verify the e-mail first, the mail server and the OPAC's public address.
+    /// Without it, and without patron accounts, the sign-in panel has no link and
+    /// `/conta/cadastro` answers 404.
+    #[must_use]
+    pub fn with_self_registration(
+        mut self,
+        patrons: Arc<dyn elzevir_app::self_registration::SelfRegistrations>,
+        offer: elzevir_app::self_registration::RegistrationOffer,
+        verify: Option<(Arc<dyn elzevir_app::notices::MailNow>, &str)>,
+    ) -> Self {
+        let verify = verify.map(|(mail, address)| patron_registration::Verify {
+            mail,
+            address: address.trim_end_matches('/').to_owned(),
+        });
+        self.registration = Some(Arc::new(patron_registration::Registration {
+            patrons,
+            offer,
+            verify,
+        }));
+        self
+    }
+
     /// Connects the notice board (docs/specs/interface/noticeboard.md). Without it both homes
     /// show their welcome note and the note pages answer 404.
     #[must_use]
     pub fn with_board(mut self, board: Arc<dyn elzevir_app::board::NoticeBoard>) -> Self {
         self.board = Some(board);
+        self
+    }
+
+    /// Connects the news and pages (docs/specs/interface/news-and-pages.md). Without them
+    /// their staff pages answer 404.
+    #[must_use]
+    pub fn with_contents(
+        mut self,
+        contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
+    ) -> Self {
+        contents_shown::load_site_blocks(&self.inner.i18n, &*contents, patrons::today(&self));
+        self.contents = Some(contents);
+        self
+    }
+
+    /// Connects the purchase suggestions (docs/specs/acquisitions/suggestions.md). Without
+    /// them their pages answer 404.
+    #[must_use]
+    pub fn with_suggestions(
+        mut self,
+        suggestions: Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>,
+    ) -> Self {
+        self.suggestions = Some(suggestions);
+        self
+    }
+
+    /// Connects the library's currencies (docs/specs/acquisitions/budgets.md). Without them
+    /// their page answers 404.
+    #[must_use]
+    pub fn with_currencies(
+        mut self,
+        currencies: Arc<dyn elzevir_app::currencies::Currencies>,
+    ) -> Self {
+        self.currencies = Some(currencies);
+        self
+    }
+
+    /// Connects the library's budgets and funds (docs/specs/acquisitions/budgets.md).
+    /// Without them their pages answer 404.
+    #[must_use]
+    pub fn with_budgets(mut self, budgets: Arc<dyn elzevir_app::budgets::Budgets>) -> Self {
+        self.budgets = Some(budgets);
+        self
+    }
+
+    /// Connects the pages' search index (docs/specs/interface/page-builder.md, item 34).
+    /// Without it the OPAC search shows no "Library pages" box.
+    #[must_use]
+    pub fn with_page_index(mut self, index: Arc<dyn elzevir_app::page_search::PageIndex>) -> Self {
+        self.pages = Some(index);
+        self
+    }
+
+    /// Connects the acquisitions' search index (docs/specs/acquisitions/suggestions.md,
+    /// item 25). Without it the worklist's search box finds suggestions by card number
+    /// only.
+    #[must_use]
+    pub fn with_acquisitions_index(
+        mut self,
+        index: Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>,
+    ) -> Self {
+        self.acquisitions = Some(index);
+        self
+    }
+
+    /// Lets readers suggest purchases on the OPAC with these settings
+    /// (docs/specs/acquisitions/suggestions.md, item 4). Without them the OPAC's suggestion
+    /// pages answer 404 and the record page has no link.
+    #[must_use]
+    pub fn with_suggestion_settings(
+        mut self,
+        settings: elzevir_app::purchase_suggestions::SuggestionSettings,
+    ) -> Self {
+        self.suggestion_settings = Some(Arc::new(settings));
+        self
+    }
+
+    /// Connects the covers of Instances (docs/specs/catalog/covers.md). Without them the
+    /// pages show the placeholder and the covers page answers 404.
+    #[must_use]
+    pub fn with_covers(mut self, covers: Arc<dyn elzevir_app::covers::CoverLibrary>) -> Self {
+        self.covers = Some(covers);
+        self
+    }
+
+    /// Connects the hosts and parts of Instances (docs/specs/catalog/parts-and-host.md,
+    /// items 19 and 20). Without them the canvas shows no "In:" and no parts.
+    #[must_use]
+    pub fn with_hosts(mut self, hosts: Arc<dyn elzevir_app::host_view::HostReader>) -> Self {
+        self.hosts = Some(hosts);
+        self
+    }
+
+    /// Connects the network "Look for covers" asks (docs/specs/catalog/covers.md, item
+    /// 33). Without it the covers page offers no search and its route answers 404.
+    #[must_use]
+    pub fn with_cover_finder(
+        mut self,
+        finder: Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>,
+    ) -> Self {
+        self.cover_finder = Some(finder);
+        self
+    }
+
+    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
+    /// on every page from now on. Without it the pages show Elzevir's brand and the
+    /// appearance page answers 404.
+    #[must_use]
+    pub fn with_appearance(
+        mut self,
+        appearance: Arc<dyn elzevir_app::appearance::AppearanceSettings>,
+    ) -> Self {
+        appearance::refresh(&self, &*appearance);
+        self.appearance = Some(appearance);
+        self
+    }
+
+    /// Connects the serial frequencies and numbering patterns
+    /// (docs/specs/serials/frequencies-and-patterns.md). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_serial_settings(
+        mut self,
+        serials: Arc<dyn elzevir_app::serials::SerialSettings>,
+    ) -> Self {
+        self.serials = Some(serials);
+        self
+    }
+
+    /// Connects the serial subscriptions, their search index and their issues
+    /// (docs/specs/serials/subscriptions.md and receiving.md). Without them their pages
+    /// answer 404.
+    #[must_use]
+    pub fn with_subscriptions<S>(
+        mut self,
+        store: Arc<S>,
+        index: Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>,
+    ) -> Self
+    where
+        S: elzevir_app::subscriptions::Subscriptions
+            + elzevir_app::serial_issues::SerialIssues
+            + 'static,
+    {
+        self.subscriptions = Some(Arc::clone(&store) as _);
+        self.serial_issues = Some(store);
+        self.subscription_index = Some(index);
         self
     }
 
@@ -362,6 +685,18 @@ impl AppState {
         accounts: Arc<dyn elzevir_app::patron_account::PatronAccounts>,
     ) -> Self {
         self.accounts = Some(accounts);
+        self
+    }
+
+    /// Connects the patrons' requests to change their details
+    /// (docs/specs/opac/patron-account.md, items 47 to 53). Without them `/conta/dados` and
+    /// the staff list answer 404.
+    #[must_use]
+    pub fn with_detail_requests(
+        mut self,
+        details: Arc<dyn elzevir_app::patron_details::DetailRequests>,
+    ) -> Self {
+        self.details = Some(details);
         self
     }
 }
@@ -420,18 +755,21 @@ impl AppState {
 
 /// All routes, with security headers on every response.
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let routes = Router::new()
         .route("/", get(opac::home))
         .route("/search", get(opac::search))
+        .route("/search/contagem", get(opac::count))
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
+        .merge(koha_addresses::routes())
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
         .route("/equipe/busca", get(staff_bar::search))
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
+        .route("/equipe/acervo/contagem", get(advanced_panel::count))
         .merge(report_studio::routes())
         .route("/equipe/leitores", get(patrons::search))
         .route("/equipe/leitores/carteirinhas", get(patron_cards::print))
@@ -449,14 +787,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/equipe/acervo/lote/exemplares", post(batch::change_items))
         .route("/equipe/acervo/listas", post(batch::change_list))
-        .route(
-            "/equipe/acervo/sugestoes/agentes",
-            get(editing::suggest_agents),
-        )
-        .route(
-            "/equipe/acervo/sugestoes/assuntos",
-            get(editing::suggest_subjects),
-        )
+        .route(saved_searches::SAVED_SEARCHES, post(saved_searches::change))
+        .merge(suggesting::routes())
+        .merge(detail_lines::routes())
         .route("/equipe/acervo/isbn", get(editing::check_isbn_field))
         .route(
             "/equipe/acervo/inventario",
@@ -475,6 +808,10 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/instancia/{id}/nova",
             get(new_record::new_instance),
         )
+        .route(
+            "/equipe/acervo/obra/{id}/nova-instancia",
+            get(new_record::new_instance_of_work),
+        )
         .route("/equipe/acervo/obra/{id}", post(editing::edit_work))
         .route(
             "/equipe/acervo/obra/{id}/historico",
@@ -492,10 +829,6 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/instancia/{id}",
             post(editing::edit_instance),
         )
-        .route(
-            "/equipe/acervo/instancia/{id}/campos",
-            get(record_fields::record_fields),
-        )
         .route("/equipe/acervo/matriz/{id}", post(editing::edit_hub))
         .route(
             "/equipe/acervo/matriz/{id}/campos",
@@ -506,19 +839,43 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/exemplar/{id}/campos",
             get(described::item_form),
         )
-        .route("/equipe/login", get(staff::login_form).post(staff::log_in))
-        .route("/equipe/logout", post(staff::log_out))
+        .merge(staff_session_routes())
         .merge(static_routes())
         .merge(export_routes())
+        .merge(block_routes())
         .merge(board_routes())
+        .merge(content_routes())
+        .merge(suggestion_routes())
+        .merge(appearance_routes())
         .merge(patron_routes())
         .merge(admin_routes())
         .merge(authority_routes())
         .merge(importing::routes())
         .merge(circulation::routes())
-        .merge(api::routes())
-        .layer(axum::middleware::map_response(security::headers))
+        .merge(api::routes());
+    layered(routes, state)
+}
+
+/// What runs around every route: the site blocks follow the library's day, and every
+/// answer gets the page headers.
+fn layered(routes: Router<AppState>, state: AppState) -> Router {
+    routes
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            contents_shown::keep_site_day,
+        ))
+        .layer(axum::middleware::map_response_with_state(
+            state.clone(),
+            security::page_headers,
+        ))
         .with_state(state)
+}
+
+/// The staff signing in and out (docs/specs/operations/access-addresses.md).
+fn staff_session_routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/login", get(staff::login_form).post(staff::log_in))
+        .route("/equipe/logout", post(staff::log_out))
 }
 
 /// The patron's side of the OPAC and the staff setting their password
@@ -526,8 +883,22 @@ pub fn router(state: AppState) -> Router {
 fn patron_routes() -> Router<AppState> {
     Router::new()
         .route(
+            "/equipe/leitores/{id}/fiadores",
+            get(patron_guarantors::form).post(patron_guarantors::save),
+        )
+        .route(
+            "/equipe/leitores/{id}/fiadores/visao",
+            post(patron_guarantors::set_view),
+        )
+        .route(
             "/equipe/leitores/campos",
             get(patron_fields::page).post(patron_fields::change),
+        )
+        .route(
+            "/equipe/leitores/planilha",
+            get(patron_sheet::page).merge(post(patron_sheet::import).layer(
+                axum::extract::DefaultBodyLimit::max(patron_sheet::MAX_SHEET_UPLOAD),
+            )),
         )
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
@@ -550,11 +921,46 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta/historico", post(opac_holds::set_history))
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
+        .route("/conta/fiadores", post(opac_account::set_guarantor_view))
+        .route("/conta/sugestoes", get(opac_suggestions::list))
+        .route(
+            "/conta/sugestoes/nova",
+            get(opac_suggestions::new_form).post(opac_suggestions::create),
+        )
+        .route(
+            "/conta/sugestoes/{id}/remover",
+            post(opac_suggestions::delete),
+        )
+        .route(
+            "/conta/dados",
+            get(patron_details::own_details).post(patron_details::ask_details),
+        )
+        .route("/equipe/leitores/alteracoes", get(patron_details::requests))
+        .route(
+            "/equipe/leitores/{id}/alteracoes",
+            post(patron_details::answer),
+        )
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
         )
         .route("/conta/sair", post(patron_login::log_out_patron))
+        .route(
+            "/conta/senha",
+            get(patron_recovery::ask_form).post(patron_recovery::ask),
+        )
+        .route(
+            "/conta/senha/nova",
+            get(patron_recovery::new_form).post(patron_recovery::choose),
+        )
+        .route(
+            "/conta/cadastro",
+            get(patron_registration::form).post(patron_registration::register),
+        )
+        .route(
+            "/conta/cadastro/confirmar",
+            get(patron_registration::confirm_form).post(patron_registration::confirm),
+        )
         .route(
             "/equipe/leitores/{id}/senha",
             post(patron_password::set_password),
@@ -589,6 +995,203 @@ fn board_routes() -> Router<AppState> {
         .route("/equipe/mural/{id}/remover", post(board::remove_note))
 }
 
+/// The appearance page (docs/specs/interface/appearance.md, item 6).
+fn appearance_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/admin/aparencia",
+            get(appearance::form).post(appearance::save),
+        )
+        .route(
+            "/equipe/admin/aparencia/logo",
+            post(appearance::send_logo).layer(axum::extract::DefaultBodyLimit::max(
+                appearance::MAX_LOGO_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/logo/remover",
+            post(appearance::remove_logo),
+        )
+}
+
+/// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
+fn serial_routes() -> Router<AppState> {
+    use serials::{
+        frequencies, issue_actions, issues, patterns, receive, subscription_form,
+        subscription_page, subscriptions,
+    };
+    Router::new()
+        .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/fasciculos",
+            get(issues::page).post(issue_actions::act),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/receber",
+            get(receive::form).post(receive::save),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/nova",
+            get(subscription_form::new_form).post(subscription_form::create),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}",
+            get(subscription_page::page),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/editar",
+            get(subscription_form::edit_form).post(subscription_form::update),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/apagar",
+            post(subscription_page::delete),
+        )
+        .route(
+            "/equipe/periodicos/frequencias",
+            get(serials::frequency_list).post(frequencies::create),
+        )
+        .route(
+            "/equipe/periodicos/frequencias/nova",
+            get(frequencies::new_form),
+        )
+        .route(
+            "/equipe/periodicos/frequencias/{id}",
+            get(frequencies::edit_form).post(frequencies::update),
+        )
+        .route(
+            "/equipe/periodicos/frequencias/{id}/acao",
+            post(serials::frequency_action),
+        )
+        .route(
+            "/equipe/periodicos/frequencias/{id}/apagar",
+            post(serials::frequency_delete),
+        )
+        .route(
+            "/equipe/periodicos/padroes",
+            get(serials::pattern_list).post(patterns::create),
+        )
+        .route("/equipe/periodicos/padroes/nova", get(patterns::new_form))
+        .route(
+            "/equipe/periodicos/padroes/{id}",
+            get(patterns::edit_form).post(patterns::update),
+        )
+        .route(
+            "/equipe/periodicos/padroes/{id}/acao",
+            post(serials::pattern_action),
+        )
+        .route(
+            "/equipe/periodicos/padroes/{id}/apagar",
+            post(serials::pattern_delete),
+        )
+}
+
+/// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
+fn suggestion_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/aquisicao/moedas",
+            get(currencies::list).post(currencies::save),
+        )
+        .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
+        .route(
+            "/equipe/aquisicao/orcamentos",
+            get(budgets::list).post(budgets::save),
+        )
+        .route("/equipe/aquisicao/orcamentos/travar", post(budgets::lock))
+        .route("/equipe/aquisicao/orcamentos/apagar", post(budgets::delete))
+        .route(
+            "/equipe/aquisicao/orcamentos/{id}",
+            get(funds::show).post(funds::save),
+        )
+        .route(
+            "/equipe/aquisicao/orcamentos/{id}/apagar",
+            post(funds::delete),
+        )
+        .route(
+            "/equipe/aquisicao/motivos",
+            get(purchase_suggestions::reasons).post(purchase_suggestions::change),
+        )
+        .route(
+            "/equipe/aquisicao/sugestoes",
+            get(suggestion_worklist::worklist).post(suggestion_worklist::change),
+        )
+        .route(
+            "/equipe/aquisicao/sugestoes/nova",
+            get(purchase_suggestions::new_form).post(purchase_suggestions::create),
+        )
+        .route(
+            "/equipe/aquisicao/sugestoes/{id}",
+            get(suggestion_page::edit_form).post(suggestion_page::save),
+        )
+}
+
+/// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).
+fn content_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/conteudo",
+            get(contents::list).post(contents::create),
+        )
+        .route("/equipe/conteudo/nova", get(contents::new_form))
+        .route("/equipe/conteudo/previa", post(contents::preview))
+        .route(
+            "/equipe/conteudo/previa/quadro",
+            get(contents::preview_frame),
+        )
+        .route(
+            "/equipe/conteudo/imagem",
+            post(content_media::upload).layer(axum::extract::DefaultBodyLimit::max(
+                content_media::MAX_IMAGE_UPLOAD,
+            )),
+        )
+        .route("/media/{id}", get(content_media::media))
+        .route("/capa/{id}", get(covers::image))
+        .route("/capa/{id}/miniatura", get(covers::thumbnail))
+        .route(
+            "/equipe/acervo/instancia/{id}/capas",
+            get(covers::list)
+                .post(covers::upload)
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    covers::MAX_COVER_UPLOAD,
+                )),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/capas/procurar",
+            get(cover_choices::look).post(cover_choices::choose),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/capas/endereco/remover",
+            post(covers::remove_link),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/capas/{cover}/remover",
+            post(covers::remove),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/capas/{cover}/principal",
+            post(covers::make_main),
+        )
+        .route(
+            "/equipe/conteudo/{id}",
+            get(contents::edit_form).post(contents::update),
+        )
+        .route("/equipe/conteudo/{id}/remover", post(contents::remove))
+        .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
+        .route("/equipe/conteudo/{id}/duplicar", post(contents::duplicate))
+        .route("/equipe/conteudo/{id}/ver", get(contents::view))
+        .route(
+            "/equipe/conteudo/{id}/versoes/{version}",
+            get(content_history::view),
+        )
+        .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
+        .route("/equipe/pagina/{address}", get(contents_shown::staff_page))
+        .route("/news", get(contents_shown::opac_news_list))
+        .route("/news/{id}", get(contents_shown::opac_news))
+        .route("/page/{address}", get(contents_shown::opac_page))
+        .route("/cgi-bin/koha/opac-page.pl", get(contents_shown::koha_page))
+        .route("/cgi-bin/koha/opac-main.pl", get(contents_shown::koha_news))
+}
+
 /// The records as files: MARC, BIBFRAME and the citation formats, for the staff and the
 /// OPAC.
 fn export_routes() -> Router<AppState> {
@@ -608,6 +1211,51 @@ fn export_routes() -> Router<AppState> {
             "/equipe/acervo/instancia/{id}/citacao",
             get(citation::staff),
         )
+        .route(
+            "/equipe/acervo/instancia/{id}/ficha",
+            get(citation::card_dialog),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/ficha.pdf",
+            get(citation::card_pdf),
+        )
+}
+
+/// The read-only fields of a Work or Instance block: in the overview and on focus.
+fn block_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/instancia/{id}/campos",
+            get(record_fields::record_fields),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/partes",
+            get(host_parts::dialog),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/resumo",
+            get(card_summary::card_summary),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/nova-obra",
+            get(new_work::new_work),
+        )
+        .route(
+            "/equipe/acervo/obra/{id}/obras",
+            post(new_work::create_work),
+        )
+        .route(
+            "/equipe/acervo/exemplar/{id}/mover",
+            get(item_move::dialog).post(item_move::move_item),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/mover",
+            get(instance_move::dialog).post(instance_move::move_instance),
+        )
+        .route(
+            "/equipe/acervo/matriz/{id}/serie",
+            get(hub_series::dialog).post(hub_series::hub_to_series),
+        )
 }
 
 /// The stylesheet, scripts and images, all served from the binary.
@@ -616,10 +1264,19 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir.css", get(assets::stylesheet))
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
+        .route("/static/elzevir-cords.js", get(assets::cords_script))
+        .route("/static/elzevir-advanced.js", get(assets::advanced_script))
+        .route("/static/elzevir-pages.js", get(assets::pages_script))
+        .route("/static/elzevir-markdown.js", get(assets::markdown_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
+        .route("/static/elzevir-card.js", get(assets::card_script))
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
+        .route(
+            "/static/elzevir-welcome-crab.svg",
+            get(assets::welcome_crab),
+        )
         .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
@@ -629,6 +1286,7 @@ fn static_routes() -> Router<AppState> {
 /// Administration: memory report, registries, staff profiles, circulation rules and calendars.
 fn admin_routes() -> Router<AppState> {
     Router::new()
+        .merge(serial_routes())
         .route("/equipe/admin/memory", get(staff::memory))
         .route(
             "/equipe/admin/calendario",
@@ -643,6 +1301,11 @@ fn admin_routes() -> Router<AppState> {
             get(notice_rules::notices).post(notice_rules::set_overdue_rule),
         )
         .route("/equipe/admin/avisos/textos", post(notice_rules::set_text))
+        .route(
+            "/equipe/admin/avisos/textos-curtos",
+            post(notice_rules::set_short_text),
+        )
+        .route("/equipe/admin/avisos/teste", post(notice_rules::send_test))
         .route(
             "/equipe/admin/avisos/vencimento",
             post(notice_rules::set_due_notices),
@@ -688,6 +1351,42 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridade/{id}/campos",
             get(authorities::agent_form),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/obras",
+            get(authority_works::agent_dialog),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/obras",
+            get(authority_works::subject_dialog),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/desvincular",
+            get(authority_unlink::agent_dialog).post(authority_unlink::unlink_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/desvincular",
+            get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/fundir",
+            get(authority_merge::agent_dialog).post(authority_merge::merge_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/fundir",
+            get(authority_merge::subject_dialog).post(authority_merge::merge_subject),
+        )
+        .route(
+            "/equipe/acervo/autoridades/duplicadas",
+            get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
+        )
+        .route(
+            "/equipe/acervo/autoridades/sem-uso",
+            get(authority_unused::list).post(authority_unused::delete),
+        )
+        .route(
+            "/equipe/acervo/autoridades/ligar",
+            get(authority_linking::show).post(authority_linking::confirm),
         )
 }
 

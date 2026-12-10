@@ -63,14 +63,72 @@ pub enum Permission {
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
     StaffAccounts,
+    /// May write the news and pages of the OPAC and the staff interface.
+    ///
+    /// Koha: the `tools.edit_additional_contents` permission.
+    NewsAndPages,
+    /// May edit the serial frequencies and numbering patterns
+    /// (docs/specs/serials/frequencies-and-patterns.md, item 19).
+    ///
+    /// Koha: the whole `serials` module for frequencies, any of its sub-permissions for
+    /// patterns.
+    SerialSettings,
+    /// May create serial subscriptions (docs/specs/serials/subscriptions.md, item 19).
+    ///
+    /// Koha: the `serials.create_subscription` permission.
+    CreateSubscriptions,
+    /// May edit serial subscriptions.
+    ///
+    /// Koha: the `serials.edit_subscription` permission.
+    EditSubscriptions,
+    /// May delete serial subscriptions.
+    ///
+    /// Koha: the `serials.delete_subscription` permission.
+    DeleteSubscriptions,
+    /// May receive a subscription's issues: change, add, delete and generate them
+    /// (docs/specs/serials/receiving.md, item 21).
+    ///
+    /// Koha: the `serials.receive_serials` permission.
+    ReceiveIssues,
+    /// May suggest a purchase for a patron, keep the reason lists and work through the
+    /// suggestions (docs/specs/acquisitions/suggestions.md, item 23).
+    ///
+    /// Koha: the `suggestions` permission (`suggestions_create`, `suggestions_manage` and
+    /// `suggestions_delete`).
+    PurchaseSuggestions,
+    /// May add, edit and delete the library's currencies and choose its own
+    /// (docs/specs/acquisitions/budgets.md, item 6).
+    ///
+    /// Koha: the `acquisition.currencies_manage` permission.
+    Currencies,
+    /// May add, edit, lock and delete budgets and close the year
+    /// (docs/specs/acquisitions/budgets.md, item 15).
+    ///
+    /// Koha: the `acquisition.period_manage` permission.
+    Budgets,
+    /// May add, edit and delete the funds one may use (items 12 and 15).
+    ///
+    /// Koha: the `acquisition.budget_manage`, `budget_add_del` and `budget_modify`
+    /// permissions.
+    Funds,
+    /// May use and edit every fund, whoever it names (item 12).
+    ///
+    /// Koha: the `acquisition.budget_manage_all` permission.
+    AllFunds,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 22] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
+        Self::NewsAndPages,
+        Self::PurchaseSuggestions,
+        Self::Currencies,
+        Self::Budgets,
+        Self::Funds,
+        Self::AllFunds,
         Self::Cataloguing,
         Self::Circulation,
         Self::Holds,
@@ -79,6 +137,11 @@ impl Permission {
         Self::ReportStudio,
         Self::ReportSql,
         Self::ReportExport,
+        Self::SerialSettings,
+        Self::CreateSubscriptions,
+        Self::EditSubscriptions,
+        Self::DeleteSubscriptions,
+        Self::ReceiveIssues,
     ];
 
     /// Stable name used in storage.
@@ -96,6 +159,17 @@ impl Permission {
             Self::Holds => "holds",
             Self::Fines => "fines",
             Self::StaffAccounts => "staff_accounts",
+            Self::NewsAndPages => "news_and_pages",
+            Self::SerialSettings => "serial_settings",
+            Self::CreateSubscriptions => "create_subscriptions",
+            Self::EditSubscriptions => "edit_subscriptions",
+            Self::DeleteSubscriptions => "delete_subscriptions",
+            Self::ReceiveIssues => "receive_issues",
+            Self::PurchaseSuggestions => "purchase_suggestions",
+            Self::Currencies => "currencies",
+            Self::Budgets => "budgets",
+            Self::Funds => "funds",
+            Self::AllFunds => "all_funds",
         }
     }
 
@@ -114,18 +188,45 @@ impl Permission {
             "holds" => Some(Self::Holds),
             "fines" => Some(Self::Fines),
             "staff_accounts" => Some(Self::StaffAccounts),
+            "news_and_pages" => Some(Self::NewsAndPages),
+            "serial_settings" => Some(Self::SerialSettings),
+            "create_subscriptions" => Some(Self::CreateSubscriptions),
+            "edit_subscriptions" => Some(Self::EditSubscriptions),
+            "delete_subscriptions" => Some(Self::DeleteSubscriptions),
+            "receive_issues" => Some(Self::ReceiveIssues),
+            "purchase_suggestions" => Some(Self::PurchaseSuggestions),
+            "currencies" => Some(Self::Currencies),
+            "budgets" => Some(Self::Budgets),
+            "funds" => Some(Self::Funds),
+            "all_funds" => Some(Self::AllFunds),
             _ => None,
         }
     }
 
-    /// The permissions split out of this one in task 8.1b, which the command line still
-    /// gives along with it, as migration 91 did for the accounts of that time
+    /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
+    /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
+    /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b), which the command line
+    /// still gives along with it, as migrations 91, 108, 117, 120, 133, 139, 142 and 144 did
+    /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
             Self::Circulation => &[Self::Holds, Self::Fines],
-            Self::Administration => &[Self::StaffAccounts],
+            Self::Administration => &[
+                Self::StaffAccounts,
+                Self::NewsAndPages,
+                Self::SerialSettings,
+                Self::PurchaseSuggestions,
+                Self::CreateSubscriptions,
+                Self::EditSubscriptions,
+                Self::DeleteSubscriptions,
+                Self::ReceiveIssues,
+                Self::Currencies,
+                Self::Budgets,
+                Self::Funds,
+                Self::AllFunds,
+            ],
             _ => &[],
         }
     }

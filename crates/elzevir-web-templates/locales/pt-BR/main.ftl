@@ -13,16 +13,17 @@ bar-scope-renewal = Renovação
 bar-hint-patrons = Nome, CPF ou número de cartão…
 bar-hint-catalog = Título, autor, ISBN ou assunto…
 bar-hint-authorities = Pessoa, entidade ou assunto controlado…
-bar-hint-repositories = Instituição, servidor Z39.50 ou SRU…
+bar-hint-repositories = Título, autor ou assunto de um depósito digital…
 bar-hint-checkin = Bipe ou digite o código de barras do exemplar…
 bar-hint-renewal = Bipe ou digite o código de barras para renovar…
 bar-soon = em breve
 bar-advanced = Pesquisa avançada
+bar-field = em { $field }
 bar-new = Novo
 bar-new-record = Novo registro
 bar-new-patron = Novo usuário
 bar-new-authority = Nova autoridade
-bar-new-repository = Novo repositório
+bar-new-repository = Depósito digital
 bar-new-subscription = Nova assinatura
 bar-theme = Alternar modo claro ou escuro
 bar-product = Área da equipe
@@ -284,6 +285,9 @@ opac-home-search-label = Buscar no catálogo
 opac-home-search-placeholder = Título, autor, assunto ou ISBN…
 opac-home-search-button = Buscar
 opac-scope = Acervo
+opac-scope-repository = Repositório
+opac-hint-repository = Título, autor, assunto ou coleção digital…
+opac-repository-none = Nenhum depósito digital publicado.
 opac-recent = Últimos livros catalogados
 opac-recent-none = Ainda não há títulos catalogados.
 opac-recent-previous = Títulos anteriores
@@ -304,6 +308,8 @@ staff-login-title = Entrar na área da equipe
 staff-login-user = Usuário
 staff-login-password = Senha
 staff-login-submit = Entrar
+staff-login-welcome = Boas-vindas à área da equipe
+staff-login-welcome-lead = Entre para catalogar, emprestar e cuidar do acervo.
 staff-login-invalid = Usuário ou senha inválidos.
 staff-login-not-staff = Esta conta precisa de acesso à área da equipe.
 staff-login-unavailable = A área da equipe está temporariamente indisponível.
@@ -311,8 +317,10 @@ staff-home-title = Área da equipe
 staff-home-signed-in-as = Sessão de
 staff-home-administration = Administração
 staff-home-logout = Sair
+opac-library-pages = Páginas da biblioteca
 opac-results-title = Resultados da busca
 opac-results-none = Nenhum resultado para “{ $query }”.
+opac-results-none-asked = Nada corresponde a esta busca.
 opac-results-pages = Páginas de resultados
 opac-results-previous = Anterior
 opac-results-next = Próxima
@@ -336,11 +344,47 @@ patron-expires = Inscrito até
 patron-enrolled = Inscrito em
 patron-expired = vencido
 patron-expired-alert = A inscrição deste leitor venceu.
+patron-enrolment-title = Inscrição e carteirinha
+patron-enrolment-renew = Renovar inscrição
+patron-enrolment-renewed = Inscrição renovada até { $date }.
+patron-card-new = Nova carteirinha
+patron-card-next = Vazio: o próximo número
+patron-card-replace = Trocar carteirinha
+patron-card-replaced = Nova carteirinha: { $cardnumber }. O número anterior não vale mais; imprima a nova no botão da carteirinha.
+patron-merge-title = Mesclar cadastro duplicado
+patron-merge-cardnumber = Carteirinha do cadastro duplicado
+patron-merge-confirm = Os dois cadastros são da mesma pessoa; o outro é excluído de vez
+patron-merge = Mesclar neste cadastro
+patron-merged = O cadastro da carteirinha { $cardnumber } foi mesclado neste e excluído. Movidos: { $loans } empréstimos, { $holds } reservas, { $lines } lançamentos na conta.
+patron-merge-unconfirmed = Marque a caixa que diz que os dois cadastros são da mesma pessoa para mesclá-los.
+opac-details-title = Seus dados
+opac-details-hint = Altere o que estiver desatualizado e envie à biblioteca. Carteirinha, CPF e unidade se alteram na biblioteca.
+opac-details-submit = Enviar alterações
+opac-details-waiting = Estas alterações aguardam a biblioteca:
+opac-details-cleared = (apagado)
+opac-details-sent = Suas alterações foram para a biblioteca, que as confere antes de aparecerem.
+opac-details-saved = Seus dados foram salvos.
+opac-details-unchanged = Você não alterou nada.
+detail-requests-title = Pedidos de alteração de dados
+detail-requests-none = Nenhum leitor pediu para alterar seus dados.
+detail-requests-field = Campo
+detail-requests-now = Atual
+detail-requests-asked = Pedido
+detail-requests-approve = Aprovar
+detail-requests-deny = Recusar
+detail-requests-approved = As alterações foram aplicadas ao cadastro do leitor.
+detail-requests-denied = O pedido foi recusado e excluído.
+detail-requests-link = { $count ->
+    [one] Um leitor pediu para alterar seus dados.
+   *[other] { $count } leitores pediram para alterar seus dados.
+}
 patron-cpf = CPF
 patron-cpf-show = Mostrar CPF
 patron-date-of-birth = Nascimento
 patron-email = E-mail
 patron-phone = Telefone
+patron-mobile-number = Celular
+patron-mobile-number-hint = Para mensagens no celular. Sem o DDD, recebe o da biblioteca.
 patron-address = Endereço
 patron-staff-note = Observação interna
 patron-reading-history = Histórico de leitura
@@ -430,6 +474,7 @@ patron-error-first-name = O nome aceita até 256 caracteres.
 patron-error-date-of-birth = O nascimento não pode ser depois da inscrição.
 patron-error-email = Informe um e-mail como nome@exemplo.org, com até 254 caracteres.
 patron-error-phone = O telefone aceita até 50 caracteres.
+patron-error-mobile-number = O celular não é válido: digite com o DDD, como (44) 99876-5432.
 patron-error-address = O endereço aceita até 512 caracteres.
 patron-error-expires = A validade não pode ser antes da inscrição.
 patron-error-staff-note = A observação interna aceita até 1.000 caracteres.
@@ -437,6 +482,10 @@ patron-error-category = Dê à categoria um nome de até 256 caracteres e de 1 a
 patron-error-category-taken = Outra categoria já tem esse nome.
 patron-error-category-in-use = Leitores, regras ou campos usam esta categoria, por isso ela fica. Mude-os antes.
 patron-error-cardnumber-taken = Outro leitor já tem essa carteirinha.
+patron-error-same-cardnumber = O leitor já tem essa carteirinha.
+patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
+patron-error-merge-itself = Essa é a carteirinha deste cadastro.
+patron-error-no-detail-request = Este leitor não tem pedido aguardando.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
@@ -543,12 +592,34 @@ notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
+notices-text-suggestion-accepted = Sugestão de aquisição aceita
+notices-text-suggestion-rejected = Sugestão de aquisição recusada
+notices-text-suggestion-ordered = Sugestão de aquisição encomendada
+notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-subject = Assunto
 notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
 notices-text-default = Voltar ao texto padrão
+notices-short-text = Texto para o celular, uma linha
+notices-test = Mensagem de teste no celular
+notices-test-hint = Envia uma mensagem pelos canais da biblioteca, na ordem deles. Nada fica registrado.
+notices-test-send = Enviar teste
+notices-test-text = Mensagem de teste do sistema da biblioteca.
+notices-test-sent-whatsapp = O WhatsApp aceitou a mensagem de teste.
+notices-test-sent-sms = O provedor de SMS aceitou a mensagem de teste.
+notices-test-sent-telegram = O Telegram aceitou a mensagem de teste.
+telegram-start = Olá! Para receber aqui os avisos da biblioteca, compartilhe seu contato pelo botão abaixo. Envie /stop a qualquer momento para pará-los.
+telegram-button = Compartilhar meu contato
+telegram-linked = Pronto: os avisos da biblioteca para este número agora chegam a este chat. Envie /stop para pará-los.
+telegram-no-patron = A biblioteca não tem leitor com este celular. Peça à biblioteca que o cadastre e compartilhe seu contato de novo.
+telegram-not-own = Compartilhe o seu próprio contato, pelo botão abaixo da caixa de mensagem.
+telegram-stopped = Pronto: os avisos da biblioteca não chegam mais a este chat.
+notices-test-not-taken = Nenhum canal aceitou a mensagem de teste. Confira o gateway e o número.
+notices-test-unreachable = Um canal não respondeu ou está ocupado. Tente de novo mais tarde.
+notices-test-bad-number = O celular não é válido: digite com o DDD.
+notices-error-text-short-lines = O texto para o celular é uma linha só.
 notices-error-text-empty = Um aviso precisa de assunto e de texto.
 notices-error-text-long = O assunto tem no máximo 200 caracteres e o texto no máximo 8.000.
 notices-error-text-subject = O assunto é uma linha só.
@@ -759,6 +830,8 @@ checkout-impossible-suspended = O leitor está suspenso até { $date }.
 checkout-impossible-suspended-lifted = O leitor está suspenso até a equipe retirar a suspensão.
 checkout-impossible-expired = O cadastro do leitor venceu.
 checkout-impossible-debt = O leitor deve { $amount }, mais que o limite.
+checkout-impossible-guarantees-debt = Os dependentes do leitor devem { $amount }, mais que o limite.
+checkout-impossible-family-debt = A família do leitor deve { $amount }, mais que o limite.
 checkout-impossible-too-many = O limite de empréstimos foi atingido: { $count } de { $max }.
 checkout-impossible-not-for-loan = O exemplar não é emprestável.
 checkout-impossible-withdrawn = O exemplar foi retirado do acervo.
@@ -767,6 +840,8 @@ checkout-confirm-renew = O leitor já está com este exemplar.
 checkout-confirm-issued-to-another = Outro leitor está com este exemplar; ele será devolvido antes.
 checkout-confirm-cannot-borrow = As regras não deixam este leitor emprestar este tipo de exemplar.
 checkout-confirm-debt = O leitor deve { $amount }.
+checkout-confirm-guarantees-debt = Os dependentes do leitor devem { $amount }.
+checkout-confirm-family-debt = A família do leitor deve { $amount }.
 checkout-confirm-too-many = O limite de empréstimos foi atingido: { $count } de { $max }.
 checkout-confirm-not-for-loan = O exemplar não é emprestável.
 checkout-confirm-lost = O exemplar está perdido.
@@ -1070,6 +1145,43 @@ notice-renewal-too-many = você atingiu o número máximo de renovações.
 notice-renewal-overdue = você tem empréstimos em atraso.
 notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
+notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
+notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
+notice-mobile-advance = { $library }: vence em breve: { $items }.
+notice-mobile-due = { $library }: vence hoje: { $items }.
+notice-mobile-renewal = { $library }: renovação automática: { $items }.
+notice-mobile-checkout = { $library }: você levou { $items }. Obrigado pela visita!
+notice-mobile-checkin = { $library }: você devolveu { $items }. Obrigado!
+notice-mobile-item-due = { $title } (vence em { $date })
+notice-mobile-not-renewed = { $title } (não renovado)
+notice-suggestion-body =
+    Olá, { $name }.
+
+    Você sugeriu que a biblioteca adquirisse:
+
+    { $title }
+    Autor: { $author }
+
+    { $decision }
+
+    { $library }
+notice-suggestion-accepted-subject = Sua sugestão de aquisição foi aceita
+notice-suggestion-accepted-body = A biblioteca aceitou sua sugestão. Ela será encomendada assim que possível, e avisaremos de novo quando for encomendada e quando chegar.
+notice-suggestion-rejected-subject = Sua sugestão de aquisição foi recusada
+notice-suggestion-rejected-body =
+    A biblioteca decidiu não adquiri-la desta vez.
+
+    Motivo: { $reason }
+notice-suggestion-ordered-subject = Sua sugestão de aquisição foi encomendada
+notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo.
+notice-suggestion-available-subject = Sua sugestão de aquisição está disponível
+notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo.
+notice-suggestion-no-author = não informado
+notice-suggestion-no-reason = não informado
+notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
+notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
+notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
+notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
 due-notices-title = Avisos sobre empréstimos
 due-notices-hint = E-mails sobre empréstimos e reservas: empréstimos perto de vencer ou que vencem hoje, o resultado das renovações automáticas, a reserva que aguarda retirada e cada empréstimo e devolução. "Um e-mail para todos" manda um só e-mail do dia, em vez de um por empréstimo ou reserva.
 due-notices-advance = E-mail antes do vencimento
@@ -1082,6 +1194,8 @@ due-notices-hold = E-mail quando uma reserva estiver disponível
 due-notices-hold-digest = Um e-mail para todas as reservas disponíveis no dia
 due-notices-checkout = E-mail a cada empréstimo e renovação no balcão
 due-notices-checkin = E-mail a cada devolução
+due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de aquisição
+due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente
 auto-renew-hint = Os empréstimos que as regras da biblioteca permitem são renovados uma vez por dia, quando poderiam ser renovados no balcão.
@@ -1131,6 +1245,44 @@ opac-sign-out = Sair
 opac-login-invalid = Número do cartão ou senha incorretos.
 opac-login-locked = Muitas tentativas; tente de novo mais tarde.
 opac-login-unavailable = A entrada está indisponível agora; tente de novo em instantes.
+opac-password-forgot = Esqueceu a senha?
+opac-password-ask-hint = Digite o número da sua carteirinha ou o seu e-mail. Se forem de uma conta com e-mail, enviamos um link para escolher uma nova senha.
+opac-password-who = Carteirinha ou e-mail
+opac-password-ask = Enviar o link
+opac-password-sent = Se esta carteirinha ou este e-mail forem de uma conta com e-mail, um link para escolher uma nova senha está a caminho. Ele funciona uma vez, durante 2 dias.
+opac-password-back = Voltar para a entrada
+opac-password-choose = Escolha uma nova senha
+patron-password-hint-own = Pelo menos 8 caracteres, e não o número da carteirinha nem o CPF.
+opac-password-repeat = Repita a senha
+opac-password-save = Salvar a senha
+opac-password-mismatch = As duas senhas não são iguais.
+opac-password-gone = Este link não funciona mais. Peça um novo.
+opac-password-ask-again = Pedir um novo link
+opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
+opac-registration-open = Criar uma conta
+opac-registration-title = Criar uma conta
+opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.
+opac-registration-submit = Criar conta
+opac-registration-done = Sua conta está pronta. O número do seu cartão é { $card }: entre com ele e a sua senha.
+opac-registration-duplicate = Talvez já exista uma conta com estes dados; procure a biblioteca.
+opac-registration-no-cardnumber = A biblioteca não consegue dar um número de cartão agora; procure a biblioteca.
+opac-registration-sent = Um link para criar a sua conta foi enviado para { $email }. Abra-o em até 2 dias; ele funciona uma vez.
+opac-registration-confirm-hint = Seu endereço de e-mail está confirmado. Crie a conta para receber o número do seu cartão.
+opac-registration-gone = Este link não funciona mais; preencha o formulário de novo.
+opac-registration-again = Preencher o formulário de novo
+opac-registration-mail-failed = A biblioteca não conseguiu enviar o e-mail agora; tente mais tarde.
+opac-registration-mail-subject = Confirme a sua conta na biblioteca
+opac-registration-mail-body = Alguém pediu uma conta na biblioteca com este endereço de e-mail. Para criá-la, abra este link em até 2 dias:
+
+    { $link }
+
+    Se não foi você, ignore esta mensagem: nenhuma conta é criada.
+opac-password-mail-subject = Escolha uma nova senha para o catálogo da biblioteca
+opac-password-mail-body = Alguém pediu para trocar a senha da sua conta na biblioteca. Para escolher uma nova, abra este link em até 2 dias:
+
+    { $link }
+
+    O link funciona uma vez. Se não foi você quem pediu, ignore esta mensagem: sua senha continua a mesma.
 opac-account-branch = Biblioteca
 opac-account-category = Categoria
 opac-account-expires = Inscrição válida até
@@ -1207,16 +1359,9 @@ import-notes-staff = Apenas equipe
 import-notes-public = Publicar no catálogo
 import-notes-invalid = Selecione uma visibilidade válida.
 
-repository-title = Depósito digital
-repository-record = Ficha bibliográfica
-repository-no-files = Nenhum arquivo está disponível para download no momento.
 repository-search-title = Repositório institucional
-repository-search-label = Buscar depósitos e coleções digitais
-repository-all-collections = Buscar em todas as coleções
-repository-search-empty = Nenhum depósito público nesta página.
 
 desk-title = Repositório institucional
-desk-instance = Número da instância
 desk-draft = Rascunho
 desk-published = Publicado
 desk-withdrawn = Retirado
@@ -1230,10 +1375,26 @@ desk-current = Versão vigente
 desk-no-current = Sem versão vigente
 desk-new-version = Arquivo para a nova versão
 desk-upload = Enviar versão
-desk-version = Número da versão
-desk-download = Baixar versão
-desk-retire = Retirar versão
-desk-together = Retirar também o depósito se o arquivo principal público vigente for retirado
+desk-versions = Versões
+desk-col-version = Versão
+desk-col-uploaded = Enviada em
+desk-col-operator = Por
+desk-col-name = Nome do arquivo
+desk-col-size = Tamanho
+desk-col-status = Situação
+desk-col-actions = Ações
+desk-status-current = Vigente
+desk-status-older = Anterior
+desk-status-withdrawn = Retirada
+desk-operator-offline = Linha de comando
+desk-move-earlier = Mover para cima
+desk-move-later = Mover para baixo
+desk-print-note = Esta instância é uma edição impressa: os arquivos são uma cópia digital dela.
+desk-no-versions = Nenhuma versão enviada ainda.
+desk-row-download = Baixar
+desk-row-withdraw = Retirar
+desk-confirm-withdraw = Confirmar retirada
+desk-together = Retirar também o depósito: este é o seu arquivo principal público vigente
 desk-file-name = Título do arquivo
 desk-role = Papel
 desk-primary = Principal
@@ -1249,6 +1410,15 @@ desk-join = Associar coleção
 desk-collection-name = Nome da nova coleção
 desk-create-collection = Criar coleção
 desk-create-draft = Criar rascunho para esta instância
+digital-card-title = Arquivos digitais
+digital-card-add = Arquivos digitais
+digital-card-add-label = Criar um depósito digital para esta Instância
+digital-card-empty = Nenhum arquivo ainda
+digital-card-manage = Gerenciar
+digital-card-download = Baixar
+digital-card-view = Ver
+digital-card-close = Fechar o arquivo
+digital-card-new-notice = Para começar um depósito digital, abra a Instância a que ele pertence e use "+ Arquivos digitais" no bloco dela.
 desk-file-policy = O depósito pode ter um arquivo principal. Escolha acesso público para esse arquivo se pretende publicar. Arquivos administrativos exigem acesso restrito à equipe.
 desk-error-invalid_request = Confira os campos do formulário e tente novamente.
 desk-error-invalid_multipart = O envio ficou incompleto ou excedeu o tamanho permitido. Selecione o arquivo e tente novamente.
@@ -1501,6 +1671,37 @@ import-authority-pending = Relações pendentes
 import-authority-unprojected = Campos com informação sem projeção
 import-patron-plan = Mapeamento de leitores (JSON)
 import-patron-review = Revisar cadastros de leitores
+tool-patron-sheet = Importar leitores de planilha do Koha
+patron-sheet-title = Importar leitores de planilha do Koha
+patron-sheet-intro = Um CSV cuja primeira linha traz os nomes das colunas de leitores do Koha (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Faça primeiro a prévia: nada é gravado até você enviar o arquivo de novo com Importar.
+patron-sheet-file = Arquivo CSV
+patron-sheet-matchpoint = Encontrar leitores por (cardnumber, ou o código de um campo adicional único)
+patron-sheet-overwrite = Sobrescrever os leitores encontrados
+patron-sheet-overwrite-passwords = Sobrescrever também as senhas do OPAC
+patron-sheet-preserve-fields = Substituir só os campos adicionais que o arquivo traz
+patron-sheet-preserve = Colunas que o leitor encontrado mantém (separadas por vírgula)
+patron-sheet-expiry = Validade
+patron-sheet-expiry-kept = Do arquivo; sem ela, da categoria
+patron-sheet-expiry-enrolment = Da categoria, contada da inscrição
+patron-sheet-expiry-today = Da categoria, contada de hoje
+patron-sheet-expiry-existing = Da categoria, contada da validade atual
+patron-sheet-defaults = Valores padrão, um COLUNA=VALOR por linha
+patron-sheet-do-preview = Prévia
+patron-sheet-do-import = Importar
+patron-sheet-preview = Prévia: nada foi gravado
+patron-sheet-written = Importado
+patron-sheet-imported = Leitores novos
+patron-sheet-overwritten = Leitores sobrescritos
+patron-sheet-already = Já na biblioteca
+patron-sheet-invalid = Linhas recusadas
+patron-sheet-restrictions = Suspensões incluídas
+patron-sheet-lines = Linhas por número
+patron-sheet-line = Linha
+patron-sheet-why = O que houve
+patron-sheet-column = Coluna
+patron-sheet-not-kept = Colunas que o Elzevir não guarda (linhas com valor)
+patron-sheet-again = Para importar, escolha o arquivo de novo e use Importar.
+patron-sheet-unreadable = Não foi possível ler o arquivo: não é um CSV em UTF-8, passa de 8 MiB ou de 10.000 leitores, ou um valor padrão cita uma coluna que não é lida.
 import-patron-done = Importação de leitores confirmada
 import-patron-create = Cadastros novos
 import-patron-unchanged = Cadastros existentes com os mesmos dados
@@ -1672,8 +1873,36 @@ opac-record-genres = Gênero e forma
 opac-record-other-titles = Outros títulos
 opac-record-contents = Conteúdo
 opac-record-notes = Notas
+opac-record-series = Série
+opac-canvas-here = Você está aqui
+opac-canvas-more-works = { $count ->
+    [one] Mais uma obra nesta família
+   *[other] Mais { $count } obras nesta família
+}
 opac-record-items = Exemplares
 opac-record-no-items = Este registro não tem exemplares.
+opac-record-files = Arquivos digitais
+opac-record-files-link = Link permanente
+opac-record-no-files = Nenhum arquivo está disponível para download no momento.
+opac-record-file-label = Arquivo
+opac-record-file-role = Função
+opac-record-file-format = Formato
+opac-record-file-size = Tamanho
+opac-record-file-actions = Ações
+opac-record-file-download = Baixar
+opac-record-file-view = Visualizar
+opac-digital = Digital
+file-format-pdf = PDF
+file-format-image = Imagem
+file-format-audio = Áudio
+file-format-video = Vídeo
+file-format-spreadsheet = Planilha
+file-format-text = Documento de texto
+file-format-other = Outro arquivo
+file-size-bytes = { $bytes } B
+file-size-kilobytes = { $whole },{ $tenth } KB
+file-size-megabytes = { $whole },{ $tenth } MB
+file-size-gigabytes = { $whole },{ $tenth } GB
 opac-record-item-branch = Biblioteca
 opac-record-item-location = Estante
 opac-record-item-call-number = Número de chamada
@@ -1702,13 +1931,11 @@ carrier-print = Impresso
 carrier-online = On-line
 carrier-disc = Disco
 staff-catalog-title = Acervo
-staff-catalog-search-label = Buscar no catálogo
-staff-catalog-search-placeholder = Título, autor, assunto, ISBN, número de chamada, código de barras
-staff-catalog-search-button = Buscar
 staff-catalog-next = Mais registros
 staff-catalog-empty = Nada para mostrar.
 facet-strip-label = Filtrar a listagem
 facet-families = { $count ->
+    [0] Nenhuma família
     [one] Uma família
    *[other] { $count } famílias
 }
@@ -1716,10 +1943,11 @@ facet-remove = Remover este filtro
 facet-clear = Limpar filtros
 list-label = Listas de obras
 list-all = Acervo completo
-list-recent = Meus recentes
-list-imported-today = Importados hoje
+list-newest = Catalogados por último
+list-published = Publicação mais recente
+list-relevant = Mais relevantes
 list-empty = Não há registros nesta lista.
-saved-list-menu = Listas salvas
+saved-list-menu = Salvos
 saved-list-none = Ainda não há listas salvas.
 saved-list-choose = Lista salva
 saved-list-new = Nova lista…
@@ -1732,6 +1960,21 @@ saved-list-error-name = Dê à lista um nome de até 100 caracteres.
 saved-list-error-taken = Já existe outra lista com esse nome.
 saved-list-error-full = Uma lista comporta até 5.000 famílias.
 saved-list-error-unknown = Esta lista não existe mais.
+saved-list-part = Listas
+saved-search-part = Buscas
+saved-search-none = Ainda não há buscas salvas.
+saved-search-menu = Salvar busca
+saved-search-name = Nome
+saved-search-save = Salvar
+saved-search-create = Salvar como nova
+saved-search-replace = Atualizar “{ $name }”
+saved-search-rename = Renomear
+saved-search-delete = Excluir
+saved-search-delete-confirm = Excluir esta busca salva?
+saved-search-error-name = Dê à busca um nome de até 100 caracteres.
+saved-search-error-taken = Já existe outra busca salva com esse nome.
+saved-search-error-address = Esta busca é longa demais para ser salva.
+saved-search-error-unknown = Esta busca salva não existe mais.
 selection-select = Selecionar esta família
 selection-label = Famílias selecionadas
 selection-count = Selecionadas:
@@ -1751,12 +1994,145 @@ batch-items-failed = Os exemplares não foram alterados:
 facet-branch = Unidade
 facet-content = Conteúdo
 facet-carrier = Suporte
-facet-genre = Gênero
-facet-audience = Público
+facet-genre = Forma e gênero
+facet-audience = Público-alvo
+facet-supplement = Conteúdo suplementar
+audience-code-pre = Pré-escolar
+audience-code-pri = Primário
+audience-code-pad = Pré-adolescente
+audience-code-ado = Adolescente
+audience-code-adu = Adulto
+audience-code-spe = Especializado
+audience-code-gen = Geral
+audience-code-juv = Infantojuvenil
+supplement-bibliography = Bibliografia
+supplement-creatorbio = Biografia do autor
+supplement-discography = Discografia
+supplement-ethnologicinfo = Informação etnológica
+supplement-film = Filmografia
+supplement-historicalinfo = Informação histórica
+supplement-index = Índice
+supplement-instructmaterial = Material didático
+supplement-libretto = Libreto ou texto
+supplement-music = Música
+supplement-noindex = Sem índice
+supplement-performerhistory = Histórico do intérprete ou conjunto
+supplement-techinstruments = Informação técnica ou histórica sobre instrumentos
+supplement-techmusic = Informação técnica sobre música
+supplement-thematicindex = Índice temático
 facet-language = Idioma
+facet-original-language = Idioma original
+facet-location = Localização
+facet-collection = Coleção
+facet-availability = Disponibilidade
+facet-available-now = Disponível agora
 facet-subject = Assunto
+facet-author = Autor
+facet-series = Série
 facet-year = Ano
+facet-deposit = Depósito digital
+facet-deposit-any = Qualquer estado
+facet-digital-collection = Coleção digital
+facet-file-format = Formato do arquivo
+facet-years = Anos
+facet-years-from = a partir de { $year }
+facet-years-until = até { $year }
+facet-item-status = Situação do exemplar
+facet-item-status-on-loan = Emprestado
+facet-item-status-in-transit = Em trânsito
+facet-item-status-on-hold-shelf = Na estante de reservas
+facet-item-status-lost = Perdido
+facet-item-status-withdrawn = Retirado
+facet-item-status-damaged = Danificado
+facet-item-status-restricted = Restrito
+facet-item-status-not-for-loan = Não circula
+facet-acquired = Aquisição
+advanced-acquired-from = Adquirido a partir de
+advanced-acquired-to = Adquirido até
+search-field-any = Qualquer campo
+search-field-title = Título
+search-field-author = Autor
+search-field-person = Pessoa ou família
+search-field-organization = Instituição
+search-field-meeting = Evento
+search-field-subject = Assunto
+search-field-series = Série
+search-field-publisher = Editora
+search-field-place = Local de publicação
+search-field-note = Notas
+search-field-identifier = ISBN, ISSN e identificadores
+search-field-classification = Classificação
+search-field-call-number = Número de chamada
+search-field-barcode = Código de barras
+search-field-inventory = Número de tombo
+search-field-record = Número do registro
+search-row-or = ou { $text }
+search-row-not = exceto { $text }
+search-row-phrase = “{ $text }”
+search-row-any = qualquer de { $text }
+search-row-start = começa com { $text }
+search-row-approximate = ≈ { $text }
+search-row-exact = exatamente “{ $text }”
+search-row-browse = cabeçalhos a partir de “{ $text }”
+advanced-title = Pesquisa avançada
+advanced-rows = Buscar por
+advanced-operator = Operador
+advanced-field = Campo
+advanced-mode = Correspondência
+advanced-text = Texto da busca
+advanced-year-from = De
+advanced-year-to = Até
+advanced-sort = Ordenar
+advanced-clear = Limpar
+advanced-close = Fechar
+advanced-search = Buscar
+advanced-show = { $count ->
+    [one] Mostrar uma família
+   *[other] Mostrar { $count } famílias
+}
+advanced-more = Mais { $count }…
+advanced-filter = Filtrar
+advanced-deposit-state = Estado do depósito
+advanced-keys = Alt+K abre e fecha · Esc fecha sem apagar · Enter busca
+advanced-filters = Filtros
+advanced-add-row = Adicionar linha
+advanced-remove-row = Remover linha
+advanced-stale = A lista mostra a busca anterior.
+search-mode-all = Todas as palavras
+search-mode-phrase = Frase exata
+search-mode-any = Qualquer palavra
+search-mode-start = Começa com
+search-mode-approximate = Aproximada
+search-mode-exact = Campo exato
+search-mode-browse = Navegar cabeçalhos
+browse-title = Cabeçalhos: { $field }
+browse-records = { $count ->
+    [one] 1 registro
+   *[other] { $count } registros
+}
+browse-none = Nenhum cabeçalho daqui em diante.
+browse-pages = Páginas de cabeçalhos
+browse-previous = Anteriores
+browse-next = Próximos
+did-you-mean = Você quis dizer:
+search-op-and = e
+search-op-or = ou
+search-op-not = exceto
+sort-auto = Ordem padrão
+sort-relevance = Relevância
+sort-title = Título (A–Z)
+sort-title-desc = Título (Z–A)
+sort-author = Autor (A–Z)
+sort-author-desc = Autor (Z–A)
+sort-date = Publicação mais recente
+sort-date-asc = Publicação mais antiga
+sort-newest = Catalogados por último
+sort-call-number = Número de chamada (ordem da estante)
+sort-call-number-desc = Número de chamada (inversa)
+sort-acquired = Aquisição mais antiga
+sort-acquired-desc = Aquisição mais recente
 staff-catalog-count = { $count ->
+    [0] Nenhum registro encontrado
     [one] Um registro encontrado
    *[other] { $count } registros encontrados
 }
@@ -1767,10 +2143,82 @@ staff-catalog-more-items = { $count ->
 shelf-signal-available = Disponível
 shelf-signal-on-loan = Emprestado
 shelf-signal-not-for-loan = Não circula
-shelf-signal-out-of-circulation = Fora de circulação
+shelf-signal-out-of-circulation = Extraviado ou danificado
+shelf-signal-on-hold = Reservado
+shelf-signal-in-transit = Em trânsito
+shelf-signal-withdrawn = Descartado
+staff-items-total = { $count ->
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+staff-items-summary = Exemplares por situação
+record-toolbar = Ações do registro
+record-collapse = Fechar o registro
+record-soon = Em breve
+record-ai = Catalogar com IA
+record-import = Importar
+record-export = Exportar
+record-card = Ficha / Referências
+record-new-subscription = Assinatura
+card-dialog-title = Ficha catalográfica e referência
+card-close = Fechar
+card-card = Ficha catalográfica
+card-print = Imprimir
+card-copy-text = Copiar texto
+card-reference = Referência (ABNT NBR 6023)
+card-copy = Copiar
+card-formats = Outros formatos
+card-copied = Copiado.
+card-menu = Ficha / Referência
+record-list = Lista
+record-item = Exemplar
+record-edit = Editar
+record-edit-label = Editar este bloco
+staff-compact-other-title = Outro título
+staff-compact-form = Forma
+staff-compact-audience = Público
+staff-compact-coverage = Cobertura
+staff-compact-series = Série
+staff-compact-imprint = Imprenta
+staff-compact-extent = Físico
+staff-compact-carrier = Suporte
+staff-compact-more-items = { $count ->
+    [one] mais 1 exemplar
+   *[other] mais { $count } exemplares
+}
+staff-compact-more-instances = { $count ->
+    [one] mais 1 instância
+   *[other] mais { $count } instâncias
+}
+shelf-count-available = { $count ->
+    [one] 1 disponível
+   *[other] { $count } disponíveis
+}
+shelf-count-on-loan = { $count ->
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+shelf-count-on-hold = { $count ->
+    [one] 1 reservado
+   *[other] { $count } reservados
+}
+shelf-count-in-transit = { $count } em trânsito
+shelf-count-not-for-loan = { $count ->
+    [one] 1 não circula
+   *[other] { $count } não circulam
+}
+shelf-count-out-of-circulation = { $count ->
+    [one] 1 extraviado ou danificado
+   *[other] { $count } extraviados ou danificados
+}
+shelf-count-withdrawn = { $count ->
+    [one] 1 descartado
+   *[other] { $count } descartados
+}
 staff-cord-work = obra
 staff-cord-edition = edição
 staff-cord-items = exemplares
+staff-cord-digital = cópia digital
 staff-column-hub = Hub
 staff-catalog-columns = Colunas exibidas
 staff-row-shape = { $works ->
@@ -1780,7 +2228,6 @@ staff-row-shape = { $works ->
     [one] uma instância
    *[other] { $instances } instâncias
 }
-staff-row-available = { $available } de { $items } disponíveis
 staff-catalog-focus-label = Família em foco
 staff-export = Exportar
 staff-column-authorities = Autoridades
@@ -1816,6 +2263,7 @@ link-error-not-a-place = Apenas um lugar pode ser local de publicação.
 link-error-no-instance = A Obra não tem Instância à qual atribuir um local de publicação.
 link-error-already-linked = A Obra já tem esta autoridade vinculada neste papel.
 staff-cord-written-by = escrito por
+staff-cord-contributor = contribuição
 staff-cord-about = sobre
 staff-badge-work = Obra
 staff-badge-instance = Instância
@@ -1832,6 +2280,22 @@ staff-fields-work = Obra
 staff-fields-instance = Instância
 staff-fields-items = Exemplares
 staff-fields-preferred-title = Título preferido
+staff-summary-other-titles = Outros títulos
+staff-summary-origin-date = Data de origem
+staff-summary-content = Conteúdo
+staff-summary-genre = Gênero ou forma
+staff-summary-geographic = Cobertura geográfica
+staff-summary-temporal = Cobertura temporal
+staff-summary-responsibility = Indicação de responsabilidade
+staff-summary-provision = Publicação
+staff-summary-copyright = Data de copyright
+staff-summary-media = Mídia
+staff-summary-illustrative = Conteúdo ilustrativo
+staff-summary-color = Cor
+staff-summary-acquisition = Condições de aquisição
+staff-summary-series = Indicação de série
+staff-summary-notes = Notas
+staff-summary-contents = Sumário
 staff-fields-material = Conteúdo
 staff-fields-carrier = Suporte
 staff-fields-work-classes = Classes da Obra
@@ -1840,6 +2304,7 @@ staff-fields-classification = Classificação
 staff-fields-languages = Idiomas
 staff-fields-contributions = Contribuições
 staff-fields-primary = entrada principal
+staff-fields-uncontrolled = não controlado
 staff-fields-subjects = Assuntos
 staff-fields-summary = Resumo
 staff-fields-audience = Público-alvo
@@ -1918,6 +2383,7 @@ history-items = { $count ->
    *[other] { $count } Exemplares salvos
 }
 history-batch-items = Exemplares alterados em lote
+history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
 edit-saved = Salvo
@@ -1936,6 +2402,7 @@ edit-column-number = Número
 edit-column-scheme = Esquema
 edit-column-heading = Cabeçalho
 edit-column-thesaurus = Tesauro
+edit-column-uncontrolled = Não controlado
 edit-column-value = Valor
 edit-column-qualifier = Qualificador
 edit-column-text = Texto
@@ -1944,7 +2411,7 @@ edit-column-concept = Termo
 edit-column-class = Classe
 edit-column-label = Nome
 edit-column-iri = IRI
-edit-column-details = Declarações próprias, uma por linha (propriedade: valor)
+edit-column-details = Detalhes
 edit-column-work = Número da Obra
 edit-column-kept = Valor armazenado
 edit-section-title = Título
@@ -2005,6 +2472,24 @@ new-instance = Instância
 new-instance-label = Nova Instância desta Obra
 new-family-heading = Nova família
 new-instance-heading = Nova Instância
+new-work = Obra
+new-work-label = Nova Obra ao lado da Obra em foco
+new-work-heading = Nova Obra
+new-work-relation = Como a nova Obra se relaciona com
+new-work-expression = Outra expressão da mesma obra
+new-work-expression-hint = Texto revisto ou outra versão. As duas Obras ficam num Hub, criado agora se ainda não existir.
+new-work-translation = Tradução
+new-work-translation-hint = Outra expressão no mesmo Hub, que também aponta esta Obra como original.
+new-work-derivative = Adaptação
+new-work-derivative-hint = Outra obra baseada nesta. Sem Hub: a nova Obra é uma família própria.
+new-work-part-of = Parte desta Obra
+new-work-part-of-hint = Outra obra contida nesta. Sem Hub.
+new-work-supplement = Suplemento
+new-work-supplement-hint = Outra obra que complementa esta. Sem Hub.
+new-work-continues = Continuação
+new-work-continues-hint = Outra obra que continua esta. Sem Hub.
+new-work-relation-unknown = Escolha como a nova Obra se relaciona com esta.
+new-work-inherited = da Obra de origem
 new-instance-copy = Como esta
 new-instance-copy-label = Nova Instância como esta, sem seus identificadores e Exemplares
 new-instance-copy-heading = Nova Instância como esta
@@ -2061,6 +2546,347 @@ import-joint-existing = Registros importados anteriormente
 import-joint-items = Exemplares a criar
 import-joint-pending = Cabeçalhos bibliográficos com identificadores pendentes
 tool-staff-profiles = Perfis da equipe
+tool-contents = Notícias e páginas
+tool-suggestions = Sugestões de aquisição
+tool-suggestion-new = Sugerir uma aquisição
+tool-suggestion-reasons = Motivos das sugestões de aquisição
+# Notícias e páginas (docs/specs/interface/news-and-pages.md).
+contents-title = Notícias e páginas
+contents-new-news = + Notícia
+contents-new-page = + Página
+contents-news = Notícias
+contents-pages = Páginas
+contents-none-news = Nenhuma notícia ainda. Notícias são avisos com data, como o fechamento num feriado.
+contents-none-pages = Nenhuma página ainda. Páginas são textos duradouros, como as regras de empréstimo ou o horário.
+contents-status = Situação
+contents-status-scheduled = Agendada
+contents-status-published = Publicada
+contents-status-expired = Expirada
+contents-period-head = Período
+contents-period = { $from } a { $until }
+contents-period-open = A partir de { $from }
+contents-period-until = Até { $until }
+board-kind-news = Notícia
+board-news-read = Ler
+home-pages = Páginas da biblioteca
+content-published-on = Publicada em { $day }
+content-back-home = ← Início
+content-all-news = Todas as notícias
+content-no-news = Nenhuma notícia no momento.
+contents-add-image = Adicionar imagem
+contents-image-hint = PNG, JPEG, GIF ou WebP, até 5 MB. A imagem entra onde está o cursor.
+contents-image-description = Descrição da imagem
+contents-image-sending = Enviando a imagem…
+contents-image-too-big = A imagem passa de 5 MB.
+contents-image-kind = Só é possível adicionar imagens PNG, JPEG, GIF e WebP.
+contents-image-failed = Não foi possível enviar a imagem. Tente de novo.
+contents-error-images-full = A biblioteca já guarda 10.000 imagens.
+contents-audience-opac = OPAC
+contents-audience-staff = Interface da equipe
+contents-audience-both = OPAC e interface da equipe
+contents-every-branch = Todas as bibliotecas
+contents-back = ← Notícias e páginas
+contents-new-news-title = Nova notícia
+contents-edit-news-title = Editar notícia
+contents-new-page-title = Nova página
+contents-edit-page-title = Editar página
+contents-field-title = Título
+contents-field-text = Texto
+contents-text-hint = Markdown: **negrito**, *itálico*, [link](https://exemplo.org), "- " para uma lista, "## " para um título. HTML aparece como texto.
+contents-field-published = Publicar em
+contents-field-expires = Expira depois de
+contents-expires-hint = Vazia: fica no ar sem prazo. No dia da expiração ainda aparece.
+contents-field-audience = Aparece em
+contents-field-branch = Biblioteca
+contents-field-position = Posição
+contents-position-hint = Opcional, de 1 a 9.999. Quem tem posição vem primeiro.
+contents-save = Salvar
+contents-preview = Pré-visualizar
+contents-preview-empty = Use Pré-visualizar para ver o texto como os leitores verão.
+contents-md-bar = Formatação do texto
+contents-md-bold = Negrito
+contents-md-italic = Itálico
+contents-md-heading = Título
+contents-md-subheading = Subtítulo
+contents-md-list = Lista
+contents-md-numbered = Lista numerada
+contents-md-link = Link
+contents-md-quote = Citação
+contents-md-table = Tabela
+contents-md-notice = Aviso em destaque
+# The labels of the notice boxes of Markdown (page-builder.md, item 31).
+markdown-notice-note = Nota
+markdown-notice-tip = Dica
+markdown-notice-important = Importante
+markdown-notice-warning = Aviso
+markdown-notice-caution = Cuidado
+contents-md-sample-text = texto
+contents-md-sample-heading = Título
+contents-md-sample-item = Item
+contents-md-sample-column = Coluna
+contents-preview-pane = Prévia
+contents-preview-loading = Desenhando a prévia…
+contents-preview-frame = A página como os leitores vão vê-la
+contents-preview-width = Largura da prévia
+contents-preview-phone = Celular
+contents-preview-full = Largura total
+contents-preview-theme = Cores da prévia
+contents-preview-light = Claro
+contents-preview-dark = Escuro
+contents-editor-view = Mostrar
+contents-editor-edit = Editar
+contents-preview-stale = A prévia mostra a última versão que pôde ser desenhada.
+contents-cancel = Cancelar
+contents-remove = Remover…
+contents-remove-warning = Os leitores deixarão de ver. Não é possível desfazer.
+contents-remove-confirm = Remover de vez
+contents-saved = Salvo.
+contents-removed = Removido.
+contents-error-title-empty = Dê um título.
+contents-error-title-long = O título pode ter no máximo 250 caracteres.
+contents-error-title-control = O título precisa caber numa linha.
+contents-error-text-empty = Escreva o texto.
+contents-error-text-long = O texto pode ter no máximo 200.000 caracteres.
+contents-error-position = A posição é um número inteiro de 1 a 9.999.
+contents-error-expires = O último dia não pode vir antes do primeiro.
+contents-error-date = Escreva o dia como uma data.
+contents-error-full = A biblioteca já guarda 5.000 notícias e páginas. Remova as antigas antes.
+contents-error-stale = Alguém mudou isto enquanto você editava. Seu texto continua aqui; salvar de novo substitui a mudança.
+contents-error-branch = Essa biblioteca não existe mais.
+contents-new-block = + Entrada de área
+contents-areas = Áreas do site
+contents-none-areas = Nenhuma entrada de área ainda. Uma entrada de área é um texto mostrado num lugar fixo do site, como o endereço no rodapé do catálogo.
+contents-new-block-title = Nova entrada de área
+contents-edit-block-title = Editar entrada de área
+contents-field-place = Lugar
+contents-place-hint = O rodapé e os lugares de entrada mostram só blocos para todas as bibliotecas.
+contents-place-opac-home = Início do OPAC, abaixo do mural
+contents-place-opac-footer = Rodapé de todas as páginas do OPAC
+contents-place-opac-sign-in = Entrada do leitor no OPAC
+contents-place-staff-home = Início da equipe, abaixo do mural
+contents-place-staff-sign-in = Página de entrada da equipe
+contents-error-block-branch = Este lugar mostra só blocos para todas as bibliotecas. Escolha "Todas as bibliotecas" ou outro lugar.
+contents-field-address = Endereço
+contents-address-hint = Letras minúsculas sem acento, algarismos e hífens, como horario-de-funcionamento. Deixe vazio para criar a partir do título. Um endereço alterado mantém o antigo funcionando.
+contents-copy-address = Copiar endereço
+contents-address-copied = Endereço copiado.
+contents-error-slug-long = O endereço tem mais de 80 caracteres.
+contents-error-slug-characters = O endereço aceita só letras minúsculas sem acento, algarismos e hífens simples entre eles, como horario-de-funcionamento.
+contents-error-slug-digits = O endereço não pode ter só algarismos: acrescente uma palavra.
+contents-error-slug-taken = Outra página já tem este endereço. Escolha outro.
+contents-status-draft = Rascunho
+contents-field-first-day = Primeiro dia
+contents-field-last-day = Último dia
+contents-window-hint = Opcionais, pelo calendário da biblioteca. Fora desses dias os leitores não veem a página; no último dia ela ainda aparece.
+contents-field-links = Onde os leitores a encontram
+contents-link-home = Lista da página inicial
+contents-link-home-hint = Listada sob o mural da página inicial da sua interface.
+contents-link-footer = Links do rodapé
+contents-link-footer-hint = Na linha de links ao pé de todas as páginas do OPAC. Só para uma página do OPAC para todas as bibliotecas.
+contents-links-standalone = Sem nenhuma marcada, a página só abre pelo seu endereço.
+contents-save-draft = Salvar rascunho
+contents-publish = Publicar
+contents-unpublish = Voltar para rascunho
+contents-unpublish-hint = Os leitores deixam de ver a página; o endereço e o texto ficam.
+contents-published = Publicada.
+contents-unpublished = A página voltou a ser rascunho.
+contents-reach-draft = Os leitores não veem esta página até ela ser publicada.
+contents-reach-address = Os leitores encontram esta página em { $address }.
+contents-reach-home = Ela aparece na lista sob o mural da página inicial.
+contents-reach-footer = Ela tem um link ao pé de todas as páginas do OPAC.
+contents-reach-standalone = Nenhuma lista a mostra: divulgue o endereço para os leitores chegarem a ela.
+contents-error-footer = Só uma página do OPAC para todas as bibliotecas pode ir nos links do rodapé.
+footer-links-label = Páginas da biblioteca
+contents-tabs = Tipos de conteúdo
+contents-filter = Filtrar pelo título
+contents-filter-apply = Filtrar
+contents-show-expired = Mostrar expiradas
+contents-none-match = Nada aqui corresponde ao filtro.
+contents-changed = Última alteração
+contents-actions = Ações
+contents-view = Ver
+contents-duplicate = Duplicar
+contents-copy-suffix = { $title } (cópia)
+contents-duplicated = Uma cópia em rascunho foi criada. Mude o que precisar e publique.
+contents-history = { $count ->
+    [one] Versões anteriores (1)
+   *[other] Versões anteriores ({ $count })
+}
+contents-history-hint = Cada gravação guarda o que a página dizia antes, até as 20 últimas versões. Restaurar põe uma versão de volta no formulário; nada muda até você salvar.
+contents-history-view = Ver
+contents-history-restore = Restaurar
+contents-history-restored = A versão gravada em { $when } está no formulário. Salve para mantê-la, ou saia sem salvar para deixar a página como está.
+contents-history-viewing = Versão anterior, gravada em { $when }. Os leitores veem a página atual, não esta.
+contents-link-standalone = Avulsa
+contents-preview-draft = Prévia: os leitores não veem esta página até ela ser publicada.
+contents-preview-scheduled = Prévia: os leitores só veem isto a partir do primeiro dia.
+contents-preview-expired = Prévia: os leitores não veem mais isto; o último dia já passou.
+contents-blocks-legend = Blocos
+contents-blocks-hint = A página é montada com estes blocos, nesta ordem. Mover, adicionar ou remover um bloco muda só este formulário; "Salvar" ou "Publicar" guarda.
+contents-block-number = Bloco { $number }: { $type }
+contents-block-type-text = Texto
+contents-block-up = Subir
+contents-block-down = Descer
+contents-block-duplicate = Duplicar
+contents-block-remove = Remover
+contents-block-more = Mais
+contents-block-drag = Arrastar { $block }
+contents-block-drag-hint = Arraste para mover, ou use Alt+↑ e Alt+↓
+contents-block-moved = { $type } foi para a posição { $position } de { $count }.
+contents-block-removed = { $type } removido.
+contents-block-about-text = Parágrafos, títulos, listas e imagens, escritos em Markdown.
+contents-block-about-hero = Um título grande com uma linha curta e até dois botões, para abrir a página.
+contents-block-about-links = Botões, blocos ou uma lista que levam a páginas, buscas ou outros sites.
+contents-block-about-cards = Até seis cartões curtos, escritos aqui ou com o contato de uma unidade.
+contents-block-added = { $type } adicionado na posição { $position } de { $count }.
+contents-block-undo = Desfazer
+contents-block-add = Adicionar bloco
+contents-block-add-type = Tipo do novo bloco
+contents-convert = Converter em blocos
+contents-convert-hint = Coloca o texto inteiro em um bloco de Texto. Uma página em blocos não volta a ser um texto único.
+contents-error-in-block = Bloco { $number }, { $type }: { $problem }
+contents-error-no-blocks = Uma página em blocos precisa de pelo menos um bloco.
+contents-error-many-blocks = Uma página tem no máximo 40 blocos.
+contents-error-blocks-long = Os textos dos blocos juntos passam de 200.000 caracteres.
+contents-error-blocks-here = Notícias e as áreas de entrada são escritas só em Markdown.
+contents-error-footer-blocks = O rodapé aparece em todas as páginas, por isso aceita só blocos de Texto e Links.
+contents-block-type-hero = Destaque
+contents-block-type-links = Botões
+contents-item-legend = Item { $number }
+contents-links-heading = Título (opcional)
+contents-links-style = Aparência
+contents-links-hint = Preencha um item por serviço; um item sem nome, página, texto e descrição fica de fora. Salve para ganhar mais um item vazio.
+contents-style-buttons = Botões em linha
+contents-style-tiles = Blocos, como na tela inicial da equipe
+contents-style-list = Lista
+contents-item-description = Descrição (blocos e lista)
+contents-item-icon = Ícone
+contents-icon-none = Sem ícone
+contents-icon-book = Livro
+contents-icon-calendar = Calendário
+contents-icon-clock = Relógio
+contents-icon-news = Notícias
+contents-icon-lists = Listas
+contents-icon-repository = Repositório
+contents-icon-search = Busca
+contents-icon-patrons = Pessoas
+contents-icon-place = Local
+contents-icon-phone = Telefone
+contents-icon-email = E-mail
+contents-icon-wireless = Rede sem fio
+contents-icon-computer = Computador
+contents-icon-form = Formulário
+contents-icon-accessibility = Acessibilidade
+contents-icon-children = Crianças
+contents-error-in-item = Bloco { $number }, { $type }, item { $button }: { $problem }
+contents-error-item-label-long = O nome passa de 60 caracteres.
+contents-error-description-empty = Escreva a descrição.
+contents-error-description-long = A descrição passa de 160 caracteres.
+contents-error-description-control = A descrição tem uma quebra de linha.
+contents-error-many-items = Um bloco de Botões tem no máximo 12 itens.
+contents-error-no-items = Preencha ao menos um item.
+contents-block-type-cards = Cartões
+contents-card-legend = Cartão { $number }
+contents-cards-heading = Título (opcional)
+contents-cards-hint = Preencha um cartão por assunto, como horário ou como se inscrever; um cartão sem título, texto e link fica de fora. O link é opcional. Salve para ganhar mais um cartão vazio.
+contents-card-title = Título
+contents-card-text = Texto (Markdown, opcional)
+contents-card-icon = Ícone
+contents-card-link-label = Nome do link (opcional)
+contents-error-in-card = Bloco { $number }, { $type }, cartão { $button }: { $problem }
+contents-error-card-title-empty = Dê um título ao cartão.
+contents-error-card-title-long = O título do cartão tem mais de 80 caracteres.
+contents-error-card-title-control = O título do cartão tem uma quebra de linha.
+contents-error-card-text-long = O texto do cartão tem mais de 2.000 caracteres.
+contents-error-many-cards = Um bloco de Cartões tem no máximo 6 cartões.
+contents-error-no-cards = Preencha ao menos um cartão.
+contents-card-shows = Este cartão mostra
+contents-card-written = O que eu escrever abaixo
+contents-card-branch = Contato de { $branch }
+contents-card-address = Endereço
+contents-card-phone = Telefone
+contents-card-email = E-mail
+contents-card-site = Site
+contents-error-branch-card-written = O cartão de contato usa os dados da biblioteca: apague o título, o ícone, o texto e o link, ou escolha "O que eu escrever abaixo".
+contents-hero-title = Título
+contents-hero-subtitle = Subtítulo (opcional)
+contents-hero-tone = Cores
+contents-hero-height = Altura
+contents-hero-image = Imagem de fundo (opcional)
+contents-hero-image-hint = Adicione uma imagem, ou digite o endereço de uma já enviada, como /media/12. Ela é decoração: o texto fica num painel com as cores escolhidas.
+contents-hero-focus = Parte da imagem à vista
+contents-focus-top = Topo
+contents-focus-center = Meio
+contents-focus-bottom = Base
+contents-error-hero-image = A imagem deve ser uma enviada aqui, com endereço como /media/12.
+contents-block-type-columns = Colunas
+contents-block-about-columns = Duas células lado a lado, cada uma um texto ou uma imagem, uma sob a outra no celular.
+contents-columns-ratio = Larguras
+contents-ratio-even = Metade e metade
+contents-ratio-wide-left = Esquerda mais larga
+contents-ratio-wide-right = Direita mais larga
+contents-cell-left = Célula da esquerda (primeira no celular)
+contents-cell-right = Célula da direita
+contents-cell-holds = Contém
+contents-cell-text = Texto
+contents-cell-image = Imagem
+contents-cell-image-address = Endereço da imagem
+contents-cell-image-hint = Adicione uma imagem ou digite o endereço de uma já enviada, como /media/12.
+contents-cell-description = Descrição da imagem
+contents-cell-description-hint = O que a imagem mostra, para leitores que não podem vê-la.
+contents-cell-caption = Legenda (opcional)
+contents-error-in-cell = Bloco { $number }, { $type }, célula { $button }: { $problem }
+contents-error-cells = Um bloco de Colunas tem duas células.
+contents-error-cell-text-empty = Escreva o texto da célula ou faça dela uma imagem.
+contents-error-cell-text-long = O texto da célula tem mais de 20.000 caracteres.
+contents-error-cell-no-image = Adicione a imagem da célula ou faça dela um texto.
+contents-error-image-description-empty = Descreva a imagem para leitores que não podem vê-la.
+contents-error-image-description-long = A descrição da imagem tem mais de 250 caracteres.
+contents-error-image-text-control = A descrição e a legenda da imagem ocupam uma linha só.
+contents-error-caption-long = A legenda tem mais de 250 caracteres.
+contents-error-missing-image = Bloco { $number }: a imagem não está mais guardada; adicione-a de novo.
+contents-error-missing-branch = Bloco { $number }: um cartão mostra uma biblioteca que não existe mais; escolha outra.
+contents-tone-accent = Cor da biblioteca
+contents-tone-dark = Escuro
+contents-tone-light = Claro
+contents-height-compact = Compacto
+contents-height-tall = Alto
+contents-button-legend = Botão { $number }
+contents-button-label = Nome
+contents-button-destination = Leva a
+contents-button-page = Página
+contents-button-no-page = Escolha uma página
+contents-button-page-draft = { $title } (os leitores não veem agora)
+contents-button-text = Palavras da busca, caminho ou endereço
+contents-button-hint = Para uma página, escolha-a na lista. Para uma busca no acervo, digite as palavras; para um caminho deste site, comece com /; para um endereço externo, comece com https://, mailto: ou tel:. Deixe o nome vazio para não ter botão.
+contents-button-new-tab = Abrir em nova aba
+contents-destination-page = Uma página
+contents-destination-news = As notícias
+contents-destination-search = Uma busca no acervo
+contents-destination-account = A conta do leitor
+contents-destination-path = Um caminho deste site
+contents-destination-outside = Um endereço externo
+contents-destination-unavailable = Destino indisponível: os leitores não veem esta página agora, então não veem este botão.
+contents-link-new-tab = (abre em nova aba)
+contents-link-outside = (sai do site)
+contents-link-outside-new-tab = (sai do site, em nova aba)
+contents-error-in-button = Bloco { $number }, { $type }, botão { $button }: { $problem }
+contents-error-block-title-empty = Dê um título.
+contents-error-block-title-long = O título passa de 120 caracteres.
+contents-error-block-title-control = O título tem uma quebra de linha.
+contents-error-subtitle-empty = Escreva o subtítulo.
+contents-error-subtitle-long = O subtítulo passa de 240 caracteres.
+contents-error-subtitle-control = O subtítulo tem uma quebra de linha.
+contents-error-label-empty = Dê um nome ao botão.
+contents-error-label-long = O nome passa de 40 caracteres.
+contents-error-label-control = O nome tem uma quebra de linha.
+contents-error-many-buttons = Um Destaque tem no máximo 2 botões.
+contents-error-no-page = Escolha a página.
+contents-error-search-empty = Digite as palavras da busca.
+contents-error-search-long = As palavras da busca passam de 256 caracteres ou têm uma quebra de linha.
+contents-error-path = O caminho deve começar com uma só /, sem espaços.
+contents-error-unsafe = O endereço deve começar com https://, http://, mailto: ou tel:, sem espaços.
+contents-error-address-long = O endereço passa de 2.000 caracteres.
 staff-profiles-title = Perfis da equipe
 staff-profiles-hint = Um perfil é um conjunto de permissões com nome. Editar um perfil muda na hora todas as contas que o seguem.
 staff-profiles-name = Nome
@@ -2094,6 +2920,17 @@ staff-permission-report_export = Exportar relatórios
 staff-permission-holds = Reservas para leitores
 staff-permission-fines = Multas e pagamentos
 staff-permission-staff_accounts = Perfis e contas da equipe
+staff-permission-news_and_pages = Notícias e páginas
+staff-permission-serial_settings = Frequências e padrões de periódicos
+staff-permission-create_subscriptions = Criar assinaturas de periódicos
+staff-permission-edit_subscriptions = Editar assinaturas de periódicos
+staff-permission-delete_subscriptions = Apagar assinaturas de periódicos
+staff-permission-receive_issues = Receber fascículos de periódicos
+staff-permission-purchase_suggestions = Sugestões de aquisição
+staff-permission-currencies = Moedas e taxas de câmbio
+staff-permission-budgets = Orçamentos e fechamento do ano
+staff-permission-funds = Fundos que pode usar
+staff-permission-all_funds = Todos os fundos, de qualquer responsável
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -2111,3 +2948,1174 @@ staff-account-enabled = Conta ativada.
 staff-account-invalid-login = Um login tem de 1 a 64 letras, algarismos, pontos, sublinhados ou hífens, sem espaços nem acentos.
 staff-account-invalid-password = Uma senha tem pelo menos 8 caracteres.
 staff-account-login-taken = Outra conta já usa o login “{ $name }”.
+
+## Fiadores
+guarantors-title = Fiadores
+guarantors-hint = O fiador responde por este leitor. Digite a carteirinha de cada fiador que é leitor; um fiador de fora da biblioteca vai pelo nome.
+guarantors-patrons = Fiadores que são leitores
+guarantors-outside = Fiador de fora da biblioteca
+guarantors-change = Alterar fiadores
+guarantor-relationship = Parentesco
+guarantor-outside-name = Nome do fiador de fora da biblioteca
+guarantor-of = Fiador
+guarantee-of = Responde por
+guarantor-outside = (não é leitor)
+guarantor-missing = A categoria deste leitor exige fiador, e ele não tem nenhum.
+guarantee-rule = Fiadores
+guarantee-rule-never = Nenhum
+guarantee-rule-allowed = Permitido
+guarantee-rule-required = Obrigatório
+guarantee-may-guarantee = Podem ser fiadores
+guarantee-limit-guarantees = Limite de dívida dos dependentes
+guarantee-limit-family = Limite de dívida da família
+guarantor-view-title = O que os fiadores veem
+guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
+guarantor-view-checkouts = Empréstimos atuais
+guarantor-view-fines = Multas e taxas
+guarantor-view-own-hint = Seus fiadores que são leitores podem ver isto na conta deles.
+guarantor-view-checkouts-own = Deixar meus fiadores verem meus empréstimos atuais
+guarantor-view-fines-own = Deixar meus fiadores verem minhas multas e taxas
+guarantor-view-saved = Sua escolha foi salva.
+opac-relative-title = Dependente: { $name }
+opac-relative-owes = Deve { $amount }.
+opac-relative-loans-none = Nenhum empréstimo.
+relationships-title = Parentescos dos fiadores
+relationships-hint = Um por linha, como mãe, pai ou responsável legal. Sem nenhum, o fiador fica sem parentesco.
+guarantor-error-not-allowed = A categoria deste leitor não tem fiadores.
+guarantor-error-required = A categoria deste leitor exige fiador: mantenha pelo menos um.
+guarantor-error-itself = O leitor não pode ser fiador de si mesmo.
+guarantor-error-unknown = Nenhum leitor tem essa carteirinha.
+guarantor-error-repeated = Um fiador aparece duas vezes, ou há mais de um fiador de fora da biblioteca.
+guarantor-error-is-guarantee = Esse leitor tem fiadores próprios, então não pode ser fiador.
+guarantor-error-is-minor = A categoria desse leitor não pode ser fiadora.
+guarantor-error-patron-is-guarantor = Este leitor é fiador de alguém, então não pode ter fiadores.
+guarantor-error-relationship = Escolha um parentesco da lista da biblioteca, com até 100 caracteres cada, sem repetir.
+guarantor-error-invalid = No máximo 5 fiadores, e o nome do fiador de fora da biblioteca com 1 a 256 caracteres.
+
+## Mover um exemplar para outro registro
+move-item-label = Mover este exemplar para outro registro
+move-item-title = Mover exemplar
+move-from = De
+move-to = Para
+move-to-none = Busque abaixo para onde ele vai, ou solte o exemplar sobre um registro.
+move-destination = Busque o registro por título, autor, ISBN ou código de barras
+move-find = Buscar
+move-not-found = Nada encontrado. Tente outras palavras do título ou do autor.
+move-already-there = O exemplar já pertence a este registro.
+move-holds = { $count ->
+    [0] Nenhuma reserva cita este exemplar.
+    [one] 1 reserva cita este exemplar e vai junto com ele.
+   *[other] { $count } reservas citam este exemplar e vão junto com ele.
+}
+move-record = registro { $id }
+move-confirm = Mover
+move-cancel = Cancelar
+move-stale = Outra pessoa alterou este exemplar. Recarregue a página e tente de novo.
+move-failed = Não foi possível mover o exemplar. Tente de novo.
+
+## Mover uma instância para outra obra (docs/specs/catalog/moving.md, §4 e §5)
+move-instance-label = Mover esta instância para outra obra
+move-instance-button = Mover para…
+move-instance-title = Mover instância
+move-work-none = Busque abaixo para onde ela vai, ou solte a instância sobre uma obra.
+move-work-destination = Busque a obra por título, autor, ISBN ou código de barras
+move-work-not-found = Nada encontrado. Tente outras palavras do título ou do autor.
+move-instance-already-there = A instância já pertence a esta obra.
+move-work-number = obra { $id }
+move-instance-items = { $count ->
+    [0] Ela não tem exemplares.
+    [one] Seu exemplar vai junto com ela.
+   *[other] Seus { $count } exemplares vão junto com ela.
+}
+move-emptied-question = Deseja remover a obra?
+move-emptied-why = Esta é a última instância da obra. Remover apaga a obra, nunca suas autoridades.
+move-emptied-yes = Sim
+move-emptied-no = Não, manter a obra sem instâncias
+move-work-related = Outra obra se relaciona com esta, então ela fica.
+move-instance-stale = Outra pessoa alterou esta instância. Recarregue a página e tente de novo.
+move-instance-failed = Não foi possível mover a instância. Tente de novo.
+history-instance-moved = Instância movida para outra obra
+staff-work-empty = Nenhuma instância ainda. Solte uma instância aqui ou adicione uma.
+move-placeholder = Título ou autor
+move-choices = Encontrados
+move-choose = Escolha um dos encontrados abaixo.
+
+## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
+works-dialog = Obras
+works-dialog-label = Ver as obras que citam esta autoridade
+works-dialog-title = Obras da autoridade
+works-dialog-total = { $count ->
+    [0] em nenhuma obra
+    [one] em uma obra
+   *[other] em { $count } obras
+}
+works-dialog-none = Nenhuma obra cita esta autoridade.
+works-dialog-more = Aqui estão as 50 primeiras por título; a busca no catálogo mostra todas.
+works-dialog-search = Buscar no catálogo
+works-dialog-close = Fechar
+
+unlink-button = Desvincular…
+unlink-label = Desvincular esta autoridade de obras desta família
+unlink-title = Desvincular autoridade
+unlink-works = Desvincular de quais obras?
+unlink-none = Nenhuma obra desta família cita mais esta autoridade. Recarregue a página.
+unlink-as-subject = assunto
+unlink-as-contributor = contribuidor
+unlink-main-entry = entrada principal
+unlink-records = { $count ->
+    [one] 1 registro
+   *[other] { $count } registros
+}
+unlink-main-warning = A obra fica sem entrada principal: o título passa a ser a entrada principal no MARC, e os números de chamada já gravados nos exemplares não mudam. Uma nova entrada principal se escolhe no formulário da obra.
+unlink-stays = A autoridade continua no catálogo e nas outras obras que a citam.
+unlink-confirm = Desvincular
+unlink-stale = Outra pessoa alterou uma destas obras. Recarregue a página e tente de novo.
+unlink-failed = Não foi possível desvincular a autoridade. Tente de novo.
+unlink-error-not-linked = Uma obra não cita mais esta autoridade. Recarregue a página.
+unlink-error-nothing = Escolha uma obra.
+
+## Fundir duas autoridades (docs/specs/catalog/authority-merge.md)
+merge-label = Fundir esta autoridade com outra
+merge-title = Fundir autoridade
+merge-removed = Sai
+merge-kept = Fica
+merge-choose = Escolha abaixo a autoridade que fica.
+merge-none-chosen = Nenhuma escolhida ainda
+merge-find-label = Autoridade que fica
+merge-placeholder = Nome ou variante
+merge-works = { $count ->
+    [one] 1 obra
+   *[other] { $count } obras
+}
+merge-usage = { $works ->
+    [one] 1 obra
+   *[other] { $works } obras
+} · { $records ->
+    [one] 1 registro
+   *[other] { $records } registros
+}
+merge-moves = { $works ->
+    [one] 1 obra
+   *[other] { $works } obras
+} e { $records ->
+    [one] 1 registro
+   *[other] { $records } registros
+} mudam.
+merge-both = { $count ->
+    [one] 1 obra cita as duas e fica com um vínculo só.
+   *[other] { $count } obras citam as duas e ficam com um vínculo só cada.
+}
+merge-variant = “{ $removed }” vira forma variante de “{ $kept }”, e a busca por esse nome continua achando estes registros.
+merge-deleted = A autoridade que sai é apagada, e os links para ela levam à que fica.
+merge-swap = Inverter
+merge-swap-label = Manter esta e tirar a outra
+merge-confirm = Fundir
+merge-stale = Outra pessoa alterou uma destas autoridades. Recarregue a página e tente de novo.
+merge-failed = Não foi possível fundir as autoridades. Tente de novo.
+merge-not-found = Nenhuma autoridade da mesma classe começa assim.
+merge-error-itself = Escolha outra autoridade: esta é a mesma.
+merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa, tópico com tópico.
+merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
+merge-with-it = Fundir com ela…
+
+## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
+tool-authority-duplicates = Autoridades duplicadas
+authority-duplicates-title = Autoridades provavelmente duplicadas
+authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador. Funda-as na mais usada ou marque as que não são a mesma.
+authority-duplicates-none = Nenhuma provável duplicata.
+authority-duplicates-total = { $count ->
+    [one] { $count } grupo
+   *[other] { $count } grupos
+}
+authority-duplicates-same-heading = Mesmo nome
+authority-duplicates-same-identifier = Mesmo identificador { $value }
+authority-duplicates-merge = Fundir na mais usada
+authority-duplicates-most-used = Mais usada
+authority-duplicates-distinct = Não é a mesma
+authority-duplicates-distinct-label = Manter esta autoridade separada das outras do grupo
+authority-duplicates-pages = Páginas de grupos
+authority-duplicates-previous = Página anterior
+authority-duplicates-next = Próxima página
+authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
+authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
+tool-authority-unused = Autoridades sem uso
+unused-authorities-title = Autoridades que nenhuma obra cita
+unused-authorities-hint = Agentes e assuntos que ficaram sem obras, por desvinculação ou edição das obras. Excluir um deles não altera nenhum registro.
+unused-authorities-none = Nenhuma autoridade sem uso.
+unused-authorities-total = { $count ->
+    [one] Uma autoridade sem uso
+   *[other] { $count } autoridades sem uso
+}
+unused-authorities-records = { $count ->
+    [one] Mais uma tem registro de autoridade próprio e aguarda vinculação, por isso não aparece.
+   *[other] Mais { $count } têm registro de autoridade próprio e aguardam vinculação, por isso não aparecem.
+}
+unused-authorities-variants = { $count ->
+    [one] 1 forma variante
+   *[other] { $count } formas variantes
+}
+unused-authorities-select = Selecionar { $heading }
+unused-authorities-delete = Excluir
+unused-authorities-delete-label = Excluir esta autoridade
+unused-authorities-delete-selected = Excluir selecionadas
+unused-authorities-pages = Páginas de autoridades sem uso
+unused-authorities-deleted = { $count ->
+    [one] Uma autoridade excluída.
+   *[other] { $count } autoridades excluídas.
+}
+unused-authorities-in-use = Uma obra agora cita “{ $heading }”. Nada foi excluído.
+unused-authorities-has-record = “{ $heading }” tem registro de autoridade próprio. Nada foi excluído.
+unused-authorities-outdated = A lista estava desatualizada. Nada foi excluído; ela foi recarregada.
+unused-authorities-nothing = Selecione ao menos uma autoridade para excluir.
+tool-authority-linking = Ligar títulos a registros de autoridade
+authority-linking-title = Ligar títulos a registros de autoridade
+authority-linking-hint = Títulos do acervo que repetem a forma autorizada ou uma variante de um único registro de autoridade passam para a autoridade desse registro: as obras vão junto e o nome antigo fica como forma variante. Nada é gravado até você confirmar.
+authority-linking-summary = { $records ->
+    [0] Nenhuma autoridade de registro comparada
+    [one] Uma autoridade de registro comparada
+   *[other] { $records } autoridades de registro comparadas
+} · { $links ->
+    [0] nenhum título a ligar
+    [one] 1 título a ligar
+   *[other] { $links } títulos a ligar
+} · { $ambiguous ->
+    [0] nenhum ambíguo
+    [one] 1 ambíguo
+   *[other] { $ambiguous } ambíguos
+} · { $unmatched ->
+    [0] todos os registros encontraram algo
+    [one] 1 registro não encontrou nada
+   *[other] { $unmatched } registros não encontraram nada
+}
+authority-linking-none = Nenhum título a ligar.
+authority-linking-links = Títulos a ligar
+authority-linking-hidden = { $count ->
+    [one] Mais um título a ligar.
+   *[other] Mais { $count } títulos a ligar.
+}
+authority-linking-confirm = { $count ->
+    [one] Ligar 1 título
+   *[other] Ligar { $count } títulos
+}
+authority-linking-ambiguous = Títulos ambíguos
+authority-linking-ambiguous-hint = Estes títulos repetem formas de dois ou mais registros, por isso ficam como estão. Funda cada um à mão na autoridade certa.
+authority-linking-done = { $count ->
+    [one] Um título ligado.
+   *[other] { $count } títulos ligados.
+}
+authority-linking-changed = O acervo mudou desde que este plano foi mostrado. Nada foi ligado; este é o plano novo.
+
+## Hub que vira série (docs/specs/catalog/series.md)
+series-warning = Títulos diferentes no mesmo idioma: podem ser volumes de uma série.
+series-button = É uma série…
+series-button-label = Transformar este Hub em uma série cujos volumes são as suas obras
+series-title = Transformar em série
+series-explain = Cada obra sai do Hub e vira um volume da série, com o próprio título. O Hub é apagado; obras, instâncias, exemplares e autoridades continuam.
+series-field-title = Título da série
+series-volumes = Volumes
+series-field-number = Número na série
+series-confirm = Transformar em série
+series-stale = O Hub ou uma de suas obras mudou desde que esta janela abriu. Feche e abra de novo.
+series-failed = Não foi possível salvar a série. Tente de novo.
+series-error-title = Digite o título da série.
+series-error-title-long = O título da série é longo demais (no máximo 2.000 caracteres).
+series-error-number = Um número na série é longo demais (no máximo 64 caracteres).
+
+## Possíveis duplicatas ao criar (docs/specs/catalog/record-creation.md, itens 29 a 36)
+duplicates-title = Isto talvez já esteja no catálogo
+duplicates-why-isbn = mesmo ISBN
+duplicates-why-title = mesmo título e autor
+duplicates-open = Abrir
+duplicates-use-work = Adicionar como instância desta obra
+duplicates-hint = Abra um registro para comparar, ou crie este mesmo assim.
+duplicates-create-anyway = Criar mesmo assim
+isbn-existing = Já está no catálogo:
+authority-local = local
+authority-works = { $count ->
+    [one] em 1 obra
+   *[other] em { $count } obras
+}
+authority-create = Criar “{ $name }” como { $kind }
+edit-add-subdivision = + Subdivisão
+edit-column-subdivision = Subdivisão
+edit-column-subdivision-kind = Tipo de subdivisão
+edit-remove-subdivision = Remover subdivisão
+edit-error-subdivision-kind = Cada subdivisão é um tópico, um lugar, um período ou um gênero/forma.
+edit-error-uncontrolled = Um termo não controlado não tem fonte nem subdivisões.
+edit-error-host-too-many = Uma Instância pode estar contida em no máximo 20 obras principais.
+edit-error-host-empty = Dê à obra principal um título, um ISSN ou um ISBN.
+edit-error-host-too-long = O texto ou o local de uma obra principal pode ter no máximo 500 caracteres.
+edit-error-host-itself = Um registro não pode estar contido em si mesmo.
+edit-error-host-twice = Esta obra principal já está na lista.
+edit-error-host-circle = Esta obra principal está contida neste registro, diretamente ou por meio de outro.
+edit-error-host-unknown = Esta obra principal não está mais no catálogo.
+edit-error-host-ambiguous = Outro registro tem o mesmo número de controle desta obra principal, então a ligação não consegue encontrá-la.
+edit-scheme-none = Sem sistema
+edit-scheme-ddc = CDD (Dewey)
+edit-scheme-udc = CDU (Decimal Universal)
+edit-scheme-lcc = LCC (Library of Congress)
+edit-other-code = Outro…
+edit-other-code-label = Código do sistema
+edit-column-edition = Edição
+edit-column-edition-example = ex.: 23
+edit-column-version = Completa ou resumida
+edit-version-none = Completa ou resumida?
+edit-version-full = Completa
+edit-version-abridged = Resumida
+edit-error-classification = Uma classificação não pôde ser guardada: confira o sistema e a edição.
+edit-error-authority-link = O número de controle do registro de autoridade aprovado está vazio ou tem mais de 256 caracteres.
+suggest-sources = Buscar “{ $name }” nas fontes de autoridade
+authority-sources-close = Fechar as fontes de autoridade
+
+## A aparência da biblioteca (docs/specs/interface/appearance.md).
+tool-appearance = Aparência
+appearance-title = Aparência
+appearance-intro = O nome, o logo e a cor da biblioteca, como os leitores os veem no OPAC.
+appearance-preview = Como fica a barra do OPAC
+appearance-sample-link = Um link
+appearance-name = Nome da biblioteca
+appearance-name-hint = Aparece nas barras do OPAC e da equipe e na aba do navegador. Deixe vazio para mostrar “Elzevir”.
+appearance-accent = Cor do OPAC
+appearance-accent-hint = Todas as cores foram conferidas para leitura nos temas claro e escuro.
+appearance-accent-teal = Verde-azulado
+appearance-accent-blue = Azul
+appearance-accent-indigo = Anil
+appearance-accent-violet = Violeta
+appearance-accent-rose = Rosa
+appearance-accent-orange = Laranja
+appearance-accent-amber = Âmbar
+appearance-accent-green = Verde
+appearance-accent-graphite = Grafite
+appearance-save = Salvar
+appearance-saved = Aparência salva.
+appearance-logo = Logo
+appearance-logo-current = Logo atual
+appearance-logo-none = Ainda sem logo: as barras mostram o nome.
+appearance-logo-send = Enviar logo
+appearance-logo-hint = PNG, JPEG, GIF ou WebP de até 1 MiB, mostrado com até 40 pixels de altura. Ele também é o ícone da aba do navegador.
+appearance-logo-remove = Remover logo
+appearance-logo-saved = Logo salvo.
+appearance-logo-removed = Logo removido.
+appearance-error-name-long = O nome tem mais de 80 caracteres.
+appearance-error-name-control = O nome deve caber em uma linha.
+appearance-error-accent = Escolha uma cor da lista.
+appearance-error-stale = Alguém mudou a aparência enquanto isso. Confira e salve de novo.
+appearance-error-logo-big = O logo passa de 1 MiB.
+appearance-error-logo-kind = O logo deve ser uma imagem PNG, JPEG, GIF ou WebP.
+appearance-error-images-full = A biblioteca já guarda 10.000 imagens.
+
+detail-add = + Detalhe
+detail-add-inner = Acrescentar um detalhe a este recurso
+detail-remove = Remover esta linha e as de dentro dela
+detail-pick = Escolha a propriedade…
+detail-pick-anywhere = De qualquer recurso
+detail-link-example = https://…
+detail-name-example = Nome ou https://…
+detail-open-link = Abrir o link
+
+## Capas (docs/specs/catalog/covers.md)
+covers-menu = Capas
+covers-title = Capas
+covers-back = Voltar ao registro
+covers-none = Este registro ainda não tem capa.
+covers-alt = Capa de { $title }
+covers-main = Capa principal
+covers-make-main = Tornar principal
+covers-remove = Remover
+covers-file = Imagem da capa
+covers-hint = PNG, JPEG, GIF ou WebP, até 5 MB e 10.000 pixels de lado. A capa é guardada com até 600 × 800 pixels, sem os metadados da foto.
+covers-add-first = Adicionar como capa principal
+covers-add = Adicionar capa
+covers-full = Este registro tem 10 capas, o máximo. Remova uma para adicionar outra.
+covers-source-local = Enviada pela biblioteca
+covers-source-open-library = Open Library, capa { $number }
+covers-source-internet-archive = Internet Archive, item { $identifier }
+covers-source-google = Google Books: o navegador do leitor carrega este endereço
+covers-source-amazon = Amazon: o navegador do leitor carrega este endereço
+covers-size = { $width } × { $height } pixels
+covers-added = Capa adicionada.
+covers-removed = Capa removida.
+covers-made-main = Capa principal alterada.
+covers-error-too-big = A imagem passa de 5 MB.
+covers-error-kind = O arquivo não é uma imagem PNG, JPEG, GIF ou WebP.
+covers-error-damaged = A imagem está danificada e não pode ser lida.
+covers-error-pixels = A imagem tem { $width } × { $height } pixels: o máximo é 10.000 de lado e 40 milhões no total.
+covers-look = Procurar capas
+covers-look-title = Procurar capas
+covers-look-back = Voltar às capas
+covers-look-hint = Imagens encontradas na Open Library e no Internet Archive pelo título e pelo autor, primeiro as da mesma editora e ano. Escolha a desta edição.
+covers-look-none = Nenhuma imagem foi encontrada para este título e autor.
+covers-look-failed = Não foi possível consultar as fontes. Tente de novo mais tarde.
+covers-look-choose = Usar esta capa
+covers-look-gone = Não foi possível buscar a imagem escolhida, ou ela não é uma imagem que se possa usar.
+covers-look-from-open-library = Open Library
+covers-look-from-internet-archive = Internet Archive
+
+## Frequências de periódicos (docs/specs/serials/frequencies-and-patterns.md).
+tool-subscriptions = Assinaturas de periódicos
+subscriptions-title = Assinaturas
+subscriptions-intro = Os periódicos que a biblioteca recebe. Cada assinatura prevê o próximo fascículo pela sua frequência e numeração.
+subscriptions-states = Assinaturas por situação
+subscriptions-tab-open = Abertas
+subscriptions-tab-expired = Vencidas
+subscriptions-tab-closed = Encerradas
+subscriptions-tab-all = Todas
+subscriptions-search = Buscar assinaturas
+subscriptions-search-hint = Título, ISSN ou número de chamada, em qualquer ordem.
+subscriptions-branch = Biblioteca
+subscriptions-branch-any = Todas as bibliotecas
+subscriptions-filter = Buscar
+subscriptions-search-clear = Limpar a busca
+subscriptions-total = { $count ->
+    [one] { $count } assinatura
+   *[other] { $count } assinaturas
+}
+subscriptions-none = Nenhuma assinatura aqui ainda.
+subscriptions-none-search = Nenhuma assinatura corresponde a “{ $search }”.
+subscriptions-field-title = Título
+subscriptions-field-branch = Biblioteca e número de chamada
+subscriptions-field-frequency = Frequência
+subscriptions-field-expected = Próximo fascículo
+subscriptions-field-end = Termina em
+subscriptions-field-state = Situação
+subscriptions-no-expected = Nenhum fascículo previsto
+subscriptions-no-end = Sem data de término
+subscriptions-no-date = Sem data
+subscriptions-state-open = Aberta
+subscriptions-state-expired = Vencida
+subscriptions-state-closed = Encerrada
+subscriptions-pages = Páginas de assinaturas
+subscriptions-previous = Página anterior
+subscriptions-next = Próxima página
+subscription-page-edit = Editar
+subscription-delete = Apagar esta assinatura
+subscription-delete-warning = Apagar não tem volta. O fascículo esperado vai junto. Uma assinatura com fascículos já recebidos não pode ser apagada: encerre-a.
+subscription-delete-confirm = Apagar de vez
+subscription-deleted = Assinatura apagada.
+subscription-new = Nova assinatura
+subscription-edit = Editar assinatura
+subscription-pick-intro = Qual periódico a biblioteca vai receber? Busque no catálogo pelo título, ISSN ou quaisquer palavras.
+subscription-pick-search = Título, ISSN ou palavras
+subscription-pick-none = Nenhum título corresponde a “{ $search }”. Catalogue o periódico primeiro e volte aqui.
+subscription-form-back = Voltar
+subscription-form-change-title = Escolher outro título
+subscription-form-step-delivery = 1. Onde os fascículos chegam
+subscription-form-step-prediction = 2. Previsão
+subscription-form-choose = Escolha…
+subscription-form-adds-items = Criar um exemplar para cada fascículo recebido
+subscription-form-pattern-hint = Como os fascículos são numerados. Os números abaixo seguem a numeração salva na assinatura.
+subscription-form-counters = Os números do primeiro fascículo
+subscription-form-counter = Número { $position }
+subscription-form-inner = { $every ->
+    [one] Fascículos já contados
+   *[other] Fascículos já contados (avança a cada { $every })
+}
+subscription-form-expected-on = Data do próximo fascículo
+subscription-form-expected-on-hint = Mudá-la move o fascículo esperado agora.
+subscription-form-length-unit = O que a duração conta
+subscription-form-unit-issues = fascículos
+subscription-form-unit-weeks = semanas
+subscription-form-unit-months = meses
+subscription-form-end = Data de término
+subscription-form-end-hint = Opcional com uma duração; vazia, a duração a calcula.
+subscription-form-grace-hint = Dias de espera antes de um fascículo esperado ficar atrasado.
+subscription-form-save = Salvar assinatura
+subscription-form-cancel = Cancelar
+subscription-preview-title = Fascículos que vai receber
+subscription-preview-hint = Marque o fascículo que não vai sair. A lista acompanha cada mudança acima.
+subscription-preview-refresh = Mostrar os fascículos de novo
+subscription-preview-skip-numbers = Fascículos que não saem pulam o número
+subscription-preview-weekdays = Dias em que não sai
+subscription-preview-comes-out = Não sai
+subscription-preview-skip-issue = { $number } não sai
+subscription-preview-incomplete = Os fascículos aparecem aqui quando a previsão estiver preenchida.
+subscription-page-back = Todas as assinaturas
+subscription-page-expected = Próximo fascículo
+subscription-page-none-expected = Nenhum fascículo previsto.
+subscription-page-delivery = Onde os fascículos chegam
+subscription-page-branch = Biblioteca
+subscription-page-sublocation = Localização
+subscription-page-collection = Coleção
+subscription-page-none = Nenhuma
+subscription-page-adds-items = Ao receber
+subscription-page-adds-items-yes = Cria um exemplar para o fascículo
+subscription-page-adds-items-no = Não cria exemplar
+subscription-page-call-number = Número de chamada
+subscription-page-prediction = Previsão
+subscription-page-frequency = Frequência
+subscription-page-pattern = Numeração
+subscription-page-language = Idioma dos nomes
+subscription-page-language-library = O da biblioteca
+subscription-page-language-en = Inglês
+subscription-page-language-pt-BR = Português
+subscription-page-first-issue = Primeiro fascículo
+subscription-page-start = Início
+subscription-page-length = Duração
+subscription-page-length-issues = { $count ->
+    [one] { $count } fascículo
+   *[other] { $count } fascículos
+}
+subscription-page-length-weeks = { $count ->
+    [one] { $count } semana
+   *[other] { $count } semanas
+}
+subscription-page-length-months = { $count ->
+    [one] { $count } mês
+   *[other] { $count } meses
+}
+subscription-page-length-none = Até a data de término
+subscription-page-end = Término
+subscription-page-end-computed = { $date } (pela duração)
+subscription-page-grace = Tolerância antes do atraso
+subscription-page-grace-days = { $count ->
+    [0] Nenhuma
+    [one] { $count } dia
+   *[other] { $count } dias
+}
+subscription-page-irregular = Fascículos que não saem
+subscription-page-irregular-skip = { $positions } (pulam também o número)
+subscription-page-notes = Notas
+subscription-page-note = Nota no catálogo público
+subscription-page-staff-note = Nota interna
+subscription-page-preview = Previsão dos fascículos
+subscription-page-preview-intro = Do fascículo esperado em diante, como a assinatura os prevê.
+subscription-page-preview-none = Nenhum fascículo esperado.
+subscription-page-position = Ordem
+subscription-page-number = Numeração
+subscription-page-date = Data
+subscription-page-irregular-mark = Não sai
+issue-state-expected = Previsto
+issue-state-arrived = Recebido
+issue-state-circulating = Circulando
+issue-state-out_for_binding = Na encadernação
+issue-state-bound = Encadernado
+issue-state-late = Atrasado
+issue-state-missing = Faltando
+issue-state-missing_never_received = Faltando: nunca recebido
+issue-state-missing_sold_out = Faltando: esgotado
+issue-state-missing_damaged = Faltando: danificado
+issue-state-missing_lost = Faltando: perdido
+issue-state-not_issued = Não publicado
+issue-state-claimed = Reclamado
+issue-state-stopped = Interrompido
+subscription-page-issues = Últimos fascículos
+subscription-page-all-issues = { $count ->
+    [one] Ver { $count } fascículo
+   *[other] Ver todos os { $count } fascículos
+}
+subscription-issues-title = Fascículos de { $title }
+subscription-issues-back = Voltar à assinatura
+subscription-issues-count = { $count ->
+    [one] { $count } fascículo
+   *[other] { $count } fascículos
+}
+subscription-issues-closed = Esta assinatura está encerrada: os fascículos continuam aqui, mas nenhum outro é recebido.
+subscription-issues-history = Recebidos e faltando
+subscription-issues-received = Recebidos
+subscription-issues-missing = Faltando
+subscription-issues-none-listed = Nenhum ainda
+subscription-issues-not-issued = Não publicado: { $number }
+subscription-issues-done = { $count ->
+    [one] { $count } fascículo alterado.
+   *[other] { $count } fascículos alterados.
+}
+subscription-issues-done-added = O fascículo não previsto foi acrescentado.
+subscription-issues-done-deleted = { $count ->
+    [one] { $count } fascículo apagado.
+   *[other] { $count } fascículos apagados.
+}
+subscription-issues-done-generated = { $count ->
+    [one] { $count } fascículo gerado.
+   *[other] { $count } fascículos gerados.
+}
+issues-tick-column = Marcar
+issues-tick-label = Marcar { $number }
+issues-receive-ticked = Receber ou alterar os marcados
+issues-delete-ticked = Apagar os marcados
+issues-none-ticked = Marque ao menos um fascículo antes.
+issues-stale = Um fascículo foi alterado ou apagado enquanto isso. A lista mostra como está agora: marque de novo.
+issues-delete-question = { $count ->
+    [one] Apagar { $count } fascículo: { $numbers }?
+   *[other] Apagar { $count } fascículos: { $numbers }?
+}
+issues-delete-warning = Não dá para desfazer. A numeração sai das listas de recebidos e faltando, e apagar o fascículo esperado prevê o próximo.
+issues-delete-confirm = Apagar
+issues-delete-cancel = Manter
+issues-generate-title = Gerar o próximo fascículo
+issues-generate-intro = Sem abrir o formulário: para passar de um fascículo que não chegou ou receber vários seguidos.
+issues-generate-late = Marcar o esperado como atrasado e prever o próximo
+issues-generate-arrived = Marcar esperados como recebidos, um após o outro
+issues-generate-count = Quantos marcar como recebidos
+issues-generate-today = A data prevista deles é hoje
+issues-generate-button = Gerar
+issues-generate-bad-count = Marque de 1 a 99 fascículos como recebidos.
+issue-receive = Receber fascículos
+receive-title = Receber fascículos de { $title }
+receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.
+receive-none = Nenhum fascículo esperado ou atrasado. Acrescente abaixo um fascículo que a assinatura não previa.
+receive-new = Fascículo não previsto
+receive-new-hint = Um suplemento ou número especial, por exemplo. Deixe a numeração vazia para não acrescentar nenhum.
+receive-published-on = Data como impressa
+receive-skipped = Fascículos a pular
+receive-skipped-hint = Para fascículos que saíram, mas que a biblioteca nunca vai receber: a numeração do próximo esperado avança esse tanto a mais.
+receive-save = Salvar
+receive-cancel = Cancelar
+receive-bad-date = Uma data não é válida.
+issue-bad-number = A numeração precisa ter de 1 a 255 caracteres.
+issue-published-on-too-long = A data como impressa tem no máximo 255 caracteres.
+issue-note-too-long = A nota tem no máximo 2.000 caracteres.
+issue-no-published-date = O fascículo esperado precisa da data de publicação: a próxima data é contada a partir dela.
+issue-state-not-offered = Esta situação não vale para o fascículo esperado.
+issue-unknown-subscription = Esta assinatura não existe.
+issue-subscription-closed = Esta assinatura está encerrada: nenhum outro fascículo é recebido.
+issue-unknown = Um fascículo do formulário não está mais nesta assinatura. Abra o formulário de novo.
+issue-stale = Alguém alterou estes fascículos enquanto isso. O formulário mostra agora a versão mais recente com o que você digitou: confira e salve de novo.
+issue-repeated = O formulário lista um fascículo duas vezes.
+issue-none-listed = Altere ou acrescente um fascículo antes de salvar.
+issue-too-many-skipped = Pule de 0 a 99 fascículos.
+issue-bad-count = Gere de 1 a 99 fascículos.
+issue-another-expected = Outro fascículo já está esperado: a assinatura espera um de cada vez.
+issue-invalid = Alguns fascículos precisam de ajustes: veja os motivos ao lado de cada um.
+subscription-issues-all = Todos os fascículos, do mais novo ao mais antigo
+subscription-issues-empty = Nenhum fascículo ainda.
+subscription-issues-number = Numeração
+subscription-issues-state = Situação
+subscription-issues-planned = Previsto para
+subscription-issues-published = Publicado em
+subscription-issues-note = Nota
+subscription-page-more = { $count ->
+    [one] E mais { $count } fascículo.
+   *[other] E mais { $count } fascículos.
+}
+tool-serial-frequencies = Frequências de periódicos
+serial-frequencies-title = Frequências de periódicos
+serial-frequencies-intro = Com que frequência cada periódico sai. Cada assinatura escolhe uma, e os próximos fascículos são previstos a partir dela. Uma frequência aposentada continua valendo para as assinaturas que a usam e não aparece para as novas.
+serial-frequencies-none = Nenhuma frequência ainda.
+serial-frequencies-back = Voltar às frequências
+serial-frequency-new = Nova frequência
+serial-frequency-edit = Editar frequência
+serial-frequency-saved = Frequência salva.
+serial-frequency-deleted = Frequência apagada.
+serial-frequency-retired = Frequência aposentada. As assinaturas que a usam continuam com ela.
+serial-frequency-restored = Frequência de volta ao uso.
+serial-field-name = Nome
+serial-field-rule = Regra
+serial-field-state = Situação
+serial-field-uses = Assinaturas
+serial-uses-none = Nenhuma assinatura
+serial-uses = { $subscriptions ->
+    [one] { $subscriptions } assinatura
+   *[other] { $subscriptions } assinaturas
+}
+serial-field-actions = Ações
+serial-state-in-use = Em uso
+serial-state-retired = Aposentada
+serial-move-up = Subir { $name }
+serial-move-up-short = Subir
+serial-move-down = Descer { $name }
+serial-move-down-short = Descer
+serial-retire = Aposentar
+serial-restore = Reativar
+serial-name-factory-hint = Deixe vazio para manter o nome padrão, que segue o idioma da interface: { $name }.
+serial-rule-choice-irregular = Irregular: nenhuma data pode ser prevista
+serial-rule-choice-per-unit = Vários fascículos em cada unidade de tempo
+serial-rule-choice-every = Um fascículo a cada tantas unidades de tempo
+serial-field-per-unit = Fascículos por unidade
+serial-per-unit-hint = De 2 a 99.
+serial-field-every = Unidades entre fascículos
+serial-every-hint = De 1 a 99.
+serial-field-unit = Unidade de tempo
+serial-unit-day = Dia
+serial-unit-week = Semana
+serial-unit-month = Mês
+serial-unit-year = Ano
+serial-save = Salvar
+serial-cancel = Cancelar
+serial-delete = Apagar esta frequência
+serial-delete-warning = Apagar não tem volta. Para deixar de oferecê-la sem tirá-la das assinaturas que a usam, aposente-a.
+serial-delete-confirm = Apagar de vez
+serial-rule-irregular = Sem datas previsíveis
+serial-rule-per-day = { $count } fascículos por dia
+serial-rule-per-week = { $count } fascículos por semana
+serial-rule-per-month = { $count } fascículos por mês
+serial-rule-per-year = { $count } fascículos por ano
+serial-rule-every-day = { $count ->
+    [one] 1 fascículo por dia
+   *[other] 1 fascículo a cada { $count } dias
+}
+serial-rule-every-week = { $count ->
+    [one] 1 fascículo por semana
+   *[other] 1 fascículo a cada { $count } semanas
+}
+serial-rule-every-month = { $count ->
+    [one] 1 fascículo por mês
+   *[other] 1 fascículo a cada { $count } meses
+}
+serial-rule-every-year = { $count ->
+    [one] 1 fascículo por ano
+   *[other] 1 fascículo a cada { $count } anos
+}
+serial-frequency-twice-per-day = 2 por dia
+serial-frequency-daily = 1 por dia
+serial-frequency-thrice-per-week = 3 por semana
+serial-frequency-weekly = 1 por semana
+serial-frequency-every-two-weeks = 1 a cada 2 semanas
+serial-frequency-every-three-weeks = 1 a cada 3 semanas
+serial-frequency-monthly = 1 por mês
+serial-frequency-every-two-months = 1 a cada 2 meses
+serial-frequency-every-three-months = 1 a cada 3 meses
+serial-frequency-twice-per-year = 2 por ano
+serial-frequency-yearly = 1 por ano
+serial-frequency-every-two-years = 1 a cada 2 anos
+serial-frequency-irregular = Irregular
+serial-bad-name = O nome precisa ter de 1 a 100 caracteres.
+serial-name-taken = Já existe outra linha com este nome.
+serial-bad-description = A descrição tem no máximo 500 caracteres.
+serial-unknown-row = Esta linha não existe mais.
+serial-stale-row = Alguém mudou esta linha enquanto isso. Abra-a de novo para ver a mudança.
+serial-row-in-use = { $subscriptions ->
+    [one] Uma assinatura usa esta linha. Aposente-a: ela continua valendo para essa assinatura e sai da lista de escolhas.
+   *[other] { $subscriptions } assinaturas usam esta linha. Aposente-a: ela continua valendo para elas e sai da lista de escolhas.
+}
+subscription-unknown = Esta assinatura não existe mais.
+subscription-stale = Alguém mudou esta assinatura enquanto isso. Abra-a de novo para ver a mudança.
+subscription-unknown-instance = Este título não existe mais.
+subscription-unknown-branch = Escolha uma biblioteca.
+subscription-sublocation-of-another-branch = Escolha uma localização da biblioteca escolhida.
+subscription-collection-of-another-branch = Escolha uma coleção da biblioteca escolhida.
+subscription-unknown-frequency = Escolha uma frequência.
+subscription-unknown-pattern = Escolha uma numeração.
+subscription-retired-frequency = Esta frequência foi aposentada. Escolha outra.
+subscription-retired-pattern = Esta numeração foi aposentada. Escolha outra.
+subscription-irregular-needs-issues = Com frequência irregular, informe a duração em número de fascículos ou digite uma data de término.
+subscription-has-issues = { $issues ->
+    [one] Um fascículo desta assinatura já foi tratado, então ela não pode ser apagada. Encerre-a.
+   *[other] { $issues } fascículos desta assinatura já foram tratados, então ela não pode ser apagada. Encerre-a.
+}
+subscription-not-switched = O registro, a biblioteca, a frequência ou a numeração desta assinatura do Koha não chegou.
+subscription-no-first-issue = Digite a data do primeiro fascículo.
+subscription-no-start = Digite a data de início.
+subscription-no-length-or-end = Informe uma duração ou digite uma data de término.
+subscription-bad-length = A duração deve ser de 1 a 9999.
+subscription-end-before-start = A data de término vem antes da data de início.
+subscription-bad-grace-period = O prazo de tolerância deve ser de 0 a 365 dias.
+subscription-bad-irregular = Os fascículos que não sairão são contados a partir de 1, até 1000 deles.
+subscription-bad-counter = Um número inicial está fora do intervalo.
+subscription-call-number-too-long = O número de chamada tem no máximo 255 caracteres.
+subscription-note-too-long = A nota tem no máximo 2000 caracteres.
+subscription-staff-note-too-long = A nota interna tem no máximo 2000 caracteres.
+serial-frequency-bad-count = Fascículos por unidade vão de 2 a 99, e unidades entre fascículos de 1 a 99.
+serial-frequency-both-above-one = Uma frequência não pode ter vários fascículos por unidade e várias unidades por fascículo ao mesmo tempo.
+serial-frequency-unknown-unit = Escolha dia, semana, mês ou ano.
+
+## Padrões de numeração de periódicos (docs/specs/serials/frequencies-and-patterns.md).
+tool-serial-patterns = Padrões de numeração de periódicos
+serial-patterns-title = Padrões de numeração
+serial-patterns-intro = Como cada fascículo de um periódico é numerado: textos, números que avançam a cada fascículo e partes da data de publicação. Cada assinatura escolhe um. Um padrão aposentado continua valendo para as assinaturas que o usam e não aparece para as novas.
+serial-patterns-none = Nenhum padrão ainda.
+serial-patterns-back = Voltar aos padrões
+serial-pattern-new = Novo padrão
+serial-pattern-edit = Editar padrão
+serial-pattern-saved = Padrão salvo.
+serial-pattern-deleted = Padrão apagado.
+serial-pattern-retired = Padrão aposentado. As assinaturas que o usam continuam com ele.
+serial-pattern-restored = Padrão de volta ao uso.
+serial-pattern-delete = Apagar este padrão
+serial-pattern-delete-warning = Apagar não tem volta. Para deixar de oferecê-lo sem tirá-lo das assinaturas que o usam, aposente-o.
+serial-field-sample = Exemplo
+serial-field-description = Descrição
+serial-builder = Número como sai impresso
+serial-builder-hint = Adicione as partes do número do fascículo, em ordem: textos como "Vol. ", números que avançam a cada fascículo e partes da data de publicação. O exemplo abaixo mostra os primeiros fascículos.
+serial-parts-none = Nenhuma parte ainda. Adicione um texto ou um número abaixo.
+serial-part-text = Texto
+serial-part-text-label = Texto, com os espaços
+serial-part-counter = Número que avança
+serial-part-date = Data de publicação
+serial-part-date-label = Qual parte
+serial-part-repeat = Repete o número { $name }.
+serial-part-up = Subir a parte { $number }
+serial-part-down = Descer a parte { $number }
+serial-part-remove = Remover a parte { $number }
+serial-part-remove-short = Remover
+serial-part-add = Adicionar:
+serial-part-add-text = + Texto
+serial-part-add-counter = + Número que avança
+serial-part-add-date = + Data
+serial-parts-counters-full = Um padrão tem no máximo três números que avançam.
+serial-parts-full = Um padrão tem no máximo 20 partes.
+serial-value-day = Dia (número)
+serial-value-day-name = Dia da semana
+serial-value-month = Mês (número)
+serial-value-month-name = Mês (nome)
+serial-value-year = Ano
+serial-counter-label = Nome
+serial-counter-label-example = ex.: Volume
+serial-counter-reset = Começa em
+serial-counter-add = Soma
+serial-counter-every = A cada (fascículos)
+serial-counter-ceiling = Recomeça depois de
+serial-counter-never = nunca
+serial-counter-display = Mostrar como
+serial-counter-hint = O número começa no primeiro valor e soma o passo a cada tantos fascículos. Quando passa de "Recomeça depois de", volta ao primeiro valor; deixe vazio para um número que nunca recomeça.
+serial-sample-hint = Um fascículo por mês a partir de hoje, com cada número no primeiro valor. A previsão real vem com a assinatura e sua periodicidade.
+serial-sample-incomplete = Preencha as partes para ver os primeiros fascículos.
+serial-preview = Ver o exemplo
+serial-display-number = Número
+serial-display-day = Dia da semana
+serial-display-day-short = Dia da semana, abreviado
+serial-display-month = Mês
+serial-display-month-short = Mês, abreviado
+serial-display-season = Estação
+serial-display-season-short = Estação, abreviada
+serial-pattern-number = Número
+serial-pattern-number-formula = Nº {"{"}X{"}"}
+serial-pattern-number-label-x = Número
+serial-pattern-volume-number-issue = Volume, número, edição
+serial-pattern-volume-number-issue-formula = Vol. {"{"}X{"}"}, Nº {"{"}Y{"}"}, Ed. {"{"}Z{"}"}
+serial-pattern-volume-number-issue-label-x = Volume
+serial-pattern-volume-number-issue-label-y = Número
+serial-pattern-volume-number-issue-label-z = Edição
+serial-pattern-volume-number = Volume, número
+serial-pattern-volume-number-formula = Vol. {"{"}X{"}"}, Nº {"{"}Y{"}"}
+serial-pattern-volume-number-label-x = Volume
+serial-pattern-volume-number-label-y = Número
+serial-pattern-seasonal = Sazonal
+serial-pattern-seasonal-formula = {"{"}X{"}"} {"{"}Y{"}"}
+serial-pattern-seasonal-label-x = Estação
+serial-pattern-seasonal-label-y = Ano
+serial-pattern-bad-formula = Adicione ao menos uma parte; o número impresso tem até 255 caracteres.
+serial-pattern-unknown-placeholder = Um texto tem {"{"}{ $word }{"}"} entre chaves, que o Elzevir não usa. Tire as chaves.
+serial-pattern-missing-counter = Este número precisa de "Começa em", "Soma" e "A cada".
+serial-pattern-bad-step = "A cada" precisa ser 1 ou mais.
+serial-pattern-out-of-range = Cada número precisa ser inteiro, de -999999 a 999999.
+serial-weekday-0 = domingo
+serial-weekday-1 = segunda-feira
+serial-weekday-2 = terça-feira
+serial-weekday-3 = quarta-feira
+serial-weekday-4 = quinta-feira
+serial-weekday-5 = sexta-feira
+serial-weekday-6 = sábado
+serial-weekday-short-0 = dom.
+serial-weekday-short-1 = seg.
+serial-weekday-short-2 = ter.
+serial-weekday-short-3 = qua.
+serial-weekday-short-4 = qui.
+serial-weekday-short-5 = sex.
+serial-weekday-short-6 = sáb.
+serial-month-0 = janeiro
+serial-month-1 = fevereiro
+serial-month-2 = março
+serial-month-3 = abril
+serial-month-4 = maio
+serial-month-5 = junho
+serial-month-6 = julho
+serial-month-7 = agosto
+serial-month-8 = setembro
+serial-month-9 = outubro
+serial-month-10 = novembro
+serial-month-11 = dezembro
+serial-month-short-0 = jan.
+serial-month-short-1 = fev.
+serial-month-short-2 = mar.
+serial-month-short-3 = abr.
+serial-month-short-4 = mai.
+serial-month-short-5 = jun.
+serial-month-short-6 = jul.
+serial-month-short-7 = ago.
+serial-month-short-8 = set.
+serial-month-short-9 = out.
+serial-month-short-10 = nov.
+serial-month-short-11 = dez.
+serial-season-0 = primavera
+serial-season-1 = verão
+serial-season-2 = outono
+serial-season-3 = inverno
+serial-season-short-0 = prim.
+serial-season-short-1 = ver.
+serial-season-short-2 = out.
+serial-season-short-3 = inv.
+## Sugestões de aquisição (docs/specs/acquisitions/suggestions.md)
+suggestion-reasons-title = Motivos das sugestões de aquisição
+suggestion-reasons-hint = Cada lista começa vazia. A sugestão guarda o nome que o motivo tinha quando foi escolhido, então renomear ou remover um motivo não muda nenhuma sugestão.
+suggestion-reasons-reader = Motivos dos leitores
+suggestion-reasons-reader-hint = Oferecidos no formulário de sugestão do leitor.
+suggestion-reasons-staff = Motivos da equipe
+suggestion-reasons-staff-hint = Oferecidos quando a equipe aceita, recusa ou verifica uma sugestão.
+suggestion-reasons-empty = Nenhum motivo ainda.
+suggestion-reasons-saved = Salvo.
+suggestion-reason-error-name = O motivo precisa de um nome de 1 a 100 caracteres.
+suggestion-reason-error-taken = Outro motivo desta lista já tem esse nome.
+suggestion-reason-error-unknown = Este motivo não existe mais.
+opac-suggestions-title = Sugestões de aquisição
+opac-suggestions-none = Você ainda não sugeriu nenhum título. Sugira um que a biblioteca não tem.
+opac-suggestion-new = Sugerir uma aquisição
+opac-suggestion-hint = Conte à biblioteca sobre um título que ela não tem. Ela avisará quando decidir.
+opac-suggestion-required = Obrigatório
+opac-suggestion-none = Nenhum
+opac-suggestion-send = Enviar sugestão
+opac-suggestion-anyway = Sugerir mesmo assim
+opac-suggestion-cancel = Cancelar
+opac-suggestion-duplicate = A biblioteca já tem este título. Veja antes de sugeri-lo de novo:
+opac-suggestion-on = sugerido em { $date }
+opac-suggestion-reason = Motivo da biblioteca: { $reason }
+opac-suggestion-delete = Excluir
+opac-suggestion-sent = Sua sugestão foi enviada.
+opac-suggestion-deleted = Sua sugestão foi excluída.
+staff-suggestion-title = Sugerir uma aquisição
+staff-suggestion-hint = Para um leitor, digite o número da carteirinha; deixe vazio para uma sugestão da própria biblioteca. Os limites do leitor não valem aqui.
+staff-suggestion-card = Carteirinha do leitor
+staff-suggestion-card-hint = Vazio: a sugestão é da biblioteca.
+staff-suggestion-duplicate = O acervo já tem este título. Veja antes de salvar a sugestão:
+staff-suggestion-save = Salvar sugestão
+staff-suggestion-saved = Sugestão salva.
+opac-account-suggestions = Sugestões de aquisição
+suggestion-field-title = Título
+suggestion-field-author = Autor
+suggestion-field-publisher = Editora
+suggestion-field-place = Local de publicação
+suggestion-field-series = Série
+suggestion-field-isbn = ISBN
+suggestion-field-year = Ano de publicação
+suggestion-field-quantity = Exemplares
+suggestion-field-format = Formato
+suggestion-field-reason = Motivo
+suggestion-field-note = Observação
+suggestion-field-branch = Biblioteca
+suggestion-status-pending = Solicitada
+suggestion-status-checked = Verificada pela biblioteca
+suggestion-status-accepted = Aceita pela biblioteca
+suggestion-status-rejected = Recusada
+suggestion-status-ordered = Encomendada pela biblioteca
+suggestion-status-available = Disponível na biblioteca
+suggestion-error-field = Confira o campo “{ $field }”.
+suggestion-error-missing = Preencha o campo “{ $field }”.
+suggestion-error-period = Você atingiu o número de sugestões permitidas neste período ({ $limit } em { $days } dias).
+suggestion-error-open = Você atingiu o número de sugestões em aberto permitidas ({ $limit }).
+suggestion-error-identical = Você já fez esta sugestão.
+suggestion-error-patron = Nenhum leitor com esta carteirinha pode fazer sugestões.
+suggestion-error-branch = Esta biblioteca não existe.
+suggestion-error-record = Este registro não existe.
+suggestion-error-unknown = Esta sugestão não existe.
+suggestion-error-not-deletable = A biblioteca já começou a tratar esta sugestão, por isso ela não pode mais ser excluída.
+suggestion-error-has-order = Uma sugestão com pedido não pode ser excluída; arquive-a.
+suggestion-error-none-selected = Selecione pelo menos uma sugestão.
+suggestion-error-too-many = Selecione no máximo 500 sugestões de cada vez.
+suggestion-error-not-staff-status = A biblioteca só define este status por meio de um pedido.
+suggestion-error-manager = Esta conta da equipe não pode cuidar de sugestões de aquisição.
+worklist-title = Sugestões de aquisição
+worklist-tabs = Sugestões por status
+worklist-status-pending = Pendentes
+worklist-status-checked = Verificadas
+worklist-status-accepted = Aceitas
+worklist-status-rejected = Recusadas
+worklist-status-ordered = Encomendadas
+worklist-status-available = Disponíveis
+worklist-set-pending = Pendente
+worklist-set-checked = Verificada
+worklist-set-accepted = Aceita
+worklist-set-rejected = Recusada
+worklist-set-ordered = Encomendada
+worklist-set-available = Disponível
+worklist-branch = Biblioteca
+worklist-branch-any = Todas as bibliotecas
+worklist-show-archived = Mostrar arquivadas
+worklist-filter = Filtrar
+worklist-empty = Nenhuma sugestão aqui.
+worklist-search = Buscar
+worklist-search-hint = Palavras do título, autor, editora ou série, um ISBN ou o número do cartão de um leitor
+worklist-search-clear = Limpar busca
+worklist-empty-search = Nenhuma sugestão desta aba corresponde a “{ $search }”.
+worklist-pick = Selecionar “{ $title }”
+worklist-reason = Motivo: { $reason }
+worklist-library-own = Sugerida pela biblioteca
+worklist-manager = Responsável: { $login }
+worklist-archived-chip = Arquivada
+worklist-selected = Com as sugestões selecionadas
+worklist-new-status = Novo status
+worklist-reason-field = Motivo
+worklist-reason-keep = Manter o atual
+worklist-reason-other = Outro (digite abaixo)
+worklist-reason-typed = Outro motivo
+worklist-note = Nota para a equipe
+worklist-change-status = Mudar status
+worklist-unarchive = Desarquivar
+worklist-archive = Arquivar
+worklist-delete = Excluir
+worklist-delete-warning = As sugestões selecionadas são excluídas de vez; os leitores deixam de vê-las. Para apenas tirá-las da frente, arquive-as.
+worklist-delete-confirm = Excluir de vez
+worklist-saved-status = Status alterado.
+worklist-saved-archive = Sugestões arquivadas.
+worklist-saved-unarchive = Sugestões desarquivadas.
+worklist-saved-delete = Sugestões excluídas.
+worklist-set-manager = Definir responsável
+worklist-saved-manager = Responsável alterado.
+suggestion-edit-back = Voltar às sugestões
+suggestion-edit-reader = Sugerida por
+suggestion-edit-manager = Responsável
+suggestion-edit-no-manager = Sem responsável
+suggestion-edit-note-hint = Só a equipe vê esta nota.
+suggestion-edit-save = Salvar alterações
+suggestion-edit-gone-account = uma conta removida
+suggestion-edit-suggested = Sugerida em { $day }.
+suggestion-edit-suggested-by = Sugerida em { $day } por { $login }.
+suggestion-edit-accepted = Aceita em { $day } por { $login }.
+suggestion-edit-rejected = Recusada em { $day } por { $login }.
+suggestion-edit-managed = Status alterado por último em { $day } por { $login }.
+suggestion-edit-changed = Editada por último em { $day } por { $login }.
+
+## Currencies (docs/specs/acquisitions/budgets.md)
+tool-currencies = Moedas
+currencies-title = Moedas
+currencies-hint = A moeda ativa é a da biblioteca: orçamentos, fundos e preços ficam nela, e sua taxa é sempre 1. Um preço estrangeiro vezes a taxa da sua moeda dá o preço na moeda da biblioteca.
+currencies-empty = Nenhuma moeda ainda. Cadastre primeiro a da biblioteca: ela será a ativa.
+currencies-code = Moeda
+currencies-sample = Escrita como
+currencies-sample-amount = 10,00
+currencies-rate = Taxa
+currencies-state = Situação
+currencies-actions = Ações
+currencies-edit = Editar
+currencies-delete = Apagar
+currencies-add = Cadastrar moeda
+currencies-editing = Editar
+currencies-choose = Escolha uma moeda
+currencies-symbol = Símbolo
+currencies-place = O símbolo vem
+currencies-place-before = Antes do valor
+currencies-place-after = Depois do valor
+currencies-space = Espaço entre símbolo e valor
+currencies-rate-hint = Quanto vale uma unidade desta moeda na moeda da biblioteca, com até 5 casas decimais, como 5,4321. Fica vazia na moeda ativa.
+currencies-cancel = Cancelar
+currencies-state-active = Ativa (a da biblioteca)
+currencies-state-offered = Oferecida
+currencies-state-archived = Arquivada
+currencies-saved = Salvo.
+currencies-deleted = { $code } apagada.
+currencies-took-active = { $code } agora é a moeda da biblioteca, e { $former } ficou como oferecida. Valores já guardados não foram convertidos.
+currencies-error-code = Escolha uma moeda da lista ISO 4217.
+currencies-error-rate = Digite a taxa como um número com até 5 casas decimais, como 5,4321.
+currencies-error-rate-range = A taxa precisa ser maior que zero e no máximo 99.999,99999.
+currencies-error-symbol = O símbolo tem de 1 a 5 caracteres.
+currencies-error-taken = Esta moeda já está na lista.
+currencies-error-unknown = Esta moeda não está mais na lista.
+currencies-error-no-active = A biblioteca precisa da sua moeda: a primeira cadastrada é a ativa, e a ativa continua assim até outra ser marcada como ativa.
+currencies-error-active-deleted = A moeda ativa não pode ser apagada. Marque outra como ativa antes.
+tool-budgets = Orçamentos
+budgets-title = Orçamentos
+budgets-hint = Um orçamento é o dinheiro de um período, em geral um ano, dividido em fundos. Os fundos dos orçamentos ativos aparecem nos novos pedidos; os fundos de um orçamento travado não podem ser alterados.
+budgets-empty = Nenhum orçamento ainda. Cadastre o primeiro abaixo.
+budgets-description = Descrição
+budgets-period = Período
+budgets-days = { $first } a { $last }
+budgets-total = Total
+budgets-no-total = Sem total
+budgets-state = Situação
+budgets-actions = Ações
+budgets-funds-count = { $count ->
+    [0] nenhum fundo
+    [one] { $count } fundo
+   *[other] { $count } fundos
+}
+budgets-active = Ativo
+budgets-inactive = Inativo
+budgets-locked = Travado
+budgets-edit = Editar
+budgets-lock = Travar
+budgets-unlock = Destravar
+budgets-delete = Apagar
+budgets-add = Cadastrar orçamento
+budgets-editing = Editar
+budgets-first-day = Primeiro dia
+budgets-last-day = Último dia
+budgets-total-hint = O dinheiro de todo o orçamento na moeda da biblioteca, como { $example }. Vazio, o orçamento não tem total e seus fundos podem somar qualquer valor.
+budgets-active-box = Ativo
+budgets-active-hint = Seus fundos aparecem nos novos pedidos.
+budgets-locked-box = Travado
+budgets-locked-hint = Seus fundos e os valores deles não podem ser alterados.
+budgets-cancel = Cancelar
+budgets-saved = Salvo.
+budgets-deleted = Orçamento apagado.
+budgets-error-day = Escolha o primeiro e o último dia.
+budgets-error-total = Digite o total como um valor, por exemplo 1234,50.
+budgets-error-total-large = O total é grande demais.
+budgets-error-description = A descrição tem de 1 a 200 caracteres.
+budgets-error-days = O último dia não pode vir antes do primeiro.
+budgets-error-below-funds = O total não pode ficar abaixo dos { $given } já distribuídos aos fundos.
+budgets-error-has-funds = Um orçamento com fundos não pode ser apagado. Apague os fundos antes.
+budgets-error-unknown = Este orçamento não está mais na lista.
+funds-title = Fundos
+funds-given = Distribuído aos fundos
+funds-free = Ainda livre
+funds-locked-hint = Este orçamento está travado: seus fundos e os valores deles não podem ser alterados. Destrave-o antes na página de orçamentos.
+funds-empty = Nenhum fundo ainda. Cadastre o primeiro abaixo.
+funds-fund = Fundo
+funds-branch = Unidade
+funds-allocated = Valor
+funds-free-below = Livre para os fundos dele
+funds-any-branch = Qualquer unidade
+funds-add-under = Cadastrar abaixo
+funds-add = Cadastrar fundo
+funds-code = Código
+funds-name = Nome
+funds-parent = Abaixo de
+funds-no-parent = Nenhum fundo (topo do orçamento)
+funds-warn-percent = Avisar em (%)
+funds-warn-amount = Avisar no valor
+funds-notes = Observações
+funds-amount-hint = Valores na moeda da biblioteca, como { $example }. Um fundo não pode receber mais do que está livre no orçamento ou no fundo acima dele.
+funds-warn-hint = Os pedidos avisam quando o gasto e o encomendado do fundo passam de um dos limites. Vazios, não há aviso.
+funds-deleted = Fundo apagado.
+funds-error-unknown = Este fundo não está mais na lista.
+funds-error-code = O código tem de 1 a 30 caracteres.
+funds-error-name = O nome tem de 1 a 80 caracteres.
+funds-error-notes = As observações têm no máximo 10.000 caracteres.
+funds-error-amount = Digite o valor como um número, por exemplo 1234,50.
+funds-error-percent = Digite a porcentagem como um número acima de zero e até 1000, com até 2 casas decimais.
+funds-error-parent = Um fundo não pode ficar abaixo dele mesmo nem de um dos fundos dele.
+funds-error-over-free = Só { $free } está livre ali.
+funds-error-below-children = O valor não pode ficar abaixo dos { $given } já distribuídos aos fundos abaixo dele.
+funds-error-has-children = Um fundo com fundos abaixo dele não pode ser apagado. Apague ou mova esses fundos antes.
+funds-error-code-taken = O código { $code } já é usado neste orçamento.
+funds-error-not-yours = Você não pode alterar este fundo.
+funds-error-branch = Esta unidade não está mais na lista.
+funds-who = Quem pode usar
+funds-rule = Regra
+funds-owner = Dono
+funds-no-owner = Sem dono
+funds-owner-named = dono: { $login }
+funds-users = Usuários
+funds-users-count = { $count ->
+    [one] { $count } usuário
+   *[other] { $count } usuários
+}
+funds-people-hint = Quem pode fazer pedidos com o fundo e alterá-lo. Quem tem a permissão "Todos os fundos, de qualquer responsável" sempre pode.
+funds-access-anyone = Qualquer pessoa que faz pedidos
+funds-access-owner = Só o dono (qualquer pessoa enquanto não houver dono)
+funds-access-owner_users_branch = O dono, os usuários e a equipe da unidade do fundo
+funds-access-owner_users = Só o dono e os usuários
+funds-access-anyone-short = Qualquer pessoa
+funds-access-owner-short = Só o dono
+funds-access-owner_users_branch-short = Dono, usuários e unidade
+funds-access-owner_users-short = Dono e usuários
+funds-desk = Trabalho na unidade
+funds-desk-none = Não escolhida
+funds-desk-apply = Aplicar
+funds-desk-hint = Os fundos abertos à equipe da unidade deles levam em conta a unidade onde você trabalha.
+funds-error-staff = Esta pessoa da equipe não está mais na lista.
+
+## Partes e obra principal (docs/specs/catalog/parts-and-host.md, itens 19 e 20)
+staff-field-in = Em
+staff-host-parts = Partes ({ $count })
+staff-host-parts-label = Ver as partes deste registro
+parts-dialog-title = Partes do registro
+parts-dialog-total = { $count ->
+    [0] nenhuma parte
+    [one] uma parte
+   *[other] { $count } partes
+}
+parts-dialog-none = Nenhum registro faz mais parte deste. Recarregue a página.
+parts-dialog-more = { $count ->
+    [one] Mais uma parte não aparece: estão as 300 primeiras por título.
+   *[other] Mais { $count } partes não aparecem: estão as 300 primeiras por título.
+}
+parts-dialog-close = Fechar

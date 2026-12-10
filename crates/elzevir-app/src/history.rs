@@ -6,6 +6,7 @@
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
+use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
@@ -44,10 +45,58 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         | CatalogOutput::InstanceUpdated { instance: i, .. }
         | CatalogOutput::ItemsSaved { instance: i, .. } => vec![instance(i.0)],
         CatalogOutput::WorkUpdated { work: w, .. } => vec![work(w.0)],
+        // The stored Work's history shows that it joined the Hub (record-creation.md,
+        // item 26).
+        CatalogOutput::ExpressionAdded {
+            hub,
+            work: w,
+            instance: i,
+            ..
+        } => {
+            let mut entities = vec![
+                EntityRef {
+                    entity: EntityKind::Hub,
+                    id: hub.0,
+                },
+                work(w.0),
+                instance(i.0),
+            ];
+            if let CatalogCommand::AddExpression(new) = command {
+                entities.push(work(new.of.0));
+            }
+            entities
+        }
         CatalogOutput::ItemsChanged { instances, .. } => {
             instances.iter().map(|i| instance(i.0)).collect()
         }
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
+        CatalogOutput::ItemMoved { item, from, to, .. } => vec![
+            EntityRef {
+                entity: EntityKind::Item,
+                id: item.0,
+            },
+            instance(from.0),
+            instance(to.0),
+        ],
+        CatalogOutput::InstanceMoved {
+            instance: i,
+            from,
+            to,
+            ..
+        } => {
+            vec![instance(i.0), work(from.0), work(to.0)]
+        }
+        CatalogOutput::AuthorityUnlinked { works }
+        | CatalogOutput::AuthoritiesMerged { works, .. }
+        | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
+        CatalogOutput::HubTurnedSeries { hub, works } => {
+            let mut entities = vec![EntityRef {
+                entity: EntityKind::Hub,
+                id: hub.0,
+            }];
+            entities.extend(works.iter().map(|w| work(w.0)));
+            entities
+        }
         CatalogOutput::Item(_) => match command {
             CatalogCommand::AddItem(new) => vec![instance(new.instance.0)],
             _ => Vec::new(),
@@ -105,6 +154,10 @@ pub enum Change {
     /// It changed the Items of a selection in one batch (docs/specs/catalog/batch.md,
     /// item 13).
     BatchItems,
+    /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
+    ItemMoved,
+    /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
+    InstanceMoved,
     /// Something this build does not describe.
     Other,
 }
@@ -139,7 +192,10 @@ fn change_of(command: &WriteCommand) -> Change {
     match command {
         // A record with its source record came from a file.
         CatalogCommand::AddRecord(record) if record.source.is_some() => Change::Imported,
-        CatalogCommand::AddRecord(_) | CatalogCommand::AddInstance(_) => Change::Created,
+        CatalogCommand::AddRecord(_)
+        | CatalogCommand::AddInstance(_)
+        | CatalogCommand::AddExpression(_)
+        | CatalogCommand::AddRelatedWork(_) => Change::Created,
         CatalogCommand::ImportRecord(_) | CatalogCommand::ReplaceRecord { .. } => Change::Imported,
         CatalogCommand::UpdateWork(update) => {
             Change::Edited(update.changes.iter().map(part).collect())
@@ -162,9 +218,38 @@ fn change_of(command: &WriteCommand) -> Change {
             }
             .to_owned(),
         )]),
+        CatalogCommand::UnlinkAuthority(unlink) => Change::Edited(vec![Part::Field(
+            match unlink.authority {
+                LinkedAuthority::Agent(_) => "Contributions",
+                LinkedAuthority::Subject(_) => "Subjects",
+            }
+            .to_owned(),
+        )]),
+        CatalogCommand::MergeAuthorities(merge) => Change::Edited(vec![Part::Field(
+            match merge.pair.from() {
+                LinkedAuthority::Agent(_) => "Contributions",
+                LinkedAuthority::Subject(_) => "Subjects",
+            }
+            .to_owned(),
+        )]),
+        CatalogCommand::LinkToRecords(linking) => Change::Edited(
+            ["Contributions", "Subjects"]
+                .into_iter()
+                .filter(|field| {
+                    linking.links.iter().any(|link| match link.from {
+                        LinkedAuthority::Agent(_) => *field == "Contributions",
+                        LinkedAuthority::Subject(_) => *field == "Subjects",
+                    })
+                })
+                .map(|field| Part::Field(field.to_owned()))
+                .collect(),
+        ),
+        CatalogCommand::HubToSeries(_) => Change::Edited(vec![Part::Field("Series".to_owned())]),
         CatalogCommand::SaveItems(update) => Change::Items(update.rows.len()),
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
+        CatalogCommand::MoveItem(_) => Change::ItemMoved,
+        CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
     }
 }

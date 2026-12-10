@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elzevir</title>
+<link rel="stylesheet" href="vendor/xterm/xterm.css">
+<link rel="stylesheet" href="bar.css">
+<script type="module" src="bar.js"></script>
+</head>
+<body>
+<header class="bar">
+  <button id="gear" class="gear" type="button">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-dasharray="3.14 3.14"/>
+      <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+    </svg>
+  </button>
+  <p id="notice" class="notice" role="status" aria-live="polite"></p>
+  <span id="actions" class="actions" hidden></span>
+</header>
+<main id="panel" class="panel-area" hidden></main>
+</body>
+</html>

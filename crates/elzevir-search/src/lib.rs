@@ -7,36 +7,56 @@
 //! §2.3). Each commit stores the outbox cursor it reaches as the commit payload, so the
 //! documents and the cursor can never disagree after a crash.
 
+mod acquisitions;
+mod authorities;
+mod browse;
 mod facets;
 mod fields;
 mod merge;
+mod pages;
 mod schema;
+mod spelling;
+mod subscriptions;
+
+pub use acquisitions::AcquisitionsIndex;
+pub use authorities::TantivyAuthorities;
+pub use pages::PagesIndex;
 
 use std::collections::HashSet;
+use std::ops::Bound;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use elzevir_app::field_search::{Truncation, WordMatch};
+use elzevir_app::listing::sort_key;
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::parallelism::Parallelism;
+use elzevir_app::repository::DepositState;
 use elzevir_app::search::{
-    Facet, FacetCounts, IndexBatch, SearchDocument, SearchError, SearchHit, SearchIndex,
-    SearchQuery, SearchResults, SearchScope, normalized_identifier,
+    ANY_DEPOSIT, Facet, FacetCounts, Filter, IndexBatch, SearchDocument, SearchError, SearchHit,
+    SearchIndex, SearchQuery, SearchResults, SearchScope, Sort, file_format, normalized_identifier,
 };
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
+use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
 use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{
-    AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RegexQuery, TermQuery,
+    AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RangeQuery, RegexQuery,
+    TermQuery,
 };
 use tantivy::schema::{IndexRecordOption, Schema, Value};
 use tantivy::{
-    Document, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy, Searcher,
-    TantivyDocument, Term,
+    DocAddress, Document, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy,
+    Score, Searcher, TantivyDocument, Term,
 };
 
+pub use crate::subscriptions::TantivySubscriptions;
+
 use crate::facets::FacetCollector;
-use crate::schema::{Fields, HUB_FAMILY};
+use crate::schema::{
+    ACQUIRED_FIRST, ACQUIRED_LAST, AUTHOR_SORT, Fields, HUB_FAMILY, SHELF_SORT, TITLE_SORT,
+    YEAR_SORT,
+};
 
 /// Index writer memory per indexing thread. Tantivy needs at least 15 MB per thread.
 const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
@@ -49,6 +69,8 @@ pub struct TantivyIndex {
     index: Index,
     fields: Fields,
     catalog_query_schema: Schema,
+    /// The catalog's fields and the digital collection names, for a repository search.
+    repository_query_schema: Schema,
     writer: Mutex<IndexWriter>,
     reader: IndexReader,
     /// The facets of the whole catalog for the staff, by searcher generation: every
@@ -125,18 +147,18 @@ impl TantivyIndex {
             .reload_policy(ReloadPolicy::Manual)
             .try_into()
             .map_err(error)?;
-        // Field-qualified catalog queries must not bypass the live repository visibility check.
-        // Catalog fields form a prefix, so the parser uses the same Tantivy field IDs.
-        let mut catalog_schema = Schema::builder();
-        for (_, field) in index
-            .schema()
-            .fields()
-            .take_while(|(id, _)| *id != fields.repository_membership)
-        {
-            catalog_schema.add_field(field.clone());
-        }
+        // Field-qualified queries must not reach the deposit fields (a visitor could ask for
+        // drafts). Both schemas are prefixes, so the parser uses the same Tantivy field IDs.
+        let prefix = |last| {
+            let mut schema = Schema::builder();
+            for (_, field) in index.schema().fields().take_while(|(id, _)| *id != last) {
+                schema.add_field(field.clone());
+            }
+            schema.build()
+        };
         Ok(Self {
-            catalog_query_schema: catalog_schema.build(),
+            catalog_query_schema: prefix(fields.digital_collection),
+            repository_query_schema: prefix(fields.deposit),
             index,
             fields,
             writer: Mutex::new(writer),
@@ -175,6 +197,21 @@ impl TantivyIndex {
         Ok(documents)
     }
 
+    /// The whole values, headings and spellings of a document, as terms
+    /// (docs/specs/catalog/advanced-search.md, items 42, 59 and 60).
+    fn add_keys(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        let f = &self.fields;
+        for key in fields::exact_keys(source) {
+            document.add_text(f.exact_key, key);
+        }
+        for term in fields::browse_terms(source) {
+            document.add_text(f.browse_key, term);
+        }
+        for term in spelling::terms(source) {
+            document.add_text(f.spelling, term);
+        }
+    }
+
     fn document(&self, source: &SearchDocument) -> TantivyDocument {
         let f = &self.fields;
         let mut document = TantivyDocument::default();
@@ -190,22 +227,30 @@ impl TantivyIndex {
                 .map_or(id(source.work.0), |hub| id(hub.0) | HUB_FAMILY),
         );
         document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
-        if let Some(deposit) = &source.repository {
-            document.add_text(f.repository_membership, "published");
-            for (collection, name) in &deposit.collections {
-                document.add_text(f.repository_membership, format!("{:032x}", collection.0));
-                document.add_text(f.digital_collection, name);
-            }
-        }
+        self.add_repository(&mut document, source);
+        self.add_staff(&mut document, source);
         document.add_text(f.title, &source.title);
         document.add_text(f.work_title, &source.work_title);
+        document.add_text(f.title_start, fields::start_key(&source.title));
+        document.add_text(f.title_sort, sort_key(&source.work_title));
+        if source.work_title != source.title {
+            document.add_text(f.title_start, fields::start_key(&source.work_title));
+        }
         if let Some(main) = &source.main_contributor {
             document.add_text(f.main_contributor, main);
+            document.add_text(f.author_start, fields::start_key(main));
+            document.add_text(f.author_sort, sort_key(main));
         }
         let texts = [
             (f.other_title, &source.other_titles),
             (f.contributor, &source.contributors),
+            (f.contributor, &source.contributor_variants),
+            (f.series, &source.series),
+            (f.person, &source.persons),
+            (f.organization, &source.organizations),
+            (f.meeting, &source.meetings),
             (f.subject, &source.subjects),
+            (f.subject, &source.subject_variants),
             (f.note, &source.notes),
             (f.identifier, &source.identifiers),
             (f.barcode, &source.barcodes),
@@ -214,13 +259,20 @@ impl TantivyIndex {
             (f.language, &source.languages),
             (f.branch, &source.branches),
             (f.genre, &source.genres),
+            (f.audience, &source.audiences),
+            (f.supplement, &source.supplements),
+            (f.original_language, &source.original_languages),
+            (f.collection, &source.collections),
             (f.subject_heading, &source.subjects),
+            (f.author_heading, &source.contributors),
+            (f.series_heading, &source.series_headings),
         ];
         for (field, values) in texts {
             for value in values {
                 document.add_text(field, value);
             }
         }
+        self.add_keys(&mut document, source);
         for call_number in &source.call_numbers {
             document.add_text(f.call_number, call_number);
             document.add_text(f.call_number_key, call_number.to_lowercase());
@@ -231,13 +283,22 @@ impl TantivyIndex {
             (f.summary, &source.summary),
             (f.date, &source.date),
             (f.classification, &source.classification),
-            (f.audience, &source.audience),
             (f.year, &source.year),
         ];
         for (field, value) in optional {
             if let Some(value) = value {
                 document.add_text(field, value);
             }
+        }
+        if let Some(year) = source
+            .year
+            .as_deref()
+            .and_then(|year| year.parse::<u64>().ok())
+        {
+            document.add_u64(f.year_number, year);
+        }
+        if source.available {
+            document.add_text(f.availability, elzevir_app::search::AVAILABLE);
         }
         if let Some(content) = source.material.content {
             document.add_text(f.content, content.name());
@@ -248,10 +309,50 @@ impl TantivyIndex {
         document
     }
 
+    /// Adds the staff's own fields: the Items' statuses and acquisition days
+    /// (docs/specs/catalog/advanced-search.md, items 45 and 48).
+    fn add_staff(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        let f = &self.fields;
+        for status in &source.item_statuses {
+            document.add_text(f.item_status, status);
+        }
+        for day in &source.acquired {
+            document.add_u64(f.acquired, u64::from(*day));
+        }
+        if let Some(key) = &source.shelf_key {
+            document.add_text(f.shelf_sort, key);
+        }
+        // The days are in order: the first is the oldest, the last the newest.
+        if let (Some(first), Some(last)) = (source.acquired.first(), source.acquired.last()) {
+            document.add_u64(f.acquired_first, u64::from(*first));
+            document.add_u64(f.acquired_last, u64::from(*last));
+        }
+    }
+
+    /// Adds the deposit's state, digital collections and file formats, if it has one.
+    fn add_repository(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        let f = &self.fields;
+        if let Some(state) = source.deposit {
+            document.add_text(f.deposit, ANY_DEPOSIT);
+            document.add_text(f.deposit, deposit_state(state));
+        }
+        if let Some(deposit) = &source.repository {
+            for (collection, name) in &deposit.collections {
+                document.add_text(f.digital_collection_id, format!("{:032x}", collection.0));
+                document.add_text(f.digital_collection, name);
+            }
+            let formats: std::collections::BTreeSet<_> =
+                deposit.media_types.iter().map(|t| file_format(t)).collect();
+            for format in formats {
+                document.add_text(f.file_format, format);
+            }
+        }
+    }
+
     /// The query for what a person typed: words over the descriptive fields, plus exact
     /// matches on codes (ISBN, barcode, tombo, call number) and a classification prefix
     /// (`82*`).
-    fn query(&self, text: &str, scope: SearchScope, complete: bool) -> Box<dyn Query> {
+    fn query(&self, text: &str, repository: bool, complete: bool) -> Box<dyn Query> {
         let f = &self.fields;
         let mut fields = vec![
             f.title,
@@ -264,9 +365,10 @@ impl TantivyIndex {
             f.summary,
             f.note,
         ];
-        let schema = if matches!(scope, SearchScope::Repository(_)) {
+        // A repository search also finds the names of digital collections (stage 4b).
+        let schema = if repository {
             fields.push(f.digital_collection);
-            self.index.schema()
+            self.repository_query_schema.clone()
         } else {
             self.catalog_query_schema.clone()
         };
@@ -279,7 +381,7 @@ impl TantivyIndex {
         let (mut words, _ignored) = parser.parse_query_lenient(text);
         // Koha completes every word but those of a phrase in quotes. The completed words
         // must all be there; the words as typed still weigh in the ranking.
-        if complete && !text.contains('"') && !matches!(scope, SearchScope::Repository(_)) {
+        if complete && !text.contains('"') {
             let completed = self.truncated_words(
                 &fields,
                 WordMatch::All,
@@ -325,25 +427,79 @@ impl TantivyIndex {
         Box::new(BooleanQuery::new(clauses))
     }
 
-    /// The query for `asked`: its words (everything when there are none), and every filter.
+    /// The query for `asked`: its words (everything when there are none), its filters
+    /// (each facet's values as alternatives, every facet required) and its range of years
+    /// (docs/specs/catalog/advanced-search.md, items 1 and 3).
     fn filtered(&self, asked: &SearchQuery<'_>, scope: SearchScope) -> Box<dyn Query> {
-        let words = if asked.text.trim().is_empty() {
-            Box::new(AllQuery)
-        } else {
-            self.query(asked.text, scope, self.complete_words)
-        };
-        if asked.filters.is_empty() {
-            return words;
-        }
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![(Occur::Must, words)];
-        for filter in asked.filters {
-            let field = self.facet(filter.facet);
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> = Vec::new();
+        let repository = is_repository(asked);
+        if !asked.text.trim().is_empty() {
             clauses.push((
                 Occur::Must,
-                Box::new(TermQuery::new(
-                    Term::from_field_text(field, &filter.value),
-                    IndexRecordOption::Basic,
-                )),
+                self.query(asked.text, repository, self.complete_words),
+            ));
+        }
+        if let Some(rows) = asked.rows {
+            clauses.push((Occur::Must, self.tree(rows)));
+        }
+        if clauses.is_empty() {
+            clauses.push((Occur::Must, Box::new(AllQuery)));
+        }
+        for facet in Facet::EVERY {
+            // The OPAC never reads a staff filter (advanced-search.md, item 45).
+            if scope != SearchScope::Staff && Facet::STAFF.contains(&facet) {
+                continue;
+            }
+            let field = self.facet(facet);
+            let values: Vec<(Occur, Box<dyn Query>)> = asked
+                .filters
+                .iter()
+                .filter(|filter| filter.facet == facet)
+                .map(|filter| -> (Occur, Box<dyn Query>) {
+                    // The OPAC sees published deposits only, whatever state is asked for
+                    // (docs/specs/repository/deposit.md, stage 5, items 5 and 22).
+                    let value = if facet == Facet::Deposit && scope != SearchScope::Staff {
+                        "published"
+                    } else {
+                        filter.value.as_str()
+                    };
+                    (
+                        Occur::Should,
+                        Box::new(TermQuery::new(
+                            Term::from_field_text(field, value),
+                            IndexRecordOption::Basic,
+                        )),
+                    )
+                })
+                .collect();
+            if !values.is_empty() {
+                clauses.push((Occur::Must, Box::new(BooleanQuery::new(values))));
+            }
+        }
+        if let Some(years) = asked.years {
+            let end = |year: Option<u16>| {
+                year.map_or(Bound::Unbounded, |year| {
+                    Bound::Included(Term::from_field_u64(
+                        self.fields.year_number,
+                        u64::from(year),
+                    ))
+                })
+            };
+            clauses.push((
+                Occur::Must,
+                Box::new(RangeQuery::new(end(years.from), end(years.to))),
+            ));
+        }
+        // Acquisition days are the staff's alone (advanced-search.md, item 47).
+        if let Some(days) = asked.acquired.filter(|_| scope == SearchScope::Staff) {
+            let end = |day: Option<u32>| {
+                day.map_or(Bound::Unbounded, |day| {
+                    Bound::Included(Term::from_field_u64(self.fields.acquired, u64::from(day)))
+                })
+            };
+            clauses.push((
+                Occur::Must,
+                Box::new(RangeQuery::new(end(days.from), end(days.to))),
             ));
         }
         Box::new(BooleanQuery::new(clauses))
@@ -357,9 +513,20 @@ impl TantivyIndex {
             Facet::Carrier => f.carrier,
             Facet::Genre => f.genre,
             Facet::Audience => f.audience,
+            Facet::Supplement => f.supplement,
+            Facet::OriginalLanguage => f.original_language,
+            Facet::Location => f.location,
+            Facet::Collection => f.collection,
+            Facet::Availability => f.availability,
             Facet::Language => f.language,
             Facet::Subject => f.subject_heading,
+            Facet::Author => f.author_heading,
+            Facet::Series => f.series_heading,
             Facet::Year => f.year,
+            Facet::Deposit => f.deposit,
+            Facet::DigitalCollection => f.digital_collection_id,
+            Facet::FileFormat => f.file_format,
+            Facet::ItemStatus => f.item_status,
         }
     }
 
@@ -388,20 +555,10 @@ impl TantivyIndex {
             Term::from_field_u64(self.fields.opac_hidden, 1),
             IndexRecordOption::Basic,
         );
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> =
-            vec![(Occur::Must, query), (Occur::MustNot, Box::new(hidden))];
-        if let SearchScope::Repository(collection) = scope {
-            let key =
-                collection.map_or_else(|| "published".to_owned(), |id| format!("{:032x}", id.0));
-            clauses.push((
-                Occur::Must,
-                Box::new(TermQuery::new(
-                    Term::from_field_text(self.fields.repository_membership, &key),
-                    IndexRecordOption::Basic,
-                )),
-            ));
-        }
-        Box::new(BooleanQuery::new(clauses))
+        Box::new(BooleanQuery::new(vec![
+            (Occur::Must, query),
+            (Occur::MustNot, Box::new(hidden)),
+        ]))
     }
 
     fn hit(&self, score: f32, document: &TantivyDocument) -> Option<SearchHit> {
@@ -432,11 +589,12 @@ impl TantivyIndex {
             call_number: text(self.fields.call_number),
         })
     }
-    /// Runs `query`: by relevance, or in Instance order when every score is the same.
+    /// Runs `query` in `order`: by relevance (Instance order among equal scores), or by a
+    /// key with ties in Instance order (docs/specs/catalog/advanced-search.md, item 10).
     fn run(
         &self,
         query: &dyn Query,
-        by_instance: bool,
+        order: Sort,
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
@@ -449,23 +607,65 @@ impl TantivyIndex {
             });
         }
         let top = TopDocs::with_limit(limit).and_offset(offset);
-        let (found, total) = if by_instance {
-            // Without words every score is the same: Instance order keeps pages stable.
-            let (found, total) = searcher
-                .search(
-                    query,
-                    &(top.order_by_u64_field("instance", Order::Asc), Count),
-                )
-                .map_err(error)?;
-            let found = found
-                .into_iter()
-                .map(|(_, address)| (1.0, address))
-                .collect();
-            (found, total)
-        } else {
-            searcher
+        let instance = (
+            SortByStaticFastValue::<u64>::for_field("instance"),
+            Order::Asc,
+        );
+        let text = |field: &str, direction| (SortByString::for_field(field), direction);
+        let (found, total) = match order {
+            Sort::Relevance => searcher
                 .search(query, &(top.order_by_score(), Count))
-                .map_err(error)?
+                .map_err(error)?,
+            Sort::Title | Sort::TitleDesc | Sort::Author | Sort::AuthorDesc => {
+                let key = match order {
+                    Sort::TitleDesc => text(TITLE_SORT, Order::Desc),
+                    Sort::Author => text(AUTHOR_SORT, Order::Asc),
+                    Sort::AuthorDesc => text(AUTHOR_SORT, Order::Desc),
+                    _ => text(TITLE_SORT, Order::Asc),
+                };
+                let (found, total) = searcher
+                    .search(query, &(top.order_by((key, instance)), Count))
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
+            Sort::Newest => {
+                // Instance numbers grow as records are catalogued or imported.
+                let newest = (
+                    SortByStaticFastValue::<u64>::for_field("instance"),
+                    Order::Desc,
+                );
+                let (found, total) = searcher
+                    .search(query, &(top.order_by(newest), Count))
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
+            Sort::CallNumber | Sort::CallNumberDesc => {
+                let direction = if order == Sort::CallNumber {
+                    Order::Asc
+                } else {
+                    Order::Desc
+                };
+                let (found, total) = searcher
+                    .search(
+                        query,
+                        &(top.order_by((text(SHELF_SORT, direction), instance)), Count),
+                    )
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
+            Sort::Date | Sort::DateAsc | Sort::Acquired | Sort::AcquiredDesc => {
+                let (field, direction) = match order {
+                    Sort::Date => (YEAR_SORT, Order::Desc),
+                    Sort::DateAsc => (YEAR_SORT, Order::Asc),
+                    Sort::Acquired => (ACQUIRED_FIRST, Order::Asc),
+                    _ => (ACQUIRED_LAST, Order::Desc),
+                };
+                let key = (SortByStaticFastValue::<u64>::for_field(field), direction);
+                let (found, total) = searcher
+                    .search(query, &(top.order_by((key, instance)), Count))
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
         };
         let mut hits = Vec::with_capacity(found.len());
         for (score, address) in found {
@@ -474,11 +674,13 @@ impl TantivyIndex {
                 hits.push(hit);
             }
         }
-        hits.sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
-                .then(a.instance.0.cmp(&b.instance.0))
-        });
+        if order == Sort::Relevance {
+            hits.sort_by(|a, b| {
+                b.score
+                    .total_cmp(&a.score)
+                    .then(a.instance.0.cmp(&b.instance.0))
+            });
+        }
         Ok(SearchResults { total, hits })
     }
 }
@@ -525,7 +727,33 @@ impl SearchIndex for TantivyIndex {
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
         let query = self.scoped(self.filtered(asked, scope), scope);
-        self.run(&*query, asked.text.trim().is_empty(), offset, limit)
+        // The OPAC keeps its default order for a staff order (item 50).
+        let order = match asked.order() {
+            staff if staff.is_staff_only() && scope != SearchScope::Staff => SearchQuery {
+                sort: None,
+                ..*asked
+            }
+            .order(),
+            order => order,
+        };
+        self.run(&*query, order, offset, limit)
+    }
+
+    fn browse(
+        &self,
+        field: elzevir_app::browse::BrowseField,
+        from: &elzevir_app::browse::BrowseFrom,
+        scope: SearchScope,
+    ) -> Result<elzevir_app::browse::BrowsePage, SearchError> {
+        self.browse_page(field, from, scope)
+    }
+
+    fn nearest_word(
+        &self,
+        field: elzevir_app::field_search::SearchField,
+        word: &str,
+    ) -> Result<Option<String>, SearchError> {
+        TantivyIndex::nearest_word(self, field, word)
     }
 
     fn facets(
@@ -534,8 +762,7 @@ impl SearchIndex for TantivyIndex {
         scope: SearchScope,
     ) -> Result<FacetCounts, SearchError> {
         let searcher = self.reader.searcher();
-        let whole =
-            asked.text.trim().is_empty() && asked.filters.is_empty() && scope == SearchScope::Staff;
+        let whole = asked.is_plain() && scope == SearchScope::Staff;
         let generation = searcher.generation().generation_id();
         if whole {
             // A poisoned cache only holds counts; they are recomputed below.
@@ -546,17 +773,80 @@ impl SearchIndex for TantivyIndex {
                 return Ok(counts.clone());
             }
         }
-        let query = self.scoped(self.filtered(asked, scope), scope);
+        // The repository's facets are counted only in a repository search (stage 5, item 6).
+        let mut counted: Vec<Facet> = if is_repository(asked) {
+            Facet::ALL.into_iter().chain(Facet::REPOSITORY).collect()
+        } else {
+            Facet::ALL.to_vec()
+        };
+        // The staff's own facets are counted for the staff alone (item 45).
+        if scope == SearchScope::Staff {
+            counted.extend(Facet::STAFF);
+        }
         let collector = FacetCollector {
             shared: self.shared_families(&searcher)?,
+            facets: counted.clone(),
         };
-        let families = searcher.search(&*query, &collector).map_err(error)?;
-        let counts = facets::counts(families, asked.filters);
+        // Every chosen value is kept in the menus, however few families it has.
+        let active = asked.filters;
+        let count = |narrowed: &SearchQuery<'_>| {
+            let query = self.scoped(self.filtered(narrowed, scope), scope);
+            searcher
+                .search(&*query, &collector)
+                .map(|families| facets::counts(families, active))
+                .map_err(error)
+        };
+        let mut counts = count(asked)?;
+        // A facet with chosen values counts without them, so its other values say how
+        // many families they would add (docs/specs/catalog/advanced-search.md, item 2).
+        for facet in counted {
+            if !asked.filters.iter().any(|filter| filter.facet == facet) {
+                continue;
+            }
+            let others: Vec<Filter> = asked
+                .filters
+                .iter()
+                .filter(|filter| filter.facet != facet)
+                .cloned()
+                .collect();
+            let without = count(&SearchQuery {
+                filters: &others,
+                ..*asked
+            })?;
+            let mut values = without
+                .facets
+                .into_iter()
+                .find_map(|(counted, values)| (counted == facet).then_some(values))
+                .unwrap_or_default();
+            facets::keep_chosen(&mut values, facet, active);
+            counts.facets.retain(|(counted, _)| *counted != facet);
+            counts.facets.push((facet, values));
+        }
+        counts
+            .facets
+            .sort_by_key(|(facet, _)| Facet::EVERY.iter().position(|each| each == facet));
         if whole {
             *self.whole.lock().unwrap_or_else(PoisonError::into_inner) =
                 Some((generation, counts.clone()));
         }
         Ok(counts)
+    }
+}
+
+/// Whether `asked` searches the repository: it has a deposit filter.
+fn is_repository(asked: &SearchQuery<'_>) -> bool {
+    asked
+        .filters
+        .iter()
+        .any(|filter| filter.facet == Facet::Deposit)
+}
+
+/// The value of a deposit state in the index, as [`Facet::Deposit`] filters name it.
+const fn deposit_state(state: DepositState) -> &'static str {
+    match state {
+        DepositState::Draft => "draft",
+        DepositState::Published => "published",
+        DepositState::Withdrawn => "withdrawn",
     }
 }
 
@@ -576,9 +866,18 @@ fn error(e: impl std::fmt::Display) -> SearchError {
     SearchError(e.to_string())
 }
 
+/// Hits sorted by a key, each given the same score so the order stays as sorted.
+fn unscored<K>(found: Vec<(K, DocAddress)>) -> Vec<(Score, DocAddress)> {
+    found
+        .into_iter()
+        .map(|(_, address)| (1.0, address))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use elzevir_app::search::{FACET_VALUES, Filter};
+    use elzevir_app::advanced_search::Rows;
+    use elzevir_app::search::{DayRange, FACET_VALUES, YearRange};
 
     use super::*;
 
@@ -592,7 +891,7 @@ mod tests {
     }
 
     /// An Instance of `work` (in `hub`) in `languages`, with Items at `branches`.
-    fn document(
+    pub(crate) fn document(
         instance: i64,
         work: i64,
         hub: Option<i64>,
@@ -602,6 +901,7 @@ mod tests {
         let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
         SearchDocument {
             repository: None,
+            deposit: None,
             instance: InstanceId(instance),
             work: WorkId(work),
             hub: hub.map(HubId),
@@ -610,7 +910,14 @@ mod tests {
             other_titles: Vec::new(),
             main_contributor: None,
             contributors: Vec::new(),
+            series: Vec::new(),
+            series_headings: Vec::new(),
+            persons: Vec::new(),
+            organizations: Vec::new(),
+            meetings: Vec::new(),
             subjects: vec!["Estatística".to_owned()],
+            contributor_variants: Vec::new(),
+            subject_variants: Vec::new(),
             publisher: None,
             place: None,
             summary: None,
@@ -626,13 +933,20 @@ mod tests {
             languages: strings(languages),
             branches: strings(branches),
             genres: vec!["Novels".to_owned()],
-            audience: None,
+            audiences: Vec::new(),
+            supplements: Vec::new(),
+            original_languages: Vec::new(),
+            collections: Vec::new(),
+            available: false,
             year: Some("1998".to_owned()),
             opac_hidden: false,
+            item_statuses: Vec::new(),
+            acquired: Vec::new(),
+            shelf_key: None,
         }
     }
 
-    fn indexed(documents: Vec<SearchDocument>) -> TantivyIndex {
+    pub(crate) fn indexed(documents: Vec<SearchDocument>) -> TantivyIndex {
         let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
         index
             .apply(IndexBatch {
@@ -656,6 +970,627 @@ mod tests {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// The Instances an advanced search finds, by number.
+    fn found_by_rows(index: &TantivyIndex, url: &[(&str, &str)]) -> Vec<i64> {
+        let pairs: Vec<(String, String)> = url
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        let rows = Rows::from_pairs(&pairs, true).query();
+        let asked = SearchQuery {
+            text: "",
+            rows: rows.as_ref(),
+            filters: &[],
+            years: None,
+            sort: None,
+            acquired: None,
+        };
+        let mut found: Vec<i64> = index
+            .search(&asked, SearchScope::Staff, 0, 10)
+            .unwrap()
+            .hits
+            .iter()
+            .map(|hit| hit.instance.0)
+            .collect();
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn advanced_rows_join_fields_top_to_bottom() {
+        let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
+            title: title.to_owned(),
+            work_title: title.to_owned(),
+            main_contributor: Some(author.to_owned()),
+            contributors: vec![author.to_owned()],
+            subjects: vec![subject.to_owned()],
+            ..document(instance, instance, None, &["por"], &["1"])
+        };
+        let index = indexed(vec![
+            SearchDocument {
+                place: Some("Rio de Janeiro".to_owned()),
+                classification: Some("869.3".to_owned()),
+                ..book(1, "Dom Casmurro", "Assis, Machado de", "Ficção")
+            },
+            SearchDocument {
+                classification: Some("869.31".to_owned()),
+                ..book(2, "Contos fluminenses", "Assis, Machado de", "Contos")
+            },
+            book(3, "O cortiço", "Azevedo, Aluísio", "Teatro"),
+        ]);
+        let author = [("q", "assis"), ("in", "author")];
+        assert_eq!(found_by_rows(&index, &author), [1, 2]);
+        let either = [
+            author[0],
+            author[1],
+            ("q2", "teatro"),
+            ("in2", "subject"),
+            ("op2", "or"),
+        ];
+        assert_eq!(found_by_rows(&index, &either), [1, 2, 3]);
+        let mut without = either.to_vec();
+        without.extend([("q3", "contos"), ("in3", "title"), ("op3", "not")]);
+        assert_eq!(found_by_rows(&index, &without), [1, 3]);
+        // A leading `not` leaves out of everything.
+        let but = [("q2", "assis"), ("in2", "author"), ("op2", "not")];
+        assert_eq!(found_by_rows(&index, &but), [3]);
+        // "Starts with" ignores accents, case and punctuation, and only at the start.
+        let start = |field: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field), ("m", "start")])
+        };
+        assert_eq!(start("title", "dom casm"), [1]);
+        assert_eq!(start("title", "casmurro"), Vec::<i64>::new());
+        assert_eq!(start("author", "ASSIS,  Mach"), [1, 2]);
+        assert_eq!(start("author", "azevedo aluisio"), [3]);
+        // A classification is whole, or a prefix with `*`; a place is words.
+        let class =
+            |text: &'static str| found_by_rows(&index, &[("q", text), ("in", "classification")]);
+        assert_eq!(class("869.3"), [1]);
+        assert_eq!(class("869.3*"), [1, 2]);
+        assert_eq!(
+            found_by_rows(&index, &[("q", "janeiro"), ("in", "place")]),
+            [1]
+        );
+    }
+
+    /// A merged authority's former heading finds the record in its field, but is not a
+    /// facet value (docs/specs/catalog/authority-merge.md, item 9).
+    #[test]
+    fn variant_forms_are_searched_in_their_field_and_are_not_facet_values() {
+        let index = indexed(vec![SearchDocument {
+            contributors: vec!["Ribeiro, Lia, 1950-".to_owned()],
+            contributor_variants: vec!["Ribeyro, Lia".to_owned()],
+            subject_variants: vec!["Estatistica aplicada".to_owned()],
+            ..document(1, 1, None, &["por"], &["1"])
+        }]);
+        assert_eq!(
+            found_by_rows(&index, &[("q", "ribeyro"), ("in", "author")]),
+            [1]
+        );
+        assert_eq!(
+            found_by_rows(&index, &[("q", "aplicada"), ("in", "subject")]),
+            [1]
+        );
+        assert_eq!(
+            found_by_rows(&index, &[("q", "ribeyro"), ("in", "subject")]),
+            Vec::<i64>::new()
+        );
+        let counts = index
+            .facets(&SearchQuery::words(""), SearchScope::Staff)
+            .unwrap();
+        assert_eq!(
+            values(&counts, Facet::Subject),
+            [("Estatística".to_owned(), 1)]
+        );
+    }
+
+    #[test]
+    fn exact_field_matches_a_whole_value_and_approximate_forgives_typos() {
+        let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
+            title: title.to_owned(),
+            work_title: title.to_owned(),
+            main_contributor: Some(author.to_owned()),
+            contributors: vec![author.to_owned(), "Lins, Beatriz".to_owned()],
+            subjects: vec![subject.to_owned()],
+            ..document(instance, instance, None, &["por"], &["1"])
+        };
+        let index = indexed(vec![
+            SearchDocument {
+                series: vec!["Coleção Lanterna ; 3".to_owned()],
+                series_headings: vec!["Coleção Lanterna".to_owned()],
+                publisher: Some("Edições Rezende".to_owned()),
+                ..book(1, "Farol do norte", "Prado, Iolanda", "Poesia brasileira")
+            },
+            book(
+                2,
+                "Farol do norte e do sul",
+                "Nogueira, Caetano",
+                "Poesia brasileira -- História",
+            ),
+            SearchDocument {
+                notes: vec!["Inclui índice remissivo.".to_owned()],
+                ..book(3, "Jardim de inverno", "Machado, Teodora", "Botânica")
+            },
+        ]);
+        let rows = |field: &'static str, mode: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field), ("m", mode)])
+        };
+        // The whole value, without accents, case or punctuation; never a part of it.
+        assert_eq!(rows("title", "exact", "FAROL DO NORTE"), [1]);
+        assert_eq!(rows("title", "exact", "farol"), Vec::<i64>::new());
+        assert_eq!(rows("subject", "exact", "poesia brasileira"), [1]);
+        assert_eq!(rows("subject", "exact", "Poesia brasileira--Historia"), [2]);
+        // Any contributor, not only the main one; a series by its title or statement.
+        assert_eq!(rows("author", "exact", "lins beatriz"), [1, 2, 3]);
+        assert_eq!(rows("author", "exact", "Prado, Iolanda"), [1]);
+        assert_eq!(rows("series", "exact", "colecao lanterna"), [1]);
+        assert_eq!(rows("publisher", "exact", "edicoes rezende"), [1]);
+        // A field without whole values reads "exact" as every word.
+        assert_eq!(rows("note", "exact", "inclui"), [3]);
+        // Approximate: one error up to seven letters, two from eight, none up to three.
+        assert_eq!(rows("title", "approximate", "jardin"), [3]);
+        assert_eq!(rows("author", "approximate", "machdo"), [3]);
+        assert_eq!(rows("subject", "approximate", "botanika"), [3]);
+        assert_eq!(rows("any", "approximate", "farol nrote"), [1, 2]);
+        assert_eq!(rows("title", "approximate", "jardxyz"), Vec::<i64>::new());
+        assert_eq!(rows("title", "approximate", "sol"), Vec::<i64>::new());
+        assert_eq!(rows("title", "approximate", "sul"), [2]);
+    }
+
+    #[test]
+    fn coded_audiences_and_supplements_are_facets_with_or_inside() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                audiences: strings(&["Ensino médio.", "maudience:juv"]),
+                supplements: strings(&["bibliography", "index"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                audiences: strings(&["maudience:adu"]),
+                supplements: strings(&["index"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            document(3, 3, None, &["por"], &["1"]),
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+            acquired: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::Supplement),
+            [("index".to_owned(), 2), ("bibliography".to_owned(), 1)]
+        );
+        assert_eq!(
+            values(&counts, Facet::Audience),
+            [
+                ("Ensino médio.".to_owned(), 1),
+                ("maudience:adu".to_owned(), 1),
+                ("maudience:juv".to_owned(), 1)
+            ]
+        );
+        let found = |filters: &[Filter]| -> Vec<i64> {
+            let asked = SearchQuery { filters, ..all };
+            let mut ids: Vec<i64> = index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
+        // Two coded audiences are either; a supplement narrows them.
+        let either = Filter::parse([("audience", "maudience:juv"), ("audience", "maudience:adu")]);
+        assert_eq!(found(&either), [1, 2]);
+        let both = Filter::parse([("audience", "maudience:adu"), ("supplement", "index")]);
+        assert_eq!(found(&both), [2]);
+        assert_eq!(found(&Filter::parse([("supplement", "bibliography")])), [1]);
+    }
+
+    #[test]
+    fn original_language_location_and_collection_are_facets() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                original_languages: strings(&["eng"]),
+                locations: strings(&["4"]),
+                collections: strings(&["7"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                original_languages: strings(&["fre"]),
+                locations: strings(&["4", "5"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+            acquired: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::OriginalLanguage),
+            [("eng".to_owned(), 1), ("fre".to_owned(), 1)]
+        );
+        assert_eq!(
+            values(&counts, Facet::Location),
+            [("4".to_owned(), 2), ("5".to_owned(), 1)]
+        );
+        assert_eq!(values(&counts, Facet::Collection), [("7".to_owned(), 1)]);
+        let narrowed = Filter::parse([("location", "5"), ("original_language", "fre")]);
+        let asked = SearchQuery {
+            filters: &narrowed,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        assert_eq!(
+            found
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect::<Vec<_>>(),
+            [2]
+        );
+        let collected = Filter::parse([("collection", "7")]);
+        let asked = SearchQuery {
+            filters: &collected,
+            ..all
+        };
+        assert_eq!(
+            index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .total,
+            1
+        );
+    }
+
+    #[test]
+    fn authors_and_series_are_facets_with_or_inside() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                contributors: strings(&["Prado, Iolanda", "Siqueira, Bento"]),
+                series_headings: strings(&["Coleção Lanterna Mágica"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                contributors: strings(&["Prado, Iolanda"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                contributors: strings(&["Nogueira, Caetano"]),
+                series_headings: strings(&["Série Caminhos do Sul"]),
+                ..document(3, 3, None, &["por"], &["1"])
+            },
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+            acquired: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::Author),
+            [
+                ("Prado, Iolanda".to_owned(), 2),
+                ("Nogueira, Caetano".to_owned(), 1),
+                ("Siqueira, Bento".to_owned(), 1)
+            ]
+        );
+        assert_eq!(
+            values(&counts, Facet::Series),
+            [
+                ("Coleção Lanterna Mágica".to_owned(), 1),
+                ("Série Caminhos do Sul".to_owned(), 1)
+            ]
+        );
+        // Two authors are either; a series narrows them.
+        let either = Filter::parse([
+            ("author", "Siqueira, Bento"),
+            ("author", "Nogueira, Caetano"),
+        ]);
+        let asked = SearchQuery {
+            filters: &either,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        let mut ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 3]);
+        let narrowed = Filter::parse([
+            ("author", "Prado, Iolanda"),
+            ("series", "Coleção Lanterna Mágica"),
+        ]);
+        let asked = SearchQuery {
+            filters: &narrowed,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        assert_eq!(
+            found
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect::<Vec<_>>(),
+            [1]
+        );
+    }
+
+    #[test]
+    fn availability_counts_and_keeps_families_with_an_instance_on_the_shelf() {
+        // Family 1 has one Instance available and one not; family 2 has none.
+        let index = indexed(vec![
+            SearchDocument {
+                available: true,
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            document(2, 1, None, &["por"], &["1"]),
+            document(3, 2, None, &["por"], &["1"]),
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+            acquired: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::Availability),
+            [(elzevir_app::search::AVAILABLE.to_owned(), 1)]
+        );
+        let available = Filter::parse([("availability", "available")]);
+        let asked = SearchQuery {
+            filters: &available,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        assert_eq!(found.total, 1);
+        assert_eq!(
+            found
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect::<Vec<_>>(),
+            [1]
+        );
+    }
+
+    #[test]
+    fn item_statuses_and_acquisition_days_are_the_staffs_alone() {
+        // docs/specs/catalog/advanced-search.md, items 45 to 48.
+        let index = indexed(vec![
+            SearchDocument {
+                item_statuses: vec!["on_loan", "damaged"],
+                acquired: vec![20_250_324],
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                item_statuses: vec!["damaged"],
+                acquired: vec![20_190_101, 20_260_115],
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            document(3, 3, None, &["por"], &["1"]),
+        ]);
+        let all = SearchQuery::words("");
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::ItemStatus),
+            [("damaged".to_owned(), 2), ("on_loan".to_owned(), 1)]
+        );
+        let public = index.facets(&all, SearchScope::Public).unwrap();
+        assert!(
+            public
+                .facets
+                .iter()
+                .all(|(facet, _)| *facet != Facet::ItemStatus)
+        );
+        let found = |asked: &SearchQuery<'_>, scope| -> Vec<i64> {
+            let mut found: Vec<i64> = index
+                .search(asked, scope, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect();
+            found.sort_unstable();
+            found
+        };
+        let damaged = Filter::parse([("item_status", "damaged"), ("item_status", "lost")]);
+        let filtered = SearchQuery {
+            filters: &damaged,
+            ..all
+        };
+        assert_eq!(found(&filtered, SearchScope::Staff), [1, 2]);
+        // The OPAC ignores the filter: every Instance.
+        assert_eq!(found(&filtered, SearchScope::Public), [1, 2, 3]);
+        let range = |from: Option<&str>, to: Option<&str>| SearchQuery {
+            acquired: DayRange::parse(from, to),
+            ..all
+        };
+        let staff = |asked: &SearchQuery<'_>| found(asked, SearchScope::Staff);
+        assert_eq!(staff(&range(Some("2025-03-24"), Some("2025-03-24"))), [1]);
+        // Ends swapped, either end alone, and a day between two of one Instance's Items.
+        assert_eq!(
+            staff(&range(Some("2026-12-31"), Some("2025-01-01"))),
+            [1, 2]
+        );
+        assert_eq!(staff(&range(Some("2025-04-01"), None)), [2]);
+        assert_eq!(staff(&range(None, Some("2019-01-01"))), [2]);
+        assert!(staff(&range(Some("2020-01-01"), Some("2025-01-01"))).is_empty());
+        assert_eq!(
+            found(&range(Some("2025-03-24"), None), SearchScope::Public),
+            [1, 2, 3]
+        );
+    }
+
+    #[test]
+    fn name_and_series_rows_search_their_own_fields() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                series: strings(&["Coleção Farol ; 2", "Coleção Farol"]),
+                persons: strings(&["Lima, Teodora", "Prado, Família"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                organizations: strings(&["Sociedade dos Faroleiros"]),
+                meetings: strings(&["Encontro de Marinheiros (3. : 1990 : Ilhéus)"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                other_titles: strings(&["Farol do norte"]),
+                contributors: strings(&["Lima, Teodora"]),
+                ..document(3, 3, None, &["por"], &["1"])
+            },
+        ]);
+        let row = |field: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field)])
+        };
+        // Each field finds only its own headings: the title "Farol" is not a series, and a
+        // contributor that only `contributors` holds is not a person here.
+        assert_eq!(row("series", "farol"), [1]);
+        assert_eq!(row("person", "teodora lima"), [1]);
+        assert_eq!(row("person", "família prado"), [1]);
+        assert_eq!(row("organization", "faroleiros"), [2]);
+        assert_eq!(row("meeting", "marinheiros ilheus"), [2]);
+        assert_eq!(row("organization", "marinheiros"), Vec::<i64>::new());
+        // Modes apply as on any word field.
+        let phrase = [("q", "farol coleção"), ("in", "series"), ("m", "phrase")];
+        assert_eq!(found_by_rows(&index, &phrase), Vec::<i64>::new());
+        let either = [
+            ("q", "faroleiros teodora"),
+            ("in", "organization"),
+            ("m", "any"),
+        ];
+        assert_eq!(found_by_rows(&index, &either), [2]);
+    }
+
+    #[test]
+    fn the_staff_sort_by_call_number_and_acquisition_and_the_opac_does_not() {
+        // docs/specs/catalog/advanced-search.md, items 49 and 50.
+        let book = |instance: i64, call_number: Option<&str>, acquired: &[u32]| SearchDocument {
+            shelf_key: call_number.map(elzevir_domain::inventory::shelf_key),
+            acquired: acquired.to_vec(),
+            ..document(instance, instance, None, &["por"], &["1"])
+        };
+        let index = indexed(vec![
+            book(1, Some("869.3 A848d"), &[20_250_324]),
+            book(2, Some("82 L732c"), &[20_190_101, 20_260_115]),
+            book(3, None, &[]),
+            book(4, Some("869.1 B214"), &[20_210_710]),
+            book(5, Some("82 L732c"), &[20_190_101]),
+        ]);
+        let sorted = |sort: Sort, scope| -> Vec<i64> {
+            let asked = SearchQuery {
+                sort: Some(sort),
+                ..SearchQuery::words("")
+            };
+            index
+                .search(&asked, scope, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect()
+        };
+        let staff = |sort| sorted(sort, SearchScope::Staff);
+        // Dewey numbers in shelf order; ties in Instance order; none last both ways.
+        assert_eq!(staff(Sort::CallNumber), [2, 5, 4, 1, 3]);
+        assert_eq!(staff(Sort::CallNumberDesc), [1, 4, 2, 5, 3]);
+        // By the oldest Item ascending, by the newest one descending.
+        assert_eq!(staff(Sort::Acquired), [2, 5, 4, 1, 3]);
+        assert_eq!(staff(Sort::AcquiredDesc), [2, 1, 4, 5, 3]);
+        // The OPAC keeps its default order: title, all titles equal, so Instance order.
+        assert_eq!(
+            sorted(Sort::CallNumber, SearchScope::Public),
+            [1, 2, 3, 4, 5]
+        );
+        assert_eq!(
+            sorted(Sort::AcquiredDesc, SearchScope::Public),
+            [1, 2, 3, 4, 5]
+        );
+    }
+
+    #[test]
+    fn hits_sort_by_title_author_or_year_with_ties_in_instance_order() {
+        let book =
+            |instance: i64, title: &str, author: Option<&str>, year: Option<&str>| SearchDocument {
+                title: title.to_owned(),
+                work_title: title.to_owned(),
+                main_contributor: author.map(str::to_owned),
+                year: year.map(str::to_owned),
+                ..document(instance, instance, None, &["por"], &["1"])
+            };
+        let index = indexed(vec![
+            book(1, "Zebra", Some("Assis, Machado de"), Some("1990")),
+            book(2, "Ética,", None, Some("2001")),
+            book(3, "[Abelha]", Some("Ávila, Ana"), None),
+            book(4, "ética", Some("Bandeira, Manuel"), Some("1950")),
+        ]);
+        let sorted = |sort: Option<Sort>| -> Vec<i64> {
+            let asked = SearchQuery {
+                text: "",
+                rows: None,
+                filters: &[],
+                years: None,
+                sort,
+                acquired: None,
+            };
+            index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect()
+        };
+        // Without words the default is title; accents, case and punctuation do not count.
+        assert_eq!(sorted(None), [3, 2, 4, 1]);
+        assert_eq!(sorted(Some(Sort::Title)), [3, 2, 4, 1]);
+        assert_eq!(sorted(Some(Sort::TitleDesc)), [1, 2, 4, 3]);
+        // Instances without the key come last both ways.
+        assert_eq!(sorted(Some(Sort::Author)), [1, 3, 4, 2]);
+        assert_eq!(sorted(Some(Sort::AuthorDesc)), [4, 3, 1, 2]);
+        assert_eq!(sorted(Some(Sort::Date)), [2, 1, 4, 3]);
+        assert_eq!(sorted(Some(Sort::DateAsc)), [4, 1, 2, 3]);
+        assert_eq!(sorted(Some(Sort::Relevance)), [1, 2, 3, 4]);
+        assert_eq!(sorted(Some(Sort::Newest)), [4, 3, 2, 1]);
+        // A later page goes on in the same order.
+        let asked = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: Some(Sort::Date),
+            acquired: None,
+        };
+        let page: Vec<i64> = index
+            .search(&asked, SearchScope::Staff, 2, 10)
+            .unwrap()
+            .hits
+            .iter()
+            .map(|hit| hit.instance.0)
+            .collect();
+        assert_eq!(page, [4, 3]);
     }
 
     #[test]
@@ -707,7 +1642,11 @@ mod tests {
         let one = Filter::parse([("language", "por")]);
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &one,
+            years: None,
+            sort: None,
+            acquired: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
         let ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
@@ -718,21 +1657,57 @@ mod tests {
             values(&counts, Facet::Branch),
             [("1".to_owned(), 1), ("2".to_owned(), 1)]
         );
-        // Two values of one facet: both must hold.
-        let both = Filter::parse([("language", "por"), ("language", "eng")]);
+        // The language menu counts without its own filter: English would add a family.
+        assert_eq!(
+            values(&counts, Facet::Language),
+            [("eng".to_owned(), 2), ("por".to_owned(), 2)]
+        );
+        // Two values of one facet: either (advanced-search.md, item 1).
+        let either = Filter::parse([("language", "por"), ("language", "eng")]);
         let asked = SearchQuery {
             text: "livro",
-            filters: &both,
+            rows: None,
+            filters: &either,
+            years: None,
+            sort: None,
+            acquired: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        let mut ids: Vec<i64> = found.hits.iter().map(|h| h.instance.0).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 2, 3]);
+        // With a second facet, each facet counts under the other's filter only.
+        let mixed = Filter::parse([("language", "eng"), ("branch", "2")]);
+        let asked = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &mixed,
+            years: None,
+            sort: None,
+            acquired: None,
+        };
         assert_eq!(
-            found.hits.iter().map(|h| h.instance.0).collect::<Vec<_>>(),
-            [2]
+            index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .total,
+            2
         );
+        let counts = index.facets(&asked, SearchScope::Staff).unwrap();
+        assert_eq!(counts.families, 2);
+        assert_eq!(
+            values(&counts, Facet::Language),
+            [("eng".to_owned(), 2), ("por".to_owned(), 1)]
+        );
+        assert_eq!(values(&counts, Facet::Branch), [("2".to_owned(), 2)]);
         let none = Filter::parse([("branch", "1"), ("language", "eng")]);
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &none,
+            years: None,
+            sort: None,
+            acquired: None,
         };
         assert_eq!(
             index
@@ -741,9 +1716,17 @@ mod tests {
                 .total,
             0
         );
+        // Nothing matches, yet each menu shows what its other values would find under the
+        // other facet's filter, the chosen value kept with none.
+        let counts = index.facets(&asked, SearchScope::Staff).unwrap();
+        assert_eq!(counts.families, 0);
         assert_eq!(
-            index.facets(&asked, SearchScope::Staff).unwrap(),
-            FacetCounts::default()
+            values(&counts, Facet::Branch),
+            [("2".to_owned(), 2), ("1".to_owned(), 0)]
+        );
+        assert_eq!(
+            values(&counts, Facet::Language),
+            [("por".to_owned(), 1), ("eng".to_owned(), 0)]
         );
     }
 
@@ -770,18 +1753,86 @@ mod tests {
         }];
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &late,
+            years: None,
+            sort: None,
+            acquired: None,
         };
+        // The year menu counts without its own filter: the top twenty, and the chosen one.
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
-        assert_eq!(values(&counts, Facet::Year), [("1925".to_owned(), 1)]);
+        let years = values(&counts, Facet::Year);
+        assert_eq!(years.len(), FACET_VALUES + 1);
+        assert_eq!(years.last(), Some(&("1925".to_owned(), 1)));
+        assert_eq!(counts.families, 1);
         let searcher = index.reader.searcher();
         let collector = FacetCollector {
             shared: index.shared_families(&searcher).unwrap(),
+            facets: Facet::ALL.to_vec(),
         };
         let counts = facets::counts(searcher.search(&AllQuery, &collector).unwrap(), &late);
         let years = values(&counts, Facet::Year);
         assert_eq!(years.len(), FACET_VALUES + 1);
         assert_eq!(years.last().map(|(v, _)| v.as_str()), Some("1925"));
+    }
+
+    #[test]
+    fn a_year_range_keeps_both_ends_and_narrows_the_facets() {
+        let dated = |instance: i64, year: Option<&str>, language: &str| {
+            let mut document = document(instance, instance, None, &[language], &[]);
+            document.year = year.map(str::to_owned);
+            document
+        };
+        let index = indexed(vec![
+            dated(1, Some("1949"), "por"),
+            dated(2, Some("1950"), "por"),
+            dated(3, Some("1970"), "eng"),
+            dated(4, Some("1971"), "eng"),
+            dated(5, None, "por"),
+        ]);
+        let found = |years: Option<YearRange>, filters: &[Filter]| {
+            let asked = SearchQuery {
+                text: "",
+                rows: None,
+                filters,
+                years,
+                sort: None,
+                acquired: None,
+            };
+            let mut ids: Vec<i64> = index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
+        let range = YearRange::parse(Some("1950"), Some("1970"));
+        assert_eq!(found(range, &[]), [2, 3]);
+        assert_eq!(found(YearRange::parse(Some("1970"), None), &[]), [3, 4]);
+        assert_eq!(found(YearRange::parse(None, Some("1949")), &[]), [1]);
+        let english = Filter::parse([("language", "eng")]);
+        assert_eq!(found(range, &english), [3]);
+        let asked = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: range,
+            sort: None,
+            acquired: None,
+        };
+        let counts = index.facets(&asked, SearchScope::Staff).unwrap();
+        assert_eq!(counts.families, 2);
+        assert_eq!(
+            values(&counts, Facet::Language),
+            [("eng".to_owned(), 1), ("por".to_owned(), 1)]
+        );
+        assert_eq!(
+            values(&counts, Facet::Year),
+            [("1950".to_owned(), 1), ("1970".to_owned(), 1)]
+        );
     }
 
     #[test]
@@ -802,7 +1853,11 @@ mod tests {
         let filters = Filter::parse([("branch", "1")]);
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &filters,
+            years: None,
+            sort: None,
+            acquired: None,
         };
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
@@ -825,6 +1880,122 @@ mod tests {
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
         assert_eq!(values(&counts, Facet::Language).len(), 2);
+    }
+
+    /// Instances 1 to 5: a published deposit in a collection named "Herbário" with a PDF,
+    /// a draft, a withdrawn deposit, none, and a published deposit of a hidden Instance.
+    fn repository_index() -> (TantivyIndex, String) {
+        use elzevir_app::repository::{DepositId, DigitalCollectionId, PublishedDeposit};
+        let herbarium = DigitalCollectionId(0xab);
+        let states = [
+            Some(DepositState::Published),
+            Some(DepositState::Draft),
+            Some(DepositState::Withdrawn),
+            None,
+            Some(DepositState::Published),
+        ];
+        let documents = (1..=5)
+            .zip(states)
+            .map(|(instance, state)| {
+                let mut document = document(instance, instance, None, &["por"], &[]);
+                document.deposit = state;
+                document.opac_hidden = instance == 5;
+                if instance == 1 {
+                    document.repository = Some(PublishedDeposit {
+                        id: DepositId(1),
+                        collections: vec![(herbarium, "Herbário".to_owned())],
+                        media_types: vec!["application/pdf".to_owned()],
+                        primary_media_type: Some("application/pdf".to_owned()),
+                    });
+                }
+                document
+            })
+            .collect();
+        let mut index = indexed(documents);
+        index.complete_words(true);
+        (index, format!("{:032x}", herbarium.0))
+    }
+
+    fn found(
+        index: &TantivyIndex,
+        text: &str,
+        filters: &[(&str, &str)],
+        scope: SearchScope,
+    ) -> Vec<i64> {
+        let filters = Filter::parse(filters.iter().copied());
+        let asked = SearchQuery {
+            filters: &filters,
+            ..SearchQuery::words(text)
+        };
+        let mut found: Vec<i64> = index
+            .search(&asked, scope, 0, 10)
+            .unwrap()
+            .hits
+            .iter()
+            .map(|hit| hit.instance.0)
+            .collect();
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn the_repository_is_a_filter_of_the_catalog_search() {
+        // docs/specs/repository/deposit.md, stage 5, items 2, 5, 15 and 20.
+        let (index, herbarium) = repository_index();
+        let staff = |filters: &[(&str, &str)]| found(&index, "", filters, SearchScope::Staff);
+        assert_eq!(staff(&[("deposit", "any")]), [1, 2, 3, 5]);
+        assert_eq!(staff(&[("deposit", "draft")]), [2]);
+        assert_eq!(
+            staff(&[("deposit", "withdrawn"), ("deposit", "draft")]),
+            [2, 3]
+        );
+        // The OPAC turns every state into "published" and leaves hidden Instances out.
+        let public = |text: &str, filters: &[(&str, &str)]| {
+            found(&index, text, filters, SearchScope::Public)
+        };
+        assert_eq!(public("", &[("deposit", "draft")]), [1]);
+        assert_eq!(public("", &[("deposit", "any")]), [1]);
+        assert_eq!(public("", &[("digital_collection", &herbarium)]), [1]);
+        assert_eq!(public("", &[("file_format", "pdf")]), [1]);
+        assert!(public("", &[("file_format", "image")]).is_empty());
+        // Collection names are words of a repository search only, completed like the rest.
+        assert_eq!(public("herb", &[("deposit", "published")]), [1]);
+        assert!(public("herbario", &[]).is_empty());
+        // Typed field names never reach the deposit fields.
+        assert!(public("deposit:draft", &[]).is_empty());
+        assert!(public("deposit:draft", &[("deposit", "published")]).is_empty());
+        assert!(public("digital_collection:herbario", &[]).is_empty());
+    }
+
+    #[test]
+    fn repository_facets_are_counted_in_a_repository_search_only() {
+        let (index, herbarium) = repository_index();
+        let counts = |filters: &[(&str, &str)]| {
+            let filters = Filter::parse(filters.iter().copied());
+            let asked = SearchQuery {
+                filters: &filters,
+                ..SearchQuery::words("")
+            };
+            index.facets(&asked, SearchScope::Public).unwrap()
+        };
+        let repository = counts(&[("deposit", "published")]);
+        assert_eq!(repository.families, 1);
+        assert_eq!(
+            values(&repository, Facet::DigitalCollection),
+            [(herbarium.clone(), 1)]
+        );
+        assert_eq!(
+            values(&repository, Facet::FileFormat),
+            [("pdf".to_owned(), 1)]
+        );
+        assert!(values(&repository, Facet::Deposit).is_empty());
+        let catalog = counts(&[]);
+        assert_eq!(catalog.families, 4);
+        assert!(values(&catalog, Facet::DigitalCollection).is_empty());
+        assert!(values(&catalog, Facet::FileFormat).is_empty());
+        // A chosen collection still counts its own facet without itself (item 6).
+        let chosen = counts(&[("deposit", "published"), ("digital_collection", &herbarium)]);
+        assert_eq!(values(&chosen, Facet::DigitalCollection), [(herbarium, 1)]);
     }
 
     #[test]

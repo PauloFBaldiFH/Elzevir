@@ -6,8 +6,9 @@ use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::holds::Suspension;
 use elzevir_app::item_status::StatusKind;
 use elzevir_app::koha_verify::{
-    Footprint, FoundHold, FoundItem, FoundLoan, FoundPatron, HoldState,
+    Footprint, FoundHold, FoundItem, FoundLoan, FoundPatron, FoundSuggestion, HoldState,
 };
+use elzevir_domain::suggestion::SuggestionStatus;
 use std::collections::BTreeMap;
 
 use elzevir_domain::patron::PatronId;
@@ -40,6 +41,11 @@ impl crate::ElzevirStore {
                 holidays: holidays(connection)?,
                 attributes: attributes(connection)?,
                 status_names: status_names(connection)?,
+                suggestions: suggestions(connection)?,
+                currencies: crate::currencies::koha_currencies(connection)?,
+                budgets: crate::koha_budgets::koha_budgets(connection)?,
+                funds: crate::koha_budgets::koha_funds(connection)?,
+                staff: crate::koha_budgets::staff_logins(connection)?,
             })
         })
     }
@@ -357,4 +363,38 @@ fn status_names(connection: &Connection) -> rusqlite::Result<BTreeMap<(StatusKin
         }
     }
     Ok(names)
+}
+
+/// The suggestions the switch brought, by `suggestionid`, with the `borrowernumber` of
+/// their patron (docs/specs/acquisitions/suggestions.md, item 29).
+fn suggestions(connection: &Connection) -> rusqlite::Result<BTreeMap<String, FoundSuggestion>> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, s.status, s.title,
+                (SELECT p.koha_key FROM koha_keys p WHERE p.kind = 2 AND p.local_id = s.patron_id)
+         FROM koha_keys k JOIN suggestions s ON s.id = k.local_id WHERE k.kind = 11",
+    )?;
+    let rows = statement.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, Option<String>>(3)?,
+        ))
+    })?;
+    let mut found = BTreeMap::new();
+    for row in rows {
+        let (number, status, title, patron) = row?;
+        // The table's CHECK keeps the status to the six names.
+        if let Some(status) = SuggestionStatus::from_name(&status) {
+            found.insert(
+                number,
+                FoundSuggestion {
+                    status,
+                    title,
+                    patron,
+                },
+            );
+        }
+    }
+    Ok(found)
 }

@@ -13,7 +13,7 @@ use elzevir_app::export::stored_record;
 use elzevir_app::material::material_of;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{
-    AgentKind, IdentifierKind, InstanceId, NoteKind, SubjectKind, WorkRelationKind,
+    AgentKind, IdentifierKind, InstanceId, NoteKind, SubjectKind, WorkId, WorkRelationKind,
 };
 use elzevir_web_templates::{FieldEntry, FieldGroup, FieldValue, I18n, ItemFields, RecordFields};
 use serde::Deserialize;
@@ -27,14 +27,54 @@ use crate::{AppState, render};
 /// Query string of the fields of a block.
 #[derive(Deserialize)]
 pub(crate) struct FieldsParams {
-    level: Option<String>,
+    pub(crate) level: Option<String>,
 }
 
 /// Which block the fields are for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Level {
+pub(crate) enum Level {
     Work,
     Instance,
+}
+
+impl Level {
+    /// The level a query names: the Instance when it names none; `None` for an unknown
+    /// one.
+    pub(crate) fn parse(level: Option<&str>) -> Option<Self> {
+        match level {
+            None | Some("instance") => Some(Self::Instance),
+            Some("work") => Some(Self::Work),
+            Some(_) => None,
+        }
+    }
+}
+
+/// The answer to an unknown level.
+pub(crate) fn unknown_level() -> Response {
+    (StatusCode::BAD_REQUEST, "unknown level").into_response()
+}
+
+/// The stored record of Instance `id` and the code lists, or the response that refuses
+/// it: 404 for an unknown Instance, 503 when the catalog cannot be read.
+pub(crate) async fn read_record(
+    state: &AppState,
+    id: InstanceId,
+) -> Result<(NewRecord, CodeLists), Response> {
+    let records = Arc::clone(&state.inner.staff_ports.records);
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let read = tokio::task::spawn_blocking(move || {
+        let stored = stored_record(&*records, id).map_err(drop)?;
+        let codes = catalog.codes().map_err(drop)?;
+        Ok::<_, ()>(stored.map(|stored| (stored.record, codes)))
+    })
+    .await;
+    match read {
+        Ok(Ok(Some(read))) => Ok(read),
+        Ok(Ok(None)) => Err((StatusCode::NOT_FOUND, "no such record").into_response()),
+        Ok(Err(())) | Err(_) => {
+            Err((StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response())
+        }
+    }
 }
 
 /// `GET /equipe/acervo/instancia/{id}/campos?level=work|instance`: the fields of the
@@ -48,25 +88,12 @@ pub(crate) async fn record_fields(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let level = match params.level.as_deref() {
-        None | Some("instance") => Level::Instance,
-        Some("work") => Level::Work,
-        Some(_) => return (StatusCode::BAD_REQUEST, "unknown level").into_response(),
+    let Some(level) = Level::parse(params.level.as_deref()) else {
+        return unknown_level();
     };
-    let records = Arc::clone(&state.inner.staff_ports.records);
-    let catalog = Arc::clone(&state.inner.opac.catalog);
-    let read = tokio::task::spawn_blocking(move || {
-        let stored = stored_record(&*records, InstanceId(id)).map_err(drop)?;
-        let codes = catalog.codes().map_err(drop)?;
-        Ok::<_, ()>(stored.map(|stored| (stored.record, codes)))
-    })
-    .await;
-    let (record, codes) = match read {
-        Ok(Ok(Some(read))) => read,
-        Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such record").into_response(),
-        Ok(Err(())) | Err(_) => {
-            return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
-        }
+    let (record, codes) = match read_record(&state, InstanceId(id)).await {
+        Ok(read) => read,
+        Err(refused) => return refused,
     };
     let t = &state.inner.i18n;
     if session.identity.can(Permission::Cataloguing) {
@@ -75,7 +102,11 @@ pub(crate) async fn record_fields(
     let page = match level {
         Level::Work => RecordFields {
             t,
-            groups: vec![work_group(t, &record)],
+            groups: vec![work_group(
+                t,
+                &record,
+                &related_titles(&state, &record).await,
+            )],
             items: Vec::new(),
         },
         Level::Instance => RecordFields {
@@ -92,7 +123,58 @@ pub(crate) async fn record_fields(
     render(&page)
 }
 
-fn plain(text: &str) -> FieldValue {
+/// The titles of the Works the record's Work relates to, for showing a relation by its
+/// title; a Work that cannot be read is left out and shows by its number.
+pub(crate) async fn related_titles(state: &AppState, record: &NewRecord) -> Vec<(WorkId, String)> {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let works: Vec<WorkId> = record
+        .relations
+        .iter()
+        .map(|relation| relation.work)
+        .collect();
+    if works.is_empty() {
+        return Vec::new();
+    }
+    tokio::task::spawn_blocking(move || {
+        works
+            .into_iter()
+            .filter_map(|work| Some((work, catalog.work_title(work).ok()??)))
+            .collect()
+    })
+    .await
+    // A failed read only costs the titles: the relations still show, by number.
+    .unwrap_or_default()
+}
+
+/// The record's relations to other Works: each by the related Work's title, or its number
+/// when the title is not known, with the kind of relation.
+pub(crate) fn relation_values(
+    t: &I18n,
+    record: &NewRecord,
+    titles: &[(WorkId, String)],
+) -> Vec<FieldValue> {
+    record
+        .relations
+        .iter()
+        .map(|relation| FieldValue {
+            text: titles
+                .iter()
+                .find(|(work, _)| *work == relation.work)
+                .map_or_else(
+                    || {
+                        t.get_numbers(
+                            "staff-relation-work",
+                            &[("id", u64::try_from(relation.work.0).unwrap_or_default())],
+                        )
+                    },
+                    |(_, title)| title.clone(),
+                ),
+            qualifier: Some(t.get(relation_key(relation.kind))),
+        })
+        .collect()
+}
+
+pub(crate) fn plain(text: &str) -> FieldValue {
     FieldValue {
         text: text.to_owned(),
         qualifier: None,
@@ -106,12 +188,12 @@ fn push(fields: &mut Vec<FieldEntry>, label_key: &'static str, values: Vec<Field
     }
 }
 
-fn joined(parts: impl IntoIterator<Item = String>) -> Option<String> {
+pub(crate) fn joined(parts: impl IntoIterator<Item = String>) -> Option<String> {
     let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
-pub(crate) fn work_group(t: &I18n, record: &NewRecord) -> FieldGroup {
+pub(crate) fn work_group(t: &I18n, record: &NewRecord, titles: &[(WorkId, String)]) -> FieldGroup {
     let mut fields = Vec::new();
     push(
         &mut fields,
@@ -171,6 +253,9 @@ pub(crate) fn work_group(t: &I18n, record: &NewRecord) -> FieldGroup {
                     [
                         Some(t.get(subject_key(subject.kind))),
                         subject.thesaurus.clone(),
+                        subject
+                            .uncontrolled
+                            .then(|| t.get("staff-fields-uncontrolled")),
                     ]
                     .into_iter()
                     .flatten(),
@@ -196,17 +281,7 @@ pub(crate) fn work_group(t: &I18n, record: &NewRecord) -> FieldGroup {
     push(
         &mut fields,
         "staff-fields-relations",
-        record
-            .relations
-            .iter()
-            .map(|relation| FieldValue {
-                text: t.get_numbers(
-                    "staff-relation-work",
-                    &[("id", u64::try_from(relation.work.0).unwrap_or_default())],
-                ),
-                qualifier: Some(t.get(relation_key(relation.kind))),
-            })
-            .collect(),
+        relation_values(t, record, titles),
     );
     FieldGroup {
         heading_key: "staff-fields-work",
@@ -357,7 +432,7 @@ pub(crate) fn native_item_fields(item: &NativeItem, codes: &CodeLists) -> ItemFi
     }
 }
 
-const fn agent_key(kind: AgentKind) -> &'static str {
+pub(crate) const fn agent_key(kind: AgentKind) -> &'static str {
     match kind {
         AgentKind::Person => "staff-agent-person",
         AgentKind::Organization => "staff-agent-organization",
@@ -366,7 +441,7 @@ const fn agent_key(kind: AgentKind) -> &'static str {
     }
 }
 
-const fn subject_key(kind: SubjectKind) -> &'static str {
+pub(crate) const fn subject_key(kind: SubjectKind) -> &'static str {
     match kind {
         SubjectKind::Topic => "staff-subject-topic",
         SubjectKind::Place => "staff-subject-place",
@@ -380,7 +455,7 @@ const fn subject_key(kind: SubjectKind) -> &'static str {
     }
 }
 
-const fn identifier_key(kind: IdentifierKind) -> &'static str {
+pub(crate) const fn identifier_key(kind: IdentifierKind) -> &'static str {
     match kind {
         IdentifierKind::Isbn => "staff-identifier-isbn",
         IdentifierKind::Issn => "staff-identifier-issn",
@@ -392,7 +467,7 @@ const fn identifier_key(kind: IdentifierKind) -> &'static str {
     }
 }
 
-const fn note_key(kind: NoteKind) -> &'static str {
+pub(crate) const fn note_key(kind: NoteKind) -> &'static str {
     match kind {
         NoteKind::General => "staff-fields-note-general",
         NoteKind::Contents => "staff-fields-note-contents",
@@ -400,7 +475,7 @@ const fn note_key(kind: NoteKind) -> &'static str {
     }
 }
 
-const fn relation_key(kind: WorkRelationKind) -> &'static str {
+pub(crate) const fn relation_key(kind: WorkRelationKind) -> &'static str {
     match kind {
         WorkRelationKind::TranslationOf => "staff-relation-translation-of",
         WorkRelationKind::AdaptationOf => "staff-relation-adaptation-of",

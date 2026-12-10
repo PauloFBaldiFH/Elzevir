@@ -28,7 +28,12 @@ impl PublicRepository for Public {
     }
     fn page(&self, id: r::DepositId) -> r::Result<r::DepositPage> {
         let (deposit, visible) = self.store.readers().repository_snapshot(id)?;
-        deposit.public_page(visible, |obj| self.verified(obj).is_ok())
+        // A listing checks presence and size only. Hashing every file on each page view would
+        // let page requests read gigabytes; the download still checks SHA-256 before its
+        // headers (deposit.md, stage 5, item 12).
+        deposit.public_page(visible, |obj| {
+            crate::repository_fs::object_source(&self.scope, obj).is_ok()
+        })
     }
     fn download(&self, version: r::VersionRef) -> r::Result<r::Download> {
         let (deposit, visible) = self.store.readers().repository_snapshot(version.deposit)?;
@@ -44,5 +49,17 @@ impl r::DiscoveryReader for Public {
         instances: &[r::InstanceId],
     ) -> r::Result<std::collections::BTreeMap<r::InstanceId, r::PublishedDeposit>> {
         self.store.published_deposits(instances)
+    }
+    fn deposit_states(
+        &self,
+        instances: &[r::InstanceId],
+    ) -> r::Result<std::collections::BTreeMap<r::InstanceId, r::DepositState>> {
+        self.store.deposit_states(instances)
+    }
+    fn collection_names(
+        &self,
+        collections: &[r::DigitalCollectionId],
+    ) -> r::Result<std::collections::BTreeMap<r::DigitalCollectionId, String>> {
+        self.store.collection_names(collections)
     }
 }

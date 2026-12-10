@@ -4,60 +4,53 @@
 //! Templates never contain interface text: every string comes from Fluent through [`I18n`]
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
-/// One authorized public result with navigable collection identities.
-pub struct DiscoveryResult {
-    /// Bibliographic title.
-    pub title: String,
-    /// Canonical deposit identifier.
-    pub id: String,
-    /// Collection identifiers and display names.
-    pub collections: Vec<(String, String)>,
-}
-
-/// Search form and results for the institutional repository.
-#[derive(askama::Template)]
-#[template(path = "repository_search.html")]
-pub struct RepositorySearch<'a> {
-    /// Localized messages.
-    pub t: &'a I18n,
-    /// Current search text.
-    pub query: String,
-    /// Active collection filter.
-    pub selected: Option<String>,
-    /// Same search across collections.
-    pub clear_url: String,
-    /// Confirmed public hits.
-    pub rows: Vec<DiscoveryResult>,
-    /// Previous page.
-    pub previous: Option<String>,
-    /// Next page.
-    pub next: Option<String>,
-}
-
-/// Public digital deposit and its authorized file links.
-#[derive(askama::Template)]
-#[template(path = "repository.html")]
-pub struct RepositoryPage<'a> {
-    /// Localized interface text.
-    pub t: &'a I18n,
-    /// Bibliographic record identifier.
-    pub instance: i64,
-    /// Escaped labels and canonical version URLs.
-    pub files: Vec<(String, String)>,
-}
+mod advanced_panel;
+mod browse_headings;
+pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod staff_repository;
-pub use staff_repository::{StaffDeposit, StaffDepositFile};
+pub use staff_repository::{
+    DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
+    StaffDeposit, StaffDepositCard, StaffDepositFile,
+};
+mod appearance;
 mod board;
+mod contents;
+mod covers;
+pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
+mod drawn_cover;
+mod sketched_cover;
+pub use drawn_cover::drawn_cover;
+pub use sketched_cover::sketched_cover;
 mod due_notices;
+mod markdown;
 mod opac_account;
+mod patron_details;
+mod purchase_suggestions;
+mod staff_authority_duplicates;
+mod staff_authority_linking;
+mod staff_authority_merge;
+mod staff_authority_unlink;
+mod staff_authority_unused;
+mod staff_authority_works;
 mod staff_bar;
+mod staff_budget_funds;
+mod staff_budgets;
 mod staff_calendar;
+mod staff_card_dialog;
+mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
+mod staff_currencies;
+mod staff_detail_lines;
+mod staff_duplicates;
 mod staff_holds_to_pull;
+mod staff_host_parts;
+mod staff_hub_series;
 mod staff_import;
+mod staff_instance_move;
 mod staff_inventory;
 mod staff_item_grid;
+mod staff_item_move;
 mod staff_item_status;
 mod staff_notice_rules;
 mod staff_patrons;
@@ -66,37 +59,80 @@ mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
+mod staff_serials;
+mod staff_subscription_form;
 mod staff_transfers;
 
-pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
-pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
-pub use opac_account::{
-    OpacAccount, OpacHoldForm, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, PatronPanel,
-    PickupChoice,
+pub use advanced_panel::{
+    AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
-pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
+pub use appearance::StaffAppearance;
+pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use contents::{
+    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
+    ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
+    EditorTexts, FoundPage, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
+    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents, VersionLine,
+};
+pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+pub use markdown::{markdown_excerpt, markdown_html};
+pub use opac_account::{
+    NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan,
+    OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,
+    PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
+};
+pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
+pub use purchase_suggestions::{
+    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionEdit,
+    StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions, SuggestionChoice,
+    SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
+    WorklistReader, WorklistTab,
+};
+pub use staff_authority_duplicates::{
+    AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
+};
+pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
+pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
+pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
+pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
+pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
+pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBudgetFunds};
+pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_card_dialog::{CardDialog, CardView};
+pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, Cord, FacetMenu, FacetOption, FacetStrip,
-    FamilyLine, HubLine, InstanceLine, PillInstance, PillLine, SavedListLink, ScanLine,
-    StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
+    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
+    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, PillInstance,
+    PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog,
+    StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
+pub use staff_detail_lines::{
+    DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
+};
+pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
+pub use staff_host_parts::{HostPartView, HostPartsDialog};
+pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
     ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt, ImportRule,
     ImportSample, ImportUpload, ImportView, PostgresTable, RecordBlocks, RelationView,
     RelationsView, SourceMemberRow,
 };
+pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };
 pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
+pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
@@ -106,11 +142,12 @@ pub use staff_notice_rules::{
     StaffPrintNotices,
 };
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, HoldHistoryRow,
-    HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm,
-    PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SlipLine, SlipSection,
-    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories,
-    StaffPatronFields, StaffPatronForm, StaffPatrons, StatusChip,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
+    HoldHistoryRow, HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection,
+    PatronFieldForm, PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SheetChoices,
+    SheetLineView, SheetResult, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
+    StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StatusChip,
 };
 pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
@@ -118,13 +155,27 @@ pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
     FormPart, FormSection, History, HistoryLine, IdentifierChip, NewRecordForm, RecordForm,
+    RelationChoice, RelationOption, RelatorList,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
+pub use staff_serials::{
+    CounterFields, DeleteConfirm, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
+    SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialFrequencyForm,
+    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptionIssues,
+    StaffSubscriptions, SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+};
+pub use staff_subscription_form::{
+    ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
+    SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
+};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+
+use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use askama::Template;
 use fluent_bundle::concurrent::FluentBundle;
@@ -135,10 +186,59 @@ use unic_langid::{LanguageIdentifier, langid};
 const EN_MESSAGES: &str = include_str!("../locales/en/main.ftl");
 const PT_BR_MAIN: &str = include_str!("../locales/pt-BR/main.ftl");
 
-/// Interface texts for one language.
+/// Interface texts for one language, and the library's brand they are shown under.
 pub struct I18n {
     lang: LanguageIdentifier,
     bundle: FluentBundle<FluentResource>,
+    // Every page already receives the texts; the brand, one per institution like its
+    // language, travels with them rather than through each page's own fields.
+    brand: RwLock<Brand>,
+    // The blocks drawn the same for every reader, read on every page like the brand.
+    site_blocks: RwLock<SiteBlocks>,
+    // Whether the institution has the repository, which adds the Repository scope to the
+    // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
+    repository: AtomicBool,
+}
+
+/// The home page blocks drawn the same for every reader, as safe HTML from
+/// [`markdown_html`], in display order (docs/specs/interface/appearance.md, items 10 and
+/// 11).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SiteBlocks {
+    /// The foot of every OPAC page.
+    pub opac_footer: Vec<String>,
+    /// The pages linked from the foot of every OPAC page, on [`Self::day`]
+    /// (docs/specs/interface/page-builder.md, item 5).
+    pub opac_footer_links: Vec<PageLink>,
+    /// The library's calendar day (`YYYY-MM-DD`) the footer links were chosen for, since
+    /// a page's window opens and closes with the day.
+    pub day: String,
+    /// The OPAC's patron sign-in panel.
+    pub opac_sign_in: Vec<String>,
+    /// The staff sign-in page.
+    pub staff_sign_in: Vec<String>,
+}
+
+/// What the library shows of itself on every page
+/// (docs/specs/interface/appearance.md, item 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Brand {
+    /// The library's name, if set.
+    pub name: Option<String>,
+    /// The logo's address, if set.
+    pub logo: Option<String>,
+    /// The OPAC's accent, as `data-accent` names it.
+    pub accent: &'static str,
+}
+
+impl Default for Brand {
+    fn default() -> Self {
+        Self {
+            name: None,
+            logo: None,
+            accent: "teal",
+        }
+    }
 }
 
 /// The message files could not be loaded.
@@ -195,7 +295,77 @@ impl I18n {
         bundle
             .add_resource(resource)
             .map_err(|errors| error(format!("{errors:?}")))?;
-        Ok(Self { lang, bundle })
+        Ok(Self {
+            lang,
+            bundle,
+            brand: RwLock::new(Brand::default()),
+            site_blocks: RwLock::new(SiteBlocks::default()),
+            repository: AtomicBool::new(false),
+        })
+    }
+
+    /// The library's brand as the pages show it now.
+    #[must_use]
+    pub fn brand(&self) -> Brand {
+        // A writer that panicked left a whole value behind: `set_brand` replaces it at once.
+        self.brand
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Shows `brand` on every page from now on (appearance.md, item 7).
+    pub fn set_brand(&self, brand: Brand) {
+        *self
+            .brand
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
+    }
+
+    /// The blocks every reader sees, as the pages show them now.
+    #[must_use]
+    pub fn site_blocks(&self) -> SiteBlocks {
+        // A writer that panicked left a whole value behind: the next change replaces it.
+        self.site_blocks
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The day the site blocks' footer links were chosen for (`YYYY-MM-DD`), without
+    /// copying the blocks.
+    #[must_use]
+    pub fn site_day(&self) -> String {
+        self.site_blocks
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .day
+            .clone()
+    }
+
+    /// Shows `blocks` on every page from now on.
+    pub fn set_site_blocks(&self, blocks: SiteBlocks) {
+        *self
+            .site_blocks
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = blocks;
+    }
+
+    /// Whether the OPAC bar offers the Repository scope.
+    #[must_use]
+    pub fn repository(&self) -> bool {
+        self.repository.load(Ordering::Relaxed)
+    }
+
+    /// Offers the Repository scope in the OPAC bar from now on, or stops offering it.
+    pub fn set_repository(&self, enabled: bool) {
+        self.repository.store(enabled, Ordering::Relaxed);
+    }
+
+    /// The name in the browser tab and the bars: the library's, or Elzevir's.
+    #[must_use]
+    pub fn site_name(&self) -> String {
+        self.brand().name.unwrap_or_else(|| self.get("app-name"))
     }
 
     /// The language tag, for `<html lang>`.
@@ -245,6 +415,22 @@ impl I18n {
         self.format(key, Some(&args))
     }
 
+    /// Formats `key` with a number that chooses the plural form and named texts.
+    #[must_use]
+    pub fn get_count_and_texts(
+        &self,
+        key: &str,
+        (name, count): (&str, u64),
+        texts: &[(&str, &str)],
+    ) -> String {
+        let mut args = fluent_bundle::FluentArgs::new();
+        args.set(name, FluentValue::from(count));
+        for (name, value) in texts {
+            args.set(*name, FluentValue::from(*value));
+        }
+        self.format(key, Some(&args))
+    }
+
     /// Formats `key` with named numbers, so that plural forms are chosen by the language.
     #[must_use]
     pub fn get_numbers(&self, key: &str, numbers: &[(&str, u64)]) -> String {
@@ -260,14 +446,22 @@ impl I18n {
 #[derive(Template)]
 #[template(path = "opac_home.html")]
 pub struct OpacHome<'a> {
-    /// Whether repository discovery is available.
-    pub repository: bool,
     /// Interface texts.
     pub t: &'a I18n,
     /// The Instances catalogued last, newest first.
     pub recent: Vec<RecentCard>,
-    /// The public notes of the board, newest first; empty shows the welcome note.
+    /// The public notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// The published news on the board, before the notes.
+    pub news: Vec<NewsCard>,
+    /// The pages the reader may see, under the board.
+    pub pages: Vec<PageLink>,
+    /// The home's Markdown blocks, as safe HTML, in display order (appearance.md, item
+    /// 11), under the board.
+    pub blocks: Vec<String>,
+    /// The home's entries written in blocks, as safe HTML, in display order, across the
+    /// top of the home (page-builder.md, item 32).
+    pub wide: Vec<String>,
     /// The "Patron account" panel.
     pub panel: PatronPanel,
 }
@@ -321,13 +515,47 @@ pub struct ResultLine {
     pub material: Vec<Badge>,
     /// Call number of the first Item.
     pub call_number: Option<String>,
+    /// The "Digital" badge, with the format of its primary file, when the Instance has a
+    /// published deposit (docs/specs/repository/deposit.md, stage 5, item 7).
+    pub digital: Option<Badge>,
     /// Items of the Instance.
     pub items: u32,
     /// Items available.
     pub available: u32,
+    /// The address of its main cover's thumbnail, when it has one
+    /// (docs/specs/catalog/covers.md, item 9).
+    pub cover: Option<String>,
+    /// The sketch of its main cover, when the server kept one (covers.md, item 29).
+    pub sketch: Option<String>,
 }
 
 impl ResultLine {
+    /// What lies under its cover: the sketch of the cover, else the drawing made from its
+    /// title (docs/specs/catalog/covers.md, item 29).
+    #[must_use]
+    pub fn drawn(&self) -> String {
+        backdrop(self.sketch.as_deref(), &self.title)
+    }
+
+    /// Whether [`Self::drawn`] is the cover's own sketch.
+    #[must_use]
+    pub fn sketched(&self) -> bool {
+        self.sketch.as_deref().and_then(sketched_cover).is_some()
+    }
+
+    /// CSS signal class of its call number pill: available, or the "on loan" tone when
+    /// every copy is out, or none when it has no copies.
+    #[must_use]
+    pub const fn signal_class(&self) -> &'static str {
+        if self.available > 0 {
+            "signal-available"
+        } else if self.items > 0 {
+            "signal-on-loan"
+        } else {
+            ""
+        }
+    }
+
     /// CSS class of the availability line.
     #[must_use]
     pub const fn availability_class(&self) -> &'static str {
@@ -374,9 +602,50 @@ pub struct OpacResults<'a> {
     pub has_next: bool,
     /// The results of this page.
     pub rows: Vec<ResultLine>,
+    /// Whether this is the Repository scope.
+    pub repository: bool,
+    /// This search's address without a page, for the page links.
+    pub page_base: String,
+    /// The digital collection kept, with the address that drops it.
+    pub collection: Option<FacetLink>,
+    /// The "Digital collection" facet's values, each with the address that keeps it.
+    pub collections: Vec<FacetLink>,
+    /// The advanced search's rows, filters and range in force, in the Catalog scope
+    /// (docs/specs/catalog/advanced-search.md, item 37).
+    pub chips: Vec<ActiveFilter>,
+    /// The search with its words only, when chips are shown.
+    pub clear_url: Option<String>,
+    /// The advanced search panel, in the Catalog scope (item 38).
+    pub panel: Option<AdvancedPanel>,
+    /// The search's parameters beyond `q`, which the bar's form carries (item 12).
+    pub kept: Vec<(String, String)>,
+    /// A page of headings in place of the results, when row 1 browses (item 58).
+    pub headings: Option<HeadingsView>,
+    /// A corrected search, when this one found nothing (item 60).
+    pub suggestion: Option<Suggestion>,
+    /// The library's pages with the search's words, above the results
+    /// (docs/specs/interface/page-builder.md, item 34).
+    pub library_pages: Vec<FoundPage>,
+}
+
+/// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FacetLink {
+    /// What the value is called.
+    pub label: String,
+    /// Families of the results that have it.
+    pub families: usize,
+    /// Where choosing it, or dropping it when chosen, leads.
+    pub url: String,
 }
 
 impl OpacResults<'_> {
+    /// Whether anything was asked: words, or the advanced search's rows and filters.
+    #[must_use]
+    pub fn searched(&self) -> bool {
+        !self.query.is_empty() || !self.chips.is_empty()
+    }
+
     /// How many records matched, as a sentence.
     #[must_use]
     pub fn count_text(&self) -> String {
@@ -384,12 +653,6 @@ impl OpacResults<'_> {
             "opac-results-count",
             &[("count", u64::try_from(self.total).unwrap_or(u64::MAX))],
         )
-    }
-
-    /// The query, encoded for a URL.
-    #[must_use]
-    pub fn query_url(&self) -> String {
-        url_encode(self.query)
     }
 }
 
@@ -408,19 +671,20 @@ pub struct ItemLine {
     pub status: String,
     /// Symbol of its status's icon in `/static/elzevir-icons.svg`.
     pub icon: &'static str,
+    /// CSS class of its shelf signal, the colours of the staff card's item pills.
+    pub signal: &'static str,
 }
 
-/// The body of a record page. It depends only on the record, so it is rendered once per
-/// record version and kept (docs/specs/opac/search-and-record.md).
+/// The fields of a record page, in two blocks: `work` for its Work's canvas block and
+/// `edition` for its Instance's. They depend only on the record, so they are rendered once
+/// per record version and kept (docs/specs/opac/search-and-record.md, items 9 and 17).
 #[derive(Template)]
-#[template(path = "opac_record_body.html")]
+#[template(path = "opac_record_body.html", blocks = ["work", "edition"])]
 pub struct OpacRecordBody<'a> {
     /// Interface texts.
     pub t: &'a I18n,
     /// Title.
     pub title: &'a str,
-    /// The Work's title, when it differs from the Instance's.
-    pub work_title: Option<&'a str>,
     /// Variant, parallel and abbreviated titles.
     pub other_titles: Vec<&'a str>,
     /// Contributor headings, each with the icon of its kind of agent.
@@ -433,8 +697,10 @@ pub struct OpacRecordBody<'a> {
     pub publication: Option<String>,
     /// Classification number.
     pub classification: Option<&'a str>,
-    /// Subject headings.
-    pub subjects: Vec<&'a str>,
+    /// Subject headings, each with the icon of its kind.
+    pub subjects: Vec<IconText<'a>>,
+    /// The series statement, as transcribed.
+    pub series: Option<&'a str>,
     /// Identifiers.
     pub identifiers: Vec<&'a str>,
     /// Language codes.
@@ -457,16 +723,97 @@ pub struct OpacRecord<'a> {
     pub t: &'a I18n,
     /// The Instance, for the links that save the record.
     pub id: i64,
-    /// The page of the Instance's published digital deposit, when it has one.
+    /// The stable page of the Instance's published digital deposit, when it has one.
     pub deposit_url: Option<String>,
+    /// The deposit's current public files, read for each request: a deposit changes
+    /// without changing the record (docs/specs/repository/deposit.md, stage 5, item 9).
+    pub files: Vec<DigitalFile>,
     /// Title, for `<title>`.
     pub title: &'a str,
-    /// The rendered [`OpacRecordBody`].
-    pub body: &'a str,
+    /// The record's Work, whose canvas block shows `work_fields`.
+    pub work_id: i64,
+    /// The `work` block of the rendered [`OpacRecordBody`].
+    pub work_fields: &'a str,
+    /// The `edition` block of the rendered [`OpacRecordBody`].
+    pub edition_fields: &'a str,
     /// Items, read for each request: loans, transfers and holds change without the record.
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+    /// Where a reader suggests buying this title, while suggestions are on
+    /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
+    pub suggest_url: Option<String>,
+    /// The record's family as the canvas draws it (search-and-record.md, item 21).
+    pub family: Option<FamilyLine>,
+    /// Public Works of the family the canvas leaves out.
+    pub more_works: usize,
+    /// Its covers, main cover first, read for each request like the Items
+    /// (docs/specs/catalog/covers.md, item 10).
+    pub covers: Vec<CoverLink>,
+}
+
+impl OpacRecord<'_> {
+    /// The search for a heading of the canvas's authorities column.
+    #[must_use]
+    pub fn search_url(&self, heading: &str) -> String {
+        format!("/search?q={}", url_encode(heading))
+    }
+
+    /// "N more works in this family", when the canvas leaves some out.
+    #[must_use]
+    pub fn more_works_text(&self) -> Option<String> {
+        (self.more_works > 0).then(|| {
+            self.t.get_numbers(
+                "opac-canvas-more-works",
+                &[("count", u64::try_from(self.more_works).unwrap_or(u64::MAX))],
+            )
+        })
+    }
+}
+
+/// A cover on the OPAC record: its image and its thumbnail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverLink {
+    /// The address of its image.
+    pub image: String,
+    /// The address of its thumbnail.
+    pub thumbnail: String,
+    /// The size of its image, or of a usual cover when it is not known, so the page keeps
+    /// its place before it loads.
+    pub size: (u32, u32),
+    /// Its sketch, as the server kept it (docs/specs/catalog/covers.md, item 29).
+    pub sketch: Option<String>,
+}
+
+impl CoverLink {
+    /// The size of a cover whose image the server never saw: 2 by 3, as most books.
+    pub const USUAL_SIZE: (u32, u32) = (400, 600);
+
+    /// Its sketch drawn, when it has one.
+    #[must_use]
+    pub fn sketched(&self) -> Option<String> {
+        self.sketch.as_deref().and_then(sketched_cover)
+    }
+}
+
+/// One file of the "Digital files" block of a record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DigitalFile {
+    /// Its label.
+    pub label: String,
+    /// Message key of its role.
+    pub role_key: &'static str,
+    /// Its format, with an icon.
+    pub format: Badge,
+    /// Its size, as shown.
+    pub size: String,
+    /// Where its current version is downloaded.
+    pub download_url: String,
+    /// Where it is shown in the browser, for PDF and images only
+    /// (docs/specs/repository/deposit.md, stage 5, item 13).
+    pub view_url: Option<String>,
+    /// How the record's panel shows it: `document` in a frame or `image`.
+    pub viewer: &'static str,
 }
 
 /// The page for a record that does not exist.
@@ -518,8 +865,18 @@ pub struct StaffHome<'a> {
     pub t: &'a I18n,
     /// The modules this operator may see, in the draft's order; placeholders have no link.
     pub modules: Vec<BarLink>,
-    /// The notes of the board, newest first; empty shows the welcome note.
+    /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// The published news on the board, before the notes.
+    pub news: Vec<NewsCard>,
+    /// The staff pages, under the board.
+    pub pages: Vec<PageLink>,
+    /// The home's Markdown blocks, as safe HTML, in display order (appearance.md, item
+    /// 11), under the board.
+    pub blocks: Vec<String>,
+    /// The home's entries written in blocks, as safe HTML, in display order, across the
+    /// top of the home (page-builder.md, item 32).
+    pub wide: Vec<String>,
     /// Whether the board is connected, so notes can be written.
     pub board: bool,
     /// Pending work shown on the module cards; only counts above zero.
@@ -535,6 +892,15 @@ pub struct PendingChip {
     pub text: String,
 }
 
+/// The sketch of a cover when there is a valid one, else the drawing made from `title`
+/// (docs/specs/catalog/covers.md, item 29).
+#[must_use]
+pub fn backdrop(sketch: Option<&str>, title: &str) -> String {
+    sketch
+        .and_then(sketched_cover)
+        .unwrap_or_else(|| drawn_cover(title))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -546,25 +912,31 @@ mod tests {
         let templates = [
             include_str!("../templates/base.html"),
             include_str!("../templates/opac_home.html"),
-            include_str!("../templates/repository.html"),
             include_str!("../templates/staff_repository.html"),
-            include_str!("../templates/repository_search.html"),
+            include_str!("../templates/staff_deposit_card.html"),
             include_str!("../templates/opac_results.html"),
             include_str!("../templates/opac_results_list.html"),
             include_str!("../templates/opac_record.html"),
             include_str!("../templates/opac_record_body.html"),
+            include_str!("../templates/opac_canvas.html"),
+            include_str!("../templates/opac_canvas_alone.html"),
+            include_str!("../templates/opac_copy_pills.html"),
+            include_str!("../templates/opac_record_covers.html"),
             include_str!("../templates/opac_not_found.html"),
             include_str!("../templates/staff_login.html"),
             include_str!("../templates/staff_home.html"),
             include_str!("../templates/staff_bar.html"),
             include_str!("../templates/staff_base.html"),
             include_str!("../templates/staff_catalog.html"),
+            include_str!("../templates/staff_card_summary.html"),
             include_str!("../templates/staff_record_fields.html"),
             include_str!("../templates/staff_record_form.html"),
             include_str!("../templates/staff_new_record.html"),
             include_str!("../templates/staff_draft_answer.html"),
             include_str!("../templates/staff_item_grid.html"),
             include_str!("../templates/staff_form_field.html"),
+            include_str!("../templates/staff_form_cell.html"),
+            include_str!("../templates/staff_form_piece.html"),
             include_str!("../templates/staff_registries.html"),
             include_str!("../templates/staff_inventory.html"),
             include_str!("../templates/staff_reports.html"),
@@ -576,6 +948,7 @@ mod tests {
             include_str!("../templates/staff_checkout_slip.html"),
             include_str!("../templates/staff_patron_categories.html"),
             include_str!("../templates/staff_patron_form.html"),
+            include_str!("../templates/staff_patron_guarantors.html"),
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),

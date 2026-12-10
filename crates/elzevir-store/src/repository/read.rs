@@ -10,6 +10,15 @@ const VERSION: &str = "SELECT f.deposit_id,v.file_id,v.seq,v.operation_id,v.expe
  v.display_name,v.media_type,v.actor,v.created_at,v.object_hash,o.bytes
  FROM repo_versions v JOIN repo_files f ON f.id=v.file_id JOIN repo_objects o ON o.sha256=v.object_hash";
 
+fn deposit_state(code: &str) -> Option<r::DepositState> {
+    match code {
+        "draft" => Some(r::DepositState::Draft),
+        "published" => Some(r::DepositState::Published),
+        "withdrawn" => Some(r::DepositState::Withdrawn),
+        _ => None,
+    }
+}
+
 fn id(row: &Row<'_>, column: usize) -> rusqlite::Result<u128> {
     Ok(u128::from_be_bytes(row.get(column)?))
 }
@@ -77,12 +86,7 @@ pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::D
         .map_err(db)?
         .ok_or(r::RepositoryError::NotVisible)?;
     let mut view = r::Deposit::draft(deposit, r::InstanceId(instance));
-    view.state = match state.as_str() {
-        "draft" => r::DepositState::Draft,
-        "published" => r::DepositState::Published,
-        "withdrawn" => r::DepositState::Withdrawn,
-        _ => return Err(r::RepositoryError::Unavailable),
-    };
+    view.state = deposit_state(&state).ok_or(r::RepositoryError::Unavailable)?;
     let mut collections = c
         .prepare("SELECT collection_id FROM repo_collection_members WHERE deposit_id=?1")
         .map_err(db)?;
@@ -93,7 +97,7 @@ pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::D
     let mut files = c
         .prepare(
             "SELECT id,label,role,access,current_seq,
-        coalesce((SELECT max(seq) FROM repo_versions WHERE file_id=f.id),0)
+        coalesce((SELECT max(seq) FROM repo_versions WHERE file_id=f.id),0),position
         FROM repo_files f WHERE deposit_id=?1",
         )
         .map_err(db)?;
@@ -131,6 +135,8 @@ pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::D
                 current: seq
                     .map(|seq| receipt(c, r::VersionRef { deposit, file, seq }))
                     .transpose()?,
+                position: u32::try_from(row.get::<_, i64>(6).map_err(db)?)
+                    .map_err(|_| r::RepositoryError::Unavailable)?,
             },
         );
     }
@@ -256,7 +262,7 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                 AND d.state='published' AND i.opac_hidden=0 ORDER BY d.instance_id,k.name,k.id",
                 )
                 .map_err(db)?;
-            let mut rows = statement.query([ids]).map_err(db)?;
+            let mut rows = statement.query([&ids]).map_err(db)?;
             while let Some(row) = rows.next().map_err(db)? {
                 let deposit = r::DepositId(id(row, 1).map_err(db)?);
                 let data = deposits
@@ -264,6 +270,8 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                     .or_insert_with(|| r::PublishedDeposit {
                         id: deposit,
                         collections: Vec::new(),
+                        media_types: Vec::new(),
+                        primary_media_type: None,
                     });
                 if let Some(key) = row.get::<_, Option<[u8; 16]>>(2).map_err(db)? {
                     data.collections.push((
@@ -272,7 +280,86 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                     ));
                 }
             }
+            let mut formats = c
+                .prepare(
+                    "SELECT DISTINCT d.instance_id,v.media_type,f.role='primary' FROM repo_deposits d
+                    JOIN repo_files f ON f.deposit_id=d.id AND f.access='public'
+                    JOIN repo_versions v ON v.file_id=f.id AND v.seq=f.current_seq
+                    WHERE d.instance_id IN (SELECT value FROM json_each(?1))
+                    AND d.state='published' ORDER BY d.instance_id,v.media_type",
+                )
+                .map_err(db)?;
+            let mut rows = formats.query([&ids]).map_err(db)?;
+            while let Some(row) = rows.next().map_err(db)? {
+                // Only the deposits read above are visible; the others are left out.
+                if let Some(data) = deposits.get_mut(&r::InstanceId(row.get(0).map_err(db)?)) {
+                    let media_type: String = row.get(1).map_err(db)?;
+                    if row.get::<_, bool>(2).map_err(db)? {
+                        data.primary_media_type = Some(media_type.clone());
+                    }
+                    // A type shared by the primary file and a supplement comes twice, side
+                    // by side in this order.
+                    if data.media_types.last() != Some(&media_type) {
+                        data.media_types.push(media_type);
+                    }
+                }
+            }
             Ok(deposits)
+        })
+    }
+
+    fn deposit_states(
+        &self,
+        instances: &[r::InstanceId],
+    ) -> r::Result<std::collections::BTreeMap<r::InstanceId, r::DepositState>> {
+        let mut states = std::collections::BTreeMap::new();
+        if instances.is_empty() {
+            return Ok(states);
+        }
+        let ids: Vec<i64> = instances.iter().map(|i| i.0).collect();
+        let ids = serde_json::to_string(&ids).map_err(|_| r::RepositoryError::Unavailable)?;
+        self.readers().read(|c| {
+            let mut statement = c
+                .prepare(
+                    "SELECT instance_id,state FROM repo_deposits
+                    WHERE instance_id IN (SELECT value FROM json_each(?1))",
+                )
+                .map_err(db)?;
+            let mut rows = statement.query([ids]).map_err(db)?;
+            while let Some(row) = rows.next().map_err(db)? {
+                let state: String = row.get(1).map_err(db)?;
+                states.insert(
+                    r::InstanceId(row.get(0).map_err(db)?),
+                    deposit_state(&state).ok_or(r::RepositoryError::Unavailable)?,
+                );
+            }
+            Ok(states)
+        })
+    }
+
+    fn collection_names(
+        &self,
+        collections: &[r::DigitalCollectionId],
+    ) -> r::Result<std::collections::BTreeMap<r::DigitalCollectionId, String>> {
+        let mut names = std::collections::BTreeMap::new();
+        if collections.is_empty() {
+            return Ok(names);
+        }
+        self.readers().read(|c| {
+            // A facet shows a few values, so one cached lookup each is enough.
+            let mut statement = c
+                .prepare_cached("SELECT name FROM repo_collections WHERE id=?1")
+                .map_err(db)?;
+            for id in collections {
+                if let Some(name) = statement
+                    .query_row([id.0.to_be_bytes()], |row| row.get::<_, String>(0))
+                    .optional()
+                    .map_err(db)?
+                {
+                    names.insert(*id, name);
+                }
+            }
+            Ok(names)
         })
     }
 }
@@ -294,6 +381,49 @@ fn desk_instance(conn: &Connection, instance: r::InstanceId) -> r::Result<r::Des
     .optional()
     .map_err(db)?
     .ok_or(r::RepositoryError::InstanceNotFound)
+}
+
+/// Whether the Instance carries the class `Print` (bibframe-completo.md, item 10h; an
+/// Instance is subject kind 3).
+fn described_as_print(conn: &Connection, instance: r::InstanceId) -> r::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM entity_classes c JOIN ontology_names n ON n.id=c.class
+         WHERE c.subject_kind=3 AND c.subject_id=?1 AND n.name='Print')",
+        [instance.0],
+        |row| row.get(0),
+    )
+    .map_err(db)
+}
+
+/// Every version of a deposit's files, newest first within each file, with who uploaded
+/// it (stage 5, item 19).
+fn desk_versions(conn: &Connection, deposit: r::DepositId) -> r::Result<Vec<r::DeskVersion>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT v.file_id,v.seq,v.display_name,v.media_type,o.bytes,v.created_at,
+             v.actor,s.login,v.withdrawn_at IS NOT NULL
+             FROM repo_versions v JOIN repo_files f ON f.id=v.file_id
+             JOIN repo_objects o ON o.sha256=v.object_hash
+             LEFT JOIN staff_accounts s ON s.id=v.actor
+             WHERE f.deposit_id=?1 ORDER BY v.file_id,v.seq DESC",
+        )
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([deposit.0.to_be_bytes()], |row| {
+            Ok(r::DeskVersion {
+                file: r::FileId(id(row, 0)?),
+                seq: unsigned(row.get(1)?)?,
+                display_name: row.get(2)?,
+                media_type: row.get(3)?,
+                bytes: unsigned(row.get(4)?)?,
+                at: row.get(5)?,
+                actor: StaffId(row.get(6)?),
+                login: row.get(7)?,
+                withdrawn: row.get(8)?,
+            })
+        })
+        .map_err(db)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(db)
 }
 
 impl MetadataStore {
@@ -331,6 +461,8 @@ impl MetadataStore {
                 .map_err(db)?;
             let collections = rows.collect::<rusqlite::Result<_>>().map_err(db)?;
             Ok(r::DeskView {
+                versions: desk_versions(&tx, deposit_id)?,
+                print: described_as_print(&tx, deposit.instance)?,
                 deposit,
                 title,
                 opac_visible,

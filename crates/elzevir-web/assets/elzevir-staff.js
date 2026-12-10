@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Keyboard for the staff header (interface §22 item 6): Alt+letter picks a search scope,
-// Alt+N opens "New" and "/" goes to the search box. The header arrives by htmx after the
-// page loads, so every handler is delegated from the document.
+// Alt+N opens "New", Alt+K the advanced search, and "/" goes to the search box. The
+// header arrives by htmx after the page loads, so every handler is delegated from the
+// document.
 (() => {
   "use strict";
   const query = () => document.getElementById("bar-query");
@@ -19,15 +20,40 @@
     const name = label.querySelector("span");
     if (name) name.textContent = radio.dataset.label;
   };
+  // The advanced search button belongs to the Catalog scope (advanced-search.md, item 13)
+  // and to the Repository scope, the same listing (deposit.md, stage 5, item 15).
+  const showFilter = (radio) => {
+    const catalog = radio.value === "acervo" || radio.value === "repositorios";
+    document.querySelector(".search-filter[data-advanced]")?.toggleAttribute("hidden", !catalog);
+  };
+  // On the catalog screen the button and Alt+K open and close the panel below the bar;
+  // elsewhere they lead to the catalog with the panel open.
+  const toggleAdvanced = () => {
+    const panel = document.getElementById("advanced-panel");
+    if (!panel) {
+      window.location.assign("/equipe/acervo?advanced=1");
+      return;
+    }
+    panel.hidden = !panel.hidden;
+    if (panel.hidden) query()?.focus();
+    else panel.querySelector("input[type=search]")?.focus();
+  };
   document.addEventListener("change", (event) => {
     const radio = event.target;
     if (radio instanceof HTMLInputElement && radio.name === "escopo") {
       showHint(radio);
+      showFilter(radio);
       query()?.focus();
     }
   });
   // A click outside an open menu closes it.
   document.addEventListener("click", (event) => {
+    const filter = event.target instanceof Element ? event.target.closest(".search-filter[data-advanced]") : null;
+    if (filter && document.getElementById("advanced-panel")) {
+      event.preventDefault();
+      toggleAdvanced();
+      return;
+    }
     for (const menu of document.querySelectorAll("details.menu[open]")) {
       if (!(event.target instanceof Node) || !menu.contains(event.target)) menu.open = false;
     }
@@ -36,6 +62,11 @@
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code.startsWith("Key")) {
       // The physical key, so Alt still works where it types accented letters (macOS).
       const letter = event.code.slice(3).toLowerCase();
+      if (letter === "k") {
+        event.preventDefault();
+        toggleAdvanced();
+        return;
+      }
       const menu = document.querySelector(".bar-new");
       if (letter === "n" && menu) {
         event.preventDefault();
@@ -48,6 +79,7 @@
         event.preventDefault();
         radio.checked = true;
         showHint(radio);
+        showFilter(radio);
         query()?.focus();
       }
       return;
@@ -55,6 +87,14 @@
     if (event.key === "/" && !typing(event.target) && query()) {
       event.preventDefault();
       query().focus();
+      return;
+    }
+    // Esc closes the panel and keeps what it holds (advanced-search.md, item 16).
+    const panel = document.getElementById("advanced-panel");
+    if (event.key === "Escape" && panel && !panel.hidden && event.target instanceof Node && panel.contains(event.target)) {
+      event.preventDefault();
+      panel.hidden = true;
+      query()?.focus();
       return;
     }
     const open = document.querySelector("details.menu[open]");
@@ -149,6 +189,14 @@
       }
     }
   });
+  // Enter on a checkbox of a form marked data-no-enter sends nothing: those forms delete,
+  // and only their button may send them (authority-merge.md, item 23).
+  document.addEventListener("keydown", (event) => {
+    const box = event.target;
+    if (event.key === "Enter" && box instanceof HTMLInputElement && box.type === "checkbox" && box.form?.hasAttribute("data-no-enter")) {
+      event.preventDefault();
+    }
+  });
   document.addEventListener("keydown", (event) => {
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyZ" && root()) {
       event.preventDefault();
@@ -222,4 +270,268 @@
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
+})();
+
+// News and pages: "Add image" sends the chosen file and writes its Markdown where the
+// cursor is, with the description selected to be typed over (docs/specs/interface/
+// news-and-pages.md, item 17). The box stays hidden without scripts.
+(() => {
+  "use strict";
+  const status = (box, text, failed) => {
+    const line = box.querySelector(".content-image-status");
+    if (!line) return;
+    line.textContent = text;
+    line.classList.toggle("is-error", Boolean(failed));
+  };
+  const insert = (box, markdown, url) => {
+    const text = document.getElementById(box.dataset.target || "content-text");
+    // A block's image field takes the address alone.
+    if (text instanceof HTMLInputElement) {
+      text.value = url;
+      text.focus();
+      return;
+    }
+    if (!(text instanceof HTMLTextAreaElement)) return;
+    const start = text.selectionStart;
+    const before = text.value.slice(0, start);
+    const after = text.value.slice(text.selectionEnd);
+    // The image is a paragraph of its own: a blank line before and after it.
+    const breaks = (side) => (side.match(/\n*$/)?.[0].length ?? 0);
+    const gap = before ? "\n".repeat(Math.max(0, 2 - breaks(before))) : "";
+    const trail = "\n".repeat(Math.max(0, 2 - (after.match(/^\n*/)?.[0].length ?? 0)));
+    text.value = `${before}${gap}${markdown}${trail}${after}`;
+    const open = before.length + gap.length + 2;
+    const close = open + markdown.indexOf("](") - 2;
+    text.focus();
+    text.setSelectionRange(open, close);
+    // The page editor's live preview and unsaved-changes guard listen for input.
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const send = async (box, input) => {
+    const file = input.files?.[0];
+    if (!file) return;
+    status(box, box.dataset.sending, false);
+    const body = new FormData();
+    body.append("csrf", box.dataset.csrf || "");
+    body.append("image", file);
+    try {
+      const answer = await fetch(box.dataset.imageUpload, { method: "POST", body, credentials: "same-origin" });
+      const reply = await answer.json().catch(() => ({}));
+      if (answer.ok && typeof reply.markdown === "string") {
+        status(box, "", false);
+        insert(box, reply.markdown, typeof reply.url === "string" ? reply.url : "");
+      } else {
+        status(box, typeof reply.error === "string" ? reply.error : box.dataset.failed, true);
+      }
+    } catch {
+      status(box, box.dataset.failed, true);
+    } finally {
+      input.value = "";
+    }
+  };
+  // One listener for every box, so a box the page editor copies with its block uploads
+  // too (page-builder.md, item 20).
+  const start = () => {
+    document.querySelectorAll("[data-image-upload]").forEach((box) => {
+      box.hidden = false;
+    });
+    document.addEventListener("change", (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== "file") return;
+      const box = input.closest("[data-image-upload]");
+      if (box) send(box, input);
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+// The appearance page (docs/specs/interface/appearance.md, item 6): the OPAC bar sample
+// follows the chosen color and the typed name before saving.
+(() => {
+  "use strict";
+  document.addEventListener("change", (event) => {
+    const radio = event.target;
+    if (!(radio instanceof HTMLInputElement) || radio.name !== "accent") return;
+    const preview = document.querySelector("[data-accent-preview]");
+    if (preview) preview.dataset.accent = radio.value;
+  });
+  document.addEventListener("input", (event) => {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement) || !field.hasAttribute("data-name-input")) return;
+    const name = document.querySelector("[data-name-preview]");
+    if (name) name.textContent = field.value.trim() || field.dataset.empty || "";
+  });
+})();
+// The address of a page in the staff list (docs/specs/interface/page-builder.md, item 8):
+// "Copy address" copies the whole address with this server's origin. Without the
+// clipboard the button stays hidden and the address is still there to select.
+(() => {
+  "use strict";
+  const start = () => {
+    if (!navigator.clipboard) return;
+    document.querySelectorAll("[data-copy-address]").forEach((button) => { button.hidden = false; });
+  };
+  document.addEventListener("click", async (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-copy-address]") : null;
+    if (!(button instanceof HTMLButtonElement)) return;
+    const address = new URL(button.dataset.copyAddress || "/", window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(address);
+    } catch {
+      // A refused clipboard leaves the address on screen to select by hand.
+      return;
+    }
+    const status = button.parentElement?.querySelector(".contents-copied");
+    if (!status) return;
+    status.textContent = button.dataset.copied || "";
+    window.setTimeout(() => { status.textContent = ""; }, 2500);
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+// The numbering pattern form (docs/specs/serials/frequencies-and-patterns.md, item 18): the
+// buttons that add, move and remove parts, and every change to a field, ask the server
+// for the form again in the background and swap in its parts and its sample, so the page
+// keeps its place. Without this script the same buttons post the form and the page reloads.
+(() => {
+  "use strict";
+  let pending = 0;
+  const refresh = async (form, intent, focusAdded) => {
+    const ticket = ++pending;
+    const body = new URLSearchParams();
+    for (const [name, value] of new FormData(form)) {
+      if (name !== "intent" && typeof value === "string") body.append(name, value);
+    }
+    body.append("intent", intent);
+    let page;
+    try {
+      const response = await fetch(form.action, { method: "POST", body, credentials: "same-origin" });
+      if (!response.headers.get("content-type")?.startsWith("text/html")) return false;
+      page = new DOMParser().parseFromString(await response.text(), "text/html");
+    } catch {
+      return false;
+    }
+    if (ticket !== pending) return true;
+    for (const selector of intent === "preview" ? ["[data-serial-preview]"] : ["[data-serial-parts]", "[data-serial-preview]"]) {
+      const fresh = page.querySelector(selector);
+      const current = form.querySelector(selector);
+      if (fresh && current) current.replaceWith(document.importNode(fresh, true));
+    }
+    if (focusAdded) {
+      const added = form.querySelector("[data-fresh] input:not([type=hidden]), [data-fresh] select");
+      if (added instanceof HTMLElement) added.focus();
+    }
+    return true;
+  };
+  document.addEventListener("click", async (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-part-action]") : null;
+    const form = button?.closest("form");
+    if (!(button instanceof HTMLButtonElement) || !(form instanceof HTMLFormElement)) return;
+    event.preventDefault();
+    const intent = button.value;
+    if (!(await refresh(form, intent, intent.startsWith("add-")))) form.requestSubmit(button);
+    else if (!intent.startsWith("add-")) {
+      const again = form.querySelector(`[data-part-action][value="${intent}"]:not(:disabled)`);
+      if (again instanceof HTMLElement) again.focus();
+    }
+  });
+  let timer = 0;
+  const changed = (event) => {
+    const form = event.target instanceof Element ? event.target.closest("form") : null;
+    if (!(form instanceof HTMLFormElement) || !form.querySelector("[data-serial-preview]")) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => { refresh(form, "preview", false); }, 350);
+  };
+  document.addEventListener("input", changed);
+  document.addEventListener("change", changed);
+})();
+// The subscription form's preview (docs/specs/serials/subscriptions.md, items 9 and 12):
+// a change to a field that dates or numbers the issues asks the server for the form again
+// in the background and swaps in the preview, and the counters too when the pattern
+// changes, keeping the focus and the list's scroll. A weekday box ticks the issues on its
+// day at once. Without this script the "Show the issues again" button posts the form.
+(() => {
+  "use strict";
+  const PREVIEW = "[data-subscription-preview]";
+  const UNRELATED = new Set(["call_number", "note", "staff_note", "branch", "sublocation", "collection", "adds_items", "grace_days", "skip_numbers", "expected_on"]);
+  const hideButtons = (root) => {
+    for (const button of root.querySelectorAll("[data-preview-refresh]")) button.hidden = true;
+  };
+  let pending = 0;
+  let timer = 0;
+  let countersToo = false;
+  const refresh = async (form, counters) => {
+    const ticket = pending;
+    const body = new URLSearchParams();
+    for (const [name, value] of new FormData(form)) {
+      if (name !== "intent" && typeof value === "string") body.append(name, value);
+    }
+    body.append("intent", "preview");
+    let page;
+    try {
+      const response = await fetch(form.action, { method: "POST", body, credentials: "same-origin" });
+      if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) return;
+      page = new DOMParser().parseFromString(await response.text(), "text/html");
+    } catch {
+      // The preview stays as it was; the button and saving still work.
+      return;
+    }
+    // A change made meanwhile asks again; this answer would undo it.
+    if (ticket !== pending) return;
+    const focused = document.activeElement instanceof HTMLElement && form.contains(document.activeElement) ? document.activeElement.id : "";
+    const scroll = form.querySelector(".subscription-preview-scroll")?.scrollTop ?? 0;
+    for (const selector of counters ? ["[data-subscription-counters]", PREVIEW] : [PREVIEW]) {
+      const fresh = page.querySelector(selector);
+      const current = form.querySelector(selector);
+      if (fresh && current) current.replaceWith(document.importNode(fresh, true));
+    }
+    hideButtons(form);
+    const list = form.querySelector(".subscription-preview-scroll");
+    if (list) list.scrollTop = scroll;
+    const again = focused ? document.getElementById(focused) : null;
+    if (again instanceof HTMLElement && again !== document.activeElement) again.focus({ preventScroll: true });
+  };
+  const markRow = (box) => box.closest("tr")?.classList.toggle("subscription-skipped", box.checked);
+  const changed = (event) => {
+    const target = event.target;
+    const form = target instanceof Element ? target.closest("form") : null;
+    if (!(form instanceof HTMLFormElement) || !form.querySelector(PREVIEW)) return;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement) || UNRELATED.has(target.name)) return;
+    if (target.type === "checkbox" && event.type === "input") return;
+    if (target.name === "irregular") markRow(target);
+    if (target.name === "weekday") {
+      for (const box of form.querySelectorAll(`input[name=irregular][data-weekday="${target.value}"]`)) {
+        box.checked = target.checked;
+        markRow(box);
+      }
+    }
+    pending += 1;
+    countersToo ||= target.id === "sub-pattern";
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const counters = countersToo;
+      countersToo = false;
+      refresh(form, counters);
+    }, 350);
+  };
+  document.addEventListener("input", changed);
+  document.addEventListener("change", changed);
+  const start = () => hideButtons(document);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+
+// The receiving form (docs/specs/serials/receiving.md, item 29): as Koha's form does,
+// choosing "arrived" or "claimed" puts today in the issue's planned date, and any other
+// state puts back the date it had.
+(() => {
+  const RECEIPTS = new Set(["arrived", "claimed"]);
+  document.addEventListener("change", (event) => {
+    const select = event.target;
+    if (!(select instanceof HTMLSelectElement) || !select.matches("[data-receive-state]")) return;
+    const form = select.closest("form[data-receive-today]");
+    const planned = select.closest("[data-receive-block]")?.querySelector("input[data-receive-planned]");
+    if (!(form instanceof HTMLFormElement) || !(planned instanceof HTMLInputElement)) return;
+    planned.value = RECEIPTS.has(select.value) ? form.dataset.receiveToday ?? "" : planned.dataset.receivePlanned ?? "";
+  });
 })();

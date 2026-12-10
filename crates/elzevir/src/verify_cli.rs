@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 use clap::Args;
 use elzevir_app::import::koha_sql::read_database_catalog;
-use elzevir_app::koha_migration::plan;
-use elzevir_app::koha_verify::{Cause, Table, TableCheck, Unexplained, verify};
+use elzevir_app::koha_migration::plan_with;
+use elzevir_app::koha_verify::{Cause, Table, TableCheck, Unexplained, currencies, verify};
 
 use crate::koha_migration_cli::{circulation_leftover, leftover, open};
 use crate::open_store;
@@ -21,22 +21,29 @@ pub(crate) struct VerifyKohaArgs {
     data_dir: PathBuf,
     /// The dump the switch read (`.sql` or `.sql.gz`).
     dump: PathBuf,
+    /// The `--currency NAME=CODE` the switch was given
+    /// (docs/specs/acquisitions/budgets.md, item 7).
+    #[arg(long = "currency", value_name = "NAME=CODE")]
+    currencies: Vec<String>,
 }
 
 /// Prints the comparison and fails when a difference has no cause (items 1 to 3).
 pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
+    let currency_names = crate::koha_currencies_cli::names(&args.currencies)?;
     let data = open_store(&args.data_dir)?;
-    let zone = crate::config::load(&args.data_dir)?.time_zone;
+    let loaded = crate::config::load(&args.data_dir)?;
+    let zone = loaded.time_zone;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
     let dumped =
         |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
-    let plan = plan(open(&args.dump)?, today, &zone).map_err(dumped)?;
+    let plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
     let dump = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
-    let authority_notice = crate::switch_cli::authority_notice(dump.skipped_authorities);
+    let authority_notice = crate::switch_cli::authority_notice(dump.authorities.len());
     let catalog = dump.koha_records();
     drop(dump);
     let found = data.store.koha_footprint().map_err(|e| e.to_string())?;
-    let checks = verify(&plan, &catalog, &found);
+    let mut checks = verify(&plan, &catalog, &found);
+    checks.push(currencies(&plan, &currency_names, &found));
     print!("{}", report(&checks));
     if let Some(notice) = authority_notice {
         print!("{notice}");
@@ -66,6 +73,10 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::AttributeTypes => ("patron attribute types", "code"),
         Table::StatusNames => ("item status names", "category and number"),
         Table::StatusDates => ("item status dates", "itemnumber"),
+        Table::Suggestions => ("purchase suggestions", "suggestionid"),
+        Table::Currencies => ("currencies", "currency"),
+        Table::Budgets => ("budgets", "budget_period_id"),
+        Table::Funds => ("funds", "budget_id"),
     }
 }
 
@@ -90,6 +101,22 @@ fn cause(cause: &Cause) -> String {
             crate::koha_attributes_cli::leftover(*why)
         ),
         Cause::StatusNameTaken => "another number of the kind has the name".to_owned(),
+        Cause::Suggestion(why) => format!(
+            "a suggestion {}",
+            crate::koha_suggestions_cli::leftover(*why)
+        ),
+        Cause::Currency(why) => format!(
+            "a currency left out {}",
+            crate::koha_currencies_cli::leftover(*why)
+        ),
+        Cause::Budget(why) => format!(
+            "a budget left out {}",
+            crate::koha_budgets_cli::budget_leftover(*why)
+        ),
+        Cause::Fund(why) => format!(
+            "a fund left out {}",
+            crate::koha_budgets_cli::fund_leftover(*why)
+        ),
     }
 }
 

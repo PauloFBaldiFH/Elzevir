@@ -1,0 +1,56 @@
+{# The serial subscriptions, searched and filtered (docs/specs/serials/subscriptions.md, items 20 and 22). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("subscriptions-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-list">
+<header class="contents-head">
+  <h1>{{ t.get("subscriptions-title") }}</h1>
+  {% if let Some(url) = new_url %}<p class="contents-new"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-new") }}</a></p>{% endif %}
+</header>
+<p class="muted">{{ t.get("subscriptions-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+<nav class="contents-tabs" aria-label="{{ t.get("subscriptions-states") }}">
+{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
+</nav>
+<form class="worklist-filter" method="get" action="/equipe/periodicos/assinaturas" role="search">
+  {% if !state.is_empty() %}<input type="hidden" name="situacao" value="{{ state }}">{% endif %}
+  <label class="worklist-search">{{ t.get("subscriptions-search") }}
+    <input type="search" name="busca" value="{{ search }}" maxlength="200" aria-describedby="subscriptions-search-hint">
+  </label>
+  <p id="subscriptions-search-hint" class="muted worklist-search-hint">{{ t.get("subscriptions-search-hint") }}</p>
+  <label>{{ t.get("subscriptions-branch") }}
+    <select name="biblioteca"><option value="">{{ t.get("subscriptions-branch-any") }}</option>{% for branch in branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select>
+  </label>
+  <button type="submit" class="tool-btn">{{ t.get("subscriptions-filter") }}</button>
+  {% if !search.is_empty() %}<a href="{{ clear_url }}">{{ t.get("subscriptions-search-clear") }}</a>{% endif %}
+</form>
+{% if rows.is_empty() %}
+<p class="worklist-empty" role="status">{% if search.is_empty() %}{{ t.get("subscriptions-none") }}{% else %}{{ t.get_with("subscriptions-none-search", "search", search) }}{% endif %}</p>
+{% else %}
+<p class="muted subscription-total" role="status">{{ total }}</p>
+<div class="contents-scroll"><table class="contents-table subscription-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("subscriptions-field-title") }}</th>
+    <th scope="col">{{ t.get("subscriptions-field-branch") }}</th>
+    <th scope="col">{{ t.get("subscriptions-field-frequency") }}</th>
+    <th scope="col">{{ t.get("subscriptions-field-expected") }}</th>
+    <th scope="col">{{ t.get("subscriptions-field-end") }}</th>
+    <th scope="col">{{ t.get("subscriptions-field-state") }}</th>
+  </tr></thead>
+  <tbody>{% for row in rows %}<tr>
+    <th scope="row"><a href="{{ row.url }}">{{ row.title }}</a>{% if !row.issn.is_empty() %}<span class="contents-branch">ISSN {{ row.issn }}</span>{% endif %}</th>
+    <td>{{ row.branch }}{% if let Some(call_number) = row.call_number %}<span class="contents-branch">{{ call_number }}</span>{% endif %}</td>
+    <td><span class="contents-label">{{ t.get("subscriptions-field-frequency") }}: </span>{{ row.frequency }}</td>
+    <td><span class="contents-label">{{ t.get("subscriptions-field-expected") }}: </span>{% if let Some((number, day)) = row.expected %}<span class="subscription-number">{{ number }}</span><span class="contents-branch contents-day">{{ day }}</span>{% else %}<span aria-label="{{ t.get("subscriptions-no-expected") }}">—</span>{% endif %}</td>
+    <td class="contents-day"><span class="contents-label">{{ t.get("subscriptions-field-end") }}: </span>{% if let Some(day) = row.end_date %}{{ day }}{% else %}<span aria-label="{{ t.get("subscriptions-no-end") }}">—</span>{% endif %}</td>
+    <td><span class="contents-status {{ row.state_class }}">{{ row.state }}</span></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="subscription-pages" aria-label="{{ t.get("subscriptions-pages") }}">
+  {% if let Some(url) = previous %}<a class="tool-btn" href="{{ url }}" rel="prev">{{ t.get("subscriptions-previous") }}</a>{% endif %}
+  {% if let Some(url) = next %}<a class="tool-btn" href="{{ url }}" rel="next">{{ t.get("subscriptions-next") }}</a>{% endif %}
+</nav>{% endif %}
+</div>
+{% endblock %}

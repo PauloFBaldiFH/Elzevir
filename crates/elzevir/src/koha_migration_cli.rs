@@ -11,7 +11,7 @@ use clap::Args;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{
     CirculationLeftover, KohaAccountsMigrated, KohaCirculationMigrated, KohaHistoryMigrated,
-    KohaMigrated, KohaPlan, Leftover, TransferLeftover, plan,
+    KohaMigrated, KohaPlan, Leftover, TransferLeftover, plan_with,
 };
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 
@@ -27,28 +27,76 @@ pub(crate) struct MigrateKohaArgs {
     data_dir: PathBuf,
     /// The dump `koha-dump` wrote (`.sql` or `.sql.gz`).
     dump: PathBuf,
+    /// Language of the Koha news and pages kept, `en` or `pt-BR`; the system's without it.
+    #[arg(long)]
+    lang: Option<String>,
+    /// The ISO 4217 code of a Koha currency whose `isocode` and name are none, as
+    /// `REAL=BRL`; repeat it for each (docs/specs/acquisitions/budgets.md, item 7).
+    #[arg(long = "currency", value_name = "NAME=CODE")]
+    currencies: Vec<String>,
 }
 
 /// Reads the dump, writes in batches and prints the report (items 1 to 18).
 pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
+    let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
+    let currency_names = crate::koha_currencies_cli::names(&args.currencies)?;
     // Locked first: with a server running on the directory, nothing is read.
     let data = open_store(&args.data_dir)?;
-    let zone = crate::config::load(&args.data_dir)?.time_zone;
+    let loaded = crate::config::load(&args.data_dir)?;
+    let zone = loaded.time_zone;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
     let input = open(&args.dump)?;
-    let plan = plan(input, today, &zone).map_err(|e| format!("{}: {e}", args.dump.display()))?;
+    let plan = plan_with(input, today, &zone, &loaded.numbers)
+        .map_err(|e| format!("{}: {e}", args.dump.display()))?;
     let done = migrate_patrons(&data.store, &plan)?;
     let staff = crate::koha_staff_cli::migrate(&data.store, &plan)?;
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;
+    let guarantors = crate::koha_guarantors_cli::migrate(&data.store, &plan)?;
+    let (contents, contents_read) =
+        crate::koha_contents_cli::migrate(&data.store, &plan, language, today)?;
     let (circulation, accounts, history) = migrate_circulation(&data.store, &plan)?;
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
+    let (covers, covers_read) = crate::koha_covers_cli::migrate(&data.store, &plan)?;
+    let (serials, serials_read) = crate::koha_serials_cli::migrate(&data.store, &plan)?;
+    let (subscriptions, subscriptions_read) =
+        crate::koha_serials_cli::migrate_subscriptions(&data.store, &plan)?;
+    let (currencies, currencies_read) =
+        crate::koha_currencies_cli::migrate(&data.store, &plan, &currency_names)?;
+    let (budgets, budgets_read) = crate::koha_budgets_cli::migrate(&data.store, &plan)?;
+    let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(&data.store, &plan)?;
     print!("{}", report(&plan, &done));
     print!("{}", crate::koha_staff_cli::report(&plan, &staff));
     print!("{}", crate::koha_attributes_cli::report(&plan, &attributes));
+    print!("{}", crate::koha_guarantors_cli::report(&plan, &guarantors));
+    print!(
+        "{}",
+        crate::koha_contents_cli::report(&contents, &contents_read)
+    );
     print!("{}", circulation_report(&plan, &circulation));
     print!("{}", accounts_report(&plan, &accounts));
     print!("{}", history_report(&plan, &history));
     print!("{}", crate::koha_statuses_cli::report(&plan, &statuses));
+    print!("{}", crate::koha_covers_cli::report(&covers, &covers_read));
+    print!(
+        "{}",
+        crate::koha_serials_cli::report(&serials, &serials_read)
+    );
+    print!(
+        "{}",
+        crate::koha_serials_cli::subscriptions_report(&subscriptions, &subscriptions_read)
+    );
+    print!(
+        "{}",
+        crate::koha_currencies_cli::report(&currencies, &currencies_read)
+    );
+    print!(
+        "{}",
+        crate::koha_budgets_cli::report(&budgets, &budgets_read)
+    );
+    print!(
+        "{}",
+        crate::koha_suggestions_cli::report(&suggestions, &suggestions_read)
+    );
     Ok(())
 }
 
@@ -196,6 +244,11 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
     lines.push(format!(
         "message preferences: {} patrons and {} categories by e-mail and SMS; {} preferences only by phone not migrated ({} patrons get none), {} Koha never sends",
         due.patrons, due.categories, due.phone_only, due.patrons_phone_only, due.never_sent
+    ));
+    let numbers = &plan.mobile_numbers;
+    lines.push(format!(
+        "mobile numbers: {} complete, {} corrected, {} landlines; {} not numbers not migrated",
+        numbers.complete, numbers.corrected, numbers.landlines, numbers.invalid
     ));
     lines.push(format!(
         "automatic renewal: {} loan results the Elzevir does not have came without a result",

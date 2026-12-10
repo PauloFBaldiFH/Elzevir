@@ -3,7 +3,8 @@
 
 use askama::Template;
 
-use crate::{Badge, GridOption, I18n};
+use crate::advanced_panel::AdvancedPanel;
+use crate::{Badge, GridOption, HeadingsView, I18n, Suggestion};
 
 /// The listing page, or only its rows for the next page.
 #[derive(Template)]
@@ -17,6 +18,9 @@ pub struct StaffCatalog<'a> {
     pub can_catalogue: bool,
     /// Whether the viewer may lend from a pill (interface §18.2).
     pub can_circulate: bool,
+    /// Whether the person may create subscriptions (docs/specs/serials/subscriptions.md,
+    /// item 22.4).
+    pub can_subscribe: bool,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.
@@ -37,6 +41,18 @@ pub struct StaffCatalog<'a> {
     /// `compact` or `full`: in the full view every family of the page opens with its
     /// blocks, read only (interface §24.5).
     pub zoom: &'static str,
+    /// The authority sources' names, in the configured order, that a form row searches
+    /// (docs/specs/catalog/editing.md, item 51); empty without a source.
+    pub authority_sources: Vec<String>,
+    /// The message key of a notice over the listing, such as how to start a digital
+    /// deposit (docs/specs/repository/deposit.md, stage 5, item 17).
+    pub notice_key: Option<&'static str>,
+    /// A page of headings in place of the families, when row 1 browses
+    /// (docs/specs/catalog/advanced-search.md, item 58).
+    pub headings: Option<HeadingsView>,
+    /// A corrected search, when this one found nothing
+    /// (docs/specs/catalog/advanced-search.md, item 60).
+    pub suggestion: Option<Suggestion>,
 }
 
 /// The rows the batch change of Items chooses from, each list in name order.
@@ -65,10 +81,11 @@ pub struct FacetStrip {
     pub list_empty: bool,
     /// Families matching in all; `None` on a work list, which is not counted.
     pub families: Option<usize>,
-    /// The filters in force, each with the address that drops it.
+    /// The advanced rows and filters in force, each with the address that drops it.
     pub active: Vec<ActiveFilter>,
-    /// The filters as `facet:value`, carried by the search form so a new query keeps them.
-    pub kept: Vec<String>,
+    /// The advanced rows, the filters (`f=facet:value`) and the year range's ends as
+    /// parameter names and values, carried by the search form so a new query keeps them.
+    pub kept: Vec<(String, String)>,
     /// The address without any filter, when there is one.
     pub clear_url: Option<String>,
     /// One menu per facet that has values.
@@ -77,6 +94,26 @@ pub struct FacetStrip {
     pub saved: Vec<SavedListLink>,
     /// The saved list shown, which a cataloguer may delete (lote.md, item 20).
     pub deletable: Option<i64>,
+    /// The searches the team saved, in name order
+    /// (docs/specs/catalog/advanced-search.md, item 55).
+    pub searches: Vec<SavedSearchLink>,
+    /// The advanced search panel, over a search or browse page
+    /// (docs/specs/catalog/advanced-search.md, item 14).
+    pub panel: Option<AdvancedPanel>,
+    /// The deposit states as segmented buttons, in the Repository scope only
+    /// (docs/specs/repository/deposit.md, stage 5, item 15).
+    pub deposits: Vec<DepositSegment>,
+}
+
+/// One deposit state of the Repository scope's segmented buttons.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DepositSegment {
+    /// Its name, as the interface says it.
+    pub label: String,
+    /// The listing with it as the deposit filter.
+    pub url: String,
+    /// Whether it is the deposit filter in force.
+    pub current: bool,
 }
 
 /// One saved list in the strip's menu.
@@ -92,14 +129,31 @@ pub struct SavedListLink {
     pub current: bool,
 }
 
+/// One saved search in the strip's menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedSearchLink {
+    /// Its name.
+    pub name: String,
+    /// The listing with its parameters and the panel open.
+    pub url: String,
+    /// Whether the page was opened from it.
+    pub current: bool,
+}
+
 impl FacetStrip {
-    /// The name of the saved list shown, which titles the menu.
+    /// The name of the saved list or search shown, which titles the menu.
     #[must_use]
     pub fn saved_current(&self) -> Option<&str> {
         self.saved
             .iter()
             .find(|list| list.current)
             .map(|list| list.name.as_str())
+            .or_else(|| {
+                self.searches
+                    .iter()
+                    .find(|search| search.current)
+                    .map(|search| search.name.as_str())
+            })
     }
 
     /// How many families match, as a sentence.
@@ -128,7 +182,7 @@ pub struct WorkListLink {
 /// One filter in force.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveFilter {
-    /// Message key of its facet.
+    /// Message key of its facet, or of an advanced row's field.
     pub facet_key: &'static str,
     /// The value, named.
     pub label: String,
@@ -159,6 +213,39 @@ pub struct FacetOption {
 }
 
 impl StaffCatalog<'_> {
+    /// The search shown as the header's request continues it (`&q=…&in=…`), so the bar
+    /// arrives holding row 1 and the rest of the search (advanced-search.md, item 12).
+    #[must_use]
+    pub fn bar_state(&self) -> String {
+        let kept = self.strip.iter().flat_map(|strip| &strip.kept);
+        let mut state = String::new();
+        for (name, value) in std::iter::once(("q", self.query))
+            .chain(kept.map(|(name, value)| (name.as_str(), value.as_str())))
+            .filter(|(_, value)| !value.is_empty())
+        {
+            state.push('&');
+            state.push_str(name);
+            state.push('=');
+            state.push_str(&crate::url_encode(value));
+        }
+        state
+    }
+
+    /// The bar's scope for this listing: the Repository scope when a deposit filter is in
+    /// force (docs/specs/repository/deposit.md, stage 5, item 15), else the catalog's.
+    #[must_use]
+    pub fn scope(&self) -> &'static str {
+        if self
+            .strip
+            .as_ref()
+            .is_some_and(|strip| !strip.deposits.is_empty())
+        {
+            "repositorios"
+        } else {
+            "acervo"
+        }
+    }
+
     /// Whether the page is a work list with nothing in it.
     #[must_use]
     pub fn list_empty(&self) -> bool {
@@ -187,14 +274,13 @@ pub struct FamilyLine {
     pub title: String,
     /// Icon of the content of its first Instance that has one.
     pub icon: &'static str,
-    /// Classification of its first Work.
-    pub classification: Option<String>,
+    /// The call number shown on the compact card: the first Item's, else the
+    /// classification.
+    pub call_number: Option<String>,
+    /// The lines under the title: other title, forms and audience of the first Work.
+    pub meta: CompactMeta,
     /// Instances in all its Works.
     pub instances: usize,
-    /// Items in all its Instances.
-    pub items: usize,
-    /// Of those, the ones available.
-    pub available: usize,
     /// Whether it opens focused: the first family a search found an Instance in.
     pub open: bool,
     /// The agents shown in the authorities column, each once.
@@ -205,7 +291,111 @@ pub struct FamilyLine {
     pub works: Vec<WorkLine>,
 }
 
+/// Instances the compact card shows (listing.md, item 27).
+pub(crate) const COMPACT_INSTANCES: usize = 2;
+
+/// Item pills per Instance on the compact card; the canvas shows all the pills read.
+pub(crate) const COMPACT_PILLS: usize = 3;
+
+/// What the compact card says of the Work under its title (listing.md, item 27).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CompactMeta {
+    /// The first other title, such as the original title.
+    pub other_title: Option<String>,
+    /// Genres and forms, joined with " / ".
+    pub genres: Option<String>,
+    /// Intended audience.
+    pub audience: Option<String>,
+    /// Geographic coverage, joined with " / ".
+    pub coverage: Option<String>,
+    /// Summary, clamped on the card.
+    pub summary: Option<String>,
+}
+
+impl CompactMeta {
+    /// Whether the line of forms and audience has anything to show.
+    #[must_use]
+    pub const fn has_line(&self) -> bool {
+        self.genres.is_some() || self.audience.is_some() || self.coverage.is_some()
+    }
+}
+
 impl FamilyLine {
+    /// The node the record toolbar names: `bf:Hub/{id}`, else `bf:Work/{id}` of the first
+    /// Work (listing.md, item 45f).
+    #[must_use]
+    pub fn node(&self) -> Option<String> {
+        match &self.hub {
+            Some(hub) => Some(format!("bf:Hub/{}", hub.id)),
+            None => self
+                .works
+                .first()
+                .map(|work| format!("bf:Work/{}", work.id)),
+        }
+    }
+
+    /// The first Work's id, whose history the record toolbar opens.
+    #[must_use]
+    pub fn first_work(&self) -> Option<i64> {
+        self.works.first().map(|work| work.id)
+    }
+
+    /// The first Instance's id: "+ Instance" copies its Work, "+ Item" opens its items
+    /// unless another Instance has the focus (item 45g).
+    #[must_use]
+    pub fn first_instance(&self) -> Option<i64> {
+        self.works
+            .iter()
+            .flat_map(|work| work.instances.iter())
+            .map(|instance| instance.id)
+            .next()
+    }
+
+    /// The first [`COMPACT_INSTANCES`] Instances, across its Works, for the compact card.
+    #[must_use]
+    pub fn compact_instances(&self) -> Vec<&InstanceLine> {
+        self.works
+            .iter()
+            .flat_map(|work| work.instances.iter())
+            .take(COMPACT_INSTANCES)
+            .collect()
+    }
+
+    /// How many Instances the compact card leaves out.
+    #[must_use]
+    pub fn more_instances(&self) -> usize {
+        self.instances.saturating_sub(COMPACT_INSTANCES)
+    }
+
+    /// "2 more instances", the label of the compact card's `(+2)`.
+    #[must_use]
+    pub fn more_instances_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-compact-more-instances",
+            &[(
+                "count",
+                u64::try_from(self.more_instances()).unwrap_or(u64::MAX),
+            )],
+        )
+    }
+
+    /// The languages of its first Work, for the badge ("Work · por").
+    #[must_use]
+    pub fn languages(&self) -> &[String] {
+        self.works
+            .first()
+            .map_or(&[], |work| work.languages.as_slice())
+    }
+
+    /// The subjects of its Works shown in the authorities column, each once.
+    #[must_use]
+    pub fn subjects(&self) -> Vec<&AuthorityLine> {
+        self.authorities
+            .iter()
+            .filter(|line| line.subject)
+            .collect()
+    }
+
     /// "2 works, 3 instances".
     #[must_use]
     pub fn shape_text(&self, t: &I18n) -> String {
@@ -217,21 +407,6 @@ impl FamilyLine {
                     "instances",
                     u64::try_from(self.instances).unwrap_or(u64::MAX),
                 ),
-            ],
-        )
-    }
-
-    /// "3 of 5 available".
-    #[must_use]
-    pub fn availability_text(&self, t: &I18n) -> String {
-        t.get_numbers(
-            "staff-row-available",
-            &[
-                (
-                    "available",
-                    u64::try_from(self.available).unwrap_or(u64::MAX),
-                ),
-                ("items", u64::try_from(self.items).unwrap_or(u64::MAX)),
             ],
         )
     }
@@ -254,6 +429,36 @@ pub struct AuthorityLine {
     pub icon: &'static str,
 }
 
+impl AuthorityLine {
+    /// Where its unlink dialog is read: beside its block's path (authorities.md, item 17).
+    #[must_use]
+    pub fn unlink(&self) -> Option<String> {
+        self.fields
+            .as_deref()
+            .and_then(|fields| fields.strip_suffix("/campos"))
+            .map(|path| format!("{path}/desvincular"))
+    }
+
+    /// Where its Works dialog is read: beside its block's path (authorities.md, item 28).
+    #[must_use]
+    pub fn works(&self) -> Option<String> {
+        self.fields
+            .as_deref()
+            .and_then(|fields| fields.strip_suffix("/campos"))
+            .map(|path| format!("{path}/obras"))
+    }
+
+    /// Where its merge dialog is read: beside its block's path (authority-merge.md,
+    /// item 13).
+    #[must_use]
+    pub fn merge(&self) -> Option<String> {
+        self.fields
+            .as_deref()
+            .and_then(|fields| fields.strip_suffix("/campos"))
+            .map(|path| format!("{path}/fundir"))
+    }
+}
+
 /// A cord from a block of the row to a Work: the node it starts at and the message key
 /// of its label.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,6 +476,9 @@ pub struct HubLine {
     pub id: i64,
     /// Title.
     pub title: String,
+    /// Whether its Works look like volumes of a series (docs/specs/catalog/series.md,
+    /// item 4).
+    pub series_warning: bool,
 }
 
 /// One Work in a row.
@@ -305,8 +513,14 @@ pub struct InstanceLine {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
-    /// Publisher and date.
+    /// Place, publisher and date, as ISBD writes them.
     pub imprint: Option<String>,
+    /// Physical description: extent, details, dimensions.
+    pub extent: Option<String>,
+    /// Responsibility statement.
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// First ISBN.
     pub isbn: Option<String>,
     /// Its content and carrier, each with its icon.
@@ -316,17 +530,137 @@ pub struct InstanceLine {
     pub icon: &'static str,
     /// Whether the search found it.
     pub found: bool,
-    /// Which of the cover colours it gets.
-    pub cover: u8,
+    /// The address of its main cover's thumbnail, when it has one
+    /// (docs/specs/catalog/covers.md, item 11).
+    pub cover_image: Option<String>,
+    /// The sketch of its main cover, when the server kept one (covers.md, item 29).
+    pub cover_sketch: Option<String>,
     /// Items in all.
     pub items: usize,
+    /// Whether its Work is a serial (`bf:Serial`), so it may be subscribed to
+    /// (docs/specs/serials/subscriptions.md, item 22.4).
+    pub serial: bool,
+    /// How many Items show each signal, in the order the listing counts them.
+    pub signals: Vec<SignalCountLine>,
     /// The pills shown.
     pub pills: Vec<PillLine>,
     /// Items not shown.
     pub more_items: usize,
+    /// Its digital deposit in the canvas (docs/specs/repository/deposit.md, stage 5,
+    /// item 16).
+    pub digital: DigitalFiles,
+    /// Its "In:" lines (docs/specs/catalog/parts-and-host.md, item 19).
+    pub hosts: Vec<HostLine>,
+    /// How many records are its parts (parts-and-host.md, item 20).
+    pub parts: usize,
+}
+
+/// One "In:" line of an Instance block (docs/specs/catalog/parts-and-host.md, item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostLine {
+    /// The entry's relationship text, shown in place of "In".
+    pub relationship: Option<String>,
+    /// The host's title, else its control numbers.
+    pub title: String,
+    /// The host's family on the catalog screen, when the host is a record of the catalog.
+    pub href: Option<String>,
+    /// The author and publication of a described host.
+    pub detail: Option<String>,
+    /// The place in the host.
+    pub place: Option<String>,
+}
+
+/// What the canvas draws of an Instance's digital deposit (docs/specs/repository/deposit.md,
+/// stage 5, item 16).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DigitalFiles {
+    /// Nothing: the repository is off, or the operator may not catalogue.
+    #[default]
+    Hidden,
+    /// No deposit yet: the Instance block offers "+ Digital files".
+    Offer,
+    /// A deposit: its card in the Items column, with the message key of its state.
+    Deposit {
+        /// The message key of the deposit's state.
+        state_key: &'static str,
+    },
 }
 
 impl InstanceLine {
+    /// "Parts (3)", the label of its parts button (parts-and-host.md, item 20).
+    #[must_use]
+    pub fn parts_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-host-parts",
+            &[("count", u64::try_from(self.parts).unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// The message key of its deposit's state, when the canvas draws its "Digital files"
+    /// card (docs/specs/repository/deposit.md, stage 5, item 16).
+    #[must_use]
+    pub fn digital_state(&self) -> Option<&'static str> {
+        match self.digital {
+            DigitalFiles::Deposit { state_key } => Some(state_key),
+            DigitalFiles::Hidden | DigitalFiles::Offer => None,
+        }
+    }
+
+    /// Whether its block offers "+ Digital files", having no deposit yet.
+    #[must_use]
+    pub fn offers_digital(&self) -> bool {
+        self.digital == DigitalFiles::Offer
+    }
+
+    /// What lies under its cover: the sketch of the cover, else the drawing made from its
+    /// title (docs/specs/catalog/covers.md, item 29).
+    #[must_use]
+    pub fn drawn(&self) -> String {
+        crate::backdrop(self.cover_sketch.as_deref(), &self.title)
+    }
+
+    /// Whether [`Self::drawn`] is the cover's own sketch.
+    #[must_use]
+    pub fn sketched(&self) -> bool {
+        self.cover_sketch
+            .as_deref()
+            .and_then(crate::sketched_cover)
+            .is_some()
+    }
+
+    /// The first [`COMPACT_PILLS`] pills, for the compact card.
+    #[must_use]
+    pub fn compact_pills(&self) -> &[PillLine] {
+        self.pills.get(..COMPACT_PILLS).unwrap_or(&self.pills)
+    }
+
+    /// Items the compact card leaves out: the pills past [`COMPACT_PILLS`] and the rest.
+    #[must_use]
+    pub fn compact_more(&self) -> usize {
+        self.more_items + self.pills.len().saturating_sub(COMPACT_PILLS)
+    }
+
+    /// "3 more items", the label of the compact card's `(+3)`.
+    #[must_use]
+    pub fn more_items_label(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-compact-more-items",
+            &[(
+                "count",
+                u64::try_from(self.compact_more()).unwrap_or(u64::MAX),
+            )],
+        )
+    }
+
+    /// "4 items", the total the signal counts add up to.
+    #[must_use]
+    pub fn items_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-items-total",
+            &[("count", u64::try_from(self.items).unwrap_or(u64::MAX))],
+        )
+    }
+
     /// "+N items", for the Items not shown.
     #[must_use]
     pub fn more_items_text(&self, t: &I18n) -> String {
@@ -337,11 +671,24 @@ impl InstanceLine {
     }
 }
 
+/// How many Items of an Instance show one signal: "2 available", with its icon.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignalCountLine {
+    /// The class that colours it, as the pills of that signal.
+    pub signal_class: &'static str,
+    /// The icon of the signal.
+    pub signal_icon: &'static str,
+    /// The count in words.
+    pub text: String,
+}
+
 /// One Item pill.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PillLine {
     /// `branch | location | call number | inventory number`, the parts it has.
     pub text: String,
+    /// Barcode, shown apart at the end of the compact pill.
+    pub barcode: Option<String>,
     /// CSS class of its signal.
     pub signal_class: &'static str,
     /// Message key of its signal.
@@ -369,6 +716,8 @@ pub struct StaffItemPill<'a> {
     pub csrf: &'a str,
     /// Whether the person may lend (the circulation permission).
     pub can_circulate: bool,
+    /// Whether the person may move the Item (the cataloguing permission).
+    pub can_catalogue: bool,
     /// The Instance of the Item.
     pub instance: PillInstance,
     /// The Item.
@@ -395,4 +744,60 @@ pub struct ScanLine {
     pub item: Option<i64>,
     /// The ISBN a new family starts with.
     pub isbn: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pill(item: i64) -> PillLine {
+        PillLine {
+            text: format!("Main | {item}"),
+            barcode: None,
+            signal_class: "signal-available",
+            signal_key: "shelf-signal-available",
+            signal_icon: "status-available",
+            item,
+            lendable: false,
+            due: None,
+            refused: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_compact_card_shows_three_pills_and_counts_the_rest_the_canvas_shows() {
+        let line = InstanceLine {
+            id: 1,
+            title: "T".to_owned(),
+            edition: None,
+            imprint: None,
+            extent: None,
+            responsibility: None,
+            series: None,
+            isbn: None,
+            material: Vec::new(),
+            icon: "content-text",
+            found: false,
+            cover_image: None,
+            cover_sketch: None,
+            items: 7,
+            serial: false,
+            signals: Vec::new(),
+            pills: (1..=5).map(pill).collect(),
+            more_items: 2,
+            digital: DigitalFiles::Hidden,
+            hosts: Vec::new(),
+            parts: 0,
+        };
+        let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
+        assert_eq!(shown, [1, 2, 3]);
+        assert_eq!(line.compact_more(), 4);
+        let few = InstanceLine {
+            pills: vec![pill(1)],
+            more_items: 0,
+            ..line
+        };
+        assert_eq!(few.compact_pills().len(), 1);
+        assert_eq!(few.compact_more(), 0);
+    }
 }

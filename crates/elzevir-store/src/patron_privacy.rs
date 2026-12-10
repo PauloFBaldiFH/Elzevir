@@ -23,6 +23,7 @@ const PERSONAL_KEYS: &[&str] = &[
     "date_of_birth",
     "email",
     "phone",
+    "mobile_number",
     "address",
     "staff_note",
     "extra",
@@ -61,18 +62,35 @@ pub(crate) fn anonymize(
     let mut identifiers = BTreeSet::from([cardnumber]);
     identifiers.extend(cpf);
     identifiers.extend(former_identifiers(connection, patron)?);
+    identifiers.extend(former_cards(connection, patron)?);
     scrub_audit_log(connection, identifiers)?;
     for sql in [
         // Item 3: the reading history and the ended holds stay, without the patron.
         "UPDATE returned_loans SET patron_id = NULL WHERE patron_id = ?1",
         "UPDATE ended_holds SET patron_id = NULL WHERE patron_id = ?1",
+        // A purchase suggestion stays for the library's history, without the reader and the
+        // note in the reader's words (docs/specs/acquisitions/suggestions.md, item 27).
+        "UPDATE suggestions SET patron_id = NULL, note = NULL WHERE patron_id = ?1",
         // Item 4: a notice keeps what it was about, not where it went.
         "UPDATE notices SET to_address = NULL WHERE patron_id = ?1",
         // The values of the additional fields go with the rest of the record
         // (docs/specs/circulation/patron-attributes.md, item 15).
         "DELETE FROM patron_field_values WHERE patron_id = ?1",
+        // The patron's Telegram chats (docs/specs/circulation/message-preferences.md,
+        // item 27).
+        "DELETE FROM telegram_links WHERE patron_id = ?1",
+        // The numbers of replaced cards (docs/specs/circulation/patrons.md, item 30).
+        "DELETE FROM patron_former_cards WHERE patron_id = ?1",
+        // A pending link to choose a password (docs/specs/opac/patron-account.md, item 34).
+        "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
+        // A request to change their details that waits (patron-account.md, item 52).
+        "DELETE FROM patron_detail_requests WHERE patron_id = ?1",
+        // The links on both sides, with the name of a guarantor outside the library
+        // (docs/specs/circulation/guarantors.md, item 7).
+        "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
         "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
-                cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL, address = NULL,
+                cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL, mobile_number = NULL,
+                address = NULL,
                 staff_note = NULL, password_hash = NULL, reading_history = 0,
                 anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
                 row_version = row_version + 1
@@ -106,6 +124,16 @@ fn former_identifiers(
         found.extend(pair?.into_iter().flatten());
     }
     Ok(found)
+}
+
+/// The numbers of the patron's replaced cards (docs/specs/circulation/patrons.md, item 30).
+fn former_cards(connection: &Connection, patron: PatronId) -> Result<Vec<String>, StoreError> {
+    let mut statement = connection
+        .prepare_cached("SELECT cardnumber FROM patron_former_cards WHERE patron_id = ?1")?;
+    let numbers = statement
+        .query_map([patron.0], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(numbers)
 }
 
 /// Item 5: every logged command that names one of the identifiers loses the personal

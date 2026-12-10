@@ -112,7 +112,7 @@ fn record(
     NewRecord {
         work_title: title.to_owned(),
         work_description,
-        hub,
+        hub: hub.map(elzevir_app::catalog::HubLink::Stored),
         relations: Vec::new(),
         classification: None,
         classification_scheme: None,
@@ -571,6 +571,7 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
             primary,
             identifiers: Vec::new(),
             name_parts: Vec::new(),
+            authority: None,
         })
         .collect();
     let CatalogOutput::Record { work, .. } = run(

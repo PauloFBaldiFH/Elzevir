@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{DetailCell, DetailValue, I18n};
 
 /// The form of one Work or one Instance.
 #[derive(Template)]
@@ -44,6 +44,17 @@ pub struct IdentifierChip {
     pub value: String,
     /// Where it opens, for an identifier that is a web address.
     pub href: Option<String>,
+}
+
+/// The LC relators offered by the form's relator cells (docs/specs/catalog/editing.md,
+/// item 45).
+#[derive(Template)]
+#[template(path = "staff_relators.html")]
+pub struct RelatorList {
+    /// The id the form's relator cells name.
+    pub id: &'static str,
+    /// Each relator: its code as the value, its term as the label.
+    pub options: Vec<FormOption>,
 }
 
 /// The history of a Work or an Instance (docs/specs/catalog/history.md).
@@ -95,7 +106,7 @@ pub struct FormField {
     pub ontology_label: &'static str,
     /// Whether the value came from the previous record and is not confirmed yet
     /// (docs/specs/catalog/record-creation.md, item 17).
-    pub inherited: bool,
+    pub inherited: Option<&'static str>,
 }
 
 impl FormField {
@@ -135,6 +146,29 @@ pub struct NewRecordForm<'a> {
     /// The search of authority sources in the "+ Authority" form, when authority sources
     /// are configured (docs/specs/catalog/authority-sources.md, items 16 to 19).
     pub authority_station: Option<AuthorityStation>,
+    /// How the new Work stands to a stored one, in the "+ Work" form
+    /// (docs/specs/catalog/record-creation.md, item 24).
+    pub relation: Option<RelationChoice>,
+}
+
+/// The choice of how a new Work stands to the stored Work it was opened from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelationChoice {
+    /// The stored Work's title.
+    pub work_title: String,
+    /// The choices, the first checked.
+    pub options: Vec<RelationOption>,
+}
+
+/// One way a new Work can stand to a stored one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RelationOption {
+    /// The BIBFRAME property, which the form sends.
+    pub property: &'static str,
+    /// Message key of its name.
+    pub label_key: &'static str,
+    /// Message key of what choosing it does.
+    pub hint_key: &'static str,
 }
 
 /// The search of authority sources under the "+ Authority" form's row.
@@ -151,6 +185,9 @@ pub struct AuthorityApproval {
     pub kind: &'static str,
     /// The heading.
     pub heading: String,
+    /// The kinds of its subdivisions, as the row's pieces name them, separated by spaces
+    /// (editing.md, item 53).
+    pub subdivisions: String,
     /// The control number, possibly empty.
     pub identifier: String,
     /// The source's name.
@@ -303,6 +340,8 @@ pub struct FormCell {
     pub column: FormColumn,
     /// Its value in this row.
     pub value: String,
+    /// For the column of a nested resource's statements, its lines (editing.md, item 57).
+    pub details: DetailCell,
 }
 
 impl FormCell {
@@ -311,6 +350,40 @@ impl FormCell {
     pub fn has_icons(&self) -> bool {
         matches!(&self.column.kind, ColumnKind::Select(options)
             if options.iter().any(|option| option.icon.is_some()))
+    }
+
+    /// The subdivisions of a subject row, each its kind's form name and its text, read
+    /// from the value [`FormCell::pieces_value`] wrote.
+    #[must_use]
+    pub fn pieces(&self) -> Vec<(&str, &str)> {
+        self.value
+            .split(PIECE_SEPARATOR)
+            .filter(|piece| !piece.is_empty())
+            .map(|piece| piece.split_once(KIND_SEPARATOR).unwrap_or(("topic", piece)))
+            .collect()
+    }
+
+    /// The value of a subject row's subdivisions cell: each kind's form name and text.
+    #[must_use]
+    pub fn pieces_value<'a>(pieces: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+        pieces
+            .into_iter()
+            .map(|(kind, text)| format!("{kind}{KIND_SEPARATOR}{text}"))
+            .collect::<Vec<_>>()
+            .join(&PIECE_SEPARATOR.to_string())
+    }
+
+    /// The option a coded cell shows: its value when the list has it, else `*` ("Other…").
+    #[must_use]
+    pub fn coded_choice(&self) -> &str {
+        match &self.column.kind {
+            ColumnKind::Coded(options)
+                if !options.iter().any(|option| option.value == self.value) =>
+            {
+                "*"
+            }
+            _ => &self.value,
+        }
     }
 
     /// The icon of the chosen option, empty when it has none.
@@ -327,6 +400,11 @@ impl FormCell {
     }
 }
 
+/// Between two subdivisions in a subdivisions cell's value: a character no heading holds.
+const PIECE_SEPARATOR: char = '\u{1e}';
+/// Between a subdivision's kind and its text.
+const KIND_SEPARATOR: char = '\u{1f}';
+
 /// How a column is entered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ColumnKind {
@@ -338,10 +416,29 @@ pub enum ColumnKind {
     Check,
     /// A whole number, sent as a number (`null` when empty).
     Number,
-    /// Several lines: the statements of a nested resource.
+    /// The statements of a nested resource, as named lines (editing.md, item 57).
     Details,
     /// Not shown: what the row was drawn from, sent back as it is.
     Hidden,
+    /// Not shown: the number of the stored entity chosen from the suggestions, sent as a
+    /// number (`null` when none was chosen; editing.md, item 43).
+    Chosen,
+    /// Free text offered the values of the page's `<datalist>` with this id, such as the
+    /// LC relators (editing.md, item 45).
+    Listed(&'static str),
+    /// A subject's subdivisions as typed pieces, each with one of these kinds
+    /// (editing.md, item 46).
+    Subdivisions(Vec<FormOption>),
+    /// Not shown: the control number of an authority record approved from a source,
+    /// sent as the heading's one link, nothing when empty (editing.md, item 54).
+    Approved,
+    /// Free text with its label shown beside it, and this message as the example
+    /// inside, for a short value that means nothing alone, such as an edition `23`
+    /// (editing.md, item 50).
+    Labelled(&'static str),
+    /// One of `options`, or "Other…" with a code typed, such as the source code of a
+    /// classification scheme (editing.md, item 49). The value sent is the code.
+    Coded(Vec<FormOption>),
 }
 
 /// One choice of a select.

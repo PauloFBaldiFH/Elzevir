@@ -62,7 +62,7 @@ impl std::str::FromStr for Id {
             .map_err(|e| e.to_string())
     }
 }
-fn new_id() -> Result<u128, getrandom::Error> {
+pub(crate) fn new_id() -> Result<u128, getrandom::Error> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes)?;
     Ok(u128::from_be_bytes(bytes))
@@ -144,7 +144,7 @@ fn audience(public: bool, actor: r::Operator) -> r::ReadAudience {
         r::ReadAudience::Staff(actor)
     }
 }
-fn offline_actor() -> r::Result<r::Operator> {
+pub(crate) fn offline_actor() -> r::Result<r::Operator> {
     r::Operator::try_from(&StaffIdentity {
         id: StaffId(0),
         login: "offline".into(),
@@ -325,7 +325,7 @@ fn show(
             f.id.0,
             f.role,
             f.access,
-            v.map(|v| v.seq),
+            v.map(|v| v.version.seq),
             f.label
         );
     }

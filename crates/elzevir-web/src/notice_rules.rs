@@ -12,8 +12,10 @@ use elzevir_app::circulation_rules::{
     CirculationDeskError, CirculationRefusal, NoticeChange, NoticeRules, OverdueNoticeRule,
     RuleBook,
 };
+use elzevir_app::notices::{PhoneChannel, PhoneTestError};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
 use elzevir_domain::patron::PatronCategoryId;
@@ -26,6 +28,7 @@ use crate::circulation_rules::{Names, choices, chosen, names, open};
 use crate::print_notices::built_in_text;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
+use crate::short_notices::built_in_short_text;
 use crate::{AppState, render};
 
 const PATH: &str = "/equipe/admin/avisos";
@@ -41,6 +44,7 @@ struct LevelFields {
 }
 
 /// The overdue rule being shown: its scope and, after a refusal, the levels as typed.
+#[derive(Default)]
 struct Shown {
     branch: Option<BranchId>,
     category: Option<PatronCategoryId>,
@@ -49,6 +53,10 @@ struct Shown {
     typed_text: Option<(NoticeTextKind, NoticeText)>,
     saved: bool,
     refused: Option<String>,
+    /// A short text as typed, after a refusal.
+    typed_short: Option<(NoticeTextKind, String)>,
+    /// What became of the test message just sent.
+    tested: Option<String>,
 }
 
 /// Query string of the page.
@@ -82,6 +90,7 @@ pub(crate) async fn notices(
                 typed_text: None,
                 saved: params.saved.is_some(),
                 refused: None,
+                ..Shown::default()
             };
             page(&state, &session, book, shown, StatusCode::OK).await
         }
@@ -183,6 +192,7 @@ pub(crate) async fn set_overdue_rule(
         typed_text: None,
         saved: false,
         refused: refusal,
+        ..Shown::default()
     };
     page(
         &state,
@@ -243,6 +253,7 @@ pub(crate) async fn set_due_notices(
             &fields,
             &format!(".{}", category.0),
             due_notices_of(&stored, *category),
+            crate::due_notices::Boxes::of(&state),
         ) else {
             let shown = Shown {
                 branch: None,
@@ -251,6 +262,7 @@ pub(crate) async fn set_due_notices(
                 typed_text: None,
                 saved: false,
                 refused: Some(state.inner.i18n.get("due-notices-error-days")),
+                ..Shown::default()
             };
             return page(
                 &state,
@@ -351,14 +363,29 @@ async fn page(
                 let notices = due_notices_of(&stored, *id);
                 (
                     name.clone(),
-                    crate::due_notices::form_of(notices, format!(".{}", id.0)),
+                    crate::due_notices::form_of(
+                        notices,
+                        format!(".{}", id.0),
+                        crate::due_notices::Boxes::of(state),
+                    ),
                 )
             })
             .collect(),
+        // The decisions on purchase suggestions only while the library takes them
+        // (suggestions.md, item 24).
         texts: NoticeTextKind::ALL
             .iter()
-            .map(|kind| text_form(t, &stored, shown.typed_text.as_ref(), *kind))
+            .filter(|kind| {
+                state.suggestion_settings.is_some()
+                    || !matches!(kind, NoticeTextKind::Suggestion(_))
+            })
+            .map(|kind| {
+                let typed = (shown.typed_text.as_ref(), shown.typed_short.as_ref());
+                text_form(t, &stored, typed, *kind)
+            })
             .collect(),
+        phone: state.phone.is_some(),
+        tested: shown.tested,
         saved: shown.saved,
         refused: shown.refused,
     });
@@ -376,13 +403,30 @@ fn refusal_text(t: &I18n, refusal: &CirculationRefusal) -> String {
     }
 }
 
+/// A notice's texts as typed, after a refusal: the e-mail text and the short one.
+type Typed<'a> = (
+    Option<&'a (NoticeTextKind, NoticeText)>,
+    Option<&'a (NoticeTextKind, String)>,
+);
+
 /// The form of one notice's text: as typed, the library's, or the built-in one.
 fn text_form(
     t: &I18n,
     stored: &NoticeRules,
-    typed: Option<&(NoticeTextKind, NoticeText)>,
+    (typed, typed_short): Typed<'_>,
     kind: NoticeTextKind,
 ) -> NoticeTextForm {
+    let short_own = stored
+        .short_texts
+        .iter()
+        .find(|(stored, _)| *stored == kind)
+        .map(|(_, text)| text);
+    let short = typed_short
+        .filter(|(typed, _)| *typed == kind)
+        .map(|(_, text)| text)
+        .or(short_own)
+        .cloned()
+        .unwrap_or_else(|| built_in_short_text(t, kind));
     let own = stored
         .texts
         .iter()
@@ -404,12 +448,14 @@ fn text_form(
         kind: kind.as_str(),
         title: t.get(&format!(
             "notices-text-{}",
-            kind.as_str().to_ascii_lowercase()
+            kind.as_str().to_ascii_lowercase().replace('_', "-")
         )),
         subject: text.subject,
         body: text.body,
         placeholders: t.get_with("notices-text-placeholders", "list", &placeholders),
         own: own.is_some(),
+        short,
+        short_own: short_own.is_some(),
     }
 }
 
@@ -466,6 +512,7 @@ pub(crate) async fn set_text(
         typed_text: Some((kind, typed)),
         saved: false,
         refused: Some(refused),
+        ..Shown::default()
     };
     page(
         &state,
@@ -475,6 +522,108 @@ pub(crate) async fn set_text(
         StatusCode::UNPROCESSABLE_ENTITY,
     )
     .await
+}
+
+/// The posted short text of one notice.
+#[derive(Deserialize)]
+pub(crate) struct ShortTextFields {
+    csrf: String,
+    kind: String,
+    text: String,
+    /// Present when the built-in text is wanted back.
+    default: Option<String>,
+}
+
+/// `POST /equipe/admin/avisos/textos-curtos`: the library's short text of a notice for the
+/// phone; the built-in text, or the button that asks for it, removes the library's
+/// (docs/specs/circulation/message-preferences.md, item 23).
+pub(crate) async fn set_short_text(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<ShortTextFields>,
+) -> Response {
+    let (session, book) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(kind) = NoticeTextKind::from_name(&fields.kind) else {
+        return (StatusCode::BAD_REQUEST, "unknown notice").into_response();
+    };
+    let t = &state.inner.i18n;
+    let text = (fields.default.is_none() && fields.text.trim() != built_in_short_text(t, kind))
+        .then(|| fields.text.clone());
+    let refused = match apply(&book, &session, NoticeChange::ShortText { kind, text }).await {
+        Ok(()) => {
+            return Redirect::to(&format!("{PATH}?saved=1#notice-texts")).into_response();
+        }
+        Err(CirculationDeskError::Refused(refusal)) => refusal_text(t, &refusal),
+        Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_)) => {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+    };
+    let shown = Shown {
+        typed_short: Some((kind, fields.text)),
+        refused: Some(refused),
+        ..Shown::default()
+    };
+    page(
+        &state,
+        &session,
+        book,
+        shown,
+        StatusCode::UNPROCESSABLE_ENTITY,
+    )
+    .await
+}
+
+/// The posted test message.
+#[derive(Deserialize)]
+pub(crate) struct TestFields {
+    csrf: String,
+    number: String,
+}
+
+/// `POST /equipe/admin/avisos/teste`: a test message to a typed mobile number, by the
+/// library's channels; nothing is recorded (docs/specs/circulation/message-preferences.md,
+/// item 24).
+pub(crate) async fn send_test(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<TestFields>,
+) -> Response {
+    let (session, book) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(phone) = state.phone.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let t = &state.inner.i18n;
+    let key = match MobileNumber::read(&fields.number, &state.inner.config.numbers) {
+        Err(_) => "notices-test-bad-number",
+        Ok((number, _)) => {
+            let text = t.get("notices-test-text");
+            match tokio::task::spawn_blocking(move || phone.send_test(&number, &text)).await {
+                Ok(Ok(PhoneChannel::WhatsApp)) => "notices-test-sent-whatsapp",
+                Ok(Ok(PhoneChannel::Sms)) => "notices-test-sent-sms",
+                // A typed number has no chat; the channel never takes the test.
+                Ok(Ok(PhoneChannel::Telegram)) => "notices-test-sent-telegram",
+                Ok(Err(PhoneTestError::NotTaken)) => "notices-test-not-taken",
+                Ok(Err(PhoneTestError::Unreachable)) | Err(_) => "notices-test-unreachable",
+            }
+        }
+    };
+    let shown = Shown {
+        tested: Some(t.get(key)),
+        ..Shown::default()
+    };
+    page(&state, &session, book, shown, StatusCode::OK).await
 }
 
 /// The form's fields for stored levels.

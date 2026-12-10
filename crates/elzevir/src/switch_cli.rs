@@ -8,17 +8,19 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use clap::Args;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::import::authority::koha_headings::KohaHeadings;
 use elzevir_app::import::koha_sql::{DatabaseCatalog, UnreadableRecord, read_database_catalog};
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_koha_database};
 use elzevir_app::koha_migration::{
     HolidayLeftover, HolidayTable, KohaCalendarMigrated, KohaPlan, KohaRulesMigrated, RuleLeftover,
-    TransferLimitsLeft, plan,
+    TransferLimitsLeft, plan_with,
 };
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
 use elzevir_app::koha_types::TypeTranslationSource;
@@ -46,6 +48,21 @@ pub(crate) struct SwitchFromKohaArgs {
     data_dir: PathBuf,
     /// The dump `koha-dump` wrote (`.sql` or `.sql.gz`).
     dump: PathBuf,
+    /// Language of the Koha news and pages kept, `en` or `pt-BR`; the system's without it.
+    #[arg(long)]
+    lang: Option<String>,
+    /// Koha's `upload_path` (`koha-dump --uploaded_files` archives it): the public files
+    /// that records link to become published deposits.
+    #[arg(long)]
+    koha_uploads: Option<PathBuf>,
+    /// Koha's temporary directory (`koha-dump --uploaded_temp_files` archives its
+    /// `koha_<instance>_upload`), for the public temporary uploads records link to.
+    #[arg(long)]
+    koha_temporary_uploads: Option<PathBuf>,
+    /// The ISO 4217 code of a Koha currency whose `isocode` and name are none, as
+    /// `REAL=BRL`; repeat it for each (docs/specs/acquisitions/budgets.md, item 7).
+    #[arg(long = "currency", value_name = "NAME=CODE")]
+    currencies: Vec<String>,
 }
 
 /// Everything read from the dump before the first write (item 4).
@@ -54,14 +71,22 @@ struct Read {
     config_path: PathBuf,
     catalog: DatabaseCatalog,
     plan: KohaPlan,
+    /// The library's day the dump was read on.
+    today: jiff::civil::Date,
+    /// `MARCOrgCode`, the agency of authority records without `003` (authority-merge.md,
+    /// item 37).
+    org_code: Option<String>,
 }
 
 /// Reads the dump three times, then writes each step in order and prints the report
 /// (items 2 to 12).
 pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     // Locked first: with a server running on the directory, nothing is read (item 2).
-    let data = open_store(&args.data_dir)?;
-    let store = &data.store;
+    let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
+    crate::koha_currencies_cli::names(&args.currencies)?;
+    let crate::DataDir { store, _lock: lock } = open_store(&args.data_dir)?;
+    let (store, lock) = (Arc::new(store), Arc::new(lock));
+    let store = &store;
     if store
         .holds_catalog_or_koha_patrons()
         .map_err(|e| e.to_string())?
@@ -100,6 +125,16 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let attributes = crate::koha_attributes_cli::migrate(store, &read.plan)
         .map_err(|e| format!("patron attributes: {e}"))?;
     report.push(crate::koha_attributes_cli::report(&read.plan, &attributes));
+    let guarantors = crate::koha_guarantors_cli::migrate(store, &read.plan)
+        .map_err(|e| format!("guarantors: {e}"))?;
+    report.push(crate::koha_guarantors_cli::report(&read.plan, &guarantors));
+    let (contents, contents_read) =
+        crate::koha_contents_cli::migrate(store, &read.plan, language, read.today)
+            .map_err(|e| format!("news and pages: {e}"))?;
+    report.push(crate::koha_contents_cli::report(&contents, &contents_read));
+    crate::koha_appearance_cli::migrate(store, &read.config.report)
+        .map_err(|e| format!("appearance: {e}"))?;
+    report.push(crate::koha_appearance_cli::report(&read.config.report));
 
     let started = Instant::now();
     let item_types = create_item_types(store, &read.catalog, &read.plan)
@@ -119,16 +154,25 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(step("calendar", started.elapsed()));
     report.push(calendar_report(&read.plan, &calendar));
 
+    // Before the catalog, so its headings find the records (authority-merge.md, item 36).
+    let started = Instant::now();
+    let rows = std::mem::take(&mut read.catalog.authorities);
+    let (authorities, headings) =
+        crate::koha_authorities_cli::migrate(store, ORIGIN, &rows, read.org_code.as_deref())
+            .map_err(|e| format!("authority records: {e}"))?;
+    drop(rows);
+    report.push(step("authority records", started.elapsed()));
+    report.push(crate::koha_authorities_cli::report(&authorities));
+
     let started = Instant::now();
     let biblionumbers: Vec<u64> = read.catalog.biblionumbers().collect();
     let unreadable = std::mem::take(&mut read.catalog.unreadable);
-    let skipped_authorities = read.catalog.skipped_authorities;
-    let imported = import_catalog(store, read.catalog).map_err(|e| format!("catalog: {e}"))?;
+    let followed = read.catalog.follow_headings(&headings);
+    let imported =
+        import_catalog(store, read.catalog, headings).map_err(|e| format!("catalog: {e}"))?;
     report.push(step("catalog", started.elapsed()));
     report.push(catalog_report(&imported, &biblionumbers, &unreadable));
-    if let Some(notice) = authority_notice(skipped_authorities) {
-        report.push(notice);
-    }
+    report.push(crate::koha_authorities_cli::headings_report(&followed));
 
     let started = Instant::now();
     let (circulation, accounts, history) =
@@ -141,11 +185,79 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
         .map_err(|e| format!("item statuses: {e}"))?;
     report.push(crate::koha_statuses_cli::report(&read.plan, &statuses));
 
+    migrate_files(store, (args, lock), &read.plan, &mut report)?;
+
     let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));
     report.push(format!("search index: {indexed} documents\n"));
     print!("{}", report.concat());
+    Ok(())
+}
+
+/// The covers, the serial patterns, the purchase suggestions, the saved searches and the
+/// digital files, after the catalog (items 9 and 9a).
+fn migrate_files(
+    store: &Arc<ElzevirStore>,
+    (args, lock): (&SwitchFromKohaArgs, Arc<crate::InstitutionLock>),
+    plan: &KohaPlan,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let (covers, covers_read) =
+        crate::koha_covers_cli::migrate(store, plan).map_err(|e| format!("covers: {e}"))?;
+    report.push(step("covers", started.elapsed()));
+    report.push(crate::koha_covers_cli::report(&covers, &covers_read));
+
+    let (serials, serials_read) = crate::koha_serials_cli::migrate(store, plan)
+        .map_err(|e| format!("serial frequencies and patterns: {e}"))?;
+    report.push(crate::koha_serials_cli::report(&serials, &serials_read));
+    let (subscriptions, subscriptions_read) =
+        crate::koha_serials_cli::migrate_subscriptions(store, plan)
+            .map_err(|e| format!("serial subscriptions: {e}"))?;
+    report.push(crate::koha_serials_cli::subscriptions_report(
+        &subscriptions,
+        &subscriptions_read,
+    ));
+
+    // Checked before the first write by `run`.
+    let names = crate::koha_currencies_cli::names(&args.currencies)?;
+    let (currencies, currencies_read) = crate::koha_currencies_cli::migrate(store, plan, &names)
+        .map_err(|e| format!("currencies: {e}"))?;
+    report.push(crate::koha_currencies_cli::report(
+        &currencies,
+        &currencies_read,
+    ));
+    let (budgets, budgets_read) = crate::koha_budgets_cli::migrate(store, plan)
+        .map_err(|e| format!("budgets and funds: {e}"))?;
+    report.push(crate::koha_budgets_cli::report(&budgets, &budgets_read));
+
+    let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(store, plan)
+        .map_err(|e| format!("purchase suggestions: {e}"))?;
+    report.push(crate::koha_suggestions_cli::report(
+        &suggestions,
+        &suggestions_read,
+    ));
+
+    let searches = crate::koha_search_filters_cli::migrate(store, plan)
+        .map_err(|e| format!("search filters: {e}"))?;
+    report.push(crate::koha_search_filters_cli::report(&searches));
+
+    let started = Instant::now();
+    let uploads = crate::koha_uploads_cli::migrate(
+        &crate::koha_uploads_cli::Uploads {
+            store,
+            data: (&args.data_dir, lock),
+            koha: crate::koha_uploads_cli::KohaFolders {
+                permanent: args.koha_uploads.as_deref(),
+                temporary: args.koha_temporary_uploads.as_deref(),
+            },
+        },
+        plan,
+    )
+    .map_err(|e| format!("digital files: {e}"))?;
+    report.push(step("digital files", started.elapsed()));
+    report.push(crate::koha_uploads_cli::report(&uploads));
     Ok(())
 }
 
@@ -157,33 +269,41 @@ fn step(name: &str, took: Duration) -> String {
 fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
     let dumped =
         |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
-    let preferences = read_preferences(open(&args.dump)?).map_err(dumped)?;
-    let config = prefs_config(&preferences);
+    let dump = read_preferences(open(&args.dump)?).map_err(dumped)?;
+    let org_code = dump
+        .preferences
+        .iter()
+        .find(|preference| preference.name.eq_ignore_ascii_case("MARCOrgCode"))
+        .map(|preference| preference.value.clone());
+    let config = prefs_config(&dump);
     // The importer only writes what the server reads; a failure here is a bug.
     crate::config::check(&config.toml)
         .map_err(|e| format!("the configuration written would not be read: {e}"))?;
     let library = args.data_dir.join(CONFIG);
     let review = args.data_dir.join(REVIEW_CONFIG);
-    let (config_path, zone) = if exists(&library)? {
+    let (config_path, loaded) = if exists(&library)? {
         if exists(&review)? {
             return Err(format!(
                 "{} already exists: move it away before switching",
                 review.display()
             ));
         }
-        (review, crate::config::load(&args.data_dir)?.time_zone)
+        (review, crate::config::load(&args.data_dir)?)
     } else {
         let loaded = crate::config::from_text(&args.data_dir, &library, Some(&config.toml))?;
-        (library, loaded.time_zone)
+        (library, loaded)
     };
+    let zone = loaded.time_zone;
     let catalog = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
-    let plan = plan(open(&args.dump)?, today, &zone).map_err(dumped)?;
+    let plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
     Ok(Read {
         config,
         config_path,
         catalog,
         plan,
+        today,
+        org_code,
     })
 }
 
@@ -371,24 +491,30 @@ fn calendar_report(plan: &KohaPlan, done: &KohaCalendarMigrated) -> String {
 }
 
 /// The catalog through the path of the Koha SQL import (item 8).
-fn import_catalog(store: &ElzevirStore, catalog: DatabaseCatalog) -> Result<ImportReport, String> {
+fn import_catalog(
+    store: &ElzevirStore,
+    catalog: DatabaseCatalog,
+    headings: KohaHeadings,
+) -> Result<ImportReport, String> {
     let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
     let switch = std::env::var("ELZEVIR_SERIAL").ok();
     let options = ImportOptions {
         parallelism: Parallelism::from_serial_switch(switch.as_deref(), "import", cores),
         origin: Some(ORIGIN.to_owned()),
         translations: store.type_translations().map_err(|e| e.to_string())?,
+        // Only when records moved, so a dump without authorities maps as before.
+        koha_headings: (!headings.is_empty()).then(|| Arc::new(headings)),
         ..ImportOptions::default()
     };
     import_koha_database(catalog, store, &options).map_err(|e| e.to_string())
 }
 
-pub(crate) fn authority_notice(rows: u64) -> Option<String> {
+/// What verification says of `auth_header` (koha-cutover.md, item 8).
+pub(crate) fn authority_notice(rows: usize) -> Option<String> {
     (rows > 0).then(|| {
-        format!("standalone authorities: {rows} auth_header rows outside the Koha cutover\n")
+        format!("standalone authorities: {rows} auth_header rows, brought as authority records\n")
     })
 }
-
 /// The catalog counts, naming refused records and Items by Koha's `biblionumber` (item 11),
 /// and the records set aside because their MARCXML cannot be read (item 8).
 fn catalog_report(
@@ -458,7 +584,17 @@ fn build_index(store: &ElzevirStore, data_dir: &Path) -> Result<u64, String> {
         parallelism,
         batch: crate::INDEX_BATCH,
     };
-    elzevir_app::search::index_pending(store, store, &index, &options)
+    let indexed = elzevir_app::search::index_pending(store, store, &index, &options)
         .map(|report| report.indexed)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    let subscriptions = crate::open_subscription_index(data_dir)?;
+    elzevir_app::subscription_search::index_subscriptions_until(
+        store,
+        store,
+        &subscriptions,
+        crate::INDEX_BATCH,
+        || false,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(indexed)
 }

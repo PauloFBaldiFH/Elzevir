@@ -8,29 +8,29 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::batch::ItemRefusal;
-use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::catalog::{
     CatalogOutput, CatalogRefusal, InstanceChange, InstanceUpdate, PropertyEdit,
     PropertyStatements, WorkChange, WorkUpdate,
 };
+use elzevir_app::classification_rows::{ClassificationRow, changes_of};
 use elzevir_app::editing::{
     Edit, EditFailed, FieldError, IsbnCheck, check_isbn, validate_instance_changes,
     validate_work_changes,
 };
+use elzevir_app::instance_move::Removed;
 use elzevir_app::items::RowRefusal;
 use elzevir_app::listing::{FamilyCursor, FamilyHead, sort_key};
 use elzevir_app::staff::Permission;
 use elzevir_app::statement_rows::{StatementRows, statements_of};
-use elzevir_app::suggestions::{AuthoritySuggestions, SUGGESTION_LIMIT, lookup_prefix};
 use elzevir_app::worklist::SavedListRefusal;
-use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use elzevir_web_templates::url_encode;
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
-use crate::record_form::{agent_name, subject_name};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -56,6 +56,11 @@ pub(crate) enum FormChange<C> {
         #[serde(rename = "Statements")]
         rows: StatementRows,
     },
+    /// `{"Classifications": [...]}`: a Work's classifications (editing.md, item 50).
+    Classifications {
+        #[serde(rename = "Classifications")]
+        rows: Vec<ClassificationRow>,
+    },
     /// Any other change.
     Model(C),
 }
@@ -67,12 +72,17 @@ fn read_rows<M, C>(
     changes: Vec<FormChange<M>>,
     model: fn(M) -> C,
     statements: fn(String, Vec<Statement>) -> C,
+    classifications: fn(&[ClassificationRow]) -> Result<Vec<C>, FieldError>,
 ) -> Result<Vec<C>, Vec<FieldError>> {
     let mut errors = Vec::new();
     let mut read = Vec::new();
     for change in changes {
         match change {
             FormChange::Model(change) => read.push(model(change)),
+            FormChange::Classifications { rows } => match classifications(&rows) {
+                Ok(changes) => read.extend(changes),
+                Err(error) => errors.push(error),
+            },
             FormChange::Statements { rows } => match statements_of(kind, &rows) {
                 Ok((property, list)) => read.push(statements(property.to_owned(), list)),
                 Err(error) => errors.push(error),
@@ -98,7 +108,17 @@ pub(crate) fn work_changes(
             property,
             statements,
         },
+        |rows| changes_of(rows).map(Vec::from),
     )
+}
+
+/// Classification rows sent for anything but a Work: only the Work's form has them, and
+/// the rows of other entities' classifications are statements.
+fn not_of_a_work<C>(_: &[ClassificationRow]) -> Result<Vec<C>, FieldError> {
+    Err(FieldError {
+        field: "classification",
+        message_key: "edit-error-statement",
+    })
 }
 
 /// The changes of an Instance as the screen sends them, the rows of each property read.
@@ -113,6 +133,7 @@ pub(crate) fn instance_changes(
             property,
             statements,
         },
+        not_of_a_work,
     )
 }
 
@@ -142,7 +163,7 @@ struct Created {
 /// The listing page that starts at the family of a new Work outside any Hub. Families
 /// are ordered by sort key and then by head, Works by id, so the page after the same key
 /// with the id before starts at this Work.
-fn family_page(title: &str, work: WorkId) -> String {
+pub(crate) fn family_page(title: &str, work: WorkId) -> String {
     let before = FamilyCursor {
         sort_key: sort_key(title),
         head: FamilyHead::Work(WorkId(work.0 - 1)),
@@ -154,11 +175,67 @@ fn family_page(title: &str, work: WorkId) -> String {
     )
 }
 
+/// The listing page that starts with the Hub's family, which sorts by the Hub's title
+/// and comes before any Work of that title (docs/specs/catalog/record-creation.md,
+/// item 27).
+pub(crate) fn hub_page(title: &str, hub: HubId) -> String {
+    let before = FamilyCursor {
+        sort_key: sort_key(title),
+        head: FamilyHead::Hub(HubId(hub.0 - 1)),
+    };
+    format!(
+        "/equipe/acervo?after={}#f-h{}",
+        url_encode(&before.token()),
+        hub.0
+    )
+}
+
 /// The answer to a saved batch of Items (docs/specs/catalog/items.md, item 14).
 #[derive(Serialize)]
 struct SavedItems {
     version: i64,
     ids: Vec<i64>,
+}
+
+/// The answer to a moved Item (docs/specs/catalog/moving.md, item 12): both records and
+/// the holds that went with it.
+#[derive(Serialize)]
+struct MovedItem {
+    from: i64,
+    to: i64,
+    holds: usize,
+}
+
+/// The answer to a Hub turned into a series (docs/specs/catalog/series.md, item 6).
+#[derive(Serialize)]
+struct SeriesMade {
+    /// The Works, now volumes of the series.
+    works: Vec<i64>,
+}
+
+/// The answer to a moved Instance (docs/specs/catalog/moving.md, item 25).
+#[derive(Serialize)]
+struct MovedInstance {
+    from: i64,
+    to: i64,
+    /// Whether the emptied source Work was removed.
+    removed: bool,
+}
+
+/// The answer to an unlinked authority (docs/specs/catalog/authorities.md, item 24).
+#[derive(Serialize)]
+struct UnlinkedAuthority {
+    /// How many Works no longer name it.
+    works: usize,
+}
+
+/// The answer to a merge (docs/specs/catalog/authority-merge.md, item 16).
+#[derive(Serialize)]
+struct MergedAuthorities {
+    /// How many Works now name the kept authority instead of the removed one.
+    works: usize,
+    /// Where the kept authority's block is read.
+    kept: String,
 }
 
 /// One refused cell of a batch of Items, with its message in the interface language.
@@ -250,6 +327,19 @@ struct Conflict {
 #[derive(Serialize)]
 struct Invalid {
     errors: Vec<FieldMessage>,
+    /// For a rename to another authority's heading, the merge dialog with that authority
+    /// chosen (docs/specs/catalog/authority-merge.md, item 15).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    merge: Option<MergeLink>,
+}
+
+/// "Merge with it…": the dialog of the renamed authority, the one that has the heading
+/// chosen to be kept.
+#[derive(Serialize)]
+struct MergeLink {
+    endpoint: String,
+    choose: String,
+    label: String,
 }
 
 /// `POST /equipe/acervo/obra/{id}`.
@@ -341,6 +431,7 @@ pub(crate) async fn edit_described(
             property,
             statements,
         },
+        not_of_a_work,
     );
     let changes = match read {
         Ok(changes) => changes,
@@ -410,7 +501,11 @@ pub(crate) fn invalid(state: &AppState, errors: &[FieldError]) -> Response {
             message: t.get(error.message_key),
         })
         .collect();
-    (StatusCode::UNPROCESSABLE_ENTITY, Json(Invalid { errors })).into_response()
+    let invalid = Invalid {
+        errors,
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
 /// The answer to a stored edit; `new_title` is the title of a new family, if any.
@@ -447,6 +542,50 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
             items,
         })
         .into_response(),
+        CatalogOutput::ExpressionAdded {
+            hub,
+            hub_title,
+            instance,
+            ..
+        } => (
+            StatusCode::CREATED,
+            Json(Created {
+                instance: instance.0,
+                family: Some(hub_page(&hub_title, hub)),
+            }),
+        )
+            .into_response(),
+        CatalogOutput::ItemMoved {
+            from, to, holds, ..
+        } => Json(MovedItem {
+            from: from.0,
+            to: to.0,
+            holds,
+        })
+        .into_response(),
+        CatalogOutput::InstanceMoved {
+            from, to, removed, ..
+        } => Json(MovedInstance {
+            from: from.0,
+            to: to.0,
+            removed: removed != Removed::Nothing,
+        })
+        .into_response(),
+        CatalogOutput::AuthorityUnlinked { works } => {
+            Json(UnlinkedAuthority { works: works.len() }).into_response()
+        }
+        CatalogOutput::AuthoritiesMerged { kept, works } => Json(MergedAuthorities {
+            works: works.len(),
+            kept: match kept {
+                LinkedAuthority::Agent(id) => format!("/equipe/acervo/autoridade/{}/campos", id.0),
+                LinkedAuthority::Subject(id) => format!("/equipe/acervo/assunto/{}/campos", id.0),
+            },
+        })
+        .into_response(),
+        CatalogOutput::HubTurnedSeries { works, .. } => Json(SeriesMade {
+            works: works.into_iter().map(|work| work.0).collect(),
+        })
+        .into_response(),
         CatalogOutput::InstanceAdded { instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
@@ -462,8 +601,14 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
 pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit) -> Response {
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let actor = session.identity.id;
+    let renamed = match &edit {
+        Edit::Agent(update) => Some(LinkedAuthority::Agent(update.agent)),
+        Edit::Subject(update) => Some(LinkedAuthority::Subject(update.subject)),
+        _ => None,
+    };
     let new_title = match &edit {
         Edit::NewRecord(record) => Some(record.work_title.clone()),
+        Edit::NewRelatedWork(new) => Some(new.record.work_title.clone()),
         _ => None,
     };
     let outcome = tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await;
@@ -493,40 +638,21 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             | CatalogRefusal::UnknownInstance(_)
             | CatalogRefusal::UnknownEntity(_)
             | CatalogRefusal::UnknownAgent(_)
-            | CatalogRefusal::UnknownSubject(_),
+            | CatalogRefusal::UnknownSubject(_)
+            | CatalogRefusal::UnknownItem(_)
+            | CatalogRefusal::UnknownHub(_),
         ))) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::SubjectHeadingTaken(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "heading",
-                message_key: "edit-error-subject-taken",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::SubdivisionsChanged(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "heading",
-                message_key: "edit-error-subdivisions",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::AlreadyLinked(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "link",
-                message_key: "link-error-already-linked",
-            }],
-        ),
-        // Joining two agents is a merge, not a rename (docs/specs/catalog/authorities.md).
-        Ok(Err(EditFailed::Refused(CatalogRefusal::AgentHeadingTaken(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "heading",
-                message_key: "edit-error-heading-taken",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(refusal))) => {
-            (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response()
+        Ok(Err(EditFailed::Refused(CatalogRefusal::HubWorksChanged(_)))) => {
+            StatusCode::CONFLICT.into_response()
         }
+        Ok(Err(EditFailed::Refused(
+            refusal @ (CatalogRefusal::AgentHeadingTaken { .. }
+            | CatalogRefusal::SubjectHeadingTaken { .. }),
+        ))) => heading_taken(state, &refusal, renamed),
+        Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
+            Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
+            None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
+        },
         Ok(Err(EditFailed::Busy)) => (
             StatusCode::SERVICE_UNAVAILABLE,
             [(axum::http::header::RETRY_AFTER, "1")],
@@ -538,62 +664,55 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
     }
 }
 
-/// Query string of a suggestion lookup.
-#[derive(Deserialize)]
-pub(crate) struct SuggestParams {
-    #[serde(default)]
-    q: String,
-}
-
-/// One suggested agent or subject, as the form's row wants it.
-#[derive(Serialize)]
-struct Suggestion {
-    heading: String,
-    kind: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    thesaurus: Option<String>,
-}
-
-/// `GET /equipe/acervo/sugestoes/agentes?q=` (docs/specs/catalog/editing.md, item 33).
-pub(crate) async fn suggest_agents(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Query(params): Query<SuggestParams>,
+/// A rename refused because another authority has the heading: joining two authorities
+/// is a merge, not a rename (docs/specs/catalog/authorities.md). The message goes beside the
+/// field, with "Merge with it…" when the renamed authority is known (item 15).
+fn heading_taken(
+    state: &AppState,
+    refusal: &CatalogRefusal,
+    renamed: Option<LinkedAuthority>,
 ) -> Response {
-    suggest(&state, &headers, params.q, |port, prefix| {
-        port.agents(prefix, SUGGESTION_LIMIT).map(|agents| {
-            agents
-                .into_iter()
-                .map(|agent| Suggestion {
-                    heading: agent.heading,
-                    kind: agent_name(agent.kind),
-                    thesaurus: None,
-                })
-                .collect()
-        })
-    })
-    .await
+    let t = &state.inner.i18n;
+    let (key, other) = match refusal {
+        CatalogRefusal::AgentHeadingTaken { other, .. } => {
+            ("edit-error-heading-taken", LinkedAuthority::Agent(*other))
+        }
+        CatalogRefusal::SubjectHeadingTaken { other, .. } => {
+            ("edit-error-subject-taken", LinkedAuthority::Subject(*other))
+        }
+        _ => return (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
+    };
+    let invalid = Invalid {
+        errors: vec![FieldMessage {
+            field: "heading",
+            key,
+            message: t.get(key),
+        }],
+        merge: renamed.map(|renamed| MergeLink {
+            endpoint: crate::authority_merge::endpoint(renamed),
+            choose: crate::authority_merge::chosen(other),
+            label: t.get("merge-with-it"),
+        }),
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
-/// `GET /equipe/acervo/sugestoes/assuntos?q=`.
-pub(crate) async fn suggest_subjects(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Query(params): Query<SuggestParams>,
-) -> Response {
-    suggest(&state, &headers, params.q, |port, prefix| {
-        port.subjects(prefix, SUGGESTION_LIMIT).map(|subjects| {
-            subjects
-                .into_iter()
-                .map(|subject| Suggestion {
-                    heading: subject.heading,
-                    kind: subject_name(subject.kind),
-                    thesaurus: subject.thesaurus,
-                })
-                .collect()
-        })
+/// The field a refusal belongs to and its message, for the refusals shown beside a field
+/// of the form or the dialog.
+const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'static str)> {
+    Some(match refusal {
+        CatalogRefusal::SubdivisionsChanged(_) => ("heading", "edit-error-subdivisions"),
+        CatalogRefusal::ItemAlreadyThere(_) => ("to", "move-already-there"),
+        CatalogRefusal::InstanceAlreadyThere(_) => ("to", "move-instance-already-there"),
+        CatalogRefusal::WorkStillRelated(_) => ("emptied", "move-work-related"),
+        CatalogRefusal::NotLinked(_) => ("works", "unlink-error-not-linked"),
+        CatalogRefusal::NothingToUnlink => ("works", "unlink-error-nothing"),
+        CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
+        CatalogRefusal::MergeIntoItself => ("para", "merge-error-itself"),
+        CatalogRefusal::MergeKindDiffers => ("para", "merge-error-kind"),
+        CatalogRefusal::MergeBothHaveRecords => ("para", "merge-error-records"),
+        _ => return None,
     })
-    .await
 }
 
 /// What the ISBN field shows when the cataloguer leaves it: the value it holds, and a
@@ -606,6 +725,31 @@ struct IsbnAnswer {
     note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    /// The stored Instance with this ISBN, for a new Instance (record-creation.md, item 35).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    existing: Option<StoredIsbn>,
+}
+
+/// The stored Instance an ISBN already names.
+#[derive(Serialize)]
+struct StoredIsbn {
+    /// "Already in the catalog:", in the screen's language.
+    label: String,
+    title: String,
+    /// The listing page of its family.
+    page: String,
+    /// "Open", in the screen's language.
+    open: String,
+}
+
+/// The query of the ISBN check.
+#[derive(Deserialize)]
+pub(crate) struct IsbnParams {
+    #[serde(default)]
+    q: String,
+    /// Present for a new Instance, which also asks for a stored one (item 35).
+    #[serde(default)]
+    nova: Option<String>,
 }
 
 /// `GET /equipe/acervo/isbn?q=` (docs/specs/catalog/editing.md, item 38): the check the
@@ -613,13 +757,13 @@ struct IsbnAnswer {
 pub(crate) async fn check_isbn_field(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(params): Query<SuggestParams>,
+    Query(params): Query<IsbnParams>,
 ) -> Response {
     if current_session(&state, &headers).is_none() {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let t = &state.inner.i18n;
-    let answer = match check_isbn(&params.q) {
+    let mut answer = match check_isbn(&params.q) {
         IsbnCheck::Empty => IsbnAnswer::default(),
         IsbnCheck::Invalid => IsbnAnswer {
             error: Some(t.get("edit-error-isbn")),
@@ -637,23 +781,19 @@ pub(crate) async fn check_isbn_field(
             },
             value: Some(isbn13),
             error: None,
+            existing: None,
         },
     };
+    if params.nova.is_some()
+        && let Some(isbn) = answer.value.clone()
+        && let Some((title, page)) = crate::duplicates::stored_isbn(&state, &isbn).await
+    {
+        answer.existing = Some(StoredIsbn {
+            label: t.get("isbn-existing"),
+            title,
+            page,
+            open: t.get("duplicates-open"),
+        });
+    }
     Json(answer).into_response()
-}
-
-type Lookup = fn(&dyn AuthoritySuggestions, &str) -> Result<Vec<Suggestion>, CatalogReadError>;
-
-async fn suggest(state: &AppState, headers: &HeaderMap, typed: String, lookup: Lookup) -> Response {
-    if current_session(state, headers).is_none() {
-        return StatusCode::UNAUTHORIZED.into_response();
-    }
-    let Some(prefix) = lookup_prefix(&typed).map(str::to_owned) else {
-        return Json(Vec::<Suggestion>::new()).into_response();
-    };
-    let port = Arc::clone(&state.inner.staff_ports.suggestions);
-    match tokio::task::spawn_blocking(move || lookup(&*port, &prefix)).await {
-        Ok(Ok(found)) => Json(found).into_response(),
-        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    }
 }

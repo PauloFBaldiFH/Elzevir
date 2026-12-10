@@ -6,7 +6,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::citation::{CitationFormat, cite};
+use elzevir_app::citation::{CitationFormat, abnt, catalog_card, cite};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::{Limits, Record, RecordRef};
 
@@ -75,5 +75,32 @@ fn snapshots_of_chosen_records() {
                 written.replace("\r\n", "\n")
             );
         }
+    }
+}
+
+/// The ABNT reference and the catalog card (docs/specs/catalog/catalog-card.md, item 3 of
+/// the tests): every record has both, and chosen ones are kept as snapshots.
+#[test]
+fn every_record_has_a_reference_and_a_card() {
+    let records = records();
+    for (position, record) in records.iter().enumerate() {
+        let reference = abnt(record).text();
+        assert!(
+            reference.ends_with('.') || reference.ends_with(')'),
+            "{position}: {reference}"
+        );
+        let card = catalog_card(record);
+        assert!(!card.body.is_empty(), "{position}");
+    }
+    for position in SNAPSHOT_POSITIONS {
+        let record = &records[position];
+        insta::assert_snapshot!(
+            format!("reference_and_card_{position:03}"),
+            format!(
+                "{}\n\n{}\n",
+                abnt(record).text(),
+                catalog_card(record).text()
+            )
+        );
     }
 }

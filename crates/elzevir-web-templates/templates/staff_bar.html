@@ -13,7 +13,7 @@
           <ul class="drawer-list">{% for tool in tools %}<li>{% call entry(tool) %}{% endcall %}</li>{% endfor %}</ul>{% endif %}
         </nav>
       </details>
-      <a class="staff-brand" href="/equipe"><img class="brand-crab" src="/static/elzevir-mark.svg" alt="" width="33" height="33">{{ t.get("app-name") }}</a>
+      <a class="staff-brand" href="/equipe" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
       <span class="product-label">{{ t.get("bar-product") }}</span>
       {% if !new_entries.is_empty() %}<details class="menu bar-new">
         <summary class="new-btn" data-shortcut="n" title="{{ t.get("bar-new") }} (Alt+N)">{% call icon("bar-new") %}{% endcall %}<span>{{ t.get("bar-new") }}</span>{% call icon("bar-chevron") %}{% endcall %}</summary>
@@ -41,8 +41,10 @@
   {% if !scopes.is_empty() %}<form class="search-row" action="/equipe/busca" method="get" role="search">
     <div class="search-field">
       {% if let Some(scope) = self.selected() %}<span class="active-scope tone-{{ scope.tone }}" id="bar-scope-label" aria-hidden="true">{% call icon(scope.icon) %}{% endcall %}<span>{{ t.get(scope.label_key) }}</span></span>{% endif %}
-      <input class="search-input" type="search" name="q" id="bar-query" maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="{{ t.get(self.hint_key()) }}" aria-label="{{ t.get("bar-query") }}" aria-keyshortcuts="/">
-      <button type="button" class="search-filter" disabled aria-label="{{ t.get("bar-advanced") }} ({{ t.get("bar-soon") }})" title="{{ t.get("bar-advanced") }} · {{ t.get("bar-soon") }}">{% call icon("bar-filter") %}{% endcall %}</button>
+      <span class="bar-field"{% if search.field.is_none() %} hidden{% endif %}>{% if let Some(field) = search.field %}{{ field }}{% endif %}</span>
+      <input class="search-input" type="search" name="q" id="bar-query" value="{{ search.query }}" maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="{{ t.get(self.hint_key()) }}" aria-label="{{ t.get("bar-query") }}" aria-keyshortcuts="/">
+      <a class="search-filter" href="/equipe/acervo?advanced=1" data-advanced aria-keyshortcuts="Alt+K" aria-label="{{ t.get("bar-advanced") }} (Alt+K)" title="{{ t.get("bar-advanced") }} · Alt+K"{% if !self.catalog_selected() %} hidden{% endif %}>{% call icon("bar-filter") %}{% endcall %}</a>
+      {% for (name, value) in search.kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
       <button type="submit" class="search-submit" aria-label="{{ t.get("bar-search") }}" title="{{ t.get("bar-search") }}">{% call icon("bar-search") %}{% endcall %}</button>
     </div>
     <fieldset class="scope-actions">

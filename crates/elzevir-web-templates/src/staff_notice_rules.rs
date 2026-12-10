@@ -25,6 +25,11 @@ pub struct StaffNoticeRules<'a> {
     pub due: Vec<(String, crate::DueNoticesForm)>,
     /// The text of each notice.
     pub texts: Vec<NoticeTextForm>,
+    /// Whether the library has a channel to the phone: the short texts and the test message
+    /// show only then (docs/specs/circulation/message-preferences.md, items 23 and 24).
+    pub phone: bool,
+    /// What became of the test message just sent, as the screen says it.
+    pub tested: Option<String>,
     /// Whether the last change was stored.
     pub saved: bool,
     /// Why the last change was refused, as shown.
@@ -76,6 +81,11 @@ pub struct NoticeTextForm {
     pub placeholders: String,
     /// Whether it is the library's own text.
     pub own: bool,
+    /// The short text for the phone (docs/specs/circulation/message-preferences.md,
+    /// item 23).
+    pub short: String,
+    /// Whether the short text is the library's own.
+    pub short_own: bool,
 }
 
 /// The printed notices pending, ready to print (docs/specs/circulation/notices.md, items 31

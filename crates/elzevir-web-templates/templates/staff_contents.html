@@ -1,0 +1,35 @@
+{# News, pages and site areas, one tab at a time (news-and-pages.md, item 8; appearance.md, item 12; page-builder.md, item 8). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("contents-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin">
+<header class="contents-head">
+  <h1>{{ t.get("contents-title") }}</h1>
+  <p class="contents-new"><a class="tool-btn" href="/equipe/conteudo/nova?kind=news">{{ t.get("contents-new-news") }}</a> <a class="tool-btn" href="/equipe/conteudo/nova?kind=page">{{ t.get("contents-new-page") }}</a> <a class="tool-btn" href="/equipe/conteudo/nova?kind=block">{{ t.get("contents-new-block") }}</a></p>
+</header>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+<nav class="contents-tabs" aria-label="{{ t.get("contents-tabs") }}">{% for each in ContentTab::ALL %}<a href="/equipe/conteudo?tab={{ each.as_str() }}"{% if each == tab %} aria-current="page"{% endif %}>{{ t.get(each.label_key()) }}</a>{% endfor %}</nav>
+<form method="get" action="/equipe/conteudo" class="contents-filter" role="search" hx-get="/equipe/conteudo" hx-trigger="input changed delay:300ms from:#contents-words, change from:#contents-expired" hx-target="#contents-panel" hx-select="#contents-panel" hx-swap="outerHTML" hx-push-url="true">
+  <input type="hidden" name="tab" value="{{ tab.as_str() }}">
+  <label for="contents-words">{{ t.get("contents-filter") }}</label>
+  <input id="contents-words" name="q" type="search" maxlength="200" value="{{ words }}" autocomplete="off">
+  {% if tab != ContentTab::Areas %}<label class="contents-expired"><input id="contents-expired" type="checkbox" name="expiradas" value="1"{% if show_expired %} checked{% endif %}> {{ t.get("contents-show-expired") }}</label>{% endif %}
+  <button type="submit" class="quiet">{{ t.get("contents-filter-apply") }}</button>
+</form>
+<section id="contents-panel" aria-label="{{ t.get(tab.label_key()) }}">
+  {% if rows.is_empty() %}{% if total == 0 %}<p class="muted">{{ t.get(tab.empty_key()) }}</p>{% else %}<p class="muted">{{ t.get("contents-none-match") }}</p>{% endif %}{% else %}
+  <div class="contents-scroll"><table class="codes-table contents-table">
+    <thead><tr><th scope="col">{{ t.get("contents-field-title") }}</th>{% if tab != ContentTab::Areas %}<th scope="col">{{ t.get("contents-status") }}</th>{% endif %}<th scope="col">{% if tab == ContentTab::Areas %}{{ t.get("contents-field-place") }}{% else %}{{ t.get("contents-field-audience") }}{% endif %}</th>{% if tab == ContentTab::Pages %}<th scope="col">{{ t.get("contents-changed") }}</th>{% endif %}<th scope="col" class="contents-number">{{ t.get("contents-field-position") }}</th>{% if tab != ContentTab::Areas %}<th scope="col"><span class="visually-hidden">{{ t.get("contents-actions") }}</span></th>{% endif %}</tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <th scope="row"><a href="{{ row.url }}">{{ row.title }}</a>{% if let Some(address) = row.address %}<span class="contents-address"><code>{{ address }}</code><button type="button" class="note-mini" data-copy-address="{{ address }}" data-copied="{{ t.get("contents-address-copied") }}" hidden>{{ t.get("contents-copy-address") }}<span class="visually-hidden">: {{ row.title }}</span></button><span class="contents-copied" role="status" aria-live="polite"></span></span>{% endif %}</th>
+      {% if tab != ContentTab::Areas %}<td>{% if let Some((key, class)) = row.status %}<span class="contents-status {{ class }}">{{ t.get(key) }}</span>{% endif %}{% if !row.period.is_empty() %}<span class="contents-day contents-window">{{ row.period }}</span>{% endif %}</td>{% endif %}
+      <td>{{ t.get(row.audience_key) }}<span class="contents-branch">{% if let Some(branch) = row.branch %}{{ branch }}{% else %}{{ t.get("contents-every-branch") }}{% endif %}</span>{% if !row.links.is_empty() %}<span class="contents-links">{% for key in row.links %}<span class="contents-chip">{{ t.get(key) }}</span>{% endfor %}</span>{% endif %}</td>
+      {% if tab == ContentTab::Pages %}<td class="contents-changed">{% if let Some(author) = row.author %}{{ author }}<span class="contents-branch">{{ row.changed }}</span>{% else %}{{ row.changed }}{% endif %}</td>{% endif %}
+      <td class="contents-number">{% if let Some(position) = row.position %}<span class="contents-label">{{ t.get("contents-field-position") }}: </span>{{ position }}{% endif %}</td>
+      {% if tab != ContentTab::Areas %}<td class="contents-row-actions">{% if let Some(view) = row.view %}<a class="note-mini" href="{{ view }}">{{ t.get("contents-view") }}<span class="visually-hidden">: {{ row.title }}</span></a>{% endif %}{% if let Some(duplicate) = row.duplicate %}<form method="post" action="{{ duplicate }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="note-mini">{{ t.get("contents-duplicate") }}<span class="visually-hidden">: {{ row.title }}</span></button></form>{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
+</section>
+</div>
+{% endblock %}

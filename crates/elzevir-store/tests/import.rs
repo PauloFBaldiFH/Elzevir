@@ -214,8 +214,12 @@ fn a_refused_record_is_reported_and_the_rest_imported() {
     // A refused record leaves nothing behind, effect included.
     let imported = i64::try_from(report.imported).unwrap();
     assert_eq!(count(&store, "SELECT count(*) FROM instances"), imported);
+    // The authorities' index has its own effects (editing.md, item 63).
     assert_eq!(
-        count(&store, "SELECT count(*) FROM effect_outbox"),
+        count(
+            &store,
+            "SELECT count(*) FROM effect_outbox WHERE kind = 'catalog.reindex_instance'"
+        ),
         imported
     );
 }

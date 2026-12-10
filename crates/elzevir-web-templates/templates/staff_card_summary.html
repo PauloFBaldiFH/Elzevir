@@ -1,0 +1,12 @@
+<dl class="card-summary loaded">
+  {% for row in rows %}
+  <div class="summary-row {{ row.shape_class() }}">
+    <dt class="field-label">{{ row.label }}</dt>
+    {% if row.chips() %}
+    <dd class="field-value chips">{% for value in row.values %}<span class="chip"{% if let Some(qualifier) = value.qualifier %} title="{{ qualifier }}"{% endif %}>{{ value.text }}{% if let Some(qualifier) = value.qualifier %} <span class="chip-qualifier">{{ qualifier }}</span>{% endif %}</span>{% endfor %}</dd>
+    {% else %}
+    <dd class="field-value"{% if row.shape_class() == "summary-text" %} title="{{ row.joined() }}"{% endif %}>{{ row.joined() }}</dd>
+    {% endif %}
+  </div>
+  {% endfor %}
+</dl>

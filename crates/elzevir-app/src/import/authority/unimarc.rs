@@ -93,9 +93,11 @@ fn form(
             kind,
             heading,
             thesaurus: None,
+            uncontrolled: false,
             subdivisions,
             name_parts: parts,
             identifiers: Vec::new(),
+            authority: None,
         },
         additional,
     ))

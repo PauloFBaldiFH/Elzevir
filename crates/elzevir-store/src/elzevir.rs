@@ -7,6 +7,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId};
 use rusqlite::{ErrorCode, OptionalExtension, params};
 
+use crate::purchase_suggestions;
 use crate::{CommandFailed, CommandHandler, Store, StoreError, WriteTx};
 
 /// Applies [`WriteCommand`]s with SQL. Holds no state: the database is the state.
@@ -72,106 +73,134 @@ impl CommandHandler for ElzevirHandler {
         command: &WriteCommand,
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         crate::staff_profiles::check_actor(tx, command)?;
-        match command {
-            WriteCommand::SaveReport(owner, draft) => {
-                crate::reports::library::save(tx, *owner, draft)
-            }
-            WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
-            WriteCommand::ImportRegistrations(command) => {
-                let elzevir_app::import::independent::RegistrationCommand {
-                    origin,
-                    patrons,
-                    authorities,
-                    catalog,
-                } = command.as_ref();
-                let actor: Option<i64> = tx
-                    .connection()
-                    .query_row(
-                        "SELECT actor FROM audit_log WHERE seq=?1",
-                        [tx.audit_seq()],
-                        |r| r.get(0),
-                    )
-                    .map_err(StoreError::from)?;
-                let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
-                if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
-                    || (patrons.is_none() && authorities.is_none() && catalog.is_none())
-                    || patrons
-                        .as_ref()
-                        .is_some_and(|p| !p.mixed || &p.origin != origin)
-                    || authorities.as_ref().is_some_and(|a| &a.origin != origin)
-                {
-                    return Err(refused());
-                }
-                let selection = catalog
-                    .as_ref()
-                    .map(|c| {
-                        crate::joint_catalog::revalidate(
-                            tx,
-                            origin,
-                            c,
-                            authorities.as_ref().map(|a| &a.document),
-                        )
-                    })
-                    .transpose()?;
-                if let Some(p) = patrons {
-                    crate::patron_import::apply(tx, p)?;
-                }
-                if let Some(a) = authorities {
-                    crate::authority_import::apply(tx, a)?;
-                }
-                if let (Some(command), Some(create)) = (catalog, selection) {
-                    crate::joint_catalog::apply(tx, command, create)?;
-                }
-                Ok(WriteOutput::RegistrationsImported)
-            }
-            WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
-            WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
-            WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
-            WriteCommand::Staff(StaffCommand::SetReportBranch {
-                login,
-                branch,
-                grant,
-            }) => {
-                let db = tx.connection();
-                let staff: Option<i64> = db
-                    .query_row(
-                    "SELECT s.id FROM staff_accounts s, branches b WHERE s.login=?1 AND b.id=?2",
-                    params![login, branch],
-                    |r| r.get(0),
-                )
-                .optional()
-                .map_err(StoreError::from)?;
-                let Some(staff) = staff else {
-                    return Err(CommandFailed::Rejected(
-                        WriteRefusal::UnknownReportAssignment,
-                    ));
-                };
-                let sql = if *grant {
-                    "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
-                } else {
-                    "DELETE FROM report_branch_grants WHERE staff_id=?1 AND branch_id=?2"
-                };
-                db.execute(sql, params![staff, branch])
-                    .map_err(StoreError::from)?;
-                Ok(WriteOutput::ReportBranchUpdated)
-            }
-            WriteCommand::Staff(StaffCommand::Create {
-                login,
-                password_hash,
-                permissions,
-            }) => create_staff(tx, login, password_hash, permissions),
-            WriteCommand::Staff(StaffCommand::Profile(command)) => {
-                crate::staff_profiles::apply(tx, command)
-            }
-            WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
-                crate::koha_staff::apply(tx.connection(), batch)
-            }
-            WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
-            WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
-            WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
-            WriteCommand::Board(command) => crate::board::apply(tx, command),
-        }
+        let output = dispatch(tx, command)?;
+        // Whatever the command, an Item whose availability moved has its Instance
+        // reindexed with it (docs/specs/catalog/advanced-search.md, item 33).
+        crate::availability::announce(tx)?;
+        // And a purchase suggestion that changed is reindexed in the acquisitions' index
+        // (docs/specs/acquisitions/suggestions.md, item 25).
+        crate::suggestion_index::announce(tx)?;
+        // And an agent or subject whose heading, variant forms or usage changed is
+        // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
+        crate::authority_index::announce(tx)?;
+        Ok(output)
     }
+}
+
+/// Applies one command of the application.
+fn dispatch(
+    tx: &WriteTx<'_>,
+    command: &WriteCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    match command {
+        WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
+        WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
+        WriteCommand::ImportRegistrations(command) => {
+            let elzevir_app::import::independent::RegistrationCommand {
+                origin,
+                patrons,
+                authorities,
+                catalog,
+            } = command.as_ref();
+            let actor = tx.actor();
+            let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
+            if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
+                || (patrons.is_none() && authorities.is_none() && catalog.is_none())
+                || patrons
+                    .as_ref()
+                    .is_some_and(|p| !p.mixed || &p.origin != origin)
+                || authorities.as_ref().is_some_and(|a| &a.origin != origin)
+            {
+                return Err(refused());
+            }
+            let selection = catalog
+                .as_ref()
+                .map(|c| {
+                    crate::joint_catalog::revalidate(
+                        tx,
+                        origin,
+                        c,
+                        authorities.as_ref().map(|a| &a.document),
+                    )
+                })
+                .transpose()?;
+            if let Some(p) = patrons {
+                crate::patron_import::apply(tx, p)?;
+            }
+            if let Some(a) = authorities {
+                crate::authority_import::apply(tx, a)?;
+            }
+            if let (Some(command), Some(create)) = (catalog, selection) {
+                crate::joint_catalog::apply(tx, command, create)?;
+            }
+            Ok(WriteOutput::RegistrationsImported)
+        }
+        WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
+        WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
+        WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
+        WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
+        WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
+        WriteCommand::Staff(StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        }) => set_report_branch(tx, login, *branch, *grant),
+        WriteCommand::Staff(StaffCommand::Create {
+            login,
+            password_hash,
+            permissions,
+        }) => create_staff(tx, login, password_hash, permissions),
+        WriteCommand::Staff(StaffCommand::Profile(command)) => {
+            crate::staff_profiles::apply(tx, command)
+        }
+        WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
+            crate::koha_staff::apply(tx.connection(), batch)
+        }
+        WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
+        WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
+        WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
+        WriteCommand::Board(command) => crate::board::apply(tx, command),
+        WriteCommand::Content(command) => crate::contents::apply(tx, command),
+        WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
+        WriteCommand::Cover(command) => crate::covers::apply(tx, command),
+        WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
+        WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
+        WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
+        WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
+        WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
+        WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
+    }
+}
+
+/// Grants or revokes a staff member's report branch.
+fn set_report_branch(
+    tx: &WriteTx<'_>,
+    login: &str,
+    branch: i64,
+    grant: bool,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let db = tx.connection();
+    let staff: Option<i64> = db
+        .query_row(
+            "SELECT s.id FROM staff_accounts s, branches b WHERE s.login=?1 AND b.id=?2",
+            params![login, branch],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    let Some(staff) = staff else {
+        return Err(CommandFailed::Rejected(
+            WriteRefusal::UnknownReportAssignment,
+        ));
+    };
+    let sql = if grant {
+        "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM report_branch_grants WHERE staff_id=?1 AND branch_id=?2"
+    };
+    db.execute(sql, params![staff, branch])
+        .map_err(StoreError::from)?;
+    Ok(WriteOutput::ReportBranchUpdated)
 }
 
 fn create_staff(

@@ -5,11 +5,11 @@ mod command;
 pub use command::{RepositoryAction, RepositoryCommand};
 mod deposit;
 mod desk;
-pub use desk::{DeskEdit, DeskInstance, DeskView, RepositoryDesk};
+pub use desk::{DeskEdit, DeskInstance, DeskVersion, DeskView, RepositoryDesk};
 mod discovery;
-pub use discovery::{DiscoveryPage, DiscoveryReader, PublishedDeposit, discover};
+pub use discovery::{DiscoveryReader, PublishedDeposit};
 mod public;
-pub use public::PublicRepository;
+pub use public::{PublicRepository, viewable_inline};
 mod types;
 
 pub use deposit::*;
@@ -117,8 +117,19 @@ pub struct DepositPage {
     pub state: DepositState,
     /// Digital collection links.
     pub collections: Vec<DigitalCollectionId>,
-    /// Authorized file descriptions with current version, when present.
-    pub files: Vec<(FileDescription, Option<VersionRef>)>,
+    /// Authorized file descriptions with current version, when present: the primary file
+    /// first, then supplements, then the rest, each group by label (stage 5, item 9).
+    pub files: Vec<(FileDescription, Option<CurrentVersion>)>,
+}
+/// What a page shows of a file's current version; never the storage path or uploader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurrentVersion {
+    /// The exact version.
+    pub version: VersionRef,
+    /// Its validated media type.
+    pub media_type: String,
+    /// Its size in bytes.
+    pub bytes: u64,
 }
 /// Authorized stream and presentation metadata, independent of filesystem paths.
 pub struct Download {
@@ -160,6 +171,20 @@ impl<M: RepositoryRead + RepositoryWrite, O: ObjectStore, C: Clock> Repository<M
     ) -> Result<()> {
         self.metadata
             .edit(actor, self.clock.now(), id, Edit::Join(collection))
+    }
+    /// Moves a file one place among the files of its role (stage 5, item 19).
+    ///
+    /// # Errors
+    /// Unknown file, or a file already first or last of its role.
+    pub fn move_file(
+        &self,
+        actor: Operator,
+        id: DepositId,
+        file: FileId,
+        step: Step,
+    ) -> Result<()> {
+        self.metadata
+            .edit(actor, self.clock.now(), id, Edit::Move(file, step))
     }
     /// # Errors
     /// Duplicate primary or invalid access policy.

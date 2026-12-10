@@ -11,6 +11,8 @@ use elzevir_domain::catalog::{
     InstanceId, ItemId, Money, NamePartKind, NoteKind, PolicyId, SubjectId, SubjectKind,
     SublocationId, WorkId, WorkRelationKind,
 };
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +22,7 @@ use crate::koha_types::TypeTranslations;
 use crate::matching::Matching;
 use crate::material::Material;
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
+use crate::repository::DigitalCollectionId;
 use elzevir_domain::statement::{Description, EntityRef, Statement, StatementRefusal};
 
 /// Catalog commands.
@@ -65,15 +68,31 @@ pub enum CatalogCommand {
     /// Adds an Instance, without Items, to an existing Work
     /// (docs/specs/catalog/record-creation.md).
     AddInstance(Box<NewInstanceOfWork>),
+    /// Adds a Work and its first Instance as another expression of a stored Work, in that
+    /// Work's Hub, creating the Hub when it has none (docs/specs/catalog/
+    /// record-creation.md, items 23 to 28).
+    AddExpression(Box<crate::expression::NewWorkBeside>),
+    /// Adds a Work and its first Instance related to a stored Work (its relation is in the
+    /// record), outside any Hub, sharing the stored Work's authorities by heading
+    /// (docs/specs/catalog/record-creation.md, items 25 and 26).
+    AddRelatedWork(Box<crate::expression::NewWorkBeside>),
     /// Saves an Instance's Items in one batch, all or nothing
     /// (docs/specs/catalog/items.md).
     SaveItems(Box<ItemsUpdate>),
+    /// Moves an Item, with its holds, to another Instance (docs/specs/catalog/moving.md).
+    MoveItem(crate::item_move::ItemMove),
+    /// Moves an Instance, with its Items, to another Work, removing the emptied Work if
+    /// asked (docs/specs/catalog/moving.md, §4).
+    MoveInstance(crate::instance_move::InstanceMove),
     /// Changes every Item of some Instances, all or nothing (docs/specs/catalog/batch.md,
     /// part b).
     ChangeItems(Box<crate::batch::ItemsChange>),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
+    /// Creates, renames, replaces or deletes a saved search
+    /// (docs/specs/catalog/advanced-search.md, item 56).
+    ChangeSavedSearch(crate::saved_searches::SavedSearchChange),
     /// Gives codes of the code tables their names, creating the missing ones
     /// (docs/specs/catalog/code-tables.md).
     NameCodes(Vec<NamedCode>),
@@ -95,6 +114,25 @@ pub enum CatalogCommand {
     /// Links an authority, stored or new, to a Work in one role (docs/specs/catalog/
     /// autoridades.md); the Work and its Instances get new versions.
     LinkAuthority(Box<WorkAuthority>),
+    /// Unlinks an agent or a subject from Works still at their `row_version`; the
+    /// authority stays (docs/specs/catalog/authorities.md, items 17 to 27).
+    UnlinkAuthority(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Merges two agents or two subjects of the same class, both still at their
+    /// `row_version`: the links of one move to the other, which keeps its heading as a
+    /// variant (docs/specs/catalog/authority-merge.md, items 1 to 12).
+    MergeAuthorities(Box<crate::authority_merge::AuthorityMerge>),
+    /// Marks authorities as not the same as one of their class, so the list of likely
+    /// duplicates leaves them apart (docs/specs/catalog/authority-merge.md, item 18).
+    MarkDistinct(Box<crate::authority_duplicates::DistinctAuthorities>),
+    /// Deletes agents and subjects that no Work names and no authority record keeps, all
+    /// or nothing (docs/specs/catalog/authority-merge.md, items 25 and 26).
+    DeleteAuthorities(Box<crate::authority_unused::AuthorityDeletion>),
+    /// Merges catalog headings into the authorities that independent authority records
+    /// name, all or nothing (docs/specs/catalog/authority-merge.md, items 31 and 32).
+    LinkToRecords(Box<crate::authority_linking::RecordLinking>),
+    /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
+    /// to, deleting the Hub (docs/specs/catalog/series.md).
+    HubToSeries(Box<crate::hub_series::HubToSeries>),
     /// Changes a subject, and so every record that names it, if the subject is still at
     /// `row_version` (docs/specs/catalog/authorities.md).
     UpdateSubject(Box<SubjectUpdate>),
@@ -346,6 +384,9 @@ pub enum InstanceChange {
         /// Its statements, in order.
         statements: Vec<Statement>,
     },
+    /// The host entries, replaced whole, in order; the Instance's other relations stay
+    /// (docs/specs/catalog/parts-and-host.md, items 21 and 22).
+    Hosts(Vec<crate::host_editing::HostChoice>),
 }
 
 /// A record to import with a matching rule.
@@ -407,6 +448,29 @@ pub struct RefusedItem {
     pub refusal: CatalogRefusal,
 }
 
+/// The Hub a new Work joins (`bf:expressionOf`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum HubLink {
+    /// A stored Hub.
+    Stored(HubId),
+    /// The Hub of this title (a uniform title, MARC `130`/`240` at the edge) and of the
+    /// record's main entry: the store joins the Hub that has both, else creates it
+    /// ([MARC21 mapping](../../../docs/specs/catalog/marc21-mapping.md)).
+    Titled(String),
+}
+
+impl HubLink {
+    /// The stored Hub, if this link names one.
+    #[must_use]
+    pub fn stored(&self) -> Option<HubId> {
+        match self {
+            Self::Stored(hub) => Some(*hub),
+            Self::Titled(_) => None,
+        }
+    }
+}
+
 /// A new Work with its first Instance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewRecord {
@@ -416,7 +480,7 @@ pub struct NewRecord {
     #[serde(default)]
     pub work_description: Description,
     /// The Hub the Work belongs to, if any.
-    pub hub: Option<HubId>,
+    pub hub: Option<HubLink>,
     /// Relations from this Work to existing Works, in order.
     pub relations: Vec<NewWorkRelation>,
     /// Classification number, such as a DDC number.
@@ -604,6 +668,10 @@ pub struct NewContribution {
     /// The agent's identifiers in other datasets (VIAF, Wikidata, LC names), in order.
     #[serde(default)]
     pub identifiers: Vec<AuthorityLink>,
+    /// The stored Agent the cataloguer chose from the suggestions: the command links it
+    /// while it has this kind and heading (editing.md, item 43). Never set on import.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authority: Option<AgentId>,
 }
 
 /// A link of a name or subject to an authority or another dataset, as an IRI or a
@@ -633,8 +701,12 @@ pub struct NewSubject {
     pub kind: SubjectKind,
     /// The heading, as written, its subdivisions after ` -- `.
     pub heading: String,
-    /// Thesaurus code, such as `lcsh`.
+    /// Thesaurus code, such as `lcsh`, or `local` for the library's own list.
     pub thesaurus: Option<String>,
+    /// An uncontrolled index term (MARC21 `653`, `bflc:Uncontrolled`): a term taken from no
+    /// list, so it has no thesaurus (local-subjects.md, item 3).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub uncontrolled: bool,
     /// What each subdivision names, in order: the last `subdivisions.len()` parts of the
     /// heading, as the components of a `madsrdf:ComplexSubject` (a topic, a place, a period,
     /// a genre or form). Empty when the heading has no typed subdivisions; a subdivision
@@ -648,6 +720,10 @@ pub struct NewSubject {
     /// The links the record gives the heading, in order.
     #[serde(default)]
     pub identifiers: Vec<AuthorityLink>,
+    /// The stored Subject the cataloguer chose from the suggestions: the command links it
+    /// while it has this kind, heading and thesaurus (editing.md, item 43).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authority: Option<SubjectId>,
 }
 
 /// An Instance's own data.
@@ -829,26 +905,49 @@ impl ItemState {
     }
 }
 
-/// The counter signal of an Item in the staff listing (UI spec
-/// §2). Transit and holds arrive with their tasks and add variants.
+/// The counter signal of an Item in the staff listing (UI spec §2,
+/// docs/specs/catalog/listing.md, items 5 and 6). The order of the variants is the order
+/// in which the listing counts them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ShelfSignal {
-    /// Every status is 0 and it is not on loan: it can be lent.
+    /// Every status is 0, it is not on loan and it does not move: it can be lent.
     Available,
     /// On loan (interface §18.2: the yellow pill).
     OnLoan,
+    /// Waiting on the hold shelf for a patron's hold.
+    OnHold,
+    /// In transit between branches.
+    InTransit,
     /// Not for loan or restricted, but on the shelf.
     NotForLoan,
-    /// Withdrawn, lost or damaged.
+    /// Lost or damaged.
     OutOfCirculation,
+    /// Withdrawn from the collection.
+    Withdrawn,
+}
+
+impl ShelfSignal {
+    /// Every signal, in the order the listing counts them.
+    pub const ALL: [Self; 7] = [
+        Self::Available,
+        Self::OnLoan,
+        Self::OnHold,
+        Self::InTransit,
+        Self::NotForLoan,
+        Self::OutOfCirculation,
+        Self::Withdrawn,
+    ];
 }
 
 impl ItemStatus {
-    /// The signal shown for an Item with this status. Out of circulation wins over not
-    /// for loan: a lost reference book is not on the shelf.
+    /// The signal its status numbers give, apart from loans and movements. Withdrawn wins
+    /// over lost or damaged, which win over not for loan: a lost reference book is not on
+    /// the shelf, and a withdrawn one has left the collection.
     #[must_use]
     pub const fn signal(&self) -> ShelfSignal {
-        if self.withdrawn != 0 || self.lost != 0 || self.damaged != 0 {
+        if self.withdrawn != 0 {
+            ShelfSignal::Withdrawn
+        } else if self.lost != 0 || self.damaged != 0 {
             ShelfSignal::OutOfCirculation
         } else if self.not_for_loan != 0 || self.restricted != 0 {
             ShelfSignal::NotForLoan
@@ -907,6 +1006,61 @@ pub enum CatalogOutput {
     Policy(PolicyId),
     /// A Hub was created.
     Hub(HubId),
+    /// An Item moved, with its holds, from one Instance to another.
+    ItemMoved {
+        /// The Item.
+        item: ItemId,
+        /// The Instance it left.
+        from: InstanceId,
+        /// The Instance it joined.
+        to: InstanceId,
+        /// How many current holds moved with it.
+        holds: usize,
+    },
+    /// An Instance moved, with its Items, from one Work to another.
+    InstanceMoved {
+        /// The Instance.
+        instance: InstanceId,
+        /// The Work it left.
+        from: WorkId,
+        /// The Work it joined.
+        to: WorkId,
+        /// What the move deleted with it.
+        removed: crate::instance_move::Removed,
+    },
+    /// An authority was unlinked from these Works, which have new versions.
+    AuthorityUnlinked {
+        /// The Works, in the order of the command.
+        works: Vec<WorkId>,
+    },
+    /// Two authorities were merged into `kept`.
+    AuthoritiesMerged {
+        /// The authority kept.
+        kept: crate::authority_unlink::LinkedAuthority,
+        /// The Works that named the one removed, by id: their links changed.
+        works: Vec<WorkId>,
+    },
+    /// Authorities were marked as not the same; nothing else changed.
+    MarkedDistinct,
+    /// Unused authorities were deleted; no Work changed.
+    AuthoritiesDeleted {
+        /// How many.
+        count: usize,
+    },
+    /// Catalog headings were merged into the authorities records name.
+    HeadingsLinked {
+        /// How many headings.
+        links: usize,
+        /// The Works whose links changed, each once.
+        works: Vec<WorkId>,
+    },
+    /// A Hub became a series: its Works, which have new versions, left it.
+    HubTurnedSeries {
+        /// The deleted Hub.
+        hub: HubId,
+        /// Its Works, in the order of the command.
+        works: Vec<WorkId>,
+    },
     /// A record was added.
     Record {
         /// The new Work.
@@ -954,6 +1108,8 @@ pub enum CatalogOutput {
     },
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
+    /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
+    SavedSearchChanged(crate::saved_searches::SavedSearchId),
     /// Codes were named, counted per table in [`crate::codes::CodeTable::ALL`] order.
     CodesNamed([NamingCount; 4]),
     /// A registry changed; the row, when it was created, renamed or given contact data.
@@ -992,11 +1148,26 @@ pub enum CatalogOutput {
         /// The new Instance.
         instance: InstanceId,
     },
+    /// A Work was added as another expression in a Hub.
+    ExpressionAdded {
+        /// The Hub, new or the stored Work's.
+        hub: HubId,
+        /// The Hub's title, which places its family in the listing.
+        hub_title: String,
+        /// The new Work.
+        work: WorkId,
+        /// Its Instance.
+        instance: InstanceId,
+    },
 }
 
 /// Why a catalog command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CatalogRefusal {
+    /// Host entries that cannot be stored, all of them (docs/specs/catalog/
+    /// parts-and-host.md, item 4).
+    #[error("{} host entries were refused", .0.len())]
+    Hosts(Vec<crate::host_editing::HostRefusal>),
     /// The reviewed target is ambiguous, inconsistent or has changed.
     #[error("import requires review: {0}")]
     ImportConflict(String),
@@ -1054,6 +1225,9 @@ pub enum CatalogRefusal {
     /// A change of the saved lists was refused.
     #[error("saved list change refused: {0:?}")]
     SavedList(crate::worklist::SavedListRefusal),
+    /// A change of the saved searches was refused.
+    #[error("saved search change refused: {0:?}")]
+    SavedSearch(crate::saved_searches::SavedSearchRefusal),
     /// A native Item failed revalidation in the writer.
     #[error("item {position}{barcode}: {problem}", barcode = barcode_label(.barcode.as_deref()))]
     NativeItem {
@@ -1070,20 +1244,71 @@ pub enum CatalogRefusal {
     /// No agent has this id.
     #[error("unknown agent {}", .0.0)]
     UnknownAgent(AgentId),
-    /// Another agent of the same kind has this heading; joining them is a merge.
-    #[error("another agent is already named `{0}`")]
-    AgentHeadingTaken(String),
+    /// Another agent of the same kind has this heading; joining them is a merge
+    /// (docs/specs/catalog/authority-merge.md, item 15).
+    #[error("agent {} is already named `{heading}`", .other.0)]
+    AgentHeadingTaken {
+        /// The heading asked for.
+        heading: String,
+        /// The agent that has it.
+        other: AgentId,
+    },
     /// No subject has this id.
     #[error("unknown subject {}", .0.0)]
     UnknownSubject(SubjectId),
+    /// No Item has this id.
+    #[error("unknown item {}", .0.0)]
+    UnknownItem(ItemId),
+    /// The Item already belongs to this Instance.
+    #[error("the item already belongs to instance {}", .0.0)]
+    ItemAlreadyThere(InstanceId),
+    /// The Instance already belongs to this Work.
+    #[error("the instance already belongs to work {}", .0.0)]
+    InstanceAlreadyThere(WorkId),
+    /// Another Work relates to this Work, so it cannot be removed.
+    #[error("another work relates to work {}", .0.0)]
+    WorkStillRelated(WorkId),
     /// Another subject of the same kind and thesaurus has this heading; joining them is a
-    /// merge.
-    #[error("another subject is already headed `{0}`")]
-    SubjectHeadingTaken(String),
+    /// merge (docs/specs/catalog/authority-merge.md, item 15).
+    #[error("subject {} is already headed `{heading}`", .other.0)]
+    SubjectHeadingTaken {
+        /// The heading asked for.
+        heading: String,
+        /// The subject that has it.
+        other: SubjectId,
+    },
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
     SubdivisionsChanged(String),
+    /// The Work does not name the authority being unlinked.
+    #[error("work {} does not name this authority", .0.0)]
+    NotLinked(WorkId),
+    /// An unlink named no Work.
+    #[error("no work to unlink the authority from")]
+    NothingToUnlink,
+    /// A merge named the same authority twice.
+    #[error("an authority cannot be merged into itself")]
+    MergeIntoItself,
+    /// A merge named authorities of different kinds.
+    #[error("only authorities of the same kind can be merged")]
+    MergeKindDiffers,
+    /// Both authorities of a merge have an independent authority record.
+    #[error("both authorities have an authority record")]
+    MergeBothHaveRecords,
+    /// A Work names an authority sent to be deleted, by its heading.
+    #[error("`{0}` is in use by a work")]
+    AuthorityInUse(String),
+    /// An authority record keeps an authority sent to be deleted, by its heading.
+    #[error("`{0}` has an authority record")]
+    AuthorityHasRecord(String),
+    /// A heading to link gained an authority record, or the authority it goes into lost
+    /// its own, since the plan was read; by the heading.
+    #[error("`{0}` changed since the plan was read")]
+    LinkTargetChanged(String),
+    /// The Works sent are not the Hub's Works any more.
+    #[error("the works of hub {} changed; reload", .0.0)]
+    HubWorksChanged(HubId),
     /// The Work already has this authority in this role.
     #[error("the work already names `{0}` in this role")]
     AlreadyLinked(String),
@@ -1128,6 +1353,9 @@ pub struct InstanceView {
     pub other_titles: Vec<String>,
     /// The Instance's series statement, as transcribed.
     pub series: Option<String>,
+    /// The titles of the series the Work belongs to (`bf:relation` of relationship
+    /// `series`), in order.
+    pub series_titles: Vec<String>,
     /// Place of publication, as written.
     pub place: Option<String>,
     /// Publisher.
@@ -1140,12 +1368,23 @@ pub struct InstanceView {
     pub summary: Option<String>,
     /// The Work's target audience.
     pub audience: Option<String>,
+    /// The codes of the Work's coded target audiences (`maudience`), in order.
+    pub audience_codes: Vec<String>,
+    /// The codes of the Work's supplementary contents (`msupplcont`), in order.
+    pub supplements: Vec<String>,
+    /// The codes of the languages of the Work's original (`041 $h`), in order.
+    pub original_languages: Vec<String>,
     /// The labels of the Work's genres and forms, in order.
     pub genres: Vec<String>,
     /// Contributor headings with their kind, in order.
     pub contributors: Vec<(AgentKind, String)>,
     /// Subject headings with their kind, in order.
     pub subjects: Vec<(SubjectKind, String)>,
+    /// The variant forms of its contributors' agents, which search finds as contributors
+    /// (docs/specs/catalog/authority-merge.md, item 9).
+    pub contributor_variants: Vec<String>,
+    /// The variant forms of its subjects, which search finds as subjects (item 9).
+    pub subject_variants: Vec<String>,
     /// Identifiers, in order.
     pub identifiers: Vec<(IdentifierKind, String)>,
     /// Notes with their kind, in order.
@@ -1175,15 +1414,48 @@ pub struct ItemView {
     pub call_number: Option<String>,
     /// Shelving place.
     pub location: Option<SublocationId>,
+    /// Collection.
+    pub collection: Option<CollectionId>,
     /// Circulation status numbers.
     pub status: ItemStatus,
     /// The day it is due, while it is on loan; never who has it.
     pub due: Option<Date>,
     /// Whether it is in transit or on the hold shelf.
     pub movement: Movement,
+    /// The acquisition date as recorded (`952 $d`), read by
+    /// [`acquisition_day`](crate::search::acquisition_day).
+    pub acquired_on: Option<String>,
 }
 
 impl ItemView {
+    /// Every status the Item has now, as the staff's item status facet names them
+    /// (docs/specs/catalog/advanced-search.md, item 45): each status number that is set,
+    /// and on loan, in transit or on the hold shelf; none when it can be lent.
+    ///
+    /// Koha: `catalogue/itemsearch.pl` filters each of `onloan`, `itemlost`, `withdrawn`,
+    /// `damaged` and `notforloan` on its own, so a damaged Item on loan is both.
+    #[must_use]
+    pub fn statuses(&self) -> Vec<&'static str> {
+        let status = self.status;
+        let movement = match self.movement {
+            Movement::Shelved => None,
+            Movement::InTransit => Some("in_transit"),
+            Movement::OnHoldShelf => Some("on_hold_shelf"),
+        };
+        [
+            (self.due.is_some()).then_some("on_loan"),
+            movement,
+            (status.lost != 0).then_some("lost"),
+            (status.withdrawn != 0).then_some("withdrawn"),
+            (status.damaged != 0).then_some("damaged"),
+            (status.restricted != 0).then_some("restricted"),
+            (status.not_for_loan != 0).then_some("not_for_loan"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
     /// What the public catalog knows of its availability.
     #[must_use]
     pub const fn state(&self) -> ItemState {
@@ -1194,13 +1466,21 @@ impl ItemView {
         }
     }
 
-    /// The signal shown: on loan wins over its status, which the loan keeps.
+    /// The signal shown (docs/specs/catalog/listing.md, item 6): on loan wins over
+    /// everything, because the loan keeps the status; then withdrawn, lost or damaged;
+    /// then the hold shelf and transit, because the Item is not on its shelf; then not for
+    /// loan.
     #[must_use]
     pub const fn signal(&self) -> ShelfSignal {
         if self.due.is_some() {
-            ShelfSignal::OnLoan
-        } else {
-            self.status.signal()
+            return ShelfSignal::OnLoan;
+        }
+        let status = self.status.signal();
+        match (status, self.movement) {
+            (ShelfSignal::Withdrawn | ShelfSignal::OutOfCirculation, _)
+            | (_, Movement::Shelved) => status,
+            (_, Movement::OnHoldShelf) => ShelfSignal::OnHold,
+            (_, Movement::InTransit) => ShelfSignal::InTransit,
         }
     }
 }
@@ -1243,6 +1523,10 @@ pub struct CodeLists {
     /// collection or circulation policy it stands for (bibframe-completo.md, items 23b
     /// and 23c).
     pub edge: Vec<NamedCode>,
+    /// The names of the digital collections a search shown counts or filters, read from
+    /// the repository by the screen that shows them (docs/specs/repository/deposit.md,
+    /// stage 5, item 22); empty where no screen asked.
+    pub digital_collections: BTreeMap<DigitalCollectionId, String>,
 }
 
 impl CodeLists {
@@ -1318,6 +1602,13 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
 
+    /// A Work's preferred title, or `None` when no Work has this id.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError>;
+
     /// The status of every Item of these Instances, in one read, for a page of results.
     ///
     /// # Errors
@@ -1334,6 +1625,71 @@ pub trait CatalogReader: Send + Sync {
     ///
     /// When storage fails.
     fn codes(&self) -> Result<CodeLists, CatalogReadError>;
+
+    /// The Instance the switch from Koha brought from `biblionumber`, for Koha's record
+    /// addresses (docs/specs/catalog/advanced-search.md, item 52). A catalog that never
+    /// switched from Koha has none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn koha_instance(&self, biblionumber: u64) -> Result<Option<InstanceId>, CatalogReadError> {
+        let _ = biblionumber;
+        Ok(None)
+    }
+
+    /// The places the switch brought from Koha's branch, location and collection codes,
+    /// for Koha's search addresses (item 51). A catalog that never switched has none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn koha_places(&self) -> Result<crate::koha_addresses::KohaPlaces, CatalogReadError> {
+        Ok(crate::koha_addresses::KohaPlaces::default())
+    }
+
+    /// An Item as the move dialog shows it (docs/specs/catalog/moving.md, item 12).
+    /// `None` when there is no such Item.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn moving_item(
+        &self,
+        id: ItemId,
+    ) -> Result<Option<crate::item_move::MovingItem>, CatalogReadError>;
+
+    /// An Instance as the move dialog shows it (docs/specs/catalog/moving.md, item 25).
+    /// `None` when there is no such Instance.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn moving_instance(
+        &self,
+        id: InstanceId,
+    ) -> Result<Option<crate::instance_move::MovingInstance>, CatalogReadError>;
+
+    /// A Hub as the series dialog shows it (docs/specs/catalog/series.md, item 5). `None`
+    /// when there is no such Hub.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn series_hub(
+        &self,
+        id: HubId,
+    ) -> Result<Option<crate::hub_series::SeriesHub>, CatalogReadError>;
+
+    /// A Work as the move dialog names it (item 25). `None` when there is no such Work.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn move_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<crate::instance_move::MoveWork>, CatalogReadError>;
 
     /// The `limit` Instances catalogued last, newest first, leaving out those hidden from
     /// the OPAC (docs/specs/opac/search-and-record.md, home page).

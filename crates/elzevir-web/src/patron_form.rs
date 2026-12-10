@@ -16,6 +16,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldOptionId, PatronId};
 use elzevir_web_templates::{
     AnonymizeSection, DueNoticesSection, ExtraInput, PasswordSection, PatronFormValues,
@@ -45,6 +46,7 @@ pub(crate) struct PatronForm {
     date_of_birth: String,
     email: String,
     phone: String,
+    mobile_number: String,
     address: String,
     branch: i64,
     category: i64,
@@ -72,6 +74,7 @@ impl PatronForm {
                 "date_of_birth" => form.date_of_birth = value,
                 "email" => form.email = value,
                 "phone" => form.phone = value,
+                "mobile_number" => form.mobile_number = value,
                 "address" => form.address = value,
                 "branch" => form.branch = number(),
                 "category" => form.category = number(),
@@ -109,11 +112,13 @@ fn date(value: &str, field: PatronField) -> Result<Option<Date>, PatronRefusal> 
 
 impl PatronForm {
     /// The fields the form asks for, enrolled on `enrolled`; `kinds` reads the additional
-    /// fields by the kind of each.
+    /// fields by the kind of each, and `numbers` the mobile number when the form shows it
+    /// (docs/specs/circulation/message-preferences.md, item 22).
     fn fields(
         &self,
         enrolled: Date,
         kinds: &[PatronFieldLine],
+        numbers: Option<&NumberDefaults>,
     ) -> Result<PatronFields, PatronRefusal> {
         let cpf = match self.cpf.trim() {
             "" => None,
@@ -129,6 +134,14 @@ impl PatronForm {
             date_of_birth: date(&self.date_of_birth, PatronField::DateOfBirth)?,
             email: text(&self.email),
             phone: text(&self.phone),
+            mobile_number: match (numbers, self.mobile_number.trim()) {
+                (Some(numbers), typed) if !typed.is_empty() => Some(
+                    MobileNumber::read(typed, numbers)
+                        .map_err(|_| PatronRefusal::BadField(PatronField::MobileNumber))?
+                        .0,
+                ),
+                _ => None,
+            },
             address: text(&self.address),
             branch: BranchId(self.branch),
             category: PatronCategoryId(self.category),
@@ -154,6 +167,7 @@ impl PatronForm {
             date_of_birth: self.date_of_birth.clone(),
             email: self.email.clone(),
             phone: self.phone.clone(),
+            mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
             branch: self.branch,
             category: self.category,
@@ -213,6 +227,11 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
         date_of_birth: day(fields.date_of_birth),
         email: fields.email.clone().unwrap_or_default(),
         phone: fields.phone.clone().unwrap_or_default(),
+        mobile_number: fields
+            .mobile_number
+            .as_ref()
+            .map(|number| number.as_str().to_owned())
+            .unwrap_or_default(),
         address: fields.address.clone().unwrap_or_default(),
         branch: fields.branch.0,
         category: fields.category.0,
@@ -293,7 +312,13 @@ pub(crate) async fn form_page(
         refused,
         password: page.password,
         anonymize: page.anonymize,
-        due_notices: page.due_notices,
+        mobile: state.phone.is_some(),
+        due_notices: page.due_notices.map(|mut section| {
+            let boxes = crate::due_notices::Boxes::of(state);
+            section.form.mobile = boxes.mobile;
+            section.form.suggestions = boxes.suggestion;
+            section
+        }),
     });
     *response.status_mut() = page.status;
     response
@@ -442,7 +467,8 @@ pub(crate) async fn add_patron(
         Ok(kinds) => kinds,
         Err(response) => return response,
     };
-    let fields = match form.fields(today(&state), &kinds) {
+    let numbers = state.phone.is_some().then_some(&state.inner.config.numbers);
+    let fields = match form.fields(today(&state), &kinds, numbers) {
         Ok(fields) => fields,
         Err(refusal) => return form_page(&state, &session, desk, refused(refusal)).await,
     };
@@ -582,10 +608,19 @@ pub(crate) async fn update_patron(
         Ok(kinds) => kinds,
         Err(response) => return response,
     };
-    let fields = match form.fields(stored.fields.enrolled, &kinds) {
+    let shown = state.phone.is_some();
+    let numbers = shown.then_some(&state.inner.config.numbers);
+    let mut fields = match form.fields(stored.fields.enrolled, &kinds, numbers) {
         Ok(fields) => fields,
         Err(refusal) => return form_page(&state, &session, desk, refused(refusal)).await,
     };
+    // The form has no mobile number until a channel sends to it, so saving keeps the
+    // stored one (docs/specs/circulation/message-preferences.md, item 14).
+    if !shown {
+        fields
+            .mobile_number
+            .clone_from(&stored.fields.mobile_number);
+    }
     let update = PatronUpdate {
         patron: PatronId(id),
         row_version: form.row_version,
@@ -604,5 +639,49 @@ pub(crate) async fn update_patron(
         }
         Ok(Err(error)) => failed(&error),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn typed(mobile: &str) -> PatronForm {
+        PatronForm::from_pairs(vec![
+            ("cardnumber".to_owned(), "1".to_owned()),
+            ("surname".to_owned(), "Silva".to_owned()),
+            ("mobile_number".to_owned(), mobile.to_owned()),
+        ])
+    }
+
+    #[test]
+    fn the_mobile_number_is_read_only_when_the_form_shows_it() {
+        // Edge case 20.
+        let numbers = NumberDefaults {
+            area: "44".to_owned(),
+            ..NumberDefaults::default()
+        };
+        let enrolled = jiff::civil::date(2026, 12, 4);
+        let read = |mobile: &str, numbers| {
+            typed(mobile).fields(enrolled, &[], numbers).map(|fields| {
+                fields
+                    .mobile_number
+                    .map(|number| number.as_str().to_owned())
+            })
+        };
+        assert_eq!(
+            read("(44) 9876-5432", Some(&numbers)),
+            Ok(Some("+5544998765432".to_owned()))
+        );
+        assert_eq!(
+            read("9876-5432", Some(&numbers)),
+            Ok(Some("+5544998765432".to_owned()))
+        );
+        assert_eq!(
+            read("12", Some(&numbers)),
+            Err(PatronRefusal::BadField(PatronField::MobileNumber))
+        );
+        assert_eq!(read(" ", Some(&numbers)), Ok(None));
+        assert_eq!(read("12", None), Ok(None));
     }
 }

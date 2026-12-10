@@ -9,16 +9,29 @@ use elzevir_domain::catalog::{
 };
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
 
+use super::deposit::deposit_nodes;
 use super::items::{HeldItem, item_node};
 use super::mads::{describe_subject, name_elements};
-use super::{BF, IriBase, MADSRDF, Node, Object, RDF};
-use crate::catalog::{AuthorityLink, NewContribution, NewInstance, NewRecord, NewSubject};
-use crate::export::StoredRecord;
+use super::{BF, BFLC, IriBase, MADSRDF, Node, Object, RDF};
+use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewInstance, NewRecord, NewSubject};
+use crate::covers::CoverId;
+use crate::export::{ExportedDeposit, InstanceLinks, StoredRecord};
 
 /// The Work, the Instance and the Items of `stored`, in that order. The Items are `items`,
-/// read by name (item 28b), not the edge-coded ones of `stored`.
+/// read by name (item 28b), not the edge-coded ones of `stored`; the Instance's covers are
+/// `covers`, main cover first (covers.md, item 13); a published `deposit` adds its
+/// `bf:Item` and digital collections after the Items (deposit.md, stage 5, items 23 to 25);
+/// `links` adds `bf:partOf` and `bf:hasPart` to the Instances of this catalog it is linked
+/// to (parts-and-host.md, item 18).
 #[must_use]
-pub fn record_graph(stored: &StoredRecord, items: &[HeldItem], base: &IriBase) -> Vec<Node> {
+pub fn record_graph(
+    stored: &StoredRecord,
+    items: &[HeldItem],
+    covers: &[CoverId],
+    deposit: Option<&ExportedDeposit>,
+    links: &InstanceLinks,
+    base: &IriBase,
+) -> Vec<Node> {
     let work_iri = base.entity(entity(EntityKind::Work, stored.work.0));
     let instance_iri = base.entity(entity(EntityKind::Instance, stored.instance.0));
     let mut work = work_node(&stored.record, base);
@@ -26,6 +39,21 @@ pub fn record_graph(stored: &StoredRecord, items: &[HeldItem], base: &IriBase) -
     work.add("hasInstance", Object::Iri(instance_iri.clone()));
     let mut instance = instance_node(&stored.record.instance, base);
     instance.add("instanceOf", Object::Iri(work_iri));
+    for cover in covers {
+        instance.node("coverArt", cover_node(*cover, base));
+    }
+    for host in &links.hosts {
+        instance.add(
+            "partOf",
+            Object::Iri(base.entity(entity(EntityKind::Instance, host.0))),
+        );
+    }
+    for part in &links.parts {
+        instance.add(
+            "hasPart",
+            Object::Iri(base.entity(entity(EntityKind::Instance, part.0))),
+        );
+    }
     let items = items
         .iter()
         .map(|item| item_node(item, &instance_iri, base))
@@ -35,10 +63,25 @@ pub fn record_graph(stored: &StoredRecord, items: &[HeldItem], base: &IriBase) -
             instance.add("hasItem", Object::Iri(iri.clone()));
         }
     }
+    let deposit = deposit
+        .map(|deposit| deposit_nodes(deposit, &mut instance, &instance_iri, base))
+        .unwrap_or_default();
     instance.iri = Some(instance_iri);
     let mut nodes = vec![work, instance];
     nodes.extend(items);
+    nodes.extend(deposit);
     nodes
+}
+
+/// A cover as a named `bf:CoverArt`, with the address of its image when the export knows
+/// the server's.
+fn cover_node(cover: CoverId, base: &IriBase) -> Node {
+    let mut node = Node::blank("CoverArt");
+    node.iri = Some(base.cover(cover));
+    if let Some(image) = base.cover_image(cover) {
+        node.add("electronicLocator", Object::Iri(image));
+    }
+    node
 }
 
 const fn entity(entity: EntityKind, id: i64) -> EntityRef {
@@ -48,11 +91,18 @@ const fn entity(entity: EntityKind, id: i64) -> EntityRef {
 fn work_node(record: &NewRecord, base: &IriBase) -> Node {
     let mut work = described("Work", &record.work_description);
     work.node("title", title(&record.work_title));
-    if let Some(hub) = record.hub {
-        work.add(
+    match &record.hub {
+        Some(HubLink::Stored(hub)) => work.add(
             "expressionOf",
             Object::Iri(base.entity(entity(EntityKind::Hub, hub.0))),
-        );
+        ),
+        // A Hub not stored yet is described in place, by its title.
+        Some(HubLink::Titled(hub_title)) => {
+            let mut hub = described("Hub", &Description::default());
+            hub.node("title", title(hub_title));
+            work.node("expressionOf", hub);
+        }
+        None => {}
     }
     for contribution in &record.contributions {
         work.node("contribution", contribution_node(contribution));
@@ -204,7 +254,12 @@ fn subject_node(subject: &NewSubject) -> Node {
         &subject.identifiers,
     );
     describe_subject(subject, &mut node);
-    if let Some(thesaurus) = &subject.thesaurus {
+    // An uncontrolled term is also `bflc:Uncontrolled`, as LC writes a `653`, and names
+    // no source (local-subjects.md, item 11).
+    if subject.uncontrolled {
+        node.types.push(format!("{BFLC}Uncontrolled"));
+    }
+    if let Some(thesaurus) = subject.thesaurus.as_ref().filter(|_| !subject.uncontrolled) {
         let mut source = Node::blank("Source");
         source.text("code", thesaurus);
         node.node("source", source);
@@ -415,6 +470,7 @@ pub(super) mod tests {
                         "http://id.loc.gov/authorities/names/n79029745",
                     ),
                 ],
+                authority: None,
             },
             NewContribution {
                 kind: AgentKind::Organization,
@@ -424,6 +480,7 @@ pub(super) mod tests {
                 primary: false,
                 name_parts: Vec::new(),
                 identifiers: vec![link(AuthorityLinkKind::AuthorityRecord, "(BR)123")],
+                authority: None,
             },
         ]
     }
@@ -493,7 +550,7 @@ pub(super) mod tests {
             record: NewRecord {
                 work_title: "Dom Casmurro".to_owned(),
                 work_description: work,
-                hub: Some(HubId(2)),
+                hub: Some(HubLink::Stored(HubId(2))),
                 relations: vec![NewWorkRelation {
                     kind: WorkRelationKind::AdaptationOf,
                     work: WorkId(1),
@@ -508,9 +565,11 @@ pub(super) mod tests {
                     kind: SubjectKind::Topic,
                     heading: "Ciúme -- Ficção".to_owned(),
                     thesaurus: Some("larpcal".to_owned()),
+                    uncontrolled: false,
                     subdivisions: vec![SubjectKind::GenreForm],
                     name_parts: Vec::new(),
                     identifiers: Vec::new(),
+                    authority: None,
                 }],
                 instance: NewInstance {
                     origin: None,
@@ -549,14 +608,105 @@ pub(super) mod tests {
         }
     }
 
+    /// A published deposit with a primary PDF, one supplement and two digital collections.
+    pub(in crate::rdf) fn deposit() -> ExportedDeposit {
+        use crate::export::ExportedFile;
+        use crate::repository::{DepositId, DigitalCollectionId, FileId};
+        ExportedDeposit {
+            id: DepositId(0xab),
+            primary: Some(ExportedFile {
+                file: FileId(1),
+                seq: 2,
+                label: "Full text".to_owned(),
+                media_type: "application/pdf".to_owned(),
+                bytes: 52_431,
+            }),
+            supplements: vec![ExportedFile {
+                file: FileId(2),
+                seq: 1,
+                label: "Data tables".to_owned(),
+                media_type: "text/csv".to_owned(),
+                bytes: 812,
+            }],
+            collections: vec![
+                (DigitalCollectionId(7), "Local history".to_owned()),
+                (DigitalCollectionId(9), "Theses".to_owned()),
+            ],
+        }
+    }
+
+    #[test]
+    fn a_deposit_is_an_item_of_the_instance_in_its_digital_collections() {
+        // deposit.md, stage 5, items 24 and 25.
+        let graph = record_graph(
+            &record(),
+            &[],
+            &[],
+            Some(&deposit()),
+            &InstanceLinks::default(),
+            &IriBase::new("https://biblioteca.example/bf/")
+                .with_server("https://biblioteca.example"),
+        );
+        assert_eq!(foreign_terms(&graph), Vec::<String>::new());
+        insta::assert_snapshot!(write_turtle(&graph));
+    }
+
+    #[test]
+    fn without_the_server_s_address_a_deposit_keeps_its_iri_but_no_locators() {
+        let graph = record_graph(
+            &record(),
+            &[],
+            &[],
+            Some(&deposit()),
+            &InstanceLinks::default(),
+            &IriBase::new("https://biblioteca.example/bf/"),
+        );
+        let text = write_turtle(&graph);
+        assert!(
+            text.contains(
+                "<https://biblioteca.example/bf/deposits/000000000000000000000000000000ab>"
+            )
+        );
+        assert!(!text.contains("electronicLocator"), "{text}");
+    }
+
     #[test]
     fn a_record_uses_only_the_ontology_s_classes_and_properties() {
         let graph = record_graph(
             &record(),
             &items(),
+            &[CoverId(4), CoverId(2)],
+            None,
+            &InstanceLinks::default(),
+            &IriBase::new("https://biblioteca.example/bf/")
+                .with_server("https://biblioteca.example"),
+        );
+        assert_eq!(foreign_terms(&graph), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_instance_names_the_instances_it_is_part_of_and_its_parts() {
+        // parts-and-host.md, item 18.
+        let graph = record_graph(
+            &record(),
+            &[],
+            &[],
+            None,
+            &InstanceLinks {
+                hosts: vec![InstanceId(90)],
+                parts: vec![InstanceId(91), InstanceId(92)],
+            },
             &IriBase::new("https://biblioteca.example/bf/"),
         );
         assert_eq!(foreign_terms(&graph), Vec::<String>::new());
+        let text = write_turtle(&graph);
+        for expected in [
+            "bf:partOf <https://biblioteca.example/bf/instances/90>",
+            "bf:hasPart <https://biblioteca.example/bf/instances/91>",
+            "bf:hasPart <https://biblioteca.example/bf/instances/92>",
+        ] {
+            assert!(text.contains(expected), "{expected} in {text}");
+        }
     }
 
     #[test]
@@ -564,7 +714,11 @@ pub(super) mod tests {
         let graph = record_graph(
             &record(),
             &items(),
-            &IriBase::new("https://biblioteca.example/bf/"),
+            &[CoverId(4), CoverId(2)],
+            None,
+            &InstanceLinks::default(),
+            &IriBase::new("https://biblioteca.example/bf/")
+                .with_server("https://biblioteca.example"),
         );
         insta::assert_snapshot!(write_turtle(&graph));
     }
@@ -574,7 +728,11 @@ pub(super) mod tests {
         let graph = record_graph(
             &record(),
             &items(),
-            &IriBase::new("https://biblioteca.example/bf/"),
+            &[CoverId(4), CoverId(2)],
+            None,
+            &InstanceLinks::default(),
+            &IriBase::new("https://biblioteca.example/bf/")
+                .with_server("https://biblioteca.example"),
         );
         insta::assert_snapshot!(crate::rdf::write_rdf_xml(&graph));
     }

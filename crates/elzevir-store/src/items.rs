@@ -381,6 +381,8 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
             CollectionId,
         )?,
         edge: edge_names(c)?,
+        // The repository's names are read by the screen that shows them.
+        digital_collections: std::collections::BTreeMap::new(),
     })
 }
 

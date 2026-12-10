@@ -71,8 +71,9 @@ fn read_list(path: &PathBuf) -> Result<KohaDueNoticeList, String> {
 fn line(notice: &KohaDueNotice) -> String {
     let items: Vec<String> = notice.itemnumbers.iter().map(u64::to_string).collect();
     format!(
-        "{} to {} from {}, items {}",
+        "{} by {} to {} from {}, items {}",
         notice.letter_code,
+        notice.message_transport_type,
         notice.borrowernumber,
         notice.branchcode,
         items.join(" ")
@@ -101,9 +102,9 @@ fn report(koha: &KohaDueNoticeList, checks: &[DueNoticeCheck]) -> String {
     // Writing to a String cannot fail.
     let _written = writeln!(
         text,
-        "{same} of {} notices the same; {} Koha notices by SMS or phone not compared",
+        "{same} of {} notices the same; {} Koha notices by phone or print not compared",
         checks.len(),
-        koha.not_by_email
+        koha.not_compared
     );
     text
 }

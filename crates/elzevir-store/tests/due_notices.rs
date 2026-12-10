@@ -142,6 +142,11 @@ fn library() -> Library {
 
 impl Library {
     fn patron(&self, cardnumber: &str, email: Option<&str>) -> PatronId {
+        self.reached(cardnumber, email, None)
+    }
+
+    /// A patron with an e-mail address and a mobile number.
+    fn reached(&self, cardnumber: &str, email: Option<&str>, mobile: Option<&str>) -> PatronId {
         let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
             &self.store,
             WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
@@ -152,6 +157,7 @@ impl Library {
                 date_of_birth: None,
                 email: email.map(str::to_owned),
                 phone: None,
+                mobile_number: mobile.map(|number| number.to_owned().try_into().unwrap()),
                 address: None,
                 branch: self.central,
                 category: self.category,
@@ -372,6 +378,36 @@ fn a_patron_without_an_address_gets_a_failed_notice() {
 }
 
 #[test]
+fn each_transport_queues_its_notice_and_mobile_without_a_number_fails() {
+    let library = library();
+    let ana = library.reached("1", Some("ana@example.org"), Some("+5544998765432"));
+    let bia = library.reached("2", Some("bia@example.org"), None);
+    let both = DueNotices {
+        due: Some(DueNotice {
+            digest: false,
+            by: Transports {
+                email: true,
+                sms: true,
+            },
+        }),
+        ..DueNotices::default()
+    };
+    for patron in [ana, bia] {
+        library.set(DueNoticeOwner::Patron(patron), both).unwrap();
+    }
+    library.lend("0001", ana, library.central, "2026-11-19");
+    library.lend("0002", bia, library.central, "2026-11-19");
+    assert_eq!(library.run("2026-12-03"), 4);
+    let statuses: Vec<String> = library.queued().into_iter().map(|row| row.2).collect();
+    assert_eq!(statuses, ["pending", "pending", "pending", "failed"]);
+    let mobile = library.store.pending_mobiles(10).unwrap();
+    assert_eq!(mobile.len(), 1);
+    assert_eq!(mobile[0].to.as_deref(), Some("+5544998765432"));
+    assert_eq!(mobile[0].items[0].barcode, "0001");
+    assert_eq!(library.store.pending_emails(10).unwrap().len(), 2);
+}
+
+#[test]
 fn a_new_patron_starts_from_the_category() {
     let library = library();
     let first = library.patron("1", None);
@@ -384,7 +420,11 @@ fn a_new_patron_starts_from_the_category() {
             .store
             .due_notices(DueNoticeOwner::Patron(first))
             .unwrap(),
-        DueNotices::default()
+        DueNotices {
+            // Every category starts with it (suggestions.md, item 24).
+            suggestion: Some(DueNotice::email(false)),
+            ..DueNotices::default()
+        }
     );
     assert_eq!(
         library
@@ -462,7 +502,7 @@ fn bad_days_and_unknown_owners_are_refused_and_a_category_in_use_stays() {
 /// docs/specs/circulation/message-preferences.md, items 1 to 4: the six messages with
 /// their transports, a new patron's copy, and no digest for the checkout or check-in.
 #[test]
-fn the_six_messages_keep_their_transports() {
+fn the_seven_messages_keep_their_transports() {
     let library = library();
     let sms = Transports {
         email: false,
@@ -488,6 +528,10 @@ fn the_six_messages_keep_their_transports() {
             digest: false,
             by: sms,
         }),
+        suggestion: Some(DueNotice {
+            digest: false,
+            by: sms,
+        }),
     };
     library
         .set(DueNoticeOwner::Category(library.category), all)
@@ -501,6 +545,14 @@ fn the_six_messages_keep_their_transports() {
     };
     assert_eq!(
         refusal(library.set(DueNoticeOwner::Patron(ana), digest)),
+        WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
+    );
+    let suggestion_digest = DueNotices {
+        suggestion: Some(DueNotice::email(true)),
+        ..DueNotices::default()
+    };
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Patron(ana), suggestion_digest)),
         WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
     );
     assert_eq!(read(DueNoticeOwner::Patron(ana)), all);
@@ -524,6 +576,13 @@ fn migration_93_turns_the_category_hold_notice_into_preferences() {
             [library.category.0],
         )
         .unwrap();
+    // The suggestion message came after migration 93 (migration 128).
+    connection
+        .execute(
+            "DELETE FROM due_notice_preferences WHERE kind = 'SUGGESTION'",
+            [],
+        )
+        .unwrap();
     connection
         .execute_batch(include_str!("../src/message_preferences.sql"))
         .unwrap();
@@ -539,4 +598,43 @@ fn migration_93_turns_the_category_hold_notice_into_preferences() {
     );
     assert_eq!(read(DueNoticeOwner::Patron(bia)).hold, hold);
     assert_eq!(read(DueNoticeOwner::Category(library.category)).hold, hold);
+}
+
+/// Suggestions, item 24: migration 128 gives every category and every patron the
+/// suggestion message by e-mail, keeping the others; a new category starts with it.
+#[test]
+fn migration_128_gives_everyone_the_suggestion_message() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"));
+    let read = |owner| library.store.due_notices(owner).unwrap();
+    let suggestion = Some(DueNotice::email(false));
+    assert_eq!(read(DueNoticeOwner::Patron(ana)).suggestion, suggestion);
+    library
+        .set(DueNoticeOwner::Patron(ana), before(3, false))
+        .unwrap();
+    library
+        .set(
+            DueNoticeOwner::Category(library.category),
+            DueNotices::default(),
+        )
+        .unwrap();
+    let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(include_str!("../src/suggestion_notices.sql"))
+        .unwrap();
+    drop(connection);
+    assert_eq!(
+        read(DueNoticeOwner::Patron(ana)),
+        DueNotices {
+            suggestion,
+            ..before(3, false)
+        }
+    );
+    assert_eq!(
+        read(DueNoticeOwner::Category(library.category)),
+        DueNotices {
+            suggestion,
+            ..DueNotices::default()
+        }
+    );
 }

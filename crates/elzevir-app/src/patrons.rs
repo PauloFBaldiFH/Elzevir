@@ -73,6 +73,24 @@ pub enum PatronCommand {
         /// Whether the loans are renewed automatically.
         on: bool,
     },
+    /// Replaces the patron's guarantors (docs/specs/circulation/guarantors.md, items 3
+    /// and 4).
+    SetGuarantors {
+        /// The guarantee.
+        patron: PatronId,
+        /// Every guarantor, as it should be.
+        guarantors: Vec<elzevir_domain::guarantor::Guarantor>,
+    },
+    /// Replaces the library's list of relationships (guarantors.md, item 1).
+    SetRelationships(Vec<String>),
+    /// What a guarantee lets their guarantors see on the OPAC, chosen by the patron there
+    /// or by the staff (guarantors.md, item 13).
+    SetGuarantorView {
+        /// The guarantee.
+        patron: PatronId,
+        /// What their guarantors see.
+        view: elzevir_domain::guarantor::GuarantorView,
+    },
     /// Anonymizes the patron for good: personal data leaves the record, the reading
     /// history and the audit log; what was lent and owed stays, without a name
     /// (docs/specs/circulation/lgpd.md, items 1 to 7).
@@ -111,6 +129,26 @@ pub enum PatronCommand {
     /// Brings the names of Koha's status numbers and the Items' status dates, after the
     /// catalog (docs/specs/circulation/lost-items.md, item 17).
     MigrateKohaStatuses(Box<crate::koha_migration::KohaStatusesBatch>),
+    /// Brings Koha's relationships and the links of guarantees to guarantors, after the
+    /// patrons (docs/specs/circulation/guarantors.md, item 15).
+    MigrateKohaGuarantors(Box<crate::koha_migration::KohaGuarantorsBatch>),
+    /// Imports or previews a Koha patron spreadsheet
+    /// (docs/specs/circulation/patron-sheet.md).
+    ImportSheet(Box<crate::patron_sheet::SheetImport>),
+    /// A patron's link to choose a new password, from the OPAC
+    /// (docs/specs/opac/patron-account.md, items 28 to 34).
+    Recovery(crate::password_recovery::RecoveryCommand),
+    /// A person enrols themselves from the OPAC (docs/specs/opac/patron-account.md,
+    /// items 35 to 40).
+    SelfRegister(Box<crate::self_registration::SelfRegistration>),
+    /// A registration that waits for its e-mail (items 41 to 44).
+    RegistrationRequest(crate::self_registration::RegistrationRequest),
+    /// Renews a patron's enrolment, replaces their card or merges a duplicate record into
+    /// theirs (docs/specs/circulation/patrons.md, items 27 to 36).
+    Enrolment(crate::patron_enrolment::EnrolmentCommand),
+    /// A patron's request to change their own details, or the staff's answer to it
+    /// (docs/specs/opac/patron-account.md, items 47 to 53).
+    Details(crate::patron_details::DetailsCommand),
 }
 
 /// One change to the patron categories.
@@ -134,6 +172,19 @@ pub enum CategoryChange {
     },
     /// Deletes a category no patron uses.
     Delete(PatronCategoryId),
+    /// Whether the category's patrons have guarantors, and may be guarantors
+    /// (docs/specs/circulation/guarantors.md, item 2).
+    SetGuarantee {
+        /// The category.
+        category: PatronCategoryId,
+        /// Whether its patrons have guarantors.
+        rule: elzevir_domain::guarantor::GuaranteeRule,
+        /// Whether its patrons may be guarantors.
+        may_guarantee: bool,
+        /// Its limits on the family's debt (item 10).
+        #[serde(default)]
+        limits: elzevir_domain::guarantor::GuaranteeLimits,
+    },
 }
 
 /// Whether the library keeps what a patron borrowed after the return.
@@ -163,6 +214,9 @@ pub struct PatronFields {
     pub email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
+    /// The number SMS go to (docs/specs/circulation/message-preferences.md, item 13).
+    #[serde(default)]
+    pub mobile_number: Option<elzevir_domain::mobile_number::MobileNumber>,
     /// Postal address.
     pub address: Option<String>,
     /// Home branch.
@@ -204,6 +258,28 @@ pub struct Retention {
     /// Days after the enrolment expired after which the patron is anonymized (Koha:
     /// `PatronAnonymizeDelay`).
     pub anonymize_expired_days: Option<u32>,
+    /// Patrons who enrolled themselves and still wait in their category
+    /// (docs/specs/opac/patron-account.md, item 45).
+    #[serde(default)]
+    pub waiting: Option<WaitingPatrons>,
+    /// Whether registration requests past their time are deleted (item 44).
+    #[serde(default)]
+    pub registration_requests: bool,
+    /// Days after their last status change after which purchase suggestions that are no
+    /// longer pending are deleted (docs/specs/acquisitions/suggestions.md, item 28; Koha:
+    /// `PurgeSuggestionsOlderThan`).
+    #[serde(default)]
+    pub suggestions_days: Option<u32>,
+}
+
+/// How long a self-registered patron may wait in the waiting category
+/// (docs/specs/opac/patron-account.md, item 45).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingPatrons {
+    /// The waiting category.
+    pub category: PatronCategoryId,
+    /// Days after the enrolment after which a patron still in it is anonymized.
+    pub days: u32,
 }
 
 /// What a run of the retention periods did.
@@ -217,6 +293,11 @@ pub struct RetentionApplied {
     pub anonymized: usize,
     /// Expired patrons left as they are, for a loan, a hold or a debt.
     pub kept: usize,
+    /// Waiting patrons anonymized (docs/specs/opac/patron-account.md, item 45); the
+    /// ones kept count in `kept`.
+    pub waiting: usize,
+    /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
+    pub suggestions: usize,
 }
 
 /// What a patron command returns.
@@ -244,6 +325,12 @@ pub enum PatronOutput {
     Anonymized(PatronId),
     /// The export of the patron's data was logged.
     Exported(PatronId),
+    /// The patron's guarantors were replaced.
+    GuarantorsSet(PatronId),
+    /// What a guarantee lets their guarantors see was recorded.
+    GuarantorViewSet(PatronId),
+    /// The list of relationships was replaced.
+    RelationshipsSet,
     /// What a run of the retention periods did.
     RetentionApplied(RetentionApplied),
     /// What a write of the Koha migration did.
@@ -262,6 +349,20 @@ pub enum PatronOutput {
     KohaAttributesMigrated(crate::koha_migration::KohaAttributesMigrated),
     /// What a write of Koha's status names and dates did.
     KohaStatusesMigrated(crate::koha_migration::KohaStatusesMigrated),
+    /// What a write of Koha's guarantors did.
+    KohaGuarantorsMigrated(crate::koha_migration::KohaGuarantorsMigrated),
+    /// What a Koha patron spreadsheet did, line by line.
+    SheetImported(crate::patron_sheet::SheetReport),
+    /// What a password recovery write did.
+    Recovery(crate::password_recovery::RecoveryOutput),
+    /// The patron who enrolled themselves.
+    SelfRegistered(crate::self_registration::Registered),
+    /// A registration request was kept or taken back.
+    RegistrationRequestDone,
+    /// What a renewal of the enrolment, a new card or a merge did.
+    Enrolment(crate::patron_enrolment::EnrolmentOutput),
+    /// What a request to change details, or the answer to it, did.
+    Details(crate::patron_details::DetailsOutput),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -281,6 +382,9 @@ pub enum PatronField {
     Email,
     /// Phone number.
     Phone,
+    /// Mobile number, when the typed text makes none
+    /// (docs/specs/circulation/message-preferences.md, item 22).
+    MobileNumber,
     /// Postal address.
     Address,
     /// Expiry date.
@@ -361,12 +465,38 @@ pub enum PatronRefusal {
     /// A digest of the checkout or check-in message, which has none.
     #[error("the checkout and check-in messages have no digest")]
     DueNoticeDigest,
+    /// The guarantors break a rule (docs/specs/circulation/guarantors.md, item 4).
+    #[error("{0}")]
+    Guarantors(elzevir_domain::guarantor::GuarantorRefusal),
     /// The values of an additional field break its rule.
     #[error("the values of a patron field are not valid: {1:?}")]
     BadExtra(
         elzevir_domain::patron::PatronFieldId,
         crate::patron_fields::ExtraProblem,
     ),
+    /// A patron on file has the name and date of birth of the person enrolling
+    /// (docs/specs/opac/patron-account.md, item 37).
+    #[error("a patron with these details may already exist")]
+    PossibleDuplicate,
+    /// No card number is left to give (item 38).
+    #[error("no card number is left")]
+    NoCardnumber,
+    /// The registration's link is unknown, used or past its time (item 43).
+    #[error("the registration link no longer works")]
+    RegistrationGone,
+    /// The new card number is the patron's own (item 29).
+    #[error("the patron already has this card number")]
+    SameCardnumber,
+    /// No patron on file has or had the card number typed to merge (item 35).
+    #[error("no patron has or had this card number")]
+    NoCardholder,
+    /// The card number typed to merge is the record's own (item 35).
+    #[error("the record cannot merge with itself")]
+    MergeWithItself,
+    /// The patron has no request to change their details that waits
+    /// (docs/specs/opac/patron-account.md, item 51).
+    #[error("no request to change details waits")]
+    NoDetailRequest,
 }
 
 impl PatronRefusal {
@@ -381,6 +511,7 @@ impl PatronRefusal {
             Self::BadField(PatronField::DateOfBirth) => "patron-error-date-of-birth",
             Self::BadField(PatronField::Email) => "patron-error-email",
             Self::BadField(PatronField::Phone) => "patron-error-phone",
+            Self::BadField(PatronField::MobileNumber) => "patron-error-mobile-number",
             Self::BadField(PatronField::Address) => "patron-error-address",
             Self::BadField(PatronField::Expires) => "patron-error-expires",
             Self::BadField(PatronField::StaffNote) => "patron-error-staff-note",
@@ -407,16 +538,24 @@ impl PatronRefusal {
             Self::DueNoticeDays => "due-notices-error-days",
             Self::DueNoticeDigest => "due-notices-error-digest",
             Self::BadExtra(_, problem) => problem.message_key(),
+            Self::Guarantors(refusal) => crate::guarantors::message_key(refusal),
+            Self::PossibleDuplicate => "opac-registration-duplicate",
+            Self::NoCardnumber => "opac-registration-no-cardnumber",
+            Self::RegistrationGone => "opac-registration-gone",
+            Self::SameCardnumber => "patron-error-same-cardnumber",
+            Self::NoCardholder => "patron-error-no-cardholder",
+            Self::MergeWithItself => "patron-error-merge-itself",
+            Self::NoDetailRequest => "patron-error-no-detail-request",
         }
     }
 }
 
-/// The category change as stored: the name trimmed.
+/// The category change as stored: the name trimmed, a zero limit dropped.
 ///
 /// # Errors
 ///
-/// [`PatronRefusal::BadCategory`] for an empty or long name, or a period of 0 or more
-/// than [`MAX_ENROLMENT_MONTHS`] months.
+/// [`PatronRefusal::BadCategory`] for an empty or long name, a period of 0 or more
+/// than [`MAX_ENROLMENT_MONTHS`] months, or a negative limit.
 pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, PatronRefusal> {
     let valid = |name: String, enrolment: Enrolment| {
         let name = required(&name, MAX_NAME).ok_or(PatronRefusal::BadCategory)?;
@@ -445,6 +584,28 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
+        CategoryChange::SetGuarantee {
+            category,
+            rule,
+            may_guarantee,
+            limits,
+        } => {
+            // A zero limit is off, as Koha's `||` falls through a category's zero.
+            let limit = |limit: Option<Money>| match limit {
+                Some(Money(cents)) if cents < 0 => Err(PatronRefusal::BadCategory),
+                Some(Money(0)) | None => Ok(None),
+                limit => Ok(limit),
+            };
+            CategoryChange::SetGuarantee {
+                category,
+                rule,
+                may_guarantee,
+                limits: elzevir_domain::guarantor::GuaranteeLimits {
+                    guarantees: limit(limits.guarantees)?,
+                    family: limit(limits.family)?,
+                },
+            }
+        }
     })
 }
 
@@ -515,6 +676,8 @@ pub struct Patron {
     pub has_password: bool,
     /// The values of the additional fields, by field name, as the record shows them.
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
+    /// The patron's guarantors and guarantees (docs/specs/circulation/guarantors.md).
+    pub guarantors: crate::guarantors::Guarantors,
     /// The notices before and on the due date the patron wants
     /// (docs/specs/circulation/due-notices.md).
     pub due_notices: elzevir_domain::due_notice::DueNotices,
@@ -548,6 +711,18 @@ pub enum PasswordRefusal {
 /// # Errors
 /// [`PasswordRefusal`] with the rule it breaks.
 pub fn check_password(password: &str, fields: &PatronFields) -> Result<(), PasswordRefusal> {
+    check_password_of(password, &fields.cardnumber, fields.cpf.as_ref())
+}
+
+/// [`check_password`] for the patron with this card number and CPF.
+///
+/// # Errors
+/// [`PasswordRefusal`] when the password breaks the rule.
+pub fn check_password_of(
+    password: &str,
+    cardnumber: &str,
+    cpf: Option<&Cpf>,
+) -> Result<(), PasswordRefusal> {
     let length = password.chars().count();
     if length < MIN_PASSWORD_CHARS {
         return Err(PasswordRefusal::TooShort);
@@ -556,11 +731,8 @@ pub fn check_password(password: &str, fields: &PatronFields) -> Result<(), Passw
         return Err(PasswordRefusal::TooLong);
     }
     let digits: String = password.chars().filter(char::is_ascii_digit).collect();
-    let same_cpf = fields
-        .cpf
-        .as_ref()
-        .is_some_and(|cpf| digits.len() == password.len() && digits == cpf.digits());
-    if password == fields.cardnumber || same_cpf {
+    let same_cpf = cpf.is_some_and(|cpf| digits.len() == password.len() && digits == cpf.digits());
+    if password == cardnumber || same_cpf {
         return Err(PasswordRefusal::Guessable);
     }
     Ok(())
@@ -608,6 +780,12 @@ pub struct PatronCategory {
     pub enrolment: Enrolment,
     /// How many patrons are in it.
     pub patrons: u64,
+    /// Whether its patrons have guarantors.
+    pub guarantee: elzevir_domain::guarantor::GuaranteeRule,
+    /// Whether its patrons may be guarantors.
+    pub may_guarantee: bool,
+    /// Its limits on the family's debt.
+    pub limits: elzevir_domain::guarantor::GuaranteeLimits,
 }
 
 /// What a patron search looks for: a card number or a CPF exactly, and a name in part.
@@ -701,6 +879,21 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn fields(&self) -> Result<Vec<crate::patron_fields::PatronFieldLine>, PatronDeskError>;
+
+    /// The patron's guarantors and guarantees
+    /// (docs/specs/circulation/guarantors.md, item 6).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn guarantors(&self, id: PatronId) -> Result<crate::guarantors::Guarantors, PatronDeskError>;
+
+    /// The library's list of relationships, in order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn relationships(&self) -> Result<Vec<String>, PatronDeskError>;
 }
 
 /// `text` trimmed, when it is not empty and fits in `max` characters.
@@ -732,6 +925,7 @@ mod tests {
             date_of_birth: Some(date(2010, 5, 1)),
             email: Some(" ana@example.org ".to_owned()),
             phone: None,
+            mobile_number: None,
             address: None,
             branch: BranchId(1),
             category: PatronCategoryId(1),

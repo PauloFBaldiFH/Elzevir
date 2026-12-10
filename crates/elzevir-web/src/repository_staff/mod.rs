@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Cataloguer-only interface for a single institution.
+mod canvas;
 mod transfer;
 use crate::{AppState, render, security::tokens_match, staff::current_session};
 use axum::{
@@ -10,9 +11,11 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
+pub(crate) use canvas::{deposit_states, state_key};
 use elzevir_app::repository as r;
-use elzevir_web_templates::{StaffDeposit, StaffDepositFile};
+use elzevir_web_templates::{DeskFileFormat, DeskVersionRow, StaffDeposit, StaffDepositFile};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 
@@ -97,7 +100,15 @@ fn csrf(expected: &str, supplied: &str) -> Result<(), Failure> {
 pub(super) fn routes(state: &AppState) -> Router<AppState> {
     let inner = Arc::clone(&state.inner);
     Router::new()
-        .route(ROOT, get(home).post(draft))
+        .route(ROOT, get(canvas::moved).post(draft))
+        .route(
+            "/equipe/acervo/instancia/{instance}/deposito",
+            get(canvas::show).post(canvas::start),
+        )
+        .route(
+            "/equipe/acervo/instancia/{instance}/deposito/arquivos",
+            get(canvas::card),
+        )
         .route("/equipe/repositorio/{deposit}", get(view).post(change))
         .route(
             "/equipe/repositorio/{deposit}/files/{file}/upload",
@@ -128,39 +139,20 @@ pub(super) fn routes(state: &AppState) -> Router<AppState> {
 fn redirect(id: r::DepositId) -> Response {
     Redirect::to(&format!("{ROOT}/{:032x}", id.0)).into_response()
 }
+/// The message key of a file's role.
+const fn role_key(role: r::FileRole) -> &'static str {
+    match role {
+        r::FileRole::Primary => "desk-primary",
+        r::FileRole::Supplement => "desk-supplement",
+        r::FileRole::Administrative => "desk-administrative",
+        r::FileRole::Label => "desk-label",
+    }
+}
 #[derive(Default, Deserialize)]
 struct Lookup {
     instance: Option<i64>,
     #[serde(default)]
     filter: String,
-}
-async fn home(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Query(q): Query<Lookup>,
-) -> Result<Response, Failure> {
-    let (desk, actor, token) = authorized(&state, &headers)?;
-    let title = if let Some(instance) = q.instance {
-        let target = work(move || desk.port.find(actor, r::InstanceId(instance))).await?;
-        if let Some(id) = target.deposit {
-            return Ok(redirect(id));
-        }
-        target.title
-    } else {
-        String::new()
-    };
-    Ok(render(&StaffDeposit {
-        t: &state.inner.i18n,
-        csrf: token,
-        instance: q.instance,
-        title,
-        opac_hidden: false,
-        id: None,
-        state_key: "",
-        files: vec![],
-        collections: vec![],
-        filter: String::new(),
-    }))
 }
 #[derive(Deserialize)]
 struct Draft {
@@ -191,30 +183,38 @@ async fn view(
     }
     let filter = q.filter.clone();
     let data = work(move || desk.port.view(actor, deposit, &filter)).await?;
-    let state_key = match data.deposit.state {
-        r::DepositState::Draft => "desk-draft",
-        r::DepositState::Published => "desk-published",
-        r::DepositState::Withdrawn => "desk-withdrawn",
-    };
-    let files = data
-        .deposit
-        .files
-        .into_values()
+    let state_key = state_key(data.deposit.state);
+    let published = data.deposit.state == r::DepositState::Published;
+    let t = &state.inner.i18n;
+    let zone = &state.inner.config.time_zone;
+    let mut versions: BTreeMap<r::FileId, Vec<r::DeskVersion>> = BTreeMap::new();
+    for version in data.versions {
+        versions.entry(version.file).or_default().push(version);
+    }
+    let groups: BTreeMap<r::FileId, (bool, bool)> = [
+        r::FileRole::Primary,
+        r::FileRole::Supplement,
+        r::FileRole::Administrative,
+        r::FileRole::Label,
+    ]
+    .into_iter()
+    .flat_map(|role| {
+        let group = data.deposit.of_role(role);
+        let last = group.len().saturating_sub(1);
+        group
+            .into_iter()
+            .enumerate()
+            .map(move |(at, file)| (file, (at > 0, at < last)))
+    })
+    .collect();
+    let mut heads: Vec<_> = data.deposit.files.into_values().collect();
+    canvas::order(&mut heads);
+    let files = heads
+        .into_iter()
         .map(|f| {
-            Ok(StaffDepositFile {
-                id: format!("{:032x}", f.description.id.0),
-                label: f.description.label,
-                role: match f.description.role {
-                    r::FileRole::Primary => "desk-primary",
-                    r::FileRole::Supplement => "desk-supplement",
-                    r::FileRole::Administrative => "desk-administrative",
-                    r::FileRole::Label => "desk-label",
-                },
-                restricted: f.description.access == r::FileAccess::Staff,
-                current: f.current.map_or(0, |r| r.version.seq),
-                last: f.last_seq,
-                operation: format!("{:032x}", fresh()?),
-            })
+            let rows = versions.remove(&f.description.id).unwrap_or_default();
+            let moves = groups.get(&f.description.id).copied().unwrap_or_default();
+            desk_file(t, zone, (&key, published, moves), f, rows)
         })
         .collect::<Result<_, Failure>>()?;
     let collections = data
@@ -229,17 +229,103 @@ async fn view(
         })
         .collect();
     Ok(render(&StaffDeposit {
-        t: &state.inner.i18n,
+        t,
         csrf: token,
         instance: Some(data.deposit.instance.0),
         title: data.title,
         opac_hidden: !data.opac_visible,
+        print: data.print,
         id: Some(key),
         state_key,
         files,
         collections,
         filter: q.filter,
     }))
+}
+/// A file's card on the deposit screen, with its version history newest first (stage 5,
+/// item 19).
+///
+/// `place` is the deposit's key, whether it is published, and whether the file can move
+/// earlier and later among the files of its role.
+fn desk_file(
+    t: &elzevir_web_templates::I18n,
+    zone: &jiff::tz::TimeZone,
+    (deposit, published, (earlier, later)): (&str, bool, (bool, bool)),
+    head: r::FileHead,
+    versions: Vec<r::DeskVersion>,
+) -> Result<StaffDepositFile, Failure> {
+    let id = format!("{:032x}", head.description.id.0);
+    let current = head.current.as_ref().map_or(0, |c| c.version.seq);
+    // Withdrawing the current public primary file of a published deposit must withdraw
+    // the deposit too (stage 4c), so only that row offers it.
+    let guarded = published
+        && head.description.role == r::FileRole::Primary
+        && head.description.access == r::FileAccess::Public;
+    let versions = versions
+        .into_iter()
+        .map(|v| {
+            let status_key = if v.withdrawn {
+                "desk-status-withdrawn"
+            } else if v.seq == current {
+                "desk-status-current"
+            } else {
+                "desk-status-older"
+            };
+            DeskVersionRow {
+                uploaded: uploaded(t, zone, v.at),
+                operator: operator(t, &v),
+                name: v.display_name,
+                size: crate::opac::size_text(t, v.bytes),
+                status_key,
+                withdrawable: !v.withdrawn,
+                takes_deposit: guarded && v.seq == current,
+                download_url: format!("{ROOT}/{deposit}/files/{id}/download?seq={}", v.seq),
+                seq: v.seq,
+            }
+        })
+        .collect();
+    Ok(StaffDepositFile {
+        shown: head.current.map(|c| DeskFileFormat {
+            format: crate::icons::file_format_badge(elzevir_app::search::file_format(
+                &c.upload.media_type,
+            )),
+            size: crate::opac::size_text(t, c.object.bytes),
+        }),
+        operation: format!("{:032x}", fresh()?),
+        label: head.description.label,
+        role: role_key(head.description.role),
+        restricted: head.description.access == r::FileAccess::Staff,
+        current,
+        versions,
+        earlier,
+        later,
+        id,
+    })
+}
+/// Who uploaded a version: the offline command line, a login, or the number of an account
+/// removed since.
+fn operator(t: &elzevir_web_templates::I18n, version: &r::DeskVersion) -> String {
+    if version.actor.0 == 0 {
+        return t.get("desk-operator-offline");
+    }
+    version
+        .login
+        .clone()
+        .unwrap_or_else(|| format!("#{}", version.actor.0))
+}
+/// An upload moment as the library reads it: its day and time in the library's zone.
+fn uploaded(t: &elzevir_web_templates::I18n, zone: &jiff::tz::TimeZone, at: i64) -> String {
+    jiff::Timestamp::from_second(at).map_or_else(
+        |_| String::new(),
+        |moment| {
+            let moment = moment.to_zoned(zone.clone());
+            format!(
+                "{} {}",
+                crate::patrons::shown(t, moment.date()),
+                moment.strftime("%H:%M")
+            )
+        },
+    )
 }
 #[derive(Deserialize)]
 struct Change {
@@ -284,6 +370,14 @@ impl Change {
                 .ok_or_else(bad)?)?)),
             "publish" => r::DeskEdit::Publish,
             "withdraw" => r::DeskEdit::Withdraw,
+            "earlier" | "later" => r::DeskEdit::Move(
+                r::FileId(id(self.file.as_deref().ok_or_else(bad)?)?),
+                if self.action == "earlier" {
+                    r::Step::Earlier
+                } else {
+                    r::Step::Later
+                },
+            ),
             "retire" => r::DeskEdit::Retire(
                 r::FileId(id(self.file.as_deref().ok_or_else(bad)?)?),
                 self.seq.filter(|n| *n > 0).ok_or_else(bad)?,

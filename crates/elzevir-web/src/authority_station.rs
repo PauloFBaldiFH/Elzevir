@@ -132,6 +132,12 @@ fn line(t: &I18n, source: &str, draft: AuthorityDraft) -> Option<DraftLine> {
         authority: Some(AuthorityApproval {
             kind,
             heading: heading.heading,
+            subdivisions: heading
+                .subdivisions
+                .iter()
+                .filter_map(|kind| subject_names(*kind).map(|(name, _)| name))
+                .collect::<Vec<_>>()
+                .join(" "),
             identifier,
             source: source.to_owned(),
         }),

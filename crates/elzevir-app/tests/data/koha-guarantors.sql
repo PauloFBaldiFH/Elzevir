@@ -1,0 +1,13 @@
+-- Koha's guarantors, for fictitious patrons (docs/specs/circulation/guarantors.md,
+-- item 15): categories with their guarantee settings, the preferences, guarantees with a
+-- guarantor outside the library, and the links of `borrower_relationships`.
+CREATE TABLE `branches` (`branchcode` varchar(10) NOT NULL, `branchname` longtext NOT NULL, PRIMARY KEY (`branchcode`));
+INSERT INTO `branches` VALUES ('CTR','Biblioteca Central');
+CREATE TABLE `categories` (`categorycode` varchar(10) NOT NULL, `description` longtext DEFAULT NULL, `enrolmentperiod` smallint(6) DEFAULT NULL, `category_type` varchar(1) NOT NULL DEFAULT 'A', `can_be_guarantee` tinyint(1) NOT NULL DEFAULT 0, `noissueschargeguarantees` int(11) DEFAULT NULL, `noissueschargeguarantorswithguarantees` int(11) DEFAULT NULL, PRIMARY KEY (`categorycode`));
+INSERT INTO `categories` VALUES ('ADU','Adulto',12,'A',0,10,NULL),('INF','Infantil',12,'C',1,NULL,0),('EST','Estudante',12,'A',1,NULL,NULL),('VIS','Visitante',12,'A',0,NULL,NULL);
+CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL DEFAULT '', `value` mediumtext DEFAULT NULL, PRIMARY KEY (`variable`));
+INSERT INTO `systempreferences` VALUES ('ChildNeedsGuarantor','1'),('borrowerRelationship','pai|mãe|avó|pai'),('NoIssuesChargeGuarantees',''),('NoIssuesChargeGuarantorsWithGuarantees','20'),('OpacUserCSS','');
+CREATE TABLE `borrowers` (`borrowernumber` int(11) NOT NULL, `cardnumber` varchar(32) DEFAULT NULL, `surname` longtext DEFAULT NULL, `firstname` mediumtext DEFAULT NULL, `branchcode` varchar(10) NOT NULL, `categorycode` varchar(10) NOT NULL, `dateenrolled` date DEFAULT NULL, `contactname` longtext DEFAULT NULL, `contactfirstname` mediumtext DEFAULT NULL, `relationship` varchar(100) DEFAULT NULL, `privacy_guarantor_checkouts` tinyint(1) NOT NULL DEFAULT 0, `privacy_guarantor_fines` tinyint(1) NOT NULL DEFAULT 0, PRIMARY KEY (`borrowernumber`));
+INSERT INTO `borrowers` VALUES (1,'G0001','Lima','Ana','CTR','ADU','2020-01-15',NULL,NULL,NULL,0,0),(2,'G0002','Lima','Bruno','CTR','ADU','2020-01-15',NULL,NULL,NULL,0,0),(3,'G0003','Lima','Caio','CTR','INF','2024-02-01','Souza','Maria','avó',1,0),(4,'G0004','Rocha','Duda','CTR','EST','2024-02-01',NULL,NULL,NULL,0,1),(5,'G0005','Melo','Eva','CTR','VIS','2024-02-01','Melo',NULL,'pai',0,0),(6,NULL,'Lima','Fábio','CTR','INF','2024-02-01',NULL,NULL,NULL,0,0);
+CREATE TABLE `borrower_relationships` (`id` int(11) NOT NULL, `guarantor_id` int(11) DEFAULT NULL, `guarantee_id` int(11) NOT NULL, `relationship` varchar(100) NOT NULL, PRIMARY KEY (`id`));
+INSERT INTO `borrower_relationships` VALUES (1,1,3,'mãe'),(2,2,3,'pai'),(3,1,4,'mãe'),(4,1,5,'mãe'),(5,1,6,'mãe'),(6,3,3,''),(7,99,4,'pai');

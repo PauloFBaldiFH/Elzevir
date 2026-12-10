@@ -6,8 +6,8 @@
     sudo python3 -I tools/koha-parity/due_notices.py koha_library > koha-notices.json
 
 Run on the copy after `due-notices-setup.sql` and
-`advance_notices.pl -c --itemscontent itemnumber`, which leave in each e-mail letter only
-its Items, one `itemnumber` per line. It only reads `message_queue`, `branches` and
+`advance_notices.pl -c --itemscontent itemnumber`, which leave in each e-mail and SMS
+letter only its Items, one `itemnumber` per line. It only reads `message_queue`, `branches` and
 `borrowers`, with the `mysql` client, and writes numbers and codes: no name, address,
 card number or barcode.
 
@@ -21,6 +21,8 @@ import subprocess
 import sys
 
 LETTERS = ("PREDUE", "PREDUEDGST", "DUE", "DUEDGST")
+# The Elzevir's e-mail and mobile transports; Koha's phone and print are counted only.
+COMPARED = ("email", "sms")
 DIGESTS = ("PREDUEDGST", "DUEDGST")
 
 
@@ -55,10 +57,10 @@ def main():
         f"WHERE letter_code IN ({codes}) AND DATE(time_queued) = CURDATE() "
         "ORDER BY message_id",
     )
-    notices, not_by_email = [], 0
+    notices, not_compared = [], 0
     for borrowernumber, letter, transport, sender, content in rows:
-        if transport != "email":
-            not_by_email += 1
+        if transport not in COMPARED:
+            not_compared += 1
             continue
         branch = homes.get(borrowernumber) if letter in DIGESTS else senders.get((sender or "").lower())
         notices.append(
@@ -67,9 +69,10 @@ def main():
                 "letter_code": letter,
                 "branchcode": branch or "",
                 "itemnumbers": sorted(int(n) for n in re.findall(r"\d+", content or "")),
+                "message_transport_type": transport,
             }
         )
-    json.dump({"day": day, "notices": notices, "not_by_email": not_by_email}, sys.stdout, indent=1)
+    json.dump({"day": day, "notices": notices, "not_compared": not_compared}, sys.stdout, indent=1)
     print()
 
 

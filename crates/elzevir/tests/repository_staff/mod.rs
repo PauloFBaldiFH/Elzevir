@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::{ElzevirHandler, ElzevirStore, StoreConfig, WriteCommand, institution, start_http};
+use super::{
+    ElzevirHandler, ElzevirStore, StoreConfig, WriteCommand, institution, run, start_http,
+    upload_as,
+};
 use elzevir_app::{
     commands::StaffCommand,
     staff::{Permission, hash_password},
@@ -157,6 +160,27 @@ fn prepare_files_and_collections(browser: &Browser, path: &str, csrf: &str) {
         303,
     );
 }
+/// Reaches the deposit screen from the Instance (deposit.md, stage 5, item 16) and starts
+/// its draft, twice; answers the deposit's address and the session's form token.
+fn start_deposit(browser: &Browser) -> (String, String) {
+    let lookup = "/equipe/acervo/instancia/1/deposito";
+    let moved = browser.request(&format!("{ROOT}?instance=1"), None);
+    status(&moved, 308);
+    assert_eq!(moved.headers()["location"], lookup);
+    let form = browser.request(lookup, None);
+    assert!(form.body().contains("Digital thesis"));
+    assert!(!form.body().contains("name=\"instance\""));
+    let csrf = input(form.body(), "csrf");
+    status(&browser.change(lookup, "bad", ""), 403);
+    let draft = browser.change(lookup, csrf, "");
+    status(&draft, 303);
+    let path = draft.headers()["location"].to_str().unwrap();
+    assert_eq!(browser.request(lookup, None).headers()["location"], path);
+    // Starting it again opens the same deposit.
+    assert_eq!(browser.change(lookup, csrf, "").headers()["location"], path);
+    (path.to_owned(), csrf.to_owned())
+}
+
 #[test]
 fn staff_manage_versions_while_the_server_holds_the_institution() {
     let fixture = institution();
@@ -166,21 +190,15 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     browser.sign_in("reader");
     status(&browser.request(ROOT, None), 403);
     browser.sign_in("cataloguer");
-    let lookup = format!("{ROOT}?instance=1");
-    let form = browser.request(&lookup, None);
-    assert!(form.body().contains("Digital thesis"));
-    let csrf = input(form.body(), "csrf");
-    status(&browser.change(ROOT, "bad", "instance=1"), 403);
-    let draft = browser.change(ROOT, csrf, "instance=1");
-    status(&draft, 303);
-    let path = draft.headers()["location"].to_str().unwrap();
-    assert_eq!(browser.request(&lookup, None).headers()["location"], path);
+    let (path, csrf) = start_deposit(&browser);
+    let (path, csrf) = (path.as_str(), csrf.as_str());
     let (_, deposit) = path.rsplit_once('/').unwrap();
     let public = format!("/repository/{deposit}");
     status(&browser.request(&public, None), 404);
     prepare_files_and_collections(&browser, path, csrf);
     let page = browser.request(path, None);
-    assert!(page.body().contains("<li>Theses</li>"));
+    assert!(page.body().contains("<li class=\"desk-pill\">Theses</li>"));
+    assert!(page.body().contains("No version uploaded yet."));
     let file = page
         .body()
         .split_once("/upload\"")
@@ -222,6 +240,12 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     status(&send(csrf, next, "0", "revised", end), 409);
     status(&send(csrf, next, "1", "revised", end), 303);
     status(&browser.change(path, csrf, "action=publish"), 303);
+    history(
+        &browser,
+        path,
+        file,
+        &[("2", "current", true), ("1", "older", false)],
+    );
     status(&browser.request(&public, None), 200);
     status(
         &browser.request(&format!("{public}/files/{file}/versions/1"), None),
@@ -239,6 +263,12 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
         303,
     );
     status(&browser.request(&public, None), 410);
+    history(
+        &browser,
+        path,
+        file,
+        &[("2", "withdrawn", false), ("1", "older", false)],
+    );
     assert_eq!(
         browser
             .request(&format!("{path}/files/{file}/download?seq=2"), None)
@@ -249,6 +279,107 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     status(&browser.request(&download, None), 403);
     drop(server);
     verify_audit(fixture.path());
+}
+
+#[test]
+fn staff_order_files_and_see_that_a_print_instance_gets_a_digital_copy() {
+    // deposit.md, stage 5, items 18 and 19.
+    let fixture = institution();
+    accounts(fixture.path());
+    let db = rusqlite::Connection::open(fixture.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT OR IGNORE INTO ontology_names (name) VALUES ('Print');
+         INSERT INTO entity_classes (subject_kind, subject_id, position, class)
+             SELECT 3, 1, 0, id FROM ontology_names WHERE name = 'Print';",
+    )
+    .unwrap();
+    drop(db);
+    let (server, host, _) = start_http(fixture.path());
+    let mut browser = Browser::new(host);
+    browser.sign_in("cataloguer");
+    let (path, csrf) = start_deposit(&browser);
+    let (path, csrf) = (path.as_str(), csrf.as_str());
+    let page = browser.request(path, None);
+    assert!(page.body().contains("its files are a digital copy of it"));
+    for name in ["Data", "Appendix"] {
+        let form = format!("action=file&name={name}&role=supplement&access=public");
+        status(&browser.change(path, csrf, &form), 303);
+    }
+    // A new file goes last among its role, whatever its label.
+    assert_eq!(labels(&browser, path), ["Data", "Appendix"]);
+    let body = browser.request(path, None).into_body();
+    let appendix = body
+        .split_once("<h3>Appendix</h3>")
+        .unwrap()
+        .1
+        .split_once("name=\"file\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    status(
+        &browser.change(path, csrf, &format!("action=later&file={appendix}")),
+        409,
+    );
+    status(
+        &browser.change(path, csrf, &format!("action=earlier&file={appendix}")),
+        303,
+    );
+    assert_eq!(labels(&browser, path), ["Appendix", "Data"]);
+    drop(server);
+    let moves: i64 = open(fixture.path())
+        .readers()
+        .read(|conn| {
+            conn.query_row(
+                "SELECT count(*) FROM audit_log WHERE kind='repository.move'",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(moves, 1);
+}
+
+/// The file labels of the deposit screen, in order.
+fn labels(browser: &Browser, path: &str) -> Vec<String> {
+    browser
+        .request(path, None)
+        .body()
+        .split("<h3>")
+        .skip(1)
+        .filter_map(|part| part.split_once("</h3>"))
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| label != "Add logical file")
+        .collect()
+}
+
+/// The file's version table on the deposit screen (deposit.md, stage 5, item 19): newest
+/// first, each row with its status, uploader and its own download, and a withdrawal only
+/// for versions still in force, asking to withdraw the deposit too on the current public
+/// primary file of a published deposit. No form asks for a typed version number.
+fn history(browser: &Browser, path: &str, file: &str, expected: &[(&str, &str, bool)]) {
+    let page = browser.request(path, None);
+    let body = page.body();
+    assert!(!body.contains("type=\"number\""), "{body}");
+    let rows: Vec<&str> = body
+        .split("<tr class=\"desk-version ")
+        .skip(1)
+        .map(|row| row.split_once("</tr>").unwrap().0)
+        .collect();
+    assert_eq!(rows.len(), expected.len(), "{body}");
+    for (row, (seq, status, together)) in rows.iter().zip(expected) {
+        assert!(row.starts_with(&format!("desk-status-{status}\"")), "{row}");
+        assert!(row.contains(&format!(">{seq}</th>")), "{row}");
+        assert!(row.contains(">cataloguer</td>"), "{row}");
+        assert!(
+            row.contains(&format!("{path}/files/{file}/download?seq={seq}\"")),
+            "{row}"
+        );
+        let withdrawable = *status != "withdrawn";
+        assert_eq!(row.contains("value=\"retire\""), withdrawable, "{row}");
+        assert_eq!(row.contains("name=\"together\""), *together, "{row}");
+    }
 }
 
 fn verify_audit(path: &Path) {
@@ -272,15 +403,15 @@ fn verify_audit(path: &Path) {
 #[test]
 fn disconnected_upload_releases_the_slot_and_preserves_the_restricted_version() {
     use std::{
-        io::Write as _,
+        io::{Read as _, Write as _},
         net::TcpStream,
         time::{Duration, Instant},
     };
     let fixture = institution();
     let data = fixture.path();
     accounts(data);
-    let deposit = super::run(data, &["draft", "1"]);
-    let file = super::run(
+    let deposit = run(data, &["draft", "1"]);
+    let file = run(
         data,
         &["add-file", &deposit, "Consent", "administrative", "staff"],
     );
@@ -314,6 +445,27 @@ fn disconnected_upload_releases_the_slot_and_preserves_the_restricted_version() 
         )
     };
     status(&retry(), 503);
+    // A busy refusal still reads the short body that follows its headers, so the
+    // answer is not lost to a reset (Windows clients dropped it) and the
+    // connection stays usable.
+    let mut kept = TcpStream::connect(addr).unwrap();
+    kept.set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let head = format!(
+        "POST {endpoint} HTTP/1.1\r\nHost: {addr}\r\nCookie: {}\r\nContent-Type: multipart/form-data; boundary=test\r\nContent-Length: {}\r\n\r\n",
+        browser.session,
+        complete.len()
+    );
+    let mut answers = String::new();
+    for _ in 0..2 {
+        kept.write_all(head.as_bytes()).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        kept.write_all(complete.as_bytes()).unwrap();
+        let mut buffer = [0; 4096];
+        let read = kept.read(&mut buffer).unwrap();
+        answers.push_str(&String::from_utf8_lossy(buffer.get(..read).unwrap()));
+    }
+    assert_eq!(answers.matches("HTTP/1.1 503").count(), 2, "{answers}");
     assert_eq!(
         browser
             .request(&format!("{path}/files/{file}/download?seq=1"), None)
@@ -348,4 +500,356 @@ fn disconnected_upload_releases_the_slot_and_preserves_the_restricted_version() 
         ),
         404,
     );
+}
+
+#[test]
+fn the_repository_scope_is_the_catalog_listing_with_a_deposit_filter() {
+    let fixture = institution();
+    accounts(fixture.path());
+    let (server, host, _) = start_http(fixture.path());
+    let mut browser = Browser::new(host);
+    let location = |response: &Response| {
+        status(response, 303);
+        response.headers()["location"].to_str().unwrap().to_owned()
+    };
+    browser.sign_in("reader");
+    status(
+        &browser.request("/equipe/busca?escopo=repositorios&q=thesis", None),
+        403,
+    );
+    browser.sign_in("cataloguer");
+    // The bar's search gains `deposit:any`, keeps a state it names, and the Catalog scope
+    // drops it (deposit.md, stage 5, item 15).
+    let sent = location(&browser.request("/equipe/busca?escopo=repositorios&q=thesis", None));
+    assert_eq!(sent, "/equipe/acervo?q=thesis&f=deposit%3Aany");
+    assert_eq!(
+        location(&browser.request("/equipe/busca?escopo=repositorios&q=", None)),
+        "/equipe/acervo?q=&f=deposit%3Aany"
+    );
+    assert_eq!(
+        location(&browser.request(
+            "/equipe/busca?escopo=repositorios&q=thesis&f=deposit%3Adraft",
+            None
+        )),
+        "/equipe/acervo?q=thesis&f=deposit%3Adraft"
+    );
+    assert_eq!(
+        location(&browser.request(
+            "/equipe/busca?escopo=acervo&q=thesis&f=deposit%3Adraft",
+            None
+        )),
+        "/equipe/acervo?q=thesis"
+    );
+    // The listing arrives in the Repository scope, with the states as segmented buttons
+    // and no chip for the deposit filter.
+    let page = browser.request(&sent, None);
+    status(&page, 200);
+    let body = page.body();
+    assert!(
+        body.contains(
+            "hx-get=\"/equipe/barra?escopo=repositorios&#38;q=thesis&#38;f=deposit%3Aany\""
+        )
+    );
+    let states = body
+        .split_once("class=\"work-lists deposit-states\"")
+        .unwrap()
+        .1
+        .split_once("</nav>")
+        .unwrap()
+        .0;
+    assert!(states.contains(
+        "href=\"/equipe/acervo?q=thesis&#38;f=deposit%3Aany\" aria-current=\"page\">Any state</a>"
+    ));
+    for (value, name) in [
+        ("draft", "Draft"),
+        ("published", "Published"),
+        ("withdrawn", "Withdrawn"),
+    ] {
+        assert!(
+            states.contains(&format!(
+                "href=\"/equipe/acervo?q=thesis&#38;f=deposit%3A{value}\">{name}</a>"
+            )),
+            "{states}"
+        );
+    }
+    assert!(
+        !body
+            .split("class=\"chip chip-filter\"")
+            .skip(1)
+            .any(|chip| chip
+                .split_once("</a>")
+                .unwrap()
+                .0
+                .contains("Digital deposit"))
+    );
+    // The panel holds the state as its group, chosen, rather than as a hidden field
+    // (item 22).
+    assert!(
+        body.contains("<input type=\"radio\" name=\"f\" value=\"deposit:any\" checked> Any state")
+    );
+    let panel = body.split_once("id=\"advanced-panel\"").unwrap().1;
+    let panel = panel.split_once("</section>").unwrap().0;
+    assert!(!panel.contains("type=\"hidden\" name=\"f\" value=\"deposit:any\""));
+    // The plain listing stays in the Catalog scope.
+    let catalog = browser.request("/equipe/acervo?q=thesis", None);
+    assert!(
+        catalog
+            .body()
+            .contains("hx-get=\"/equipe/barra?escopo=acervo&#38;q=thesis\"")
+    );
+    assert!(!catalog.body().contains("deposit-states"));
+    bar_in_the_repository_scope(&browser);
+    drop(server);
+}
+
+/// The bar shows the Repository scope chosen and ready, with the advanced search button,
+/// and the Repositories module leads to it.
+fn bar_in_the_repository_scope(browser: &Browser) {
+    // The bar shows the scope chosen and ready, with the advanced search button.
+    let bar = browser.request(
+        "/equipe/barra?escopo=repositorios&q=thesis&f=deposit%3Aany",
+        None,
+    );
+    let bar = bar.body();
+    let scope = bar
+        .split_once("value=\"repositorios\"")
+        .unwrap()
+        .1
+        .split_once('>')
+        .unwrap()
+        .0;
+    assert!(
+        scope.contains(" checked") && !scope.contains("disabled"),
+        "{scope}"
+    );
+    assert!(bar.contains("value=\"thesis\""));
+    assert!(bar.contains("name=\"f\" value=\"deposit:any\""));
+    let filter = bar
+        .split_once("class=\"search-filter\"")
+        .unwrap()
+        .1
+        .split_once('>')
+        .unwrap()
+        .0;
+    assert!(!filter.contains("hidden"), "{filter}");
+    assert!(bar.contains("href=\"/equipe/acervo?f=deposit%3Aany\""));
+}
+
+#[test]
+fn the_canvas_offers_a_deposit_and_draws_its_digital_files_card() {
+    let fixture = institution();
+    accounts(fixture.path());
+    let (server, host, _) = start_http(fixture.path());
+    let mut browser = Browser::new(host);
+    browser.sign_in("cataloguer");
+    let listing = "/equipe/acervo?q=";
+    let offer = "action=\"/equipe/acervo/instancia/1/deposito\"";
+    let page = browser.request(listing, None);
+    assert!(page.body().contains(offer));
+    assert!(!page.body().contains("class=\"digital-card\""));
+    let moved = browser.request(ROOT, None);
+    status(&moved, 308);
+    assert_eq!(
+        moved.headers()["location"],
+        "/equipe/acervo?f=deposit%3Aany"
+    );
+    status(
+        &browser.request("/equipe/acervo/instancia/1/deposito/arquivos", None),
+        404,
+    );
+    // "+ Digital files" starts the draft; the card replaces the offer.
+    let csrf = input(page.body(), "csrf");
+    let draft = browser.change("/equipe/acervo/instancia/1/deposito", csrf, "");
+    let path = draft.headers()["location"].to_str().unwrap().to_owned();
+    let page = browser.request(listing, None);
+    let body = page.body();
+    assert!(!body.contains(offer));
+    let card = body
+        .split_once(
+            "<li class=\"digital-card\" data-parent=\"i1\" data-cord-label=\"digital copy\">",
+        )
+        .unwrap()
+        .1
+        .split_once("</li>")
+        .unwrap()
+        .0;
+    assert!(card.contains("Digital files</strong> <span class=\"digital-state\">Draft</span>"));
+    assert!(card.contains("hx-get=\"/equipe/acervo/instancia/1/deposito/arquivos\""));
+    let files = browser.request("/equipe/acervo/instancia/1/deposito/arquivos", None);
+    assert!(files.body().contains("No files yet"));
+    // A file with a current version shows its format, size and download address.
+    status(
+        &browser.change(
+            &path,
+            csrf,
+            "action=file&name=Full text&role=primary&access=staff",
+        ),
+        303,
+    );
+    let screen = browser.request(&path, None);
+    let file = screen
+        .body()
+        .split_once("/upload\"")
+        .unwrap()
+        .0
+        .rsplit_once("/files/")
+        .unwrap()
+        .1
+        .to_owned();
+    let upload = browser.request(
+        &format!("{path}/files/{file}/upload"),
+        Some((
+            "multipart/form-data; boundary=test",
+            &multipart(
+                csrf,
+                input(screen.body(), "operation"),
+                "0",
+                "first",
+                "\r\n--test--\r\n",
+            ),
+        )),
+    );
+    status(&upload, 303);
+    let files = browser.request("/equipe/acervo/instancia/1/deposito/arquivos", None);
+    let files = files.body();
+    assert!(files.contains("<span class=\"digital-file-label\">Full text</span>"));
+    assert!(files.contains("Primary · <span class=\"digital-file-staff\">Staff only</span>"));
+    assert!(files.contains("PDF · 5 B"), "{files}");
+    assert!(files.contains(&format!("href=\"{path}/files/{file}/download?seq=1\"")));
+    assert!(files.contains("href=\"/equipe/acervo/instancia/1/deposito\""));
+    staff_view(&browser, &path, &file, files);
+    // "New → Digital deposit" opens the catalog with a notice.
+    let bar = browser.request("/equipe/barra?escopo=acervo", None);
+    assert!(bar.body().contains("href=\"/equipe/acervo?novo=deposito\""));
+    let notice = browser.request("/equipe/acervo?novo=deposito", None);
+    assert!(
+        notice
+            .body()
+            .contains("<p class=\"catalog-notice\" role=\"status\">To start a digital deposit")
+    );
+    // A reader sees neither the offer nor the card.
+    browser.sign_in("reader");
+    let page = browser.request(listing, None);
+    assert!(!page.body().contains("digital-card") && !page.body().contains(offer));
+    drop(server);
+}
+
+/// "View" in the card asks the staff route for the file inline, which only the record page's
+/// own origin may frame, with one range honoured (deposit.md, stage 5, items 13, 14 and 16).
+fn staff_view(browser: &Browser, path: &str, file: &str, card: &str) {
+    let view = format!("{path}/files/{file}/download?seq=1&view=1");
+    assert!(card.contains(&format!(
+        "href=\"{}\" data-card-viewer=\"document\" data-label=\"Full text\"",
+        view.replace('&', "&#38;")
+    )));
+    assert!(card.contains("<div class=\"digital-viewer\" hidden>"));
+    let shown = browser.request(&view, None);
+    status(&shown, 200);
+    let header = |name: &str| shown.headers()[name].to_str().unwrap().to_owned();
+    assert_eq!(header("content-type"), "application/pdf");
+    assert!(header("content-disposition").starts_with("inline;"));
+    assert_eq!(header("x-frame-options"), "SAMEORIGIN");
+    assert!(header("content-security-policy").contains("frame-ancestors 'self'"));
+    assert_eq!(shown.body(), "first");
+    let saved = browser.request(&format!("{path}/files/{file}/download?seq=1"), None);
+    assert!(
+        saved.headers()["content-disposition"]
+            .to_str()
+            .unwrap()
+            .starts_with("attachment;")
+    );
+    assert_eq!(saved.headers()["x-frame-options"], "DENY");
+    let url = format!("{}{view}", browser.host);
+    let part = browser
+        .agent
+        .get(url)
+        .header("Cookie", &browser.session)
+        .header("Range", "bytes=1-3")
+        .call()
+        .unwrap();
+    assert_eq!(part.status(), 206);
+    assert_eq!(part.into_body().read_to_string().unwrap(), "irs");
+}
+
+#[test]
+fn the_repository_scope_panel_offers_the_state_the_collection_and_the_format() {
+    // deposit.md, stage 5, item 22.
+    let fixture = institution();
+    let d = fixture.path();
+    let deposit = run(d, &["draft", "1"]);
+    let pdf = run(d, &["add-file", &deposit, "PDF", "primary", "public"]);
+    upload_as(d, &deposit, &pdf, (1, None), b"%PDF-1.7", "application/pdf");
+    let collection = run(d, &["collection", "Herbarium sheets"]);
+    run(d, &["join", &deposit, &collection]);
+    run(d, &["publish", &deposit]);
+    accounts(d);
+    let (server, host, _) = start_http(d);
+    let mut browser = Browser::new(host);
+    browser.sign_in("cataloguer");
+    let panel_of = |path: &str| -> String {
+        let page = browser.request(path, None);
+        status(&page, 200);
+        let body = page.body();
+        let panel = body.split_once("id=\"advanced-panel\"").unwrap().1;
+        panel.split_once("</section>").unwrap().0.to_owned()
+    };
+    let scope = "/equipe/acervo?q=&f=deposit%3Apublished&advanced=1";
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let panel = loop {
+        let panel = panel_of(scope);
+        if panel.contains("digital_collection:") {
+            break panel;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "deposit did not reach the index"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    };
+    // The state: one choice among every state, the current one chosen, without counts.
+    for (value, name, checked) in [
+        ("any", "Any state", ""),
+        ("draft", "Draft", ""),
+        ("published", "Published", " checked"),
+        ("withdrawn", "Withdrawn", ""),
+    ] {
+        assert!(
+            panel.contains(&format!(
+                "<input type=\"radio\" name=\"f\" value=\"deposit:{value}\"{checked}> {name}</label>"
+            )),
+            "{panel}"
+        );
+    }
+    assert!(panel.contains("Deposit state"));
+    // The digital collection by its name, and the format, with their counts.
+    assert!(panel.contains(&format!(
+        "value=\"digital_collection:{collection}\" data-label=\"Digital collection: Herbarium sheets\"> Herbarium sheets <span class=\"facet-count\">1</span>"
+    )), "{panel}");
+    assert!(panel.contains(
+        "value=\"file_format:pdf\" data-label=\"File format: PDF\"> PDF <span class=\"facet-count\">1</span>"
+    ), "{panel}");
+    // Clearing keeps the Repository scope.
+    assert!(
+        panel.contains("href=\"/equipe/acervo?q=&#38;f=deposit%3Apublished&#38;advanced=1\""),
+        "{panel}"
+    );
+    // A chosen collection's chip names it.
+    let chosen = browser.request(
+        &format!("/equipe/acervo?q=&f=deposit%3Aany&f=digital_collection%3A{collection}"),
+        None,
+    );
+    let chip = chosen
+        .body()
+        .split_once("class=\"chip chip-filter\"")
+        .unwrap()
+        .1
+        .split_once("</a>")
+        .unwrap()
+        .0;
+    assert!(chip.contains("Herbarium sheets"), "{chip}");
+    // The Catalog scope has no Repository group.
+    let catalog = panel_of("/equipe/acervo?q=thesis&advanced=1");
+    assert!(!catalog.contains("deposit:") && !catalog.contains("digital_collection:"));
+    assert!(!catalog.contains("file_format:"));
+    drop(server);
 }

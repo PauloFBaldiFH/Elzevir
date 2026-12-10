@@ -8,17 +8,20 @@ mod admin;
 mod authority;
 pub(crate) mod authority_import;
 mod books;
+pub(crate) use books::{Content, audience, biography, literary_form, nature_of_contents};
 mod classification;
 mod content;
 mod description;
 mod export;
 mod fixed;
 mod form;
+mod hosts;
 mod instance;
 pub(crate) mod items;
 mod locators;
 mod national;
 mod notes;
+mod numbering;
 mod physical;
 mod provision;
 mod relations;
@@ -32,7 +35,7 @@ use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield};
 
 use elzevir_domain::statement::{Description, Statement};
 
-use crate::catalog::{NewContribution, NewNote, NewRecord, NewSubject};
+use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject};
 
 pub use authority::{AuthorityHeading, authority_heading};
 pub use export::bibframe_to_marc;
@@ -225,6 +228,23 @@ pub fn source_typed_notes(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statemen
     ))
 }
 
+/// The first and last issue, numbering notes and former frequency of a stored source
+/// record, for records stored before the model had them (bibframe-completo.md, item 29,
+/// part 10.2a). The Work gets none.
+#[must_use]
+pub fn source_numbering(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    let marc = Marc(&record);
+    let mut instance = numbering::of_instance(&marc);
+    instance.extend(
+        marc.data(b"321")
+            .filter_map(|field| notes::of_field(*b"321", field))
+            .map(|(_, statement)| statement),
+    );
+    Some((Vec::new(), instance))
+}
+
 /// Production, distribution, manufacture and copyright dates of a stored source record,
 /// for records stored before the model had them (bibframe-completo.md, item 29, part 5c).
 /// The Work gets none.
@@ -242,6 +262,33 @@ pub fn source_relations(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>
     let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
     let record = Record::from_ref(&parsed);
     Some((relations::of_work(&Marc(&record)), Vec::new()))
+}
+
+/// The host entries (`773`) of a stored source record, for records stored before the
+/// model had them (docs/specs/catalog/parts-and-host.md, item 13). The Work gets none.
+#[must_use]
+pub fn source_hosts(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    Some((Vec::new(), hosts::of_tag(&Marc(&record), *b"773")))
+}
+
+/// The host entry that links `host`, a record of this catalog as the export writes it, with
+/// `place` as its place: the `773` Koha's `generate_marc_host_field` writes, read back as
+/// an entry (docs/specs/catalog/parts-and-host.md, item 16). `None` when the host has
+/// neither a title nor a control number.
+#[must_use]
+pub fn linked_host_entry(host: &Record, place: Option<&str>) -> Option<Statement> {
+    hosts::linked_entry(&Marc(host), place)
+}
+
+/// The named parts (`774`) of a stored source record, for records stored before the model
+/// had them (docs/specs/catalog/parts-and-host.md, item 12). The Work gets none.
+#[must_use]
+pub fn source_parts(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    Some((Vec::new(), hosts::of_tag(&Marc(&record), *b"774")))
 }
 
 /// The geographic coverage, the languages of the parts and the scripts of the Work and the
@@ -299,6 +346,21 @@ pub fn source_subjects(source: &[u8]) -> Option<Vec<NewSubject>> {
     Some(
         marc.data_in(&work::SUBJECT_TAGS)
             .filter_map(|(tag, field)| work::subject_of(*tag, field))
+            .collect(),
+    )
+}
+
+/// Every subject of a stored source record, its uncontrolled terms (`653`) and local
+/// subjects (`690`) in their places, for the records stored before the model read them
+/// (local-subjects.md, item 14).
+#[must_use]
+pub fn source_all_subjects(source: &[u8]) -> Option<Vec<NewSubject>> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    let marc = Marc(&record);
+    Some(
+        marc.data_in(&work::ALL_SUBJECT_TAGS)
+            .flat_map(|(tag, field)| work::subjects_in(*tag, field))
             .collect(),
     )
 }
@@ -433,7 +495,7 @@ pub fn marc_to_bibframe(
     Ok(NewRecord {
         work_title: work.title,
         work_description: description::work(&marc),
-        hub: None,
+        hub: work.hub.map(HubLink::Titled),
         relations: Vec::new(),
         classification: work.classification,
         classification_scheme: work.classification_scheme,

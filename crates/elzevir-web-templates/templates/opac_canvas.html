@@ -1,0 +1,107 @@
+<div class="family-grid{% if family.hub.is_none() %} no-hub{% endif %}">
+    <div class="track track-auth">
+      <div class="col-header">{{ t.get("staff-column-authorities") }}</div>
+      {% for authority in family.authorities %}
+      <article class="card card-auth" data-level="auth" tabindex="0" data-node="a{{ authority.key }}">
+        <div class="card-top"><span class="entity-pill"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ authority.icon }}"></use></svg>{{ t.get(authority.pill_key) }}</span></div>
+        <div class="field-row">
+          <span class="field-label">{{ t.get("staff-field-authorized-name") }}</span>
+          <a class="field-value" href="{{ search_url(authority.name) }}">{{ authority.name }}</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="track track-hub">
+      <div class="col-header">{{ t.get("staff-column-hub") }}</div>
+      {% if let Some(hub) = family.hub %}
+      <article class="card card-hub" data-level="hub" tabindex="0" data-node="h{{ hub.id }}">
+        <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-hub") }}</span></div>
+        <div class="field-row">
+          <span class="field-label">{{ t.get("staff-field-uniform-title") }}</span>
+          <span class="field-value title-main">{{ hub.title }}</span>
+        </div>
+      </article>
+      {% endif %}
+    </div>
+    <div class="track track-work">
+      <div class="col-header">{{ t.get("staff-column-work") }}</div>
+      {% for work in family.works %}
+      <article class="card card-work" data-level="work" tabindex="0" data-node="w{{ work.id }}"
+               data-parent="{% for cord in work.cords %}{% if !loop.first %} {% endif %}{{ cord.node }}{% endfor %}"
+               data-cord-label="{% for cord in work.cords %}{% if !loop.first %}|{% endif %}{{ t.get(cord.label_key) }}{% endfor %}">
+        <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-work") }}{% for language in work.languages %} • {{ language }}{% endfor %}</span></div>
+        <div class="field-row">
+          <span class="field-label">{{ t.get("staff-field-work-title") }}</span>
+          <span class="field-value title-main">{{ work.title }}</span>
+        </div>
+        {% if work.id == work_id %}{{ work_fields|safe }}{% else %}
+        {% if let Some(contributor) = work.contributor %}
+        <div class="field-row">
+          <span class="field-label">{{ t.get("staff-field-agents") }}</span>
+          <span class="field-value">{{ contributor }}</span>
+        </div>
+        {% endif %}
+        {% if let Some(classification) = work.classification %}
+        <div class="field-row">
+          <span class="field-label">{{ t.get("staff-field-classification") }}</span>
+          <span class="field-value call-number">{{ classification }}</span>
+        </div>
+        {% endif %}{% endif %}
+      </article>
+      {% endfor %}
+      {% if let Some(more) = more_works_text() %}{% if let Some(hub) = family.hub %}<a class="canvas-more" href="{{ search_url(hub.title) }}">{{ more }}</a>{% else %}<p class="canvas-more">{{ more }}</p>{% endif %}{% endif %}
+    </div>
+    <div class="track track-editions">
+      <div class="col-header">{{ t.get("staff-column-instance") }}</div>
+      <div class="col-header">{{ t.get("staff-column-items") }}</div>
+      {% for work in family.works %}{% for instance in work.instances %}
+      <article class="card card-instance{% if instance.found %} found{% endif %}" data-level="instance" tabindex="0" data-node="i{{ instance.id }}"
+               data-parent="w{{ work.id }}" data-cord-label="{{ t.get("staff-cord-edition") }}"{% if instance.found %} aria-current="page"{% endif %}>
+        <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-instance") }}{% if let Some(edition) = instance.edition %} • {{ edition }}{% endif %}</span>{% if instance.found %}<span class="canvas-here">{{ t.get("opac-canvas-here") }}</span>{% endif %}</div>
+        <div class="instance-body">
+          {% if instance.found && !covers.is_empty() %}{% include "opac_record_covers.html" %}<div class="book-cover" aria-hidden="true" hidden>{{ instance.drawn()|safe }}
+            <span>{{ instance.title }}</span>
+          </div>{% else %}<div class="cover-stack card-cover{% if instance.sketched() %} has-sketch{% endif %}"><div class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}
+            <span>{{ instance.title }}</span>
+            {% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">ISBN<br>{{ isbn }}</span>{% endif %}
+          </div>{% if let Some(src) = instance.cover_image %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</div>{% endif %}
+          <div class="field-list">
+            <div class="field-row">
+              <span class="field-label">{{ t.get("staff-field-title") }}</span>
+              <a class="field-value title-main" href="/record/{{ instance.id }}">{{ instance.title }}</a>
+            </div>
+            {% if instance.found %}{{ edition_fields|safe }}{% else %}
+            {% if let Some(imprint) = instance.imprint %}
+            <div class="field-row">
+              <span class="field-label">{{ t.get("staff-field-imprint") }}</span>
+              <span class="field-value">{{ imprint }}</span>
+            </div>
+            {% endif %}
+            {% if !instance.material.is_empty() %}
+            <div class="field-row">
+              <span class="field-label">{{ t.get("staff-field-material") }}</span>
+              <span class="field-value">{% for badge in instance.material %}<span class="material-badge"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ badge.icon }}"></use></svg>{{ t.get(badge.label_key) }}</span>{% endfor %}</span>
+            </div>
+            {% endif %}{% endif %}
+          </div>
+        </div>
+      </article>
+      <ul class="items-stack">
+        {% if instance.found %}{% include "opac_copy_pills.html" %}{% else %}
+        {% if instance.items > 0 %}
+        <li class="items-summary"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</li>
+        {% endif %}
+        {% for pill in instance.pills %}
+        <li class="item-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}><svg class="item-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ instance.icon }}"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ pill.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(pill.signal_key) }}: </span><span class="item-pill-text">{{ pill.text }}</span>{% if let Some(due) = pill.due %} <span class="pill-due">{{ t.get_with("loans-due", "date", due) }}</span>{% endif %}</li>
+        {% endfor %}
+        {% if instance.more_items > 0 %}
+        <li class="item-pill more-items" data-parent="i{{ instance.id }}"><a href="/record/{{ instance.id }}">{{ instance.more_items_text(t) }}</a></li>
+        {% endif %}
+        {% if instance.items == 0 %}
+        <li class="item-pill item-none" data-parent="i{{ instance.id }}">{{ t.get("opac-availability-no-items") }}</li>
+        {% endif %}
+        {% endif %}
+      </ul>
+      {% endfor %}{% endfor %}
+    </div>
+</div>

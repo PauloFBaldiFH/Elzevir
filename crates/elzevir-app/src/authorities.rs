@@ -71,6 +71,79 @@ pub trait AuthorityReader: Send + Sync {
     ///
     /// When storage fails.
     fn subject(&self, id: SubjectId) -> Result<Option<SubjectView>, CatalogReadError>;
+
+    /// The authority and those of `works` that name it, in the order given, each once,
+    /// as the unlink dialog shows them (authorities.md, item 18); `None` when the
+    /// authority does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unlinking(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+        works: &[WorkId],
+    ) -> Result<Option<crate::authority_unlink::UnlinkingAuthority>, CatalogReadError>;
+
+    /// The authority and the Works that name it, for its Works dialog (authorities.md,
+    /// items 28 to 32); `None` when the authority does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn works_of(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<crate::authority_works::AuthorityWorks>, CatalogReadError>;
+
+    /// How many Works name both authorities of `pair`: those that keep one link where
+    /// they had two (authority-merge.md, items 4 and 14).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn named_by_both(
+        &self,
+        pair: crate::authority_merge::MergedPair,
+    ) -> Result<usize, CatalogReadError>;
+
+    /// The authority a merge kept for `removed`, following later merges, or `None` when
+    /// no merge removed it (authority-merge.md, item 7).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn merged_into(
+        &self,
+        removed: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<crate::authority_unlink::LinkedAuthority>, CatalogReadError>;
+
+    /// Every agent and subject, the identifiers they carry and the pairs marked "Not the
+    /// same": what the list of likely duplicates is computed from (authority-merge.md,
+    /// items 17 and 18).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn duplicate_input(
+        &self,
+    ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
+
+    /// The agents and subjects that no Work names, in no order, and how many an authority
+    /// record keeps (authority-merge.md, items 23 and 24).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unused(&self) -> Result<crate::authority_unused::UnusedAuthorities, CatalogReadError>;
+
+    /// The authorities independent records name, with their variant forms, and the catalog
+    /// headings no record names (authority-merge.md, item 29).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn link_input(&self) -> Result<crate::authority_linking::LinkInput, CatalogReadError>;
 }
 
 /// Validates and normalizes the changes of an agent edit; every error at once.

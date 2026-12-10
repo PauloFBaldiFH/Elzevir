@@ -13,7 +13,7 @@ use elzevir_app::drafts::approved;
 use elzevir_app::export::stored_record;
 use elzevir_app::listing::{ScanCode, scanned_isbn};
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::{IdentifierKind, InstanceId};
+use elzevir_domain::catalog::{IdentifierKind, InstanceId, WorkId};
 use elzevir_domain::statement::Description;
 use elzevir_web_templates::{DraftNote, DraftStation, FormPart, FormSection, I18n, NewRecordForm};
 use serde::Deserialize;
@@ -194,19 +194,60 @@ pub(crate) async fn new_instance(
         station: None,
         draft: None,
         authority_station: None,
+        relation: None,
+    })
+}
+
+/// `GET /equipe/acervo/obra/{id}/nova-instancia`: the form of a first Instance for a Work
+/// left without one (docs/specs/catalog/moving.md, item 27).
+pub(crate) async fn new_instance_of_work(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    if let Some(refused) = refused(&state, &headers) {
+        return refused;
+    }
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let title = match tokio::task::spawn_blocking(move || catalog.work_title(WorkId(id))).await {
+        Ok(Ok(Some(title))) => title,
+        Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such work").into_response(),
+        _ => return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response(),
+    };
+    let mut start = blank();
+    start.instance.title = title;
+    let t = &state.inner.i18n;
+    render(&NewRecordForm {
+        t,
+        endpoint: format!("/equipe/acervo/obra/{id}/instancias"),
+        create: "instance",
+        heading_key: "new-instance-heading",
+        submit_key: "new-create",
+        parts: vec![FormPart {
+            name: "instance",
+            heading_key: "new-instance-part",
+            sections: instance_sections(t, &start),
+        }],
+        station: None,
+        draft: None,
+        authority_station: None,
+        relation: None,
     })
 }
 
 /// The answer when the request has no session (to the login) or no cataloguing
 /// permission (403); `None` when it may have the form.
-fn refused(state: &AppState, headers: &HeaderMap) -> Option<Response> {
+pub(crate) fn refused(state: &AppState, headers: &HeaderMap) -> Option<Response> {
     let Some(session) = current_session(state, headers) else {
         return Some(Redirect::to("/equipe/login").into_response());
     };
     (!session.identity.can(Permission::Cataloguing)).then(|| StatusCode::FORBIDDEN.into_response())
 }
 
-async fn read(state: &AppState, instance: InstanceId) -> Result<Option<NewRecord>, Response> {
+pub(crate) async fn read(
+    state: &AppState,
+    instance: InstanceId,
+) -> Result<Option<NewRecord>, Response> {
     let records = Arc::clone(&state.inner.staff_ports.records);
     match tokio::task::spawn_blocking(move || stored_record(&*records, instance)).await {
         Ok(Ok(stored)) => Ok(stored.map(|stored| stored.record)),
@@ -288,18 +329,24 @@ fn carried_over(previous: &NewRecord) -> NewRecord {
     start
 }
 
-/// Marks the filled fields that carried over, until the cataloguer confirms them.
-fn mark(carried: &[&str], mut sections: Vec<FormSection>, inherited: bool) -> Vec<FormSection> {
+/// Marks the filled fields that carried over, until the cataloguer confirms them, with
+/// the message `mark_key` that says where from; `None` marks nothing.
+pub(crate) fn mark(
+    carried: &[&str],
+    mut sections: Vec<FormSection>,
+    mark_key: Option<&'static str>,
+) -> Vec<FormSection> {
     for field in sections.iter_mut().flat_map(|section| &mut section.fields) {
-        field.inherited = inherited && is_filled(field) && carried.contains(&field.change);
+        field.inherited = mark_key.filter(|_| is_filled(field) && carried.contains(&field.change));
     }
     sections
 }
 
 fn family_form<'a>(t: &'a I18n, start: &NewRecord, inherited: bool) -> NewRecordForm<'a> {
-    let work = mark(CARRIED_WORK, work_sections(t, start), inherited);
+    let mark_key = inherited.then_some("edit-inherited");
+    let work = mark(CARRIED_WORK, work_sections(t, start), mark_key);
     // The Instance's title is left empty: it takes the Work's (item 9).
-    let instance = mark(CARRIED_INSTANCE, instance_sections(t, start), inherited);
+    let instance = mark(CARRIED_INSTANCE, instance_sections(t, start), mark_key);
     NewRecordForm {
         t,
         endpoint: "/equipe/acervo/nova".to_owned(),
@@ -321,6 +368,7 @@ fn family_form<'a>(t: &'a I18n, start: &NewRecord, inherited: bool) -> NewRecord
         station: None,
         draft: None,
         authority_station: None,
+        relation: None,
     }
 }
 

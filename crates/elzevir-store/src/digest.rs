@@ -82,22 +82,46 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
 
 fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
     let mut statement = connection.prepare(
-        // The team's saved lists and notice board, the patrons, their restrictions, accounts, holds and notices, the circulation rules,
+        // The team's saved lists, notice board, news and pages, the library's appearance, the patrons, their restrictions, accounts, holds and notices, the circulation rules,
         // the calendars, the loans and the transfers are not catalog content: a new table of theirs must not move the digest of an import.
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
         // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
+        // Covers are pictures kept beside the records, which no import brings.
+        // The serial frequencies and numbering patterns are the library's settings, and its
+        // subscriptions and their issues are the library's own work, which no import brings.
+        // Purchase suggestions are readers' requests, and currencies are the library's
+        // acquisitions settings.
+        // The availability and suggestion notes are working tables, empty once each command
+        // commits.
+        // The pairs marked "Not the same" are a cataloger's decisions about the list of
+        // likely duplicates, not catalog data.
+        // The control numbers, host keys and host links only index the statements, which the
+        // digest already covers.
+        // The capture confirmations record a reviewer's decisions, and the capture scope is a
+        // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
-           AND name NOT IN ('report_definitions', 'report_revisions', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'saved_lists', 'saved_list_families', 'patrons',
+           AND name NOT IN ('report_definitions', 'report_revisions', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'saved_lists', 'saved_list_families', 'saved_searches', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates',
                             'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
                             'patron_restrictions', 'account_lines', 'account_offsets',
                             'holds', 'ended_holds', 'overdue_notice_rules',
-                            'notices', 'notice_items', 'daily_runs',
-                            'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'board_notes',
+                            'notices', 'notice_items', 'notice_suggestions', 'daily_runs',
+                            'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
+                            'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
+                            'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests',
+                            'board_notes', 'contents', 'content_images', 'content_versions', 'appearance', 'page_former_slugs',
                             'item_status_names', 'hold_cancellation_reasons',
-                            'instance_datestamps', 'koha_keys')
+                            'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
+                            'capture_confirmations', 'capture_institution',
+                            'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
+                            'subscriptions', 'subscription_irregular', 'serial_issues', 'subscription_history',
+                            'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
+                            'authority_distinct', 'currencies', 'koha_currencies',
+                            'budgets', 'funds', 'fund_users',
+                            'control_numbers', 'host_keys', 'instance_hosts',
+                            'part_keys', 'instance_parts')
          ORDER BY name",
     )?;
     statement

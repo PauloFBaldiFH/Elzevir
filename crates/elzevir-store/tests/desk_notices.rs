@@ -15,7 +15,8 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, Rule
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, RenewRequest};
-use elzevir_app::notices::{NoticeAbout, NoticeOutcome, NoticeQueue};
+use elzevir_app::notices::{NoticeAbout, NoticeOutcome, NoticeQueue, TelegramChange};
+use elzevir_app::patrons::PatronDesk;
 use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -46,6 +47,7 @@ const BOTH: DueNotices = DueNotices {
     hold: None,
     checkout: Some(DueNotice::email(false)),
     checkin: Some(DueNotice::email(false)),
+    suggestion: None,
 };
 
 struct Library {
@@ -143,6 +145,16 @@ fn library() -> Library {
 impl Library {
     /// A patron with `notices`.
     fn patron(&self, cardnumber: &str, email: Option<&str>, notices: DueNotices) -> PatronId {
+        self.patron_with(cardnumber, (email, None), notices)
+    }
+
+    /// A patron with an e-mail address and a mobile number, and `notices`.
+    fn patron_with(
+        &self,
+        cardnumber: &str,
+        (email, mobile): (Option<&str>, Option<&str>),
+        notices: DueNotices,
+    ) -> PatronId {
         let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
             &self.store,
             WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
@@ -153,6 +165,7 @@ impl Library {
                 date_of_birth: None,
                 email: email.map(str::to_owned),
                 phone: None,
+                mobile_number: mobile.map(|number| number.to_owned().try_into().unwrap()),
                 address: None,
                 branch: self.central,
                 category: self.category,
@@ -240,6 +253,21 @@ impl Library {
             ),
             "{done:?}"
         );
+    }
+
+    /// Each notice queued: kind, transport, where it goes and status.
+    fn destinations(&self) -> Vec<(String, String, Option<String>, String)> {
+        let connection = rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap();
+        let mut statement = connection
+            .prepare("SELECT kind, transport, to_address, status FROM notices ORDER BY id")
+            .unwrap();
+        statement
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
     }
 
     /// Each notice queued: kind, branch, status and its barcodes with their due days.
@@ -337,6 +365,42 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
     );
 }
 
+/// Suggestions, item 24: migration 132 rebuilds the notices for the decision kinds and
+/// keeps every notice with its Items.
+#[test]
+fn migration_132_keeps_the_notices_and_their_items() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"), BOTH);
+    library.item("0001");
+    library.lend("0001", ana, "2026-12-01");
+    let before = library.queued();
+    let Library { dir, store, .. } = library;
+    drop(store);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        // Later migrations run again too, so their tables go as well.
+        .execute_batch(
+            "DROP TABLE notice_suggestions; DROP TABLE authority_distinct; DROP TABLE saved_searches;
+             DROP TABLE instance_parts; DROP TABLE part_keys; DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers; DROP TABLE fund_users; DROP TABLE funds; DROP TABLE budgets;
+             DROP TABLE koha_currencies; DROP TABLE currencies;
+             DROP TABLE subscription_history; DROP TABLE serial_issues; DROP TABLE subscription_irregular;
+             DROP TABLE subscriptions;
+             DROP TABLE content_versions; PRAGMA user_version = 131;",
+        )
+        .unwrap();
+    drop(connection);
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let pending = store.pending_emails(10).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].about, NoticeAbout::Checkout);
+    assert_eq!(pending[0].items.len(), before.len());
+}
+
 #[test]
 fn without_an_address_the_days_items_fail_in_one_notice() {
     let library = library();
@@ -366,7 +430,7 @@ fn without_an_address_the_days_items_fail_in_one_notice() {
     library.take_back("0001", library.central, "2026-12-02");
     library.take_back("0002", library.central, "2026-12-02");
     library.take_back("0003", library.central, "2026-12-03");
-    // SMS alone waits for 8.2d; no preference, no notice.
+    // By mobile without a number: a failed notice; no preference, no notice.
     library.lend("0004", caio, "2026-12-01");
     library.lend("0005", dani, "2026-12-01");
     library.take_back("0004", library.central, "2026-12-02");
@@ -384,7 +448,171 @@ fn without_an_address_the_days_items_fail_in_one_notice() {
             ),
             row("CHECKIN", library.central, "failed", "0001,0002"),
             row("CHECKIN", library.central, "failed", "0003"),
+            row("CHECKOUT", library.central, "failed", "0004 2026-12-15"),
         ]
     );
     assert!(library.store.pending_emails(10).unwrap().is_empty());
+    assert!(library.store.pending_mobiles(10).unwrap().is_empty());
+}
+
+#[test]
+fn each_transport_has_its_own_notice_and_the_number_gets_the_mobile_one() {
+    let library = library();
+    let both = DueNotice {
+        digest: false,
+        by: Transports {
+            email: true,
+            sms: true,
+        },
+    };
+    let notices = DueNotices {
+        checkout: Some(both),
+        ..DueNotices::default()
+    };
+    let ana = library.patron_with(
+        "1",
+        (Some("ana@example.org"), Some("+5544998765432")),
+        notices,
+    );
+    // Without a number, the day's checkouts join one failed mobile notice (edge case 17).
+    let bia = library.patron_with("2", (Some("bia@example.org"), None), notices);
+    for barcode in ["0001", "0002", "0003", "0004"] {
+        library.item(barcode);
+    }
+    library.lend("0001", ana, "2026-12-01");
+    library.lend("0002", ana, "2026-12-01");
+    library.lend("0003", bia, "2026-12-01");
+    library.lend("0004", bia, "2026-12-01");
+    let to = |value: &str| Some(value.to_owned());
+    let notice = |transport: &str, address: Option<String>, status: &str| {
+        (
+            "CHECKOUT".to_owned(),
+            transport.to_owned(),
+            address,
+            status.to_owned(),
+        )
+    };
+    assert_eq!(
+        library.destinations(),
+        [
+            notice("email", to("ana@example.org"), "pending"),
+            notice("mobile", to("+5544998765432"), "pending"),
+            notice("email", to("bia@example.org"), "pending"),
+            notice("mobile", None, "failed"),
+        ]
+    );
+    assert_eq!(
+        library.queued()[3],
+        row(
+            "CHECKOUT",
+            library.central,
+            "failed",
+            "0003 2026-12-15,0004 2026-12-15"
+        )
+    );
+    let mobile = library.store.pending_mobiles(10).unwrap();
+    assert_eq!(mobile.len(), 1);
+    assert_eq!(mobile[0].to.as_deref(), Some("+5544998765432"));
+    assert_eq!(mobile[0].items.len(), 2);
+    assert_eq!(mobile[0].text, None);
+    // The library's short text goes with the mobile notice, not with the e-mail
+    // (message-preferences.md, item 23).
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
+            kind: elzevir_domain::notice_text::NoticeTextKind::Checkout,
+            text: Some(" {library}: {items} ".to_owned()),
+        }),
+    )
+    .unwrap();
+    let mobile = library.store.pending_mobiles(10).unwrap();
+    assert_eq!(
+        mobile[0].text.as_ref().map(|text| text.body.as_str()),
+        Some("{library}: {items}")
+    );
+    assert_eq!(library.store.pending_emails(10).unwrap()[0].text, None);
+    assert_eq!(library.store.pending_emails(10).unwrap().len(), 2);
+}
+
+/// Applies what the bot read; how many patrons each change linked.
+fn read_telegram(library: &Library, changes: Vec<TelegramChange>, next: i64) -> Vec<usize> {
+    match submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::ReadTelegram {
+            changes,
+            next_update: next,
+            at: at("2026-12-01"),
+        }),
+    ) {
+        Ok(WriteOutput::Circulation(CirculationOutput::TelegramRead { linked })) => linked,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_linked_chat_reaches_every_patron_with_its_number_until_stop() {
+    // message-preferences.md, items 25 to 27, edge cases 24, 25 and 27.
+    let library = library();
+    let mobile = DueNotices {
+        checkout: Some(DueNotice {
+            digest: false,
+            by: Transports {
+                email: false,
+                sms: true,
+            },
+        }),
+        ..DueNotices::default()
+    };
+    let number = "+5544998765432";
+    let ana = library.patron_with("1", (None, Some(number)), mobile);
+    let son = library.patron_with("2", (None, Some(number)), mobile);
+    library.item("0001");
+    library.lend("0001", ana, "2026-12-01");
+    assert_eq!(library.store.telegram_offset().unwrap(), 0);
+    let link = |chat| TelegramChange::Link {
+        chat,
+        number: number.to_owned().try_into().unwrap(),
+    };
+    let nobody = TelegramChange::Link {
+        chat: 9,
+        number: "+5544999990000".to_owned().try_into().unwrap(),
+    };
+    // A second contact from the same chat takes the place of the first.
+    assert_eq!(
+        read_telegram(&library, vec![link(7), nobody, link(7)], 41),
+        [2, 0, 2]
+    );
+    assert_eq!(library.store.telegram_offset().unwrap(), 41);
+    let chat = || library.store.pending_mobiles(10).unwrap()[0].chat;
+    assert_eq!(chat(), Some(7));
+    let export = library.store.export(son).unwrap().unwrap();
+    assert_eq!(export["telegram_links"][0]["chat_id"], 7);
+
+    // The offset never goes back.
+    assert_eq!(
+        read_telegram(&library, vec![TelegramChange::Unlink { chat: 7 }], 40),
+        [0]
+    );
+    assert_eq!(library.store.telegram_offset().unwrap(), 41);
+    assert_eq!(chat(), None);
+
+    assert_eq!(read_telegram(&library, vec![link(8)], 42), [2]);
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Anonymize(son)),
+    )
+    .unwrap();
+    let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    let links: i64 = connection
+        .query_row("SELECT count(*) FROM telegram_links", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(links, 1);
+    let logged: String = connection
+        .query_row(
+            "SELECT command FROM audit_log WHERE kind = 'circ.read_telegram' LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!logged.contains("99876"), "{logged}");
 }

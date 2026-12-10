@@ -75,18 +75,36 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             title: title.to_owned(),
             main_contributor: Some((AgentKind::Person, "Assis, Machado de".to_owned())),
             main_agent: Some(elzevir_domain::catalog::AgentId(1)),
+            // The second family's Work has no main entry: its first contributor is shown,
+            // not "written by" (authorities.md, item 21).
+            main_entry: n != 2,
+            other_agents: vec![elzevir_app::listing::ShownAgent {
+                id: elzevir_domain::catalog::AgentId(2),
+                kind: AgentKind::Person,
+                heading: "Candido, Antonio".to_owned(),
+            }],
             classification: Some("869.3".to_owned()),
             languages: vec!["por".to_owned()],
+            other_titles: vec!["Senhor Casmurro".to_owned()],
+            genres: vec!["Romance".to_owned(), "Ficção".to_owned()],
+            audience: Some("Adulto".to_owned()),
+            summary: Some("Bentinho recorda Capitu.".to_owned()),
+            coverage: vec!["Rio de Janeiro (RJ)".to_owned()],
             subjects: vec![elzevir_app::listing::ShownSubject {
                 id: elzevir_domain::catalog::SubjectId(1),
                 kind: elzevir_domain::catalog::SubjectKind::Topic,
                 heading: "Ficção".to_owned(),
             }],
             instances: vec![FamilyInstance {
+                opac_hidden: false,
                 id: InstanceId(n * 10),
                 version: 1,
                 title: title.to_owned(),
                 edition: None,
+                place: Some("Rio de Janeiro".to_owned()),
+                extent: Some("256 p.".to_owned()),
+                responsibility: Some("Machado de Assis".to_owned()),
+                series: Some("Clássicos brasileiros".to_owned()),
                 publisher: Some("Garnier".to_owned()),
                 date: Some("1899".to_owned()),
                 isbn: Some("9788535910667".to_owned()),
@@ -102,9 +120,11 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     policy: PolicyId(1),
                     call_number: Some("869.3 A848d".to_owned()),
                     location: None,
+                    collection: None,
                     status,
                     due: None,
                     movement: elzevir_app::catalog::Movement::Shelved,
+                    acquired_on: None,
                 }],
             }],
         }],
@@ -112,13 +132,28 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
 }
 
 /// A record nobody imported: it is written from the model.
+fn literal(property: &str, text: &str) -> elzevir_domain::statement::Statement {
+    elzevir_domain::statement::Statement {
+        property: property.to_owned(),
+        value: elzevir_domain::statement::Value::Literal {
+            text: text.to_owned(),
+            language: None,
+        },
+    }
+}
+
 fn stored(instance: i64) -> StoredRecord {
     StoredRecord {
         instance: InstanceId(instance),
         work: WorkId(instance),
         record: NewRecord {
             work_title: "Dom Casmurro".to_owned(),
-            work_description: elzevir_app::description::printed_book().0,
+            work_description: {
+                let mut work = elzevir_app::description::printed_book().0;
+                work.statements.push(literal("originDate", "1899"));
+                work.statements.push(literal("awards", "Prêmio Fictício"));
+                work
+            },
             hub: None,
             relations: Vec::new(),
             classification: Some("869.3".to_owned()),
@@ -134,10 +169,18 @@ fn stored(instance: i64) -> StoredRecord {
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             }],
             subjects: Vec::new(),
             instance: NewInstance {
                 title: "Dom Casmurro".to_owned(),
+                description: elzevir_domain::statement::Description {
+                    classes: Vec::new(),
+                    statements: vec![literal("responsibilityStatement", "Machado de Assis")],
+                },
+                place: Some("Rio de Janeiro".to_owned()),
+                publisher: Some("Garnier".to_owned()),
+                date: Some("1899".to_owned()),
                 extent: Some("256 p.".to_owned()),
                 identifiers: vec![NewIdentifier {
                     kind: IdentifierKind::Isbn,
@@ -204,6 +247,7 @@ fn catalog_with_record() -> common::Catalog {
         title: "Dom Casmurro".to_owned(),
         other_titles: Vec::new(),
         series: None,
+        series_titles: Vec::new(),
         place: None,
         typed_notes: Vec::new(),
         publisher: None,
@@ -212,18 +256,39 @@ fn catalog_with_record() -> common::Catalog {
         summary: None,
         audience: None,
         genres: Vec::new(),
+        audience_codes: Vec::new(),
+        supplements: Vec::new(),
+        original_languages: Vec::new(),
         contributors: Vec::new(),
         subjects: Vec::new(),
+        contributor_variants: Vec::new(),
+        subject_variants: Vec::new(),
         identifiers: Vec::new(),
         notes: Vec::new(),
         languages: Vec::new(),
         opac_hidden: false,
     };
-    catalog
-        .records
-        .lock()
-        .unwrap()
-        .insert(10, (1, view, Vec::new()));
+    // Another edition, where an Item of Instance 10 can move (moving.md).
+    let other = InstanceView {
+        id: InstanceId(11),
+        title: "Dom Casmurro (2a ed.)".to_owned(),
+        publisher: Some("Garnier".to_owned()),
+        date: Some("1900".to_owned()),
+        ..view.clone()
+    };
+    // The only Instance of Work 2, where an Instance of Work 1 can move (moving.md, §4).
+    let alone = InstanceView {
+        id: InstanceId(12),
+        work: WorkId(2),
+        work_title: "Memórias póstumas de Brás Cubas".to_owned(),
+        title: "Memórias póstumas de Brás Cubas".to_owned(),
+        ..view.clone()
+    };
+    let mut records = catalog.records.lock().unwrap();
+    records.insert(10, (1, view, Vec::new()));
+    records.insert(11, (1, other, Vec::new()));
+    records.insert(12, (1, alone, Vec::new()));
+    drop(records);
     catalog
 }
 
@@ -232,6 +297,26 @@ fn app() -> Router {
 }
 
 fn state(editor: Arc<common::Editor>) -> AppState {
+    let families: Vec<Family> = (1..=35)
+        .map(|n| match n {
+            1 => family(1, "Dom Casmurro", true),
+            _ => family(n, &format!("Livro {n:03}"), false),
+        })
+        .collect();
+    state_with(editor, families)
+}
+
+/// The staff state over these families.
+fn state_with(editor: Arc<common::Editor>, families: Vec<Family>) -> AppState {
+    state_with_hits(editor, families, vec![hit(2)])
+}
+
+/// The state with these hits for every search.
+fn state_with_hits(
+    editor: Arc<common::Editor>,
+    families: Vec<Family>,
+    hits: Vec<SearchHit>,
+) -> AppState {
     let accounts = Accounts(vec![
         StaffAccount {
             id: StaffId(1),
@@ -248,18 +333,12 @@ fn state(editor: Arc<common::Editor>) -> AppState {
             active: true,
         },
     ]);
-    let families: Vec<Family> = (1..=35)
-        .map(|n| match n {
-            1 => family(1, "Dom Casmurro", true),
-            _ => family(n, &format!("Livro {n:03}"), false),
-        })
-        .collect();
     AppState::new(
         Arc::new(accounts),
         Arc::new(NoCounters),
         OpacPorts {
             catalog: Arc::new(catalog_with_record()),
-            index: Arc::new(common::Index(vec![hit(2)])),
+            index: Arc::new(common::Index(hits)),
         },
         StaffPorts {
             listing: Arc::new(common::Families(families)),
@@ -363,20 +442,43 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert_eq!(html.matches(r#"<li class="family" id="f-w"#).count(), 30);
     assert!(html.contains("Dom Casmurro"));
     assert!(html.contains("Assis, Machado de"));
-    assert!(html.contains("Garnier, 1899"));
+    assert!(html.contains("Rio de Janeiro : Garnier, 1899"));
+    // Under the Work's title, its other title, forms and audience; the Instance labels its
+    // imprint, extent, ISBN and carrier, as the sketch does.
+    assert!(html.contains(r#"<span class="row-other-title">Other title: Senhor Casmurro</span>"#));
+    assert!(html.contains("<strong>Form:</strong> Romance / Ficção"));
+    assert!(html.contains("<strong>Audience:</strong> Adulto"));
+    assert!(html.contains("<strong>Coverage:</strong> Rio de Janeiro (RJ)"));
+    assert!(html.contains(r#"<span class="row-summary" title="Bentinho recorda Capitu.">"#));
+    assert!(html.contains(r#"<span class="compact-responsibility">Machado de Assis</span>"#));
+    assert!(html.contains("<strong>Series:</strong> Clássicos brasileiros"));
+    assert!(html.contains("<strong>Imprint:</strong> Rio de Janeiro : Garnier, 1899"));
+    assert!(html.contains("<strong>Physical:</strong> 256 p."));
+    assert!(html.contains(r#"<strong>ISBN:</strong> <span class="mono">9788535910667</span>"#));
     // Each family is a compact row that opens into its blocks; none is open while browsing.
     assert!(html.contains(r#"<li class="family" id="f-w1" data-head="w1">"#));
-    assert!(html.contains("One work, one instance"));
-    assert!(html.contains("0 of 1 available"));
-    assert!(html.contains("1 of 1 available"));
+    // The compact card (listing.md, item 27): the Work with the whole call number of its
+    // first Item, then its Instance with the count by signal and its Items, whose signal is
+    // said by colour, icon and words for screen readers, never by visible text.
+    assert!(!html.contains("One work, one instance"));
+    assert!(html.contains(r#"<span class="row-class call-number">869.3 A848d</span>"#));
+    assert!(html.contains(r#"<span class="compact-instance">"#));
+    assert!(html.contains(
+        r#"<span class="compact-pill signal-out-of-circulation" title="Lost or damaged"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="visually-hidden">Lost or damaged: </span><span class="compact-pill-text">Main Library | 869.3 A848d | T1</span></span>"#
+    ));
     // The agent's kind, and each Item's signal, carry their icon (bibframe-completo.md, 17b).
     assert!(html.contains(
         r#"<span class="chip chip-agent"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#agent-person"></use></svg>Assis, Machado de</span>"#
     ));
     assert!(!html.contains("<details class=\"family-focus\" open>"));
     assert!(html.contains(
-        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal">Out of circulation</span> <span class="item-pill-text">Main Library | 869.3 A848d | T1</span></li>"#
+        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal visually-hidden">Lost or damaged: </span><span class="item-pill-text">Main Library | 869.3 A848d | T1</span><button type="button" class="pill-move" data-action="move-item" data-item="1" title="Move this item to another record" aria-label="Move this item to another record"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#item-move"></use></svg></button></li>"#
     ));
+    // Each Instance counts its Items by signal above the pills (listing.md, item 23a).
+    assert!(html.contains(
+        r#"<li class="items-summary" aria-label="Items by status"><strong>1 item</strong> <span class="signal-count signal-out-of-circulation"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg>1 lost or damaged</span></li>"#
+    ));
+    assert!(html.contains(r#"<span class="signal-count signal-available">"#));
     assert!(html.contains(r#"hx-get="/equipe/acervo?after=w30.030""#));
     // Blocks name their parent, for the cords drawn by the page's script.
     assert!(html.contains(r#"<script type="module" src="/static/elzevir-catalog.js"></script>"#));
@@ -387,9 +489,15 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert!(html.contains(
         r#"<article class="card card-auth" data-level="auth" tabindex="0" data-node="a0" data-fields="/equipe/acervo/autoridade/1/campos">"#
     ));
-    // Its subject is one too, with a cord labelled "about".
-    assert!(html.contains(r#"data-parent="a0 a1""#));
-    assert!(html.contains(r#"data-cord-label="written by|about""#));
+    // Every other contributor and every subject is one too (listing.md, item 45j), with
+    // cords labelled "contribution" and "about".
+    assert!(html.contains(
+        r#"<article class="card card-auth" data-level="auth" tabindex="0" data-node="a1" data-fields="/equipe/acervo/autoridade/2/campos">"#
+    ));
+    assert!(html.contains("Candido, Antonio"));
+    assert!(html.contains(r#"data-parent="a0 a1 a2""#));
+    assert!(html.contains(r#"data-cord-label="written by|contribution|about""#));
+    assert!(html.contains(r#"data-cord-label="contribution|contribution|about""#));
     // Toggles for the Hub and Authorities columns stay hidden until the script runs.
     assert!(html.contains(r#"data-toggle="auth" aria-pressed="true" hidden>Authorities</button>"#));
     assert!(html.contains(r#"data-toggle="hub" aria-pressed="true" hidden>Hub</button>"#));
@@ -398,7 +506,15 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert!(body(icons).await.contains(r#"<symbol id="content-serial""#));
     let script = send(&app, get("/static/elzevir-catalog.js", None, None)).await;
     assert_eq!(script.status(), StatusCode::OK);
-    assert!(body(script).await.contains("ResizeObserver"));
+    assert!(
+        body(script)
+            .await
+            .contains(r#"from "/static/elzevir-cords.js""#)
+    );
+    // The cords, shared with the OPAC record (search-and-record.md, item 21).
+    let cords = send(&app, get("/static/elzevir-cords.js", None, None)).await;
+    assert_eq!(cords.status(), StatusCode::OK);
+    assert!(body(cords).await.contains("ResizeObserver"));
 
     // The loader gets the rows alone: the last five families, and no further loader.
     let next = send(
@@ -431,7 +547,7 @@ async fn the_full_view_opens_every_family_of_the_page_and_the_rows_that_follow()
     );
     // Selection, signal and export stay (interface §24.5, item 3).
     assert_eq!(full.matches(r#"class="family-select""#).count(), 30);
-    assert!(full.contains("1 of 1 available"));
+    assert!(full.contains(r#"<span class="signal-count signal-available">"#));
     let rows = body(
         send(
             &app,
@@ -524,17 +640,22 @@ async fn the_work_lists_show_what_the_person_touched_and_imported_today() {
         let session = session.clone();
         async move { body(send(&app, get(uri, Some(&session), None)).await).await }
     };
-    // Outside a list, "whole catalog" is the one marked.
+    // Outside a list, "whole catalog" is the one marked; the others order the search shown.
     let browse = page("/equipe/acervo").await;
     assert!(browse.contains(
-        r#"<a href="/equipe/acervo" aria-current="page">Whole catalog</a><a href="/equipe/acervo?list=recent">My recent</a>"#
+        r#"<a href="/equipe/acervo" aria-current="page">Whole catalog</a><a href="/equipe/acervo?q=&#38;sort=newest">Catalogued last</a><a href="/equipe/acervo?q=&#38;sort=date">Newest published</a><a href="/equipe/acervo?q=&#38;sort=relevance">Most relevant</a>"#
     ));
-    // Ana's list starts with what ana touched last, without counts or facet menus.
+    assert!(!browse.contains("My recent") && !browse.contains("Imported today"));
+    let newest = page("/equipe/acervo?q=livro&sort=newest").await;
+    assert!(newest.contains(
+        r#"<a href="/equipe/acervo?q=livro&#38;sort=newest" aria-current="page">Catalogued last</a>"#
+    ));
+    assert!(newest.contains(r#"<a href="/equipe/acervo">Whole catalog</a>"#));
+    // Ana's list, still at its address, starts with what ana touched last, without
+    // counts or facet menus; no view is marked.
     let recent = page("/equipe/acervo?list=recent").await;
-    assert!(
-        recent
-            .contains(r#"<a href="/equipe/acervo?list=recent" aria-current="page">My recent</a>"#)
-    );
+    assert!(recent.contains(r#"<a href="/equipe/acervo?sort=newest">Catalogued last</a>"#));
+    assert!(!recent.contains(r#"aria-current="page">"#));
     // Only the saved lists' menu, no facet.
     assert!(!recent.contains("data-facet=") && !recent.contains("facet-families"));
     let first = recent.find("Dom Casmurro").unwrap();
@@ -643,6 +764,13 @@ impl elzevir_app::printing::Printer for Labels {
     ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
         Ok(b"%PDF-".to_vec())
     }
+
+    fn catalog_card(
+        &self,
+        card: &elzevir_app::citation::CatalogCard,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(format!("%PDF-\n{}", card.body).into_bytes())
+    }
 }
 
 #[tokio::test]
@@ -689,7 +817,13 @@ async fn the_items_of_the_selection_change_at_once_or_come_back_refused() {
     // Only who may catalogue sees the dialog and may apply it.
     let bia = signed_in_as(&app, "bia").await;
     let page = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    assert!(!page.contains("selection-items") && !page.contains("<dialog"));
+    // The catalog card dialog is for every reader, and so is the move dialog's frame,
+    // which a reader only fills with an authority's Works (authorities.md, item 28); no
+    // dialog that changes the catalog.
+    assert!(!page.contains("selection-items"));
+    assert_eq!(page.matches("<dialog").count(), 2);
+    assert!(page.contains(r#"<dialog class="card-dialog""#));
+    assert!(page.contains(r#"<dialog class="move-dialog""#));
     let bia_token = page_token(&app, &bia).await;
     let reader = send(&app, post_json(uri, Some(&bia), Some(&bia_token), change)).await;
     assert_eq!(reader.status(), StatusCode::FORBIDDEN);
@@ -924,6 +1058,10 @@ async fn one_record_is_exported_as_bibframe_turtle_or_rdf_xml() {
     let turtle = body(turtle).await;
     assert!(turtle.contains("<http://biblioteca.example/bibframe/instances/10>"));
     assert!(turtle.contains(r#"bf:mainTitle "Dom Casmurro""#));
+    // The cover is named under the base, with the address of its image (covers.md,
+    // item 13).
+    assert!(turtle.contains("bf:coverArt <http://biblioteca.example/bibframe/covers/100>"));
+    assert!(turtle.contains("bf:electronicLocator <http://biblioteca.example/capa/100>"));
 
     let mut request = get(
         "/equipe/acervo/instancia/10/bibframe?format=rdfxml",
@@ -1099,6 +1237,250 @@ async fn a_focused_block_loads_every_filled_field() {
 }
 
 /// The CSRF token the catalog page hands to its script.
+#[tokio::test]
+async fn an_open_family_shows_every_filled_field_of_its_blocks_in_reading_order() {
+    let app = app();
+    let anonymous = send(
+        &app,
+        get("/equipe/acervo/instancia/10/resumo?level=work", None, None),
+    )
+    .await;
+    assert_eq!(anonymous.status(), StatusCode::SEE_OTHER);
+
+    let session = signed_in_as(&app, "bia").await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&session), None)).await).await;
+    assert!(page.contains(r#"data-summary="/equipe/acervo/instancia/10/resumo?level=work""#));
+    assert!(page.contains(r#"data-summary="/equipe/acervo/instancia/10/resumo?level=instance""#));
+    assert!(
+        page.contains(r#"<div class="card-summary">"#),
+        "short fields without JavaScript"
+    );
+
+    let summary = |level: &'static str| {
+        let app = app.clone();
+        let session = session.clone();
+        async move {
+            let uri = format!("/equipe/acervo/instancia/10/resumo?level={level}");
+            send(&app, get(&uri, Some(&session), None)).await
+        }
+    };
+    let work = body(summary("work").await).await;
+    let order = [
+        "Origin date",
+        "Contributions",
+        "Content",
+        "Languages",
+        "Classification",
+        "Summary",
+        "Award note",
+    ];
+    let positions: Vec<usize> = order
+        .iter()
+        .map(|label| work.find(&format!(">{label}<")).unwrap())
+        .collect();
+    assert!(positions.is_sorted(), "{order:?} at {positions:?}");
+    assert!(work.contains("1899"));
+    assert!(work.contains(
+        "Assis, Machado de, 1839-1908 <span class=\"chip-qualifier\">author · main entry</span>"
+    ));
+    assert!(
+        work.contains("Prêmio Fictício"),
+        "an unplaced statement is still shown"
+    );
+    assert!(
+        !work.contains("Dom Casmurro"),
+        "the block keeps its own title"
+    );
+    assert!(!work.contains("Subjects"), "nothing empty");
+
+    let instance = body(summary("instance").await).await;
+    let responsibility = instance.find("Machado de Assis").unwrap();
+    let publication = instance.find("Rio de Janeiro : Garnier, 1899").unwrap();
+    let identifiers = instance.find("9788535910667").unwrap();
+    let extent = instance.find("256 p.").unwrap();
+    let note = instance.find("Doação da família Silva.").unwrap();
+    assert!(responsibility < publication && publication < identifiers);
+    assert!(identifiers < extent && extent < note);
+    assert!(instance.contains(r#"class="summary-row summary-text""#));
+
+    assert_eq!(summary("hub").await.status(), StatusCode::BAD_REQUEST);
+    let missing = send(
+        &app,
+        get("/equipe/acervo/instancia/999/resumo", Some(&session), None),
+    )
+    .await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn an_open_family_has_a_record_toolbar_column_adds_and_edit_apart_from_focus() {
+    let app = app();
+    // Ana catalogues: the toolbar, the column adds and an Edit button on each block.
+    let ana = signed_in(&app).await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(
+        page.contains(r#"<div class="record-toolbar" role="toolbar" aria-label="Record actions">"#)
+    );
+    assert!(page.contains(r#"<span class="record-node">bf:Work/1</span>"#));
+    assert!(page.contains(r#"<a class="tool-btn" href="/equipe/acervo/importar">"#));
+    assert!(page.contains(
+        r#"href="/equipe/acervo/lote/marc?format=marcxml&amp;head=w1" download>MARCXML</a>"#
+    ));
+    assert!(page.contains(r#"data-action="family-to-list" data-head="w1""#));
+    assert!(page.contains(r#"data-history="/equipe/acervo/obra/1/historico""#));
+    // What is still to come is shown, disabled.
+    assert!(page.contains(
+        r#"<button type="button" class="tool-btn tool-ai" disabled title="Coming soon">"#
+    ));
+    assert!(
+        page.contains(r#"class="card-add add-instance" data-action="new-instance" data-from="10""#)
+    );
+    assert!(page.contains(
+        r#"class="card-add add-item" data-action="edit-items" data-from="10" data-pick="focused""#
+    ));
+    assert!(page.contains(r#"<button type="button" class="card-edit" data-action="edit-block" title="Edit this block">"#));
+    // The toolbar is not part of the <summary>, so its buttons never toggle the family.
+    let (summary, _) = page.split_once("</summary>").unwrap();
+    assert!(!summary.contains("record-toolbar"));
+
+    // Bia only reads: no import, history, adds or Edit.
+    let bia = signed_in_as(&app, "bia").await;
+    let read_only = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
+    assert!(read_only.contains("record-toolbar"));
+    assert!(!read_only.contains("/equipe/acervo/importar"));
+    assert!(!read_only.contains("data-history="));
+    assert!(!read_only.contains("card-edit"));
+    assert!(!read_only.contains("add-instance"));
+    assert!(!read_only.contains("add-work"));
+}
+
+#[tokio::test]
+async fn plus_work_offers_the_relations_and_puts_an_expression_in_a_hub() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(page.contains(r#"class="card-add add-work" data-action="new-work" data-from="10""#));
+
+    // The form names the stored Work and asks how the new one stands to it.
+    let form = body(
+        send(
+            &app,
+            get("/equipe/acervo/instancia/10/nova-obra", Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(form.contains(r#"data-endpoint="/equipe/acervo/obra/1/obras" data-create="family""#));
+    assert!(form.contains("How the new Work stands to <cite>Dom Casmurro</cite>"));
+    assert!(form.contains(r#"<input type="radio" name="relation" value="expressionOf" checked>"#));
+    for property in [
+        "translationOf",
+        "derivativeOf",
+        "partOf",
+        "supplementTo",
+        "continues",
+    ] {
+        assert!(
+            form.contains(&format!(r#"value="{property}">"#)),
+            "{property}"
+        );
+    }
+    // The creator carries over, marked; the stored title does not fill the new one.
+    assert!(
+        form.contains(r#"data-change="Contributions" data-error="contributions" data-inherited"#)
+    );
+    assert!(form.contains("Assis, Machado de"));
+    assert!(form.contains(r#"<span class="inherited-mark">from the stored Work</span>"#));
+    assert!(!form.contains(r#"value="Dom Casmurro""#));
+
+    let token = page_token(&app, &ana).await;
+    let translation = r#"{"relation": "translationOf", "work": [{"Title": "Dom Casmurro (English)"}], "instance": []}"#;
+    let created = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/1/obras",
+            Some(&ana),
+            Some(&token),
+            translation,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    // The page that starts at the Hub's family.
+    assert_eq!(
+        body(created).await,
+        r#"{"instance":904,"family":"/equipe/acervo?after=h6.dom%20casmurro#f-h7"}"#
+    );
+    {
+        let edits = editor.0.lock().unwrap();
+        let Some((_, Edit::NewExpression(new))) = edits.last() else {
+            panic!("not an expression");
+        };
+        assert_eq!(new.of, WorkId(1));
+        assert_eq!(new.record.work_title, "Dom Casmurro (English)");
+        assert_eq!(new.record.relations.len(), 1);
+    }
+
+    // A continuation is a family of its own, with no Hub.
+    let continuation =
+        r#"{"relation": "continues", "work": [{"Title": "Dom Casmurro II"}], "instance": []}"#;
+    let created = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/1/obras",
+            Some(&ana),
+            Some(&token),
+            continuation,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    assert!(matches!(
+        editor.0.lock().unwrap().last(),
+        Some((_, Edit::NewRelatedWork(new))) if new.record.hub.is_none() && new.record.relations.len() == 1
+    ));
+}
+
+#[tokio::test]
+async fn plus_work_refuses_an_unknown_relation_or_work_and_readers() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let translation = r#"{"relation": "translationOf", "work": [{"Title": "Dom Casmurro (English)"}], "instance": []}"#;
+    let unknown = r#"{"relation": "relatedTo", "work": [{"Title": "X"}], "instance": []}"#;
+    let refused = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/1/obras",
+            Some(&ana),
+            Some(&token),
+            unknown,
+        ),
+    )
+    .await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body(refused).await.contains(r#""field":"relation""#));
+    let missing = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/404/obras",
+            Some(&ana),
+            Some(&token),
+            translation,
+        ),
+    )
+    .await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    let bia = signed_in_as(&app, "bia").await;
+    let forbidden = send(
+        &app,
+        get("/equipe/acervo/instancia/10/nova-obra", Some(&bia), None),
+    )
+    .await;
+    assert_eq!(forbidden.status(), StatusCode::FORBIDDEN);
+}
+
 async fn page_token(app: &Router, session: &str) -> String {
     let page = body(send(app, get("/equipe/acervo", Some(session), None)).await).await;
     page.split(r#"data-csrf=""#)
@@ -1402,7 +1784,10 @@ async fn suggestions_list_existing_agents_and_subjects_by_prefix() {
     .await;
     assert_eq!(
         agents,
-        r#"[{"heading":"Assis, Machado de, 1839-1908","kind":"person"},{"heading":"Assunção, Maria","kind":"person"}]"#
+        concat!(
+            r#"[{"id":1,"heading":"Assis, Machado de, 1839-1908","kind":"person","detail":"person · LCNAF, VIAF · in 3 Works"},"#,
+            r#"{"id":2,"heading":"Assunção, Maria","kind":"person","detail":"person · local · in 1 Work"}]"#
+        )
     );
     let subjects = body(
         send(
@@ -1418,7 +1803,7 @@ async fn suggestions_list_existing_agents_and_subjects_by_prefix() {
     .await;
     assert_eq!(
         subjects,
-        r#"[{"heading":"Romance brasileiro","kind":"topic","thesaurus":"larpcal"}]"#
+        r#"[{"id":5,"heading":"Romance brasileiro","kind":"topic","thesaurus":"larpcal","detail":"topic · larpcal · local · in 2 Works"}]"#
     );
 }
 
@@ -1909,7 +2294,9 @@ async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
     assert!(listing.contains(r#"data-fields="/equipe/acervo/autoridade/1/campos""#));
     let bia = signed_in_as(&app, "bia").await;
     let listing = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    assert!(!listing.contains("/equipe/acervo/autoridade/"));
+    // A reader opens no block: only the read-only Works dialog (authorities.md, item 28).
+    assert!(!listing.contains("/equipe/acervo/autoridade/1/campos"));
+    assert!(listing.contains(r#"data-works="/equipe/acervo/autoridade/1/obras""#));
     let refused = send(
         &app,
         get("/equipe/acervo/autoridade/1/campos", Some(&bia), None),
@@ -1936,7 +2323,7 @@ async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
     ));
     let missing = send(
         &app,
-        get("/equipe/acervo/autoridade/2/campos", Some(&ana), None),
+        get("/equipe/acervo/autoridade/7/campos", Some(&ana), None),
     )
     .await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
@@ -1968,6 +2355,11 @@ async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
     )
     .await;
     assert!(duplicate.contains(r#""key":"edit-error-heading-taken""#));
+    // Merge with it… opens this agent's merge dialog with the one that has the heading
+    // chosen (authority-merge.md, item 15).
+    assert!(duplicate.contains(
+        r#""merge":{"endpoint":"/equipe/acervo/autoridade/1/fundir","choose":"bf:Agent/2","label":"Merge with it…"}"#
+    ));
     let stale = send(
         &app,
         post(r#"{"version": 7, "changes": [{"Heading": "Assis, M."}]}"#),
@@ -2125,6 +2517,10 @@ async fn a_cataloguer_renames_a_subject_from_the_authorities_column() {
     )
     .await;
     assert!(duplicate.contains(r#""key":"edit-error-subject-taken""#));
+    assert!(
+        duplicate
+            .contains(r#""endpoint":"/equipe/acervo/assunto/1/fundir","choose":"bf:Subject/2""#)
+    );
     let saved = send(
         &app,
         post(r#"{"version": 1, "changes": [{"Heading": "Ficcao brasileira"}]}"#),
@@ -2388,6 +2784,7 @@ impl AuthoritySource for Authorities {
                     heading: AuthorityHeading {
                         kind: query.kind(),
                         heading: "Portinari, Candido, 1903-1962".to_owned(),
+                        subdivisions: Vec::new(),
                         dates: Some("1903-1962".to_owned()),
                         identifier: Some("(XX-Ex)n  00000003".to_owned()),
                         variants: vec!["Portinari, C.".to_owned()],
@@ -2479,7 +2876,7 @@ async fn the_authority_form_searches_the_authority_sources() {
         "{found}"
     );
     assert!(found.contains(
-        r#"data-action="authority-approve" data-kind="person" data-heading="Portinari, Candido, 1903-1962" data-identifier="(XX-Ex)n  00000003" data-source="Nomes""#
+        r#"data-action="authority-approve" data-kind="person" data-heading="Portinari, Candido, 1903-1962" data-subdivisions="" data-identifier="(XX-Ex)n  00000003" data-source="Nomes""#
     ));
 }
 
@@ -2530,3 +2927,39 @@ async fn the_authority_form_links_the_approved_identifier() {
         }
     );
 }
+
+#[path = "staff_catalog/advanced_search.rs"]
+mod advanced_search;
+#[path = "staff_catalog/authority_works.rs"]
+mod authority_works;
+#[path = "staff_catalog/card.rs"]
+mod card;
+#[path = "staff_catalog/classifying.rs"]
+mod classifying;
+#[path = "staff_catalog/details.rs"]
+mod details;
+#[path = "staff_catalog/duplicates.rs"]
+mod duplicates;
+#[path = "staff_catalog/looking_for_covers.rs"]
+mod looking_for_covers;
+#[path = "staff_catalog/moving.rs"]
+mod moving;
+
+#[path = "staff_catalog/authority_linking.rs"]
+mod authority_linking;
+#[path = "staff_catalog/duplicate_authorities.rs"]
+mod duplicate_authorities;
+#[path = "staff_catalog/merging.rs"]
+mod merging;
+#[path = "staff_catalog/parts_and_host.rs"]
+mod parts_and_host;
+#[path = "staff_catalog/saved_searches.rs"]
+mod saved_searches;
+#[path = "staff_catalog/series.rs"]
+mod series;
+#[path = "staff_catalog/suggesting.rs"]
+mod suggesting;
+#[path = "staff_catalog/unlinking.rs"]
+mod unlinking;
+#[path = "staff_catalog/unused_authorities.rs"]
+mod unused_authorities;
