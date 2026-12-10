@@ -14,6 +14,7 @@ use elzevir_app::serial_issues::{
     Generate, Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRead,
     IssueReasons, IssueRefusal, IssuesError, SerialIssues,
 };
+use elzevir_app::serial_items::ReceivedItems;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::{
@@ -68,6 +69,8 @@ fn subscribe(library: &Library, frequency: FrequencyId) -> SubscriptionId {
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
         frequency,
         pattern: NUMBER,
         language: None,
@@ -148,6 +151,7 @@ fn change_one(
         skipped,
         carry_notes: true,
         added: None,
+        items: ReceivedItems::default(),
     };
     match send(library, command)? {
         IssueOutput::Changed { next, .. } => Ok(next),
@@ -227,6 +231,7 @@ fn notes_stay_behind_unless_carried_and_skipped_issues_move_only_the_numbers() {
         skipped: 2,
         carry_notes: false,
         added: None,
+        items: ReceivedItems::default(),
     };
     send(&library, command).unwrap();
     let following = expected(&library, id);
@@ -289,6 +294,7 @@ fn issues_of_one_change_are_applied_in_the_order_listed() {
         skipped: 0,
         carry_notes: true,
         added: None,
+        items: ReceivedItems::default(),
     };
     send(&library, command).unwrap();
     // Leaving "arrived" keeps the number on the received list, as Koha does (item 9.1).
@@ -346,6 +352,7 @@ fn a_change_is_refused_whole_with_every_reason() {
         skipped: 0,
         carry_notes: true,
         added: None,
+        items: ReceivedItems::default(),
     };
     assert_eq!(
         send(&library, command),
@@ -396,6 +403,7 @@ fn unknown_stale_repeated_and_second_expected_issues_are_refused() {
                 skipped,
                 carry_notes: true,
                 added: None,
+                items: ReceivedItems::default(),
             },
         )
     };
@@ -542,8 +550,9 @@ fn the_migration_keeps_the_issues_and_lets_subscription_editors_receive() {
          INSERT INTO serial_issues (id, subscription_id, status, planned, published,
              value_x, value_y, value_z)
              VALUES (5, 1, 'expected', '2026-01-15', '2026-01-15', 1, 0, 0);
+         DROP TABLE serial_items; DROP TABLE subscription_policies;
          DROP TABLE subscription_history; DROP TABLE instance_parts; DROP TABLE part_keys;
-         DROP TABLE content_versions; PRAGMA user_version = 143;",
+         DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 143;",
     )
     .unwrap();
     drop(db);
@@ -675,6 +684,7 @@ fn deleting_in_a_change_takes_the_number_off_the_lists_and_predicts_from_the_for
         skipped: 0,
         carry_notes: true,
         added: None,
+        items: ReceivedItems::default(),
     };
     let IssueOutput::Changed {
         next: Some(next), ..
@@ -711,6 +721,7 @@ fn a_deleted_expected_issue_needs_its_published_date_in_a_dated_change() {
         skipped: 0,
         carry_notes: true,
         added: None,
+        items: ReceivedItems::default(),
     };
     assert_eq!(
         send(&library, command),
@@ -862,6 +873,7 @@ fn a_change_adds_its_unexpected_issue_after_the_others_or_writes_nothing() {
         skipped: 0,
         carry_notes: false,
         added: Some(added),
+        items: ReceivedItems::default(),
     };
     // Every reason at once, the changed issue's and the added one's, and nothing written.
     let mut long = edit("", None, IssueState::Arrived);
@@ -894,6 +906,7 @@ fn a_change_adds_its_unexpected_issue_after_the_others_or_writes_nothing() {
     let IssueOutput::Changed {
         next: Some(next),
         added: Some(added),
+        ..
     } = send(&library, change(extra, "No. 1")).unwrap()
     else {
         panic!("expected a change that adds an issue");
@@ -908,10 +921,12 @@ fn a_change_adds_its_unexpected_issue_after_the_others_or_writes_nothing() {
         skipped: 0,
         carry_notes: false,
         added: Some(edit("Especial", None, IssueState::Missing(Missing::Lost))),
+        items: ReceivedItems::default(),
     };
     let IssueOutput::Changed {
         next: None,
         added: Some(_),
+        ..
     } = send(&library, only).unwrap()
     else {
         panic!("expected an added issue");

@@ -408,6 +408,36 @@ impl elzevir_app::export::RecordSource for Records {
     }
 }
 
+/// A host row naming record 404, in an edit or a new part, stands for a record removed
+/// since the form was read (parts-and-host.md, items 22 and 23).
+fn host_refusal(edit: &elzevir_app::editing::Edit) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    use elzevir_app::catalog::{CatalogRefusal, InstanceChange};
+    use elzevir_app::editing::Edit;
+    use elzevir_app::host_editing::{HostProblem, HostRefusal, HostTarget};
+    let choices = match edit {
+        Edit::Instance(update) => update
+            .changes
+            .iter()
+            .rev()
+            .find_map(|change| match change {
+                InstanceChange::Hosts(choices) => Some(choices),
+                _ => None,
+            })?,
+        Edit::NewPart(part) => &part.hosts,
+        _ => return None,
+    };
+    let refused: Vec<HostRefusal> = choices
+        .iter()
+        .enumerate()
+        .filter(|(_, choice)| matches!(choice.host, HostTarget::Record(record) if record.0 == 404))
+        .map(|(row, _)| HostRefusal {
+            row,
+            problem: HostProblem::Unknown,
+        })
+        .collect();
+    (!refused.is_empty()).then_some(CatalogRefusal::Hosts(refused))
+}
+
 /// Records edits from the screen. An edit read at version 1 is accepted and moves to 2;
 /// any other version is stale, as if someone else had edited first. Creations are
 /// accepted, except a new Instance of Work 404, which does not exist; a link of an
@@ -426,7 +456,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
     ) -> Result<elzevir_app::catalog::CatalogOutput, elzevir_app::editing::EditFailed> {
         use elzevir_app::catalog::CatalogRefusal;
         use elzevir_app::editing::{Edit, EditFailed};
-        if let Some(refusal) = heading_taken(&edit) {
+        if let Some(refusal) = heading_taken(&edit).or_else(|| host_refusal(&edit)) {
             return Err(EditFailed::Refused(refusal));
         }
         let read = match &edit {
@@ -508,10 +538,12 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 1
             }
             Edit::NewRecord(_)
+            | Edit::NewPart(_)
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
             | Edit::NewRelatedWork(_)
-            | Edit::Inventory(_) => 1,
+            | Edit::Inventory(_)
+            | Edit::ItemList(_) => 1,
         };
         if read != 1 {
             return Err(EditFailed::Refused(CatalogRefusal::Stale {
@@ -912,6 +944,37 @@ impl elzevir_app::suggestions::AuthoritySuggestions for Suggestions {
 pub(crate) struct ItemGrid;
 
 impl elzevir_app::items::ItemGridSource for ItemGrid {
+    fn listed_items(
+        &self,
+        list: &elzevir_app::item_list::ItemList,
+    ) -> Result<Vec<elzevir_app::item_list::ListLine>, CatalogReadError> {
+        use elzevir_app::item_list::{FoundItem, ListLine};
+        // Item 3 of Instance 10 answers its barcode, in any case.
+        Ok(list
+            .entries
+            .iter()
+            .map(|entry| {
+                if entry.eq_ignore_ascii_case("000123") {
+                    ListLine::Found {
+                        entry: entry.clone(),
+                        item: FoundItem {
+                            item: elzevir_domain::catalog::ItemId(3),
+                            instance: InstanceId(10),
+                            barcode: Some("000123".to_owned()),
+                            title: "Dom Casmurro".to_owned(),
+                            call_number: Some("869.3 A848d".to_owned()),
+                            home_branch: BranchId(1),
+                            status: ItemStatus::default(),
+                            on_loan: false,
+                        },
+                    }
+                } else {
+                    ListLine::NotFound(entry.clone())
+                }
+            })
+            .collect())
+    }
+
     fn grid_items(
         &self,
         instance: InstanceId,
@@ -1251,7 +1314,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instance: update.instance,
             row_version: 2,
         },
-        Edit::NewRecord(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
+        Edit::NewRecord(_) | Edit::NewPart(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
             work: WorkId(900),
             instance: InstanceId(901),
             items: Vec::new(),
@@ -1291,6 +1354,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instances: change.instances.clone(),
             items: change.instances.len() * 2,
         },
+        Edit::ItemList(change) => item_list_output(change),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
@@ -1325,4 +1389,30 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             }))
         }
     }
+}
+
+/// Every Item of a list change, changed in the fields it sets, on Instance 1.
+fn item_list_output(
+    change: &elzevir_app::item_list::ItemListChange,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::item_list::{ItemResult, ListedOutcome};
+    let columns: Vec<_> = change
+        .set
+        .iter()
+        .map(elzevir_app::item_list::ListSet::column)
+        .collect();
+    elzevir_app::catalog::CatalogOutput::ItemListChanged(
+        change
+            .items
+            .iter()
+            .map(|&item| ListedOutcome {
+                item,
+                instance: Some(InstanceId(1)),
+                label: item.0.to_string(),
+                result: ItemResult::Changed {
+                    columns: columns.clone(),
+                },
+            })
+            .collect(),
+    )
 }

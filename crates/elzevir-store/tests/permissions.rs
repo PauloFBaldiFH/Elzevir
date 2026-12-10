@@ -196,6 +196,8 @@ fn subscription_draft() -> SubscriptionDraft {
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
         frequency: FrequencyId(1),
         pattern: PatternId(1),
         language: None,

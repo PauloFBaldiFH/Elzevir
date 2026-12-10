@@ -566,3 +566,224 @@ fn review_mariadb_catalog(data: &Path, file: &Path, sha: &str, counts: (u64, u64
         0
     );
 }
+
+#[test]
+fn mariadb_relational_catalog_confirms_on_staff_and_replays_with_external_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    let path = data.join("elzevir.db");
+    add_patron_registries(&path);
+    let db = Connection::open(path).unwrap();
+    add_catalog_registries(&db);
+    let xml = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 a 4500</leader><datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">Example</subfield></datafield></record>";
+    let sql = format!(
+        "INSERT INTO copies (cid,edition,label,owner,location,kind) VALUES ('0001','X','scan','B','B','BK');\nINSERT INTO editions (eid,payload) VALUES ('X','{xml}');"
+    );
+    let mapping = r#"{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}}"#;
+    let plan = data.join("catalog.json");
+    std::fs::write(&plan, mapping).unwrap();
+    let stage = |sql: &str| {
+        let path = data.join("selection.sql");
+        std::fs::write(&path, sql).unwrap();
+        let output = command(data, "stage-set")
+            .args(["--origin", "matrix"])
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        (
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .split_whitespace()
+                .nth(1)
+                .unwrap()
+                .to_owned(),
+            digest(sql.as_bytes()),
+        )
+    };
+    let run = |(id, sha): &(String, String), stamp: Option<&str>| {
+        let mut cmd = command(data, "register-selected");
+        cmd.args([id, "1", "--catalog-sha256", sha, "--catalog-mapping"])
+            .arg(&plan);
+        if let Some(s) = stamp {
+            cmd.args(["--confirm", s]);
+        }
+        cmd.output().unwrap()
+    };
+    let batch = stage(&sql);
+    let first = run(&batch, None);
+    assert!(first.status.success(), "{first:?}");
+    let review: Value = serde_json::from_slice(&first.stdout).unwrap();
+    assert_eq!(review["catalog"]["items"], 1);
+    let stamp = review["stamp"].as_str().unwrap();
+    db.execute_batch("CREATE TRIGGER stop_item BEFORE INSERT ON items BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert!(!run(&batch, Some(stamp)).status.success());
+    db.execute_batch("DROP TRIGGER stop_item").unwrap();
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM instances", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    confirm_registrations_on_staff(data, &batch.0, "", "", stamp, (&batch.1, mapping));
+    assert_eq!(
+        db.query_row("SELECT original FROM original_records", [], |r| r
+            .get::<_, Vec<u8>>(0))
+            .unwrap(),
+        xml.as_bytes()
+    );
+    let export = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["export", "--data-dir"])
+        .arg(data)
+        .output()
+        .unwrap();
+    assert!(export.status.success(), "{export:?}");
+    let record =
+        elzevir_marc::RecordRef::parse(&export.stdout, &elzevir_marc::Limits::default()).unwrap();
+    let field = record
+        .fields_with_tag(elzevir_marc::Tag::new(*b"952"))
+        .next()
+        .unwrap();
+    assert_eq!(field.subfield_values(b'p').next(), Some(b"scan".as_slice()));
+    assert_eq!(db.query_row("SELECT i.barcode FROM items i JOIN item_origins k ON k.item_id=i.id WHERE k.external_id='0001'",[],|r|r.get::<_,String>(0)).unwrap(),"scan");
+    let replay: Value = serde_json::from_slice(&run(&batch, None).stdout).unwrap();
+    assert_eq!(replay["catalog"]["previously_imported"], 1);
+    assert!(run(&batch, replay["stamp"].as_str()).status.success());
+    for changed in [
+        sql.replace("INSERT INTO copies (cid,edition,label,owner,location,kind) VALUES ('0001','X','scan','B','B','BK')",
+            "CREATE TABLE copies (cid text,edition text,label text,owner text,location text,kind text)"),
+        sql.replace("0001", "0002"),
+        sql.replace("'scan'", "'other'"),
+        sql.replace("Example", "Changed"),
+        sql.replace("'0001','X'", "'0001','orphan'"),
+    ] {
+        assert!(!run(&stage(&changed), None).status.success());
+    }
+}
+
+#[test]
+fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    let path = data.join("elzevir.db");
+    add_patron_registries(&path);
+    let db = Connection::open(path).unwrap();
+    add_catalog_registries(&db);
+    let xml = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 a 4500</leader><datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">Page</subfield></datafield></record>";
+    let mut sql = format!(
+        "INSERT INTO copies (cid,parent,bc,h,b,p) VALUES ('j','B','second','B','B','BK'),('i','A','first','B','B','BK'); INSERT INTO books (id,xml) VALUES ('B','{xml}'),('A','{xml}');\n"
+    );
+    // A large, unrelated table takes the source past the single-transaction byte bound.
+    let filler = format!(
+        "INSERT INTO unrelated (value) VALUES ('{}');\n",
+        "x".repeat(940)
+    );
+    sql.push_str(&filler.repeat(9000));
+    let source = data.join("pages.sql");
+    std::fs::write(&source, &sql).unwrap();
+    let sha = digest(sql.as_bytes());
+    let stage = command(data, "stage-set")
+        .args(["--origin", "pages"])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(stage.status.success(), "{stage:?}");
+    let id = String::from_utf8(stage.stdout)
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .to_owned();
+    let mapping = r#"{"mariadb":{"page_size":1,"descriptions":{"table":"books","key":"id","xml":"xml"},"items":{"table":"copies","key":"cid","parent":"parent","barcode":"bc","home":"h","holding":"b","policy":"p"}}}"#;
+    let plan = data.join("mapping.json");
+    std::fs::write(&plan, mapping).unwrap();
+    let run = |stamp: Option<&str>| {
+        let mut c = command(data, "register-selected");
+        c.args([&id, "1", "--catalog-sha256", &sha, "--catalog-mapping"])
+            .arg(&plan);
+        if let Some(stamp) = stamp {
+            c.args(["--confirm", stamp]);
+        }
+        c.output().unwrap()
+    };
+    let review = || {
+        let out = run(None);
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    let first = review();
+    assert_eq!(
+        first["catalog"]["page"],
+        json!({"committed":0,"end":1,"total":2})
+    );
+    let first_stamp = first["stamp"].as_str().unwrap();
+    assert!(run(Some(first_stamp)).status.success());
+    assert!(!run(Some(first_stamp)).status.success());
+    let changed_mapping =
+        mapping.replace(r#""home":"h","holding":"b""#, r#""home":"b","holding":"h""#);
+    std::fs::write(&plan, changed_mapping).unwrap();
+    let refused = run(None);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("mapping changed"));
+    let resized = mapping.replace("page_size\":1", "page_size\":2");
+    std::fs::write(&plan, &resized).unwrap();
+    let original = data.join("imports").join(&id).join("original");
+    let preserved = std::fs::read(&original).unwrap();
+    let mut damaged = preserved.clone();
+    *damaged.last_mut().unwrap() = b' ';
+    std::fs::write(&original, damaged).unwrap();
+    assert!(!run(None).status.success());
+    std::fs::write(&original, preserved).unwrap();
+    let second = review();
+    assert_eq!(
+        second["catalog"]["page"],
+        json!({"committed":1,"end":2,"total":2})
+    );
+    let second_stamp = second["stamp"].as_str().unwrap();
+    db.execute_batch("CREATE TRIGGER refuse_second BEFORE UPDATE OF committed ON import_catalog_cursors BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert!(!run(Some(second_stamp)).status.success());
+    db.execute_batch("DROP TRIGGER refuse_second").unwrap();
+    assert_eq!(review(), second);
+    confirm_registrations_on_staff(data, &id, "", "", second_stamp, (&sha, &resized));
+    assert_eq!(
+        review()["catalog"]["page"],
+        json!({"committed":2,"end":2,"total":2})
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM items", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+}
+
+#[test]
+#[ignore = "full-size sanitized MariaDB catalog page"]
+fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
+    use elzevir_app::import::joint_catalog::MariaDbMapping;
+    use sha2::{Digest, Sha256};
+    let root = tempfile::tempdir().unwrap();
+    let path = unpack_koha_snapshot(root.path()).unwrap();
+    let mut sha = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(&path).unwrap(), &mut sha).unwrap();
+    assert_eq!(
+        format!("{:x}", sha.finalize()),
+        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
+    );
+    let mapping: MariaDbMapping = serde_json::from_value(json!({"page_size":16,
+        "descriptions":{"table":"biblio_metadata","key":"biblionumber","xml":"metadata"},
+        "items":{"table":"items","key":"itemnumber","parent":"biblionumber","barcode":"barcode","home":"homebranch","holding":"holdingbranch","policy":"itype"}
+    })).unwrap();
+    let result = mapping.read_page(
+        || {
+            std::fs::File::open(&path)
+                .map(std::io::BufReader::new)
+                .map_err(|_| "missing fixture".to_owned())
+        },
+        0,
+    );
+    assert_eq!(
+        result.err().as_deref(),
+        Some("MariaDB VALUES at byte 137096022: missing mapped item barcode")
+    );
+}

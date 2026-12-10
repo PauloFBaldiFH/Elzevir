@@ -19,6 +19,7 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput, WorkChange};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::creating::new_record;
 use elzevir_app::serial_issues::{IssueAction, IssueChange, IssueCommand, SerialIssues};
+use elzevir_app::serial_items::ReceivedItems;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_app::subscriptions::{
@@ -233,6 +234,8 @@ fn subscribe(store: &ElzevirStore, actor: StaffId) -> SubscriptionId {
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,
@@ -296,6 +299,7 @@ fn settle(
         skipped: 0,
         carry_notes: false,
         added: None,
+        items: ReceivedItems::default(),
     };
     SerialIssues::change(store, actor, command).unwrap();
 }

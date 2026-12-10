@@ -12,7 +12,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{FormSection, History, HistoryLine, I18n};
 
-use crate::form_sections::{instance_sections, work_sections};
+use crate::form_sections::work_sections;
 use crate::new_record::blank;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -52,7 +52,7 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
     let blank = blank();
     let sections = match entity {
         EntityKind::Work => work_sections(t, &blank),
-        _ => instance_sections(t, &blank),
+        _ => crate::host_field::edited_instance_sections(t, &blank),
     };
     let lines = logged
         .into_iter()
@@ -96,6 +96,7 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
             &[("count", u64::try_from(*count).unwrap_or(u64::MAX))],
         ),
         Change::BatchItems => t.get("history-batch-items"),
+        Change::ListItems => t.get("history-list-items"),
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
         Change::Other => t.get("history-other"),

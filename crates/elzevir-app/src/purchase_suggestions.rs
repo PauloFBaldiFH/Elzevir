@@ -632,6 +632,24 @@ pub enum SuggestionRefusal {
     /// (item 19; Koha `manager_not_enough_permissions`).
     #[error("this staff account cannot manage purchase suggestions")]
     UnknownManager,
+    /// No such fund (docs/specs/acquisitions/budgets.md, item 21).
+    #[error("no such fund")]
+    UnknownFund,
+    /// The staff member may not use this fund (budgets item 12), and the suggestion did
+    /// not name it already.
+    #[error("this staff account may not use this fund")]
+    FundNotYours,
+    /// The library has no such currency, or it is archived and the suggestion did not
+    /// name it already (budgets item 21).
+    #[error("this currency is not offered")]
+    UnknownCurrency,
+    /// The total passes the largest amount kept (budgets item 21).
+    #[error("the total of this price is too large")]
+    TotalTooLarge,
+    /// The price is not a number with at most six decimal places, or is too large
+    /// (budgets item 21).
+    #[error("the price is not a valid amount")]
+    BadPrice,
 }
 
 impl SuggestionRefusal {
@@ -657,6 +675,11 @@ impl SuggestionRefusal {
             Self::TooManySelected => "suggestion-error-too-many",
             Self::NotSetByStaff => "suggestion-error-not-staff-status",
             Self::UnknownManager => "suggestion-error-manager",
+            Self::UnknownFund => "suggestion-error-fund",
+            Self::FundNotYours => "suggestion-error-fund-not-yours",
+            Self::UnknownCurrency => "suggestion-error-currency",
+            Self::TotalTooLarge => "suggestion-error-total",
+            Self::BadPrice => "suggestion-error-price",
         }
     }
 }
@@ -771,6 +794,17 @@ pub trait PurchaseSuggestions: Send + Sync {
     fn managers(
         &self,
     ) -> Result<Vec<crate::suggestion_record::ManagerChoice>, SuggestionsUnavailable>;
+
+    /// The funds and currencies `staff` may give a suggestion, keeping the ones of `kept`
+    /// (budgets.md, item 21).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn cost_choices(
+        &self,
+        staff: crate::staff::StaffId,
+        kept: crate::suggestion_cost::SuggestionCost,
+    ) -> Result<crate::suggestion_cost::CostChoices, SuggestionsUnavailable>;
 
     /// Saves a suggestion from its page, as `staff` (item 18).
     ///

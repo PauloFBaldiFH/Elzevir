@@ -19,6 +19,7 @@ use elzevir_web_templates::{DraftNote, DraftStation, FormPart, FormSection, I18n
 use serde::Deserialize;
 
 use crate::form_sections::{instance_sections, work_sections};
+use crate::host_field::{ChosenHost, new_instance_sections};
 use crate::record_form::is_filled;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -38,6 +39,9 @@ pub(crate) struct NewFamilyParams {
     /// The key of an approved draft the family starts from
     /// (docs/specs/catalog/capture-station.md, item 8).
     rascunho: Option<String>,
+    /// "New part": the Instance the new family is contained in
+    /// (docs/specs/catalog/parts-and-host.md, item 23).
+    parte_de: Option<i64>,
 }
 
 /// `GET /equipe/acervo/nova?from=&isbn=`: the form of a new family (items 14 and 17).
@@ -51,6 +55,9 @@ pub(crate) async fn new_family(
     }
     if let Some(key) = &params.rascunho {
         return drafted_family(&state, key).await;
+    }
+    if let Some(host) = params.parte_de {
+        return new_part(&state, InstanceId(host)).await;
     }
     let previous = match params.from {
         Some(id) => match read(&state, InstanceId(id)).await {
@@ -74,7 +81,7 @@ pub(crate) async fn new_family(
             qualifier: None,
         }];
     }
-    let mut form = family_form(t, &start, inherited);
+    let mut form = family_form(t, &start, inherited, None);
     // A scanned ISBN the catalog lacks is looked up in the sources at once (item 6).
     form.station = station(&state, isbn);
     render(&form)
@@ -120,7 +127,7 @@ async fn drafted_family(state: &AppState, key: &str) -> Response {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
-    let mut form = family_form(t, &start, false);
+    let mut form = family_form(t, &start, false, None);
     form.station = station(state, None);
     form.draft = Some(DraftNote {
         key: key.to_owned(),
@@ -131,6 +138,28 @@ async fn drafted_family(state: &AppState, key: &str) -> Response {
             .to_owned(),
         duplicates: duplicates.into_iter().flatten().collect(),
     });
+    render(&form)
+}
+
+/// "New part" (docs/specs/catalog/parts-and-host.md, item 23): a blank family whose
+/// "Contained in" already names `host`, as Koha's "New child record" does; nothing of the
+/// previous record carries over.
+async fn new_part(state: &AppState, host: InstanceId) -> Response {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let found =
+        tokio::task::spawn_blocking(move || crate::item_move::record(&*catalog, host)).await;
+    let chosen = match found {
+        Ok(Ok(Some(found))) => ChosenHost {
+            id: found.id,
+            title: found.title,
+        },
+        Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such record").into_response(),
+        _ => return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response(),
+    };
+    let t = &state.inner.i18n;
+    let mut form = family_form(t, &blank(), false, Some(chosen));
+    form.heading_key = "new-part-heading";
+    form.station = station(state, None);
     render(&form)
 }
 
@@ -342,11 +371,20 @@ pub(crate) fn mark(
     sections
 }
 
-fn family_form<'a>(t: &'a I18n, start: &NewRecord, inherited: bool) -> NewRecordForm<'a> {
+fn family_form<'a>(
+    t: &'a I18n,
+    start: &NewRecord,
+    inherited: bool,
+    host: Option<ChosenHost>,
+) -> NewRecordForm<'a> {
     let mark_key = inherited.then_some("edit-inherited");
     let work = mark(CARRIED_WORK, work_sections(t, start), mark_key);
     // The Instance's title is left empty: it takes the Work's (item 9).
-    let instance = mark(CARRIED_INSTANCE, instance_sections(t, start), mark_key);
+    let instance = mark(
+        CARRIED_INSTANCE,
+        new_instance_sections(t, start, host),
+        mark_key,
+    );
     NewRecordForm {
         t,
         endpoint: "/equipe/acervo/nova".to_owned(),
@@ -425,7 +463,7 @@ mod tests {
         // Each name is a field change of the profile, or the mark would never show.
         let t = I18n::english().unwrap();
         let start = blank();
-        let form = family_form(&t, &start, false);
+        let form = family_form(&t, &start, false, None);
         let changes = |name: &str| -> Vec<&str> {
             form.parts
                 .iter()

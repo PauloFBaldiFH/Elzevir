@@ -619,3 +619,100 @@ fn the_staff_search_suggestions_by_words_isbn_and_card() {
         format!("{WORKLIST}?estado=pending&busca=lagoa&aviso=arquivadas")
     );
 }
+
+/// Gives the buyer `budgets`, an active budget with a fund anyone may use and one only its
+/// owner (the desk clerk) may use, an inactive budget with one fund, and three currencies:
+/// BRL active, USD at 5.4321 and EUR archived (budgets.md, item 21).
+fn acquisitions(data: &Path) {
+    let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_permissions (staff_id, permission)
+                 SELECT id, 'budgets' FROM staff_accounts WHERE login = 'buyer';
+             INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+                 VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0),
+                        (2, 'Livros 2025', '2025-01-01', '2025-12-31', 0, 0);
+             INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access, owner_id)
+                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 0, 'anyone', NULL),
+                        (2, 1, 'RAR', 'rar', 'Raros', 0, 'owner',
+                            (SELECT id FROM staff_accounts WHERE login = 'desk')),
+                        (3, 2, 'OLD', 'old', 'Antigo', 0, 'anyone', NULL);
+             INSERT INTO currencies VALUES ('BRL', 'R$', 1, 1, 100000, 'active'),
+                 ('USD', 'US$', 1, 0, 543210, 'offered'),
+                 ('EUR', '€', 1, 0, 600000, 'archived');",
+        )
+        .unwrap();
+}
+
+#[test]
+fn the_staff_give_a_suggestion_a_fund_and_a_price() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    acquisitions(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = staff(address, "buyer");
+    let token = csrf(&get(address, FORM_PATH, &buyer)).to_owned();
+    let body = format!("csrf={token}&cartao=000123&title=Livro+um&quantity=2&confirmar=1");
+    assert_status(&post(address, FORM_PATH, &buyer, &body), 303);
+    let id = row_ids(&get(address, WORKLIST, &buyer))
+        .first()
+        .unwrap()
+        .clone();
+    let path = format!("{WORKLIST}/{id}");
+
+    let page = get(address, &path, &buyer);
+    assert!(
+        page.contains(
+            "<optgroup label=\"Livros 2027\"><option value=\"1\">LIV – Livros</option></optgroup>"
+        ) && !page.contains("RAR")
+            && !page.contains("OLD"),
+        "only funds the buyer may use, in active budgets: {page}"
+    );
+    assert!(
+        page.contains("value=\"BRL\" selected")
+            && page.contains("value=\"USD\"")
+            && !page.contains("value=\"EUR\"")
+            && page.contains("No price yet."),
+        "{page}"
+    );
+
+    let save = |extra: &str| {
+        post(
+            address,
+            &path,
+            &buyer,
+            &format!("csrf={token}&title=Livro+um&quantity=2{extra}"),
+        )
+    };
+    let bad = save("&fundo=1&preco=dez&moeda=USD");
+    assert_status(&bad, 422);
+    assert!(
+        bad.contains("Type the price as a number") && bad.contains("value=\"dez\""),
+        "the typed price stays: {bad}"
+    );
+    let theirs = save("&fundo=2&preco=10.50");
+    assert_status(&theirs, 422);
+    assert!(
+        theirs.contains("You may not order from that fund."),
+        "{theirs}"
+    );
+
+    let saved = save("&fundo=1&preco=10.50&moeda=USD");
+    assert_eq!(location(&saved), format!("{path}?aviso=salva"));
+    let page = get(address, &path, &buyer);
+    // 10.50 * 2 * 5.4321 = 114.0741.
+    assert!(
+        page.contains("<option value=\"1\" selected>LIV – Livros</option>")
+            && page.contains("name=\"preco\" value=\"10.50\"")
+            && page.contains("value=\"USD\" selected")
+            && page.contains("Total: 114.07 BRL"),
+        "{page}"
+    );
+    let cleared = save("&fundo=&preco=");
+    assert_eq!(location(&cleared), format!("{path}?aviso=salva"));
+    let page = get(address, &path, &buyer);
+    assert!(
+        page.contains("No price yet.") && page.contains("name=\"preco\" value=\"\""),
+        "{page}"
+    );
+}

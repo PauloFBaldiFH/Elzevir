@@ -1006,6 +1006,21 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .select-icon { flex: none; width: 18px; height: 18px; align-self: center; color: var(--text-muted); }
 .record-form .row-remove, .record-form .row-add { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .row-add { align-self: flex-start; margin-top: 4px; }
+/* "Contained in" rows (parts-and-host.md, item 21): the host on the first line, its
+   description and place under it; a chosen record hides the description. */
+.record-form .form-row:has(> .cell-host) { flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed var(--card-border); }
+.record-form .form-row .cell-host { flex: 1 1 calc(100% - 3rem); display: flex; gap: 8px; align-items: center; min-width: 0; }
+.record-form .cell-host .host-label { font-weight: 600; overflow-wrap: anywhere; }
+.record-form .cell-host :is(.row-up, .host-choose, .host-unchoose) { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
+.record-form .cell-host .host-choose { color: var(--text-main); }
+.record-form .form-row:first-child .cell-host .row-up { visibility: hidden; }
+.record-form .form-row:has(> .cell-host) :is(.cell-title, .cell-author, .cell-publication) { flex: 2 1 10rem; }
+.record-form .form-row:has(> .cell-host) :is(.cell-issn, .cell-isbn) { flex: 1 1 7rem; }
+.record-form .form-row:has(> .cell-host) .cell-place { flex: 2 1 12rem; }
+.record-form .form-row:has(> .cell-host) > .row-remove { order: 1; }
+.record-form .form-row:has(> .cell-host) > :not(.cell-host, .row-remove) { order: 2; }
+.record-form .form-row:has(> .cell-host.host-chosen) :is(.cell-title, .cell-author, .cell-publication, .cell-issn, .cell-isbn) { display: none; }
+.record-form .form-row.invalid-row { outline: 1px solid var(--elzevir-color-signal-out); outline-offset: 2px; border-radius: 4px; }
 /* The authority sources searched from a row, and where an approved heading came from
    (editing.md, items 51 to 53). */
 .record-form .form-row:has(> .row-sources), .record-form .form-row:has(> .row-link-note) { flex-wrap: wrap; }
@@ -2616,6 +2631,17 @@ main:has(.currencies) { max-width: 60rem; }
 .fund-table .fund-depth-5 { padding-left: 122px; }
 .fund-name-field { grid-column: span 2; }
 .currency-field textarea { padding: 7px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; min-width: 0; resize: vertical; }
+.item-batch-list form { display: grid; gap: 14px; }
+.item-batch-kind { margin: 0; padding: 0; border: 0; display: grid; gap: 2px; }
+.item-batch-kind legend { padding: 0 0 4px; font-size: 0.9rem; font-weight: 600; }
+.item-batch-kind .currency-check { padding-bottom: 0; }
+.item-batch-list textarea { font-family: var(--elzevir-font-mono, ui-monospace, monospace); }
+.item-batch-file input { padding: 6px; }
+.item-batch-list .currency-buttons { margin-top: 0; }
+.item-batch-report { margin-top: 20px; }
+.item-batch-scroll { overflow-x: auto; }
+.item-batch-missing-title { margin: 18px 0 6px; font-size: 1rem; }
+.item-batch-missing { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
 @media (max-width: 36rem) {
   .currency-table thead { display: none; }
   .currency-table, .currency-table tbody, .currency-table tr { display: block; }
@@ -2737,6 +2763,11 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .suggestion-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .suggestion-history { margin: 6px 0 0; padding-left: 1.1rem; color: var(--elzevir-color-muted); font-size: 0.9rem; }
 .suggestion-staff-fields { padding-top: 14px; border-top: 1px dashed var(--elzevir-color-border-strong); }
+/* The fund, price and currency of a suggestion (budgets.md, item 21): a fieldset laid out as the field grid. */
+.suggestion-cost-fields { min-width: 0; margin: 14px 0 0; padding: 14px 0 0; border: 0; border-top: 1px dashed var(--elzevir-color-border-strong); }
+.suggestion-cost-fields legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; font-weight: 700; }
+.suggestion-cost-total { grid-column: 1 / -1; display: grid; gap: 2px; margin: 0; font-weight: 600; }
+.suggestion-cost-total .form-hint { font-weight: 400; }
 .suggestion-field .form-hint { font-weight: 400; color: var(--elzevir-color-muted); }
 /* A serial subscription's page (docs/specs/serials/subscriptions.md, item 24). */
 .subscription-head h1 { margin-bottom: 6px; }

@@ -45,6 +45,9 @@ pub enum CatalogCommand {
     },
     /// Adds one bibliographic record: a new Work and its first Instance.
     AddRecord(Box<NewRecord>),
+    /// Adds a new family and its host entries in one transaction
+    /// (docs/specs/catalog/parts-and-host.md, item 23).
+    AddPart(Box<crate::host_editing::NewPart>),
     /// Adds an Item to an Instance.
     AddItem(Box<NewItem>),
     /// Imports one record, matching it with a stored one first
@@ -87,6 +90,9 @@ pub enum CatalogCommand {
     /// Changes every Item of some Instances, all or nothing (docs/specs/catalog/batch.md,
     /// part b).
     ChangeItems(Box<crate::batch::ItemsChange>),
+    /// Changes the catalog fields of the Items of a list, each Item checked alone
+    /// (docs/specs/catalog/item-batches.md, part a1).
+    ChangeItemList(Box<crate::item_list::ItemListChange>),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1106,6 +1112,9 @@ pub enum CatalogOutput {
         /// Items changed.
         items: usize,
     },
+    /// The Items of a list were changed, refused or found gone, each in the list's order
+    /// (docs/specs/catalog/item-batches.md, item 9).
+    ItemListChanged(Vec<crate::item_list::ListedOutcome>),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
@@ -1208,6 +1217,10 @@ pub enum CatalogRefusal {
     /// item 11).
     #[error("{} items of the batch change were refused", .0.len())]
     BatchItems(Vec<crate::batch::ItemRefusal>),
+    /// A change of the Items of a list was refused whole
+    /// (docs/specs/catalog/item-batches.md, items 4 and 8).
+    #[error("item list change refused: {0}")]
+    ItemList(crate::item_list::ListRefusal),
     /// An inventory without a barcode to read and without the list of the expected Items.
     #[error("the inventory read no barcode")]
     NoBarcodes,

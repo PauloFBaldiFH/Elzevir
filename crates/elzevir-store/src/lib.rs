@@ -26,7 +26,10 @@ mod authority_works;
 mod availability;
 mod joint_catalog;
 mod koha_authorities;
-pub use joint_catalog::{review_joint_catalog, review_joint_catalog_member};
+pub use joint_catalog::{
+    catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
+    review_joint_catalog_selection,
+};
 mod authority_matching;
 mod authority_occurrences;
 mod backup;
@@ -80,6 +83,7 @@ mod hub_series;
 mod import;
 mod instance_move;
 mod inventory;
+mod item_list;
 mod item_move;
 mod item_status;
 mod items;
@@ -128,7 +132,9 @@ mod patron_sheet;
 mod purchase_suggestions;
 mod self_registration;
 mod serial_issues;
+mod serial_item_making;
 mod serial_settings;
+mod suggestion_costs;
 mod suggestion_decisions;
 mod suggestion_index;
 mod suggestion_record;

@@ -49,6 +49,7 @@ mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
 mod staff_inventory;
+mod staff_item_batches;
 mod staff_item_grid;
 mod staff_item_move;
 mod staff_item_status;
@@ -83,10 +84,10 @@ pub use opac_account::{
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
-    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionEdit,
-    StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions, SuggestionChoice,
-    SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
-    WorklistReader, WorklistTab,
+    FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
+    StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
+    SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder, SuggestionInput,
+    SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
@@ -117,7 +118,7 @@ pub use staff_detail_lines::{
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
-pub use staff_host_parts::{HostPartView, HostPartsDialog};
+pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
@@ -129,6 +130,7 @@ pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };
+pub use staff_item_batches::{ItemBatchReport, ItemBatchRow, StaffItemBatches};
 pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
@@ -939,6 +941,7 @@ mod tests {
             include_str!("../templates/staff_form_piece.html"),
             include_str!("../templates/staff_registries.html"),
             include_str!("../templates/staff_inventory.html"),
+            include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
             include_str!("../templates/open_loans.html"),

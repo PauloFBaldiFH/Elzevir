@@ -7,6 +7,8 @@ use std::fmt;
 use elzevir_data::currency::{IsoCurrency, iso_currency};
 use serde::{Deserialize, Serialize};
 
+use super::amount::{Amount, NumberRefusal};
+
 /// Hundred-thousandths in one unit of a rate: rates keep 5 decimal places, as Koha's
 /// `currency.rate float(15,5)`.
 pub const RATE_SCALE: i64 = 100_000;
@@ -153,6 +155,24 @@ impl ExchangeRate {
     pub const fn scaled(self) -> i64 {
         self.0
     }
+
+    /// `copies` of something priced `price` in this currency, in the library's own
+    /// currency: the price times the copies times the rate, rounded to the millionth half
+    /// away from zero (item 21).
+    ///
+    /// Koha: `acq.js`, `calcNewsuggTotal`, which rounds the total to the cent instead.
+    ///
+    /// # Errors
+    /// [`NumberRefusal::TooLarge`] when the total passes the largest amount kept.
+    pub fn total(self, price: Amount, copies: u16) -> Result<Amount, NumberRefusal> {
+        // At most 10^18 * 999 * 10^10, far inside `i128`.
+        let scaled = i128::from(price.millionths()) * i128::from(copies) * i128::from(self.0);
+        let scale = i128::from(RATE_SCALE);
+        let rounded = (scaled + scale / 2) / scale;
+        i64::try_from(rounded)
+            .map_err(|_| NumberRefusal::TooLarge)
+            .and_then(Amount::from_millionths)
+    }
 }
 
 impl fmt::Display for ExchangeRate {
@@ -280,6 +300,32 @@ pub enum CurrencyRefusal {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_total_is_the_price_times_the_copies_times_the_rate() {
+        let rate = ExchangeRate::parse("5.4321").unwrap();
+        let price = Amount::from_millionths(10_500_000).unwrap();
+        // 10.5 * 3 * 5.4321 = 171.11115.
+        assert_eq!(rate.total(price, 3).unwrap().millionths(), 171_111_150);
+        assert_eq!(ExchangeRate::ONE.total(price, 1).unwrap(), price);
+        assert_eq!(ExchangeRate::ONE.total(price, 0).unwrap(), Amount::ZERO);
+    }
+
+    #[test]
+    fn a_total_rounds_half_a_millionth_away_from_zero_and_stops_at_the_largest_amount() {
+        let half = ExchangeRate::from_scaled(50_000).unwrap();
+        // 0.000003 * 0.5 = 0.0000015, which rounds to 0.000002.
+        let price = Amount::from_millionths(3).unwrap();
+        assert_eq!(half.total(price, 1).unwrap().millionths(), 2);
+        let largest = Amount::from_millionths(crate::acquisitions::amount::MAX_AMOUNT).unwrap();
+        assert_eq!(ExchangeRate::ONE.total(largest, 1).unwrap(), largest);
+        assert_eq!(
+            ExchangeRate::ONE.total(largest, 2),
+            Err(NumberRefusal::TooLarge)
+        );
+        let rate = ExchangeRate::from_scaled(MAX_RATE).unwrap();
+        assert_eq!(rate.total(largest, 999), Err(NumberRefusal::TooLarge));
+    }
 
     fn rate(text: &str) -> Result<i64, CurrencyRefusal> {
         ExchangeRate::parse(text).map(ExchangeRate::scaled)

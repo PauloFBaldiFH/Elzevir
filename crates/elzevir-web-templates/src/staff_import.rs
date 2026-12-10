@@ -49,6 +49,8 @@ pub enum ImportView {
         stamp: String,
         /// Translated count keys and observed totals.
         counts: Vec<(&'static str, usize)>,
+        /// Offer the next window with the same source and mapping.
+        next_page: bool,
         /// Whether both writes committed.
         confirmed: bool,
     },

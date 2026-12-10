@@ -69,6 +69,18 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::ItemsChanged { instances, .. } => {
             instances.iter().map(|i| instance(i.0)).collect()
         }
+        CatalogOutput::ItemListChanged(outcomes) => {
+            let mut changed: Vec<i64> = outcomes
+                .iter()
+                .filter(|outcome| {
+                    matches!(outcome.result, crate::item_list::ItemResult::Changed { .. })
+                })
+                .filter_map(|outcome| outcome.instance.map(|i| i.0))
+                .collect();
+            changed.sort_unstable();
+            changed.dedup();
+            changed.into_iter().map(instance).collect()
+        }
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
         CatalogOutput::ItemMoved { item, from, to, .. } => vec![
             EntityRef {
@@ -154,6 +166,9 @@ pub enum Change {
     /// It changed the Items of a selection in one batch (docs/specs/catalog/batch.md,
     /// item 13).
     BatchItems,
+    /// It changed Items of a list of barcodes (docs/specs/catalog/item-batches.md,
+    /// item 11).
+    ListItems,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -193,6 +208,7 @@ fn change_of(command: &WriteCommand) -> Change {
         // A record with its source record came from a file.
         CatalogCommand::AddRecord(record) if record.source.is_some() => Change::Imported,
         CatalogCommand::AddRecord(_)
+        | CatalogCommand::AddPart(_)
         | CatalogCommand::AddInstance(_)
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_) => Change::Created,
@@ -248,6 +264,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::SaveItems(update) => Change::Items(update.rows.len()),
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
+        CatalogCommand::ChangeItemList(_) => Change::ListItems,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,

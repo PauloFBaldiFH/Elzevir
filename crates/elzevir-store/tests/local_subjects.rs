@@ -157,7 +157,8 @@ fn as_before(path: &Path, edited: bool) {
                WHERE s.uncontrolled = 1 OR t.code = 'local');
              DROP INDEX subjects_identity;
              DELETE FROM subjects WHERE uncontrolled = 1;
-             DROP TABLE notice_suggestions; DROP TABLE saved_searches; DROP TABLE instance_parts; DROP TABLE part_keys; DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers; DROP TABLE fund_users; DROP TABLE funds; DROP TABLE budgets; DROP TABLE koha_currencies; DROP TABLE currencies;
+             DROP TABLE serial_items; DROP TABLE subscription_policies;
+             DROP TABLE suggestion_costs; DROP TABLE notice_suggestions; DROP TABLE saved_searches; DROP TABLE instance_parts; DROP TABLE part_keys; DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers; DROP TABLE fund_users; DROP TABLE funds; DROP TABLE budgets; DROP TABLE koha_currencies; DROP TABLE currencies;
              DROP TABLE subscription_history; DROP TABLE serial_issues; DROP TABLE subscription_irregular;
              DROP TABLE subscriptions;
              ALTER TABLE subjects DROP COLUMN uncontrolled;
@@ -165,7 +166,7 @@ fn as_before(path: &Path, edited: bool) {
                ON subjects(kind, heading, coalesce(thesaurus, 0), subdivisions, identity);
              DROP TRIGGER authority_index_agent_added; DROP TRIGGER authority_index_agent_renamed; DROP TRIGGER authority_index_agent_removed; DROP TRIGGER authority_index_subject_added; DROP TRIGGER authority_index_subject_renamed; DROP TRIGGER authority_index_subject_removed; DROP TRIGGER authority_index_agent_variant_added; DROP TRIGGER authority_index_agent_variant_changed; DROP TRIGGER authority_index_agent_variant_removed; DROP TRIGGER authority_index_subject_variant_added; DROP TRIGGER authority_index_subject_variant_changed; DROP TRIGGER authority_index_subject_variant_removed; DROP TRIGGER authority_index_record_variant_added; DROP TRIGGER authority_index_record_variant_changed; DROP TRIGGER authority_index_record_variant_removed; DROP TRIGGER authority_index_record_moved; DROP TRIGGER authority_index_contribution_added; DROP TRIGGER authority_index_contribution_changed; DROP TRIGGER authority_index_contribution_removed; DROP TRIGGER authority_index_work_subject_added; DROP TRIGGER authority_index_work_subject_changed; DROP TRIGGER authority_index_work_subject_removed; DROP TABLE authority_changes;
              DROP TABLE authority_distinct; DROP TABLE authority_merges; DROP TABLE subject_variants; DROP TABLE agent_variants;
-             DROP TABLE content_versions; PRAGMA user_version = 125;",
+             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; PRAGMA user_version = 125;",
         )
         .unwrap();
     if edited {

@@ -129,7 +129,7 @@ fn read_move(
         }
     };
     let choices = if to.is_none() && !query.is_empty() {
-        choices(index, t, query, moving.instance)?
+        choices(index, t, query, Some(moving.instance))?
     } else {
         Vec::new()
     };
@@ -141,16 +141,16 @@ fn read_move(
     }))
 }
 
-/// Up to [`MAX_CHOICES`] Instances the search finds, other than the Item's own.
-fn choices(
+/// Up to [`MAX_CHOICES`] Instances the search finds, other than `own`.
+pub(crate) fn choices(
     index: &dyn SearchIndex,
     t: &I18n,
     query: &str,
-    own: InstanceId,
+    own: Option<InstanceId>,
 ) -> Result<Vec<MoveChoice>, CatalogReadError> {
     Ok(move_search::hits(index, query)?
         .into_iter()
-        .filter(|hit| hit.instance != own)
+        .filter(|hit| Some(hit.instance) != own)
         .take(MAX_CHOICES)
         .map(|hit| {
             let detail = [hit.main_contributor, hit.date]
@@ -171,7 +171,8 @@ fn choices(
         .collect())
 }
 
-fn record(
+/// The Instance `id` as the dialogs show it; `None` when it does not exist.
+pub(crate) fn record(
     catalog: &dyn CatalogReader,
     id: InstanceId,
 ) -> Result<Option<MoveRecord>, CatalogReadError> {

@@ -174,6 +174,16 @@ fn delete(
         None => Err(refused(CurrencyChangeRefusal::Unknown(code))),
         Some(CurrencyState::Active) => Err(refused(CurrencyChangeRefusal::ActiveDeleted)),
         Some(_) => {
+            let in_use = connection
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM suggestion_costs WHERE currency = ?1)",
+                    [code.as_str()],
+                    |row| row.get::<_, bool>(0),
+                )
+                .map_err(storage)?;
+            if in_use {
+                return Err(refused(CurrencyChangeRefusal::InUse(code)));
+            }
             connection
                 .execute("DELETE FROM currencies WHERE code = ?1", [code.as_str()])
                 .map_err(storage)?;

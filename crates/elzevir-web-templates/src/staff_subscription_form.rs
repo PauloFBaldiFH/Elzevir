@@ -120,6 +120,10 @@ pub struct StaffSubscriptionForm<'a> {
     pub collections: Vec<ChoiceGroup>,
     /// Whether receiving adds Items.
     pub adds_items: bool,
+    /// The circulation policies offered for new Items.
+    pub item_policies: Vec<ContentChoice>,
+    /// The circulation policies offered for previous issues.
+    pub previous_policies: Vec<ContentChoice>,
     /// The call number, as typed.
     pub call_number: String,
     /// The OPAC note, as typed.

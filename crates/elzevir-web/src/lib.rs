@@ -54,6 +54,8 @@ mod history;
 mod hold_history;
 mod hold_reasons;
 mod holds_to_pull;
+mod host_choice;
+mod host_field;
 mod host_parts;
 mod hub_series;
 mod icons;
@@ -64,6 +66,7 @@ mod importing;
 mod instance_move;
 mod inventory;
 mod inventory_snapshot;
+mod item_batches;
 mod item_move;
 mod item_status;
 mod items;
@@ -115,6 +118,7 @@ mod staff;
 mod staff_bar;
 mod staff_profiles;
 mod suggesting;
+mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
@@ -182,6 +186,12 @@ pub struct WebConfig {
     /// Whether a new expected issue takes the note of the issue received before it
     /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
     pub carry_notes: bool,
+    /// Whether receiving an issue makes the issue before it loanable
+    /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
+    pub previous_issue_loanable: bool,
+    /// Whether an Item made without a barcode is numbered automatically
+    /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
+    pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
@@ -214,6 +224,8 @@ impl Default for WebConfig {
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
+            previous_issue_loanable: false,
+            auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
@@ -795,6 +807,7 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/inventario",
             get(inventory::form).post(inventory::read),
         )
+        .merge(item_batches::routes())
         .route("/equipe/acervo/fontes/{n}", get(draft_station::answer))
         .route(
             "/equipe/acervo/nova",
@@ -1251,6 +1264,14 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/mover",
             get(instance_move::dialog).post(instance_move::move_instance),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/obra-principal",
+            get(host_choice::dialog),
+        )
+        .route(
+            "/equipe/acervo/nova/obra-principal",
+            get(host_choice::new_dialog),
         )
         .route(
             "/equipe/acervo/matriz/{id}/serie",

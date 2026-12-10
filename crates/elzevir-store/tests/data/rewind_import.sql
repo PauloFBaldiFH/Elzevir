@@ -1,4 +1,5 @@
--- Undo migrations 148, 147 (`koha_keys` is dropped below), 146, 145 (`contents` is dropped below), 144 (with its permission; `serial_issues` is dropped below), 143, 142 (with its permissions), 141 (`koha_keys` is dropped below), 140, 139 (with its permissions), 138, 137, 136 (`koha_keys` is dropped below), 135, 133 (with its permissions), 132 (`notice_suggestions`; the rebuilt notices and texts are dropped or rebuilt again below), 131, 130 (data only), 129 (`contents` is dropped below), 127 (`koha_keys` is dropped below), 126 (its column and index are undone first), 125, 124 (`contents` is dropped below), 123 (`covers` is dropped below), 122, 121 (its columns go with their tables), 120 (with its permissions), 119 and 118 (`contents` is dropped below), 117 (with its permissions), 116, 115, 114 and 110 (`koha_keys` is dropped below), 113, 112 (`contents` is dropped below), 111, 109, 108 (with its permissions), 107, 106, 105, 104, 102, 101, 100, 99, 98, 97, 95, 92, 91 (data only), 90, 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+-- Undo migrations 151, 150, 149, 148, 147 (`koha_keys` is dropped below), 146, 145 (`contents` is dropped below), 144 (with its permission; `serial_issues` is dropped below), 143, 142 (with its permissions), 141 (`koha_keys` is dropped below), 140, 139 (with its permissions), 138, 137, 136 (`koha_keys` is dropped below), 135, 133 (with its permissions), 132 (`notice_suggestions`; the rebuilt notices and texts are dropped or rebuilt again below), 131, 130 (data only), 129 (`contents` is dropped below), 127 (`koha_keys` is dropped below), 126 (its column and index are undone first), 125, 124 (`contents` is dropped below), 123 (`covers` is dropped below), 122, 121 (its columns go with their tables), 120 (with its permissions), 119 and 118 (`contents` is dropped below), 117 (with its permissions), 116, 115, 114 and 110 (`koha_keys` is dropped below), 113, 112 (`contents` is dropped below), 111, 109, 108 (with its permissions), 107, 106, 105, 104, 102, 101, 100, 99, 98, 97, 95, 92, 91 (data only), 90, 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+DROP TABLE suggestion_costs;
 DROP TABLE instance_parts;
 DROP TABLE part_keys;
 DROP TABLE instance_hosts;
@@ -34,6 +35,8 @@ DROP TABLE suggestion_reasons;
 DROP TABLE suggestions;
 DELETE FROM staff_permissions WHERE permission = 'purchase_suggestions';
 DELETE FROM staff_profile_permissions WHERE permission = 'purchase_suggestions';
+DROP TABLE serial_items;
+DROP TABLE subscription_policies;
 DROP TABLE subscription_history;
 DELETE FROM staff_permissions WHERE permission = 'receive_issues';
 DELETE FROM staff_profile_permissions WHERE permission = 'receive_issues';
@@ -53,7 +56,7 @@ DROP TABLE cover_lookups;
 DROP TABLE covers;
 DROP TABLE appearance;
 DROP TABLE content_images;
-DROP TABLE content_versions;
+DROP TABLE import_catalog_cursors; DROP TABLE content_versions;
 DROP TABLE page_former_slugs;
 DROP TABLE contents;
 DELETE FROM staff_permissions WHERE permission = 'news_and_pages';

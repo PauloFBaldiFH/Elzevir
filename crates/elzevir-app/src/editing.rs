@@ -26,6 +26,9 @@ pub enum Edit {
     Instance(InstanceUpdate),
     /// A new family: a Work and its first Instance (docs/specs/catalog/record-creation.md).
     NewRecord(Box<NewRecord>),
+    /// A new family contained in other records (docs/specs/catalog/parts-and-host.md,
+    /// item 23).
+    NewPart(Box<crate::host_editing::NewPart>),
     /// A new Instance of a stored Work (docs/specs/catalog/record-creation.md).
     NewInstance(Box<NewInstanceOfWork>),
     /// A new Work and its first Instance as another expression of a stored Work, in its
@@ -43,6 +46,8 @@ pub enum Edit {
     /// Every Item of the selected families' Instances (docs/specs/catalog/batch.md,
     /// part b).
     BatchItems(Box<ItemsChange>),
+    /// The Items of a list of barcodes (docs/specs/catalog/item-batches.md, part a1).
+    ItemList(Box<crate::item_list::ItemListChange>),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).

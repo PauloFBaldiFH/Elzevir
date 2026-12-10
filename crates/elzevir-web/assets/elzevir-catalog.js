@@ -713,6 +713,7 @@ function clearErrors(form) {
   if (alert) alert.hidden = true;
   for (const error of form.querySelectorAll(".field-error")) error.hidden = true;
   for (const field of form.querySelectorAll(".form-field.invalid")) field.classList.remove("invalid");
+  for (const row of form.querySelectorAll(".form-row.invalid-row")) row.classList.remove("invalid-row");
 }
 
 function showAlert(form, text) {
@@ -734,7 +735,11 @@ function showFieldErrors(form, answer) {
     const line = field?.querySelector(".field-error");
     if (!field || !line) continue;
     field.classList.add("invalid");
-    line.textContent = error.message;
+    // A field of rows may name its rows; their messages are listed one after another.
+    if (error.row !== undefined) {
+      field.querySelectorAll(".form-rows > .form-row")[error.row]?.classList.add("invalid-row");
+      line.textContent = line.hidden ? error.message : `${line.textContent} ${error.message}`;
+    } else line.textContent = error.message;
     line.hidden = false;
   }
   form.querySelector(".form-field.invalid input, .form-field.invalid textarea, .form-field.invalid select")?.focus();
@@ -884,6 +889,15 @@ function newWork(from) {
     const grid = document.querySelector(".family-focus[open] > .family-grid");
     if (grid) grid.after(panel);
     else document.getElementById("families")?.before(panel);
+  });
+}
+
+// "New part": a new family contained in Instance `host` (parts-and-host.md, item 23).
+function newPart(host) {
+  openNew(`/equipe/acervo/nova?parte_de=${encodeURIComponent(host)}`, (panel) => {
+    const families = document.getElementById("families");
+    if (families) families.before(panel);
+    else document.querySelector(".catalog")?.append(panel);
   });
 }
 
@@ -1218,6 +1232,7 @@ document.addEventListener("click", (event) => {
     else if (action.dataset.action === "link-authority") linkAuthority(action);
     else if (action.dataset.action === "copy-instance" && action.dataset.from) newInstance(action.dataset.from, true);
     else if (action.dataset.action === "new-instance-of-work" && action.dataset.work) newInstanceOfWork(action.dataset.work);
+    else if (action.dataset.action === "new-part" && action.dataset.from) newPart(action.dataset.from);
     if (action.dataset.action.startsWith("new-") || action.dataset.action === "edit-items" || action.dataset.action === "copy-instance") return;
   }
   if (action && form) {
@@ -1234,6 +1249,23 @@ document.addEventListener("click", (event) => {
       }
       case "remove-row":
         action.closest(".form-row")?.remove();
+        break;
+      // "Contained in" rows keep their order (parts-and-host.md, item 21).
+      case "row-up": {
+        const row = action.closest(".form-row");
+        const before = row?.previousElementSibling;
+        if (row && before) {
+          before.before(row);
+          action.focus();
+        }
+        break;
+      }
+      case "choose-host":
+        hostRow = action.closest(".form-row");
+        openMove(`${form.dataset.endpoint}/obra-principal`);
+        break;
+      case "unchoose-host":
+        chooseHost(action.closest(".form-row"), null);
         break;
       case "add-piece":
         addPieces(action.closest(".cell-subdivisions"), [{ kind: "topic", text: "" }], false)?.querySelector(".piece-text")?.focus();
@@ -2572,6 +2604,36 @@ document.addEventListener("toggle", (event) => {
 }, true);
 document.addEventListener("htmx:afterSwap", (event) => {
   event.target?.querySelector?.("details.lend-box[open] input[name=cardnumber]")?.focus();
+});
+
+// The "Contained in" row that opened the find-a-record dialog (parts-and-host.md,
+// item 21). A chosen record hides the row's description, which the server takes from the
+// record; "Describe instead" shows it again.
+let hostRow = null;
+
+function chooseHost(row, chosen) {
+  if (!row) return;
+  const record = row.querySelector('[data-name="record"]');
+  const label = row.querySelector(".host-label");
+  if (!record || !label) return;
+  record.value = chosen ? chosen.id : "";
+  label.textContent = chosen ? chosen.title : "";
+  label.hidden = !chosen;
+  label.closest(".cell-host")?.classList.toggle("host-chosen", Boolean(chosen));
+  row.querySelector(".host-unchoose").hidden = !chosen;
+  row.querySelector(".host-choose").hidden = Boolean(chosen);
+}
+
+document.addEventListener("click", (event) => {
+  const confirm = event.target instanceof Element ? event.target.closest(".host-confirm") : null;
+  const form = confirm?.closest("form.host-form");
+  if (!form || !form.dataset.to) return;
+  event.preventDefault();
+  const row = hostRow;
+  hostRow = null;
+  chooseHost(row, { id: form.dataset.to, title: form.dataset.title });
+  form.closest("dialog")?.close();
+  row?.querySelector('[data-name="place"]')?.focus();
 });
 
 // Moving an Item to another record (moving.md, items 10 to 13): the pill is dragged onto

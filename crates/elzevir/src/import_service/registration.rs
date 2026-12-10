@@ -112,13 +112,54 @@ pub(super) fn both(
         Option<&str>,
     ),
 ) -> Result<BatchReply, BatchError> {
-    use elzevir_app::import::independent::CombinedReview;
     let (plans, approval) = selection;
     if batch.class.is_some() {
         return Err(BatchError::Missing("mixed source set required".into()));
     }
     let actor =
         i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
+    if let Some(elzevir_app::import::independent::CatalogMember::MariaDb {
+        mariadb,
+        source_sha256,
+    }) = &plans.catalog
+        && mariadb.page_size.is_some()
+    {
+        if plans.patrons.is_some() || plans.authorities.is_some() {
+            return Err(BatchError::Invalid(
+                "catalog paging requires a catalog-only selection".into(),
+            ));
+        }
+        return super::catalog_pages::run(
+            data,
+            actor,
+            live,
+            batches,
+            batch,
+            (mariadb, source_sha256, approval),
+        );
+    }
+    atomic(
+        data,
+        (operator, actor),
+        live,
+        batches,
+        batch,
+        (plans, approval),
+    )
+}
+
+fn atomic(
+    data: &Path,
+    (operator, actor): (u64, i64),
+    live: LiveStore<'_>,
+    batches: Batches,
+    batch: Batch,
+    (plans, approval): (
+        &elzevir_app::import::independent::RegistrationPlans,
+        Option<&str>,
+    ),
+) -> Result<BatchReply, BatchError> {
+    use elzevir_app::import::independent::CombinedReview;
     if plans.patrons.is_none() && plans.authorities.is_none() && plans.catalog.is_none() {
         return Err(BatchError::Invalid(
             "select at least one import class".into(),
@@ -150,13 +191,14 @@ pub(super) fn both(
     let origin = &prepared.sources.origin;
     let (patron_rows, document, bytes) = prepared.report;
     let (catalog_review, catalog_command) = bytes
-        .map(|bytes| {
-            elzevir_store::review_joint_catalog_member(
+        .zip(plans.catalog.as_ref())
+        .map(|(bytes, catalog)| {
+            elzevir_store::review_joint_catalog_selection(
                 &data.join("elzevir.db"),
                 actor,
                 origin,
                 &bytes,
-                plans.catalog.as_ref().and_then(|c| c.column()),
+                catalog.binding(),
                 document.as_ref(),
             )
         })

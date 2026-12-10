@@ -383,12 +383,13 @@ fn the_migration_reads_the_hosts_and_parts_of_records_stored_before_it() {
     rusqlite::Connection::open(dir.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
-            "DELETE FROM statements WHERE subject_kind = 3 AND parent IS NULL
+            "DROP TABLE serial_items; DROP TABLE subscription_policies;
+             DELETE FROM statements WHERE subject_kind = 3 AND parent IS NULL
                AND property = (SELECT id FROM ontology_names WHERE name = 'relation');
              DROP TABLE instance_parts; DROP TABLE part_keys;
              DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers;
              DROP TABLE subscription_history;
-             DROP TABLE content_versions; PRAGMA user_version = 142;",
+             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 142;",
         )
         .unwrap();
     let store = open(dir.path());
@@ -411,9 +412,10 @@ fn the_parts_migration_rebuilds_the_host_index_of_the_step_before() {
     rusqlite::Connection::open(dir.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
-            "DELETE FROM instance_hosts;
+            "DROP TABLE serial_items; DROP TABLE subscription_policies;
+             DELETE FROM instance_hosts;
              DROP TABLE instance_parts; DROP TABLE part_keys;
-             DROP TABLE content_versions; PRAGMA user_version = 145;",
+             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 145;",
         )
         .unwrap();
     drop(open(dir.path()));

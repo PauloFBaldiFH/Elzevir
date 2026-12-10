@@ -3,7 +3,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{I18n, MoveChoice, MoveRecord};
 
 /// The body of the parts dialog: the host and its parts by title, each a link to its
 /// family, with its place in the host.
@@ -51,5 +51,36 @@ impl HostPartsDialog<'_> {
     pub fn more_text(&self) -> String {
         self.t
             .get_numbers("parts-dialog-more", &[("count", self.more())])
+    }
+}
+
+/// The body of the dialog that finds the record a "Contained in" row names
+/// (docs/specs/catalog/parts-and-host.md, item 21): the record found, or the records the
+/// search finds to choose from.
+#[derive(Template)]
+#[template(path = "staff_host_choice.html")]
+pub struct HostChoiceDialog<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Where the dialog asks again: under the edited Instance, or under the new family.
+    pub endpoint: String,
+    /// The record found.
+    pub to: Option<MoveRecord>,
+    /// What was typed.
+    pub query: String,
+    /// Message key of why the record found cannot be chosen, or why nothing was found.
+    pub problem: Option<&'static str>,
+    /// The records the search finds, when the text names none exactly.
+    pub choices: Vec<MoveChoice>,
+}
+
+impl HostChoiceDialog<'_> {
+    /// "Record N".
+    #[must_use]
+    pub fn record_text(&self, record: &MoveRecord) -> String {
+        self.t.get_numbers(
+            "move-record",
+            &[("id", u64::try_from(record.id).unwrap_or_default())],
+        )
     }
 }

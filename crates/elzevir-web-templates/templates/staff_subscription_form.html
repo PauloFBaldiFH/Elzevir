@@ -39,6 +39,20 @@
       </div>
     </div>
     <label class="subscription-check"><input type="checkbox" name="adds_items" value="1"{% if adds_items %} checked{% endif %}> {{ t.get("subscription-form-adds-items") }}</label>
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-item-policy">{{ t.get("subscription-page-item-policy") }}</label>
+        <select id="sub-item-policy" name="item_policy" aria-describedby="sub-item-policy-hint{% if errors.contains_key("item_policy") %} sub-item-policy-error{% endif %}"{% if errors.contains_key("item_policy") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("subscription-page-none") }}</option>{% for policy in item_policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select>
+        <p class="form-hint" id="sub-item-policy-hint">{{ t.get("subscription-form-item-policy-hint") }}</p>
+        {% if let Some(message) = errors.get("item_policy") %}<p class="field-error" id="sub-item-policy-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-previous-policy">{{ t.get("subscription-page-previous-policy") }}</label>
+        <select id="sub-previous-policy" name="previous_policy" aria-describedby="sub-previous-policy-hint{% if errors.contains_key("previous_policy") %} sub-previous-policy-error{% endif %}"{% if errors.contains_key("previous_policy") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("subscription-form-previous-policy-same") }}</option>{% for policy in previous_policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select>
+        <p class="form-hint" id="sub-previous-policy-hint">{{ t.get("subscription-form-previous-policy-hint") }}</p>
+        {% if let Some(message) = errors.get("previous_policy") %}<p class="field-error" id="sub-previous-policy-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
     <div class="subscription-fields subscription-notes-fields">
       <div class="subscription-field">
         <label for="sub-note">{{ t.get("subscription-page-note") }}</label>
