@@ -1,0 +1,23 @@
+{# The fund, price and currency of a purchase suggestion on the staff forms (docs/specs/acquisitions/budgets.md, item 21). #}
+  <fieldset class="suggestion-fields suggestion-cost-fields">
+    <legend>{{ t.get("suggestion-cost-legend") }}</legend>
+    <label class="suggestion-field suggestion-fund">
+      <span>{{ t.get("suggestion-cost-fund") }}</span>
+      <select name="fundo">
+        <option value="">{{ t.get("suggestion-cost-no-fund") }}</option>
+        {% for group in cost.funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select>
+      {% if cost.funds.is_empty() %}<span class="form-hint">{{ t.get("suggestion-cost-no-funds-hint") }}</span>{% endif %}
+    </label>
+    <label class="suggestion-field suggestion-price">
+      <span>{{ t.get("suggestion-cost-price") }}</span>
+      <input type="text" name="preco" value="{{ cost.price }}" inputmode="decimal" maxlength="30" autocomplete="off">
+    </label>
+    {% if !cost.currencies.is_empty() %}
+    <label class="suggestion-field suggestion-currency">
+      <span>{{ t.get("suggestion-cost-currency") }}</span>
+      <select name="moeda">{% for choice in cost.currencies %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+    </label>
+    {% endif %}
+    <p class="suggestion-cost-total">{% if let Some(total) = cost.total %}{{ t.get_with("suggestion-cost-total", "total", total) }}{% else %}{{ t.get("suggestion-cost-no-total") }}{% endif %}<span class="form-hint">{{ t.get("suggestion-cost-total-hint") }}</span></p>
+  </fieldset>

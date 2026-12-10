@@ -37,3 +37,40 @@ pub struct CostRead {
     /// `None` without a price.
     pub total: Option<Amount>,
 }
+
+/// A fund staff may give a suggestion (budgets item 21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundChoice {
+    /// The fund.
+    pub id: FundId,
+    /// Its code.
+    pub code: String,
+    /// Its name.
+    pub name: String,
+    /// The description of its budget, which groups the funds offered.
+    pub budget: String,
+    /// Whether its budget is active; only the suggestion's own fund is offered from an
+    /// inactive one.
+    pub active: bool,
+}
+
+/// A currency a price may be in (budgets item 21).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurrencyChoice {
+    /// The currency.
+    pub code: CurrencyCode,
+    /// Whether it is the library's own, the one chosen by default.
+    pub active: bool,
+}
+
+/// What the staff form offers for a suggestion's cost: the funds the staff member may use
+/// in active budgets and the currencies not archived, each list keeping what the
+/// suggestion already names.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CostChoices {
+    /// Funds, by budget (active ones first, then the latest), then by code.
+    pub funds: Vec<FundChoice>,
+    /// Currencies, the active one first, then by code; empty in a library without
+    /// currencies.
+    pub currencies: Vec<CurrencyChoice>,
+}
