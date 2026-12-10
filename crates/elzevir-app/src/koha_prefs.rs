@@ -588,6 +588,20 @@ fn circulation(values: &mut Values) -> Vec<(&'static str, Setting)> {
     circulation
 }
 
+/// `[serials]`: only what differs from the Elzevir's defaults is written.
+fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
+    let mut serials = Vec::new();
+    if values.get("PreserveSerialNotes").trim() == "0" {
+        values.place("PreserveSerialNotes");
+        serials.push(("carry_notes", Setting::Boolean(false)));
+    }
+    if is_on(values.get("makePreviousSerialAvailable")) {
+        values.place("makePreviousSerialAvailable");
+        serials.push(("previous_issue_loanable", Setting::Boolean(true)));
+    }
+    serials
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -620,11 +634,15 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         let settings = vec![("complete_words", Setting::Boolean(false))];
         sections.push(Section::new("search", settings));
     }
-    // Carrying notes over is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("PreserveSerialNotes").trim() == "0" {
-        values.place("PreserveSerialNotes");
-        let settings = vec![("carry_notes", Setting::Boolean(false))];
-        sections.push(Section::new("serials", settings));
+    // Koha's other formats (`annual`, `hbyymmincr`, `EAN13`) stay in `[koha_legacy]`.
+    if values.get("autoBarcode").trim() == "incremental" {
+        values.place("autoBarcode");
+        let settings = vec![("auto_barcode", Setting::Text("incremental".to_owned()))];
+        sections.push(Section::new("catalog", settings));
+    }
+    let serials = serials(&mut values);
+    if !serials.is_empty() {
+        sections.push(Section::new("serials", serials));
     }
     if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
         values.place("PatronAnonymizeDelay");
@@ -863,6 +881,8 @@ mod tests {
             ("ExpireReservesMaxPickUpDelay", "0"),
             ("SuspendHoldsOpac", "1"),
             ("PreserveSerialNotes", "1"),
+            ("makePreviousSerialAvailable", "0"),
+            ("autoBarcode", "OFF"),
             ("ManualRenewalPeriodBase", "date_due"),
             ("AutomaticRenewalPeriodBase", "date_due"),
             ("AutoRenewalNotices", "preferences"),
@@ -878,7 +898,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 14);
+        assert_eq!(config.report.at_default, 16);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -901,6 +921,8 @@ mod tests {
             ("QueryAutoTruncate", "0"),
             ("BorrowerRenewalPeriodBase", "dateexpiry"),
             ("PreserveSerialNotes", "0"),
+            ("makePreviousSerialAvailable", "1"),
+            ("autoBarcode", "incremental"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -931,7 +953,9 @@ mod tests {
             "expiry".into()
         );
         assert_eq!(toml["serials"]["carry_notes"], false.into());
-        assert_eq!(config.report.placed.len(), 15);
+        assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
+        assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
+        assert_eq!(config.report.placed.len(), 17);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
