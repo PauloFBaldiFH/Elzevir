@@ -457,13 +457,21 @@ and the Staff registration form accept this explicit mapping of two tables.
 ```
 
 Keys are opaque text scoped to the import origin. Rows can arrive in either
-order. Each item needs a distinct key, a barcode, a single selected description
+order. By default each item needs a distinct key, a barcode, a single selected description
 and resolvable native branch and policy codes. This binding handles MARC21 XML
 with external holdings. Embedded 952 fields require separate reconciliation.
 The joint transaction accepts up to 8 MiB and 1,024 descriptions. The original
 XML cell is retained verbatim. The catalog export includes the mapped copies.
 Replaying the same selection checks the relational keys, the original and the
 projected holdings. Conflicting claims require reconciliation before any writes.
+
+An operator can set `"preserve_null_barcodes":true` in the `items` binding
+to keep SQL NULL as an absent native barcode. An empty string, whitespace
+or an invalid code still requires correction. Each copy retains its distinct
+external item key. The review counts selected copies with an absent barcode.
+Replay verifies the exact scoped item key, its native instance and the
+absence of a native barcode. A changed barcode requires reconciliation.
+The same rule applies to both atomic and paged registration.
 
 The external-item cap is 32,768 per selection. Reproduce the Staff confirmation,
 MARC export, transaction rollback and CLI replay with this command.
@@ -495,9 +503,12 @@ Single-transaction selection remains the default. The key inventory is bounded t
 confirmation scans the staged member twice after source-set verification.
 
 The pinned Koha rehearsal includes 24 SQL NULL barcodes among 30,034 items.
-The catalog mapping requires a barcode for each item. Global review reports
+The default catalog mapping requires a barcode for each item. Global review reports
 the first missing barcode at byte 137096022, before offering the first page.
-The optional test verifies the digest of the uncompressed SQL first.
+With explicit preservation, each page reports both the source-wide count and
+the count on the selected page. The rehearsal verifies the uncompressed digest,
+counts all 24 absent barcodes, and projects the first affected description and
+its keyed copies at zero-based position 4,179.
 
 ```sh
 cargo test --locked -p elzevir-app --lib windows_span_the_atomic_record_limit

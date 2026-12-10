@@ -156,6 +156,11 @@ fn review_selection(
                     create: count,
                     previously_imported: records.len() - count,
                     items,
+                    without_barcode: records
+                        .iter()
+                        .flat_map(|u| u.record.items.marc())
+                        .filter(|item| item.barcode.is_none())
+                        .count(),
                 },
                 Command {
                     records,
@@ -241,6 +246,53 @@ fn prior_instance(
     Ok(prior)
 }
 
+fn item_owner(
+    c: &Connection,
+    origin: &str,
+    external: Option<&str>,
+    barcode: Option<&str>,
+) -> Result<Option<(i64, i64, i64)>, String> {
+    let by_key = if let Some(key) = external {
+        c.query_row(
+            "SELECT i.id, i.instance_id, i.row_version, i.barcode FROM item_origins k
+             JOIN items i ON i.id=k.item_id
+             WHERE k.origin=?1 AND k.system=?2 AND k.external_id=?3",
+            params![origin, ITEM_SYSTEM, key],
+            |r| {
+                Ok((
+                    (r.get(0)?, r.get(1)?, r.get(2)?),
+                    r.get::<_, Option<String>>(3)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|_| UNAVAILABLE)?
+    } else {
+        None
+    };
+    if let Some((owner, current)) = by_key {
+        if current.as_deref() != barcode {
+            return Err("external item identity differs from selected barcode".into());
+        }
+        return Ok(Some(owner));
+    }
+    let Some(barcode) = barcode else {
+        return Ok(None);
+    };
+    let owner = c
+        .query_row(
+            "SELECT id, instance_id, row_version FROM items WHERE barcode=?1",
+            [barcode],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|_| UNAVAILABLE)?;
+    if external.is_some() && owner.is_some() {
+        return Err("external item identity differs from selected barcode".into());
+    }
+    Ok(owner)
+}
+
 fn observe(
     c: &Connection,
     origin: &str,
@@ -254,6 +306,7 @@ fn observe(
     let mut observations = Vec::new();
     let mut create = Vec::new();
     let mut item_keys = BTreeSet::new();
+    let mut native_items = BTreeSet::new();
     for unit in records {
         let record = &unit.record;
         if record.instance.origin.as_deref() != Some(origin) {
@@ -272,40 +325,30 @@ fn observe(
             return Err("external item identities differ from projection".into());
         }
         for (position, item) in items.iter().enumerate() {
-            let barcode = item
-                .barcode
-                .as_deref()
-                .filter(|b| !b.is_empty())
-                .ok_or("missing item barcode")?;
-            if !barcodes.insert(barcode) {
+            let external = unit
+                .keys
+                .as_ref()
+                .and_then(|k| k.items.get(position))
+                .map(String::as_str);
+            if external.is_some_and(|key| !item_keys.insert(key)) {
+                return Err("duplicate external item identity".into());
+            }
+            let barcode = item.barcode.as_deref();
+            if barcode.is_none() && !unit.keys.as_ref().is_some_and(|k| k.preserve_null_barcodes) {
+                return Err("missing item barcode".into());
+            }
+            if barcode == Some("") {
+                return Err("missing item barcode".into());
+            }
+            if barcode.is_some_and(|b| !barcodes.insert(b)) {
                 return Err("duplicate item barcode".into());
             }
-            let owner = c
-                .query_row(
-                    "SELECT id,instance_id,row_version FROM items WHERE barcode=?1",
-                    [barcode],
-                    |r| {
-                        Ok((
-                            r.get::<_, i64>(0)?,
-                            r.get::<_, i64>(1)?,
-                            r.get::<_, i64>(2)?,
-                        ))
-                    },
-                )
-                .optional()
-                .map_err(|_| UNAVAILABLE)?;
+            let owner = item_owner(c, origin, external, barcode)?;
+            if owner.is_some_and(|o| !native_items.insert(o.0)) {
+                return Err("multiple source items resolve to one native item".into());
+            }
             if owner.map(|o| o.1) != prior.map(|p| p.0) {
                 return Err("item ownership differs from catalog selection".into());
-            }
-            if let Some(external) = unit.keys.as_ref().and_then(|k| k.items.get(position)) {
-                if !item_keys.insert(external) {
-                    return Err("duplicate external item identity".into());
-                }
-                let native = c.query_row("SELECT item_id FROM item_origins WHERE origin=?1 AND system=?2 AND external_id=?3",
-                    params![origin,ITEM_SYSTEM,external], |r|r.get::<_,i64>(0)).optional().map_err(|_|UNAVAILABLE)?;
-                if native != owner.map(|o| o.0) {
-                    return Err("external item identity differs from selected barcode".into());
-                }
             }
             let codes =
                 catalog::required_item_codes(c, item).map_err(|_| "unresolved item registry")?;

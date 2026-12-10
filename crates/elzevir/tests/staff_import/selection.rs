@@ -583,34 +583,9 @@ fn mariadb_relational_catalog_confirms_on_staff_and_replays_with_external_keys()
     let mapping = r#"{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}}"#;
     let plan = data.join("catalog.json");
     std::fs::write(&plan, mapping).unwrap();
-    let stage = |sql: &str| {
-        let path = data.join("selection.sql");
-        std::fs::write(&path, sql).unwrap();
-        let output = command(data, "stage-set")
-            .args(["--origin", "matrix"])
-            .arg(path)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
-        (
-            String::from_utf8(output.stdout)
-                .unwrap()
-                .split_whitespace()
-                .nth(1)
-                .unwrap()
-                .to_owned(),
-            digest(sql.as_bytes()),
-        )
-    };
-    let run = |(id, sha): &(String, String), stamp: Option<&str>| {
-        let mut cmd = command(data, "register-selected");
-        cmd.args([id, "1", "--catalog-sha256", sha, "--catalog-mapping"])
-            .arg(&plan);
-        if let Some(s) = stamp {
-            cmd.args(["--confirm", s]);
-        }
-        cmd.output().unwrap()
-    };
+    let stage = |sql: &str| stage_relational_catalog(data, sql);
+    let run =
+        |batch: &(String, String), stamp: Option<&str>| register_catalog(data, batch, &plan, stamp);
     let batch = stage(&sql);
     let first = run(&batch, None);
     assert!(first.status.success(), "{first:?}");
@@ -770,20 +745,167 @@ fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
         format!("{:x}", sha.finalize()),
         "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
     );
-    let mapping: MariaDbMapping = serde_json::from_value(json!({"page_size":16,
+    let mut binding = json!({"page_size":1,
         "descriptions":{"table":"biblio_metadata","key":"biblionumber","xml":"metadata"},
         "items":{"table":"items","key":"itemnumber","parent":"biblionumber","barcode":"barcode","home":"homebranch","holding":"holdingbranch","policy":"itype"}
-    })).unwrap();
-    let result = mapping.read_page(
-        || {
-            std::fs::File::open(&path)
-                .map(std::io::BufReader::new)
-                .map_err(|_| "missing fixture".to_owned())
-        },
-        0,
-    );
+    });
+    let mapping: MariaDbMapping = serde_json::from_value(binding.clone()).unwrap();
+    let open = || {
+        std::fs::File::open(&path)
+            .map(std::io::BufReader::new)
+            .map_err(|_| "missing fixture".to_owned())
+    };
     assert_eq!(
-        result.err().as_deref(),
+        mapping.read_page(open, 0).err().as_deref(),
         Some("MariaDB VALUES at byte 137096022: missing mapped item barcode")
     );
+    binding["items"]["preserve_null_barcodes"] = json!(true);
+    let mapping: MariaDbMapping = serde_json::from_value(binding).unwrap();
+    // First affected description in the fixture's lexicographic source-key order.
+    let (page, rows) = mapping.read_page(open, 4179).unwrap();
+    assert_eq!((page.committed, page.end, page.total), (4179, 4180, 18_919));
+    assert_eq!(page.source_without_barcode, Some(24));
+    let units = elzevir_app::import::joint_catalog::project_page(
+        rows,
+        "rehearsal",
+        elzevir_app::koha_types::TypeTranslations::default(),
+    )
+    .unwrap();
+    assert_eq!(units.len(), 1);
+    let items = units[0].record.items.marc();
+    assert_eq!(units[0].keys.as_ref().unwrap().items.len(), items.len());
+    assert!(items.iter().any(|i| i.barcode.is_none()));
+}
+
+fn stage_relational_catalog(data: &Path, sql: &str) -> (String, String) {
+    let path = data.join("selection.sql");
+    std::fs::write(&path, sql).unwrap();
+    let output = command(data, "stage-set")
+        .args(["--origin", "matrix"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    (
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .split_whitespace()
+            .nth(1)
+            .unwrap()
+            .to_owned(),
+        digest(sql.as_bytes()),
+    )
+}
+
+fn register_catalog(
+    data: &Path,
+    (id, sha): &(String, String),
+    plan: &Path,
+    stamp: Option<&str>,
+) -> std::process::Output {
+    let mut cmd = command(data, "register-selected");
+    cmd.args([id, "1", "--catalog-sha256", sha, "--catalog-mapping"])
+        .arg(plan);
+    if let Some(s) = stamp {
+        cmd.args(["--confirm", s]);
+    }
+    cmd.output().unwrap()
+}
+
+#[test]
+fn relational_null_barcodes_require_consent_and_keep_separate_native_identities() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path();
+    account(data);
+    add_patron_registries(&data.join("elzevir.db"));
+    let db = Connection::open(data.join("elzevir.db")).unwrap();
+    add_catalog_registries(&db);
+    let sql = r#"INSERT INTO books (id,xml) VALUES ('volume','<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader><datafield tag="245" ind1="0" ind2="0"><subfield code="a">Example</subfield></datafield></record>');
+    INSERT INTO stock (id,parent,bc,h,b,p) VALUES ('01','volume',NULL,'B','B','BK'),('02','volume',NULL,'B','B','BK'),('03','volume','scan','B','B','BK');"#;
+    let batch = stage_relational_catalog(data, sql);
+    let file = data.join("binding.json");
+    let mut mapping = json!({"mariadb":{"descriptions":{"table":"books","key":"id","xml":"xml"},
+        "items":{"table":"stock","key":"id","parent":"parent","barcode":"bc","home":"h","holding":"b","policy":"p"}}});
+    std::fs::write(&file, mapping.to_string()).unwrap();
+    let run = |stamp: Option<&str>| register_catalog(data, &batch, &file, stamp);
+    assert!(!run(None).status.success());
+    mapping["mariadb"]["items"]["preserve_null_barcodes"] = json!(true);
+    std::fs::write(&file, mapping.to_string()).unwrap();
+    let review = run(None);
+    assert!(review.status.success(), "{review:?}");
+    let review: Value = serde_json::from_slice(&review.stdout).unwrap();
+    assert_eq!(review["catalog"]["without_barcode"], 2);
+    confirm_registrations_on_staff(
+        data,
+        &batch.0,
+        "",
+        "",
+        review["stamp"].as_str().unwrap(),
+        (&batch.1, &mapping.to_string()),
+    );
+    let export = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["export", "--data-dir"])
+        .arg(data)
+        .output()
+        .unwrap();
+    assert!(export.status.success(), "{export:?}");
+    let record =
+        elzevir_marc::RecordRef::parse(&export.stdout, &elzevir_marc::Limits::default()).unwrap();
+    let codes: Vec<_> = record
+        .fields_with_tag(elzevir_marc::Tag::new(*b"952"))
+        .map(|f| f.subfield_values(b'p').next())
+        .collect();
+    assert_eq!(codes, [None, None, Some(b"scan".as_slice())]);
+    let count = || {
+        db.query_row("SELECT count(DISTINCT i.id) FROM items i JOIN item_origins k ON k.item_id=i.id WHERE i.barcode IS NULL AND k.external_id IN ('01','02')", [], |r|r.get::<_,i64>(0)).unwrap()
+    };
+    assert_eq!(count(), 2);
+    let replay: Value = serde_json::from_slice(&run(None).stdout).unwrap();
+    assert_eq!(replay["catalog"]["previously_imported"], 1);
+    assert!(run(replay["stamp"].as_str()).status.success());
+    assert_eq!(count(), 2);
+    for (bad, expected) in [
+        (
+            sql.replace("NULL", "''"),
+            "invalid selected catalog key or code",
+        ),
+        (
+            sql.replace("NULL", "' '"),
+            "invalid selected catalog key or code",
+        ),
+        (sql.replace("'02','volume'", "'01','volume'"), "item key"),
+    ] {
+        let denied = register_catalog(data, &stage_relational_catalog(data, &bad), &file, None);
+        assert!(!denied.status.success());
+        assert!(
+            String::from_utf8_lossy(&denied.stderr).contains(expected),
+            "{denied:?}"
+        );
+    }
+    let original: i64 = db
+        .query_row(
+            "SELECT item_id FROM item_origins WHERE external_id='02'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    db.execute_batch(
+        "UPDATE item_origins SET item_id=(SELECT item_id FROM item_origins WHERE external_id='01')
+        WHERE external_id='02';",
+    )
+    .unwrap();
+    let denied = run(None);
+    assert!(!denied.status.success());
+    assert!(
+        String::from_utf8_lossy(&denied.stderr).contains("one native item"),
+        "{denied:?}"
+    );
+    db.execute(
+        "UPDATE item_origins SET item_id=?1 WHERE external_id='02'",
+        [original],
+    )
+    .unwrap();
+    db.execute("UPDATE items SET barcode='added' WHERE id=(SELECT item_id FROM item_origins WHERE external_id='01')",[]).unwrap();
+    assert!(!run(replay["stamp"].as_str()).status.success());
+    assert!(!run(None).status.success());
 }
