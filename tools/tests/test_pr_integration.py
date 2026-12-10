@@ -182,15 +182,15 @@ class NoteTests(unittest.TestCase):
 
     def test_overlaps_match_files_and_folders(self):
         changed = {
-            12: {"crates/elzevir-store/src/schema.rs", "docs/specs/x.md"},
+            12: {"crates/elzevir-store/src/schema.rs", "docs/specs/opac/api.md"},
             15: {"crates/elzevir-web/src/lib.rs"},
             9: {"crates/elzevir-store/src/budgets.sql"},
         }
-        found = integration.overlapping(changed, ["crates/elzevir-store/", "docs/specs/x.md"])
+        found = integration.overlapping(changed, ["crates/elzevir-store/", "docs/specs/opac/api.md"])
         self.assertEqual(
             found,
             {9: ["crates/elzevir-store/src/budgets.sql"],
-             12: ["crates/elzevir-store/src/schema.rs", "docs/specs/x.md"]},
+             12: ["crates/elzevir-store/src/schema.rs", "docs/specs/opac/api.md"]},
         )
         self.assertEqual(integration.overlapping(changed, ["crates/elzevir-store"]), {})
 
