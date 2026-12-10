@@ -65,13 +65,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         {
             CatalogOutput::Imported(crate::biblivre::confirm(tx, record, biblivre)?)
         }
-        CatalogCommand::AddRecord(record) => {
-            let output = add_record(connection, record)?;
-            if let CatalogOutput::Record { instance, .. } = &output {
-                reindex(tx, *instance)?;
-            }
-            output
-        }
+        CatalogCommand::AddRecord(record) => added(tx, record, &[])?,
+        CatalogCommand::AddPart(part) => added(tx, &part.record, &part.hosts)?,
         CatalogCommand::ImportRecord(import) => {
             CatalogOutput::Imported(crate::matching::import_record(tx, import)?)
         }
@@ -221,6 +216,24 @@ fn add_instance_of_work(
         work: new.work,
         instance,
     })
+}
+
+/// `catalog.add_record`, and `catalog.add_part` with the host entries of the new
+/// Instance written after it in the same transaction (docs/specs/catalog/parts-and-host.md,
+/// item 23): a refused row leaves no record behind.
+fn added(
+    tx: &WriteTx<'_>,
+    record: &NewRecord,
+    hosts: &[elzevir_app::host_editing::HostChoice],
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let output = add_record(tx.connection(), record)?;
+    if let CatalogOutput::Record { instance, .. } = &output {
+        if !hosts.is_empty() {
+            crate::host_editing::set_hosts(tx, *instance, hosts)?;
+        }
+        reindex(tx, *instance)?;
+    }
+    Ok(output)
 }
 
 fn add_record(

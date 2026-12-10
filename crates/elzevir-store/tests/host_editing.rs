@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The "Contained in" field saved through the Instance edit: kept, described and linked
 //! hosts, the control number a host without one gets, the refusals, and the generic
-//! relations field that leaves host entries alone (docs/specs/catalog/parts-and-host.md,
-//! items 4, 15, 16, 21 and 22).
+//! relations field that leaves host entries alone, and a new family created with its
+//! hosts (docs/specs/catalog/parts-and-host.md, items 4, 15, 16, 21, 22 and 23).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -11,13 +11,15 @@
 
 use std::path::Path;
 
+use elzevir_app::catalog::WorkChange;
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, InstanceChange, InstanceUpdate,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::creating::new_record;
 use elzevir_app::export::marc_record;
 use elzevir_app::host_editing::{
-    HostChoice, HostDescription, HostProblem, HostRefusal, HostTarget,
+    HostChoice, HostDescription, HostProblem, HostRefusal, HostTarget, NewPart,
 };
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_domain::catalog::InstanceId;
@@ -454,4 +456,110 @@ fn the_generic_relations_field_leaves_host_entries_alone() {
     .unwrap();
     assert_eq!(exported(&store, part, *b"773"), before);
     assert_eq!(links(dir.path()), [(part.0, 0, host.0)]);
+}
+
+fn add_part(
+    store: &ElzevirStore,
+    title: &str,
+    hosts: Vec<HostChoice>,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let record = new_record(vec![WorkChange::Title(title.to_owned())], Vec::new()).unwrap();
+    let command = CatalogCommand::AddPart(Box::new(NewPart { record, hosts }));
+    store
+        .submit(WriteCommand::Catalog(command))
+        .unwrap()
+        .wait()
+        .map(|output| {
+            let WriteOutput::Catalog(output) = output else {
+                panic!("unexpected output {output:?}");
+            };
+            output
+        })
+}
+
+fn count(path: &Path, sql: &str) -> i64 {
+    rusqlite::Connection::open(path.join("elzevir.db"))
+        .unwrap()
+        .query_row(sql, [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_new_part_is_created_with_its_hosts_in_one_command() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(&store, &[record("", "Coletânea inventada", Vec::new())]);
+    let host = id_of(dir.path(), "Coletânea inventada");
+    let output = add_part(
+        &store,
+        "Capítulo inventado",
+        vec![
+            choice(HostTarget::Record(host), Some("p. 11-30")),
+            choice(
+                HostTarget::Described(HostDescription {
+                    title: Some("Revista que o catálogo não tem".to_owned()),
+                    ..HostDescription::default()
+                }),
+                Some("v. 3"),
+            ),
+        ],
+    )
+    .unwrap();
+    let CatalogOutput::Record { instance: part, .. } = output else {
+        panic!("unexpected output {output:?}");
+    };
+    assert_eq!(part, id_of(dir.path(), "Capítulo inventado"));
+    // The chosen host got its record number as its control number, and the part links it.
+    assert_eq!(control_of(&store, host, *b"001"), Some(host.0.to_string()));
+    assert_eq!(links(dir.path()), [(part.0, 0, host.0)]);
+    assert_eq!(
+        exported(&store, part, *b"773"),
+        [
+            (
+                "0 ".to_owned(),
+                pairs(&[
+                    ('t', "Coletânea inventada"),
+                    ('w', &host.0.to_string()),
+                    ('g', "p. 11-30"),
+                ])
+            ),
+            (
+                "0 ".to_owned(),
+                pairs(&[('t', "Revista que o catálogo não tem"), ('g', "v. 3")])
+            ),
+        ]
+    );
+    assert_eq!(
+        count(
+            dir.path(),
+            "SELECT count(*) FROM audit_log WHERE kind = 'catalog.add_part'"
+        ),
+        1
+    );
+}
+
+#[test]
+fn a_refused_host_leaves_no_new_part_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(&store, &[record("h1", "Coletânea inventada", Vec::new())]);
+    let host = id_of(dir.path(), "Coletânea inventada");
+    let instances = count(dir.path(), "SELECT count(*) FROM instances");
+    assert_eq!(
+        add_part(
+            &store,
+            "Capítulo recusado",
+            vec![
+                choice(HostTarget::Record(host), None),
+                choice(HostTarget::Record(InstanceId(9_999)), None),
+                choice(HostTarget::Record(host), None),
+            ],
+        ),
+        refused(&[(1, HostProblem::Unknown), (2, HostProblem::Twice)])
+    );
+    assert_eq!(
+        count(dir.path(), "SELECT count(*) FROM instances"),
+        instances
+    );
+    assert!(links(dir.path()).is_empty());
 }

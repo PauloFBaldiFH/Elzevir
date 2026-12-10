@@ -4,6 +4,7 @@
 
 use crate::catalog::{InstanceChange, NewInstance, NewRecord, WorkChange};
 use crate::editing::{FieldError, validate_instance_changes, validate_work_changes};
+use crate::host_editing::NewPart;
 use elzevir_domain::statement::{Description, Statement};
 
 /// Builds a new family (a Work and its first Instance) from the screen's changes. The
@@ -65,6 +66,45 @@ pub fn new_record(
         items: crate::catalog::RecordItems::default(),
         source: None,
     })
+}
+
+/// Builds a new family and the hosts its "Contained in" field names
+/// (docs/specs/catalog/parts-and-host.md, item 23): [`new_record`] of the other changes,
+/// and the rows of the last `Hosts` change, normalized as in an edit.
+///
+/// # Errors
+///
+/// The errors of [`new_record`] and of the "Contained in" rows, together.
+pub fn new_part(
+    work: Vec<WorkChange>,
+    instance: Vec<InstanceChange>,
+) -> Result<NewPart, Vec<FieldError>> {
+    let mut hosts = Vec::new();
+    let others: Vec<InstanceChange> = instance
+        .into_iter()
+        .filter_map(|change| match change {
+            InstanceChange::Hosts(rows) => {
+                hosts = rows;
+                None
+            }
+            other => Some(other),
+        })
+        .collect();
+    let mut checked = vec![InstanceChange::Hosts(hosts)];
+    let mut errors = Vec::new();
+    collect(&mut errors, validate_instance_changes(&mut checked));
+    let hosts = match checked.pop() {
+        Some(InstanceChange::Hosts(rows)) => rows,
+        _ => Vec::new(),
+    };
+    match new_record(work, others) {
+        Ok(record) if errors.is_empty() => Ok(NewPart { record, hosts }),
+        Ok(_) => Err(errors),
+        Err(mut found) => {
+            found.extend(errors);
+            Err(found)
+        }
+    }
 }
 
 /// Builds a new Instance of a stored Work from the screen's changes.
@@ -154,8 +194,9 @@ fn fold_instance(changes: Vec<InstanceChange>) -> (Option<String>, NewInstance) 
                 property,
                 statements,
             } => replace(&mut instance.description, &property, statements),
-            // The creation form has no "Contained in" field: a new part gets its hosts
-            // from "New part" (parts-and-host.md, item 23, part c3).
+            // A new family's hosts are taken out first by `new_part`, and the form of a
+            // new Instance of a stored Work has no "Contained in" field
+            // (parts-and-host.md, item 23).
             InstanceChange::Hosts(_) => {}
         }
     }
@@ -252,6 +293,53 @@ mod tests {
         assert_eq!(record.summary, None);
         assert!(record.source.is_none() && record.items.is_empty());
         assert_eq!(record.work_description.classes, ["Text", "Monograph"]);
+    }
+
+    #[test]
+    fn a_new_part_takes_its_hosts_out_of_the_instance_changes() {
+        use crate::host_editing::{HostChoice, HostDescription, HostTarget};
+        use elzevir_domain::catalog::InstanceId;
+
+        let row = |host: HostTarget, place: &str| HostChoice {
+            host,
+            place: Some(place.to_owned()),
+        };
+        let part = new_part(
+            vec![
+                WorkChange::Title("Capítulo inventado".to_owned()),
+                WorkChange::Classes(classes(&["Text"])),
+            ],
+            vec![
+                InstanceChange::Hosts(vec![row(HostTarget::Record(InstanceId(7)), " p. 1-9 ")]),
+                InstanceChange::Edition(Some("2. ed.".to_owned())),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            part.hosts,
+            [row(HostTarget::Record(InstanceId(7)), "p. 1-9")]
+        );
+        assert_eq!(part.record.instance.edition.as_deref(), Some("2. ed."));
+        assert_eq!(part.record.instance.title, "Capítulo inventado");
+        // A family without the field has no hosts.
+        let part = new_part(vec![WorkChange::Title("Livro".to_owned())], Vec::new()).unwrap();
+        assert!(part.hosts.is_empty());
+        // The record's errors and the rows' come back together.
+        let errors = new_part(
+            Vec::new(),
+            vec![InstanceChange::Hosts(vec![row(
+                HostTarget::Described(HostDescription::default()),
+                "",
+            )])],
+        )
+        .unwrap_err();
+        assert_eq!(
+            errors,
+            [
+                required("title", "edit-error-title-empty"),
+                required("hosts", "edit-error-host-empty"),
+            ]
+        );
     }
 
     #[test]

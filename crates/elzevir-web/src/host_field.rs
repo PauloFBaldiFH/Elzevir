@@ -14,39 +14,52 @@ use crate::form_sections::instance_sections;
 /// The section the field opens.
 const RELATIONS: &str = "edit-section-relations";
 
+/// A record of the catalog a new family's form already names as its host ("New part",
+/// item 23).
+pub(crate) struct ChosenHost {
+    /// Its Instance.
+    pub(crate) id: i64,
+    /// How the row shows it: its title, as the find dialog gives it.
+    pub(crate) title: String,
+}
+
 /// The sections of the form that edits a stored Instance: every field of
-/// [`instance_sections`] and "Contained in" first among the relations. A new record has
-/// no such field: "New part" gives it its host (item 23).
+/// [`instance_sections`] and "Contained in" first among the relations, with a kept row
+/// for each stored entry.
 pub(crate) fn edited_instance_sections(t: &I18n, record: &NewRecord) -> Vec<FormSection> {
-    let mut sections = instance_sections(t, record);
+    let rows = host_entries(&record.instance.description.statements)
+        .into_iter()
+        .enumerate()
+        .map(|(position, entry)| kept_row(position, entry))
+        .collect();
+    with_hosts(instance_sections(t, record), rows)
+}
+
+/// The sections of the Instance part of a new family's form (item 23): "Contained in"
+/// with a row naming `host` when the form came from "New part", and none otherwise.
+pub(crate) fn new_instance_sections(
+    t: &I18n,
+    record: &NewRecord,
+    host: Option<ChosenHost>,
+) -> Vec<FormSection> {
+    let rows = host.map(chosen_row).into_iter().collect();
+    with_hosts(instance_sections(t, record), rows)
+}
+
+fn with_hosts(mut sections: Vec<FormSection>, rows: Vec<Vec<FormCell>>) -> Vec<FormSection> {
     if let Some(section) = sections
         .iter_mut()
         .find(|section| section.heading_key == Some(RELATIONS))
     {
-        section.fields.insert(0, hosts_field(record));
+        section.fields.insert(0, hosts_field(rows));
     }
     sections
 }
 
 /// The field: a stored entry shows its host as text and keeps its place editable; a new
 /// row chooses a record or describes the host.
-fn hosts_field(record: &NewRecord) -> FormField {
-    let rows = host_entries(&record.instance.description.statements)
-        .into_iter()
-        .enumerate()
-        .map(|(position, entry)| kept_row(position, entry))
-        .collect();
-    let blank = vec![
-        cell("kept", ColumnKind::Hidden, String::new()),
-        cell("record", ColumnKind::Chosen, String::new()),
-        cell("host", ColumnKind::HostChooser, String::new()),
-        cell("title", ColumnKind::Text, String::new()),
-        cell("author", ColumnKind::Text, String::new()),
-        cell("publication", ColumnKind::Text, String::new()),
-        cell("issn", ColumnKind::Text, String::new()),
-        cell("isbn", ColumnKind::Text, String::new()),
-        cell("place", ColumnKind::Text, String::new()),
-    ];
+fn hosts_field(rows: Vec<Vec<FormCell>>) -> FormField {
+    let blank = new_row(String::new(), String::new());
     FormField {
         change: "Hosts",
         error: "hosts",
@@ -56,6 +69,26 @@ fn hosts_field(record: &NewRecord) -> FormField {
         ontology_label: "",
         inherited: None,
     }
+}
+
+/// A row that names a record or describes a host: `record` and `host` (its title) are
+/// empty until a record is chosen.
+fn new_row(record: String, host: String) -> Vec<FormCell> {
+    vec![
+        cell("kept", ColumnKind::Hidden, String::new()),
+        cell("record", ColumnKind::Chosen, record),
+        cell("host", ColumnKind::HostChooser, host),
+        cell("title", ColumnKind::Text, String::new()),
+        cell("author", ColumnKind::Text, String::new()),
+        cell("publication", ColumnKind::Text, String::new()),
+        cell("issn", ColumnKind::Text, String::new()),
+        cell("isbn", ColumnKind::Text, String::new()),
+        cell("place", ColumnKind::Text, String::new()),
+    ]
+}
+
+fn chosen_row(host: ChosenHost) -> Vec<FormCell> {
+    new_row(host.id.to_string(), host.title)
 }
 
 fn kept_row(position: usize, entry: EntryText) -> Vec<FormCell> {
@@ -147,5 +180,35 @@ mod tests {
         assert!(relations.fields.iter().skip(1).all(
             |field| !matches!(&field.input, FormInput::Rows { rows, .. } if !rows.is_empty())
         ));
+    }
+
+    #[test]
+    fn a_new_part_starts_with_a_row_naming_its_host() {
+        let t = I18n::english().unwrap();
+        let record = crate::new_record::blank();
+        let host = ChosenHost {
+            id: 42,
+            title: "Coletânea inventada".to_owned(),
+        };
+        for (host, expected) in [(Some(host), 1), (None, 0)] {
+            let sections = new_instance_sections(&t, &record, host);
+            let field = sections
+                .iter()
+                .find(|section| section.heading_key == Some(RELATIONS))
+                .map(|section| &section.fields[0])
+                .unwrap();
+            let FormInput::Rows { rows, .. } = &field.input else {
+                panic!("rows")
+            };
+            assert_eq!(rows.len(), expected);
+            if let Some(row) = rows.first() {
+                let values: Vec<(&str, &str)> = row
+                    .iter()
+                    .filter(|cell| !cell.value.is_empty())
+                    .map(|cell| (cell.column.name, cell.value.as_str()))
+                    .collect();
+                assert_eq!(values, [("record", "42"), ("host", "Coletânea inventada")]);
+            }
+        }
     }
 }

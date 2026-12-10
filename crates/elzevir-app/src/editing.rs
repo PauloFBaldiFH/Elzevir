@@ -26,6 +26,9 @@ pub enum Edit {
     Instance(InstanceUpdate),
     /// A new family: a Work and its first Instance (docs/specs/catalog/record-creation.md).
     NewRecord(Box<NewRecord>),
+    /// A new family contained in other records (docs/specs/catalog/parts-and-host.md,
+    /// item 23).
+    NewPart(Box<crate::host_editing::NewPart>),
     /// A new Instance of a stored Work (docs/specs/catalog/record-creation.md).
     NewInstance(Box<NewInstanceOfWork>),
     /// A new Work and its first Instance as another expression of a stored Work, in its

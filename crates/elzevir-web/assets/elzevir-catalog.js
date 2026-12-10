@@ -892,6 +892,15 @@ function newWork(from) {
   });
 }
 
+// "New part": a new family contained in Instance `host` (parts-and-host.md, item 23).
+function newPart(host) {
+  openNew(`/equipe/acervo/nova?parte_de=${encodeURIComponent(host)}`, (panel) => {
+    const families = document.getElementById("families");
+    if (families) families.before(panel);
+    else document.querySelector(".catalog")?.append(panel);
+  });
+}
+
 function newInstance(from, copy) {
   openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova${copy ? "?copiar=1" : ""}`, placeBelowFamily);
 }
@@ -1223,6 +1232,7 @@ document.addEventListener("click", (event) => {
     else if (action.dataset.action === "link-authority") linkAuthority(action);
     else if (action.dataset.action === "copy-instance" && action.dataset.from) newInstance(action.dataset.from, true);
     else if (action.dataset.action === "new-instance-of-work" && action.dataset.work) newInstanceOfWork(action.dataset.work);
+    else if (action.dataset.action === "new-part" && action.dataset.from) newPart(action.dataset.from);
     if (action.dataset.action.startsWith("new-") || action.dataset.action === "edit-items" || action.dataset.action === "copy-instance") return;
   }
   if (action && form) {
@@ -2609,7 +2619,7 @@ function chooseHost(row, chosen) {
   record.value = chosen ? chosen.id : "";
   label.textContent = chosen ? chosen.title : "";
   label.hidden = !chosen;
-  row.classList.toggle("host-linked", Boolean(chosen));
+  label.closest(".cell-host")?.classList.toggle("host-chosen", Boolean(chosen));
   row.querySelector(".host-unchoose").hidden = !chosen;
   row.querySelector(".host-choose").hidden = Boolean(chosen);
 }
