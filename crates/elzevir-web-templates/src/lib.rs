@@ -49,6 +49,7 @@ mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
 mod staff_inventory;
+mod staff_item_batches;
 mod staff_item_grid;
 mod staff_item_move;
 mod staff_item_status;
@@ -129,6 +130,7 @@ pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };
+pub use staff_item_batches::{ItemBatchReport, ItemBatchRow, StaffItemBatches};
 pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
@@ -939,6 +941,7 @@ mod tests {
             include_str!("../templates/staff_form_piece.html"),
             include_str!("../templates/staff_registries.html"),
             include_str!("../templates/staff_inventory.html"),
+            include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
             include_str!("../templates/open_loans.html"),

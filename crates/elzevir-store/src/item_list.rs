@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `catalog.change_item_list`: the Items of a list changed one by one, every Item that
-//! passes written in one transaction (docs/specs/catalog/item-batches.md, items 8 to 12).
+//! The Items of a list: read against the catalog for the report, and changed one by one
+//! by `catalog.change_item_list`, every Item that passes written in one transaction
+//! (docs/specs/catalog/item-batches.md, items 5 to 12).
+
+use std::collections::HashMap;
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::item_list::{ItemListChange, ItemResult, ListedFields, ListedOutcome};
+use elzevir_app::item_list::{
+    FoundItem, ItemList, ItemListChange, ItemResult, ListKind, ListLine, ListedFields,
+    ListedOutcome,
+};
 use elzevir_app::items::ItemFields;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::catalog::{record_changed, refused};
+use crate::catalog::{record_changed, refused, status_at};
 use crate::items::check_places;
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -155,4 +161,93 @@ fn write(connection: &Connection, item: ItemId, fields: &ListedFields) -> rusqli
             fields.acquired_on,
         ])?;
     Ok(())
+}
+
+/// Each line of `list` with the Item it names (items 5 and 6). Koha matches barcodes with
+/// `lc` on both sides; here the exact barcode wins, and among barcodes that differ only in
+/// case, the newest Item.
+pub(crate) fn listed_items(
+    connection: &Connection,
+    list: &ItemList,
+) -> Result<Vec<ListLine>, rusqlite::Error> {
+    let mut ids: Vec<Option<ItemId>> = Vec::with_capacity(list.entries.len());
+    for entry in &list.entries {
+        let id = match list.kind {
+            ListKind::Barcodes => connection
+                .prepare_cached("SELECT id FROM items WHERE barcode = ?1")?
+                .query_row(params![entry], |row| row.get(0))
+                .optional()?,
+            ListKind::ItemNumbers => match entry.parse::<i64>() {
+                Ok(id) => connection
+                    .prepare_cached("SELECT id FROM items WHERE id = ?1")?
+                    .query_row(params![id], |row| row.get(0))
+                    .optional()?,
+                Err(_) => None,
+            },
+        };
+        ids.push(id.map(ItemId));
+    }
+    if list.kind == ListKind::Barcodes && ids.iter().any(Option::is_none) {
+        let folded = folded_barcodes(connection)?;
+        for (id, entry) in ids.iter_mut().zip(&list.entries) {
+            if id.is_none() {
+                *id = folded.get(&entry.to_lowercase()).copied();
+            }
+        }
+    }
+    let mut lines = Vec::with_capacity(ids.len());
+    for (id, entry) in ids.into_iter().zip(&list.entries) {
+        let found = match id {
+            Some(id) => found_item(connection, id)?,
+            None => None,
+        };
+        lines.push(match found {
+            Some(item) => ListLine::Found {
+                entry: entry.clone(),
+                item,
+            },
+            None => ListLine::NotFound(entry.clone()),
+        });
+    }
+    Ok(lines)
+}
+
+/// Every barcode in lower case, with the newest Item that has it.
+fn folded_barcodes(connection: &Connection) -> Result<HashMap<String, ItemId>, rusqlite::Error> {
+    let mut statement = connection
+        .prepare_cached("SELECT id, barcode FROM items WHERE barcode IS NOT NULL ORDER BY id")?;
+    let rows = statement.query_map([], |row| {
+        Ok((ItemId(row.get(0)?), row.get::<_, String>(1)?))
+    })?;
+    let mut folded = HashMap::new();
+    for row in rows {
+        let (id, barcode) = row?;
+        folded.insert(barcode.to_lowercase(), id);
+    }
+    Ok(folded)
+}
+
+/// The report's view of one Item.
+fn found_item(connection: &Connection, item: ItemId) -> Result<Option<FoundItem>, rusqlite::Error> {
+    connection
+        .prepare_cached(
+            "SELECT i.instance_id, i.barcode, n.title, i.call_number, i.home_branch,
+                    i.not_for_loan, i.damaged, i.lost, i.withdrawn, i.restricted,
+                    EXISTS (SELECT 1 FROM loans WHERE item_id = i.id)
+             FROM items i JOIN instances n ON n.id = i.instance_id
+             WHERE i.id = ?1",
+        )?
+        .query_row(params![item.0], |row| {
+            Ok(FoundItem {
+                item,
+                instance: InstanceId(row.get(0)?),
+                barcode: row.get(1)?,
+                title: row.get(2)?,
+                call_number: row.get(3)?,
+                home_branch: BranchId(row.get(4)?),
+                status: status_at(row, 5)?,
+                on_loan: row.get(10)?,
+            })
+        })
+        .optional()
 }

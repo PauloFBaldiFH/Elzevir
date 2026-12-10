@@ -11,6 +11,7 @@ use elzevir_domain::catalog::{
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::catalog::ItemStatus;
 use crate::items::{ItemColumn, RowProblem};
 
 /// Most distinct barcodes or numbers one list holds (item 4; Koha's
@@ -390,6 +391,41 @@ pub struct ListedOutcome {
     pub label: String,
     /// What happened.
     pub result: ItemResult,
+}
+
+/// An Item a line of the list found, as the report shows it (item 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundItem {
+    /// The Item.
+    pub item: ItemId,
+    /// Its Instance.
+    pub instance: InstanceId,
+    /// Its barcode, as stored.
+    pub barcode: Option<String>,
+    /// The title of its Instance.
+    pub title: String,
+    /// Its call number.
+    pub call_number: Option<String>,
+    /// Its home branch.
+    pub home_branch: BranchId,
+    /// Its status numbers.
+    pub status: ItemStatus,
+    /// Whether it is on loan.
+    pub on_loan: bool,
+}
+
+/// One line of the list, read against the catalog (items 5 and 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ListLine {
+    /// The line names this Item.
+    Found {
+        /// The line, as typed.
+        entry: String,
+        /// The Item.
+        item: FoundItem,
+    },
+    /// No Item has this barcode or number.
+    NotFound(String),
 }
 
 #[cfg(test)]
