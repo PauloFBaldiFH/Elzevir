@@ -184,6 +184,12 @@ pub struct WebConfig {
     /// Whether a new expected issue takes the note of the issue received before it
     /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
     pub carry_notes: bool,
+    /// Whether receiving an issue makes the issue before it loanable
+    /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
+    pub previous_issue_loanable: bool,
+    /// Whether an Item made without a barcode is numbered automatically
+    /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
+    pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
@@ -216,6 +222,8 @@ impl Default for WebConfig {
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
+            previous_issue_loanable: false,
+            auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
