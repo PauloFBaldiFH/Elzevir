@@ -712,6 +712,7 @@ fn staff_save_a_suggestion_with_its_note_and_manager() {
             fields,
             Some("Ver preço com a editora".to_owned()),
             manager,
+            None,
             today,
         )
         .unwrap();

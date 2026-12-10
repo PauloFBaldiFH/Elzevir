@@ -156,6 +156,7 @@ const fn refusal_key(refusal: &CurrencyChangeRefusal) -> &'static str {
         CurrencyChangeRefusal::Unknown(_) => "currencies-error-unknown",
         CurrencyChangeRefusal::NoActive => "currencies-error-no-active",
         CurrencyChangeRefusal::ActiveDeleted => "currencies-error-active-deleted",
+        CurrencyChangeRefusal::InUse(_) => "currencies-error-in-use",
     }
 }
 

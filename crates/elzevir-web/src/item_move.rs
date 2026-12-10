@@ -141,8 +141,8 @@ fn read_move(
     }))
 }
 
-/// Up to [`MAX_CHOICES`] Instances the search finds, other than the Item's own.
-fn choices(
+/// Up to [`MAX_CHOICES`] Instances the search finds, other than `own`.
+pub(crate) fn choices(
     index: &dyn SearchIndex,
     t: &I18n,
     query: &str,
@@ -171,7 +171,8 @@ fn choices(
         .collect())
 }
 
-fn record(
+/// The Instance `id` as the dialogs show it; `None` when it does not exist.
+pub(crate) fn record(
     catalog: &dyn CatalogReader,
     id: InstanceId,
 ) -> Result<Option<MoveRecord>, CatalogReadError> {

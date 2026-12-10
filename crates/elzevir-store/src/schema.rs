@@ -936,6 +936,7 @@ const MIGRATIONS: &[&str] = &[
         batch TEXT PRIMARY KEY, selection TEXT NOT NULL,
         committed INTEGER NOT NULL CHECK(committed > 0)
     ) STRICT, WITHOUT ROWID;",
+    include_str!("suggestion_costs.sql"),
     include_str!("serial_items.sql"),
 ];
 

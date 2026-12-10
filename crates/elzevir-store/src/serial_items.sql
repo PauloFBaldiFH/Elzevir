@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 150: the Items of serial issues and the circulation policies a subscription gives them
+-- 151: the Items of serial issues and the circulation policies a subscription gives them
 -- (docs/specs/serials/receiving.md, items 22 and 23; Koha's `serialitems` and the
 -- subscription's `itemtype` and `previousitemtype`). The policies live in their own table
 -- so that a subscription without them needs no row.
