@@ -384,8 +384,9 @@
       "nota": "1 becomes true. See docs/specs/opac/patron-account.md, item 50."
     },
     "autoBarcode": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "config",
+      "campo": "[catalog] auto_barcode",
+      "nota": "incremental only; other formats stay in [koha_legacy]. See docs/specs/serials/receiving.md, item 22.5."
     },
     "AutoClaimReturnStatusOnCheckin": {
       "destino": "revisar",
@@ -1701,8 +1702,9 @@
       "nota": "Koha default (ItemHomeLibrary with holdingbranch): charge for loss at the branch where the item is (lost-items.md, item 4)."
     },
     "makePreviousSerialAvailable": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] previous_issue_loanable",
+      "nota": "See docs/specs/serials/receiving.md, item 23."
     },
     "Mana": {
       "destino": "revisar",
