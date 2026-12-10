@@ -4,18 +4,17 @@ The backup is a consistent SQLite image obtained by the online API from an
 existing read connection. The writable destination connection belongs only to
 the new temporary artifact. No second writer opens the live database. The
 copy includes the SHA-256 manifest and schema version, operational
-configuration, local library configuration, operations, and known secrets.
+configuration, local library configuration and repository objects.
 Restore rebuilds the index, which is excluded from the backup.
 
-The entire compressed tar package is encrypted in age format, per library,
-with a random 256-bit recovery key in the private `backup.key` file.
+Historical .age packages use the private recovery key in `backup.key`.
 The key never appears in the package, arguments, or logs. The export command
-writes only to a new private file. Recovery requires this key, which the
+writes only to a new private file. Legacy recovery requires this key, which the
 panel can export on request.
 
 Publication uses a temporary file and persists it without overwriting.
 Directories, links, and existing files are rejected when a new destination
-is required. The verifier authenticates encryption, enforces entry and size
+is required. The verifier checks the age envelope for legacy files, enforces entry and size
 limits, rejects arbitrary names, links, and directory traversal in the tar
 archive, compares hashes, and runs integrity_check on the extracted database.
 Newer schemas are rejected.
@@ -41,7 +40,7 @@ fictional database.
 
 The Cloudflare account management certificate (`cf-cert.pem`) belongs
 to the elevated operator. The daemon cannot access it, and it is excluded
-from institution backups. Recovery includes the limited connector credentials.
+from institution backups. Full Zstandard backups omit remote credential files.
 To manage the account or DNS after recovery, the operator signs in to
 Cloudflare again. The manifest rejects the reserved filename, including
 case variants.
@@ -59,7 +58,7 @@ operator can select a larger private volume for restore through `TMPDIR`
 The local artifact catalog is separate from the history of 64 jobs. This
 allows retention of up to 365 copies to retain ownership of older files when
 the history screen is truncated. Unregistered files are left alone. Cloud
-plans and their remote ownership catalog travel inside the encrypted package.
+plans and their remote ownership catalog travel inside the backup.
 After restore, cloud schedules remain disabled until explicitly reviewed.
 
 During an elevated restore, the administrator must control the data
@@ -70,7 +69,7 @@ copy of the journal before accepting the marker in the data.
 
 ## Restore through the managed service
 
-The panel validates the file and key before stopping the institution service
+The panel validates the file and any required legacy key before stopping the institution service
 bound to the executable. It then restores, restarts, and requires a healthy
 service. If restore or the health check fails, it stops the service, replaces
 the originals from the private journal, and restarts the previous installation.
@@ -104,10 +103,10 @@ the DACL is secured.
 
 ## Local backup with Zstandard
 
-New archives keep the managed name `elzevir-<id>.age`. The writer
-compresses the tar with Zstandard before encrypting it. The reader detects
-gzip or Zstandard inside the encrypted data and authenticates the end of
-the stream. Zstandard decompression has a maximum window of 8 MiB. The v2
+New archives use `elzevir-<id>.elzevir.zst`. The writer compresses the tar
+with Zstandard. The legacy reader supports gzip and Zstandard inside age envelopes.
+Software updates keep their internal cold rollback image in the legacy format to
+preserve credentials and compatibility with the previous executable. Zstandard decompression has a maximum window of 8 MiB. The v2
 manifest records scope. A full backup's v3 manifest includes one entry per
 digital object referenced by the SQLite image. The reader interprets the v1
 manifest in historical archives as a full institution backup. A full restore
@@ -116,7 +115,7 @@ requires full scope before the service stops.
 In the panel, N opens scope and compression options. Full institution and
 level 3 are the defaults. Levels 1 and 7 favor speed and compression,
 respectively. Database-only includes the manifest and SQLite image.
-The service verifies the encrypted copy before publication. History
+The service verifies the copy before publication. History
 identifies the file and execution phase. The work estimate uses observed
 database and WAL sizes. Actual usage also depends on the size of digital
 objects and auxiliary files, and the volume chosen for temporary data.
@@ -137,5 +136,4 @@ catalog identifies as verified at creation. Enter the SSH user and address
 or alias you use on your computer. The panel shows the SCP command for
 OpenSSH 9 or later and requests a clipboard copy only after an explicit
 action. The destination is the current folder on your computer, which must
-be empty. On a local desktop, Open folder uses the file manager. The encrypted
-archive and recovery key travel separately.
+be empty. On a local desktop, Open folder uses the file manager. For a historical .age archive, keep the recovery key separately.

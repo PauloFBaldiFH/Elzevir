@@ -20,14 +20,18 @@ pub(super) fn notice(directory: &Path) -> Option<(CloudTarget, String)> {
     serde_json::from_slice(&read(&directory.join("cloud-read-result.json"), 2048).ok()?).ok()
 }
 pub(super) fn downloaded(directory: &Path) -> Option<(CloudTarget, PathBuf)> {
-    let (target, id): (CloudTarget, String) =
+    #[derive(serde::Deserialize)]
+    struct Download(
+        CloudTarget,
+        String,
+        #[serde(default)] elzevir_panel::BackupFormat,
+    );
+    let Download(target, id, format) =
         serde_json::from_slice(&read(&directory.join(LAST), 2048).ok()?).ok()?;
     if !valid_id(&id) {
         return None;
     }
-    let path = directory
-        .join("cloud-downloads")
-        .join(format!("elzevir-{id}.age"));
+    let path = directory.join("cloud-downloads").join(format.filename(&id));
     archive::regular(&path).ok()?;
     Some((target, path))
 }
@@ -127,6 +131,8 @@ impl<'a, R: Runner> Session<'a, R> {
                 "1".into(),
                 "--include".into(),
                 "/elzevir-*.age".into(),
+                "--include".into(),
+                "/elzevir-*.elzevir.zst".into(),
                 "--no-mimetype".into(),
             ],
             2 * 1024 * 1024,
@@ -152,7 +158,7 @@ impl<'a, R: Runner> Session<'a, R> {
         }
         let folder = self.directory.join("cloud-downloads");
         crate::backup_cli::make_directory(&folder)?;
-        let name = format!("elzevir-{id}.age");
+        let name = listing.filename(id);
         let remote = destination(self.connection, &target.folder, &name)?;
         let stage = crate::private_temp::directory_in(&folder)
             .map_err(|_| "cannot stage cloud download")?;
@@ -187,6 +193,14 @@ impl<'a, R: Runner> Session<'a, R> {
         }
         self.verify_remote(&remote, &digest)?;
         let output = folder.join(&name);
+        let cached = crate::backup_cli::managed_path(&folder, id)?;
+        if cached != output
+            && cached
+                .try_exists()
+                .map_err(|_| "download cache unavailable")?
+        {
+            return Err("cached download name collision".into());
+        }
         if output.exists() {
             archive::regular(&output)?;
             if archive::hash(&output, &control)? != digest {
@@ -202,7 +216,15 @@ impl<'a, R: Runner> Session<'a, R> {
                 .map_err(|_| "cannot sync download")?;
             std::fs::hard_link(path, output).map_err(|_| "cannot publish verified download")?;
         }
-        publish(self.directory, LAST, &(target, id))
+        publish(
+            self.directory,
+            LAST,
+            &(
+                target,
+                id,
+                elzevir_panel::BackupFormat::from_path(Path::new(&name)),
+            ),
+        )
     }
     fn verify_remote(&self, remote: &str, digest: &str) -> Result<(), String> {
         let output = self.request(
@@ -292,11 +314,24 @@ fn parse_page(
             && let Some(id) = e
                 .path
                 .strip_prefix("elzevir-")
-                .and_then(|s| s.strip_suffix(".age"))
+                .and_then(|s| {
+                    s.strip_suffix(".age")
+                        .or_else(|| s.strip_suffix(".elzevir.zst"))
+                })
                 .filter(|s| valid_id(s))
             && let Ok(size) = u64::try_from(e.size)
             && size <= archive::MAX_DB
-            && files.insert(id.to_owned(), size).is_some()
+            && files
+                .insert(
+                    id.to_owned(),
+                    (
+                        size,
+                        Path::new(&e.path)
+                            .extension()
+                            .is_some_and(|ext| ext == "zst"),
+                    ),
+                )
+                .is_some()
         {
             return Err("ambiguous remote object".into());
         }
@@ -305,16 +340,25 @@ fn parse_page(
     if page == 0 || page > pages {
         return Err("invalid remote page".into());
     }
+    let mut zstandard = Vec::new();
+    let files = files
+        .into_iter()
+        .skip(usize::from(page - 1) * PAGE)
+        .take(PAGE)
+        .map(|(id, (size, zst))| {
+            if zst {
+                zstandard.push(id.clone());
+            }
+            (id, size)
+        })
+        .collect();
     Ok(RemotePage {
         target: target.clone(),
         page,
         pages,
         free,
-        files: files
-            .into_iter()
-            .skip(usize::from(page - 1) * PAGE)
-            .take(PAGE)
-            .collect(),
+        files,
+        zstandard,
     })
 }
 pub(super) fn execute(
@@ -483,6 +527,22 @@ mod tests {
         }
     }
     #[test]
+    fn mixed_formats_keep_the_reviewed_name_and_reject_duplicate_ids() {
+        let id = "a".repeat(32);
+        let legacy = "b".repeat(32);
+        let list = |second: &str| {
+            serde_json::json!([
+                {"Path":format!("elzevir-{id}.elzevir.zst"),"Size":42,"IsDir":false},
+                {"Path":format!("elzevir-{second}.age"),"Size":21,"IsDir":false}
+            ])
+            .to_string()
+        };
+        let page = parse_page(&target(), list(&legacy).as_bytes(), 1, None).unwrap();
+        assert_eq!(page.filename(&id), format!("elzevir-{id}.elzevir.zst"));
+        assert_eq!(page.filename(&legacy), format!("elzevir-{legacy}.age"));
+        assert!(parse_page(&target(), list(&id).as_bytes(), 1, None).is_err());
+    }
+    #[test]
     fn lists_only_bounded_managed_names_and_orders_pages() {
         let target = target();
         let entries=(0..25).rev().map(|n|serde_json::json!({"Path":format!("elzevir-{n:032x}.age"),"Size":42,"IsDir":false})).collect::<Vec<_>>();
@@ -523,9 +583,6 @@ mod tests {
             ),
         )
         .unwrap();
-        let id = "d".repeat(32);
-        let source = dir.path().join(format!("elzevir-{id}.age"));
-        std::fs::write(&source, b"round trip").unwrap();
         let program = Path::new("/usr/bin/rclone");
         let session = Session {
             directory: dir.path(),
@@ -535,36 +592,43 @@ mod tests {
             progress: None,
         };
         let digest = format!("{:x}", sha2::Sha256::digest(b"round trip"));
-        session.upload(&target.folder, &source, &digest).unwrap();
-        session.browse(&target, 1).unwrap();
-        session.download(&target, &id).unwrap();
-        assert_eq!(
-            std::fs::read(downloaded(dir.path()).unwrap().1).unwrap(),
-            b"round trip"
-        );
-        let object = destination(
-            &connection,
-            &target.folder,
-            source.file_name().unwrap().to_str().unwrap(),
-        )
-        .unwrap();
-        assert!(
-            delete_confirmed(
-                dir.path(),
+        for (format, id) in [
+            (elzevir_panel::BackupFormat::Age, "d".repeat(32)),
+            (elzevir_panel::BackupFormat::Zstandard, "e".repeat(32)),
+        ] {
+            let source = dir.path().join(format.filename(&id));
+            std::fs::write(&source, b"round trip").unwrap();
+            session.upload(&target.folder, &source, &digest).unwrap();
+            session.browse(&target, 1).unwrap();
+            session.download(&target, &id).unwrap();
+            assert_eq!(
+                std::fs::read(downloaded(dir.path()).unwrap().1).unwrap(),
+                b"round trip"
+            );
+            let object = destination(
                 &connection,
-                program,
-                &object,
-                &"0".repeat(64),
-                None
+                &target.folder,
+                source.file_name().unwrap().to_str().unwrap(),
             )
-            .is_err()
-        );
-        let stored = remote
-            .path()
-            .join(&target.folder)
-            .join(source.file_name().unwrap());
-        assert!(stored.is_file());
-        delete_confirmed(dir.path(), &connection, program, &object, &digest, None).unwrap();
-        assert!(!stored.exists());
+            .unwrap();
+            assert!(
+                delete_confirmed(
+                    dir.path(),
+                    &connection,
+                    program,
+                    &object,
+                    &"0".repeat(64),
+                    None
+                )
+                .is_err()
+            );
+            let stored = remote
+                .path()
+                .join(&target.folder)
+                .join(source.file_name().unwrap());
+            assert!(stored.is_file());
+            delete_confirmed(dir.path(), &connection, program, &object, &digest, None).unwrap();
+            assert!(!stored.exists());
+        }
     }
 }
