@@ -4170,3 +4170,32 @@ host-dialog-none = No record chosen yet.
 host-dialog-find = Find the record by title, author, ISBN, barcode or record number
 host-dialog-confirm = Choose
 edit-error-host-row = Row { $row }:
+tool-item-batches = Item batches
+item-batches-title = Item batches
+item-batches-intro = Paste or scan barcodes, or send a text file, then read the list. Nothing changes until you apply a change.
+item-batches-list-title = The list
+item-batches-kind = The list holds
+item-batches-kind-barcodes = Barcodes (separated by spaces or lines)
+item-batches-kind-numbers = Item numbers (one per line)
+item-batches-list = Barcodes or Item numbers
+item-batches-file = Or a text file (UTF-8, up to 1 MiB), which takes the place of the box
+item-batches-read = Read list
+item-batches-report = Items in the list
+item-batches-summary = { $found ->
+    [one] 1 Item found
+   *[other] { $found } Items found
+}, { $missing } not found, { $repeated ->
+    [one] 1 repeated line left out
+   *[other] { $repeated } repeated lines left out
+}
+item-batches-barcode = Barcode
+item-batches-item-title = Title
+item-batches-call-number = Call number
+item-batches-branch = Home branch
+item-batches-status = Status
+item-batches-on-loan = On loan
+item-batches-not-found = Not found
+item-batches-error-empty = The list names no barcode or Item number.
+item-batches-error-too-many = The list has { $count } distinct entries; one list takes at most { $max }.
+item-batches-error-too-big = The list is larger than 1 MiB.
+item-batches-error-encoding = The file is not UTF-8 text.

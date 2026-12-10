@@ -4156,3 +4156,35 @@ host-dialog-none = Nenhum registro escolhido ainda.
 host-dialog-find = Busque o registro por título, autor, ISBN, código de barras ou número do registro
 host-dialog-confirm = Escolher
 edit-error-host-row = Linha { $row }:
+tool-item-batches = Lotes de exemplares
+item-batches-title = Lotes de exemplares
+item-batches-intro = Cole ou leia com o leitor os códigos de barras, ou envie um arquivo de texto, e depois leia a lista. Nada muda até você aplicar uma alteração.
+item-batches-list-title = A lista
+item-batches-kind = A lista tem
+item-batches-kind-barcodes = Códigos de barras (separados por espaços ou linhas)
+item-batches-kind-numbers = Números de exemplar (um por linha)
+item-batches-list = Códigos de barras ou números de exemplar
+item-batches-file = Ou um arquivo de texto (UTF-8, até 1 MiB), que substitui a caixa
+item-batches-read = Ler lista
+item-batches-report = Exemplares da lista
+item-batches-summary = { $found ->
+    [one] 1 exemplar encontrado
+   *[other] { $found } exemplares encontrados
+}, { $missing ->
+    [one] 1 não encontrado
+   *[other] { $missing } não encontrados
+}, { $repeated ->
+    [one] 1 linha repetida ignorada
+   *[other] { $repeated } linhas repetidas ignoradas
+}
+item-batches-barcode = Código de barras
+item-batches-item-title = Título
+item-batches-call-number = Número de chamada
+item-batches-branch = Unidade de origem
+item-batches-status = Situação
+item-batches-on-loan = Emprestado
+item-batches-not-found = Não encontrados
+item-batches-error-empty = A lista não tem nenhum código de barras ou número de exemplar.
+item-batches-error-too-many = A lista tem { $count } entradas distintas; uma lista aceita no máximo { $max }.
+item-batches-error-too-big = A lista passa de 1 MiB.
+item-batches-error-encoding = O arquivo não é texto UTF-8.

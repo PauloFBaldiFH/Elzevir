@@ -66,6 +66,7 @@ mod importing;
 mod instance_move;
 mod inventory;
 mod inventory_snapshot;
+mod item_batches;
 mod item_move;
 mod item_status;
 mod items;
@@ -797,6 +798,7 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/inventario",
             get(inventory::form).post(inventory::read),
         )
+        .merge(item_batches::routes())
         .route("/equipe/acervo/fontes/{n}", get(draft_station::answer))
         .route(
             "/equipe/acervo/nova",
