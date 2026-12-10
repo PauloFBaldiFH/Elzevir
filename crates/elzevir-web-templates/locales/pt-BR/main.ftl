@@ -4215,3 +4215,40 @@ item-batches-error-empty = A lista não tem nenhum código de barras ou número 
 item-batches-error-too-many = A lista tem { $count } entradas distintas; uma lista aceita no máximo { $max }.
 item-batches-error-too-big = A lista passa de 1 MiB.
 item-batches-error-encoding = O arquivo não é texto UTF-8.
+item-batches-change = Alterar estes exemplares
+item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
+item-batches-keep = Sem alteração
+item-batches-clear = Limpar
+item-batches-apply = Aplicar aos exemplares encontrados
+item-batches-field-home_branch = Unidade de origem
+item-batches-field-holding_branch = Unidade atual
+item-batches-field-policy = Política de circulação
+item-batches-field-location = Localização na estante
+item-batches-field-collection = Coleção
+item-batches-field-call_number = Número de chamada
+item-batches-field-copy_number = Número do exemplar
+item-batches-field-inventory_number = Tombo
+item-batches-field-price = Preço
+item-batches-field-replacement_price = Preço de reposição
+item-batches-field-acquired_on = Data de aquisição
+item-batches-error-field = Confira o campo "{ $field }": o valor não é aceito.
+item-batches-error-both = O campo "{ $field }" tem valor e Limpar ao mesmo tempo; escolha um.
+item-batches-error-nothing = Escolha ao menos um campo para alterar.
+item-batches-result = Resultado
+item-batches-result-summary = { $changed ->
+    [one] 1 alterado
+   *[other] { $changed } alterados
+}, { $unchanged } sem mudança, { $refused ->
+    [one] 1 recusado
+   *[other] { $refused } recusados
+}, { $missing ->
+    [one] 1 não encontrado
+   *[other] { $missing } não encontrados
+}
+item-batches-outcome = Resultado
+item-batches-detail = Campos ou motivo
+item-batches-changed = Alterado
+item-batches-unchanged = Sem mudança
+item-batches-refused = Recusado
+item-batches-gone = Não encontrado
+item-batches-gone-detail = O exemplar foi apagado depois da leitura da lista.
