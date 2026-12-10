@@ -14,7 +14,10 @@ use axum::routing::{get, post};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::item_list::{ItemList, ListKind, ListLine, ListRefusal, MAX_LIST_BYTES};
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{I18n, ItemBatchReport, ItemBatchRow, StaffItemBatches};
+use elzevir_domain::catalog::ItemId;
+use elzevir_web_templates::{
+    I18n, ItemBatchChange, ItemBatchReport, ItemBatchResult, ItemBatchRow, StaffItemBatches,
+};
 
 use crate::content_media::{MAX_TOKEN_FIELD, bytes};
 use crate::opac::status_key;
@@ -35,10 +38,17 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo/exemplares/lote/leitura",
             post(read).layer(DefaultBodyLimit::max(MAX_READING_BODY)),
         )
+        .route(
+            "/equipe/acervo/exemplares/lote/alteracao",
+            post(crate::item_batch_change::change).layer(DefaultBodyLimit::max(MAX_READING_BODY)),
+        )
 }
 
 /// A staff member with the cataloguing permission (item 1), or the answer to give.
-fn session_of(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Box<Response>> {
+pub(crate) fn session_of(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<ActiveSession, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -59,15 +69,15 @@ async fn form(State(state): State<AppState>, headers: HeaderMap) -> Response {
         kind: ListKind::Barcodes,
         list: String::new(),
     };
-    page(&state, &session, &posted, None, None)
+    page(&state, &session, &posted, Shown::default(), StatusCode::OK)
 }
 
 /// The fields of a reading.
-struct Posted {
-    csrf: String,
-    kind: ListKind,
+pub(crate) struct Posted {
+    pub(crate) csrf: String,
+    pub(crate) kind: ListKind,
     /// The box, or the file when one was sent.
-    list: String,
+    pub(crate) list: String,
 }
 
 /// Why a reading cannot be read, before the list is.
@@ -160,6 +170,38 @@ async fn read(
         Ok(list) => list,
         Err(refusal) => return refused_page(&state, &session, &posted, refusal_text(t, refusal)),
     };
+    let (lines, repeated, codes) = match lines_of(&state, list).await {
+        Ok(read) => read,
+        Err(response) => return *response,
+    };
+    let (report, found) = report(t, &lines, repeated, &codes);
+    let change = crate::item_batch_change::form_of(t, &codes, &found, &[]);
+    let shown = Shown {
+        report: Some(report),
+        change,
+        ..Shown::default()
+    };
+    page(&state, &session, &posted, shown, StatusCode::OK)
+}
+
+/// What the page shows under the list.
+#[derive(Default)]
+pub(crate) struct Shown {
+    /// Why the list or the change was refused, in words.
+    pub(crate) refused: Option<String>,
+    /// The report of the list.
+    pub(crate) report: Option<ItemBatchReport>,
+    /// The change form.
+    pub(crate) change: Option<ItemBatchChange>,
+    /// What the change did.
+    pub(crate) result: Option<ItemBatchResult>,
+}
+
+/// The lines of `list` and the catalog's codes, or the answer when the catalog fails.
+pub(crate) async fn lines_of(
+    state: &AppState,
+    list: ItemList,
+) -> Result<(Vec<ListLine>, usize, CodeLists), Box<Response>> {
     let items = Arc::clone(&state.inner.staff_ports.items);
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
@@ -167,36 +209,49 @@ async fn read(
         Ok::<_, elzevir_app::catalog::CatalogReadError>((lines, list.repeated, catalog.codes()?))
     })
     .await;
-    let Ok(Ok((lines, repeated, codes))) = read else {
-        return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
-    };
-    let report = report(t, &lines, repeated, &codes);
-    page(&state, &session, &posted, None, Some(report))
+    match read {
+        Ok(Ok(read)) => Ok(read),
+        _ => Err(Box::new(
+            (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response(),
+        )),
+    }
 }
 
 /// The words of a refused list.
-fn refusal_text(t: &I18n, refusal: ListRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: ListRefusal) -> String {
     match refusal {
         ListRefusal::TooMany { count, max } => t.get_numbers(
             "item-batches-error-too-many",
             &[("count", number(count)), ("max", number(max))],
         ),
-        _ => t.get("item-batches-error-empty"),
+        ListRefusal::NothingToChange => t.get("item-batches-error-nothing"),
+        ListRefusal::FieldTwice(column) | ListRefusal::TooLong(column) => t.get_texts(
+            "item-batches-error-field",
+            &[("field", &t.get(&field_key(column.name())))],
+        ),
+        ListRefusal::Empty => t.get("item-batches-error-empty"),
     }
 }
 
-fn number(value: usize) -> u64 {
+pub(crate) fn number(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
 
 /// The report of the list (item 6): the Items found in its order, then the lines no
 /// Item answers.
-fn report(t: &I18n, lines: &[ListLine], repeated: usize, codes: &CodeLists) -> ItemBatchReport {
+pub(crate) fn report(
+    t: &I18n,
+    lines: &[ListLine],
+    repeated: usize,
+    codes: &CodeLists,
+) -> (ItemBatchReport, Found) {
     let mut rows = Vec::new();
+    let mut items = Vec::new();
     let mut missing = Vec::new();
     for line in lines {
         match line {
             ListLine::Found { entry, item } => {
+                items.push(item.item);
                 let mut status = Vec::new();
                 if !item.status.is_available() {
                     status.push(t.get(status_key(item.status)));
@@ -219,7 +274,11 @@ fn report(t: &I18n, lines: &[ListLine], repeated: usize, codes: &CodeLists) -> I
             ListLine::NotFound(entry) => missing.push(entry.clone()),
         }
     }
-    ItemBatchReport {
+    let found = Found {
+        items,
+        missing: missing.len(),
+    };
+    let report = ItemBatchReport {
         summary: t.get_numbers(
             "item-batches-summary",
             &[
@@ -230,7 +289,21 @@ fn report(t: &I18n, lines: &[ListLine], repeated: usize, codes: &CodeLists) -> I
         ),
         rows,
         missing,
-    }
+    };
+    (report, found)
+}
+
+/// The Items a report found and how many lines it did not.
+pub(crate) struct Found {
+    /// The Items, in the list's order.
+    pub(crate) items: Vec<ItemId>,
+    /// Lines not found.
+    pub(crate) missing: usize,
+}
+
+/// The message key of a field's label.
+pub(crate) fn field_key(name: &str) -> String {
+    format!("item-batches-field-{name}")
 }
 
 fn refused_page(
@@ -239,24 +312,36 @@ fn refused_page(
     posted: &Posted,
     text: String,
 ) -> Response {
-    let mut response = page(state, session, posted, Some(text), None);
-    *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
-    response
+    let shown = Shown {
+        refused: Some(text),
+        ..Shown::default()
+    };
+    page(
+        state,
+        session,
+        posted,
+        shown,
+        StatusCode::UNPROCESSABLE_ENTITY,
+    )
 }
 
-fn page(
+pub(crate) fn page(
     state: &AppState,
     session: &ActiveSession,
     posted: &Posted,
-    refused: Option<String>,
-    report: Option<ItemBatchReport>,
+    shown: Shown,
+    status: StatusCode,
 ) -> Response {
-    render(&StaffItemBatches {
+    let mut response = render(&StaffItemBatches {
         t: &state.inner.i18n,
         csrf: &session.csrf,
         numbers: posted.kind == ListKind::ItemNumbers,
         list: posted.list.clone(),
-        refused,
-        report,
-    })
+        refused: shown.refused,
+        report: shown.report,
+        change: shown.change,
+        result: shown.result,
+    });
+    *response.status_mut() = status;
+    response
 }

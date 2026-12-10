@@ -166,6 +166,102 @@ pub enum ListSet {
     AcquiredOn(Option<Date>),
 }
 
+impl ListColumn {
+    /// Every field, in the form's order.
+    pub const ALL: [Self; 11] = [
+        Self::HomeBranch,
+        Self::HoldingBranch,
+        Self::Policy,
+        Self::Location,
+        Self::Collection,
+        Self::CallNumber,
+        Self::CopyNumber,
+        Self::InventoryNumber,
+        Self::Price,
+        Self::ReplacementPrice,
+        Self::AcquiredOn,
+    ];
+
+    /// The field's name in the form and in the JSON of a result.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::HomeBranch => "home_branch",
+            Self::HoldingBranch => "holding_branch",
+            Self::Policy => "policy",
+            Self::Location => "location",
+            Self::Collection => "collection",
+            Self::CallNumber => "call_number",
+            Self::CopyNumber => "copy_number",
+            Self::InventoryNumber => "inventory_number",
+            Self::Price => "price",
+            Self::ReplacementPrice => "replacement_price",
+            Self::AcquiredOn => "acquired_on",
+        }
+    }
+
+    /// Whether "Clear" empties the field: every Item keeps a branch and a policy.
+    #[must_use]
+    pub const fn clears(self) -> bool {
+        !matches!(self, Self::HomeBranch | Self::HoldingBranch | Self::Policy)
+    }
+
+    /// The change a form asks of this field (item 7): `None` for "No change".
+    ///
+    /// # Errors
+    /// This column, when the value is not one the field takes (a price that is not
+    /// money, a date that is not `YYYY-MM-DD`, an id that is not a number) or "Clear"
+    /// is asked of a field that cannot be empty.
+    pub fn posted(self, choice: FormChoice<'_>) -> Result<Option<ListSet>, Self> {
+        let value = match choice {
+            FormChoice::Keep => return Ok(None),
+            FormChoice::Clear if !self.clears() => return Err(self),
+            FormChoice::Clear => None,
+            FormChoice::Set(value) => Some(value.trim()),
+        };
+        let id = |value: Option<&str>| -> Result<Option<i64>, Self> {
+            value
+                .map(|value| value.parse::<i64>().map_err(|_| self))
+                .transpose()
+        };
+        let text = |value: Option<&str>| value.map(str::to_owned);
+        let money = |value: Option<&str>| -> Result<Option<Money>, Self> {
+            value
+                .map(|value| crate::marc_mapping::items::cents(value).ok_or(self))
+                .transpose()
+        };
+        let set = match self {
+            Self::HomeBranch => ListSet::HomeBranch(BranchId(id(value)?.ok_or(self)?)),
+            Self::HoldingBranch => ListSet::HoldingBranch(BranchId(id(value)?.ok_or(self)?)),
+            Self::Policy => ListSet::Policy(PolicyId(id(value)?.ok_or(self)?)),
+            Self::Location => ListSet::Location(id(value)?.map(SublocationId)),
+            Self::Collection => ListSet::Collection(id(value)?.map(CollectionId)),
+            Self::CallNumber => ListSet::CallNumber(text(value)),
+            Self::CopyNumber => ListSet::CopyNumber(text(value)),
+            Self::InventoryNumber => ListSet::InventoryNumber(text(value)),
+            Self::Price => ListSet::Price(money(value)?),
+            Self::ReplacementPrice => ListSet::ReplacementPrice(money(value)?),
+            Self::AcquiredOn => ListSet::AcquiredOn(
+                value
+                    .map(|value| value.parse::<Date>().map_err(|_| self))
+                    .transpose()?,
+            ),
+        };
+        Ok(Some(set))
+    }
+}
+
+/// What a form asks of one field (item 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormChoice<'a> {
+    /// "No change".
+    Keep,
+    /// This value.
+    Set(&'a str),
+    /// "Clear".
+    Clear,
+}
+
 impl ListSet {
     /// The field this change sets.
     #[must_use]
@@ -521,6 +617,49 @@ mod tests {
         )
         .unwrap();
         assert_eq!(change.set, [ListSet::CopyNumber(None)]);
+    }
+
+    #[test]
+    fn a_form_choice_becomes_a_change_or_names_its_field() {
+        assert_eq!(ListColumn::Price.posted(FormChoice::Keep), Ok(None));
+        assert_eq!(
+            ListColumn::Price.posted(FormChoice::Set(" 12,50 ")),
+            Ok(Some(ListSet::Price(Some(Money(1250)))))
+        );
+        assert_eq!(
+            ListColumn::Price.posted(FormChoice::Set("doze")),
+            Err(ListColumn::Price)
+        );
+        assert_eq!(
+            ListColumn::AcquiredOn.posted(FormChoice::Set("2026-03-09")),
+            Ok(Some(ListSet::AcquiredOn(Some(jiff::civil::date(
+                2026, 3, 9
+            )))))
+        );
+        assert_eq!(
+            ListColumn::AcquiredOn.posted(FormChoice::Set("9/3/2026")),
+            Err(ListColumn::AcquiredOn)
+        );
+        assert_eq!(
+            ListColumn::Location.posted(FormChoice::Clear),
+            Ok(Some(ListSet::Location(None)))
+        );
+        assert_eq!(
+            ListColumn::Policy.posted(FormChoice::Clear),
+            Err(ListColumn::Policy)
+        );
+        assert_eq!(
+            ListColumn::HomeBranch.posted(FormChoice::Set("3")),
+            Ok(Some(ListSet::HomeBranch(BranchId(3))))
+        );
+        assert_eq!(
+            ListColumn::HomeBranch.posted(FormChoice::Set("x")),
+            Err(ListColumn::HomeBranch)
+        );
+        assert_eq!(
+            ListColumn::CallNumber.posted(FormChoice::Clear),
+            Ok(Some(ListSet::CallNumber(None)))
+        );
     }
 
     #[test]

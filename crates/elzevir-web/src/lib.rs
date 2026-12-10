@@ -66,6 +66,7 @@ mod importing;
 mod instance_move;
 mod inventory;
 mod inventory_snapshot;
+mod item_batch_change;
 mod item_batches;
 mod item_move;
 mod item_status;

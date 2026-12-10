@@ -2642,6 +2642,11 @@ main:has(.currencies) { max-width: 60rem; }
 .item-batch-scroll { overflow-x: auto; }
 .item-batch-missing-title { margin: 18px 0 6px; font-size: 1rem; }
 .item-batch-missing { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.item-batch-change, .item-batch-result { margin-top: 20px; }
+.item-batch-text .currency-check { padding-bottom: 0; font-weight: 400; }
+.item-batch-state-changed { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 600; }
+.item-batch-state-refused { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); font-weight: 600; }
+.item-batch-state-unchanged, .item-batch-state-gone { color: var(--elzevir-color-muted); border-style: dashed; }
 @media (max-width: 36rem) {
   .currency-table thead { display: none; }
   .currency-table, .currency-table tbody, .currency-table tr { display: block; }
