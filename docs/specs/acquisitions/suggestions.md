@@ -38,6 +38,7 @@ The order line made from a suggestion and the receipt that makes it available be
    - the Instance it was suggested from, or that was ordered for it (items 8 and 21), or none;
    - the patron who suggested it, or none once that patron is anonymized (item 27);
    - status, the days and staff accounts of item 15, the staff reason, the staff note, the manager and the archive flag (items 15 to 20).
+   - the fund, price and currency staff give it, and its total ([budgets, funds and currencies](budgets.md), item 21).
 
    Text is stored as typed, trimmed at the ends, with control characters refused, and escaped on every page. Koha scrubs HTML out of the reader's fields (`C4::Scrubber`); escaping keeps what the reader typed and shows it as text.
 2. **One rule, one place.** The status machine, the limits and the identical-suggestion check are pure functions in `elzevir_domain::suggestion`, with today's date passed in. The web and the writer call them; no handler decides on its own.
@@ -163,4 +164,3 @@ Purchase suggestions are not a parity area (CLAUDE.md, Koha parity): the interfa
 - Custom statuses (`SUGGEST_STATUS`, none on the copy).
 - E-mail to the library on a new suggestion (`EmailPurchaseSuggestions`, off on the copy), to a new manager (`NOTIFY_MANAGER`), and the reminder of unprocessed suggestions to a fund's owner (`TO_PROCESS`, `misc/cronjobs/notice_unprocessed_suggestions.pl`), which needs the funds of task 11.3.
 - A hold placed for the reader when the order arrives (`PlaceHoldsOnOrdersFromSuggestions`, off on the copy).
-- The suggestion's price, currency and fund, which come with task 11.3.
