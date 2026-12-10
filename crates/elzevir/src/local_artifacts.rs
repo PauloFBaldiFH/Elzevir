@@ -73,12 +73,18 @@ pub(crate) fn panel_history(
         .take(365)
         .map(|id| {
             // A missing or unreadable file remains a visible catalogue entry.
-            let metadata = regular_folder
+            let archive = regular_folder
                 .then(|| crate::backup_cli::artifact(directory, id).ok())
-                .flatten()
+                .flatten();
+            let metadata = archive
+                .as_ref()
                 .and_then(|p| std::fs::symlink_metadata(p).ok())
                 .filter(|m| m.is_file() && m.len() > 0);
             elzevir_panel::BackupArtifact {
+                format: archive
+                    .as_deref()
+                    .map(elzevir_panel::BackupFormat::from_path)
+                    .unwrap_or_default(),
                 id: id.clone(),
                 bytes: metadata.as_ref().map(std::fs::Metadata::len),
                 modified: metadata
@@ -138,6 +144,20 @@ pub(crate) fn retain(directory: &Path, keep: u16) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_names_resolve_and_conflicting_ids_are_refused() {
+        use elzevir_panel::BackupFormat;
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("backups");
+        std::fs::create_dir(&folder).unwrap();
+        let id = "aa".repeat(16);
+        let old = folder.join(BackupFormat::Age.filename(&id));
+        std::fs::write(&old, b"legacy").unwrap();
+        assert_eq!(crate::backup_cli::artifact(root.path(), &id).unwrap(), old);
+        let current = folder.join(BackupFormat::Zstandard.filename(&id));
+        std::fs::write(current, b"current").unwrap();
+        assert!(crate::backup_cli::artifact(root.path(), &id).is_err());
+    }
     #[test]
     fn observation_requires_a_retained_regular_file_and_an_intact_catalog() {
         use elzevir_panel::LocalBackup;

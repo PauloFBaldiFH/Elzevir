@@ -42,7 +42,12 @@ impl Picker {
             if archive { Kind::Archive } else { Kind::Key },
             ids.iter()
                 .rev()
-                .map(|id| format!("elzevir-{id}.age"))
+                .flat_map(|id| {
+                    [
+                        crate::BackupFormat::Zstandard.filename(id),
+                        crate::BackupFormat::Age.filename(id),
+                    ]
+                })
                 .collect(),
             selected_file
                 .map(std::path::Path::new)

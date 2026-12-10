@@ -81,11 +81,7 @@ pub(crate) fn rows(
             if let Some(phase) = job.phase {
                 rows.push(Line::from(messages.get(phase)));
             }
-            if job.action == "op-backup-now" {
-                rows.push(Line::from(format!("elzevir-{}.age", text(&job.id))));
-            } else {
-                rows.push(Line::from(text(&job.id)));
-            }
+            rows.push(Line::from(text(&job.id)));
         }
     }
     rows
@@ -271,8 +267,8 @@ fn file_rows(
         for (i, (id, size)) in r.files.iter().enumerate() {
             let marker = if Some(i) == index { ">" } else { " " };
             rows.push(Line::from(format!(
-                "{marker} elzevir-{}.age   {size} B",
-                text(id)
+                "{marker} {}   {size} B",
+                r.filename(&text(id))
             )));
         }
     } else {
@@ -423,7 +419,7 @@ fn destination_header(
             id, destination, ..
         }) => {
             header.push(Line::from(text(destination)));
-            header.push(Line::from(format!("elzevir-{}.age", text(id))));
+            header.push(Line::from(text(id)));
             header.push(Line::from(
                 messages.get(form.notice.unwrap_or("storage-recovery-help")),
             ));
@@ -432,7 +428,7 @@ fn destination_header(
         crate::Operation::Cloud(crate::CloudOperation::StoreObject {
             id, destination, ..
         }) => {
-            header.push(Line::from(format!("elzevir-{}.age", text(id))));
+            header.push(Line::from(text(id)));
             header.push(Line::from(text(destination)));
             header.push(Line::from(messages.get("storage-review")));
             None
@@ -449,7 +445,7 @@ fn destination_header(
         }
         crate::Operation::Cloud(crate::CloudOperation::Remote(target, cmd)) => {
             if let crate::RemoteCommand::Download(id) = cmd {
-                header.push(Line::from(format!("elzevir-{}.age", text(id))));
+                header.push(Line::from(text(id)));
             }
             Some((&target.connection, Some(&target.folder)))
         }

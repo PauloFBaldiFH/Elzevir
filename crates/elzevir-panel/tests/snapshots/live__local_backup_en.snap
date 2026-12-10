@@ -9,7 +9,7 @@ expression: "screen(&panel, language)"
 
   Local copy                                    Cloud                                          Schedules
   Not read                      +Confirmed operation-------------------------------------------------------+
-                                | Create encrypted backup                                                  |
+                                | Create backup                                                            |
                                 | Biblioteca de teste                                                      |
   Recent local copies           | Observed active staff sessions: Not read                                 |
   Local backup status unavailabl| Estimated working space: 12 MiB                                          |spect the archive.

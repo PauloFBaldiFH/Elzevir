@@ -176,7 +176,7 @@ def exercise(binary, root, server, env):
                 send = {"type": "configure_cloud", "action": {"action": "store_object",
                         "id": backup, "binding": binding}}
                 receipt = data / f"webdav-copy-{backup}.json"
-                original = (data / "backups" / f"elzevir-{backup}.age").read_bytes()
+                original = (data / "backups" / f"elzevir-{backup}.elzevir.zst").read_bytes()
                 start_job(info, send)
                 assert server.stored.wait(15)
                 app.kill()
@@ -196,12 +196,12 @@ def exercise(binary, root, server, env):
                 wait_job(info, start_job(info, send), "completed")
                 assert server.reads > reads and server.puts == 1
                 assert json.loads(receipt.read_bytes()) == {
-                    "binding": binding, "sha256": hashlib.sha256(original).hexdigest()}
+                    "format": "zstandard", "binding": binding, "sha256": hashlib.sha256(original).hexdigest()}
                 recover = {"type": "configure_cloud", "action": {"action": "recover_object",
                            "id": backup, "binding": binding, "folder": str(data / "backups")}}
                 failure = wait_job(info, start_job(info, recover), "failed")
                 assert failure["storage_failure"] == "occupied"
-                assert (data / "backups" / f"elzevir-{backup}.age").read_bytes() == original
+                assert (data / "backups" / f"elzevir-{backup}.elzevir.zst").read_bytes() == original
                 destination = root / "Recuperação WebDAV"
                 recover["action"]["folder"] = str(destination)
                 failure = wait_job(info, start_job(info, recover), "failed")
@@ -241,7 +241,7 @@ def exercise(binary, root, server, env):
 
                 server.interrupt_download = False
                 wait_job(info, start_job(info, recover), "completed")
-                recovered = destination / f"elzevir-{backup}.age"
+                recovered = destination / f"elzevir-{backup}.elzevir.zst"
                 assert list(destination.iterdir()) == [recovered]
                 assert recovered.read_bytes() == original and server.puts == 1
                 verify_recovered(binary, data, recovered, backup, env)
@@ -253,23 +253,24 @@ def exercise(binary, root, server, env):
 
 
 def verify_recovered(binary, data, archive, backup, env):
-    key = archive.parent / "recovery.key"
-    subprocess.run([binary, "backup", "key", "--data-dir", data, "--output", key],
-                   check=True, env=env)
-    verify = [binary, "backup", "verify", "--input", archive, "--recovery-key", key]
-    exported = key.read_bytes()
-    key.write_bytes(b"not a recovery key")
-    invalid = subprocess.run(verify, capture_output=True, env=env)
-    assert invalid.returncode != 0 and b"invalid backup key" in invalid.stderr
-    key.chmod(0o644)
-    try:
-        exposed = subprocess.run(verify, capture_output=True, env=env)
-        assert exposed.returncode != 0 and b"must be private" in exposed.stderr
-    finally:
-        key.chmod(0o600)
-    key.write_bytes(exported)
+    assert not (data / "backup.key").exists()
+    verify = [binary, "backup", "verify", "--input", archive]
     verified = subprocess.run(verify, capture_output=True, check=True, env=env)
     assert json.loads(verified.stdout)["id"] == backup
+
+    fixture = Path(__file__).resolve().parents[1] / "crates/elzevir/tests/data/gzip-v1"
+    key = archive.parent / "legacy.key"
+    key.write_bytes(b"not a recovery key")
+    key.chmod(0o600)
+    legacy = [binary, "backup", "verify", "--input", fixture / "library.age", "--recovery-key", key]
+    invalid = subprocess.run(legacy, capture_output=True, env=env)
+    assert invalid.returncode != 0 and b"invalid backup key" in invalid.stderr
+    key.write_bytes((fixture / "fixture.key").read_bytes())
+    key.chmod(0o644)
+    exposed = subprocess.run(legacy, capture_output=True, env=env)
+    assert exposed.returncode != 0 and b"must be private" in exposed.stderr
+    key.chmod(0o600)
+    subprocess.run(legacy, capture_output=True, check=True, env=env)
 
 
 def logins(database):
@@ -284,12 +285,11 @@ def restore_disposable_institution(binary, root, archive, env):
     subprocess.run([binary, "init", "--data-dir", target, "--config", config, "--name",
                     "Restore target", "--login", "before-restore", "--password-stdin"],
                    input=b"Disposable-Passphrase-12345!\n", check=True, env=env)
-    # Model a reinstall with an independently named offline archive and exported key.
-    offline_archive = archive.with_name("Acervo recuperado.age")
+    # Model a reinstall with an independently named offline archive without a recovery key.
+    offline_archive = archive.with_name("Acervo recuperado.elzevir.zst")
     archive.rename(offline_archive)
     assert not list(target.glob("webdav-copy-*.json"))
-    restore = [binary, "backup", "restore", "--input", offline_archive, "--recovery-key",
-               archive.parent / "recovery.key", "--data-dir", target, "--config", config]
+    restore = [binary, "backup", "restore", "--input", offline_archive, "--data-dir", target, "--config", config]
     database = target / "elzevir.db"
     original_config = config.read_bytes()
     refused = subprocess.run(restore, capture_output=True, env=env)
