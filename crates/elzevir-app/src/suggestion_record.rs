@@ -24,8 +24,9 @@ pub struct SuggestionUpdate {
     pub staff_note: Option<String>,
     /// The manager; none when `None`.
     pub manager: Option<StaffId>,
-    /// The fund and price (budgets item 21); the writer computes the total.
-    pub cost: SuggestionCost,
+    /// The fund and price (budgets item 21), which the writer computes the total of;
+    /// `None` leaves the stored ones as they are.
+    pub cost: Option<SuggestionCost>,
     /// Today in the library time zone, the day of the last change.
     pub today: Date,
 }
@@ -41,7 +42,7 @@ impl SuggestionUpdate {
         fields: SuggestionFields,
         staff_note: Option<String>,
         manager: Option<StaffId>,
-        cost: SuggestionCost,
+        cost: Option<SuggestionCost>,
         today: Date,
     ) -> Result<Self, SuggestionRefusal> {
         let fields = checked_fields(fields)?;
@@ -125,7 +126,7 @@ mod tests {
             fields.clone(),
             Some("   ".to_owned()),
             None,
-            SuggestionCost::default(),
+            None,
             today,
         )
         .unwrap();
@@ -137,7 +138,7 @@ mod tests {
                 fields.clone(),
                 Some("x".repeat(MAX_NOTE_CHARS + 1)),
                 None,
-                SuggestionCost::default(),
+                None,
                 today,
             ),
             Err(SuggestionRefusal::BadField(SuggestionField::Note))
@@ -148,7 +149,7 @@ mod tests {
                 SuggestionFields::default(),
                 None,
                 None,
-                SuggestionCost::default(),
+                None,
                 today
             ),
             Err(SuggestionRefusal::BadField(SuggestionField::Title))

@@ -26,7 +26,6 @@ use elzevir_app::purchase_suggestions::{
 };
 use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_app::suggestion_record::{ManagerChoice, StaffMark, SuggestionUpdate};
 use elzevir_app::suggestion_worklist::{
     StaffChange, SuggestionBatch, WorklistQuery, WorklistSearch,
@@ -713,7 +712,7 @@ fn staff_save_a_suggestion_with_its_note_and_manager() {
             fields,
             Some("Ver preço com a editora".to_owned()),
             manager,
-            SuggestionCost::default(),
+            None,
             today,
         )
         .unwrap();

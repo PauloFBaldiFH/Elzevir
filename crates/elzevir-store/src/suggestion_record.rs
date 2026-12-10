@@ -101,7 +101,12 @@ pub(crate) fn update(
     if changed == 0 {
         return Err(refused(SuggestionRefusal::UnknownSuggestion));
     }
-    crate::suggestion_costs::write(connection, actor, update.id, &update.cost, fields.quantity)
+    match &update.cost {
+        Some(cost) => {
+            crate::suggestion_costs::write(connection, actor, update.id, cost, fields.quantity)
+        }
+        None => Ok(()),
+    }
 }
 
 /// A day column and the login of its account column, when the day is set.

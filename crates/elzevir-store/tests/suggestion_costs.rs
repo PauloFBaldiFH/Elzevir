@@ -121,6 +121,16 @@ impl Library {
         quantity: Option<u16>,
         cost: SuggestionCost,
     ) -> Result<(), SuggestionRefusal> {
+        self.update(who, quantity, Some(cost))
+    }
+
+    /// Saves the suggestion as `who`; `None` leaves the stored cost alone.
+    fn update(
+        &self,
+        who: StaffId,
+        quantity: Option<u16>,
+        cost: Option<SuggestionCost>,
+    ) -> Result<(), SuggestionRefusal> {
         let fields = SuggestionFields {
             title: "Um livro fictício".to_owned(),
             quantity,
@@ -178,6 +188,9 @@ fn the_total_is_the_price_times_the_copies_times_the_rate_when_saved() {
         .unwrap();
     assert_eq!(library.cost().total, Some(total(171_111_150)));
     library.save(library.buyer, Some(3), cost).unwrap();
+    assert_eq!(library.cost().total, Some(total(157_500_000)));
+    // A save without cost fields leaves the stored cost and total as they are.
+    library.update(library.clerk, Some(5), None).unwrap();
     assert_eq!(library.cost().total, Some(total(157_500_000)));
     // Without a currency the price is in the active one, and without a quantity it is
     // one copy.
