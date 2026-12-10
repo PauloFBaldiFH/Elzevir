@@ -164,3 +164,144 @@ async fn the_screen_needs_a_session_its_token_and_the_cataloguing_permission() {
         StatusCode::FORBIDDEN
     );
 }
+
+const CHANGE: &str = "/equipe/acervo/exemplares/lote/alteracao";
+
+/// The report of `000123 NOPE`, read by a cataloguer of an app over `editor`.
+async fn report_page(app: &Router, ana: &str) -> String {
+    let page = body(send(app, get(PAGE, Some(ana), None)).await).await;
+    let token = form_token(&page);
+    body(
+        send(
+            app,
+            reading(ana, &[("csrf", &token), ("list", "000123 NOPE")], None),
+        )
+        .await,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn the_items_found_change_and_the_result_counts_each_one() {
+    use elzevir_app::item_list::ListSet;
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let report = report_page(&app, &ana).await;
+    // The form sends back the Items found and the count not found (item 8).
+    assert!(report.contains(r#"action="/equipe/acervo/exemplares/lote/alteracao""#));
+    assert!(report.contains(r#"<input type="hidden" name="item" value="3">"#));
+    assert!(report.contains(r#"<input type="hidden" name="missing" value="1">"#));
+    assert!(report.contains(r#"name="call_number-clear""#));
+    assert!(report.contains(r#"<option value="none">Clear</option>"#));
+    let token = form_token(&report);
+    let form = format!(
+        "csrf={token}&kind=barcodes&list=000123+NOPE&missing=1&item=3\
+         &home_branch=&location=none&call_number=+869.3+S586+&price=12%2C50&copy_number-clear=1"
+    );
+    let response = send(&app, post_form(CHANGE, Some(&ana), &form)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let page = body(response).await;
+    assert!(page.contains("1 changed, 0 unchanged, 0 refused, 1 not found"));
+    assert!(page.contains("Shelving location, Call number, Copy number, Price"));
+    // The list stays in the box to be read again.
+    assert!(page.contains("000123 NOPE"));
+    let edits = editor.0.lock().unwrap();
+    let Some((_, Edit::ItemList(change))) = edits.last() else {
+        panic!("no list change");
+    };
+    assert_eq!(change.items, [ItemId(3)]);
+    assert_eq!(
+        change.set,
+        [
+            ListSet::Location(None),
+            ListSet::CallNumber(Some("869.3 S586".to_owned())),
+            ListSet::CopyNumber(None),
+            ListSet::Price(Some(elzevir_domain::catalog::Money(1250))),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_change_the_form_cannot_read_comes_back_with_the_report_and_its_values() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let report = report_page(&app, &ana).await;
+    let token = form_token(&report);
+    let base = format!("csrf={token}&kind=barcodes&list=000123+NOPE&missing=1&item=3");
+    for (fields, message) in [
+        (
+            "&price=doze",
+            "Check the field \"Price\": the value is not one it takes.",
+        ),
+        (
+            "&acquired_on=9%2F3%2F2026",
+            "Check the field \"Acquisition date\"",
+        ),
+        (
+            "&call_number=869&call_number-clear=1",
+            "The field \"Call number\" has a value and Clear at once; choose one.",
+        ),
+        ("&policy=none", "Check the field \"Circulation policy\""),
+        ("", "Choose at least one field to change."),
+    ] {
+        let response = send(
+            &app,
+            post_form(CHANGE, Some(&ana), &format!("{base}{fields}")),
+        )
+        .await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{fields}"
+        );
+        let page = body(response).await;
+        assert!(
+            page.contains(&message.replace('"', "&#34;")),
+            "{fields}: {page}"
+        );
+        // The report is read again, and the form keeps what was typed.
+        assert!(page.contains("Dom Casmurro"));
+        assert!(page.contains(r#"<input type="hidden" name="item" value="3">"#));
+    }
+    let page = body(
+        send(
+            &app,
+            post_form(CHANGE, Some(&ana), &format!("{base}&price=doze")),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains(r#"value="doze""#));
+    assert!(editor.0.lock().unwrap().is_empty(), "nothing was sent");
+    // An Item number that is not a number is a broken form.
+    let broken = send(
+        &app,
+        post_form(CHANGE, Some(&ana), &format!("csrf={token}&item=x&price=1")),
+    )
+    .await;
+    assert_eq!(broken.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_change_needs_its_token_and_the_cataloguing_permission() {
+    let app = app();
+    let bia = signed_in_as(&app, "bia").await;
+    assert_eq!(
+        send(&app, post_form(CHANGE, Some(&bia), "csrf=x&item=3&price=1"))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    let ana = signed_in(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            post_form(CHANGE, Some(&ana), "csrf=wrong&item=3&price=1")
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+}
