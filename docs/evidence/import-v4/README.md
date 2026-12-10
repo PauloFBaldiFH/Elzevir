@@ -407,7 +407,7 @@ tuple prefixes after checking the column positions against the dump DDL.
 | Search documents after cutover | 18,919 |
 | Patrons | 1 |
 | Returned loans accounted for by native verification | 10 |
-| Standalone authority rows outside cutover | 1 |
+| Standalone authority rows reported by native verification | 1 |
 
 `verify-koha` checks original bytes, item fields, and circulation by source
 key. The script also queries SQLite read-only and independently decodes the SQL escapes in every metadata cell, compares
@@ -418,9 +418,8 @@ affected number.
 
 The cutover report accounts separately for unsupported borrower columns and
 8,318 excluded account offsets in this fixture. The ten returned loans are
-retained without patron history. Standalone authority ingestion requires its
-own native authority review. These results cover the dedicated Koha cutover
-command. The reviewed multi-class MariaDB workflow remains a separate milestone.
+retained without patron history. The dedicated Koha cutover also imports
+standalone authorities. The reviewed multi-class MariaDB workflow remains a separate milestone.
 
 ### Reviewed MariaDB authority from the same snapshot
 
@@ -439,7 +438,9 @@ has zero bibliographic instances, items, patrons and loans after confirmation.
 | Selected XML | 1,244 bytes |
 | XML SHA-256 | `c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7` |
 
-Run from the repository root. The full-size rehearsal needs temporary space
+Run from the repository root. Set `ELZEVIR_TEST_KOHA_DUMP` to the local
+path of the sanitized gzip listed in `corpus.tsv` when using an external copy.
+The full-size rehearsal needs temporary space
 for the decompressed dump and its staged copy. The default suite also exercises
 the same CLI and Staff workflow with operator-defined table and column names.
 

@@ -5,6 +5,7 @@ import csv
 import gzip
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -18,6 +19,7 @@ from xml.etree import ElementTree
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CORPUS = ROOT / "samples-import-tool"
+KOHA_DUMP = Path(os.environ.get("ELZEVIR_TEST_KOHA_DUMP", CORPUS / "koha sql sample.gz"))
 FIXTURES = ROOT / "crates/elzevir-store/tests/data/import-v4"
 
 
@@ -27,7 +29,7 @@ def verify_manifest():
     with (HERE / "corpus.tsv").open() as manifest:
         for row in csv.DictReader(manifest, delimiter="\t"):
             assert row["perfil"] in profiles
-            path = CORPUS / row["arquivo"]
+            path = KOHA_DUMP if row["arquivo"] == "koha sql sample.gz" else CORPUS / row["arquivo"]
             assert path.stat().st_size == int(row["bytes"])
             with path.open("rb") as src:
                 assert hashlib.file_digest(src, "sha256").hexdigest() == row["sha256"], path
@@ -111,7 +113,7 @@ def verify_source_oracles(native_koha=None):
     size = 0
     source_sha = hashlib.sha256()
     table = None
-    with gzip.open(CORPUS / "koha sql sample.gz", "rb") as src:
+    with gzip.open(KOHA_DUMP, "rb") as src:
         for line in src:
             size += len(line)
             source_sha.update(line)
@@ -176,7 +178,7 @@ def verify_source_oracles(native_koha=None):
 
 def verify_native_koha(binary, keys, originals):
     """Compare the native catalog with source keys and independently decoded XML."""
-    dump = CORPUS / "koha sql sample.gz"
+    dump = KOHA_DUMP
     binary = Path(binary).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="elzevir-koha-") as directory:
         data = Path(directory)
@@ -220,7 +222,7 @@ def verify_native_koha(binary, keys, originals):
             for table, source in (("instances", "biblio"), ("items", "items"), ("patrons", "borrowers")):
                 assert catalog.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == len(keys[source])
         print("Koha native cutover verified", len(keys["biblio"]), "originals,",
-              len(keys["items"]), "item-parent pairs,", authorities, "standalone authority outside cutover")
+              len(keys["items"]), "item-parent pairs,", authorities, "standalone authority in the source")
 
 
 def verify_openbiblio():
