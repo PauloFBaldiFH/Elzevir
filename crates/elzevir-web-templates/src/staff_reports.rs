@@ -208,23 +208,30 @@ impl SourceCounts {
         self.total().max(1)
     }
 
-    fn categories(&self, dimension: &str) -> [(&'static str, u64); 2] {
-        if dimension == "is_primary" {
-            return [
-                ("studio-other-contributions", self.zero),
-                ("studio-primary-contributions", self.one),
-            ];
-        }
-        if dimension == "has_items" {
-            return [
-                ("studio-without-items", self.zero),
-                ("studio-with-items", self.one),
-            ];
-        }
-        [
-            ("studio-retained-items", self.zero),
-            ("studio-withdrawn-items", self.one),
-        ]
+    fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
+        let (caption, zero, one) = match dimension {
+            "is_primary" => (
+                "studio-primary-chart",
+                "studio-other-contributions",
+                "studio-primary-contributions",
+            ),
+            "has_items" => (
+                "studio-holdings-chart",
+                "studio-without-items",
+                "studio-with-items",
+            ),
+            "has_contributions" => (
+                "studio-agent-chart",
+                "studio-agents-without",
+                "studio-agents-with",
+            ),
+            _ => (
+                "studio-withdrawal-chart",
+                "studio-retained-items",
+                "studio-withdrawn-items",
+            ),
+        };
+        (caption, [(zero, self.zero), (one, self.one)])
     }
 }
 
