@@ -1,0 +1,536 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Items of arrived issues in the store (docs/specs/serials/receiving.md, items 22 and
+//! 23).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeSet;
+use std::num::NonZeroU16;
+
+use elzevir_app::items::{ItemColumn, ItemFields, RowProblem};
+use elzevir_app::serial_issues::{
+    Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRefusal, IssuesError,
+    SerialIssues,
+};
+use elzevir_app::serial_items::{
+    IssueItems, ItemsFor, ItemsProblem, ItemsReasons, MadeItems, ReceivedItems, TakenBarcode,
+};
+use elzevir_app::serials::{FrequencyId, PatternId};
+use elzevir_app::staff::StaffId;
+use elzevir_app::subscriptions::{
+    SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionOutput, Subscriptions,
+};
+use elzevir_domain::barcode::AutoBarcode;
+use elzevir_domain::catalog::{BranchId, InstanceId, PolicyId, SublocationId};
+use elzevir_domain::serial::prediction::Length;
+use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
+use elzevir_domain::serial::subscription::Terms;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+
+const LIBRARIAN: StaffId = StaffId(1);
+const MONTHLY: FrequencyId = FrequencyId(7);
+const NUMBER: PatternId = PatternId(1);
+const NEW_ISSUES: PolicyId = PolicyId(1);
+const LOANS: PolicyId = PolicyId(2);
+
+struct Library {
+    _dir: tempfile::TempDir,
+    store: ElzevirStore,
+    db: rusqlite::Connection,
+}
+
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture');
+         INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'create_subscriptions'),
+                                             (1, 'receive_issues');
+         INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Bairro');
+         INSERT INTO circulation_policies (id, name) VALUES (1, 'Consulta'), (2, 'Empréstimo');
+         INSERT INTO sublocations (id, branch_id, name) VALUES (1, 1, 'Hemeroteca'), (2, 2, 'Sala');
+         INSERT INTO works (id, title) VALUES (1, 'A fictional journal');
+         INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'A fictional journal');",
+    )
+    .unwrap();
+    Library {
+        _dir: dir,
+        store,
+        db,
+    }
+}
+
+fn subscribe(library: &Library) -> SubscriptionId {
+    let first = date(2026, 1, 15);
+    let draft = SubscriptionDraft {
+        instance: InstanceId(10),
+        branch: BranchId(1),
+        sublocation: None,
+        collection: None,
+        adds_items: true,
+        item_policy: Some(NEW_ISSUES),
+        previous_policy: Some(LOANS),
+        frequency: MONTHLY,
+        pattern: NUMBER,
+        language: None,
+        terms: Terms {
+            first_issue: first,
+            start: first,
+            length: Some(Length::Issues(NonZeroU16::new(12).unwrap())),
+            typed_end: None,
+            grace_days: 0,
+            irregular: BTreeSet::new(),
+            skip_numbers: false,
+            values: [1, 0, 0],
+            inner: [0, 0, 0],
+            call_number: None,
+            note: None,
+            staff_note: None,
+        },
+    };
+    let command = SubscriptionCommand::Create {
+        draft: Box::new(draft),
+    };
+    match Subscriptions::change(&library.store, LIBRARIAN, command).unwrap() {
+        SubscriptionOutput::Saved { id, .. } => id,
+        other => panic!("expected a saved subscription, got {other:?}"),
+    }
+}
+
+fn expected(library: &Library, id: SubscriptionId) -> Issue {
+    library
+        .store
+        .issues(id)
+        .unwrap()
+        .into_iter()
+        .find(|issue| issue.state == IssueState::Expected)
+        .unwrap()
+}
+
+fn edit(number: &str, state: IssueState) -> IssueEdit {
+    IssueEdit {
+        number: number.to_owned(),
+        planned: Some(date(2026, 2, 1)),
+        published: Some(date(2026, 1, 15)),
+        published_on: None,
+        note: None,
+        state,
+    }
+}
+
+fn block(issue: ItemsFor, barcode: Option<&str>, copies: u16) -> IssueItems {
+    IssueItems {
+        issue,
+        fields: ItemFields {
+            barcode: barcode.map(str::to_owned),
+            inventory_number: None,
+            home_branch: BranchId(1),
+            holding_branch: BranchId(1),
+            policy: NEW_ISSUES,
+            call_number: Some("050 R454".to_owned()),
+            location: Some(SublocationId(1)),
+            collection: None,
+            copy_number: None,
+            price: None,
+        },
+        enumeration: Some("No. 1".to_owned()),
+        copies,
+        acquired_on: date(2026, 12, 10),
+    }
+}
+
+fn received(blocks: Vec<IssueItems>) -> ReceivedItems {
+    ReceivedItems {
+        blocks,
+        auto_barcode: AutoBarcode::Off,
+        previous_loanable: false,
+    }
+}
+
+/// Changes the expected issue to `state` with `items`, and maybe adds `added`.
+fn receive(
+    library: &Library,
+    id: SubscriptionId,
+    state: IssueState,
+    added: Option<IssueEdit>,
+    items: ReceivedItems,
+) -> Result<(IssueId, Option<IssueId>, MadeItems), IssueRefusal> {
+    let current = expected(library, id);
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![IssueChange {
+            issue: current.id,
+            row_version: current.row_version,
+            action: IssueAction::Edit(edit("No. 1", state)),
+        }],
+        skipped: 0,
+        carry_notes: false,
+        added,
+        items,
+    };
+    match SerialIssues::change(&library.store, LIBRARIAN, command) {
+        Ok(IssueOutput::Changed { added, items, .. }) => Ok((current.id, added, items)),
+        Ok(other) => panic!("expected a change, got {other:?}"),
+        Err(IssuesError::Refused(refusal)) => Err(refusal),
+        Err(other) => panic!("unexpected failure: {other}"),
+    }
+}
+
+/// The Items of `issue`: barcode, enumeration, policy, place, call number, acquired date.
+type Row = (
+    Option<String>,
+    Option<String>,
+    i64,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+);
+
+fn items_of(library: &Library, issue: IssueId) -> Vec<Row> {
+    let mut statement = library
+        .db
+        .prepare(
+            "SELECT items.barcode, item_issues.enumeration, items.policy_id,
+                    items.sublocation_id, items.call_number, items.acquired_on
+             FROM serial_items JOIN items ON items.id = serial_items.item_id
+             LEFT JOIN item_issues ON item_issues.item_id = items.id
+             WHERE serial_items.issue_id = ?1 ORDER BY items.id",
+        )
+        .unwrap();
+    statement
+        .query_map([issue.0], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+                row.get(5)?,
+            ))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+fn barcodes_of(library: &Library, issue: IssueId) -> Vec<Option<String>> {
+    items_of(library, issue)
+        .into_iter()
+        .map(|row| row.0)
+        .collect()
+}
+
+fn instance_version(library: &Library) -> i64 {
+    library
+        .db
+        .query_row(
+            "SELECT row_version FROM instances WHERE id = 10",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+fn add_item(library: &Library, barcode: &str) {
+    library
+        .db
+        .execute(
+            "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id)
+             VALUES (10, ?1, 1, 1, 1)",
+            [barcode],
+        )
+        .unwrap();
+}
+
+#[test]
+fn an_arrived_issue_makes_its_copies_counting_barcodes_on() {
+    let library = library();
+    let id = subscribe(&library);
+    let version = instance_version(&library);
+    let current = expected(&library, id);
+    let items = received(vec![block(ItemsFor::Listed(current.id), Some("ab0099"), 3)]);
+    let (issue, _, made) = receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(made.items.len(), 3);
+    assert!(made.taken.is_empty());
+    let row = |barcode: &str| {
+        (
+            Some(barcode.to_owned()),
+            Some("No. 1".to_owned()),
+            NEW_ISSUES.0,
+            Some(1),
+            Some("050 R454".to_owned()),
+            Some("2026-12-10".to_owned()),
+        )
+    };
+    assert_eq!(
+        items_of(&library, issue),
+        vec![row("ab0099"), row("ab0100"), row("ab0101")]
+    );
+    // The record's version moves, so the OPAC shows the new Items.
+    assert!(instance_version(&library) > version);
+    // Received again, the issue has its Items and makes none.
+    let again = received(vec![block(ItemsFor::Listed(issue), Some("x1"), 1)]);
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![IssueChange {
+            issue,
+            row_version: library
+                .store
+                .issues(id)
+                .unwrap()
+                .into_iter()
+                .find(|found| found.id == issue)
+                .unwrap()
+                .row_version,
+            action: IssueAction::Edit(edit("No. 1", IssueState::Arrived)),
+        }],
+        skipped: 0,
+        carry_notes: false,
+        added: None,
+        items: again,
+    };
+    let Ok(IssueOutput::Changed { items, .. }) =
+        SerialIssues::change(&library.store, LIBRARIAN, command)
+    else {
+        panic!("expected a change");
+    };
+    assert_eq!(items, MadeItems::default());
+    assert_eq!(barcodes_of(&library, issue).len(), 3);
+}
+
+#[test]
+fn a_taken_barcode_skips_its_copy_and_is_reported() {
+    let library = library();
+    let id = subscribe(&library);
+    add_item(&library, "ab0100");
+    let current = expected(&library, id);
+    let items = received(vec![block(ItemsFor::Listed(current.id), Some("ab0099"), 3)]);
+    let (issue, _, made) = receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(
+        made.taken,
+        vec![TakenBarcode {
+            issue,
+            barcode: "ab0100".to_owned()
+        }]
+    );
+    assert_eq!(
+        barcodes_of(&library, issue),
+        vec![Some("ab0099".to_owned()), Some("ab0101".to_owned())]
+    );
+}
+
+#[test]
+fn an_empty_barcode_is_numbered_only_when_the_library_asks() {
+    let library = library();
+    let id = subscribe(&library);
+    for barcode in ["0041", "abc999", "9", ""] {
+        add_item(&library, barcode);
+    }
+    let current = expected(&library, id);
+    let mut items = received(vec![block(ItemsFor::Listed(current.id), None, 2)]);
+    items.auto_barcode = AutoBarcode::Incremental;
+    let (issue, _, _) = receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(
+        barcodes_of(&library, issue),
+        vec![Some("42".to_owned()), Some("43".to_owned())]
+    );
+    let next = expected(&library, id);
+    let items = received(vec![block(ItemsFor::Listed(next.id), Some(" "), 2)]);
+    let (issue, _, _) = receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(barcodes_of(&library, issue), vec![None, None]);
+}
+
+#[test]
+fn only_arrived_issues_make_items_and_the_added_one_too() {
+    let library = library();
+    let id = subscribe(&library);
+    let current = expected(&library, id);
+    let items = received(vec![
+        block(ItemsFor::Listed(current.id), Some("1"), 1),
+        block(ItemsFor::Added, Some("s1"), 1),
+    ]);
+    let extra = edit("Suplemento", IssueState::Arrived);
+    let (issue, added, made) = receive(&library, id, IssueState::Late, Some(extra), items).unwrap();
+    assert!(barcodes_of(&library, issue).is_empty());
+    assert_eq!(made.items.len(), 1);
+    assert_eq!(
+        barcodes_of(&library, added.unwrap()),
+        vec![Some("s1".to_owned())]
+    );
+}
+
+#[test]
+fn every_reason_of_every_block_refuses_the_change() {
+    let library = library();
+    let id = subscribe(&library);
+    let current = expected(&library, id);
+    let listed = ItemsFor::Listed(current.id);
+    let mut elsewhere = block(listed, Some("abc"), 2);
+    elsewhere.fields.location = Some(SublocationId(2));
+    let items = received(vec![
+        elsewhere,
+        block(listed, None, 0),
+        block(ItemsFor::Added, None, 1),
+        block(ItemsFor::Listed(IssueId(999)), None, 1),
+    ]);
+    assert_eq!(
+        receive(&library, id, IssueState::Arrived, None, items),
+        Err(IssueRefusal::Items(vec![
+            ItemsReasons {
+                issue: listed,
+                problems: vec![
+                    ItemsProblem::CopiesNeedDigits,
+                    ItemsProblem::Place {
+                        column: ItemColumn::Location,
+                        problem: RowProblem::NotInBranch
+                    },
+                ],
+            },
+            ItemsReasons {
+                issue: listed,
+                problems: vec![ItemsProblem::Copies, ItemsProblem::Twice],
+            },
+            ItemsReasons {
+                issue: ItemsFor::Added,
+                problems: vec![ItemsProblem::NotListed],
+            },
+            ItemsReasons {
+                issue: ItemsFor::Listed(IssueId(999)),
+                problems: vec![ItemsProblem::NotListed],
+            },
+        ]))
+    );
+    // Nothing is written: the issue is still expected and no Item exists.
+    assert_eq!(expected(&library, id), current);
+    let count: i64 = library
+        .db
+        .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(count, 0);
+}
+
+#[test]
+fn receiving_makes_the_issue_before_loanable_when_the_library_asks() {
+    let library = library();
+    let id = subscribe(&library);
+    let first = expected(&library, id);
+    let items = received(vec![block(ItemsFor::Listed(first.id), Some("10"), 2)]);
+    receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    library
+        .db
+        .execute("UPDATE items SET not_for_loan = 1", [])
+        .unwrap();
+    let state = || -> Vec<(String, i64, i64)> {
+        let mut statement = library
+            .db
+            .prepare("SELECT barcode, not_for_loan, policy_id FROM items ORDER BY id")
+            .unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    // Off, nothing changes.
+    let second = expected(&library, id);
+    let items = received(vec![block(ItemsFor::Listed(second.id), Some("20"), 1)]);
+    receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(
+        state(),
+        vec![
+            ("10".to_owned(), 1, NEW_ISSUES.0),
+            ("11".to_owned(), 1, NEW_ISSUES.0),
+            ("20".to_owned(), 0, NEW_ISSUES.0),
+        ]
+    );
+    library
+        .db
+        .execute("UPDATE items SET not_for_loan = 1", [])
+        .unwrap();
+    // On, the second latest arrived issue (the second) has its first Item made loanable
+    // under the policy of previous issues; the Item this change makes is not touched.
+    let version = instance_version(&library);
+    let third = expected(&library, id);
+    let mut items = received(vec![block(ItemsFor::Listed(third.id), Some("30"), 1)]);
+    items.previous_loanable = true;
+    receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(
+        state(),
+        vec![
+            ("10".to_owned(), 1, NEW_ISSUES.0),
+            ("11".to_owned(), 1, NEW_ISSUES.0),
+            ("20".to_owned(), 0, LOANS.0),
+            ("30".to_owned(), 0, NEW_ISSUES.0),
+        ]
+    );
+    assert!(instance_version(&library) > version);
+}
+
+#[test]
+fn the_previous_issue_is_found_after_each_listed_issue_before_any_item_is_made() {
+    let library = library();
+    let id = subscribe(&library);
+    let first = expected(&library, id);
+    let items = received(vec![block(ItemsFor::Listed(first.id), Some("10"), 1)]);
+    receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    let late = expected(&library, id);
+    receive(&library, id, IssueState::Late, None, received(Vec::new())).unwrap();
+    library
+        .db
+        .execute("UPDATE items SET not_for_loan = 1", [])
+        .unwrap();
+    let late = library
+        .store
+        .issues(id)
+        .unwrap()
+        .into_iter()
+        .find(|issue| issue.id == late.id)
+        .unwrap();
+    let next = expected(&library, id);
+    let arrive = |issue: &Issue, number: &str| IssueChange {
+        issue: issue.id,
+        row_version: issue.row_version,
+        action: IssueAction::Edit(edit(number, IssueState::Arrived)),
+    };
+    let mut items = received(vec![
+        block(ItemsFor::Listed(late.id), Some("20"), 1),
+        block(ItemsFor::Listed(next.id), Some("30"), 1),
+    ]);
+    items.previous_loanable = true;
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![arrive(&late, "No. 2"), arrive(&next, "No. 3")],
+        skipped: 0,
+        carry_notes: false,
+        added: None,
+        items,
+    };
+    SerialIssues::change(&library.store, LIBRARIAN, command).unwrap();
+    // Koha: after the late issue, the issue before it is the first one; after the next,
+    // it is the late one, which has no Item yet, so only the first one's Item changes.
+    let rows: Vec<(String, i64, i64)> = {
+        let mut statement = library
+            .db
+            .prepare("SELECT barcode, not_for_loan, policy_id FROM items ORDER BY id")
+            .unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    assert_eq!(
+        rows,
+        vec![
+            ("10".to_owned(), 0, LOANS.0),
+            ("20".to_owned(), 0, NEW_ISSUES.0),
+            ("30".to_owned(), 0, NEW_ISSUES.0)
+        ]
+    );
+}

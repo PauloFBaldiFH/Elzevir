@@ -11,6 +11,7 @@ use elzevir_app::serial_issues::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_domain::catalog::{InstanceId, PolicyId};
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
 use elzevir_domain::serial::numbering::NumberingPattern;
 use elzevir_domain::serial::prediction::Schedule;
@@ -23,6 +24,8 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::catalog::record_changed;
+use crate::serial_item_making;
 use crate::serial_settings::numbering_pattern;
 use crate::subscription_reads::{frequency_rule, read_subscription};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -35,6 +38,10 @@ fn refused(refusal: IssueRefusal) -> Failed {
 
 fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
+}
+
+fn storage_error(error: StoreError) -> Failed {
+    error.into()
 }
 
 fn invalid(column: usize) -> rusqlite::Error {
@@ -51,12 +58,33 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             skipped,
             carry_notes,
             added,
+            items,
         } => {
             let receiving = Receiving::open(connection, *subscription)?;
-            let next = receiving.change(changes, *skipped, *carry_notes, added.as_ref())?;
+            let run = ChangeRun {
+                changes,
+                skipped: *skipped,
+                carry_notes: *carry_notes,
+                added: added.as_ref(),
+                previous_loanable: items.previous_loanable,
+            };
+            let (next, touched) = receiving.change(&run)?;
+            let arriving =
+                serial_item_making::arriving(connection, &items.blocks, changes, added.as_ref())?;
             // Koha's form creates its new issue after the listed ones (`serials-edit.pl`).
             let added = added.as_ref().map(|edit| receiving.add(edit)).transpose()?;
-            IssueOutput::Changed { next, added }
+            for instance in touched {
+                record_changed(tx, instance).map_err(storage_error)?;
+            }
+            // Koha makes the Items once every issue is written.
+            let items = serial_item_making::make(
+                tx,
+                receiving.instance,
+                &arriving,
+                added,
+                items.auto_barcode,
+            )?;
+            IssueOutput::Changed { next, added, items }
         }
         IssueCommand::Add { subscription, edit } => {
             let receiving = Receiving::open(connection, *subscription)?;
@@ -100,10 +128,21 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
     Ok(WriteOutput::Issues(output))
 }
 
+/// What one change of issues asks (items 4 to 12 and 23).
+struct ChangeRun<'a> {
+    changes: &'a [IssueChange],
+    skipped: u8,
+    carry_notes: bool,
+    added: Option<&'a IssueEdit>,
+    previous_loanable: bool,
+}
+
 /// What receiving reads of a subscription: its prediction and numbering pattern.
 struct Receiving<'c> {
     connection: &'c Connection,
     id: SubscriptionId,
+    instance: InstanceId,
+    previous_policy: Option<PolicyId>,
     schedule: Schedule,
     pattern: NumberingPattern,
     end_date: Option<Date>,
@@ -135,6 +174,8 @@ impl<'c> Receiving<'c> {
         Ok(Self {
             connection,
             id,
+            instance: draft.instance,
+            previous_policy: draft.previous_policy,
             schedule: draft.terms.schedule(rule),
             pattern,
             end_date: subscription.end_date,
@@ -288,25 +329,21 @@ impl<'c> Receiving<'c> {
     /// Koha: `C4::Serials::ModSerialStatus`
     fn change(
         &self,
-        changes: &[IssueChange],
-        skipped: u8,
-        carry_notes: bool,
-        added: Option<&IssueEdit>,
-    ) -> Result<Option<IssueId>, Failed> {
-        let currents = self.check(changes, skipped, added)?;
+        run: &ChangeRun<'_>,
+    ) -> Result<(Option<IssueId>, BTreeSet<InstanceId>), Failed> {
+        let currents = self.check(run.changes, run.skipped, run.added)?;
         let mut lists = self.lists()?;
         let mut next = None;
-        for (change, current) in changes.iter().zip(currents) {
-            let (published, note) = match &change.action {
+        let mut touched = BTreeSet::new();
+        for (change, current) in run.changes.iter().zip(currents) {
+            let carried = match &change.action {
                 IssueAction::Edit(edit) => {
                     self.write_issue(change.issue, edit)?;
                     lists = lists.after_change(&edit.number, current.state, edit.state);
                     // The expected issue is the only one (the unique index), so no
                     // other is.
-                    if !makes_next(current.state, edit.state, false) {
-                        continue;
-                    }
-                    (edit.published, edit.note.as_deref())
+                    makes_next(current.state, edit.state, false)
+                        .then_some((edit.published, edit.note.as_deref()))
                 }
                 IssueAction::Delete {
                     number,
@@ -315,17 +352,27 @@ impl<'c> Receiving<'c> {
                 } => {
                     self.remove(change.issue)?;
                     lists = lists.after_delete(number);
-                    if current.state != IssueState::Expected {
-                        continue;
-                    }
-                    (*published, note.as_deref())
+                    (current.state == IssueState::Expected).then_some((*published, note.as_deref()))
                 }
             };
-            let note = note.filter(|_| carry_notes);
-            next = Some(self.add_next(published, skipped, note)?);
+            if let Some((published, note)) = carried {
+                let note = note.filter(|_| run.carry_notes);
+                next = Some(self.add_next(published, run.skipped, note)?);
+            }
+            // Koha applies `makePreviousSerialAvailable` after each listed issue is
+            // written, before any Item is made (item 23).
+            if run.previous_loanable
+                && let Some(instance) = serial_item_making::make_previous_loanable(
+                    self.connection,
+                    self.id.0,
+                    self.previous_policy,
+                )?
+            {
+                touched.insert(instance);
+            }
         }
         self.write_lists(&lists)?;
-        Ok(next)
+        Ok((next, touched))
     }
 
     /// `NewIssue` for an issue the subscription did not expect (item 12): it takes the

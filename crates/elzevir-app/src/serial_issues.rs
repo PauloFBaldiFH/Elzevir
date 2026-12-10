@@ -7,6 +7,7 @@ use elzevir_domain::serial::receiving::{ChangeRefusal, HistoryLists, IssueEdit, 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::serial_items::{ItemsReasons, MadeItems, ReceivedItems};
 use crate::subscriptions::SubscriptionId;
 
 /// An issue of a subscription.
@@ -101,6 +102,8 @@ pub enum IssueCommand {
         /// receiving form's last line does (items 12 and 29); with it, `changes` may be
         /// empty.
         added: Option<IssueEdit>,
+        /// The Items of arrived issues and their settings (items 22 and 23).
+        items: ReceivedItems,
     },
     /// Adds an issue the subscription did not expect (item 12).
     Add {
@@ -152,7 +155,7 @@ impl IssueCommand {
 }
 
 /// What a successful issue command returns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IssueOutput {
     /// The issues changed; `next` is the expected issue the change created, if any.
     Changed {
@@ -160,6 +163,8 @@ pub enum IssueOutput {
         next: Option<IssueId>,
         /// The issue the change added, if it added one.
         added: Option<IssueId>,
+        /// The Items made for arrived issues, and the copies whose barcode was taken.
+        items: MadeItems,
     },
     /// The unexpected issue was added.
     Added {
@@ -222,6 +227,9 @@ pub enum IssueRefusal {
     /// Edits the domain refuses, every reason of every issue (item 5).
     #[error("the issues need changes")]
     Invalid(Vec<IssueReasons>),
+    /// Item blocks that cannot make Items, every reason of every block (item 22.3).
+    #[error("the Items of the issues need changes")]
+    Items(Vec<ItemsReasons>),
 }
 
 impl IssueRefusal {
@@ -239,6 +247,7 @@ impl IssueRefusal {
             Self::BadCount => "issue-bad-count",
             Self::AnotherExpected(_) => "issue-another-expected",
             Self::Invalid(_) => "issue-invalid",
+            Self::Items(_) => "issue-items-invalid",
         }
     }
 }

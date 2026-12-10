@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Items of arrived issues (docs/specs/serials/receiving.md, items 22 and 23): the Item
+//! blocks a change carries, their refusals and the barcodes of their copies.
+
+use elzevir_domain::barcode::{AutoBarcode, next_barcode};
+use elzevir_domain::catalog::ItemId;
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::item_list::MAX_FIELD_CHARS;
+use crate::items::{ItemColumn, ItemFields, RowProblem};
+use crate::serial_issues::IssueId;
+
+/// Most copies one block makes (item 22.2; Koha caps `number_of_copies` at 1,000).
+pub const MAX_COPIES: u16 = 1_000;
+
+/// The issue a block makes Items for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ItemsFor {
+    /// An issue the change lists.
+    Listed(IssueId),
+    /// The issue the change adds (the unexpected line).
+    Added,
+}
+
+/// One Item block of the receiving form (item 22.2): what each copy takes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IssueItems {
+    /// The issue.
+    pub issue: ItemsFor,
+    /// The Item's columns, as the Items grid takes them; the barcode is the first copy's.
+    pub fields: ItemFields,
+    /// The Item's enumeration, prefilled with the issue's number (Koha: `enumchron`).
+    pub enumeration: Option<String>,
+    /// How many copies, 1 to [`MAX_COPIES`].
+    pub copies: u16,
+    /// The date the Items are acquired: today in the library's time zone.
+    pub acquired_on: Date,
+}
+
+/// The Items a change makes and the settings that shape them (items 22 and 23).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceivedItems {
+    /// The Item blocks, one per issue at most.
+    pub blocks: Vec<IssueItems>,
+    /// Whether a copy without a barcode is numbered automatically (`[catalog]
+    /// auto_barcode`).
+    pub auto_barcode: AutoBarcode,
+    /// Whether each changed issue makes the one before it loanable (`[serials]
+    /// previous_issue_loanable`).
+    pub previous_loanable: bool,
+}
+
+/// A text of a block that has a length limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemsText {
+    /// The barcode.
+    Barcode,
+    /// The inventory number.
+    InventoryNumber,
+    /// The call number.
+    CallNumber,
+    /// The copy number.
+    CopyNumber,
+    /// The enumeration.
+    Enumeration,
+}
+
+/// Why a block is refused (item 22.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemsProblem {
+    /// A branch, policy, shelving place or collection the Items grid refuses.
+    Place {
+        /// The column.
+        column: ItemColumn,
+        /// Why.
+        problem: RowProblem,
+    },
+    /// The text is longer than [`MAX_FIELD_CHARS`] characters.
+    TooLong(ItemsText),
+    /// No copy, or more than [`MAX_COPIES`].
+    Copies,
+    /// Several copies from a barcode that does not end in digits, which cannot be
+    /// counted on (Koha: `C4::Barcodes::next_value` has no next).
+    CopiesNeedDigits,
+    /// The block's issue is not in the change.
+    NotListed,
+    /// Another block is for the same issue.
+    Twice,
+}
+
+impl ItemsProblem {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Place { problem, .. } => problem.message_key(),
+            Self::TooLong(_) => "issue-items-too-long",
+            Self::Copies => "issue-items-copies",
+            Self::CopiesNeedDigits => "issue-items-copies-need-digits",
+            Self::NotListed => "issue-items-not-listed",
+            Self::Twice => "issue-items-twice",
+        }
+    }
+}
+
+/// Every reason to refuse one block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemsReasons {
+    /// The block's issue.
+    pub issue: ItemsFor,
+    /// Why.
+    pub problems: Vec<ItemsProblem>,
+}
+
+/// A copy not made because its barcode is in use (item 22.6; Koha:
+/// `barcode_not_unique`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TakenBarcode {
+    /// The issue the copy was for.
+    pub issue: IssueId,
+    /// The barcode.
+    pub barcode: String,
+}
+
+/// The Items a change made.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MadeItems {
+    /// The Items, in the order made.
+    pub items: Vec<ItemId>,
+    /// The copies not made, with their barcodes.
+    pub taken: Vec<TakenBarcode>,
+}
+
+impl IssueItems {
+    /// What the block itself refuses, before the store checks its places (item 22.3).
+    #[must_use]
+    pub fn problems(&self) -> Vec<ItemsProblem> {
+        let fields = &self.fields;
+        let texts = [
+            (ItemsText::Barcode, fields.barcode.as_deref()),
+            (
+                ItemsText::InventoryNumber,
+                fields.inventory_number.as_deref(),
+            ),
+            (ItemsText::CallNumber, fields.call_number.as_deref()),
+            (ItemsText::CopyNumber, fields.copy_number.as_deref()),
+            (ItemsText::Enumeration, self.enumeration.as_deref()),
+        ];
+        let mut problems: Vec<ItemsProblem> = texts
+            .into_iter()
+            .filter(|(_, text)| text.is_some_and(|text| text.chars().count() > MAX_FIELD_CHARS))
+            .map(|(text, _)| ItemsProblem::TooLong(text))
+            .collect();
+        if self.copies == 0 || self.copies > MAX_COPIES {
+            problems.push(ItemsProblem::Copies);
+        }
+        if self.copies > 1
+            && let Some(barcode) = self.barcode()
+            && next_barcode(barcode).is_none()
+        {
+            problems.push(ItemsProblem::CopiesNeedDigits);
+        }
+        problems
+    }
+
+    /// The barcode typed, none when empty.
+    #[must_use]
+    pub fn barcode(&self) -> Option<&str> {
+        self.fields
+            .barcode
+            .as_deref()
+            .map(str::trim)
+            .filter(|barcode| !barcode.is_empty())
+    }
+}
+
+/// The barcodes of `copies` copies from `first`: each next copy takes the one before
+/// counted on (item 22.5; Koha: `serials-edit.pl` with `C4::Barcodes::next_value`); no
+/// barcode stays none.
+#[must_use]
+pub fn copy_barcodes(first: Option<String>, copies: u16) -> Vec<Option<String>> {
+    let mut barcodes = Vec::with_capacity(usize::from(copies));
+    let mut current = first;
+    for _ in 0..copies {
+        let next = current.as_deref().and_then(next_barcode);
+        barcodes.push(current);
+        current = next;
+    }
+    barcodes
+}
+
+#[cfg(test)]
+mod tests {
+    use elzevir_domain::catalog::{BranchId, PolicyId};
+    use jiff::civil::date;
+
+    use super::*;
+
+    fn block(barcode: Option<&str>, copies: u16) -> IssueItems {
+        IssueItems {
+            issue: ItemsFor::Added,
+            fields: ItemFields {
+                barcode: barcode.map(str::to_owned),
+                inventory_number: None,
+                home_branch: BranchId(1),
+                holding_branch: BranchId(1),
+                policy: PolicyId(1),
+                call_number: None,
+                location: None,
+                collection: None,
+                copy_number: None,
+                price: None,
+            },
+            enumeration: Some("No. 1".to_owned()),
+            copies,
+            acquired_on: date(2026, 12, 10),
+        }
+    }
+
+    #[test]
+    fn copies_count_on_from_the_first_barcode() {
+        assert_eq!(
+            copy_barcodes(Some("ab0099".to_owned()), 3),
+            vec![
+                Some("ab0099".to_owned()),
+                Some("ab0100".to_owned()),
+                Some("ab0101".to_owned())
+            ]
+        );
+        assert_eq!(copy_barcodes(None, 2), vec![None, None]);
+        assert!(copy_barcodes(Some("1".to_owned()), 0).is_empty());
+    }
+
+    #[test]
+    fn a_block_is_refused_for_each_reason() {
+        assert!(block(Some("12"), 3).problems().is_empty());
+        assert!(block(Some("abc"), 1).problems().is_empty());
+        assert!(block(None, MAX_COPIES).problems().is_empty());
+        assert_eq!(
+            block(Some("abc"), 2).problems(),
+            vec![ItemsProblem::CopiesNeedDigits]
+        );
+        assert_eq!(block(None, 0).problems(), vec![ItemsProblem::Copies]);
+        assert_eq!(
+            block(None, MAX_COPIES + 1).problems(),
+            vec![ItemsProblem::Copies]
+        );
+        let mut long = block(Some(&"1".repeat(MAX_FIELD_CHARS + 1)), 1);
+        long.enumeration = Some("x".repeat(MAX_FIELD_CHARS + 1));
+        long.fields.call_number = Some("é".repeat(MAX_FIELD_CHARS));
+        assert_eq!(
+            long.problems(),
+            vec![
+                ItemsProblem::TooLong(ItemsText::Barcode),
+                ItemsProblem::TooLong(ItemsText::Enumeration)
+            ]
+        );
+    }
+
+    #[test]
+    fn an_empty_barcode_is_none() {
+        assert_eq!(block(Some("  "), 2).barcode(), None);
+        assert!(block(Some(" "), 2).problems().is_empty());
+        assert_eq!(block(Some(" 7 "), 1).barcode(), Some("7"));
+    }
+}
