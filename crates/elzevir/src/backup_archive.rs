@@ -547,6 +547,7 @@ fn output_id(output: &Path) -> Result<String, String> {
         .and_then(|name| name.strip_prefix("elzevir-"))
         .and_then(|name| {
             name.strip_suffix(".age")
+                .or_else(|| name.strip_suffix(".elzevir.zst"))
                 .or_else(|| name.strip_suffix(".zst"))
         })
         .filter(|id| id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
@@ -1224,7 +1225,7 @@ mod format_tests {
         let root = tempfile::tempdir().unwrap();
         let store = crate::open_store(root.path()).unwrap();
         let id = identifier().unwrap();
-        let output = root.path().join(format!("elzevir-{id}.zst"));
+        let output = root.path().join(format!("elzevir-{id}.elzevir.zst"));
         let key = root.path().join("backup.key");
         let control: Control = std::sync::Arc::new(|| false);
         create_selected(

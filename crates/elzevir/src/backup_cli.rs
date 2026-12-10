@@ -23,7 +23,7 @@ enum Action {
         #[arg(long)]
         data_dir: PathBuf,
         #[arg(long)]
-        output: PathBuf,
+        output: Option<PathBuf>,
     },
     /// Authenticate every archive entry and check SQLite integrity.
     Verify {
@@ -128,16 +128,23 @@ pub(crate) fn make_directory(directory: &Path) -> Result<(), String> {
     }
 }
 
-fn snapshot_zst(data_dir: &Path, output: &Path) -> Result<(), String> {
+fn snapshot_zst(data_dir: &Path, output: Option<PathBuf>) -> Result<(), String> {
+    let _lock = lock(data_dir)?;
+    let output = if let Some(path) = output {
+        path
+    } else {
+        let folder = data_dir.join("backups");
+        make_directory(&folder)?;
+        folder.join(format!("elzevir-{}.elzevir.zst", archive::identifier()?))
+    };
     if output.extension().is_none_or(|ext| ext != "zst") {
         return Err("choose an output filename ending in .zst".into());
     }
-    let _lock = lock(data_dir)?;
     let control: crate::cancellation::Control = std::sync::Arc::new(|| false);
-    archive::create_selected(
+    let manifest = archive::create_selected(
         data_dir,
         "",
-        output,
+        &output,
         None,
         &control,
         elzevir_panel::BackupOptions {
@@ -146,12 +153,16 @@ fn snapshot_zst(data_dir: &Path, output: &Path) -> Result<(), String> {
         },
         |_| Ok(()),
     )?;
+    println!(
+        "{}",
+        serde_json::json!({"id":manifest.id,"path":output,"state":"completed"})
+    );
     Ok(())
 }
 
 pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
     match args.action {
-        Action::SnapshotZst { data_dir, output } => snapshot_zst(&data_dir, &output)?,
+        Action::SnapshotZst { data_dir, output } => snapshot_zst(&data_dir, output)?,
         Action::Now(target) => {
             let settings =
                 crate::server_config::ServeArgs::for_status(target.config, target.data_dir)

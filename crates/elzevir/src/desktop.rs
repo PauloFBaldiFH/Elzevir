@@ -15,7 +15,7 @@ const BACKUP_MIME: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
   <mime-type type="application/x-elzevir-backup">
     <comment>Elzevir backup</comment>
     <sub-class-of type="application/zstd"/>
-    <glob pattern="elzevir-*.zst" weight="90"/>
+    <glob pattern="*.elzevir.zst" weight="90"/>
   </mime-type>
 </mime-info>"#;
 const ENTRY: &str = "elzevir.desktop";
