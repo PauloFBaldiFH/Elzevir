@@ -101,6 +101,7 @@ impl HostReader for Hosts {
         Ok(Some(HostParts {
             host: linked(20, "Livro 002", None),
             total: 302,
+            hidden: 1,
             parts: vec![
                 PartEntry {
                     part: linked(10, "Dom Casmurro", None),
@@ -562,4 +563,48 @@ async fn the_opac_record_shows_its_hosts_and_its_public_parts() {
     );
     assert!(host.contains(r#"<li><a href="/record/10">Dom Casmurro</a> <span class="host-place">· v. 1, p. 3-9</span></li>"#));
     assert!(!host.contains("Livro 004"));
+}
+
+#[tokio::test]
+async fn the_api_record_carries_its_public_hosts_and_its_public_part_count() {
+    // docs/specs/catalog/parts-and-host.md, item 26.
+    let app = router(state(Arc::new(common::Editor::default())).with_hosts(Arc::new(PublicHosts)));
+    let path = "/api/v1/instances/{id}";
+    let part = send(&app, get("/api/v1/instances/10", None, None)).await;
+    assert_eq!(part.status(), StatusCode::OK);
+    let part: serde_json::Value = serde_json::from_str(&body(part).await).unwrap();
+    contract::check(path, "get", 200, &part);
+    let host = |instance: Option<i64>, title: Option<&str>| {
+        serde_json::json!({
+            "instance": instance,
+            "title": title,
+            "author": null,
+            "publication": null,
+            "numbers": [],
+            "relationship": null,
+            "place": null,
+        })
+    };
+    let mut linked = host(Some(20), Some("Livro 002"));
+    linked["place"] = "v. 1, p. 3-9".into();
+    let mut described = host(None, Some("Revista inventada"));
+    described["author"] = "Sociedade Fictícia".into();
+    described["publication"] = "Cidade, 2020".into();
+    described["relationship"] = "Separata de".into();
+    let mut numbers = host(None, None);
+    numbers["numbers"] = serde_json::json!(["(XX-Ficticia)900", "901"]);
+    numbers["place"] = "v. 2".into();
+    // A host hidden from the OPAC is named by its title, without its number.
+    let hidden = host(None, Some("Livro 003"));
+    assert_eq!(
+        part["hosts"],
+        serde_json::json!([linked, described, numbers, hidden])
+    );
+    assert_eq!(part["parts"], 0);
+    // The host counts every part the OPAC shows: 302 less the hidden one.
+    let journal = send(&app, get("/api/v1/instances/11", None, None)).await;
+    let journal: serde_json::Value = serde_json::from_str(&body(journal).await).unwrap();
+    contract::check(path, "get", 200, &journal);
+    assert_eq!(journal["hosts"], serde_json::json!([]));
+    assert_eq!(journal["parts"], 301);
 }

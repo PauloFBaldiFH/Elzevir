@@ -91,8 +91,18 @@ pub struct HostParts {
     pub host: LinkedInstance,
     /// How many parts it has, listed or not.
     pub total: usize,
+    /// How many of them are hidden from the OPAC, listed or not.
+    pub hidden: usize,
     /// Up to [`MAX_SHOWN_PARTS`] of them, by title as the listing sorts titles.
     pub parts: Vec<PartEntry>,
+}
+
+impl HostParts {
+    /// How many parts the OPAC may show, listed or not (item 26).
+    #[must_use]
+    pub const fn public_total(&self) -> usize {
+        self.total.saturating_sub(self.hidden)
+    }
 }
 
 /// Reads hosts and parts for the screens.
