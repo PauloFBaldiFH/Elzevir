@@ -90,11 +90,12 @@ fn entry(ops: &Operations, id: u128) -> Option<&BackupArtifact> {
     ops.artifacts.iter().find(|a| a.id == name)
 }
 pub(crate) fn path(ops: &Operations, id: u128) -> Option<PathBuf> {
-    entry(ops, id)?.bytes?;
+    let artifact = entry(ops, id)?;
+    artifact.bytes?;
     Some(
         ops.backup_folder
             .as_ref()?
-            .join(format!("elzevir-{id:032x}.age")),
+            .join(artifact.format.filename(&artifact.id)),
     )
 }
 pub(crate) fn selected(panel: &Panel, ops: &Operations) -> Option<u128> {
@@ -545,7 +546,7 @@ fn footer(
                     "bc-key",
                     key('k'),
                     Variant::Secondary,
-                    ops.is_some() && !panel.diagnostics.pending,
+                    ops.is_some_and(|o| o.has_legacy_key) && !panel.diagnostics.pending,
                 ),
             ],
         );
@@ -757,7 +758,7 @@ fn details(
         line(
             ui.f,
             row(d, 1, 1),
-            format!("elzevir-{}.age", text(&a.id)),
+            a.format.filename(&text(&a.id)),
             theme::ACCENT,
             true,
         );
@@ -1216,17 +1217,27 @@ fn recovery(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, id: u128, veri
     let k = inner(area);
     let h = if k.height >= 11 { 2 } else { 1 };
     let dormant = !panel.diagnostics.pending;
+    let legacy = sample(panel)
+        .and_then(|s| entry(&s.operations, id))
+        .is_some_and(|a| a.format == crate::BackupFormat::Age);
     line(
         ui.f,
         row(k, 1, 1),
-        m.get("bc-key-note"),
-        theme::WARNING,
+        m.get(if legacy { "bc-key-note" } else { "bc-keyless" }),
+        theme::TEXT,
         true,
     );
-    ui.buttons(
-        row(k, 2, h),
-        &[("bc-key", key('k'), Variant::Secondary, verified && dormant)],
-    );
+    if legacy {
+        ui.buttons(
+            row(k, 2, h),
+            &[(
+                "bc-key",
+                key('k'),
+                Variant::Secondary,
+                verified && dormant && sample(panel).is_some_and(|s| s.operations.has_legacy_key),
+            )],
+        );
+    }
     ui.buttons(
         row(k, 2 + h, h),
         &[(
@@ -1255,7 +1266,7 @@ fn recovery(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, id: u128, veri
             false,
         );
     }
-    if k.height >= 9 {
+    if legacy && k.height >= 9 {
         line(
             ui.f,
             row(k, 8, 1),

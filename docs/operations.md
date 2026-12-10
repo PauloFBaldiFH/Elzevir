@@ -35,7 +35,7 @@ elzevir status --config CAMINHO/server.toml --json
 
 When opening `elzevir` in a new personal installation, use **Settings → Configure library** when ready. When finished, the panel returns to the created library. **Service → Start** brings the catalog online. If the panel indicates an invalid configuration or existing data, check the path displayed. For a stopped legacy database, inspection tries to identify an existing administrator.
 
-In **Backup → Transfer**, enter the address or alias you use to enter the server by SSH. Click **Copy command** and run it in an empty folder on your computer, using Bash or PowerShell with OpenSSH 9 or later. The copy is the encrypted file from the library. Save the recovery key separately. On a local desktop, **Open folder** leads to the backup directory.
+In **Backup → Transfer**, enter the address or alias you use to enter the server by SSH. Click **Copy command** and run it in an empty folder on your computer, using Bash or PowerShell with OpenSSH 9 or later. The new .elzevir.zst file contains library data in readable form. Store it in a private folder. On a local desktop, **Open folder** leads to the backup directory.
 
 The default language is English; --lang pt-BR selects Portuguese. --ascii allows simple borders in terminals without the characters used by the panel.
 
@@ -61,12 +61,12 @@ In the private set, select the file and the reader in **Inspect source**. CLI of
 ```sh
 elzevir backup now --config CAMINHO/server.toml
 elzevir operations --config CAMINHO/server.toml list
-elzevir backup key --data-dir CAMINHO/data --output DESTINO-NOVO/backup.key
+elzevir backup verify --input "CAMINHO/backups/elzevir-<id>.elzevir.zst"
 ```
 
-The full copy contains a consistent SQLite image, settings and secrets encrypted with age. The recovery key stays out of the file. Export it explicitly to a separate private destination: the encrypted file alone does not allow restoration. Index, logs and Cloudflare account management certificate do not enter the backup. The index is rebuilt when restoring.
+A full .elzevir.zst backup includes a consistent SQLite image, library settings and repository objects. Elzevir checks their hashes and rebuilds the search index on restore. Authorize remote storage again after a full restore. Historical .age files require the original recovery key. Save existing cloud plans again to enable automatic uploads in the new format.
 
-The Backup section allows you to create, verify, export, restore and set local and cloud retention/scheduling. Managed restore in the panel stops the service, preserves the previous files, and checks health after restart. In **Backup**, press `o` and use `F2` in the copy or key field. `F4` lists managed copies of the institution. `F3` opens the home folder in the panel host. Use `F5` to include files with other extensions. In SSH, both paths must exist on the server. Pasting a path only fills the field. F7 chooses the literal form and F8 the interpreted when both identify files. **Verify copy** authenticates the package and check the database before opening the review. The focus begins at **Back**. To apply, select **Restore** with the arrow and confirm with Enter. **Database only** preserves the installation settings and credentials and rebuilds the index. History distinguishes failure before replacement, return to previous installation and pending recovery. Failure of health causes an attempt to return to the previous installation. The backup restore command is offline and requires stopped server and --confirm-restore.
+The Backup section allows you to create, verify, export, restore and set local and cloud retention/scheduling. Managed restore in the panel stops the service, preserves the previous files, and checks health after restart. In **Backup**, press `o` and use `F2` in the copy or key field. `F4` lists managed copies of the institution. `F3` opens the home folder in the panel host. Use `F5` to include files with other extensions. In SSH, both paths must exist on the server. Pasting a path only fills the field. F7 chooses the literal form and F8 the interpreted when both identify files. **Verify copy** checks the file hashes and SQLite integrity before opening the review. The focus begins at **Back**. To apply, select **Restore** with the arrow and confirm with Enter. **Database only** preserves the installation settings and credentials and rebuilds the index. History distinguishes failure before replacement, return to previous installation and pending recovery. Failure of health causes an attempt to return to the previous installation. The backup restore command is offline and requires stopped server and --confirm-restore.
 
 If a file exchange is interrupted, the server refuses to open a pending journal. With the institution stopped, explicit recovery is:
 
@@ -116,7 +116,7 @@ The private journal identifies the institution. Recovery refuses another config 
 | Steps | Code delivered | Later external validation |
 |---|---|---|
 | A1–A4 | Configuration, init, health/logs/status and local IPC | Use in actual installation |
-| A5–A6 | Encrypted backup, verification, restoration, retention and schedules | Recovery with actual copies of the operator |
+| A5–A6 | Zstandard backup, verification, restoration, retention and schedules | Recovery with actual copies of the operator |
 | A7 | systemd, OpenRC and SCM Windows, shutdown with checkpoint | Registration/starting of each native system |
 | A8–A9 | Workflow of four targets, checksums and installers | Run or publish a validated release |
 | P1–P4 | Panel, observations, diagnosis and access modes | Evaluation of use |

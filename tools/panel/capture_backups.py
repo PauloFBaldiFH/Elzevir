@@ -92,30 +92,22 @@ def run(binary, output, root):
         term.wait_for("Nova pasta")
         capture(term, output, "backup-manual-80x24")
         term.click("Formato e espaço")
-        term.wait_for("age/X25519")
+        term.wait_for("sem criptografia")
         term.click("Formato e espaço")
         term.wait_for("leia-me.txt")
         term.size(160, 45)
         term.click("+ Criar backup")
         term.wait_for("Levar a cópia")
         term.wait_for("Verificado na criação")
-        wait_for(lambda: list((exports / "Revisao").glob("*.age")), "additional native archive")
-        archive, = (data / "backups").glob("*.age")
+        wait_for(lambda: list((exports / "Revisao").glob("*.elzevir.zst")), "additional native archive")
+        archive, = (data / "backups").glob("*.elzevir.zst")
         other = exports / "Revisao" / archive.name
         assert hashlib.sha256(archive.read_bytes()).digest() == hashlib.sha256(other.read_bytes()).digest()
-        key = root / "recover.key"
-        term.click("Exportar chave")
-        term.wait_for("Destino")
-        term.send(b"\x1b[200~" + os.fsencode(key) + b"\x1b[201~")
-        term.click("Confirmar", last=True)
-        wait_for(key.exists, "recovery key exported by the panel")
-        assert key.stat().st_mode & 0o077 == 0
-        cli("backup", "verify", "--input", other, "--recovery-key", key)
-        term.wait_for("Exportação · Concluído")
+        cli("backup", "verify", "--input", other)
         capture(term, output, "conclusao-160x45")
         # Publish another real archive while details are open. SCP must retain the original target.
         second = json.loads(cli("backup", "now", "--data-dir", data))["id"]
-        wait_for(lambda: len(list((data / "backups").glob("*.age"))) == 2, "second archive")
+        wait_for(lambda: len(list((data / "backups").glob("*.elzevir.zst"))) == 2, "second archive")
         assert second not in archive.name
         term.read(2)
         term.click("Preparar SCP")
@@ -132,7 +124,7 @@ def run(binary, output, root):
         assert archive.read_bytes() == other.read_bytes()
         term.click("Verificar arquivo")
         term.click("Confirmar", last=True)
-        first_id = archive.stem.removeprefix("elzevir-")
+        first_id = archive.name.removeprefix("elzevir-").removesuffix(".elzevir.zst")
         wait_for(lambda: any(j["task"] == {"type": "verify", "id": first_id} and j["state"] == "completed"
                              for j in json.loads(cli("operations", "--data-dir", data, "list"))["jobs"]),
                  "selected archive reverified")
@@ -165,14 +157,14 @@ def run(binary, output, root):
         assert (exports / archive.name).read_bytes() == archive.read_bytes()
         term.wait_for("Exportação · Concluído")
         print("PTY OK: cancellation, compact view, two archives, selected ID via SCP and verification, "
-              "collision without overwrite, recovery key, offline export, history and three sizes.")
+              "collision without overwrite, keyless verification, offline export, history and three sizes.")
 
     except AssertionError:
         # Only public fixture identifiers and outcomes are useful for diagnosing the failed step.
         for receipt in (data / "host-jobs").glob("*.json"):
             event = json.loads(receipt.read_text())
             print(event.get("action"), event.get("state"), event.get("artifact_id"), flush=True)
-        print("Archives:", [str(p.relative_to(root)) for p in root.rglob("*.age")], flush=True)
+        print("Archives:", [str(p.relative_to(root)) for p in root.rglob("*.elzevir.zst")], flush=True)
         if term is not None:
             term.read(0.3)
             print("\n".join(line.rstrip() for line in term.screen.display), flush=True)

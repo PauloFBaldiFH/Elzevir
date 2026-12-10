@@ -10,6 +10,8 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct Plan {
     #[serde(default)]
+    format: elzevir_panel::BackupFormat,
+    #[serde(default)]
     pub delete_expired: bool,
     pub id: String,
     pub name: String,
@@ -36,6 +38,8 @@ struct Catalog {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Artifact {
+    #[serde(default)]
+    format: elzevir_panel::BackupFormat,
     #[serde(default)]
     state: TransferState,
     #[serde(default)]
@@ -86,7 +90,7 @@ fn read<T: serde::de::DeserializeOwned>(
         .map_err(|_| "invalid cloud plan data".to_owned())
 }
 pub(crate) fn load(directory: &Path) -> Result<Vec<Plan>, String> {
-    let catalog: Catalog = read(directory, "cloud-plans.json", 65_536)?.unwrap_or_default();
+    let mut catalog: Catalog = read(directory, "cloud-plans.json", 65_536)?.unwrap_or_default();
     let mut ids = BTreeSet::new();
     let mut names = BTreeSet::new();
     if catalog.plans.len() > 16 {
@@ -109,6 +113,13 @@ pub(crate) fn load(directory: &Path) -> Result<Vec<Plan>, String> {
             daily: plan.daily.clone(),
         }
         .validate()?;
+    }
+    for plan in &mut catalog.plans {
+        // Old unattended plans were authorized to publish encrypted archives.
+        if plan.format == elzevir_panel::BackupFormat::Age {
+            plan.daily = None;
+            plan.delete_expired = false;
+        }
     }
     Ok(catalog.plans)
 }
@@ -144,6 +155,7 @@ pub(crate) fn upsert(directory: &Path, definition: Definition) -> Result<Plan, S
         return Err("existing cloud plan not found".to_owned());
     }
     let plan = Plan {
+        format: elzevir_panel::BackupFormat::Zstandard,
         delete_expired: false,
         id: id.clone(),
         name: definition.name,
@@ -312,6 +324,7 @@ impl Backend for Native {
             &artifact.connection,
             &artifact.folder,
             &artifact.id,
+            artifact.format,
             artifact
                 .digest
                 .as_deref()
@@ -447,11 +460,15 @@ fn send_group(
             .iter()
             .find(|a| a.id == id && a.connection == plan.connection && a.folder == plan.folder)
         {
-            if entry.plan != plan.id || entry.digest.as_ref() != Some(&digest) {
+            if entry.plan != plan.id
+                || entry.digest.as_ref() != Some(&digest)
+                || entry.format != elzevir_panel::BackupFormat::from_path(&path)
+            {
                 return Err("artifact ownership or content changed".into());
             }
         } else {
             ledger.artifacts.push(Artifact {
+                format: elzevir_panel::BackupFormat::from_path(&path),
                 id: id.into(),
                 plan: plan.id.clone(),
                 connection: plan.connection.clone(),
@@ -686,6 +703,24 @@ mod tests {
         .unwrap()
     }
     #[test]
+    fn legacy_remote_schedule_waits_for_review_before_keyless_uploads() {
+        let dir = tempfile::tempdir().unwrap();
+        let plan = fixture(dir.path());
+        let mut old = serde_json::to_value(&plan).unwrap();
+        old.as_object_mut().unwrap().remove("format");
+        old["daily"] = serde_json::json!({"hour":1,"minute":30,"time_zone":"UTC"});
+        old["delete_expired"] = serde_json::json!(true);
+        std::fs::write(
+            dir.path().join("cloud-plans.json"),
+            serde_json::json!({"plans":[old]}).to_string(),
+        )
+        .unwrap();
+        let loaded = get(dir.path(), &plan.id).unwrap();
+        assert!(loaded.daily.is_none());
+        assert!(!loaded.delete_expired);
+    }
+
+    #[test]
     fn cloud_schedule_is_claimed_once_per_civil_date_across_dst_and_restarts() {
         let directory = tempfile::tempdir().unwrap();
         let plan = fixture(directory.path());
@@ -798,6 +833,7 @@ mod tests {
             root,
             &Ledger {
                 artifacts: vec![Artifact {
+                    format: elzevir_panel::BackupFormat::Zstandard,
                     id: id.clone(),
                     plan: plan.id.clone(),
                     connection: plan.connection.clone(),
@@ -848,6 +884,7 @@ mod tests {
             (other.clone(), "f".repeat(32)),
         ] {
             before.artifacts.push(Artifact {
+                format: elzevir_panel::BackupFormat::Age,
                 id,
                 plan: owner,
                 digest: Some("a".repeat(64)),

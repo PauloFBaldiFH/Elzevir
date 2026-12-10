@@ -684,6 +684,7 @@ fn cloud_tabs_show_destination_quota_pending_status_and_bound_actions() {
             }],
             transfers: vec![(target.clone(), "c".repeat(32), "cloud-unconfirmed".into())],
             remote: Some(RemotePage {
+                zstandard: vec![],
                 target: target.clone(),
                 page: 1,
                 pages: 1,

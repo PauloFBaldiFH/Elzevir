@@ -139,8 +139,7 @@ fn read_history(directory: &Path) -> Result<History, String> {
         serde_json::from_str(&text).map_err(|_| "invalid operational history")?;
     if history.jobs.len() > 64
         || history.jobs.iter().any(|job| {
-            crate::backup_cli::artifact(directory, &job.id).is_err()
-                || job.at.parse::<jiff::Timestamp>().is_err()
+            !crate::cloud::valid_id(&job.id) || job.at.parse::<jiff::Timestamp>().is_err()
         })
     {
         return Err("invalid operational history".to_owned());
@@ -427,7 +426,7 @@ impl Client {
                         .and_then(|e| StorageFailure::from_error(e));
                 }
                 if result.is_err() && matches!(job.task, Task::Backup { .. }) {
-                    tracing::warn!(target: "elzevir::ops",event="backup.failed",job_id=%job.id,artifact=%format_args!("elzevir-{}.age",job.id),phase=?entry.phase);
+                    tracing::warn!(target: "elzevir::ops",event="backup.failed",job_id=%job.id,phase=?entry.phase);
                 }
                 save_history(&self.0.directory, &state.history)?;
                 if result.is_ok()
@@ -461,7 +460,7 @@ impl Client {
             .find(|j| j.id == id)
             .ok_or("backup job unavailable")?;
         entry.phase = Some(phase);
-        tracing::info!(target: "elzevir::ops",event="backup.phase", job_id=id, artifact=%format_args!("elzevir-{id}.age"), ?phase);
+        tracing::info!(target: "elzevir::ops",event="backup.phase", job_id=id, ?phase);
         save_history(&self.0.directory, &state.history)
     }
     fn execute(

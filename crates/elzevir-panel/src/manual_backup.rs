@@ -612,7 +612,7 @@ impl Manual {
             .or(self.read_error)
             .or(self.request.as_ref().map(|_| "folder-loading"));
         let archive_name = match state.map(|f| &f.operation) {
-            Some(Operation::ExportArtifact { id, .. }) => format!("elzevir-{}.age", text(id)),
+            Some(Operation::ExportArtifact { id, .. }) => text(id),
             _ => m.get("mb-file-name"),
         };
         line(

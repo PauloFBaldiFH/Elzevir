@@ -186,9 +186,43 @@ pub enum LocalBackup {
     Verified,
 }
 
+/// Format of a managed backup. Receipts written before Zstandard used age.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BackupFormat {
+    /// Encrypted historical backup.
+    #[default]
+    Age,
+    /// Keyless Zstandard archive.
+    Zstandard,
+}
+
+impl BackupFormat {
+    /// Filename derived solely from the institution-issued ID and format.
+    #[must_use]
+    pub fn filename(self, id: &str) -> String {
+        match self {
+            Self::Age => format!("elzevir-{id}.age"),
+            Self::Zstandard => format!("elzevir-{id}.elzevir.zst"),
+        }
+    }
+
+    /// Format inferred from a managed archive path.
+    #[must_use]
+    pub fn from_path(path: &std::path::Path) -> Self {
+        if path.extension().is_some_and(|ext| ext == "zst") {
+            Self::Zstandard
+        } else {
+            Self::Age
+        }
+    }
+}
+
 /// A retained catalogue entry, newest entries first.
 #[derive(Debug, Clone, Default)]
 pub struct BackupArtifact {
+    /// Storage format observed for this entry.
+    pub format: BackupFormat,
     /// Stable identifier assigned by the institution.
     pub id: String,
     /// Byte count of a regular published archive, absent when inaccessible.
@@ -215,6 +249,8 @@ pub struct PlanAttempt {
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
+    /// A legacy recovery key exists in this institution.
+    pub has_legacy_key: bool,
     /// Receipts for the currently authorized folder, newest first.
     pub recovery_copies: Vec<(String, String)>,
     /// Latest recovery requested in this panel and its worker state.
