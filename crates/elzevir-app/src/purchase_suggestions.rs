@@ -646,6 +646,10 @@ pub enum SuggestionRefusal {
     /// The total passes the largest amount kept (budgets item 21).
     #[error("the total of this price is too large")]
     TotalTooLarge,
+    /// The price is not a number with at most six decimal places, or is too large
+    /// (budgets item 21).
+    #[error("the price is not a valid amount")]
+    BadPrice,
 }
 
 impl SuggestionRefusal {
@@ -675,6 +679,7 @@ impl SuggestionRefusal {
             Self::FundNotYours => "suggestion-error-fund-not-yours",
             Self::UnknownCurrency => "suggestion-error-currency",
             Self::TotalTooLarge => "suggestion-error-total",
+            Self::BadPrice => "suggestion-error-price",
         }
     }
 }
@@ -789,6 +794,17 @@ pub trait PurchaseSuggestions: Send + Sync {
     fn managers(
         &self,
     ) -> Result<Vec<crate::suggestion_record::ManagerChoice>, SuggestionsUnavailable>;
+
+    /// The funds and currencies `staff` may give a suggestion, keeping the ones of `kept`
+    /// (budgets.md, item 21).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn cost_choices(
+        &self,
+        staff: crate::staff::StaffId,
+        kept: crate::suggestion_cost::SuggestionCost,
+    ) -> Result<crate::suggestion_cost::CostChoices, SuggestionsUnavailable>;
 
     /// Saves a suggestion from its page, as `staff` (item 18).
     ///

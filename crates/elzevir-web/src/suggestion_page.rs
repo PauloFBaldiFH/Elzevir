@@ -25,6 +25,7 @@ use crate::patrons::{full_name, shown, today};
 use crate::purchase_suggestions::open;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
+use crate::suggestion_cost::{TypedCost, cost_fields};
 use crate::suggestion_worklist::{manager_choices, posted_manager};
 use crate::{AppState, render};
 
@@ -34,6 +35,7 @@ struct Typed {
     fields: SuggestionFields,
     staff_note: Option<String>,
     manager: Option<StaffId>,
+    cost: TypedCost,
 }
 
 /// The stored suggestion and the managers, or the answer that ends the request.
@@ -91,16 +93,25 @@ async fn page(
     typed: Option<Typed>,
     notice: Option<Notice>,
 ) -> Response {
+    let t = &state.inner.i18n;
     let typed = typed.unwrap_or_else(|| Typed {
         fields: record.suggestion.fields.clone(),
         staff_note: record.staff_note.clone(),
         manager: record.manager,
+        cost: TypedCost::stored(t, &record.cost.cost),
     });
+    let staff = session.identity.id;
+    let kept = record.cost.cost;
+    let cost_port = Arc::clone(&port);
+    let Ok(Ok(cost_choices)) =
+        tokio::task::spawn_blocking(move || cost_port.cost_choices(staff, kept)).await
+    else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let Some(choices) = choices(state, port).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let choices = choices.keeping(record.suggestion.fields.reason.as_deref());
-    let t = &state.inner.i18n;
     let suggestion = &record.suggestion;
     let refusal = notice.as_ref().is_some_and(|notice| notice.refused);
     let mut response = render(&StaffSuggestionEdit {
@@ -125,6 +136,7 @@ async fn page(
         staff_note: typed.staff_note.unwrap_or_default(),
         note_max: MAX_NOTE_CHARS,
         managers: manager_choices(&managers, typed.manager),
+        cost: cost_fields(t, &cost_choices, &typed.cost, &record.cost),
         back_url: format!(
             "/equipe/aquisicao/sugestoes?estado={}",
             suggestion.status.as_str()
@@ -170,6 +182,8 @@ pub(crate) struct EditForm {
     #[serde(default)]
     responsavel: String,
     nota_equipe: Option<String>,
+    #[serde(flatten)]
+    cost: TypedCost,
 }
 
 /// `POST /equipe/aquisicao/sugestoes/{id}` (items 18 and 19).
@@ -195,17 +209,26 @@ pub(crate) async fn save(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let (fields, unreadable) = form.typed.typed();
+    let t = &state.inner.i18n;
     let typed = Typed {
         fields: fields.clone(),
         staff_note: form.nota_equipe.clone(),
         manager,
+        cost: form.cost.clone(),
     };
-    let t = &state.inner.i18n;
     let refused_page = |refusal: SuggestionRefusal| Some(refused(refusal_text(t, refusal)));
-    // The page has no cost fields yet (budgets item 21, part d2): `None` leaves the stored
-    // fund and price to the writer, so a save never writes back an older cost.
     let checked = unreadable.map_or_else(
-        || SuggestionUpdate::checked(id, fields, form.nota_equipe, manager, None, today(&state)),
+        || {
+            let cost = form.cost.cost(t)?;
+            SuggestionUpdate::checked(
+                id,
+                fields,
+                form.nota_equipe,
+                manager,
+                Some(cost),
+                today(&state),
+            )
+        },
         Err,
     );
     let update = match checked {

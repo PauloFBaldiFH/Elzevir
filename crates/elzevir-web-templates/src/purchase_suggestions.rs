@@ -45,6 +45,29 @@ pub struct SuggestionChoice {
     pub selected: bool,
 }
 
+/// The funds of one budget in the fund select of a suggestion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundGroup {
+    /// The budget's description, with a mark when it is not active.
+    pub budget: String,
+    /// Its funds, `CODE – Name`, the chosen one selected.
+    pub choices: Vec<SuggestionChoice>,
+}
+
+/// The fund, price and currency of a suggestion on the staff forms
+/// (docs/specs/acquisitions/budgets.md, item 21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionCostFields {
+    /// The funds offered, by budget; the select starts with "None".
+    pub funds: Vec<FundGroup>,
+    /// The price as stored or typed, with the reader's decimal mark.
+    pub price: String,
+    /// The currencies offered, the chosen one selected; empty hides the select.
+    pub currencies: Vec<SuggestionChoice>,
+    /// The stored total in the library's currency, written to the cent.
+    pub total: Option<String>,
+}
+
 /// How a field of the reader's form is typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SuggestionInputKind {
@@ -302,6 +325,8 @@ pub struct StaffSuggestionEdit<'a> {
     pub note_max: usize,
     /// The staff accounts that may manage it, the current one selected.
     pub managers: Vec<SuggestionChoice>,
+    /// The fund, price and currency.
+    pub cost: SuggestionCostFields,
     /// The worklist's tab of its status.
     pub back_url: String,
 }
