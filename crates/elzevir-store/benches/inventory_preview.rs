@@ -75,16 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )?;
             }
             if mode.as_deref() == Some("--agents") {
-                db.execute(
-                    "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
-                    INSERT INTO agents(kind,heading) SELECT 1,printf('Agent %d',n) FROM seq",
-                    [items],
-                )?;
-                db.execute(
-                    "INSERT INTO contributions(work_id,position,agent_id,is_primary)
-                    SELECT 1,id,id,0 FROM agents WHERE id%2=0",
-                    [],
-                )?;
+                populate_agents(&db, items)?;
             }
             if mode.as_deref() == Some("--contributions") {
                 db.execute(
@@ -121,5 +112,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{items},{},51,{p50},{p95}", warmup.sampled);
         store.shutdown()?;
     }
+    Ok(())
+}
+
+fn populate_agents(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+        INSERT INTO agents(kind,heading) SELECT 1,printf('Agent %d',n) FROM seq",
+        [count],
+    )?;
+    db.execute(
+        "INSERT INTO contributions(work_id,position,agent_id,is_primary)
+        SELECT 1,id,id,0 FROM agents WHERE id%2=0",
+        [],
+    )?;
     Ok(())
 }
