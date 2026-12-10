@@ -600,7 +600,7 @@ fn offered<T>(
 }
 
 /// `places` under their branches' names, in the branches' order.
-fn grouped<Id: Copy>(
+pub(super) fn grouped<Id: Copy>(
     codes: &CodeLists,
     places: &[Place<Id>],
     chosen: &str,
@@ -628,7 +628,7 @@ fn grouped<Id: Copy>(
 }
 
 /// The circulation policies, for the policies of new Items and of previous issues.
-fn policies(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
+pub(super) fn policies(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
     codes
         .policies
         .iter()
@@ -640,7 +640,7 @@ fn policies(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
         .collect()
 }
 
-fn branches(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
+pub(super) fn branches(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
     codes
         .branches
         .iter()
