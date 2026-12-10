@@ -314,7 +314,7 @@ pub(crate) fn create_selected(
     if config.len() > 65_536 {
         return Err("configuration exceeds backup limit".to_owned());
     }
-    let identity = key(&directory.join("backup.key"), true)?;
+    let plain = output.extension().is_some_and(|ext| ext == "zst");
     let scratch = private_scratch(directory)?;
     let image = scratch.path().join("database.sqlite");
     phase(Phase::Snapshot)?;
@@ -332,7 +332,7 @@ pub(crate) fn create_selected(
         let server = scratch.path().join("server.toml");
         write_new(&server, config.as_bytes())?;
         files.push(("server.toml".to_owned(), server));
-        files = additional_files(directory, &scope, files)?;
+        files = additional_files(directory, &scope, files, !plain)?;
     }
     let mut manifest = Manifest {
         schema: 2,
@@ -351,29 +351,24 @@ pub(crate) fn create_selected(
         &mut manifest,
         control,
     )?;
-    if manifest.scope == elzevir_panel::BackupScope::Full {
-        let objects = repository_inventory(&scratch.path().join("database.sqlite"))?;
-        if !objects.is_empty() {
-            manifest.schema = 3;
-            manifest
-                .entries
-                .extend(objects.into_iter().map(|object| Entry {
-                    name: format!("object-{}", object.hash),
-                    sha256: object.hash.to_string(),
-                    bytes: object.bytes,
-                }));
-        }
-    }
+    add_repository_entries(&mut manifest, &scratch.path().join("database.sqlite"))?;
     validate_manifest(&manifest)?;
     phase(Phase::Compress)?;
-    let mut file = tempfile::NamedTempFile::new_in(output.parent().ok_or("backup needs parent")?)
+    let mut file = tempfile::Builder::new()
+        .suffix(if plain { ".zst" } else { ".age" })
+        .tempfile_in(output.parent().ok_or("backup needs parent")?)
         .map_err(|_| "cannot prepare backup output")?;
-    encrypt(
+    let recipient = if plain {
+        None
+    } else {
+        Some(key(&directory.join("backup.key"), true)?.to_public())
+    };
+    write_archive(
         file.as_file_mut(),
         &manifest,
         &files,
         &scope,
-        &identity.to_public(),
+        recipient.as_ref(),
         options.profile.level(),
         control,
     )?;
@@ -402,21 +397,57 @@ pub(crate) fn create_selected(
     Ok(manifest)
 }
 
-fn encrypt(
+fn add_repository_entries(manifest: &mut Manifest, database: &Path) -> Result<(), String> {
+    if manifest.scope == elzevir_panel::BackupScope::Full {
+        let objects = repository_inventory(database)?;
+        if !objects.is_empty() {
+            manifest.schema = 3;
+            manifest
+                .entries
+                .extend(objects.into_iter().map(|object| Entry {
+                    name: format!("object-{}", object.hash),
+                    sha256: object.hash.to_string(),
+                    bytes: object.bytes,
+                }));
+        }
+    }
+    Ok(())
+}
+
+fn write_archive(
     file: &mut impl Write,
     manifest: &Manifest,
     files: &[(String, std::path::PathBuf)],
     scope: &cap_std::fs::Dir,
-    recipient: &age::x25519::Recipient,
+    recipient: Option<&age::x25519::Recipient>,
     level: i32,
     control: &Control,
 ) -> Result<(), String> {
+    let Some(recipient) = recipient else {
+        return compress(file, manifest, files, scope, level, control);
+    };
     let encryptor =
         age::Encryptor::with_recipients(std::iter::once(recipient as &dyn age::Recipient))
             .map_err(|_| "cannot encrypt backup")?;
     let writer = encryptor
         .wrap_output(file)
         .map_err(|_| "cannot encrypt backup")?;
+    let mut writer = writer;
+    compress(&mut writer, manifest, files, scope, level, control)?;
+    writer
+        .finish()
+        .map_err(|_| "cannot finish encrypted backup")?;
+    Ok(())
+}
+
+fn compress(
+    writer: &mut impl Write,
+    manifest: &Manifest,
+    files: &[(String, std::path::PathBuf)],
+    scope: &cap_std::fs::Dir,
+    level: i32,
+    control: &Control,
+) -> Result<(), String> {
     let compressed = zstd::stream::write::Encoder::new(writer, level)
         .map_err(|_| "cannot initialize Zstandard")?;
     let mut archive = tar::Builder::new(compressed);
@@ -458,8 +489,7 @@ fn encrypt(
     archive
         .into_inner()
         .and_then(zstd::stream::write::Encoder::finish)
-        .and_then(age::stream::StreamWriter::finish)
-        .map_err(|_| "cannot finish encrypted backup")?;
+        .map_err(|_| "cannot finish compressed backup")?;
     Ok(())
 }
 
@@ -512,7 +542,11 @@ fn output_id(output: &Path) -> Result<String, String> {
         .file_name()
         .and_then(|name| name.to_str())
         .and_then(|name| name.strip_prefix("elzevir-"))
-        .and_then(|name| name.strip_suffix(".age"))
+        .and_then(|name| {
+            name.strip_suffix(".age")
+                .or_else(|| name.strip_suffix(".elzevir.zst"))
+                .or_else(|| name.strip_suffix(".zst"))
+        })
         .filter(|id| id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
         .map_or_else(identifier, |id| Ok(id.to_owned()))
 }
@@ -521,6 +555,7 @@ fn additional_files(
     directory: &Path,
     scope: &cap_std::fs::Dir,
     mut files: Vec<(String, std::path::PathBuf)>,
+    include_secrets: bool,
 ) -> Result<Vec<(String, std::path::PathBuf)>, String> {
     for (source, name) in [
         ("elzevir.toml", "library.toml"),
@@ -557,9 +592,28 @@ fn additional_files(
             let relative = path
                 .strip_prefix(directory)
                 .map_err(|_| "author table must be inside the institution")?;
+            if !include_secrets {
+                let resolved = scope
+                    .canonicalize(relative)
+                    .map_err(|_| "author table unavailable")?;
+                let first = resolved
+                    .iter()
+                    .next()
+                    .and_then(|part| part.to_str())
+                    .unwrap_or_default();
+                if ["secrets", "webdav-credentials", "backup.key"]
+                    .iter()
+                    .any(|name| first.eq_ignore_ascii_case(name))
+                {
+                    return Err("author table points to a private backup input".to_owned());
+                }
+            }
             scoped_file(scope, relative)?;
             files.push(("author-table.txt".to_owned(), path));
         }
+    }
+    if !include_secrets {
+        return Ok(files);
     }
     let secrets = directory.join("secrets");
     if secrets.exists() {
@@ -601,6 +655,7 @@ fn additional_files(
 
 pub(crate) struct Extracted {
     pub directory: tempfile::TempDir,
+    pub unencrypted: bool,
     pub manifest: Manifest,
 }
 
@@ -639,6 +694,43 @@ pub(crate) fn verify_controlled(
     Ok(read_archive(input, key_file, control, scratch, ObjectOutput::Verify)?.manifest)
 }
 
+fn archive_reader(
+    input: &Path,
+    key_file: &Path,
+    control: &Control,
+) -> Result<Box<dyn Read>, String> {
+    let source = Controlled {
+        source: std::fs::File::open(input).map_err(|_| "backup unavailable")?,
+        control: std::sync::Arc::clone(control),
+    };
+    let mut source = BufReader::new(source);
+    let reader: Box<dyn Read> = if input.extension().is_some_and(|ext| ext == "zst") {
+        if !source
+            .fill_buf()
+            .map_err(|_| "backup unavailable")?
+            .starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
+        {
+            return Err("invalid Zstandard frame".into());
+        }
+        Box::new(source)
+    } else {
+        let identity = key(key_file, false)?;
+        let header = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let source = HeaderLimit {
+            source,
+            remaining: 65_536,
+            active: std::sync::Arc::clone(&header),
+        };
+        let decryptor = age::Decryptor::new(source).map_err(|_| "invalid encrypted backup")?;
+        header.store(false, std::sync::atomic::Ordering::Relaxed);
+        Box::new(
+            decryptor
+                .decrypt(std::iter::once(&identity as &dyn age::Identity))
+                .map_err(|_| KEY_REFUSED)?,
+        )
+    };
+    Ok(reader)
+}
 fn read_archive(
     input: &Path,
     key_file: &Path,
@@ -650,22 +742,7 @@ fn read_archive(
     if regular(input)? > MAX_DB {
         return Err("backup exceeds input limit".to_owned());
     }
-    let identity = key(key_file, false)?;
-    let source = Controlled {
-        source: std::fs::File::open(input).map_err(|_| "backup unavailable")?,
-        control: std::sync::Arc::clone(&control),
-    };
-    let header = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-    let source = HeaderLimit {
-        source,
-        remaining: 65_536,
-        active: std::sync::Arc::clone(&header),
-    };
-    let decryptor = age::Decryptor::new(source).map_err(|_| "invalid encrypted backup")?;
-    header.store(false, std::sync::atomic::Ordering::Relaxed);
-    let reader = decryptor
-        .decrypt(std::iter::once(&identity as &dyn age::Identity))
-        .map_err(|_| KEY_REFUSED)?;
+    let reader = archive_reader(input, key_file, &control)?;
     let mut reader = BufReader::new(reader);
     let decoder = decompress(&mut reader)?;
     let mut archive = tar::Archive::new(decoder);
@@ -679,6 +756,15 @@ fn read_archive(
         .map_err(|_| "invalid backup manifest")?;
     let manifest = read_manifest(first)?;
     let (declared, total) = validate_manifest(&manifest)?;
+    let unencrypted = input.extension().is_some_and(|ext| ext == "zst");
+    if unencrypted
+        && manifest
+            .entries
+            .iter()
+            .any(|entry| entry.name.starts_with("secrets/"))
+    {
+        return Err("unencrypted backups cannot contain secret files".to_owned());
+    }
     let directory = match scratch {
         Some(directory) => private_scratch(directory)?,
         None => crate::private_temp::directory().map_err(|_| "cannot prepare restore")?,
@@ -739,6 +825,7 @@ fn read_archive(
     }
     Ok(Extracted {
         directory,
+        unencrypted,
         manifest,
     })
 }
@@ -1162,6 +1249,66 @@ mod format_tests {
     }
 
     #[test]
+    fn plaintext_snapshot_checks_database_and_preserves_legacy_key_requirement() {
+        let root = tempfile::tempdir().unwrap();
+        let store = crate::open_store(root.path()).unwrap();
+        let id = identifier().unwrap();
+        let output = root.path().join(format!("elzevir-{id}.elzevir.zst"));
+        let key = root.path().join("backup.key");
+        let control: Control = std::sync::Arc::new(|| false);
+        create_selected(
+            root.path(),
+            "",
+            &output,
+            Some(store.store.readers()),
+            &control,
+            elzevir_panel::BackupOptions {
+                scope: elzevir_panel::BackupScope::Database,
+                ..Default::default()
+            },
+            |_| Ok(()),
+        )
+        .unwrap();
+        assert!(!key.exists());
+        assert_eq!(verify(&output, &key).unwrap().id, id);
+        assert!(
+            std::fs::read(&output)
+                .unwrap()
+                .starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
+        );
+        let disguised = output.with_extension("age");
+        std::fs::rename(output, &disguised).unwrap();
+        assert!(verify(&disguised, &key).is_err());
+    }
+
+    #[test]
+    fn legacy_secrets_require_the_encrypted_envelope() {
+        let root = tempfile::tempdir().unwrap();
+        let store = crate::open_store(root.path()).unwrap();
+        let secrets = root.path().join("secrets");
+        std::fs::create_dir_all(&secrets).unwrap();
+        std::fs::write(secrets.join("credential"), "private").unwrap();
+        let legacy = root.path().join("legacy.age");
+        let key_file = root.path().join("backup.key");
+        create(root.path(), "", &legacy, Some(store.store.readers())).unwrap();
+        assert!(
+            verify(&legacy, &key_file)
+                .unwrap()
+                .entries
+                .iter()
+                .any(|entry| entry.name == "secrets/credential")
+        );
+        let control: Control = std::sync::Arc::new(|| false);
+        let mut compressed = archive_reader(&legacy, &key_file, &control).unwrap();
+        let plain = root.path().join("repacked.zst");
+        std::io::copy(&mut compressed, &mut std::fs::File::create(&plain).unwrap()).unwrap();
+        assert_eq!(
+            verify(&plain, &key_file).unwrap_err(),
+            "unencrypted backups cannot contain secret files"
+        );
+    }
+
+    #[test]
     fn rejects_excess_decompressed_padding() {
         let bytes = zstd::stream::encode_all(&[0u8; 4096][..], 1).unwrap();
         let decoder = zstd::stream::read::Decoder::new(bytes.as_slice()).unwrap();
@@ -1187,12 +1334,12 @@ mod format_tests {
         let recipient = age::x25519::Identity::generate().to_public();
         let control: Control = std::sync::Arc::new(|| false);
         assert!(
-            encrypt(
+            write_archive(
                 &mut full,
                 &manifest,
                 &[],
                 &cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority()).unwrap(),
-                &recipient,
+                Some(&recipient),
                 3,
                 &control
             )

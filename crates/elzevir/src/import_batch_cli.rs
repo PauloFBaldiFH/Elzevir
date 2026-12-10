@@ -502,8 +502,12 @@ struct CombinedRegistration {
     /// Include this bibliographic source-set member in the transaction.
     #[arg(long)]
     catalog_sha256: Option<String>,
-    /// JSON mapping of the table and MARCXML column in a `PostgreSQL` text COPY dump.
-    #[arg(long, requires = "catalog_sha256")]
+    /// JSON mapping for a `PostgreSQL` COPY column or `MariaDB` descriptions and external items.
+    #[arg(
+        long = "catalog-mapping",
+        visible_alias = "catalog-copy",
+        requires = "catalog_sha256"
+    )]
     catalog_copy: Option<PathBuf>,
     /// Stamp of the reviewed selection.
     #[arg(long)]

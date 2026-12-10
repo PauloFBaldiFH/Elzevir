@@ -147,6 +147,13 @@ impl Plan {
 pub enum CatalogMember {
     /// Standalone bibliographic member.
     Direct(String),
+    /// Explicit relational catalog mapping of one VALUES dump.
+    MariaDb {
+        /// Digest of the staged dump.
+        source_sha256: String,
+        /// Selected description and item columns.
+        mariadb: Box<super::joint_catalog::MariaDbMapping>,
+    },
     /// MARCXML cells in a text COPY table.
     Copy {
         /// Digest of the entire dump.
@@ -162,13 +169,37 @@ impl CatalogMember {
     /// Rejects incomplete selections and invalid column mappings.
     pub fn select(digest: Option<String>, mapping: Option<&[u8]>) -> Result<Option<Self>, String> {
         Ok(match (digest, mapping) {
-            (Some(source_sha256), Some(bytes)) => Some(Self::Copy {
-                source_sha256,
-                copy: super::postgres::RecordColumn::parse(bytes)?,
-            }),
+            (Some(source_sha256), Some(bytes)) => {
+                #[derive(serde::Deserialize)]
+                #[serde(untagged, deny_unknown_fields)]
+                enum Mapping {
+                    Values {
+                        mariadb: Box<super::joint_catalog::MariaDbMapping>,
+                    },
+                    Copy(super::postgres::RecordColumn),
+                }
+                if bytes.len() > 4096 {
+                    return Err("catalog mapping too large".into());
+                }
+                Some(
+                    match serde_json::from_slice(bytes).map_err(|_| "invalid catalog mapping")? {
+                        Mapping::Values { mariadb } => Self::MariaDb {
+                            source_sha256,
+                            mariadb,
+                        },
+                        Mapping::Copy(copy) => {
+                            copy.validate()?;
+                            Self::Copy {
+                                source_sha256,
+                                copy,
+                            }
+                        }
+                    },
+                )
+            }
             (Some(sha), None) => Some(Self::Direct(sha)),
             (None, None) => None,
-            (None, Some(_)) => return Err("catalog COPY mapping requires a source".into()),
+            (None, Some(_)) => return Err("catalog mapping requires a source".into()),
         })
     }
 
@@ -177,18 +208,23 @@ impl CatalogMember {
     pub fn digest(&self) -> &str {
         match self {
             Self::Direct(sha)
+            | Self::MariaDb {
+                source_sha256: sha, ..
+            }
             | Self::Copy {
                 source_sha256: sha, ..
             } => sha,
         }
     }
 
-    /// Column to extract from a SQL member.
+    /// Physical binding for native projection.
     #[must_use]
-    pub fn column(&self) -> Option<&super::postgres::RecordColumn> {
+    pub fn binding(&self) -> super::joint_catalog::Binding<'_> {
+        use super::joint_catalog::Binding;
         match self {
-            Self::Direct(_) => None,
-            Self::Copy { copy, .. } => Some(copy),
+            Self::Direct(_) => Binding::Direct,
+            Self::Copy { copy, .. } => Binding::Copy(copy),
+            Self::MariaDb { mariadb, .. } => Binding::MariaDb(mariadb),
         }
     }
 }

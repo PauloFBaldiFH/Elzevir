@@ -386,7 +386,7 @@ fn migration_132_keeps_the_notices_and_their_items() {
              DROP TABLE koha_currencies; DROP TABLE currencies;
              DROP TABLE subscription_history; DROP TABLE serial_issues; DROP TABLE subscription_irregular;
              DROP TABLE subscriptions;
-             DROP TABLE content_versions; PRAGMA user_version = 131;",
+             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; PRAGMA user_version = 131;",
         )
         .unwrap();
     drop(connection);

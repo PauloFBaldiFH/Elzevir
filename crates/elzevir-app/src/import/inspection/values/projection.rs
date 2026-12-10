@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A bounded named projection, independent of the native class that consumes it.
+use super::{DumpProblem, scan};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::io::{self, BufReader, Read};
+
+/// A named column in a `MariaDB` VALUES dump.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MariaDbColumn {
+    table: String,
+    column: String,
+}
+
+impl MariaDbColumn {
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        if !valid_table(&self.table) || !identifier(&self.column) {
+            return Err("invalid MariaDB column binding".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn read(
+        &self,
+        input: impl Read,
+        expected: &str,
+        max_rows: usize,
+        max_bytes: usize,
+    ) -> Result<Vec<Vec<u8>>, String> {
+        self.validate()?;
+        let mut cells = Vec::new();
+        let mut remaining = max_bytes;
+        let mut hash = Sha256::new();
+        let input = BufReader::new(HashReader {
+            input,
+            hash: &mut hash,
+        });
+        read_rows(
+            input,
+            &[(self.table.as_str(), &[self.column.as_str()])],
+            |_, row| {
+                let bytes = row
+                    .first_mut()
+                    .and_then(Option::take)
+                    .filter(|b| !b.is_empty())
+                    .ok_or(DumpProblem::Syntax("empty or NULL mapped MariaDB cell"))?;
+                if cells.len() == max_rows {
+                    return Err(DumpProblem::Limit("selected rows"));
+                }
+                remaining = remaining
+                    .checked_sub(bytes.len() + 4)
+                    .ok_or(DumpProblem::Limit("framed selected bytes"))?;
+                cells.push(bytes);
+                Ok(())
+            },
+        )?;
+        if format!("{:x}", hash.finalize()) != expected {
+            return Err("MariaDB source digest changed".into());
+        }
+        Ok(cells)
+    }
+}
+
+fn identifier(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_$".contains(&b))
+}
+
+fn valid_table(name: &str) -> bool {
+    name.split('.').count() <= 2 && name.split('.').all(identifier)
+}
+
+/// An unqualified name may refer to the same table as a qualified one.
+pub(super) fn same_table(left: &str, right: &str) -> bool {
+    match (left.rsplit_once('.'), right.rsplit_once('.')) {
+        (Some((_, table)), None) => table.eq_ignore_ascii_case(right),
+        (None, Some((_, table))) => left.eq_ignore_ascii_case(table),
+        _ => left.eq_ignore_ascii_case(right),
+    }
+}
+
+type Binding<'a> = (&'a str, &'a [&'a str]);
+type Visit<'a> = dyn FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem> + 'a;
+
+pub(super) struct Selection<'a> {
+    bindings: &'a [Binding<'a>],
+    pub(super) visit: &'a mut Visit<'a>,
+}
+
+pub(super) struct RowLayout {
+    pub(super) binding: usize,
+    pub(super) positions: Vec<usize>,
+    pub(super) cells: Vec<Option<Vec<u8>>>,
+}
+
+impl Selection<'_> {
+    pub(super) fn layout(
+        &self,
+        table: &str,
+        columns: Option<&[String]>,
+    ) -> Result<Option<RowLayout>, DumpProblem> {
+        let Some((binding, (_, keys))) = self
+            .bindings
+            .iter()
+            .enumerate()
+            .find(|(_, (name, _))| *name == table)
+        else {
+            return Ok(None);
+        };
+        let positions = keys
+            .iter()
+            .map(|key| {
+                columns
+                    .and_then(|cols| cols.iter().position(|c| c.eq_ignore_ascii_case(key)))
+                    .ok_or(DumpProblem::Syntax("missing mapped MariaDB column"))
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Some(RowLayout {
+            binding,
+            positions,
+            cells: vec![None; keys.len()],
+        }))
+    }
+}
+
+/// Stream selected cells in binding order. Only a complete scan returns the count of unselected rows.
+pub(crate) fn read_rows(
+    input: impl io::BufRead,
+    bindings: &[Binding<'_>],
+    mut visit: impl FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
+) -> Result<u64, String> {
+    for (index, (name, keys)) in bindings.iter().enumerate() {
+        if !valid_table(name)
+            || bindings
+                .iter()
+                .take(index)
+                .any(|(other, _)| same_table(other, name))
+        {
+            return Err("invalid or ambiguous MariaDB table binding".into());
+        }
+        for (slot, key) in keys.iter().enumerate() {
+            if !identifier(key)
+                || keys
+                    .iter()
+                    .take(slot)
+                    .any(|other| other.eq_ignore_ascii_case(key))
+            {
+                return Err("invalid or repeated MariaDB column binding".into());
+            }
+        }
+    }
+    let mut selection = Selection {
+        bindings,
+        visit: &mut visit,
+    };
+    let tables = scan(input, Some(&mut selection))
+        .map_err(|e| format!("MariaDB VALUES at byte {}: {}", e.offset, e.problem))?;
+    for (name, _) in bindings {
+        let table = tables.get(*name).ok_or("missing mapped MariaDB table")?;
+        if tables
+            .keys()
+            .any(|other| other != name && same_table(other, name))
+        {
+            return Err("ambiguous MariaDB table spelling".into());
+        }
+        if let Some(columns) = &table.declared_columns {
+            selection
+                .layout(name, Some(columns))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(tables
+        .iter()
+        .filter(|(name, _)| !bindings.iter().any(|(bound, _)| bound == name))
+        .map(|(_, t)| t.rows)
+        .sum())
+}
+
+struct HashReader<'a, R> {
+    input: R,
+    hash: &'a mut Sha256,
+}
+impl<R: Read> Read for HashReader<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.input.read(buf)?;
+        self.hash.update(
+            buf.get(..n)
+                .ok_or_else(|| io::Error::other("invalid read count"))?,
+        );
+        Ok(n)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn framed_bytes_and_rows_are_bounded_across_insert_statements() {
+        let binding = MariaDbColumn {
+            table: "a.refs".into(),
+            column: "payload".into(),
+        };
+        let sql = b"INSERT INTO b.refs (x) VALUES ('unused');
+                    INSERT INTO a.refs (payload) VALUES ('x');
+                    INSERT INTO a.refs (payload) VALUES ('yz');";
+        let sha = crate::import::independent::source_digest(sql);
+        let read = |rows, bytes| binding.read(sql.as_slice(), &sha, rows, bytes);
+        assert_eq!(read(2, 11).unwrap(), [b"x".to_vec(), b"yz".to_vec()]);
+        assert!(read(1, 11).is_err());
+        assert!(read(2, 10).is_err());
+    }
+}

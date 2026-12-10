@@ -106,6 +106,8 @@ fn dispatch(
             let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
             if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
                 || (patrons.is_none() && authorities.is_none() && catalog.is_none())
+                || (catalog.as_ref().is_some_and(|c| c.checkpoint.is_some())
+                    && (patrons.is_some() || authorities.is_some()))
                 || patrons
                     .as_ref()
                     .is_some_and(|p| !p.mixed || &p.origin != origin)

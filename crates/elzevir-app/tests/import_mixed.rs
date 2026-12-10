@@ -124,3 +124,77 @@ fn conflicting_open_loans_block_each_other_even_if_one_patron_is_absent() {
     assert_eq!(report.open, 0);
     assert_eq!(report.returned, 1);
 }
+
+#[test]
+fn mariadb_catalog_reconciles_named_keys_in_source_order_independent_layouts() {
+    let plan: Plan = serde_json::from_str(r#"{"version":1,"reader":"mariadb_values","descriptions":{"table":"records","id":"legacy"},"items":{"table":"copies","id":"code","description":"owner"}}"#).unwrap();
+    let source = "CREATE TABLE copies (code text,owner text); INSERT INTO copies (owner,code) VALUES ('01','a'),('1','b'),('missing','c'),(NULL,'d'); INSERT INTO copies VALUES ('a','01'); INSERT INTO records (legacy) VALUES ('01'),('1'),('1'); INSERT INTO private (x) VALUES ('unselected');";
+    let run = |sql: &str| review(sql.as_bytes(), &plan, &[Class::Catalog], false);
+    let result = run(source).unwrap();
+    assert_eq!(
+        (result.descriptions.ready, result.descriptions.pending),
+        (1, 2)
+    );
+    assert_eq!((result.items.ready, result.items.pending), (0, 5));
+    let result = run(&source.replace("('a','01')", "('e','01')")).unwrap();
+    assert_eq!((result.items.ready, result.items.pending), (2, 3));
+    assert_eq!(result.outside_selection, 1);
+    for tail in [
+        " INSERT INTO hidden VALUES (",
+        " INSERT INTO copies (code) VALUES ('x');",
+        " INSERT INTO db.copies (code,owner) VALUES ('x','01');",
+    ] {
+        assert!(run(&format!("{source}{tail}")).is_err());
+    }
+}
+
+#[test]
+fn mariadb_movement_dates_distinguish_sql_null_from_text_and_require_both_dependencies() {
+    let plan: Plan = serde_json::from_str(r#"{"version":1,"reader":"mariadb_values",
+        "descriptions":{"table":"titles","id":"n"},"items":{"table":"units","id":"n","description":"t"},
+        "patrons":{"table":"people","id":"n"},"movements":{"table":"events","id":"n","patron":"p","item":"u","returned":"r"}}"#).unwrap();
+    let sql = br"INSERT INTO events (r,n,p,u) VALUES (NULL,1,8,3),('2026-02-01 13:15:20',2,8,4),('\\N',3,8,4),('',4,8,3),('2026-02-30',5,8,3);
+        INSERT INTO titles (n) VALUES (1); INSERT INTO units (n,t) VALUES (3,1),(4,1);
+        INSERT INTO people (n) VALUES (8);";
+    let report = review(
+        sql.as_slice(),
+        &plan,
+        &[Class::Catalog, Class::Patrons],
+        true,
+    )
+    .unwrap();
+    assert_eq!(
+        (report.open, report.returned, report.movements.pending),
+        (1, 1, 3)
+    );
+    let catalog = review(sql.as_slice(), &plan, &[Class::Catalog], false).unwrap();
+    assert_eq!((catalog.items.ready, catalog.outside_selection), (2, 6));
+}
+
+#[test]
+fn mariadb_empty_tables_require_the_selected_layout_and_invalid_keys_refuse_the_whole_review() {
+    let plan: Plan = serde_json::from_str(
+        r#"{"version":1,"reader":"mariadb_values","descriptions":{"table":"r","id":"id"}}"#,
+    )
+    .unwrap();
+    let run = |sql: &str| review(sql.as_bytes(), &plan, &[Class::Catalog], false);
+    assert_eq!(
+        run("CREATE TABLE r (id text);").unwrap().descriptions.ready,
+        0
+    );
+    for source in [
+        "CREATE TABLE r (wrong text);",
+        "CREATE TABLE other (id text);",
+        "INSERT INTO r (id) VALUES (NOW());",
+        "INSERT INTO r (id) VALUES (0xff);",
+    ] {
+        assert!(run(source).is_err());
+    }
+    assert!(
+        run(&format!(
+            "INSERT INTO r (id) VALUES ('{}');",
+            "x".repeat(257)
+        ))
+        .is_err()
+    );
+}

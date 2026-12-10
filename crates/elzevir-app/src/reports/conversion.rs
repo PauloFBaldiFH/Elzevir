@@ -285,6 +285,18 @@ impl<'a> Tokens<'a> {
             self.require(")", ConversionError::Filter)?;
             return Ok(child);
         }
+        if self.consume("has_any_subject") {
+            if !source.supports_subject_filter() {
+                return Err(ConversionError::Filter);
+            }
+            self.require("(", ConversionError::Filter)?;
+            self.require("work_id", ConversionError::Filter)?;
+            self.require(",", ConversionError::Filter)?;
+            let (list, rest) = self.0.split_once(')').ok_or(ConversionError::Filter)?;
+            super::catalog::SubjectOperand::parse(list).ok_or(ConversionError::Filter)?;
+            self.0 = rest;
+            return Ok(Predicate::HasAnySubject(list.trim().to_owned()));
+        }
         let field = self.peek_field(source).ok_or(ConversionError::Filter)?;
         self.next();
         let op = self.peek().ok_or(ConversionError::Filter)?;
