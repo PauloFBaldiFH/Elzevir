@@ -11,8 +11,9 @@ use elzevir_domain::catalog::{
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::ItemStatus;
+use crate::catalog::{CatalogReadError, ItemStatus, ItemView};
 use crate::items::{ItemColumn, RowProblem};
+use crate::listing::{CatalogListing, FamilyHead};
 
 /// Most distinct barcodes or numbers one list holds (item 4; Koha's
 /// `MaxItemsToProcessForBatchMod` default).
@@ -107,6 +108,50 @@ impl ItemList {
             entries,
             repeated,
         })
+    }
+}
+
+/// The list of the Items of the families selected in the listing, as "Open as a batch"
+/// fills the box (item 1): their barcodes in listing order, or their Item numbers when
+/// one of them has a barcode the box cannot carry, so no Item is left out.
+///
+/// # Errors
+/// When storage fails.
+pub fn selection_list<L: CatalogListing + ?Sized>(
+    listing: &L,
+    heads: &[FamilyHead],
+) -> Result<(ListKind, String), CatalogReadError> {
+    let families = listing.families(heads)?;
+    let items: Vec<&ItemView> = families
+        .iter()
+        .flat_map(|family| &family.works)
+        .flat_map(|work| &work.instances)
+        .flat_map(|instance| &instance.items)
+        .collect();
+    Ok(listed(&items))
+}
+
+/// The box's text for `items`. A barcode that is empty or holds a space would not read
+/// back as itself (item 2), so then the whole list is of Item numbers.
+fn listed(items: &[&ItemView]) -> (ListKind, String) {
+    let barcodes: Option<Vec<&str>> = items
+        .iter()
+        .map(|item| {
+            item.barcode
+                .as_deref()
+                .filter(|barcode| !barcode.is_empty() && !barcode.contains(char::is_whitespace))
+        })
+        .collect();
+    match barcodes {
+        Some(barcodes) => (ListKind::Barcodes, barcodes.join("\n")),
+        None => (
+            ListKind::ItemNumbers,
+            items
+                .iter()
+                .map(|item| item.id.0.to_string())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
     }
 }
 
@@ -537,6 +582,42 @@ mod tests {
         // Case is kept: the store matches without regard to it.
         let list = ItemList::read(ListKind::Barcodes, "abc ABC").unwrap();
         assert_eq!(list.entries, ["abc", "ABC"]);
+    }
+
+    fn view(id: i64, barcode: Option<&str>) -> ItemView {
+        ItemView {
+            id: ItemId(id),
+            barcode: barcode.map(str::to_owned),
+            inventory_number: None,
+            home_branch: BranchId(1),
+            policy: PolicyId(1),
+            call_number: None,
+            location: None,
+            collection: None,
+            status: ItemStatus::default(),
+            due: None,
+            movement: crate::catalog::Movement::default(),
+            acquired_on: None,
+        }
+    }
+
+    #[test]
+    fn a_selection_opens_as_barcodes_or_as_numbers_when_one_cannot_be_typed() {
+        let (a, b) = (view(4, Some("LV01")), view(9, Some("lv02")));
+        assert_eq!(
+            listed(&[&a, &b]),
+            (ListKind::Barcodes, "LV01\nlv02".to_owned())
+        );
+        for odd in [None, Some(""), Some("LV 03")] {
+            let c = view(12, odd);
+            assert_eq!(
+                listed(&[&a, &b, &c]),
+                (ListKind::ItemNumbers, "4\n9\n12".to_owned())
+            );
+        }
+        // An empty selection reads as an empty list, which the reading refuses.
+        let (kind, text) = listed(&[]);
+        assert_eq!(ItemList::read(kind, &text), Err(ListRefusal::Empty));
     }
 
     #[test]
