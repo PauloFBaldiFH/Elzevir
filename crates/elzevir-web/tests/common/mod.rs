@@ -536,7 +536,8 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
             | Edit::NewRelatedWork(_)
-            | Edit::Inventory(_) => 1,
+            | Edit::Inventory(_)
+            | Edit::ItemList(_) => 1,
         };
         if read != 1 {
             return Err(EditFailed::Refused(CatalogRefusal::Stale {
@@ -1316,6 +1317,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instances: change.instances.clone(),
             items: change.instances.len() * 2,
         },
+        Edit::ItemList(change) => item_list_output(change),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
@@ -1350,4 +1352,30 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             }))
         }
     }
+}
+
+/// Every Item of a list change, changed in the fields it sets, on Instance 1.
+fn item_list_output(
+    change: &elzevir_app::item_list::ItemListChange,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::item_list::{ItemResult, ListedOutcome};
+    let columns: Vec<_> = change
+        .set
+        .iter()
+        .map(elzevir_app::item_list::ListSet::column)
+        .collect();
+    elzevir_app::catalog::CatalogOutput::ItemListChanged(
+        change
+            .items
+            .iter()
+            .map(|&item| ListedOutcome {
+                item,
+                instance: Some(InstanceId(1)),
+                label: item.0.to_string(),
+                result: ItemResult::Changed {
+                    columns: columns.clone(),
+                },
+            })
+            .collect(),
+    )
 }
