@@ -3558,6 +3558,11 @@ subscription-issues-done = { $count ->
    *[other] { $count } issues changed.
 }
 subscription-issues-done-added = The issue the subscription did not expect was added.
+subscription-issues-done-items = { $count ->
+    [one] { $count } Item made.
+   *[other] { $count } Items made.
+}
+subscription-issues-done-taken = Barcode { $barcode } of { $issue } is already in use: that copy was not made.
 subscription-issues-done-deleted = { $count ->
     [one] { $count } issue deleted.
    *[other] { $count } issues deleted.
@@ -3599,6 +3604,24 @@ receive-skipped-hint = For issues that came out but that the library will never 
 receive-save = Save
 receive-cancel = Cancel
 receive-bad-date = A date is not valid.
+receive-items-title = Items of this issue
+receive-items-hint = Made when the issue is saved as arrived, one per copy, from what the subscription gives.
+receive-items-branch = Library
+receive-items-policy = Circulation policy
+receive-items-choose = Choose…
+receive-items-call-number = Call number
+receive-items-enumeration = Enumeration on the Item
+receive-items-barcode = Barcode of the first copy
+receive-items-barcode-auto = Empty: numbered automatically. The next copies count on from it.
+receive-items-barcode-none = Empty: no barcode. The next copies count on from a typed one.
+receive-items-copy-number = Copy number
+receive-items-copies = Copies
+receive-items-made = { $count ->
+    [one] This issue has 1 Item.
+   *[other] This issue has { $count } Items.
+}
+receive-items-see = See the Items
+receive-items-required = Choose the library and the circulation policy of the Items.
 issue-bad-number = The number needs 1 to 255 characters.
 issue-published-on-too-long = The date as printed has at most 255 characters.
 issue-note-too-long = The note has at most 2,000 characters.

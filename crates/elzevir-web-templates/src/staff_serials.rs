@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{ContentChoice, I18n};
+use crate::{ChoiceGroup, ContentChoice, I18n};
 
 /// One frequency or pattern of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -439,6 +439,40 @@ pub struct ReceiveBlock {
     /// The states offered (item 3), the one sent or stored chosen.
     pub states: Vec<ContentChoice>,
     /// Why the change was refused at this issue.
+    pub errors: Vec<String>,
+    /// How many Items the issue has, in words, and the record's Items; none when it has
+    /// none (receiving.md, item 22.1).
+    pub items_made: Option<(String, String)>,
+    /// The Item block, when the subscription adds Items and the issue has none yet.
+    pub items: Option<ReceiveItemFields>,
+}
+
+/// The Item block of one issue in the receiving form (receiving.md, items 22.1 to 22.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReceiveItemFields {
+    /// Whether it shows before the script runs: the issue's state is arrived.
+    pub shown: bool,
+    /// The branches, home and holding branch of each copy.
+    pub branches: Vec<ContentChoice>,
+    /// The shelving places, under their branches.
+    pub locations: Vec<ChoiceGroup>,
+    /// The collections, under their branches.
+    pub collections: Vec<ChoiceGroup>,
+    /// The circulation policies.
+    pub policies: Vec<ContentChoice>,
+    /// The call number field.
+    pub call_number: String,
+    /// The enumeration field.
+    pub enumeration: String,
+    /// The first copy's barcode field.
+    pub barcode: String,
+    /// What an empty barcode does: numbered automatically, or no barcode.
+    pub barcode_hint: String,
+    /// The copy number field.
+    pub copy_number: String,
+    /// The number of copies field.
+    pub copies: String,
+    /// Why the block was refused.
     pub errors: Vec<String>,
 }
 
