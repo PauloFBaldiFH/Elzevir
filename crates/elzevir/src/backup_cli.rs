@@ -18,8 +18,14 @@ pub(crate) struct BackupArgs {
 enum Action {
     /// Start an encrypted backup; uses the running server when available.
     Now(Target),
-    /// Create an unencrypted database snapshot of a stopped institution in a .zst file.
+    /// Save a stopped institution to an unencrypted .zst file (database only by default).
     SnapshotZst {
+        /// Include server settings and repository files. Remote credentials are omitted.
+        #[arg(long)]
+        full: bool,
+        /// Server settings for a full backup (defaults to DATA_DIR/server.toml if present).
+        #[arg(long, requires = "full")]
+        config: Option<PathBuf>,
         #[arg(long)]
         data_dir: PathBuf,
         #[arg(long)]
@@ -128,7 +134,12 @@ pub(crate) fn make_directory(directory: &Path) -> Result<(), String> {
     }
 }
 
-fn snapshot_zst(data_dir: &Path, output: Option<PathBuf>) -> Result<(), String> {
+fn snapshot_zst(
+    data_dir: &Path,
+    output: Option<PathBuf>,
+    full: bool,
+    config: Option<PathBuf>,
+) -> Result<(), String> {
     let _lock = lock(data_dir)?;
     let output = if let Some(path) = output {
         path
@@ -141,14 +152,38 @@ fn snapshot_zst(data_dir: &Path, output: Option<PathBuf>) -> Result<(), String> 
         return Err("choose an output filename ending in .zst".into());
     }
     let control: crate::cancellation::Control = std::sync::Arc::new(|| false);
+    let (scope, settings) = if full {
+        let default_path = data_dir.join("server.toml");
+        let config = match config {
+            Some(path) => Some(path),
+            None if default_path
+                .try_exists()
+                .map_err(|_| "cannot inspect server settings")? =>
+            {
+                Some(default_path)
+            }
+            None => None,
+        };
+        let settings =
+            crate::server_config::ServeArgs::for_status(config, Some(data_dir.to_owned()))
+                .resolve()
+                .map_err(|error| error.to_string())?;
+        (
+            elzevir_panel::BackupScope::Full,
+            crate::server_config::snapshot(&settings)
+                .map_err(|_| "cannot snapshot configuration")?,
+        )
+    } else {
+        (elzevir_panel::BackupScope::Database, String::new())
+    };
     let manifest = archive::create_selected(
         data_dir,
-        "",
+        &settings,
         &output,
         None,
         &control,
         elzevir_panel::BackupOptions {
-            scope: elzevir_panel::BackupScope::Database,
+            scope,
             ..Default::default()
         },
         |_| Ok(()),
@@ -162,7 +197,12 @@ fn snapshot_zst(data_dir: &Path, output: Option<PathBuf>) -> Result<(), String> 
 
 pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
     match args.action {
-        Action::SnapshotZst { data_dir, output } => snapshot_zst(&data_dir, output)?,
+        Action::SnapshotZst {
+            data_dir,
+            output,
+            full,
+            config,
+        } => snapshot_zst(&data_dir, output, full, config)?,
         Action::Now(target) => {
             let settings =
                 crate::server_config::ServeArgs::for_status(target.config, target.data_dir)
@@ -353,6 +393,9 @@ pub(crate) fn prepare(
             &text(&archive.directory.path().join("server.toml"))?,
             &destination,
         )?;
+        if archive.unencrypted && archive.directory.path().join("cloud.json").exists() {
+            crate::cloud::require_reauthorization(archive.directory.path())?;
+        }
         validate_auxiliary(archive.directory.path(), reset_schedules)?;
         Some(config)
     } else {
@@ -453,6 +496,10 @@ fn restore_inner(
             }
         }
         replacements.push((stage.path().join("secrets"), directory.join("secrets")));
+        if restored.unencrypted {
+            let name = "webdav-credentials";
+            replacements.push((stage.path().join(name), directory.join(name)));
+        }
     }
     crate::repository_fs::restore_archive(&directory, &restored, &institution_lock)?;
     let safety = crate::restore_journal::create_safety(&directory)?;
@@ -464,8 +511,13 @@ fn restore_inner(
         )
         .map_err(|_| "cannot create restore safety image")?;
     }
-    let journal =
-        crate::restore_journal::Journal::begin_scoped(&directory, &safety, &config, full)?;
+    let journal = crate::restore_journal::Journal::begin_scoped(
+        &directory,
+        &safety,
+        &config,
+        full,
+        restored.unencrypted,
+    )?;
     *swapping = true;
     let result = (|| {
         // Move sidecars together with their database, before opening the replacement.
@@ -576,6 +628,50 @@ fn rebuild(directory: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn full_zst_restores_settings_and_requires_remote_reauthorization() {
+        let source = tempfile::tempdir().unwrap();
+        let destination = tempfile::tempdir().unwrap();
+        for dir in [source.path(), destination.path()] {
+            let data = crate::open_store(dir).unwrap();
+            data.store.shutdown().unwrap();
+            for name in ["secrets", "webdav-credentials"] {
+                std::fs::create_dir_all(dir.join(name)).unwrap();
+                std::fs::write(dir.join(name).join("credential"), "private").unwrap();
+            }
+        }
+        let output = source.path().join("institution.elzevir.zst");
+        std::fs::write(
+            source.path().join("server.toml"),
+            "[institution]\nname = 'Example Library'\n",
+        )
+        .unwrap();
+        let id = "11".repeat(16);
+        let catalog = serde_json::json!({"connections":[{"id": id, "config_id": id, "name":"Cloud folder", "provider":"webdav", "ready":true}]});
+        std::fs::write(source.path().join("cloud.json"), catalog.to_string()).unwrap();
+        snapshot_zst(source.path(), Some(output.clone()), true, None).unwrap();
+        let key = source.path().join("backup.key");
+        assert!(!key.exists());
+        let manifest = archive::verify(&output, &key).unwrap();
+        assert!(
+            manifest
+                .entries
+                .iter()
+                .all(|entry| !entry.name.contains("credential")
+                    && !entry.name.starts_with("secrets/"))
+        );
+        restore(&output, &key, destination.path(), None).unwrap();
+        let settings = std::fs::read_to_string(destination.path().join("server.toml")).unwrap();
+        assert!(settings.contains("Example Library"));
+        assert!(
+            !crate::cloud::connection(destination.path(), &id)
+                .unwrap()
+                .ready
+        );
+        assert!(!destination.path().join("secrets").exists());
+        assert!(!destination.path().join("webdav-credentials").exists());
+        elzevir_store::inspect_snapshot(&destination.path().join("elzevir.db")).unwrap();
+    }
     #[test]
     fn database_restore_preserves_credentials_and_excludes_concurrent_restore() {
         let root = tempfile::tempdir().unwrap();

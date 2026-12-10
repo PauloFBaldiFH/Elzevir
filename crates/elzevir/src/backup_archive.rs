@@ -315,9 +315,6 @@ pub(crate) fn create_selected(
         return Err("configuration exceeds backup limit".to_owned());
     }
     let plain = output.extension().is_some_and(|ext| ext == "zst");
-    if plain && options.scope != elzevir_panel::BackupScope::Database {
-        return Err("unprotected full backups require a secrets policy".into());
-    }
     let scratch = private_scratch(directory)?;
     let image = scratch.path().join("database.sqlite");
     phase(Phase::Snapshot)?;
@@ -335,7 +332,7 @@ pub(crate) fn create_selected(
         let server = scratch.path().join("server.toml");
         write_new(&server, config.as_bytes())?;
         files.push(("server.toml".to_owned(), server));
-        files = additional_files(directory, &scope, files)?;
+        files = additional_files(directory, &scope, files, !plain)?;
     }
     let mut manifest = Manifest {
         schema: 2,
@@ -558,6 +555,7 @@ fn additional_files(
     directory: &Path,
     scope: &cap_std::fs::Dir,
     mut files: Vec<(String, std::path::PathBuf)>,
+    include_secrets: bool,
 ) -> Result<Vec<(String, std::path::PathBuf)>, String> {
     for (source, name) in [
         ("elzevir.toml", "library.toml"),
@@ -594,9 +592,28 @@ fn additional_files(
             let relative = path
                 .strip_prefix(directory)
                 .map_err(|_| "author table must be inside the institution")?;
+            if !include_secrets {
+                let resolved = scope
+                    .canonicalize(relative)
+                    .map_err(|_| "author table unavailable")?;
+                let first = resolved
+                    .iter()
+                    .next()
+                    .and_then(|part| part.to_str())
+                    .unwrap_or_default();
+                if ["secrets", "webdav-credentials", "backup.key"]
+                    .iter()
+                    .any(|name| first.eq_ignore_ascii_case(name))
+                {
+                    return Err("author table points to a private backup input".to_owned());
+                }
+            }
             scoped_file(scope, relative)?;
             files.push(("author-table.txt".to_owned(), path));
         }
+    }
+    if !include_secrets {
+        return Ok(files);
     }
     let secrets = directory.join("secrets");
     if secrets.exists() {
@@ -638,6 +655,7 @@ fn additional_files(
 
 pub(crate) struct Extracted {
     pub directory: tempfile::TempDir,
+    pub unencrypted: bool,
     pub manifest: Manifest,
 }
 
@@ -738,6 +756,15 @@ fn read_archive(
         .map_err(|_| "invalid backup manifest")?;
     let manifest = read_manifest(first)?;
     let (declared, total) = validate_manifest(&manifest)?;
+    let unencrypted = input.extension().is_some_and(|ext| ext == "zst");
+    if unencrypted
+        && manifest
+            .entries
+            .iter()
+            .any(|entry| entry.name.starts_with("secrets/"))
+    {
+        return Err("unencrypted backups cannot contain secret files".to_owned());
+    }
     let directory = match scratch {
         Some(directory) => private_scratch(directory)?,
         None => crate::private_temp::directory().map_err(|_| "cannot prepare restore")?,
@@ -797,6 +824,7 @@ fn read_archive(
         verify_inventory(&directory.path().join("database.sqlite"), &manifest)?;
     }
     Ok(Extracted {
+        unencrypted,
         directory,
         manifest,
     })
@@ -1251,6 +1279,33 @@ mod format_tests {
         let disguised = output.with_extension("age");
         std::fs::rename(output, &disguised).unwrap();
         assert!(verify(&disguised, &key).is_err());
+    }
+
+    #[test]
+    fn legacy_secrets_require_the_encrypted_envelope() {
+        let root = tempfile::tempdir().unwrap();
+        let store = crate::open_store(root.path()).unwrap();
+        let secrets = root.path().join("secrets");
+        std::fs::create_dir_all(&secrets).unwrap();
+        std::fs::write(secrets.join("credential"), "private").unwrap();
+        let legacy = root.path().join("legacy.age");
+        let key_file = root.path().join("backup.key");
+        create(root.path(), "", &legacy, Some(store.store.readers())).unwrap();
+        assert!(
+            verify(&legacy, &key_file)
+                .unwrap()
+                .entries
+                .iter()
+                .any(|entry| entry.name == "secrets/credential")
+        );
+        let control: Control = std::sync::Arc::new(|| false);
+        let mut compressed = archive_reader(&legacy, &key_file, &control).unwrap();
+        let plain = root.path().join("repacked.zst");
+        std::io::copy(&mut compressed, &mut std::fs::File::create(&plain).unwrap()).unwrap();
+        assert_eq!(
+            verify(&plain, &key_file).unwrap_err(),
+            "unencrypted backups cannot contain secret files"
+        );
     }
 
     #[test]
