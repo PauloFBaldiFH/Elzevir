@@ -305,3 +305,69 @@ async fn a_change_needs_its_token_and_the_cataloguing_permission() {
         StatusCode::FORBIDDEN
     );
 }
+
+#[tokio::test]
+async fn the_selection_opens_as_a_batch_with_its_barcodes_read() {
+    let mut families: Vec<Family> = (1..=2).map(|n| family(n, "Dom Casmurro", false)).collect();
+    for (family, barcode) in families.iter_mut().zip(["000123", "LV-0002"]) {
+        family.works[0].instances[0].items[0].barcode = Some(barcode.to_owned());
+    }
+    let app = router(state_with(Arc::new(common::Editor::default()), families));
+    let ana = signed_in(&app).await;
+    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(listing.contains(
+        r#"<a class="selection-item-batch" href="/equipe/acervo/exemplares/lote">Open as a batch</a>"#
+    ));
+    // A family selected twice is read once; the box holds the barcodes in listing order.
+    let uri = format!("{PAGE}?head=w1&head=w2&head=w1");
+    let response = send(&app, get(&uri, Some(&ana), None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let page = body(response).await;
+    assert!(page.contains("000123\nLV-0002</textarea>"));
+    assert!(page.contains(r#"value="barcodes" checked"#));
+    assert!(page.contains("1 Item found, 1 not found, 0 repeated lines left out"));
+    assert!(page.contains("<code>LV-0002</code>"));
+    // The change form follows the report, as after a reading.
+    assert!(page.contains("Change these Items"));
+}
+
+#[tokio::test]
+async fn a_selection_with_an_item_without_barcode_opens_as_item_numbers() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(&format!("{PAGE}?head=w2&head=w1"), Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains("2\n1</textarea>"));
+    assert!(page.contains(r#"value="numbers" checked"#));
+    // A selection of nothing is an empty list; unknown heads are ignored.
+    let response = send(
+        &app,
+        get(&format!("{PAGE}?head=zz&head=w99"), Some(&ana), None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        body(response)
+            .await
+            .contains("The list names no barcode or Item number.")
+    );
+    let bia = signed_in_as(&app, "bia").await;
+    assert_eq!(
+        send(&app, get(&format!("{PAGE}?head=w1"), Some(&bia), None))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, get(&format!("{PAGE}?head=w1"), None, None))
+            .await
+            .status(),
+        StatusCode::SEE_OTHER
+    );
+}
