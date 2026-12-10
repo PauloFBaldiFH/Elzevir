@@ -612,6 +612,8 @@ fn two_native_subject_assignments_match_the_same_report_work_once() {
             kind: SubjectKind::Topic,
             heading: heading.into(),
             thesaurus: None,
+            uncontrolled: false,
+            authority: None,
             subdivisions: Vec::new(),
             name_parts: Vec::new(),
             identifiers: Vec::new(),
