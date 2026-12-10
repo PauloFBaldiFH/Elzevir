@@ -33,6 +33,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::patron_fields::check_required(tx.connection(), &update.fields)?;
             update_patron(tx.connection(), update)?
         }
+        PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
+            crate::guarantors::apply(tx.connection(), command)?
+        }
         PatronCommand::View(patron)
         | PatronCommand::RevealCpf(patron)
         | PatronCommand::Export(patron) => {
@@ -52,19 +55,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetPassword {
             patron,
             password_hash,
-        } => {
-            let changed = tx
-                .connection()
-                .execute(
-                    "UPDATE patrons SET password_hash = ?1 WHERE id = ?2",
-                    params![password_hash, patron.0],
-                )
-                .map_err(StoreError::from)?;
-            if changed == 0 {
-                return Err(refused(PatronRefusal::UnknownPatron));
-            }
-            PatronOutput::PasswordSet(*patron)
-        }
+        } => set_password(tx.connection(), *patron, password_hash.as_deref())?,
         PatronCommand::ApplyRetention { today, retention } => {
             crate::patron_retention::apply(tx.connection(), *today, *retention)?
         }
@@ -74,26 +65,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetReadingHistory {
             patron,
             reading_history,
-        } => {
-            // The version moves, so a staff edit begun before does not undo the choice.
-            let changed = tx
-                .connection()
-                .execute(
-                    "UPDATE patrons SET reading_history = ?1, row_version = row_version + 1
-                     WHERE id = ?2",
-                    params![
-                        i64::from(*reading_history == ReadingHistory::Kept),
-                        patron.0
-                    ],
-                )
-                .map_err(StoreError::from)?;
-            if changed == 0 {
-                return Err(refused(PatronRefusal::UnknownPatron));
-            }
-            PatronOutput::ReadingHistorySet(*patron)
-        }
+        } => set_reading_history(tx.connection(), *patron, *reading_history)?,
         PatronCommand::SetDueNotices { patron, notices } => {
             crate::due_notices::set_patron(tx.connection(), *patron, *notices)?
+        }
+        PatronCommand::SetGuarantorView { patron, view } => {
+            crate::guarantors::set_view(tx.connection(), *patron, *view)?
         }
         PatronCommand::SetAutoRenew { patron, on } => {
             crate::renewals::set_auto_renew(tx.connection(), *patron, *on)?
@@ -118,8 +95,73 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::MigrateKohaCalendar(batch) => {
             crate::koha_calendar::apply(tx.connection(), batch)?
         }
+        PatronCommand::MigrateKohaGuarantors(batch) => {
+            crate::koha_guarantors::apply(tx.connection(), batch)?
+        }
+        PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(tx.connection(), import)?,
+        PatronCommand::Recovery(command) => {
+            crate::password_recovery::apply(tx.connection(), command)?
+        }
+        PatronCommand::SelfRegister(registration) => {
+            crate::self_registration::apply(tx.connection(), registration)?
+        }
+        PatronCommand::RegistrationRequest(request) => {
+            crate::self_registration::apply_request(tx.connection(), request)?
+        }
+        PatronCommand::Enrolment(command) => {
+            crate::patron_enrolment::apply(tx.connection(), command)?
+        }
+        PatronCommand::Details(command) => crate::patron_details::apply(tx.connection(), command)?,
     };
     Ok(WriteOutput::Patrons(output))
+}
+
+fn set_reading_history(
+    connection: &Connection,
+    patron: PatronId,
+    reading_history: ReadingHistory,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    // The version moves, so a staff edit begun before does not undo the choice.
+    let changed = connection
+        .execute(
+            "UPDATE patrons SET reading_history = ?1, row_version = row_version + 1
+             WHERE id = ?2",
+            params![i64::from(reading_history == ReadingHistory::Kept), patron.0],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(PatronOutput::ReadingHistorySet(patron))
+}
+
+fn set_password(
+    connection: &Connection,
+    patron: PatronId,
+    password_hash: Option<&str>,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE patrons SET password_hash = ?1 WHERE id = ?2",
+            params![password_hash, patron.0],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(PatronOutput::PasswordSet(patron))
+}
+
+/// Gives a new category the suggestion message by e-mail: Koha sends the suggestion
+/// letters by e-mail to every reader (docs/specs/acquisitions/suggestions.md, item 24).
+fn suggestion_message(connection: &Connection, category: i64) -> rusqlite::Result<()> {
+    connection
+        .execute(
+            "INSERT INTO due_notice_preferences (category_id, kind, digest)
+             VALUES (?1, 'SUGGESTION', 0)",
+            [category],
+        )
+        .map(drop)
 }
 
 fn change_category(
@@ -149,8 +191,10 @@ fn change_category(
                     params![name, months, until],
                 )
                 .map_err(StoreError::from)?;
+            let category = connection.last_insert_rowid();
+            suggestion_message(connection, category).map_err(StoreError::from)?;
             Ok(PatronOutput::CategoryChanged(Some(PatronCategoryId(
-                connection.last_insert_rowid(),
+                category,
             ))))
         }
         CategoryChange::Update {
@@ -176,13 +220,20 @@ fn change_category(
             }
             Ok(PatronOutput::CategoryChanged(Some(category)))
         }
+        CategoryChange::SetGuarantee {
+            category,
+            rule,
+            may_guarantee,
+            limits,
+        } => crate::guarantors::set_category(connection, category, (rule, may_guarantee), limits),
         CategoryChange::Delete(category) => {
             let users: i64 = connection
                 .query_row(
                     "SELECT (SELECT count(*) FROM patrons WHERE category_id = ?1)
                           + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
-                          + (SELECT count(*) FROM due_notice_preferences WHERE category_id = ?1)
+                          + (SELECT count(*) FROM due_notice_preferences
+                             WHERE category_id = ?1 AND kind <> 'SUGGESTION')
                           + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
                     [category.0],
                     |row| row.get(0),
@@ -195,6 +246,14 @@ fn change_category(
             connection
                 .execute(
                     "UPDATE returned_loans SET category_id = NULL WHERE category_id = ?1",
+                    [category.0],
+                )
+                .map_err(StoreError::from)?;
+            // Every category starts with the suggestion message (suggestions.md, item 24),
+            // so that one alone does not keep it; it goes with the category.
+            connection
+                .execute(
+                    "DELETE FROM due_notice_preferences WHERE category_id = ?1",
                     [category.0],
                 )
                 .map_err(StoreError::from)?;
@@ -217,7 +276,7 @@ pub(crate) fn enrolment_columns(enrolment: Enrolment) -> (Option<u16>, Option<St
 }
 
 /// The category's period, read from its columns.
-fn enrolment_of(
+pub(crate) fn enrolment_of(
     connection: &Connection,
     category: PatronCategoryId,
 ) -> Result<Option<Enrolment>, StoreError> {
@@ -267,10 +326,7 @@ pub(crate) fn ready(
             .expiry(fields.enrolled)
             .ok_or(refused(PatronRefusal::BadField(PatronField::Expires)))?,
     };
-    if found(
-        "SELECT 1 FROM patrons WHERE cardnumber = ?1 AND id <> ?2",
-        &fields.cardnumber,
-    )? {
+    if crate::patron_enrolment::held(connection, &fields.cardnumber, PatronId(patron))? {
         return Err(refused(PatronRefusal::CardnumberTaken));
     }
     if let Some(cpf) = &fields.cpf
@@ -287,9 +343,9 @@ pub(crate) fn ready(
 /// The columns of `patrons` after `id`, in the order [`values`] gives them.
 const COLUMNS: &str = "cardnumber, surname, first_name, cpf, date_of_birth, email, phone, \
                        address, branch_id, category_id, enrolled, expires, staff_note, \
-                       reading_history";
+                       reading_history, mobile_number";
 
-fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 14] {
+fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 15] {
     [
         Box::new(&fields.cardnumber),
         Box::new(&fields.surname),
@@ -308,6 +364,12 @@ fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_
             ReadingHistory::NotKept => 0,
             ReadingHistory::Kept => 1,
         }),
+        Box::new(
+            fields
+                .mobile_number
+                .as_ref()
+                .map(|number| number.as_str().to_owned()),
+        ),
     ]
 }
 
@@ -322,7 +384,7 @@ pub(crate) fn add(
         .execute(
             &format!(
                 "INSERT INTO patrons ({COLUMNS})
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
@@ -334,7 +396,7 @@ pub(crate) fn add(
     Ok(PatronOutput::Added(PatronId(patron)))
 }
 
-fn update_patron(
+pub(crate) fn update_patron(
     connection: &Connection,
     update: &PatronUpdate,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
@@ -368,11 +430,13 @@ fn update_patron(
         .execute(
             &format!(
                 "UPDATE patrons SET {assignments}, row_version = row_version + 1
-                 WHERE id = ?15"
+                 WHERE id = ?16"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
         .map_err(StoreError::from)?;
     crate::patron_fields::write_values(connection, update.patron.0, &fields)?;
+    // A move to a category that says never takes the guarantors (guarantors.md, item 5).
+    crate::guarantors::drop_unallowed(connection).map_err(StoreError::from)?;
     Ok(PatronOutput::Updated(update.patron))
 }

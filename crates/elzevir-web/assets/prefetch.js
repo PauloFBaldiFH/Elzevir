@@ -76,7 +76,7 @@
   }, true);
 
   // Pages with document-lifetime editors or embedded scripts need a fresh script context.
-  const fullPage = 'main script, .wall, script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"]';
+  const fullPage = 'main script, .wall, script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"], script[src*="elzevir-pages.js"], script[src*="elzevir-markdown.js"]';
   async function navigate(url, push) {
     navigation?.abort();
     const reuse = pending?.url === url ? pending : null;

@@ -8,7 +8,7 @@
 
 1. The `patrons.anonymize` command takes a patron ID. It is irreversible, and the command itself in `audit_log` stores only the ID.
 2. It is rejected for patrons with an open loan (`patron-error-has-loans`) or active hold (`patron-error-has-holds`), and for missing or already anonymized patrons. On success, the record loses card number, surname, given name, CPF, date of birth, email, phone, address, staff note, and OPAC password. Card number becomes `anon-` followed by the ID (it is unique and required), surname becomes empty, reading history is turned off, and `anonymized_at` stores the time. Branch, category, enrollment, and expiry remain for statistics.
-3. Returned loans (`returned_loans`) and ended holds (`ended_holds`) remain without the patron. The account (debits, credits, and amounts paid) stays linked to the anonymized record because it is a library financial record.
+3. Returned loans (`returned_loans`) and ended holds (`ended_holds`) remain without the patron. Purchase suggestions remain without the patron and the reader's note ([suggestions](../acquisitions/suggestions.md), item 27). The account (debits, credits, and amounts paid) stays linked to the anonymized record because it is a library financial record.
 4. Notices already generated remain (what was notified and when), without their destination address.
 5. **`audit_log`.** Every logged command carrying the patron's card number or CPF loses personal fields from the object representing that patron (the fields in item 2 and the password hash from Koha migration). The rest of the command remains, and a namesake with a different card number and a different CPF is untouched. Identifiers come from the current record and logged edits (`patrons.update`). If an object for the patron carries another of their identifiers (old card number alongside CPF), that identifier is searched too, until no new ones appear.
 6. **On screen.** The edit form (`/equipe/leitores/{id}/editar`, patron permission) has an "Anonymize" section explaining what will be erased and a checkbox "I understand this cannot be undone." Submission goes to `POST /equipe/leitores/{id}/anonimizar`. An unchecked box returns 422 with the notice. A rejection redisplays the form with its message (422). On success, redirect (303) to patron search with "The patron has been anonymized."
@@ -22,6 +22,9 @@
    - `loans`, `returned_loans`, `holds`, `ended_holds`: open and returned loans, active and ended holds, each item with barcode and title;
    - `account_lines` and `account_offsets`: the account line by line and movements between lines;
    - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
+   - `suggestions` and `notice_suggestions`: the patron's purchase suggestions, and what each decision notice kept of its suggestion ([suggestions](../acquisitions/suggestions.md), items 24 and 26);
+   - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
+   - `detail_request`: the patron's request to change their details that waits, with the fields asked and when ([patron account](../opac/patron-account.md), item 52);
    - `record_access`: when the record was opened, the CPF shown, or a copy made, without identifying who did it (the login is staff data, not patron data).
    Each list includes every table column, so a new column appears automatically.
 10. Audit entries appear only as `record_access`. Registration and edit commands are represented by the record itself.
@@ -40,7 +43,7 @@
     An unknown key in the section is a server startup error.
 13. **History.** With `reading_history_days`, a returned loan or ended hold dated (in the library time zone) before today minus the period loses its patron link, even for a patron who consented to retention. The record stays without the patron, as in item 3.
 14. **Expired patrons.** With `anonymize_expired_days`, a patron whose expiry is today minus the period or earlier is anonymized as in item 2, with `audit_log` cleanup (item 5). A patron with an open loan, active hold, or outstanding debt on the account stays as is and is counted separately. Staff resolve the outstanding issue and the next run anonymizes the patron.
-15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, and patrons skipped for outstanding issues, or `patrons.retention_failed`.
+15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, patrons skipped for outstanding issues, and purchase suggestions deleted under `keep_days` of `[suggestions]` ([suggestions](../acquisitions/suggestions.md), item 28), or `patrons.retention_failed`.
 16. An anonymized patron is never deleted. The record stays for statistics and the account.
 
 ## 2. Origin in Koha

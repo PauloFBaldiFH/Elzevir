@@ -118,6 +118,8 @@ expression: write_turtle(&graph)
     ] ;
     bf:dimensions "21 cm" ;
     bf:instanceOf <https://biblioteca.example/bf/works/3> ;
+    bf:coverArt <https://biblioteca.example/bf/covers/4> ;
+    bf:coverArt <https://biblioteca.example/bf/covers/2> ;
     bf:hasItem <https://biblioteca.example/bf/items/11> ;
     bf:hasItem <https://biblioteca.example/bf/items/12> .
 
@@ -212,6 +214,14 @@ expression: write_turtle(&graph)
             madsrdf:elementValue "1839-1908"
         ]
     ) .
+
+<https://biblioteca.example/bf/covers/4>
+    a bf:CoverArt ;
+    bf:electronicLocator <https://biblioteca.example/capa/4> .
+
+<https://biblioteca.example/bf/covers/2>
+    a bf:CoverArt ;
+    bf:electronicLocator <https://biblioteca.example/capa/2> .
 
 <https://biblioteca.example/bf/organizations/1>
     a bf:Organization ;

@@ -259,8 +259,8 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "AmazonCoverImages": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "fixo",
+      "nota": "Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28."
     },
     "AmazonLocale": {
       "destino": "fora-v1",
@@ -379,8 +379,9 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "AutoApprovePatronProfileSettings": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "campo": "[opac] approve_details",
+      "nota": "1 becomes true. See docs/specs/opac/patron-account.md, item 50."
     },
     "autoBarcode": {
       "destino": "revisar",
@@ -546,8 +547,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "BorrowerRenewalPeriodBase": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "campo": "[circulation] enrolment_renewal_base",
+      "nota": "now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27."
     },
     "BorrowersLog": {
       "destino": "fixo",
@@ -1279,8 +1281,9 @@
       "nota": "Decide in the authority spec."
     },
     "GoogleJackets": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "config",
+      "campo": "[covers] sources",
+      "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "GoogleOAuth2ClientID": {
       "destino": "plataforma",
@@ -1521,7 +1524,7 @@
     },
     "IntranetFavicon": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "IntranetNav": {
       "destino": "interface",
@@ -1549,11 +1552,11 @@
     },
     "IntranetUserCSS": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "IntranetUserJS": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "ISBD": {
       "destino": "revisar",
@@ -1619,7 +1622,7 @@
     "LibraryName": {
       "destino": "config",
       "campo": "[oai] repository_name",
-      "nota": "The name reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2."
+      "nota": "The name reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2), and the library's name in the OPAC and staff bars, which the switch sets (docs/specs/interface/appearance.md, item 8)."
     },
     "LibraryThingForLibrariesEnabled": {
       "destino": "fora-v1",
@@ -1674,8 +1677,8 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "LocalCoverImages": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "fixo",
+      "nota": "Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17."
     },
     "LocalHoldsPriority": {
       "destino": "revisar",
@@ -2025,8 +2028,9 @@
       "nota": "Fixed on. The patron chooses the pickup branch, with their own branch preselected (docs/specs/opac/patron-account.md)."
     },
     "OPACAmazonCoverImages": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "config",
+      "campo": "[covers] sources",
+      "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "OPACAuthorIdentifiersAndInformation": {
       "destino": "revisar",
@@ -2038,8 +2042,8 @@
     },
     "OPACBaseURL": {
       "destino": "config",
-      "campo": "[oai] base_url",
-      "nota": "With /oai appended, the address reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2."
+      "campo": "[oai] base_url, [opac] address",
+      "nota": "With /oai appended, the address reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2); without the final /, where e-mailed links point (docs/specs/opac/patron-account.md, item 28)."
     },
     "opacbookbag": {
       "destino": "revisar",
@@ -2114,8 +2118,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OpacFavicon": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "OPACFinesTab": {
       "destino": "revisar",
@@ -2186,12 +2190,12 @@
       "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
     },
     "opaclayoutstylesheet": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "OPACLocalCoverImages": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "fixo",
+      "nota": "Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17."
     },
     "OpacLocationBranchToDisplay": {
       "destino": "revisar",
@@ -2266,8 +2270,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OPACPatronDetails": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] patron_details",
+      "nota": "0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47."
     },
     "OPACpatronimages": {
       "destino": "revisar",
@@ -2306,8 +2311,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OpacResetPassword": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] password_reset",
+      "nota": "Written turned off: it needs the mail server of [notices.email]. See docs/specs/opac/patron-account.md, item 28."
     },
     "OPACResultsLibrary": {
       "destino": "revisar",
@@ -2438,12 +2444,12 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OPACUserCSS": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "OPACUserJS": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "opacuserlogin": {
       "destino": "revisar",
@@ -2478,8 +2484,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OpenLibraryCovers": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "config",
+      "campo": "[covers] sources",
+      "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "OpenLibrarySearch": {
       "destino": "fora-v1",
@@ -2593,60 +2600,65 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "PatronSelfModificationBorrowerUnwantedField": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The form shows a fixed set of fields. See docs/specs/opac/patron-account.md, item 48."
     },
     "PatronSelfModificationMandatoryField": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "Only the surname may not be emptied. See docs/specs/opac/patron-account.md, item 48."
     },
     "PatronSelfRegistration": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] self_registration",
+      "nota": "Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationAgeRestriction": {
       "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "nota": "Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept."
     },
     "PatronSelfRegistrationAlert": {
       "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "nota": "Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept."
     },
     "PatronSelfRegistrationBorrowerMandatoryField": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The form asks for a fixed set of fields, surname and given name required, Koha's default. See docs/specs/opac/patron-account.md, item 36."
     },
     "PatronSelfRegistrationBorrowerUnwantedField": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The form asks for a fixed set of fields. See docs/specs/opac/patron-account.md, item 36."
     },
     "PatronSelfRegistrationConfirmEmail": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The e-mail is typed once, Koha's default. See docs/specs/opac/patron-account.md, item 36."
     },
     "PatronSelfRegistrationDefaultCategory": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] self_registration_category",
+      "nota": "Koha's code becomes the category's name. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationEmailMustBeUnique": {
       "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "nota": "Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept."
     },
     "PatronSelfRegistrationExpireTemporaryAccountsDelay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] self_registration_waiting_days",
+      "nota": "Waiting patrons are anonymized; Koha deletes them, and only when its cron passes --del-exp-selfreg. See docs/specs/opac/patron-account.md, item 45."
     },
     "PatronSelfRegistrationLibraryList": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] self_registration_branches",
+      "nota": "Koha's codes, split on |, become the branches' names. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationPrefillForm": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The answer shows the card number and the sign-in form; the patron always types the password. See docs/specs/opac/patron-account.md, item 39."
     },
     "PatronSelfRegistrationVerifyByEmail": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] self_registration_verify",
+      "nota": "Needs the mail server of [notices.email], so self_registration is written turned off. See docs/specs/opac/patron-account.md, item 41."
     },
     "PatronsPerPage": {
       "destino": "revisar",
@@ -2681,8 +2693,9 @@
       "nota": "Preservation is outside v1."
     },
     "PreserveSerialNotes": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] carry_notes",
+      "nota": "See docs/specs/serials/receiving.md, item 20."
     },
     "PreventWithdrawingItemsStatus": {
       "destino": "fixo",
@@ -2827,8 +2840,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RenewalSendNotice": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "Koha default (off): a renewal at the desk sends no notice (message-preferences.md, item 12)."
     },
     "RenewSerialAddsSuggestion": {
       "destino": "fora-v1",

@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_app::catalog::{ItemData, NewRecord};
+use elzevir_app::catalog::{HubLink, ItemData, NewRecord};
 use elzevir_app::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 use elzevir_marc::{Field, Limits, Record, RecordRef};
 
@@ -450,18 +450,21 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
     ("111 punctuation", 1, Gap::Punctuation),
     (
         "130",
+        2,
+        Gap::Pending("$l not kept; a 240 without a main entry comes back as 130"),
+    ),
+    (
+        "130/ind1",
         1,
-        Gap::Pending("a uniform title main entry comes back as 240"),
+        Gap::Pending("nonfiling characters not mapped"),
     ),
     ("210 punctuation", 1, Gap::Punctuation),
-    (
-        "240",
-        14,
-        Gap::Pending("$l not kept; a 130 comes back here"),
-    ),
+    ("240", 13, Gap::Pending("$l not kept")),
     ("240 punctuation", 1, Gap::Punctuation),
     (
         "240/ind1",
+        // A Hub's uniform title is written even when it repeats the main title
+        // (marc21-mapping.md, §1.5).
         9,
         Gap::Pending("printed or displayed not mapped"),
     ),
@@ -532,11 +535,7 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
     ("336", 13, Gap::Pending("$0 not kept; labels in Portuguese")),
     ("337", 13, Gap::Pending("$0 not kept; labels in Portuguese")),
     ("338", 13, Gap::Pending("$0 not kept")),
-    (
-        "362",
-        2,
-        Gap::Pending("serials: dates of publication not mapped"),
-    ),
+    ("362 punctuation", 1, Gap::Punctuation),
     ("440 punctuation", 2, Gap::Punctuation),
     (
         "440/ind2",
@@ -600,7 +599,6 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
     ("650/ind2 blank", 44, Gap::Blank),
     ("651 punctuation", 1, Gap::Punctuation),
     ("655 punctuation", 1, Gap::Punctuation),
-    ("690", 2, Gap::Local),
     ("695", 2, Gap::Local),
     ("700", 1, Gap::Pending("$2 source of the heading not kept")),
     ("700 punctuation", 23, Gap::Punctuation),
@@ -840,6 +838,24 @@ fn differences(original: &Record, written: &Record) -> Vec<String> {
         found.push("order".to_owned());
     }
     found
+}
+
+#[test]
+fn a_uniform_title_hub_survives_export_and_import() {
+    let mut titled = 0;
+    for (position, (_, record)) in records().iter().enumerate() {
+        let before = model(record);
+        if matches!(before.hub, Some(HubLink::Titled(_))) {
+            titled += 1;
+        }
+        // Written from the model alone, and over the source record.
+        let alone = model(&bibframe_to_marc(&before, None));
+        assert_eq!(alone.hub, before.hub, "{position}");
+        let over = model(&bibframe_to_marc(&before, Some(record)));
+        assert_eq!(over.hub, before.hub, "{position}");
+    }
+    // The corpus has one `130` and fourteen `240` (translations).
+    assert_eq!(titled, 15);
 }
 
 #[test]

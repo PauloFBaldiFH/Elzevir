@@ -208,6 +208,14 @@ pub trait Printer: Send + Sync {
     ///
     /// When the template fails.
     fn receipt(&self, receipt: &Receipt) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with `card`, on the catalog card template
+    /// (docs/specs/catalog/catalog-card.md, item 17).
+    ///
+    /// # Errors
+    ///
+    /// When the template fails.
+    fn catalog_card(&self, card: &crate::citation::CatalogCard) -> Result<Vec<u8>, PrintError>;
 }
 
 #[cfg(test)]
@@ -228,9 +236,11 @@ mod tests {
             policy: PolicyId(1),
             call_number: call_number.map(str::to_owned),
             location: None,
+            collection: None,
             status: ItemStatus::default(),
             due: None,
             movement: Movement::default(),
+            acquired_on: None,
         }
     }
 
@@ -247,16 +257,28 @@ mod tests {
                 title: "Dom Casmurro".to_owned(),
                 main_contributor: Some((AgentKind::Person, "Assis, Machado de".to_owned())),
                 main_agent: None,
+                main_entry: false,
+                other_agents: Vec::new(),
                 classification: None,
                 languages: Vec::new(),
+                other_titles: Vec::new(),
+                genres: Vec::new(),
+                audience: None,
+                summary: None,
+                coverage: Vec::new(),
                 subjects: Vec::new(),
                 instances: vec![FamilyInstance {
+                    opac_hidden: false,
                     id: InstanceId(1),
                     version: 1,
                     title: "Dom Casmurro".to_owned(),
                     edition: None,
+                    place: None,
                     publisher: None,
                     date: None,
+                    extent: None,
+                    responsibility: None,
+                    series: None,
                     isbn: None,
                     material: Material::default(),
                     items: vec![
@@ -300,6 +322,7 @@ mod tests {
                 date_of_birth: None,
                 email: None,
                 phone: None,
+                mobile_number: None,
                 address: None,
                 branch: BranchId(1),
                 category: PatronCategoryId(1),
@@ -313,6 +336,7 @@ mod tests {
             category_name: "Adulto".to_owned(),
             has_password: false,
             extra_lines: Vec::new(),
+            guarantors: crate::guarantors::Guarantors::default(),
             due_notices: elzevir_domain::due_notice::DueNotices::default(),
             auto_renew: true,
         };

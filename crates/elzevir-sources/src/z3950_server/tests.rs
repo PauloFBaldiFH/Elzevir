@@ -70,6 +70,19 @@ impl RecordSource for Empty {
     fn held_items(&self, _instance: InstanceId) -> Result<Vec<HeldItem>, CatalogReadError> {
         Ok(Vec::new())
     }
+
+    fn cover_ids(
+        &self,
+        _instance: InstanceId,
+    ) -> Result<Vec<elzevir_app::covers::CoverId>, CatalogReadError> {
+        Ok(Vec::new())
+    }
+    fn deposit(
+        &self,
+        _instance: InstanceId,
+    ) -> Result<Option<elzevir_app::export::ExportedDeposit>, CatalogReadError> {
+        Ok(None)
+    }
 }
 
 impl OaiCatalog for Empty {

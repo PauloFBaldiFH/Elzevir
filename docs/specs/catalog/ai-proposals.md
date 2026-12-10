@@ -65,3 +65,157 @@ author, edition and raw identifiers for side-by-side review. A result may
 contain additional ISBNs alongside an exact match. Nothing from the catalog,
 the photographs or another source accompanies the outbound ISBN. The result
 has no authority to link editions, fill a field or approve a write.
+
+## Field comparison after selecting an edition (IA3c)
+
+The authorized caller selects one local Instance or one result from a named
+source in the same transient ISBN lookup. The validated photographic reading
+must include the selected ISBN. Re-read a local Instance and check that it
+still bears that ISBN. For an external result use its native description from
+the lookup, including the Work title and the full sequence of agent kinds and
+headings. The summary's Instance title and primary author alone cannot supply
+these fields. An absent selection, a stale match or an unmappable source
+produces no comparison.
+
+Keep the three photographic fields beside the edition values. Identify the
+edition by local Instance and revision, or by configured origin and position
+in the returned page. Compare nonblank titles and ordered typed headings
+after trimming surrounding whitespace, preserving spelling, accents, case
+and punctuation. Compare ISBNs as sets of validated ISBN-13 keys, retaining
+the supplied values in display order. A malformed identifier needs review.
+Each property can agree, differ, have evidence on one side only, or lack
+evidence on both sides. Only absence on both sides is a gap. Disagreements
+remain visible to the cataloger. Comparison is deterministic and read-only.
+
+## Optional suggestions for gaps (IA3d)
+
+After an authorized operator requests assistance, the reviewed edition and
+photographic fields determine the allowed properties. Only a Work title or
+ordered Work contributions absent on both sides can be suggested. A conflict
+and one-sided evidence both stay with the cataloger. An ISBN is required for
+the comparison and can never be suggested.
+
+The text model receives only the canonical selected ISBN shared by both
+descriptions and the allowed property names. The provider receives no photos,
+headings, local IDs or source diagnostics. With no eligible request the
+exchange returns locally. With a request it uses one bounded text exchange,
+up to 1,024 output tokens. The provider may abstain with an empty object.
+Treat its answer as an unverified suggestion. Retain usage for completed
+replies, including rejected ones. Validate the entire native proposal and
+reject all its values if any falls outside the requested properties. Missing
+or empty arrays supply no values. No suggestion changes either evidence
+source or creates a catalog command.
+
+## Native capture approval (IA4 contract for review)
+
+The first write supported by native capture will be the creation of a Work
+and its first Instance. Selecting a local match offers a link to the existing
+catalog editor. Updating that record or attaching another Instance uses its
+ordinary workflow and permissions.
+
+**Review.** The application keeps a bounded, expiring review on the server,
+bound to institution, operator and staff session. It contains the IA3
+comparison, the ISBN match snapshot and any validated gap reply. Discarding
+or expiring it has no catalog effect. The browser receives an opaque review
+key, revision and display values. No provider call occurs during approval.
+
+**Selection.** For each of Work title, ordered Work contributions and
+Instance ISBNs, staff explicitly keep photographic evidence, keep the
+selected edition's evidence, accept an available gap suggestion, enter a
+replacement, or omit the field. Require a decision even on disagreement.
+A list decision covers the whole displayed sequence. Preserve order and
+agent kind. Treat a manually edited sequence as operator supplied.
+Resolve evidence choices from the server snapshot. Reject duplicate or
+unknown field decisions and choices for missing evidence. Run the normal
+catalog validators, including the required Work title. If an operator
+changes the ISBNs, repeat matching for the final identifiers and show the
+result before confirmation.
+
+**Confirmation.** Show the final values and the origin of each choice.
+Scope every access to the operator and institution and apply the ordinary
+staff write authorization and request-forgery checks at submission. Reject
+expired or superseded reviews. Recheck local matches for the final ISBNs
+inside the writer's transaction. A new match or changed reviewed revision
+requires fresh review. A match list truncated by the lookup cannot be used
+to confirm creation. For a known match, require an explicit decision to
+create a distinct edition after inspecting it. ISBN alone never selects an
+update target.
+
+**Commit and retry.** Bind a server-issued confirmation ID to the reviewed
+revision, actor, institution and final choices. In one writer transaction
+apply the validated family creation, record the approved origins and actor,
+enqueue the ordinary catalog effects and store the confirmation outcome.
+An authorized identical retry returns the created IDs even after a lost
+response. Reuse with different choices fails. Check the stored outcome
+before checking for a new duplicate caused by the original commit.
+Concurrent submissions of the same confirmation can create one family.
+After the review expires, an unknown confirmation cannot start a write.
+
+**Compatibility and ownership.** The current staff create handler calls
+`creating::new_record`, optionally restores the MARC source via
+`drafts::approved`, and dispatches `Edit::NewRecord`. IA4 should reuse the
+native change validators and writer creation logic. Introduce the review
+decision in the application first, then separately implement atomic
+confirmation in the store. The existing create call alone cannot establish
+retry identity or persist field-level approval evidence. Keep the manual
+draft key, source paging and original MARC path intact. For native capture,
+attribute selected values to the photograph, configured edition, model
+suggestion or operator as applicable. Keep raw photos, prompts and provider
+payloads out of the confirmation receipt and audit. Selecting a value from
+an external edition does not make its MARC record the original of the new
+composite description.
+
+| Acceptance case for the implementation | Observable result |
+| --- | --- |
+| Conflict, omitted value, manually reordered contributors | Only reviewed values appear in the final preview, with the correct origins. |
+| Revoked permission, another session, stale revision or forged evidence choice | Submission fails before any catalog write. |
+| A competing creation adds a matching ISBN after preview | Writer requests fresh review. No second family is created by that submission. |
+| Double click, lost response, or retry with changed decisions | One creation and one set of effects. An identical authorized retry returns the receipt. A changed request conflicts. |
+| Failure before commit, cancellation or expiry | No family, approval receipt or catalog effects survive. |
+| Manual MARC approval with the assistant disabled | The ordinary create path still retains the original source bytes. |
+
+### Application preview
+
+`CaptureReview::select_fields` resolves one typed decision per property from
+the reviewed evidence and the validated gap reply retained by its caller.
+It returns the values normalized by `creating::new_record` with a separate
+origin for each selected property. An edited contributor list has one
+operator origin and retains its order and agent kinds. The preview infers
+neither relator codes nor a primary entry. Use omission to discard a list;
+empty replacements and blank list entries require correction. A missing
+Work title and an invalid ISBN produce ordinary catalog validation errors.
+The writer must still review matches for the final ISBNs and enforce the
+confirmation contract before any preview becomes a catalog record.
+
+### Reviewing matches for the final identifiers
+
+After field selection, collect the preview's ISBNs, normalize ISBN-10 and
+ISBN-13 equivalents and keep each key once. The local read compares all
+keys in one SQLite snapshot. Show a matching Instance once, in ID order,
+even when several keys match. Retain its title, Instance ID and revision,
+and parent Work ID and revision. Retain the searched keys even for an empty
+result. Changing a key with no matches can still change the decision under
+review. Apply the existing 20-candidate limit across the entire result.
+
+Use the same observation when checking the writer's transaction. Two
+observations agree only if both are complete and their keys and candidates
+agree. Equality permits the next confirmation check. A known match still
+requires the operator's explicit distinct-edition decision.
+
+### Transactional confirmation
+
+The institution writer accepts a server-prepared capture command with a
+16-byte confirmation ID, institution binding, session-bound review ID,
+review revision, operator and expiration. The staff integration must
+authenticate the session, issue unpredictable IDs, check the current review
+revision and authorize submission before dispatch. The internal command is
+excluded from generic serialized command input.
+
+Inside the savepoint, check the live staff account and cataloguing grant.
+An existing receipt returns its Work and Instance IDs for the same approved
+decision. A conflicting fingerprint refuses the request. On a first write,
+check expiry, the reviewed local edition and Work revisions, and the final
+ISBN matches. Use the ordinary catalog insertion, audit entity links and
+reindex effect. Store the field origins in the command audit and commit the
+receipt in that same savepoint. A failed receipt insert rolls back the
+catalog creation. An authorized replay discards its redundant audit entry.

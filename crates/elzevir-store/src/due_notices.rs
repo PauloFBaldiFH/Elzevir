@@ -23,6 +23,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::scope_exists;
 use crate::koha_migration::Keyed;
+use crate::notice_destinations::{NewNotice, destinations, insert_notice};
 use crate::notices::first_run_today;
 use crate::places::Coded;
 use crate::{CommandFailed, ElzevirStore, StoreError};
@@ -74,6 +75,7 @@ pub(crate) fn write(
         others("HOLD", notices.hold),
         others("CHECKOUT", notices.checkout),
         others("CHECKIN", notices.checkin),
+        others("SUGGESTION", notices.suggestion),
     ];
     for (kind, days, digest, by) in rows.into_iter().flatten() {
         connection.execute(
@@ -118,6 +120,7 @@ pub(crate) fn read(connection: &Connection, owner: DueNoticeOwner) -> rusqlite::
             ("HOLD", None) => notices.hold = notice,
             ("CHECKOUT", None) => notices.checkout = notice,
             ("CHECKIN", None) => notices.checkin = notice,
+            ("SUGGESTION", None) => notices.suggestion = notice,
             _ => {
                 return Err(rusqlite::Error::FromSqlConversionFailure(
                     0,
@@ -262,8 +265,9 @@ fn loans_and_patrons(
 }
 
 /// Applies `circ.queue_due_notices`, once a day: the notices before and on the due date
-/// the patrons want, by e-mail; a patron without an address gets the notice as failed,
-/// which is where Koha's queue ends after its sender finds no address.
+/// the patrons want, one for each transport; a patron without the address or mobile number
+/// gets that one as failed, which is where Koha's queue ends after its sender finds none
+/// (docs/specs/circulation/message-preferences.md, item 19).
 ///
 /// Koha: `misc/cronjobs/advance_notices.pl -c`, `C4::Letters::EnqueueLetter` and
 /// `_send_message_by_email` (`NO_EMAIL`).
@@ -281,52 +285,39 @@ pub(crate) fn queue_due_notices(connection: &Connection, at: &Zoned) -> Applied 
         .map(|(patron, (wanted, _))| (*patron, *wanted))
         .collect();
     for notice in due_notices(&loans, &wanted, today) {
-        let address = patrons
-            .get(&notice.patron)
-            .and_then(|(_, email)| email.as_deref())
-            .map(str::trim)
-            .filter(|email| !email.is_empty());
-        connection
-            .execute(
-                "INSERT INTO notices (patron_id, kind, branch_id, transport, to_address, status,
-                                      day, created_at)
-                 VALUES (?1, ?2, ?3, 'email', ?4, ?5, ?6, ?7)",
-                params![
-                    notice.patron.0,
-                    kind_name(notice.kind),
-                    notice.branch.0,
-                    address,
-                    if address.is_some() {
-                        "pending"
-                    } else {
-                        "failed"
-                    },
-                    today.to_string(),
-                    at.to_string()
-                ],
-            )
-            .map_err(storage)?;
-        let id = connection.last_insert_rowid();
-        // The stored due date keeps its time, which the notice shows in the library's zone.
-        for (item, _) in &notice.items {
-            connection
-                .execute(
-                    "INSERT INTO notice_items (notice_id, item_id, due)
-                     SELECT ?1, item_id, due FROM loans WHERE item_id = ?2",
-                    params![id, item.0],
-                )
-                .map_err(storage)?;
+        for (transport, to) in
+            destinations(connection, notice.patron, notice.by).map_err(storage)?
+        {
+            let new = NewNotice {
+                patron: notice.patron,
+                kind: kind_name(notice.kind),
+                branch: notice.branch.0,
+                transport,
+                to: to.as_deref(),
+            };
+            let id = insert_notice(connection, &new, at).map_err(storage)?;
+            // The stored due date keeps its time, which the notice shows in the library's
+            // zone.
+            for (item, _) in &notice.items {
+                connection
+                    .execute(
+                        "INSERT INTO notice_items (notice_id, item_id, due)
+                         SELECT ?1, item_id, due FROM loans WHERE item_id = ?2",
+                        params![id, item.0],
+                    )
+                    .map_err(storage)?;
+            }
+            queued += 1;
         }
-        queued += 1;
     }
     Ok(WriteOutput::Circulation(
         CirculationOutput::DueNoticesQueued { queued },
     ))
 }
 
-/// Queues the result notices of an automatic renewal run, by e-mail from each patron's
-/// home branch, for the patrons who want them; a patron without an address gets the notice
-/// as failed (docs/specs/circulation/automatic-renewal.md, items 10 to 12).
+/// Queues the result notices of an automatic renewal run, from each patron's home branch,
+/// for the patrons who want them, one for each transport; a patron without the address or
+/// number gets that one as failed (docs/specs/circulation/automatic-renewal.md, items 10 to 12).
 ///
 /// Koha: `_ProcessRenewals` and `send_digests` of `misc/cronjobs/automatic_renewals.pl`.
 pub(crate) fn queue_renewal_notices(
@@ -337,49 +328,39 @@ pub(crate) fn queue_renewal_notices(
     let mut wanted = HashMap::new();
     for run in results {
         if let Entry::Vacant(entry) = wanted.entry(run.patron)
-            // Only e-mail goes for now (message-preferences.md, part 8.2d).
             && let Some(renewal) = read(connection, DueNoticeOwner::Patron(run.patron))?
                 .renewal
-                .filter(|renewal| renewal.by.email)
+                .filter(|renewal| renewal.by.any())
         {
             entry.insert(renewal);
         }
     }
     for notice in renewal_notices(results, &wanted) {
-        let (home, email): (i64, Option<String>) = connection.query_row(
-            "SELECT branch_id, email FROM patrons WHERE id = ?1",
+        let home: i64 = connection.query_row(
+            "SELECT branch_id FROM patrons WHERE id = ?1",
             [notice.patron.0],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| row.get(0),
         )?;
-        let address = email
-            .as_deref()
-            .map(str::trim)
-            .filter(|email| !email.is_empty());
-        connection.execute(
-            "INSERT INTO notices (patron_id, kind, branch_id, transport, to_address, status,
-                                  day, created_at)
-             VALUES (?1, ?2, ?3, 'email', ?4, ?5, ?6, ?7)",
-            params![
-                notice.patron.0,
-                RENEWAL,
-                home,
-                address,
-                if address.is_some() {
-                    "pending"
-                } else {
-                    "failed"
-                },
-                at.date().to_string(),
-                at.to_string()
-            ],
-        )?;
-        let id = connection.last_insert_rowid();
-        for (item, result) in &notice.items {
-            connection.execute(
-                "INSERT INTO notice_items (notice_id, item_id, due, renewal)
-                 SELECT ?1, item_id, due, ?3 FROM loans WHERE item_id = ?2",
-                params![id, item.0, result.code()],
-            )?;
+        let by = wanted
+            .get(&notice.patron)
+            .map(|renewal| renewal.by)
+            .unwrap_or_default();
+        for (transport, to) in destinations(connection, notice.patron, by)? {
+            let new = NewNotice {
+                patron: notice.patron,
+                kind: RENEWAL,
+                branch: home,
+                transport,
+                to: to.as_deref(),
+            };
+            let id = insert_notice(connection, &new, at)?;
+            for (item, result) in &notice.items {
+                connection.execute(
+                    "INSERT INTO notice_items (notice_id, item_id, due, renewal)
+                     SELECT ?1, item_id, due, ?3 FROM loans WHERE item_id = ?2",
+                    params![id, item.0, result.code()],
+                )?;
+            }
         }
     }
     Ok(())
@@ -449,19 +430,25 @@ fn in_koha_keys(connection: &Connection, at: &Zoned) -> rusqlite::Result<Vec<Koh
             itemnumbers.push(koha_number(&number, "Item")?);
         }
         itemnumbers.sort_unstable();
-        notices.push(KohaDueNotice {
-            borrowernumber: koha_number(&patron, "patron")?,
-            letter_code: letter_code(notice.kind, notice.digest).to_owned(),
-            branchcode,
-            itemnumbers,
-        });
+        // One notice for each transport, as Koha queues one letter for each.
+        for (wanted, transport) in [(notice.by.email, "email"), (notice.by.sms, "sms")] {
+            if wanted {
+                notices.push(KohaDueNotice {
+                    borrowernumber: koha_number(&patron, "patron")?,
+                    letter_code: letter_code(notice.kind, notice.digest).to_owned(),
+                    branchcode: branchcode.clone(),
+                    itemnumbers: itemnumbers.clone(),
+                    message_transport_type: transport.to_owned(),
+                });
+            }
+        }
     }
     Ok(notices)
 }
 
 impl ElzevirStore {
-    /// The e-mail notices the daily run would queue at `at`, by Koha's numbers, without
-    /// writing (docs/specs/circulation/due-notices.md, item 19).
+    /// The notices the daily run would queue at `at`, one for each transport, by Koha's
+    /// numbers, without writing (docs/specs/circulation/due-notices.md, item 19).
     ///
     /// # Errors
     ///

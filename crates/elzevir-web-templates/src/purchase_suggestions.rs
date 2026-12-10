@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
+
+use askama::Template;
+
+use crate::{I18n, Notice};
+
+/// One of the two reason lists, as the page draws it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReasonListView {
+    /// The list's stored name, sent back with the forms (`reader` or `staff`).
+    pub list: &'static str,
+    /// Its heading.
+    pub title: String,
+    /// What the library uses it for.
+    pub hint: String,
+    /// Each reason, by id and name.
+    pub reasons: Vec<(i64, String)>,
+}
+
+/// The reasons readers and staff give for a suggestion (item 13).
+#[derive(Template)]
+#[template(path = "staff_suggestion_reasons.html")]
+pub struct StaffSuggestionReasons<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// The reader list, then the staff list.
+    pub lists: Vec<ReasonListView>,
+}
+
+/// A choice of a select of the reader's form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionChoice {
+    /// The value sent.
+    pub value: String,
+    /// The label shown.
+    pub label: String,
+    /// The symbol of `elzevir-icons.svg` beside the select when chosen, for the formats.
+    pub icon: Option<&'static str>,
+    /// Whether it is the chosen one.
+    pub selected: bool,
+}
+
+/// How a field of the reader's form is typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SuggestionInputKind {
+    /// One line of at most this many characters.
+    Text(usize),
+    /// A whole number from the first to the second.
+    Number(u16, u16),
+    /// One of these choices, or none.
+    Select(Vec<SuggestionChoice>),
+    /// Several lines of at most this many characters.
+    Note(usize),
+}
+
+/// A field of the reader's form (docs/specs/acquisitions/suggestions.md, item 7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionInput {
+    /// The form field's name.
+    pub name: &'static str,
+    /// Its label.
+    pub label: String,
+    /// Whether the library requires it.
+    pub required: bool,
+    /// What was typed or read from the record.
+    pub value: String,
+    /// How it is typed.
+    pub kind: SuggestionInputKind,
+}
+
+impl SuggestionInput {
+    /// The icon of the chosen choice, for the select's side.
+    #[must_use]
+    pub fn chosen_icon(&self) -> Option<&'static str> {
+        match &self.kind {
+            SuggestionInputKind::Select(choices) => choices
+                .iter()
+                .find(|choice| choice.selected)
+                .and_then(|choice| choice.icon),
+            _ => None,
+        }
+    }
+
+    /// Whether any choice has an icon.
+    #[must_use]
+    pub fn has_icons(&self) -> bool {
+        matches!(&self.kind, SuggestionInputKind::Select(choices)
+            if choices.iter().any(|choice| choice.icon.is_some()))
+    }
+}
+
+/// The record the catalog already has for a suggestion (item 9, check 5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionDuplicate {
+    /// Its title.
+    pub title: String,
+    /// Its OPAC page.
+    pub url: String,
+}
+
+/// `GET /conta/sugestoes/nova`: the reader's form (items 7 to 10).
+#[derive(Template)]
+#[template(path = "opac_suggestion_form.html")]
+pub struct OpacSuggestionForm<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why the last send was refused.
+    pub notice: Option<Notice>,
+    /// The fields the library shows.
+    pub inputs: Vec<SuggestionInput>,
+    /// The Instance the suggestion comes from, sent back with the form.
+    pub record: Option<i64>,
+    /// The record found in the catalog, offered before sending anyway.
+    pub duplicate: Option<SuggestionDuplicate>,
+}
+
+/// A suggestion on the reader's list (item 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnSuggestionRow {
+    /// Its number, for deleting.
+    pub id: i64,
+    /// The title.
+    pub title: String,
+    /// The author, when typed.
+    pub author: Option<String>,
+    /// The day suggested, as shown.
+    pub suggested_on: String,
+    /// The status in the reader's words.
+    pub status: String,
+    /// The status pill's class.
+    pub status_class: &'static str,
+    /// The staff reason, when there is one.
+    pub reason: Option<String>,
+    /// Whether the reader may delete it: still pending.
+    pub deletable: bool,
+}
+
+/// `GET /conta/sugestoes`: the reader's own suggestions (items 6 and 11).
+#[derive(Template)]
+#[template(path = "opac_suggestions.html")]
+pub struct OpacSuggestions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last action did.
+    pub notice: Option<Notice>,
+    /// The suggestions, newest first.
+    pub rows: Vec<OwnSuggestionRow>,
+}
+
+/// `GET /equipe/aquisicao/sugestoes/nova`: a suggestion for a patron or for the library
+/// itself (item 12).
+#[derive(Template)]
+#[template(path = "staff_suggestion_form.html")]
+pub struct StaffSuggestionForm<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last send did.
+    pub notice: Option<Notice>,
+    /// The card number as typed or filled in from the patron's record.
+    pub card: String,
+    /// The patron the card names, with a link to their record.
+    pub holder: Option<SuggestionHolder>,
+    /// Every field.
+    pub inputs: Vec<SuggestionInput>,
+    /// The record found in the catalog, offered before sending anyway.
+    pub duplicate: Option<SuggestionDuplicate>,
+}
+
+/// The patron a staff suggestion is for (item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionHolder {
+    /// The name, as the staff pages show it.
+    pub name: String,
+    /// The patron's record.
+    pub url: String,
+}
+
+/// One status tab of the staff worklist, with its count (item 16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorklistTab {
+    /// The label.
+    pub label: String,
+    /// How many suggestions it holds under the filters.
+    pub count: u32,
+    /// The tab's address, with the filters.
+    pub url: String,
+    /// Whether it is the tab shown.
+    pub current: bool,
+}
+
+/// The patron of a worklist row, for the staff only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorklistReader {
+    /// The name, as the staff pages show it.
+    pub name: String,
+    /// The card number.
+    pub card: String,
+    /// The patron's record.
+    pub url: String,
+}
+
+/// One row of the staff worklist (item 16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorklistLine {
+    /// Which suggestion.
+    pub id: i64,
+    /// The title.
+    pub title: String,
+    /// The author, if typed.
+    pub author: Option<String>,
+    /// The ISBN, if typed.
+    pub isbn: Option<String>,
+    /// The format's icon and label.
+    pub format: Option<(&'static str, String)>,
+    /// The patron, or `None` for a suggestion of the library.
+    pub reader: Option<WorklistReader>,
+    /// The branch's name.
+    pub branch: Option<String>,
+    /// The day it was made, as shown.
+    pub suggested_on: String,
+    /// The manager's login.
+    pub manager: Option<String>,
+    /// The staff reason.
+    pub reason: Option<String>,
+    /// Whether staff archived it.
+    pub archived: bool,
+}
+
+/// `GET /equipe/aquisicao/sugestoes`: the staff worklist (items 15 to 17, 19 and 20).
+#[derive(Template)]
+#[template(path = "staff_suggestions.html")]
+pub struct StaffSuggestions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notice: Option<Notice>,
+    /// The status tabs.
+    pub tabs: Vec<WorklistTab>,
+    /// The name of the tab shown, sent back with a change.
+    pub status: &'static str,
+    /// The branches of the filter, the chosen one selected.
+    pub branches: Vec<SuggestionChoice>,
+    /// Whether archived suggestions show.
+    pub archived: bool,
+    /// The search box's text; empty without a search (item 25).
+    pub search: String,
+    /// The tab's address without the search.
+    pub clear_url: String,
+    /// The rows of the tab.
+    pub rows: Vec<WorklistLine>,
+    /// The statuses staff may set.
+    pub statuses: Vec<SuggestionChoice>,
+    /// The staff reasons.
+    pub reasons: Vec<String>,
+    /// The staff accounts that may manage suggestions (item 19).
+    pub managers: Vec<SuggestionChoice>,
+}
+
+/// `GET /equipe/aquisicao/sugestoes/{id}`: one suggestion as the staff open and edit it
+/// (item 18).
+#[derive(Template)]
+#[template(path = "staff_suggestion_edit.html")]
+pub struct StaffSuggestionEdit<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last save did.
+    pub notice: Option<Notice>,
+    /// Which suggestion.
+    pub id: i64,
+    /// The title as stored, for the heading.
+    pub heading: String,
+    /// The status's label and CSS class.
+    pub status: (String, &'static str),
+    /// Whether staff archived it.
+    pub archived: bool,
+    /// The staff reason, as it was when chosen.
+    pub reason: Option<String>,
+    /// The patron, or `None` for a suggestion of the library.
+    pub reader: Option<WorklistReader>,
+    /// What happened to it, one line each, oldest first.
+    pub history: Vec<String>,
+    /// Every field.
+    pub inputs: Vec<SuggestionInput>,
+    /// The staff note as stored or typed.
+    pub staff_note: String,
+    /// The most characters of the staff note.
+    pub note_max: usize,
+    /// The staff accounts that may manage it, the current one selected.
+    pub managers: Vec<SuggestionChoice>,
+    /// The worklist's tab of its status.
+    pub back_url: String,
+}

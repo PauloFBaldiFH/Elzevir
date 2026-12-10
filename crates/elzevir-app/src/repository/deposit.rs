@@ -26,6 +26,42 @@ pub struct FileHead {
     pub last_seq: u64,
     /// Version currently designated by the operator.
     pub current: Option<UploadReceipt>,
+    /// Its place among the deposit's files of the same role, from 0; files added before
+    /// positions could be edited share 0 and fall back to their labels.
+    pub position: u32,
+}
+
+impl FileHead {
+    /// Where it is listed: by role (primary, supplements, administrative files, labels),
+    /// then position, then label (stage 5, item 9). The identifier breaks the last tie.
+    #[must_use]
+    pub fn rank(&self) -> (u8, u32, &str, FileId) {
+        (
+            role_rank(self.description.role),
+            self.position,
+            &self.description.label,
+            self.description.id,
+        )
+    }
+}
+
+/// The order of the roles in every list of a deposit's files.
+pub(super) const fn role_rank(role: FileRole) -> u8 {
+    match role {
+        FileRole::Primary => 0,
+        FileRole::Supplement => 1,
+        FileRole::Administrative => 2,
+        FileRole::Label => 3,
+    }
+}
+
+/// Which way a file moves among the files of its role.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// One place towards the start.
+    Earlier,
+    /// One place towards the end.
+    Later,
 }
 /// Metadata snapshot for a single deposit; never includes object bytes or historical versions.
 #[derive(Clone, Debug)]
@@ -54,6 +90,8 @@ pub enum Edit {
     Withdraw,
     /// Retire the exact version; optionally withdraw the deposit in the same commit.
     Retire(VersionRef, bool),
+    /// Move a file one place among the files of its role (stage 5, item 19).
+    Move(FileId, Step),
 }
 
 impl Deposit {
@@ -82,7 +120,8 @@ impl Deposit {
             .ok_or(RepositoryError::InvalidState)
     }
 
-    /// Apply inside the writer transaction. Returns whether the public projection changed.
+    /// Apply inside the writer transaction. Returns whether the index projection changed:
+    /// the public one, or the deposit state the staff filter on.
     /// The adapter checks collection existence, persists version withdrawals and appends audit and effects.
     ///
     /// # Errors
@@ -104,14 +143,21 @@ impl Deposit {
                 {
                     return Err(RepositoryError::InvalidState);
                 }
+                let position = self.next_position(description.role);
                 self.files.insert(
                     description.id,
                     FileHead {
                         description: description.clone(),
                         last_seq: 0,
                         current: None,
+                        position,
                     },
                 );
+                Ok(false)
+            }
+            Edit::Move(file, step) => {
+                self.move_file(*file, *step)?;
+                // Neither the index nor any cached page holds the order of the files.
                 Ok(false)
             }
             Edit::Publish(expected) => {
@@ -129,7 +175,8 @@ impl Deposit {
                     return Err(RepositoryError::InvalidState);
                 }
                 self.state = DepositState::Withdrawn;
-                Ok(public)
+                // The staff's index keeps every state, hidden Instances included.
+                Ok(true)
             }
             Edit::Retire(version, withdraw) => {
                 let file = self
@@ -152,9 +199,60 @@ impl Deposit {
                 if current {
                     file.current = None;
                 }
-                Ok(current && public && file.description.access == FileAccess::Public)
+                Ok(*withdraw || current && public && file.description.access == FileAccess::Public)
             }
         }
+    }
+
+    /// The position a new file of `role` takes: after the last file of that role.
+    fn next_position(&self, role: FileRole) -> u32 {
+        self.files
+            .values()
+            .filter(|f| f.description.role == role)
+            .map(|f| f.position.saturating_add(1))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// The files of `role` in their listed order.
+    #[must_use]
+    pub fn of_role(&self, role: FileRole) -> Vec<FileId> {
+        let mut heads: Vec<&FileHead> = self
+            .files
+            .values()
+            .filter(|f| f.description.role == role)
+            .collect();
+        heads.sort_by(|a, b| a.rank().cmp(&b.rank()));
+        heads.iter().map(|f| f.description.id).collect()
+    }
+
+    /// Swaps a file with its neighbour among the files of its role, then numbers that
+    /// role's files from 0, so files that shared a position keep their listed order.
+    fn move_file(&mut self, file: FileId, step: Step) -> Result<()> {
+        let role = self
+            .files
+            .get(&file)
+            .ok_or(RepositoryError::NotVisible)?
+            .description
+            .role;
+        let mut group = self.of_role(role);
+        let at = group
+            .iter()
+            .position(|id| *id == file)
+            .ok_or(RepositoryError::NotVisible)?;
+        let to = match step {
+            Step::Earlier => at.checked_sub(1),
+            Step::Later => Some(at + 1).filter(|to| *to < group.len()),
+        }
+        .ok_or(RepositoryError::InvalidState)?;
+        group.swap(at, to);
+        for (position, id) in group.iter().enumerate() {
+            if let Some(head) = self.files.get_mut(id) {
+                head.position =
+                    u32::try_from(position).map_err(|_| RepositoryError::InvalidState)?;
+            }
+        }
+        Ok(())
     }
 
     /// Advance a file head in the same transaction as recording the immutable receipt.

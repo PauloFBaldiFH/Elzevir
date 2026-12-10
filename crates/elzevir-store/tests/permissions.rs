@@ -7,21 +7,33 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, VoidRequest};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
+use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::contents::{ContentCommand, ContentId};
+use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::patrons::PatronCommand;
+use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
+use elzevir_app::serial_issues::IssueCommand;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
+use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::acquisitions::budget::BudgetId;
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
+use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
@@ -112,9 +124,95 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
                 body: "{}".to_owned(),
             },
         ),
+        Permission::NewsAndPages => WriteCommand::Content(ContentCommand::Remove {
+            id: ContentId(1),
+            row_version: 1,
+        }),
+        Permission::SerialSettings => WriteCommand::Serials(SerialCommand::Move {
+            row: SerialRow::Frequency(FrequencyId(1)),
+            up: false,
+        }),
+        Permission::CreateSubscriptions => {
+            WriteCommand::Subscriptions(SubscriptionCommand::Create {
+                draft: Box::new(subscription_draft()),
+            })
+        }
+        Permission::EditSubscriptions => WriteCommand::Subscriptions(SubscriptionCommand::Edit {
+            id: SubscriptionId(1),
+            row_version: 1,
+            draft: Box::new(subscription_draft()),
+            expected_on: None,
+        }),
+        Permission::DeleteSubscriptions => {
+            WriteCommand::Subscriptions(SubscriptionCommand::Delete {
+                id: SubscriptionId(1),
+                row_version: 1,
+            })
+        }
+        Permission::ReceiveIssues => issue_command(),
+        Permission::PurchaseSuggestions => {
+            WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
+                id: SuggestionId(1),
+                reader: None,
+            })
+        }
+        Permission::Currencies => {
+            WriteCommand::Currencies(CurrencyCommand::Delete(CurrencyCode::parse("USD").unwrap()))
+        }
+        Permission::Budgets => WriteCommand::Budgets(BudgetCommand::DeleteBudget(BudgetId(1))),
+        Permission::Funds | Permission::AllFunds => {
+            WriteCommand::Budgets(BudgetCommand::DeleteFund {
+                id: FundId(1),
+                desk: None,
+            })
+        }
         Permission::ReportSql | Permission::ReportExport => {
             panic!("these permissions guard reads, tested with the report studio")
         }
+    }
+}
+
+/// An issue that the store refuses for its unknown subscription, after the permission.
+fn issue_command() -> WriteCommand {
+    WriteCommand::Issues(IssueCommand::Add {
+        subscription: SubscriptionId(1),
+        edit: IssueEdit {
+            number: "1".to_owned(),
+            planned: None,
+            published: None,
+            published_on: None,
+            note: None,
+            state: IssueState::Arrived,
+        },
+    })
+}
+
+/// A subscription that the store refuses for its unknown title, after the permission.
+fn subscription_draft() -> SubscriptionDraft {
+    let day = jiff::civil::date(2026, 1, 1);
+    SubscriptionDraft {
+        instance: InstanceId(1),
+        branch: BranchId(1),
+        sublocation: None,
+        collection: None,
+        adds_items: false,
+        frequency: FrequencyId(1),
+        pattern: PatternId(1),
+        language: None,
+        terms: Terms {
+            first_issue: day,
+            start: day,
+            length: None,
+            typed_end: Some(day),
+            grace_days: 0,
+            irregular: BTreeSet::new(),
+            skip_numbers: false,
+            values: [1, 0, 0],
+            inner: [0, 0, 0],
+            call_number: None,
+            note: None,
+            staff_note: None,
+        },
     }
 }
 
@@ -139,6 +237,15 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Fines,
         Permission::Patrons,
         Permission::ReportStudio,
+        Permission::NewsAndPages,
+        Permission::SerialSettings,
+        Permission::CreateSubscriptions,
+        Permission::EditSubscriptions,
+        Permission::DeleteSubscriptions,
+        Permission::ReceiveIssues,
+        Permission::PurchaseSuggestions,
+        Permission::Currencies,
+        Permission::Budgets,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL
@@ -165,6 +272,33 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
             .unwrap()
             .wait();
         assert!(!not_permitted(&passed), "{permission:?}: {passed:?}");
+    }
+}
+
+#[test]
+fn fund_commands_need_funds_or_all_funds() {
+    // budgets.md, item 15: Koha's `budget_manage_all` passes without `budget_modify`.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    for (login, permission, allowed) in [
+        ("orcamentos", Permission::Budgets, false),
+        ("fundos", Permission::Funds, true),
+        ("todos", Permission::AllFunds, true),
+    ] {
+        let staff = account(
+            &store,
+            login,
+            [Permission::StaffInterface, permission].into(),
+        );
+        let result = store
+            .submit_as(staff.0, command_for(Permission::Funds, staff))
+            .unwrap()
+            .wait();
+        assert_eq!(
+            !not_permitted(&result),
+            allowed,
+            "{permission:?}: {result:?}"
+        );
     }
 }
 

@@ -9,6 +9,7 @@ use thiserror::Error;
 
 pub mod capture;
 pub mod provider;
+pub mod suggestions;
 
 mod wire;
 
@@ -51,6 +52,20 @@ impl Proposal {
     #[must_use]
     pub fn isbns(&self) -> &[String] {
         &self.isbns
+    }
+}
+
+impl From<Proposal> for elzevir_domain::capture::CaptureFields {
+    fn from(proposal: Proposal) -> Self {
+        Self {
+            work_title: proposal.work_title,
+            contributions: proposal
+                .contributions
+                .into_iter()
+                .map(|c| (c.kind, c.heading))
+                .collect(),
+            isbns: proposal.isbns,
+        }
     }
 }
 

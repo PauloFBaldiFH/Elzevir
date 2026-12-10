@@ -21,6 +21,8 @@ use crate::accounts::owed;
 use crate::calendar::read_calendar;
 use crate::catalog::exists;
 use crate::circulation_rules::read_rules;
+use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
+use crate::guarantors::family_debt;
 use crate::holds::{ItemHold, fill_at_checkout, hold_for_checkout};
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
@@ -171,11 +173,12 @@ fn held_for_another(answered: Option<ItemHold>, patron: PatronId) -> Option<Held
         })
 }
 
-/// Stores the loan, and moves the Item to the desk's branch and finds it if it was lost
-/// (Koha: `AddIssue`).
+/// Stores the loan, queues the checkout notice from `rules_branch`, the branch whose rules
+/// the loan follows (Koha's `CircControl`), and moves the Item to the desk's branch and
+/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`).
 fn record_loan(
     connection: &Connection,
-    item: i64,
+    (item, rules_branch): (i64, BranchId),
     request: &CheckoutRequest,
     due: &impl std::fmt::Display,
     auto_renew: bool,
@@ -194,6 +197,19 @@ fn record_loan(
         ],
     )?;
     let loan = LoanId(connection.last_insert_rowid());
+    let due = due.to_string();
+    let lent = DeskItem {
+        item,
+        due: Some(&due),
+    };
+    queue_desk_notice(
+        connection,
+        DeskNotice::Checkout,
+        request.patron,
+        rules_branch,
+        &lent,
+        &request.at,
+    )?;
     crate::returns::note_checkout(connection, request.patron.0, &request.at.to_string())?;
     let was_lost: bool =
         connection.query_row("SELECT lost <> 0 FROM items WHERE id = ?1", [item], |row| {
@@ -260,6 +276,7 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
             suspended,
             patron_expired: expires < request.at.date(),
             owed,
+            family: family_debt(connection, request.patron).map_err(storage)?,
             item: item.facts,
             too_many: too_many(&rules, &query, &loans),
             held_for_another: held_for_another(answered, request.patron),
@@ -299,7 +316,14 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
-    let loan = record_loan(connection, item.id, request, &due, auto_renew).map_err(storage)?;
+    let loan = record_loan(
+        connection,
+        (item.id, item.holding_branch),
+        request,
+        &due,
+        auto_renew,
+    )
+    .map_err(storage)?;
     fill_at_checkout(
         connection,
         &rules,

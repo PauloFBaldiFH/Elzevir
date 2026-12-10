@@ -105,9 +105,18 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  desktop:
+    name: Desktop packages
+    # Installers of the desktop window with this release's elzevir inside, and
+    # the signed update files when TAURI_SIGNING_PRIVATE_KEY is set.
+    uses: ./.github/workflows/desktop-bundle.yml
+    with:
+      release: true
+    secrets: inherit
+
   publish:
     name: Publish GitHub release
-    needs: build
+    needs: [build, desktop]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -127,8 +136,19 @@ jobs:
           test -s dist/elzevir-linux-x86_64.tar.gz
           test -s dist/elzevir-windows-x86_64.zip
           test -s "dist/elzevir-tray-$RELEASE_TAG-x86_64-pc-windows-msvc.exe"
+          version="${RELEASE_TAG#v}"
+          for desktop in _x64-setup.exe _amd64.deb _amd64.AppImage _aarch64.dmg; do
+            test -s "dist/Elzevir_$version$desktop"
+          done
+          # The manifest the desktop window reads to update itself; none when
+          # the release was built without the updater key.
+          python3 tools/desktop-update-manifest.py "$RELEASE_TAG" dist
           cd dist
-          sha256sum elzevir-*.tar.gz elzevir-*.zip elzevir-tray-*.exe install.sh install.ps1 > SHA256SUMS
+          assets=(elzevir-*.tar.gz elzevir-*.zip elzevir-tray-*.exe Elzevir_* install.sh install.ps1)
+          if [[ -f desktop-update.json ]]; then
+            assets+=(desktop-update.json)
+          fi
+          sha256sum "${assets[@]}" > SHA256SUMS
           sha256sum --check SHA256SUMS
           cd ..
           if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then

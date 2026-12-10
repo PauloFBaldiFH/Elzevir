@@ -60,9 +60,9 @@
 
 ### Notice text
 
-34. Each notice has text (subject and body): first, second, and third overdue notices, hold ready, and the notices before and on the due date (Koha letters `ODUE`, `ODUE2`, `ODUE3`, `HOLD`, `PREDUE`, and `DUE`, [due notices](due-notices.md)). Without library text, the item 20 default is used in the server language.
+34. Each notice has text (subject and body): first, second, and third overdue notices, hold ready, and the notices before and on the due date (Koha letters `ODUE`, `ODUE2`, `ODUE3`, `HOLD`, `PREDUE`, and `DUE`, [due notices](due-notices.md)), and the four decisions on a purchase suggestion (Koha letters `ACCEPTED`, `REJECTED`, `ORDERED` and `AVAILABLE`, [suggestions](../acquisitions/suggestions.md), item 24). Without library text, the item 20 default is used in the server language.
 35. On the "Notices" screen, each notice shows library text or, if absent, the default with placeholders in place of data. Saving with administration permission stores the library text (`circ.set_notice_text`). Saving text equal to the default or using "Restore default text" deletes the library text.
-36. Placeholders: `{name}` (patron), `{library}` (branch), and `{items}` (one line per item in the item 20 format) for all notices. `{date}` (pickup deadline) only in the hold notice. Subject is a single line up to 200 characters, and body up to 8,000. Empty text, a multiline subject, or a brace that does not open a placeholder for that notice is rejected without writes. The screen redisplays with the reason and entered values.
+36. Placeholders: `{name}` (patron), `{library}` (branch), and `{items}` (one line per item in the item 20 format) for all notices. `{date}` (pickup deadline) only in the hold notice. A decision on a purchase suggestion has no `{items}`: it has `{name}`, `{library}`, `{title}`, `{author}` and `{reason}`. Subject is a single line up to 200 characters, and body up to 8,000. Empty text, a multiline subject, or a brace that does not open a placeholder for that notice is rejected without writes. The screen redisplays with the reason and entered values.
 37. Text applies on delivery to email and print, including already queued notices. Data is inserted as is, and placeholders inside the data are not expanded again.
 
 ### Checkout receipt
@@ -101,7 +101,7 @@
 - Koha needs both `overduenoticerequired` on the category and a row in `overduerules`. In Elzevir the rule suffices. A category without notices is a category without rules. An import maps disabled `overduenoticerequired` to no rule.
 - Koha picks a template (`letter1`..`letter3`) per level and allows letters by branch and language in Template Toolkit. Elzevir has one text per level for the library, with item 36 placeholders.
 - Koha stores rendered text in `message_queue` when queueing. Elzevir renders text on delivery from the stored queue data.
-- SMS and Koha's other methods come later, with WhatsApp and Telegram (doc 03, row 3.9).
+- The overdue notices by SMS: their levels go by e-mail and on paper. The other messages reach the phone by [message preferences](message-preferences.md), items 13 to 21.
 
 ## 6. Deviations
 

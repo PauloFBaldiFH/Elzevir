@@ -169,7 +169,8 @@ fn draft_identity_membership_and_publication_preconditions() {
         r.publish(actor, THESIS),
         Err(RepositoryError::ObjectUnavailable)
     );
-    assert_eq!(r.metadata.counts().2, 0);
+    // Only the two drafts were reindexed, for the staff's state filter; nothing public.
+    assert_eq!(r.metadata.counts().2, 2);
 }
 
 #[test]
@@ -194,9 +195,10 @@ fn two_collections_and_shared_bytes_never_grant_access_to_the_form() {
             b"shared PDF"
         );
     }
-    assert_eq!(r.metadata.counts().2, 1);
+    // The draft's reindex, then publication's.
+    assert_eq!(r.metadata.counts().2, 2);
     send(&r, FORM, 4, Some(1), b"restricted v2").unwrap();
-    assert_eq!(r.metadata.counts().2, 1);
+    assert_eq!(r.metadata.counts().2, 2);
     for perms in [
         vec![Permission::StaffInterface],
         vec![Permission::Cataloguing],
@@ -297,6 +299,20 @@ fn tombstone_only_for_public_page_and_hidden_instance_has_precedence() {
         r.page(THESIS, PUBLIC).unwrap_err(),
         RepositoryError::NotVisible
     );
+}
+
+#[test]
+fn every_state_change_reindexes_for_the_staff_even_on_a_hidden_instance() {
+    // docs/specs/repository/deposit.md, stage 5, item 20: the staff filter on drafts and
+    // withdrawn deposits, hidden Instances included.
+    let r = setup();
+    assert_eq!(r.metadata.counts().2, 1, "a new draft is reindexed");
+    send(&r, PDF, 1, None, b"thesis").unwrap();
+    r.publish(operator(), THESIS).unwrap();
+    r.metadata.instance(INSTANCE, false);
+    let before = r.metadata.counts().2;
+    r.withdraw(operator(), THESIS).unwrap();
+    assert_eq!(r.metadata.counts().2, before + 1);
 }
 
 #[test]
@@ -540,4 +556,138 @@ fn verifies_standard_sha256_and_a_failed_staff_audit_prevents_delivery() {
         read(&r, PDF, Some(1), ReadAudience::Staff(operator())).unwrap(),
         b"abc"
     );
+}
+
+#[test]
+fn a_public_page_lists_the_primary_then_supplements_in_their_order_without_labels() {
+    // deposit.md, stage 5, items 9 and 19: a new file goes last among its role.
+    let r = setup();
+    for (id, label, role) in [
+        (FileId(4), "Spine label", FileRole::Label),
+        (FileId(5), "Appendix", FileRole::Supplement),
+    ] {
+        let description = FileDescription {
+            id,
+            label: label.into(),
+            role,
+            access: FileAccess::Public,
+        };
+        r.add_file(operator(), THESIS, description).unwrap();
+    }
+    for (key, file) in [PDF, SHEET, FORM, FileId(4), FileId(5)]
+        .into_iter()
+        .enumerate()
+    {
+        let key = u128::try_from(key).unwrap() + 1;
+        send(&r, file, key, None, b"bytes").unwrap();
+    }
+    r.publish(operator(), THESIS).unwrap();
+    let page = r.page(THESIS, PUBLIC).unwrap();
+    let shown: Vec<_> = page
+        .files
+        .iter()
+        .map(|(file, current)| {
+            let current = current.as_ref().unwrap();
+            (file.id, current.media_type.as_str(), current.bytes)
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (PDF, "application/pdf", 5),
+            (SHEET, "text/csv", 5),
+            (FileId(5), "application/pdf", 5)
+        ]
+    );
+    let staff = r.page(THESIS, ReadAudience::Staff(operator())).unwrap();
+    let order: Vec<_> = staff.files.iter().map(|(file, _)| file.id).collect();
+    assert_eq!(order, [PDF, SHEET, FileId(5), FORM, FileId(4)]);
+    // Moving the appendix up puts it before the data, on the public page too.
+    r.move_file(operator(), THESIS, FileId(5), Step::Earlier)
+        .unwrap();
+    let page = r.page(THESIS, PUBLIC).unwrap();
+    let order: Vec<_> = page.files.iter().map(|(file, _)| file.id).collect();
+    assert_eq!(order, [PDF, FileId(5), SHEET]);
+}
+
+#[test]
+fn a_file_moves_only_among_its_role_and_never_past_either_end() {
+    // deposit.md, stage 5, item 19.
+    let r = setup();
+    let moved = |file, step| r.move_file(operator(), THESIS, file, step);
+    assert_eq!(
+        moved(PDF, Step::Earlier),
+        Err(RepositoryError::InvalidState)
+    );
+    assert_eq!(
+        moved(SHEET, Step::Later),
+        Err(RepositoryError::InvalidState)
+    );
+    assert_eq!(
+        moved(FileId(99), Step::Later),
+        Err(RepositoryError::NotVisible)
+    );
+}
+
+#[test]
+fn files_that_share_a_position_keep_their_label_order_when_one_moves() {
+    // Files added before positions could be edited all hold 0 (deposit.md, stage 5,
+    // item 9): they list by label, and a move numbers the whole role from 0.
+    let mut deposit = Deposit::draft(THESIS, INSTANCE);
+    for (id, label) in [
+        (FileId(1), "Charlie"),
+        (FileId(2), "Alpha"),
+        (FileId(3), "Bravo"),
+    ] {
+        deposit.files.insert(
+            id,
+            FileHead {
+                description: FileDescription {
+                    id,
+                    label: label.into(),
+                    role: FileRole::Supplement,
+                    access: FileAccess::Public,
+                },
+                last_seq: 0,
+                current: None,
+                position: 0,
+            },
+        );
+    }
+    assert_eq!(
+        deposit.of_role(FileRole::Supplement),
+        [FileId(2), FileId(3), FileId(1)]
+    );
+    assert_eq!(
+        deposit.apply(&Edit::Move(FileId(1), Step::Earlier), true),
+        Ok(false)
+    );
+    assert_eq!(
+        deposit.of_role(FileRole::Supplement),
+        [FileId(2), FileId(1), FileId(3)]
+    );
+    let positions: Vec<_> = [FileId(2), FileId(1), FileId(3)]
+        .iter()
+        .map(|id| deposit.files[id].position)
+        .collect();
+    assert_eq!(positions, [0, 1, 2]);
+}
+
+#[test]
+fn only_pdf_and_raster_images_are_shown_inline() {
+    // deposit.md, stage 5, item 13.
+    for (media_type, shown) in [
+        ("application/pdf", Some("application/pdf")),
+        ("Application/PDF; charset=binary", Some("application/pdf")),
+        ("image/png", Some("image/png")),
+        ("image/jpeg", Some("image/jpeg")),
+        ("image/gif", Some("image/gif")),
+        ("image/webp", Some("image/webp")),
+        ("image/svg+xml", None),
+        ("text/html", None),
+        ("text/csv", None),
+        ("application/octet-stream", None),
+    ] {
+        assert_eq!(viewable_inline(media_type), shown, "{media_type}");
+    }
 }

@@ -1,0 +1,60 @@
+{# An Instance's covers (covers.md, items 4 to 6 and 24). Plain forms: it works without JavaScript. #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("covers-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin covers-admin">
+<p class="contents-back"><a href="/record/{{ instance }}">{{ t.get("covers-back") }}</a></p>
+<h1>{{ t.get("covers-title") }}</h1>
+<p class="covers-record">{{ title }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% if let Some(link) = link %}<ol class="covers-list">
+  <li class="cover-entry">
+    <a href="{{ link.image }}"><img src="{{ link.thumbnail }}" alt="{{ t.get_with("covers-alt", "title", title) }}" referrerpolicy="no-referrer" loading="lazy"></a>
+    <div class="cover-entry-body">
+      <strong class="cover-main">{{ t.get("covers-main") }}</strong>
+      <span>{{ link.source }}</span>
+      <span class="muted cover-address">{{ link.image }}</span>
+      <div class="cover-actions">
+        <form method="post" action="/equipe/acervo/instancia/{{ instance }}/capas/endereco/remover">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="tool-btn danger">{{ t.get("covers-remove") }}</button>
+        </form>
+      </div>
+    </div>
+  </li>
+</ol>{% else if covers.is_empty() %}<p class="muted">{{ t.get("covers-none") }}</p>{% else %}
+<ol class="covers-list">
+  {% for cover in covers %}<li class="cover-entry">
+    <a href="{{ cover.image }}"><img src="{{ cover.thumbnail }}" alt="{{ t.get_with("covers-alt", "title", title) }}"></a>
+    <div class="cover-entry-body">
+      {% if cover.main %}<strong class="cover-main">{{ t.get("covers-main") }}</strong>{% endif %}
+      <span>{{ cover.source }}</span>
+      <span class="muted">{{ cover.size }}</span>
+      <div class="cover-actions">
+        {% if !cover.main %}<form method="post" action="/equipe/acervo/instancia/{{ instance }}/capas/{{ cover.id }}/principal">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="tool-btn">{{ t.get("covers-make-main") }}</button>
+        </form>{% endif %}
+        <form method="post" action="/equipe/acervo/instancia/{{ instance }}/capas/{{ cover.id }}/remover">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="tool-btn danger">{{ t.get("covers-remove") }}</button>
+        </form>
+      </div>
+    </div>
+  </li>{% endfor %}
+</ol>{% endif %}
+{% if room && can_look %}<p><a class="tool-btn" href="/equipe/acervo/instancia/{{ instance }}/capas/procurar">{{ t.get("covers-look") }}</a></p>{% endif %}
+{% if room %}
+<form method="post" action="/equipe/acervo/instancia/{{ instance }}/capas" enctype="multipart/form-data" class="cover-upload">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="cover-image">{{ t.get("covers-file") }}</label>
+  <input type="file" id="cover-image" name="image" accept="image/png,image/jpeg,image/gif,image/webp" required aria-describedby="cover-hint">
+  <p class="form-hint" id="cover-hint">{{ t.get("covers-hint") }}</p>
+  <label class="cover-first"><input type="checkbox" name="first" value="1" checked> {{ t.get("covers-add-first") }}</label>
+  <button type="submit">{{ t.get("covers-add") }}</button>
+</form>
+{% else %}<p class="muted">{{ t.get("covers-full") }}</p>{% endif %}
+</div>
+{% endblock %}

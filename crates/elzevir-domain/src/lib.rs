@@ -4,9 +4,11 @@
 #![forbid(unsafe_code)]
 
 pub mod account;
+pub mod acquisitions;
 pub mod auto_renewal;
 pub mod calendar;
 pub mod call_number;
+pub mod capture;
 pub mod catalog;
 pub mod checkin;
 pub mod checkout;
@@ -15,15 +17,19 @@ pub mod circulation_rules;
 pub mod due_date;
 pub mod due_notice;
 pub mod fine;
+pub mod guarantor;
 pub mod hold;
 pub mod holds_to_pull;
 pub mod inventory;
 pub mod labels;
 pub mod long_overdue;
 pub mod lost_item;
+pub mod mobile_number;
 pub mod notice;
 pub mod notice_text;
 pub mod patron;
 pub mod renewal;
+pub mod serial;
 pub mod statement;
+pub mod suggestion;
 pub mod suspension;

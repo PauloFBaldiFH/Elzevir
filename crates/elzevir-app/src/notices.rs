@@ -4,6 +4,7 @@
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;
+use elzevir_domain::suggestion::SuggestionDecision;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -45,8 +46,21 @@ pub struct NoticeItem {
     pub renewal: Option<AutoRenewal>,
 }
 
+/// The suggestion a decision notice is about, as it was when queued.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionAbout {
+    /// The decision.
+    pub decision: SuggestionDecision,
+    /// The suggested title.
+    pub title: String,
+    /// Its author, when the reader gave one.
+    pub author: Option<String>,
+    /// The staff's reason, when they gave one.
+    pub reason: Option<String>,
+}
+
 /// What a notice is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
     /// Items overdue, at this level.
     Overdue(NoticeLevel),
@@ -58,6 +72,13 @@ pub enum NoticeAbout {
     Due,
     /// The result of the automatic renewals.
     AutoRenewal,
+    /// Items checked out, with their due dates.
+    Checkout,
+    /// Items checked in.
+    Checkin,
+    /// The library's decision on a purchase suggestion
+    /// (docs/specs/acquisitions/suggestions.md, item 24).
+    Suggestion(SuggestionAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.
@@ -65,7 +86,7 @@ pub enum NoticeAbout {
 pub struct PendingNotice {
     /// The notice.
     pub id: NoticeId,
-    /// The e-mail address it goes to; `None` on paper.
+    /// The e-mail address or mobile number it goes to; `None` on paper.
     pub to: Option<String>,
     /// The patron's postal address, for a printed notice.
     pub address: Option<String>,
@@ -79,7 +100,11 @@ pub struct PendingNotice {
     pub about: NoticeAbout,
     /// The Items, the first due first.
     pub items: Vec<NoticeItem>,
-    /// The library's text for this notice; `None` is the built-in one.
+    /// The patron's Telegram chat for a notice to the phone, linked for its number
+    /// (message-preferences.md, item 25).
+    pub chat: Option<i64>,
+    /// The library's text for this notice; `None` is the built-in one. A notice to the
+    /// phone has its short text in `body` and an empty `subject`.
     pub text: Option<NoticeText>,
 }
 
@@ -103,4 +128,92 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The oldest notices to a mobile number still pending, at most `limit`, each with the
+    /// number in `to`, its Telegram chat, and the library's short text
+    /// (message-preferences.md, items 20, 23 and 25).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The first message the Telegram bot's next reading asks for; 0 before any
+    /// (message-preferences.md, item 26).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn telegram_offset(&self) -> Result<i64, NoticeQueueError>;
+}
+
+/// A channel to the phone (docs/specs/circulation/message-preferences.md, item 15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhoneChannel {
+    /// `WhatsApp`, through the library's gateway.
+    WhatsApp,
+    /// SMS, through the library's provider.
+    Sms,
+    /// Telegram, through the library's bot.
+    Telegram,
+}
+
+/// Why a test message did not go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PhoneTestError {
+    /// Every channel refused it.
+    #[error("no channel took the message")]
+    NotTaken,
+    /// A channel could not be reached or was busy.
+    #[error("a channel could not be reached")]
+    Unreachable,
+}
+
+/// The library's channels to the phone, for the test message of the notices screen
+/// (docs/specs/circulation/message-preferences.md, item 24).
+pub trait PhoneTest: Send + Sync {
+    /// Sends `text` to `number` by the first channel that takes it, and names that channel.
+    ///
+    /// # Errors
+    ///
+    /// When no channel takes it.
+    fn send_test(
+        &self,
+        number: &elzevir_domain::mobile_number::MobileNumber,
+        text: &str,
+    ) -> Result<PhoneChannel, PhoneTestError>;
+}
+
+/// Why a mail sent at once did not go.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("the mail did not go: {0}")]
+pub struct MailNowError(pub String);
+
+/// The library's mail server, for a message that cannot wait for the notice queue: the
+/// link of a password recovery (docs/specs/opac/patron-account.md, item 31).
+pub trait MailNow: Send + Sync {
+    /// Sends a plain text message to `to`.
+    ///
+    /// # Errors
+    ///
+    /// When the address does not read, or the server refuses or cannot be reached.
+    fn send_now(&self, to: &str, subject: &str, body: &str) -> Result<(), MailNowError>;
+}
+
+/// A change the Telegram bot reads (docs/specs/circulation/message-preferences.md, item 26).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TelegramChange {
+    /// The chat's owner shared their own contact: the chat goes to every patron with the
+    /// number, in place of its earlier links.
+    Link {
+        /// The private chat.
+        chat: i64,
+        /// The number of the contact.
+        number: elzevir_domain::mobile_number::MobileNumber,
+    },
+    /// `/stop`: the chat's links go.
+    Unlink {
+        /// The private chat.
+        chat: i64,
+    },
 }

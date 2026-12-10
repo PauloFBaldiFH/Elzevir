@@ -19,6 +19,11 @@ pub enum PatronPanel {
         card: String,
         /// Fluent key of the refusal shown.
         error: Option<&'static str>,
+        /// Whether "Forgot your password?" leads somewhere
+        /// (docs/specs/opac/patron-account.md, item 29).
+        recovery: bool,
+        /// Whether "Create an account" leads somewhere (item 36).
+        registration: bool,
     },
     /// A patron is signed in.
     SignedIn {
@@ -27,6 +32,113 @@ pub enum PatronPanel {
         /// Anti-forgery token of their session, for signing out.
         csrf: String,
     },
+}
+
+/// `GET` and `POST /conta/senha`: asking for a link to choose a new password
+/// (docs/specs/opac/patron-account.md, items 29 and 30).
+#[derive(Template)]
+#[template(path = "opac_password_ask.html")]
+pub struct OpacPasswordAsk<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the form.
+    pub csrf: String,
+    /// Whether the request was taken: the same answer whatever it matched.
+    pub sent: bool,
+}
+
+/// What `/conta/senha/nova` shows (items 32 and 33).
+pub enum NewPasswordStep {
+    /// The form, for a key that works.
+    Form {
+        /// Anti-forgery token of the form.
+        csrf: String,
+        /// The key of the link.
+        key: String,
+        /// Fluent key of the refusal shown.
+        error: Option<&'static str>,
+    },
+    /// The key does not work.
+    Gone,
+    /// The password changed.
+    Done,
+}
+
+/// `GET` and `POST /conta/senha/nova`.
+#[derive(Template)]
+#[template(path = "opac_password_new.html")]
+pub struct OpacPasswordNew<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What the page shows.
+    pub step: NewPasswordStep,
+}
+
+/// What a person typed on the self-registration form, shown again with a refusal; the
+/// passwords are never shown again (docs/specs/opac/patron-account.md, item 37).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RegistrationValues {
+    /// Surname.
+    pub surname: String,
+    /// Given name.
+    pub first_name: String,
+    /// Date of birth, as typed (`YYYY-MM-DD`).
+    pub date_of_birth: String,
+    /// E-mail address.
+    pub email: String,
+    /// Phone number.
+    pub phone: String,
+    /// Postal address.
+    pub address: String,
+    /// The branch chosen.
+    pub branch: i64,
+}
+
+/// What `/conta/cadastro` shows (items 36 to 39).
+pub enum RegistrationStep {
+    /// The form.
+    Form {
+        /// Anti-forgery token of the form.
+        csrf: String,
+        /// What was typed.
+        values: RegistrationValues,
+        /// The branches offered, by id and name.
+        branches: Vec<(i64, String)>,
+        /// Fluent key of the refusal shown.
+        error: Option<&'static str>,
+    },
+    /// The new patron's card number, which they sign in with.
+    Done {
+        /// The card number.
+        cardnumber: String,
+    },
+    /// A link went to the address typed (item 42).
+    Sent {
+        /// The address.
+        email: String,
+    },
+    /// The button that creates the account from a working link (item 43).
+    Confirm {
+        /// Anti-forgery token of the form.
+        csrf: String,
+        /// The key of the link.
+        key: String,
+    },
+    /// The link does not work, or a patron on file may be the person.
+    Gone {
+        /// Fluent key of the reason.
+        error: &'static str,
+    },
+}
+
+/// `GET` and `POST /conta/cadastro`: a person creating their own account.
+#[derive(Template)]
+#[template(path = "opac_registration.html")]
+pub struct OpacRegistration<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What the page shows.
+    pub step: RegistrationStep,
 }
 
 /// `GET /conta/entrar`: the panel on a page of its own.
@@ -82,6 +194,17 @@ pub struct OpacAccount<'a> {
     pub has_email: bool,
     /// Whether the patron's loans are renewed automatically, when the patron may change it.
     pub auto_renew: Option<bool>,
+    /// What the patron lets their guarantors see, offered when a guarantor is a patron
+    /// (docs/specs/circulation/guarantors.md, item 13).
+    pub guarantor_view: Option<OpacGuarantorView>,
+    /// The guarantees who let the patron see their loans or fines (item 14).
+    pub relatives: Vec<OpacRelative>,
+    /// The page where the patron asks to change their details, when they may
+    /// (docs/specs/opac/patron-account.md, item 48).
+    pub details: Option<&'static str>,
+    /// The reader's purchase suggestions, when the library takes them from this patron
+    /// (docs/specs/acquisitions/suggestions.md, item 6).
+    pub suggestions: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.
@@ -101,6 +224,28 @@ pub struct OpacLoan {
     pub renewable: bool,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
+}
+
+/// What a guarantee lets their guarantors see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpacGuarantorView {
+    /// Their current loans.
+    pub checkouts: bool,
+    /// Their fines and charges.
+    pub fines: bool,
+}
+
+/// A guarantee's loans and fines, as their guarantor sees them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacRelative {
+    /// First name and surname.
+    pub name: String,
+    /// Their loans, when they let the guarantor see them.
+    pub loans: Option<Vec<OpacLoan>>,
+    /// What they owe, as a sentence, when they let the guarantor see it.
+    pub owed: Option<String>,
+    /// Their account lines, when they let the guarantor see them.
+    pub account: Vec<AccountRow>,
 }
 
 /// What the account page says after a renewal.

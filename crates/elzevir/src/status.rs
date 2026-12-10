@@ -11,8 +11,9 @@ pub(crate) struct StatusArgs {
     /// Configuration file identifying the data directory.
     #[arg(long)]
     config: Option<PathBuf>,
-    /// Data directory (overrides the configuration file).
-    #[arg(long, required_unless_present = "config")]
+    /// Data directory (overrides the configuration file). Without either,
+    /// the personal installation's default data directory.
+    #[arg(long)]
     data_dir: Option<PathBuf>,
     /// Print the versioned JSON status document.
     #[arg(long)]
@@ -26,6 +27,10 @@ pub(crate) struct Status {
     pub(crate) health: Option<Report>,
     pub(crate) listen: Option<std::net::SocketAddr>,
     pub(crate) staff: Option<crate::access_config::StaffMode>,
+    /// Catalog address on this computer, while the server answers.
+    catalog_url: Option<String>,
+    /// Staff interface address on this computer, while the server answers.
+    staff_url: Option<String>,
     reason: Option<&'static str>,
 }
 
@@ -37,13 +42,21 @@ impl Status {
             health: None,
             listen: None,
             staff: None,
+            catalog_url: None,
+            staff_url: None,
             reason: Some(reason),
         }
     }
 }
 
 pub(crate) fn run(args: StatusArgs) -> Result<(), String> {
-    let directory = crate::server_config::ServeArgs::for_status(args.config, args.data_dir)
+    // The desktop window and scripts ask about the personal installation
+    // without knowing where the platform keeps it.
+    let data_dir = match (&args.config, args.data_dir) {
+        (None, None) => Some(crate::first_use::data_dir()?),
+        (_, data_dir) => data_dir,
+    };
+    let directory = crate::server_config::ServeArgs::for_status(args.config, data_dir)
         .resolve()
         .map_err(|error| error.to_string())?
         .data_dir;
@@ -135,7 +148,7 @@ fn from_health(
     listen: Option<std::net::SocketAddr>,
     staff: Option<crate::access_config::StaffMode>,
 ) -> Status {
-    Status {
+    let mut status = Status {
         schema: 1,
         state: if health.healthy() {
             "running"
@@ -145,6 +158,10 @@ fn from_health(
         health: Some(health),
         listen,
         staff,
+        catalog_url: None,
+        staff_url: None,
         reason: None,
-    }
+    };
+    (status.catalog_url, status.staff_url) = crate::addresses::local_urls(&status);
+    status
 }

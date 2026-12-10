@@ -116,7 +116,7 @@ fn record(title: &str, hub: Option<HubId>) -> NewRecord {
     NewRecord {
         work_title: title.to_owned(),
         work_description: elzevir_domain::statement::Description::default(),
-        hub,
+        hub: hub.map(elzevir_app::catalog::HubLink::Stored),
         relations: Vec::new(),
         classification: Some("869.3".to_owned()),
         classification_scheme: Some("ddc".to_owned()),
@@ -132,6 +132,7 @@ fn record(title: &str, hub: Option<HubId>) -> NewRecord {
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             },
             NewContribution {
                 kind: AgentKind::Person,
@@ -141,6 +142,7 @@ fn record(title: &str, hub: Option<HubId>) -> NewRecord {
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             },
         ],
         subjects: Vec::new(),
@@ -248,6 +250,14 @@ fn a_hub_is_one_family_with_all_its_works_before_a_work_of_the_same_title() {
             .map(|(kind, name)| (*kind, name.as_str())),
         Some((AgentKind::Person, "Assis, Machado de"))
     );
+    // The other contributors come too, each once, so the canvas gives each its own
+    // authority block (listing.md, item 45j).
+    let others: Vec<&str> = family.works[0]
+        .other_agents
+        .iter()
+        .map(|agent| agent.heading.as_str())
+        .collect();
+    assert_eq!(others, ["Bosi, Alfredo"]);
     assert_eq!(
         family.works[0].instances[0].isbn.as_deref(),
         Some("9788535910667")
@@ -295,8 +305,29 @@ fn pills_carry_the_signal_of_each_item() {
         lost: 1,
         ..ItemStatus::default()
     };
-    with_items.items = vec![item("0002", lost), item("0001", ItemStatus::default())].into();
+    let withdrawn = ItemStatus {
+        withdrawn: 1,
+        ..ItemStatus::default()
+    };
+    with_items.items = vec![
+        item("0002", lost),
+        item("0001", ItemStatus::default()),
+        item("0003", withdrawn),
+        item("0004", ItemStatus::default()),
+    ]
+    .into();
     add(&store, with_items);
+    // 0004 has left on a transfer that has not arrived (listing.md, item 6). A test fixture
+    // writes the row directly, as the circulation tests do through the writer.
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             SELECT id, home_branch, home_branch, 'Manual', '2026-12-04T10:00:00-03:00'
+             FROM items WHERE inventory_number = '0004'",
+            [],
+        )
+        .unwrap();
     let page = browse(&store, None).unwrap();
     let instance = &page.rows[0].works[0].instances[0];
     let signals: Vec<(Option<&str>, ShelfSignal)> = instance
@@ -309,9 +340,27 @@ fn pills_carry_the_signal_of_each_item() {
         [
             (Some("0001"), ShelfSignal::Available),
             (Some("0002"), ShelfSignal::OutOfCirculation),
+            (Some("0003"), ShelfSignal::Withdrawn),
+            (Some("0004"), ShelfSignal::InTransit),
         ]
     );
-    assert_eq!((instance.items, instance.available), (2, 1));
+    // Up to 12 pills for the canvas (listing.md, item 3); the compact card shows three.
+    assert_eq!(instance.more_items, 0);
+    assert_eq!((instance.items, instance.available), (4, 1));
+    let counts: Vec<(ShelfSignal, usize)> = instance
+        .signals
+        .iter()
+        .map(|counted| (counted.signal, counted.count))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            (ShelfSignal::Available, 1),
+            (ShelfSignal::InTransit, 1),
+            (ShelfSignal::OutOfCirculation, 1),
+            (ShelfSignal::Withdrawn, 1),
+        ]
+    );
     assert_eq!(
         instance.material.content,
         Some(ContentKind::Text),
@@ -391,4 +440,167 @@ fn capture_lookup_shows_all_local_isbn_candidates_up_to_the_review_limit() {
     let truncated = lookup().local;
     assert!(truncated.has_more);
     assert_eq!(truncated.records, page.local.records);
+}
+
+#[test]
+fn local_capture_review_rereads_native_fields_and_refuses_a_stale_isbn() {
+    use elzevir_app::capture_lookup::lookup_isbn;
+    use elzevir_app::capture_review::{EditionOrigin, FieldStatus, ReviewError};
+    use elzevir_app::catalog::{InstanceChange, InstanceUpdate};
+    use elzevir_domain::capture::CaptureFields;
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let mut edition = record("Printed title", None);
+    edition.work_title = "Work title".into();
+    edition.contributions.clear();
+    add(&store, edition);
+    let lookup = lookup_isbn("9788535910667", &store, None).unwrap();
+    let id = lookup.local.records[0].instance;
+    let mut photo = CaptureFields {
+        isbns: vec![lookup.isbn.clone()],
+        ..Default::default()
+    };
+    let review = lookup.review_local(photo.clone(), id, &store).unwrap();
+    let version = store.instance(id).unwrap().unwrap().version;
+    assert_eq!(review.origin, EditionOrigin::Local(id, version));
+    assert_eq!(review.edition.work_title.as_deref(), Some("Work title"));
+    assert_eq!(review.title, FieldStatus::EditionOnly);
+    assert_eq!(review.contributions, FieldStatus::Missing);
+    photo
+        .contributions
+        .push((AgentKind::Person, "Aster Vale".into()));
+    assert_eq!(
+        lookup
+            .review_local(photo.clone(), id, &store)
+            .unwrap()
+            .contributions,
+        FieldStatus::PhotographOnly
+    );
+    assert!(matches!(
+        lookup.review_local(photo.clone(), InstanceId(id.0 + 1), &store),
+        Err(ReviewError::Unavailable)
+    ));
+    run(
+        &store,
+        CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+            instance: id,
+            row_version: version,
+            changes: vec![InstanceChange::Identifiers(Vec::new())],
+        })),
+    );
+    assert!(matches!(
+        lookup.review_local(photo, id, &store),
+        Err(ReviewError::Unavailable)
+    ));
+}
+
+#[test]
+fn only_a_jointly_missing_property_may_leave_the_review_for_suggestion() {
+    use elzevir_app::capture_lookup::lookup_isbn;
+    use elzevir_domain::capture::{CaptureFields, MissingWorkFields};
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let mut edition = record("Recorded title", None);
+    edition.instance.identifiers.insert(
+        0,
+        NewIdentifier {
+            kind: IdentifierKind::Isbn,
+            value: "9780306406157".into(),
+            qualifier: None,
+        },
+    );
+    edition.contributions.clear();
+    add(&store, edition);
+    let lookup = lookup_isbn("9788535910667", &store, None).unwrap();
+    let id = lookup.local.records[0].instance;
+    let mut photo = CaptureFields {
+        work_title: Some("Conflicting title".into()),
+        isbns: vec!["9780306406157".into(), lookup.isbn.clone()],
+        ..Default::default()
+    };
+    let review = lookup.review_local(photo.clone(), id, &store).unwrap();
+    let request = review.gap_request().unwrap();
+    assert_eq!(request.fields(), MissingWorkFields::Contributions);
+    assert_eq!(request.isbn(), lookup.isbn);
+    photo
+        .contributions
+        .push((AgentKind::Person, "Heading on one side".into()));
+    assert!(
+        lookup
+            .review_local(photo, id, &store)
+            .unwrap()
+            .gap_request()
+            .is_none()
+    );
+}
+
+#[test]
+fn a_family_brings_the_other_title_forms_and_audience_of_its_works() {
+    use elzevir_domain::statement::{Resource, Statement, Value};
+    let literal = |property: &str, text: &str| Statement {
+        property: property.to_owned(),
+        value: Value::Literal {
+            text: text.to_owned(),
+            language: None,
+        },
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let mut described = record("Quincas Borba", None);
+    described.summary = Some("Rubião herda a fortuna.".to_owned());
+    described.audience = Some("Adulto".to_owned());
+    described.work_description.statements = vec![
+        Statement {
+            property: "title".to_owned(),
+            value: Value::Resource(Resource {
+                class: "VariantTitle".to_owned(),
+                label: None,
+                statements: vec![literal("mainTitle", "Rubião")],
+            }),
+        },
+        Statement {
+            property: "geographicCoverage".to_owned(),
+            value: Value::Resource(Resource {
+                class: "GeographicCoverage".to_owned(),
+                label: Some("Rio de Janeiro (RJ)".to_owned()),
+                statements: Vec::new(),
+            }),
+        },
+        Statement {
+            property: "genreForm".to_owned(),
+            value: Value::Resource(Resource {
+                class: "GenreForm".to_owned(),
+                label: Some("Romance".to_owned()),
+                statements: Vec::new(),
+            }),
+        },
+    ];
+    let mut instance = described.instance.clone();
+    instance.place = Some("Rio de Janeiro".to_owned());
+    instance.extent = Some("400 p.".to_owned());
+    instance.series = Some("Obras completas".to_owned());
+    instance
+        .description
+        .statements
+        .push(literal("responsibilityStatement", "Machado de Assis"));
+    described.instance = instance;
+    let work = add(&store, described);
+
+    let family = store
+        .families(&[FamilyHead::Work(work)])
+        .unwrap()
+        .pop()
+        .unwrap();
+    let read = &family.works[0];
+    assert_eq!(read.other_titles, ["Rubião"]);
+    assert_eq!(read.genres, ["Romance"]);
+    assert_eq!(read.audience.as_deref(), Some("Adulto"));
+    assert_eq!(read.summary.as_deref(), Some("Rubião herda a fortuna."));
+    assert_eq!(read.coverage, ["Rio de Janeiro (RJ)"]);
+    let edition = &read.instances[0];
+    assert_eq!(edition.place.as_deref(), Some("Rio de Janeiro"));
+    assert_eq!(edition.extent.as_deref(), Some("400 p."));
+    assert_eq!(edition.responsibility.as_deref(), Some("Machado de Assis"));
+    assert_eq!(edition.series.as_deref(), Some("Obras completas"));
 }

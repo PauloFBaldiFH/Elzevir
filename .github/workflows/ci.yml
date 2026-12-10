@@ -90,9 +90,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Playwright and Chromium
+      - name: Install Playwright, Chromium and Firefox
         working-directory: e2e
-        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium firefox
+      - name: Check repository files shown in the browser in Chromium and Firefox
+        working-directory: e2e
+        run: npm run repository-view -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123
@@ -100,7 +103,7 @@ jobs:
           ./target/debug/elzevir staff add --data-dir "$RUNNER_TEMP/elzevir" --login admin --admin --cataloguing --patrons --circulation
           ./target/debug/elzevir serve --data-dir "$RUNNER_TEMP/elzevir" --listen 127.0.0.1:8080 --insecure-cookies &
           for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.2; done
-      - name: Check staff sign-in and relation recipe replay in Chromium
+      - name: Check staff sign-in, relation recipe replay and the page editor in Chromium
         working-directory: e2e
         env:
           ELZEVIR_URL: http://127.0.0.1:8080
@@ -109,6 +112,7 @@ jobs:
           npm run staff-login
           node prefetch.mjs
           npm run import-relations
+          npm run page-editor
 
   test:
     name: test (${{ matrix.name }})

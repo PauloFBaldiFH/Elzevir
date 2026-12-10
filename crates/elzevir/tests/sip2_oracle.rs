@@ -145,6 +145,7 @@ fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
             date_of_birth: Some(date(1990, 1, 1)),
             email: Some("ana@example.org".to_owned()),
             phone: Some("4499990000".to_owned()),
+            mobile_number: None,
             address: Some("Rua A, 1".to_owned()),
             branch: library.branches[branch],
             category: library.category,

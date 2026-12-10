@@ -1,0 +1,20 @@
+{
+  "bundle": {
+    "externalBin": ["binaries/elzevir"],
+    "licenseFile": "binaries/LICENSE",
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/bin/.elzevir-no-self-update": "bundle/no-self-update",
+          "/usr/share/doc/elzevir/copyright": "binaries/LICENSE"
+        }
+      },
+      "appimage": {
+        "files": {
+          "/usr/bin/.elzevir-no-self-update": "bundle/no-self-update",
+          "/usr/share/doc/elzevir/copyright": "binaries/LICENSE"
+        }
+      }
+    }
+  }
+}

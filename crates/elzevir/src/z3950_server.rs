@@ -10,9 +10,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use elzevir_app::oai::OaiCatalog;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::z3950_server::{Z3950Catalog, Z3950Event, serve};
-use elzevir_store::ElzevirStore;
 use serde::Deserialize;
 
 use crate::logging;
@@ -97,27 +97,27 @@ impl Drop for Listener {
 /// Opens the listener when `[z3950]` is set, and says where.
 pub(crate) fn open(
     settings: Option<&Z3950Settings>,
-    store: &Arc<ElzevirStore>,
+    catalog: &Arc<dyn OaiCatalog>,
     index: &Arc<TantivyIndex>,
     instance: &str,
 ) -> Result<Option<Listener>, String> {
     let Some(settings) = settings else {
         return Ok(None);
     };
-    let (listener, address) = start(settings, store, index, instance)?;
+    let (listener, address) = start(settings, catalog, index, instance)?;
     println!("Z39.50 on {address}");
     Ok(Some(listener))
 }
 
-/// Opens the listener of `settings` on `store` and `index`.
+/// Opens the listener of `settings` on `catalog` and `index`.
 pub(crate) fn start(
     settings: &Z3950Settings,
-    store: &Arc<ElzevirStore>,
+    catalog: &Arc<dyn OaiCatalog>,
     index: &Arc<TantivyIndex>,
     instance: &str,
 ) -> Result<(Listener, SocketAddr), String> {
     let catalog = Z3950Catalog {
-        catalog: Arc::clone(store) as _,
+        catalog: Arc::clone(catalog),
         index: Arc::clone(index) as _,
         database: settings.database.clone(),
         max_records: settings.max_records,

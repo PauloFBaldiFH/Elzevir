@@ -5,6 +5,7 @@
 <div class="patron-form">
 <p><a href="/equipe/leitores">{{ t.get("patrons-back") }}</a></p>
 <h1>{{ t.get(title) }}</h1>
+{% if action.ends_with("/editar") %}<p><a href="{{ action.trim_end_matches("/editar") }}/fiadores">{{ t.get("guarantors-title") }}</a></p>{% endif %}
 {% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("registries-saved") }}</p>{% endif %}
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 <form method="post" action="{{ action }}" class="registry-contact">
@@ -17,6 +18,8 @@
   <label>{{ t.get("patron-date-of-birth") }} <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}"></label>
   <label>{{ t.get("patron-email") }} <input type="email" name="email" value="{{ values.email }}" maxlength="254"></label>
   <label>{{ t.get("patron-phone") }} <input type="tel" name="phone" value="{{ values.phone }}" maxlength="50"></label>
+  {% if mobile %}<label>{{ t.get("patron-mobile-number") }} <input type="tel" name="mobile_number" value="{{ values.mobile_number }}" maxlength="30" autocomplete="off"></label>
+  <p class="form-hint">{{ t.get("patron-mobile-number-hint") }}</p>{% endif %}
   <label>{{ t.get("patron-address") }} <textarea name="address" maxlength="512" rows="2">{{ values.address }}</textarea></label>
   <label>{{ t.get("patron-branch") }} <select name="branch" required>
     {% for (id, name) in branches %}<option value="{{ id }}"{% if *id == values.branch %} selected{% endif %}>{{ name }}</option>{% endfor %}

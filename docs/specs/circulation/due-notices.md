@@ -12,7 +12,7 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
    - **before the due date**: the number of days before, from 1 to 30, and whether the patron wants one notice for all the loans due that day ("digest") or one notice per loan;
    - **on the due date**: whether the patron wants a digest or one notice per loan.
 
-   A preference means a notice by e-mail. No preference is no notice. Koha also offers SMS and phone, which the Elzevir does not have yet (section 6).
+   A preference means a notice by each of its transports, e-mail and mobile ([message preferences](message-preferences.md), item 19). No preference is no notice. Koha also offers phone, which the Elzevir does not have (section 6).
 2. **The category's preferences** (Koha: the same tables with a `categorycode`): each patron category has preferences of the same shape. A patron added to the category, by hand, by import or by the switch from Koha, starts with a copy of them (Koha: `SetMessagingPreferencesFromDefaults`, called when a patron is created). A later change to the category does not change its patrons, and moving a patron to another category does not change the patron's preferences.
 3. **Writes.** `patrons.set_due_notices` replaces both preferences of a patron, with the patrons permission (Koha: `edit_borrowers`) or by the patron on the OPAC (Koha: `EnhancedMessagingPreferencesOPAC`, on by default). `circ.set_due_notices` replaces those of a category, with administration permission. Days outside 1 to 30, or an unknown patron or category, are refused without any writes.
 4. A patron category with preferences cannot be deleted.
@@ -46,9 +46,9 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 
 ### Proof on a copy of the library
 
-18. **Koha's side.** On a copy (the oracle's, backed up with `mysqldump` and restored after), `tools/koha-parity/due-notices-setup.sql` adds fictional patrons, loans and preferences, a second branch, and e-mail letters reduced to `<<items.content>>`. Then `advance_notices.pl -c --itemscontent itemnumber` runs, and `tools/koha-parity/due_notices.py` reads the day's `PREDUE`, `PREDUEDGST`, `DUE` and `DUEDGST` from `message_queue` as JSON: for each e-mail notice, the `borrowernumber`, the letter, the branch and the `itemnumber`s. The branch of one loan's notice is the one whose address sent it; a digest's is the patron's home branch, which Koha's letter names (`send_digests`). Notices by SMS or phone are counted only. No name, address, card number or barcode is written.
+18. **Koha's side.** On a copy (the oracle's, backed up with `mysqldump` and restored after), `tools/koha-parity/due-notices-setup.sql` adds fictional patrons, loans and preferences, a second branch, and e-mail letters reduced to `<<items.content>>`. Then `advance_notices.pl -c --itemscontent itemnumber` runs, and `tools/koha-parity/due_notices.py` reads the day's `PREDUE`, `PREDUEDGST`, `DUE` and `DUEDGST` from `message_queue` as JSON: for each notice by e-mail or SMS, the `borrowernumber`, the letter, the transport, the branch and the `itemnumber`s ([message preferences](message-preferences.md), item 28). The branch of one loan's notice is the one whose address sent it; a digest's is the patron's home branch, which Koha's letter names (`send_digests`). Notices by phone or print are counted only. No name, address, card number or barcode is written.
 19. **The Elzevir's side.** `elzevir due-notices-koha --data-dir DIR LIST.json`, after `switch-from-koha` of the same copy, gives the notices the daily run would queue on the recorded day (items 7 to 11), by Koha's numbers, without writing anything.
-20. **Report.** Each notice is paired by patron, letter and Items: the same, from another branch, or on one side only. The command fails on any difference.
+20. **Report.** Each notice is paired by patron, letter, transport and Items: the same, from another branch, or on one side only. The command fails on any difference.
 
 ## 2. Edge cases
 
@@ -79,14 +79,14 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 
 ## 5. Deviations and choices
 
-- **E-mail only.** SMS and phone come with the other channels (doc 03, row 3.9); the switch from Koha reports the patrons whose preferences had only those.
+- **Phone.** Koha's `phone` transport is not brought; the switch reports the patrons whose preferences had only it. SMS is the mobile transport ([message preferences](message-preferences.md), item 13).
 - **Koha sends twice when its cron runs twice a day.** The Elzevir runs once a day (item 6), like the overdue notices.
 - **Address.** Koha reads the address when it sends; the Elzevir stores it when it queues, like the other notices.
 - **Sender of a digest.** Koha's digest letter names the patron's home branch, but Koha sends it from the address of the branch of the last loan it read, an accident of `advance_notices.pl` (seen on the oracle: a digest of loans at two branches went from the second). The Elzevir uses the home branch for both, so replies go to the branch the letter names.
 
 ## 6. Out of this version
 
-- SMS, phone and other channels.
+- Koha's phone transport.
 - `--digest-per-branch`, `--frombranch item-homebranch` and `--library`.
 - Applying a category's preferences to its existing patrons (Koha: `borrowers-force-messaging-defaults.pl`).
 - The other messages of Koha's table (check-in, checkout, hold reminder, expiry), which come with their own tasks. The automatic renewal notice shares these preferences and screens ([automatic renewal](automatic-renewal.md), item 9).

@@ -70,8 +70,12 @@ const BORROWERS: u32 = 4;
 const PERMISSIONS: u32 = 5;
 const RESERVE_FOR_OTHERS: u32 = 6;
 const EDIT_CATALOGUE: u32 = 9;
+const ACQUISITION: u32 = 11;
+const SUGGESTIONS: u32 = 12;
+const TOOLS: u32 = 13;
 const UPDATE_CHARGES: u32 = 10;
 const REPORTS: u32 = 16;
+const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 
 /// What `C4::Auth::haspermission` grants an account with `flags` and the sub-permissions
@@ -88,6 +92,12 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::StaffInterface => module(CATALOGUE),
             Permission::Administration => sub(PARAMETERS, "manage_circ_rules"),
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
+            Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
+            Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),
+            Permission::Currencies => sub(ACQUISITION, "currencies_manage"),
+            Permission::Budgets => sub(ACQUISITION, "period_manage"),
+            Permission::Funds => sub(ACQUISITION, "budget_manage"),
+            Permission::AllFunds => sub(ACQUISITION, "budget_manage_all"),
             Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
             Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
@@ -97,6 +107,12 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::Patrons => sub(BORROWERS, "edit_borrowers"),
             Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
             Permission::ReportExport => sub(REPORTS, "execute_reports"),
+            // Koha: `serials => 1` on `serials/subscription-frequencies.pl`.
+            Permission::SerialSettings => module(SERIALS),
+            Permission::CreateSubscriptions => sub(SERIALS, "create_subscription"),
+            Permission::EditSubscriptions => sub(SERIALS, "edit_subscription"),
+            Permission::DeleteSubscriptions => sub(SERIALS, "delete_subscription"),
+            Permission::ReceiveIssues => sub(SERIALS, "receive_serials"),
         })
         .collect()
 }

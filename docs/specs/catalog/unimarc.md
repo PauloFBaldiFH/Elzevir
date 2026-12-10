@@ -41,7 +41,9 @@ Elzevir reads and writes bibliographic UNIMARC through a **MARC21 projection**. 
    | `100` | `700` (family: `720`) | `630` | `605` |
    | `110`, `111` | `710` (1st indicator `0`, `1`) | `650` | `606` |
    | `130`, `240` | `500` | `651` | `607` |
-   | `210` | `531` | `655` | `608` |
+   | `210` | `531` | `653` | `610` (uncontrolled terms; the level kept) |
+   | | | `655` | `608` |
+   | | | `690` | `606` with `$2 local` ([local subjects](local-subjects.md)) |
    | `243` | `501` | `700` | `701` (family: `721`) |
    | `245` | `200` | `710`, `711` | `711` (1st indicator `0`, `1`) |
    | `246` | `510` to `517` (item 8) | `740` | `488`, or `464` with 2nd indicator `2` |
@@ -50,7 +52,7 @@ Elzevir reads and writes bibliographic UNIMARC through a **MARC21 projection**. 
    | `264` | `214` (same 2nd indicator) | `856` | `856` |
    | `300` | `215` | `952` | `995` (item 10) |
    | `310` | `326` | `336`, `337`, `338` | `181`, `182`, `183` |
-   | `440`, `490` | `225` (item 9) | | |
+   | `440`, `490` | `225` (item 9) | `362` | `207` (formatted `0#` is 2nd indicator `0`, unformatted `1#` is `1`) |
 
    On read, also accept `702` (as `700`), `712` (as `710` or `711`), and `722` (as family `700`), which Elzevir does not write.
 7. **Names.** An inverted name (1st MARC21 indicator `1`) is split at the first comma: `$a` for surname and `$b` for the remainder, with UNIMARC 2nd indicator `1`. On read, `$b` goes back into `$a` after ", ". Numbering `$b`↔`$d`, dates `$d`↔`$f`, fuller form `$q`↔`$g`, role `$4`↔`$4`, authority `$0`↔`$3`, real-world object `$1`↔`$1`. Conference: number `$n`↔`$d`, place `$c`↔`$e`, date `$d`↔`$f`. Relator term `$e` has no UNIMARC subfield (item 14).
@@ -60,7 +62,7 @@ Elzevir reads and writes bibliographic UNIMARC through a **MARC21 projection**. 
 11. **Subjects.** Form subdivision `$v`↔`$j`, general `$x`↔`$x`, chronological `$y`↔`$z`, and geographic `$z`↔`$y`. The thesaurus in the 2nd MARC21 indicator goes to `$2` (`0` `lcsh`, `1` `lcshac`, `2` `mesh`, `3` `nal`, `5` `cash`, `6` `rvm`). `4` (unspecified) does not write `$2`, and `7` already has it. On read, `$2` goes back to the indicator, and an unknown `$2` gives `7`. Non-sorting markers (NSB and NSE, such as U+0088 and U+0089 or U+0098 and U+009C) are removed from every subfield read.
 12. **Order.** Fields are exported in tag order, with fields of the same tag in source-record order.
 13. **Control.** `001` and `005` are the same in both families. Other MARC21 control fields (`006`, `007`) have no place in UNIMARC.
-14. **MARC21 → UNIMARC losses.** UNIMARC has no place for a relator term (`$e`) without a code, title in a subject heading (`610 $t`), form of Work (`380`), mode of issuance (`334`), terms (`$a`) in `336` through `338` (the codes are retained), portion, distinctive, and other variant title types (`246` 2nd indicator `0`, `2`, and `3`, all `517`), script of language note (`546 $b`), "novel" literary form (`008/33` `f`, which returns as fiction `1`), or "specialized" audience (`008/22` `f`, which returns as adult `e`). "General" (`g`) and "adult" (`e`) stay distinct. Everything expressed by the model for which UNIMARC has a place round-trips.
+14. **MARC21 → UNIMARC losses.** UNIMARC has no place for a relator term (`$e`) without a code, title in a subject heading (`610 $t`), form of Work (`380`), mode of issuance (`334`), terms (`$a`) in `336` through `338` (the codes are retained), portion, distinctive, and other variant title types (`246` 2nd indicator `0`, `2`, and `3`, all `517`), script of language note (`546 $b`), former frequency (`321`, whose former status UNIMARC `326` cannot say; it stays out of the projection), "novel" literary form (`008/33` `f`, which returns as fiction `1`), or "specialized" audience (`008/22` `f`, which returns as adult `e`). "General" (`g`) and "adult" (`e`) stay distinct. Everything expressed by the model for which UNIMARC has a place round-trips.
 
 ### Writing
 

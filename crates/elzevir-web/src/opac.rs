@@ -1,24 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The public catalog pages: search and record (docs/specs/opac/search-and-record.md).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
-use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement, ShelfSignal};
-use elzevir_app::opac::{self, RecordPage, ResultsPage};
-use elzevir_app::search::SearchIndex;
-use elzevir_domain::catalog::{InstanceId, NoteKind};
-use elzevir_web_templates::{
-    I18n, IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults,
-    RecentCard, ResultLine,
+use elzevir_app::advanced_search::Rows;
+use elzevir_app::browse::{BrowseField, BrowseFrom};
+use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
+use elzevir_app::covers::ShownCover;
+use elzevir_app::field_search::FieldQuery;
+use elzevir_app::listing::FamilyHead;
+use elzevir_app::opac::{
+    self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultsPage,
 };
-use serde::Deserialize;
+use elzevir_app::repository::{
+    DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
+};
+use elzevir_app::search::{
+    Facet, FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange, file_format,
+};
+use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
+use elzevir_web_templates::{
+    ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
+    IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults,
+    RecentCard, ResultLine, url_encode,
+};
 
-use crate::icons::{agent_icon, material_badges, signal_icon};
+use crate::catalog::family_line;
+use crate::facets::{self, FILTER_PARAM};
+use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon, subject_icon};
 use crate::patrons::shown;
 use crate::{AppState, render};
 
@@ -38,7 +52,15 @@ pub struct OpacPorts {
 /// A rendered record: its title, for `<title>`, and its body.
 pub(crate) struct RenderedRecord {
     title: String,
-    body: String,
+    /// Its Work, and the fields its canvas block shows.
+    work: WorkId,
+    work_fields: String,
+    /// The fields of its own Instance's canvas block.
+    edition_fields: String,
+    /// The family the record belonged to when rendered, for the canvas. Should the Work
+    /// have moved into or out of a Hub since, that family no longer holds the record and
+    /// the canvas is left out until the record is rendered again.
+    head: FamilyHead,
 }
 
 /// Rendered records, by Instance, with the record version they were rendered for. A body
@@ -88,12 +110,16 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
         Ok(Ok(recent)) => recent,
         Ok(Err(_)) | Err(_) => Vec::new(),
     };
-    let notes = crate::board::opac_cards(&state).await;
+    let shown = crate::contents_shown::opac_home(&state, &headers).await;
+    let notes = crate::board::opac_cards(&state, shown.news.len()).await;
     let (panel, csrf) = crate::patron_login::panel(&state, &headers);
     let page = render(&OpacHome {
-        repository: state.repository.is_some(),
         t: &state.inner.i18n,
         notes,
+        news: shown.news,
+        pages: shown.pages,
+        blocks: shown.blocks,
+        wide: shown.wide,
         recent: recent
             .into_iter()
             .map(|instance| RecentCard {
@@ -109,35 +135,244 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     crate::patron_login::with_panel_cookie(&state, page, csrf.as_deref())
 }
 
-/// Query string of `/search`.
-#[derive(Deserialize)]
+/// The query string of `/search`: `q`, `page` and `escopo`, the last of each name winning,
+/// with the advanced search's rows, filters, range and sort.
 pub(crate) struct SearchParams {
-    #[serde(default)]
-    q: String,
-    #[serde(default)]
-    page: Option<String>,
+    pub(crate) q: String,
+    pub(crate) page: usize,
+    scope: OpacScope,
+    collection: Option<DigitalCollectionId>,
+    /// The rows, read as outside the staff: a staff-only field is `any`
+    /// (advanced-search.md, item 35).
+    rows: Rows,
+    /// The rows joined, unless they are the plain search box.
+    advanced: Option<FieldQuery>,
+    filters: Vec<Filter>,
+    /// What the index is given: `filters`, with the published deposits in the Repository
+    /// scope (deposit.md, stage 5, item 22).
+    searched: Vec<Filter>,
+    years: Option<YearRange>,
+    sort: Option<Sort>,
+    /// Whether the advanced search panel opens shown (`advanced=1`, item 38).
+    advanced_open: bool,
+    /// The field row 1 browses and where its page starts, in the Catalog scope
+    /// (advanced-search.md, item 58).
+    browse: Option<(BrowseField, BrowseFrom)>,
 }
 
-/// `GET /search?q=&page=`: the whole page, or only the result list for an HTMX request.
+impl SearchParams {
+    /// The search of `pairs`; the Repository scope only when the institution has a
+    /// `repository`.
+    fn from_pairs(pairs: &[(String, String)], repository: bool) -> Self {
+        let last = |name: &str| {
+            pairs
+                .iter()
+                .rev()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.as_str())
+        };
+        // The digital collection is the Repository scope's filter (deposit.md, stage 5,
+        // item 6); a value that is not a collection ID is ignored.
+        let collection = pairs
+            .iter()
+            .rev()
+            .filter(|(key, _)| key == FILTER_PARAM)
+            .find_map(|(_, value)| value.strip_prefix("digital_collection:"))
+            .and_then(|id| crate::repository::id(id).ok())
+            .map(DigitalCollectionId);
+        let rows = Rows::from_pairs(pairs, false);
+        let advanced = if rows.is_box() { None } else { rows.query() };
+        let scope = last("escopo")
+            .map(OpacScope::from_key)
+            .filter(|scope| repository || *scope == OpacScope::Catalog)
+            .unwrap_or_default();
+        let shelf = scope == OpacScope::Repository;
+        let browse = (!shelf)
+            .then(|| elzevir_app::browse::browsed(&rows, pairs))
+            .flatten();
+        // Only the listing's facets filter the catalog (advanced-search.md, item 35); the
+        // Repository scope adds its own, never the deposit state (deposit.md, stage 5,
+        // item 22).
+        let filters: Vec<Filter> = facets::filters_of(pairs)
+            .into_iter()
+            .filter(|filter| {
+                Facet::ALL.contains(&filter.facet)
+                    || shelf && Facet::REPOSITORY.contains(&filter.facet)
+            })
+            .collect();
+        let published = Filter {
+            facet: Facet::Deposit,
+            value: "published".to_owned(),
+        };
+        let searched = filters
+            .iter()
+            .cloned()
+            .chain(shelf.then_some(published))
+            .collect();
+        Self {
+            q: last("q").unwrap_or_default().to_owned(),
+            // A page that is not a number is read as the first one.
+            page: last("page")
+                .and_then(|page| page.parse::<usize>().ok())
+                .unwrap_or(1),
+            scope,
+            collection,
+            rows,
+            advanced,
+            filters,
+            searched,
+            years: facets::years_of(pairs),
+            // A staff order is not the OPAC's: its default stays (item 50).
+            sort: last(facets::SORT_PARAM)
+                .and_then(Sort::from_name)
+                .filter(|sort| !sort.is_staff_only()),
+            advanced_open: last("advanced") == Some("1"),
+            browse,
+        }
+    }
+
+    /// What the index is asked beyond the words.
+    /// The search of the API's `pairs` (advanced-search.md, item 61): the OPAC's Catalog
+    /// scope, a browse row read as the words of its field.
+    pub(crate) fn of_api(pairs: &[(String, String)]) -> Self {
+        Self {
+            browse: None,
+            ..Self::from_pairs(pairs, false)
+        }
+    }
+
+    pub(crate) fn refined(&self) -> Refined<'_> {
+        // Browsing searches nothing: the page lists headings instead.
+        if self.browse.is_some() {
+            return Refined {
+                rows: None,
+                filters: &[],
+                years: None,
+                sort: None,
+            };
+        }
+        Refined {
+            rows: self.advanced.as_ref(),
+            filters: &self.filters,
+            years: self.years,
+            sort: self.sort,
+        }
+    }
+
+    /// What the index is asked, as the OPAC's search asks it (item 35), for the counts.
+    fn query(&self) -> SearchQuery<'_> {
+        // The panel counts the whole catalog while browsing.
+        if self.browse.is_some() {
+            return SearchQuery::words("");
+        }
+        let refined = self.refined();
+        SearchQuery {
+            text: if refined.rows.is_some() { "" } else { &self.q },
+            rows: refined.rows,
+            filters: &self.searched,
+            years: refined.years,
+            sort: refined.sort,
+            acquired: None,
+        }
+    }
+
+    /// The search as its chips and links carry it, in its scope.
+    fn asked(&self) -> facets::Asked<'_> {
+        facets::Asked {
+            path: match self.scope {
+                OpacScope::Catalog => facets::OPAC_SEARCH,
+                OpacScope::Repository => facets::OPAC_REPOSITORY,
+            },
+            query: &self.rows.first.text,
+            rows: &self.rows,
+            filters: &self.filters,
+            years: self.years,
+            sort: self.sort,
+            acquired: None,
+        }
+    }
+}
+
+/// `GET /search?q=&escopo=&f=&page=`: the whole page, or only the result list for an
+/// HTMX request.
 pub(crate) async fn search(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(params): Query<SearchParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    // A page that is not a number is read as the first one.
-    let page = params
-        .page
-        .and_then(|page| page.parse::<usize>().ok())
-        .unwrap_or(1);
+    let params = SearchParams::from_pairs(&pairs, state.repository.is_some());
     let ports = state.inner.opac.clone();
+    let repository = state
+        .repository
+        .as_ref()
+        .map(|access| Arc::clone(&access.port));
+    let covers = state.covers.clone();
     let found = tokio::task::spawn_blocking(move || {
-        opac::search(&*ports.index, &*ports.catalog, &params.q, page)
+        let reader = repository
+            .as_deref()
+            .map(|port| port as &dyn DiscoveryReader);
+        let headings = params
+            .browse
+            .as_ref()
+            .map(|(field, from)| {
+                ports
+                    .index
+                    .browse(*field, from, SearchScope::Public)
+                    .map(|page| crate::browse_view::view(&page, *field, params.asked()))
+            })
+            .transpose()?;
+        let asked = OpacSearch {
+            text: if headings.is_some() { "" } else { &params.q },
+            scope: params.scope,
+            collection: params.collection,
+            page: params.page,
+            refined: params.refined(),
+        };
+        let results = opac::search(&*ports.index, &*ports.catalog, reader, &asked)?;
+        // The advanced search panel and its counts, in both scopes (deposit.md, stage 5,
+        // item 22), with the names of places and collections for its values and the chips.
+        let counts = ports.index.facets(&params.query(), SearchScope::Public)?;
+        let mut codes = ports.catalog.codes()?;
+        codes.digital_collections =
+            facets::digital_collection_names(reader, Some(&counts), &params.filters)?;
+        let panel = Some((counts, codes));
+        // A search with words that found nothing offers a corrected one (item 60).
+        let suggestion = if results.total == 0 && headings.is_none() {
+            elzevir_app::spelling::suggestion(
+                &*ports.index,
+                &params.rows,
+                params.query(),
+                SearchScope::Public,
+            )?
+            .map(|fixed| crate::browse_view::suggestion(&fixed, params.asked()))
+        } else {
+            None
+        };
+        // Covers that cannot be read leave the placeholders (covers.md, item 9).
+        let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
+        let covers = covers
+            .and_then(|covers| covers.main_covers(&instances).ok())
+            .unwrap_or_default();
+        Ok::<_, opac::OpacError>((results, covers, panel, params, (headings, suggestion)))
     })
     .await;
-    let Ok(Ok(results)) = found else {
+    let Ok(Ok((results, covers, panel, params, (headings, suggestion)))) = found else {
         return unavailable();
     };
-    let page = results_page(&state, &results);
+    let refined = panel
+        .as_ref()
+        .map(|(counts, codes)| refinement(&state, &params, counts, codes));
+    // The library's pages with the words, on the first page of a catalog search
+    // (page-builder.md, item 34).
+    let pages_asked = params.scope == OpacScope::Catalog && headings.is_none() && params.page <= 1;
+    let library_pages = if pages_asked {
+        crate::contents_shown::library_pages(&state, &headers, &params.q).await
+    } else {
+        Vec::new()
+    };
+    let mut page = results_page(&state, &results, &covers, refined, headings);
+    page.suggestion = suggestion;
+    page.library_pages = library_pages;
     if headers.contains_key("hx-request") {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -148,7 +383,98 @@ pub(crate) async fn search(
     }
 }
 
-fn results_page<'a>(state: &'a AppState, results: &'a ResultsPage) -> OpacResults<'a> {
+/// `GET /search/contagem?…`: the live count of the OPAC's advanced search panel, in the
+/// public scope and without a sign-in, with the same parameters as `/search`
+/// (docs/specs/catalog/advanced-search.md, item 38).
+pub(crate) async fn count(
+    State(state): State<AppState>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let index = Arc::clone(&state.inner.opac.index);
+    let repository = state.repository.is_some();
+    let counted = tokio::task::spawn_blocking(move || {
+        let params = SearchParams::from_pairs(&pairs, repository);
+        index.facets(&params.query(), SearchScope::Public)
+    })
+    .await;
+    let Ok(Ok(counts)) = counted else {
+        return unavailable();
+    };
+    crate::advanced_panel::count_answer(&state.inner.i18n, &counts)
+}
+
+/// The address of a search for `query` in `scope`, keeping `collection`, without a page.
+fn search_url(query: &str, scope: OpacScope, collection: Option<DigitalCollectionId>) -> String {
+    let scope = match scope {
+        OpacScope::Catalog => String::new(),
+        OpacScope::Repository => format!("&escopo={}", scope.key()),
+    };
+    let collection = collection
+        .map(|id| format!("&{FILTER_PARAM}=digital_collection:{:032x}", id.0))
+        .unwrap_or_default();
+    format!("/search?q={}{scope}{collection}", url_encode(query))
+}
+
+/// What the Catalog scope adds to the results: the chips, the address that keeps only the
+/// words, the address of the whole search for the page links (advanced-search.md, item 37),
+/// the panel and what the bar's form carries (item 38).
+struct Refinement {
+    chips: Vec<ActiveFilter>,
+    clear_url: Option<String>,
+    url: String,
+    panel: AdvancedPanel,
+    kept: Vec<(String, String)>,
+}
+
+fn refinement(
+    state: &AppState,
+    params: &SearchParams,
+    counts: &FacetCounts,
+    codes: &CodeLists,
+) -> Refinement {
+    let asked = params.asked();
+    let chips = facets::chips(asked, asked.filters, &state.inner.i18n, codes);
+    let words = Rows {
+        first: elzevir_app::advanced_search::Row {
+            text: params.q.clone(),
+            ..elzevir_app::advanced_search::Row::default()
+        },
+        later: Vec::new(),
+    };
+    let clear_url = (!chips.is_empty()).then(|| {
+        facets::Asked {
+            path: asked.path,
+            query: &params.q,
+            rows: &words,
+            filters: &[],
+            years: None,
+            sort: params.sort,
+            acquired: None,
+        }
+        .url()
+    });
+    Refinement {
+        chips,
+        clear_url,
+        url: asked.url(),
+        panel: crate::advanced_panel::panel(
+            asked,
+            counts,
+            params.advanced_open,
+            &state.inner.i18n,
+            codes,
+        ),
+        kept: asked.kept(),
+    }
+}
+
+fn results_page<'a>(
+    state: &'a AppState,
+    results: &'a ResultsPage,
+    covers: &BTreeMap<InstanceId, ShownCover>,
+    refinement: Option<Refinement>,
+    headings: Option<HeadingsView>,
+) -> OpacResults<'a> {
     let rows = results
         .rows
         .iter()
@@ -158,18 +484,66 @@ fn results_page<'a>(state: &'a AppState, results: &'a ResultsPage) -> OpacResult
             contributor: row.hit.main_contributor.clone(),
             date: row.hit.date.clone(),
             material: material_badges(row.hit.material),
+            digital: row.digital.map(file_format_badge),
             call_number: row.hit.call_number.clone(),
             items: row.items,
             available: row.available,
+            cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
+            sketch: covers
+                .get(&row.hit.instance)
+                .and_then(ShownCover::sketch)
+                .map(|sketch| sketch.as_str().to_owned()),
         })
         .collect();
+    let t = &state.inner.i18n;
+    let scope = results.scope;
+    let chosen = results.collection.as_ref().map(|value| value.id);
+    let link = |value: &CollectionValue, url: String| FacetLink {
+        // A collection deleted since it was chosen has no name left.
+        label: value
+            .name
+            .clone()
+            .unwrap_or_else(|| t.get("facet-digital-collection")),
+        families: value.families,
+        url,
+    };
     OpacResults {
-        t: &state.inner.i18n,
+        t,
         query: &results.query,
         total: results.total,
         page: results.page,
         has_next: results.has_next,
         rows,
+        repository: scope == OpacScope::Repository,
+        page_base: refinement.as_ref().map_or_else(
+            || search_url(&results.query, scope, chosen),
+            |refined| refined.url.clone(),
+        ),
+        collection: results
+            .collection
+            .as_ref()
+            .map(|value| link(value, search_url(&results.query, scope, None))),
+        collections: results
+            .collections
+            .iter()
+            .filter(|value| Some(value.id) != chosen)
+            .map(|value| link(value, search_url(&results.query, scope, Some(value.id))))
+            .collect(),
+        chips: refinement
+            .as_ref()
+            .map(|refined| refined.chips.clone())
+            .unwrap_or_default(),
+        clear_url: refinement
+            .as_ref()
+            .and_then(|refined| refined.clear_url.clone()),
+        kept: refinement
+            .as_ref()
+            .map(|refined| refined.kept.clone())
+            .unwrap_or_default(),
+        panel: refinement.map(|refined| refined.panel),
+        library_pages: Vec::new(),
+        headings,
+        suggestion: None,
     }
 }
 
@@ -178,40 +552,165 @@ pub(crate) async fn record(State(state): State<AppState>, Path(id): Path<String>
     let Ok(id) = id.parse::<i64>().map(InstanceId) else {
         return not_found(&state);
     };
+    record_page(state, id, None).await
+}
+
+/// The record page of `id` with the "Digital files" block of `deposit`, or, without one,
+/// of the Instance's published deposit read now (docs/specs/repository/deposit.md, stage
+/// 5, items 9 and 10).
+pub(crate) async fn record_page(
+    state: AppState,
+    id: InstanceId,
+    deposit: Option<DepositPage>,
+) -> Response {
     let worker_state = state.clone();
     let rendered = tokio::task::spawn_blocking(move || {
-        let Some((record, items)) = rendered_record(&worker_state, id)? else {
+        let Some((record, items, family)) = rendered_record(&worker_state, id)? else {
             return Ok(None);
         };
-        let deposit = worker_state
-            .repository
-            .as_ref()
-            .and_then(|repo| repo.port.for_instance(id).ok().flatten());
-        Ok::<_, ()>(Some((record, items, deposit)))
+        let deposit = deposit.or_else(|| published_page(&worker_state, id));
+        let covers = record_covers(&worker_state, id);
+        let family = family
+            .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
+        Ok::<_, ()>(Some((record, items, family, deposit, covers)))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, deposit)))) => render(&OpacRecord {
-            t: &state.inner.i18n,
-            title: &record.title,
-            body: &record.body,
-            id: id.0,
-            deposit_url: deposit.map(|d| format!("/repository/{:032x}", d.0)),
-            // The same link for everyone: the hold page asks who is signed in.
-            hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
-                .then(|| format!("/conta/reservar/{}", id.0)),
-            items,
-        }),
+        Ok(Ok(Some((record, items, family, deposit, covers)))) => {
+            let t = &state.inner.i18n;
+            render(&OpacRecord {
+                t,
+                title: &record.title,
+                work_id: record.work.0,
+                work_fields: &record.work_fields,
+                edition_fields: &record.edition_fields,
+                id: id.0,
+                deposit_url: deposit
+                    .as_ref()
+                    .map(|page| format!("/repository/{:032x}", page.id.0)),
+                files: deposit
+                    .map(|page| digital_files(t, page))
+                    .unwrap_or_default(),
+                // The same link for everyone: the hold page asks who is signed in.
+                hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
+                    .then(|| format!("/conta/reservar/{}", id.0)),
+                // The same link for everyone too: the form asks who is signed in.
+                suggest_url: (state.accounts.is_some() && state.suggestion_settings.is_some())
+                    .then(|| format!("/conta/sugestoes/nova?registro={}", id.0)),
+                items,
+                more_works: family.as_ref().map_or(0, |(_, more)| *more),
+                family: family.map(|(line, _)| line),
+                covers,
+            })
+        }
         Ok(Ok(None)) => not_found(&state),
         _ => unavailable(),
     }
 }
 
-/// A record's body and its Items as shown now.
-type Shown = (Arc<RenderedRecord>, Vec<ItemLine>);
+/// The covers of `id`, main cover first, or else its outside address; covers that cannot
+/// be read leave the record without them, as the record stays readable (covers.md,
+/// items 10 and 27).
+fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
+    let Some(covers) = &state.covers else {
+        return Vec::new();
+    };
+    let kept: Vec<CoverLink> = covers
+        .covers(id)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|cover| CoverLink {
+            image: cover.id.url(),
+            thumbnail: cover.id.thumbnail_url(),
+            size: (cover.width, cover.height),
+            sketch: cover.sketch.map(String::from),
+        })
+        .collect();
+    if !kept.is_empty() {
+        return kept;
+    }
+    // Without a kept cover, the outside address shows (covers.md, item 27).
+    covers
+        .link(id)
+        .ok()
+        .flatten()
+        .map(|link| CoverLink {
+            image: link.url(),
+            thumbnail: link.thumbnail_url(),
+            size: CoverLink::USUAL_SIZE,
+            sketch: link.sketch().map(|sketch| sketch.as_str().to_owned()),
+        })
+        .into_iter()
+        .collect()
+}
+
+/// The public page of the published deposit of `id`. A deposit that cannot be read now
+/// leaves the record without its files, as the record stays readable.
+fn published_page(state: &AppState, id: InstanceId) -> Option<DepositPage> {
+    let port = &state.repository.as_ref()?.port;
+    let deposit = port.for_instance(id).ok().flatten()?;
+    port.page(deposit).ok()
+}
+
+/// The rows of the "Digital files" block: the current public files of `page`, already in
+/// order (stage 5, item 9).
+fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
+    page.files
+        .into_iter()
+        .filter_map(|(file, current)| {
+            let current = current?;
+            let version = current.version;
+            let shown = viewable_inline(&current.media_type);
+            let url = format!(
+                "/repository/{:032x}/files/{:032x}/versions/{}",
+                version.deposit.0, version.file.0, version.seq
+            );
+            Some(DigitalFile {
+                label: file.label,
+                role_key: match file.role {
+                    FileRole::Primary => "desk-primary",
+                    FileRole::Supplement => "desk-supplement",
+                    FileRole::Administrative => "desk-administrative",
+                    FileRole::Label => "desk-label",
+                },
+                format: file_format_badge(file_format(&current.media_type)),
+                size: size_text(t, current.bytes),
+                view_url: shown.map(|_| format!("{url}?view=1")),
+                viewer: if shown.is_some_and(|media_type| media_type.starts_with("image/")) {
+                    "image"
+                } else {
+                    "document"
+                },
+                download_url: url,
+            })
+        })
+        .collect()
+}
+
+/// A file size in bytes, or in binary kilo-, mega- or gigabytes with one decimal.
+pub(crate) fn size_text(t: &I18n, bytes: u64) -> String {
+    const KILO: u64 = 1 << 10;
+    const MEGA: u64 = 1 << 20;
+    const GIGA: u64 = 1 << 30;
+    let (key, scale) = match bytes {
+        0..KILO => return t.get_numbers("file-size-bytes", &[("bytes", bytes)]),
+        KILO..MEGA => ("file-size-kilobytes", KILO),
+        MEGA..GIGA => ("file-size-megabytes", MEGA),
+        _ => ("file-size-gigabytes", GIGA),
+    };
+    let tenths = bytes.saturating_mul(10).saturating_add(scale / 2) / scale;
+    t.get_numbers(key, &[("whole", tenths / 10), ("tenth", tenths % 10)])
+}
+
+/// A record's body, its Items and its family's canvas as shown now.
+type Shown = (Arc<RenderedRecord>, Vec<ItemLine>, Option<Canvas>);
+
+/// A family's canvas and how many of its public Works it leaves out.
+type Canvas = (FamilyLine, usize);
 
 /// The record from the cache when its version has not changed, or read and rendered, with
-/// its Items read now. `Err` when the catalog or the template failed.
+/// its Items and its family's canvas read now: other Instances and Items of the family
+/// change without this record's version. `Err` when the catalog or the template failed.
 fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()> {
     let catalog = &*state.inner.opac.catalog;
     let cache = &state.inner.records;
@@ -228,33 +727,51 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
             .map(|item| item_line(t, item, &codes))
             .collect()
     };
+    let canvas = |head: FamilyHead| -> Result<Option<Canvas>, ()> {
+        let listing = &*state.inner.staff_ports.listing;
+        let family = opac::family(listing, head, id).map_err(drop)?;
+        Ok(family.map(|family| (family_line(&family.row, &codes, t), family.more_works)))
+    };
     if let Some(record) = cache.get(id, version) {
         let items = catalog.items(id).map_err(drop)?;
-        return Ok(Some((record, lines(&items))));
+        let family = canvas(record.head)?;
+        return Ok(Some((record, lines(&items), family)));
     }
     let Some(page) = opac::record(catalog, id).map_err(drop)? else {
         return Ok(None);
     };
-    let body = record_body(state, &page).render().map_err(drop)?;
+    let body = record_body(state, &page);
+    let work_fields = body.as_work().render().map_err(drop)?;
+    let edition_fields = body.as_edition().render().map_err(drop)?;
+    let head = opac::head_of(&page.instance);
     let record = Arc::new(RenderedRecord {
-        title: page.instance.title,
-        body,
+        title: page.instance.title.clone(),
+        work: page.instance.work,
+        work_fields,
+        edition_fields,
+        head,
     });
     cache.put(id, version, Arc::clone(&record));
-    Ok(Some((record, lines(&page.items))))
+    let family = canvas(head)?;
+    Ok(Some((record, lines(&page.items), family)))
 }
 
 fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<'a> {
     let instance = &page.instance;
-    let publication = match (&instance.publisher, &instance.date) {
+    let publisher = match (&instance.publisher, &instance.date) {
         (Some(publisher), Some(date)) => Some(format!("{publisher}, {date}")),
         (Some(only), None) | (None, Some(only)) => Some(only.clone()),
         (None, None) => None,
     };
+    // The imprint as the staff card writes it: "Place : Publisher, Date".
+    let publication = match (&instance.place, publisher) {
+        (Some(place), Some(rest)) => Some(format!("{place} : {rest}")),
+        (Some(place), None) => Some(place.clone()),
+        (None, rest) => rest,
+    };
     OpacRecordBody {
         t: &state.inner.i18n,
         title: &instance.title,
-        work_title: (instance.work_title != instance.title).then_some(&*instance.work_title),
         other_titles: instance.other_titles.iter().map(String::as_str).collect(),
         contributors: instance
             .contributors
@@ -268,7 +785,15 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
         material: material_badges(instance.material),
         publication,
         classification: instance.classification.as_deref(),
-        subjects: instance.subjects.iter().map(|(_, term)| &**term).collect(),
+        subjects: instance
+            .subjects
+            .iter()
+            .map(|(kind, term)| IconText {
+                icon: subject_icon(*kind),
+                text: term,
+            })
+            .collect(),
+        series: instance.series.as_deref(),
         identifiers: instance
             .identifiers
             .iter()
@@ -297,18 +822,21 @@ fn notes(notes: &[(NoteKind, String)], keep: impl Fn(NoteKind) -> bool) -> Vec<&
 /// One Item, with names in place of codes (exemplares.md, item 29).
 fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists) -> ItemLine {
     let state = item.state();
-    let moving = state.status.lost == 0 && (state.on_loan || state.movement != Movement::Shelved);
+    // The staff card's signal, except that a lost Item reads as lost, as its status
+    // text does, even while on loan.
+    let shelf = if item.status.lost == 0 {
+        item.signal()
+    } else {
+        item.status.signal()
+    };
     ItemLine {
         branch: codes.branch(item.home_branch).to_owned(),
         location: item.location.map(|id| codes.location(id).to_owned()),
         call_number: item.call_number.clone(),
         available: state.is_available(),
         status: status_text(t, item),
-        icon: if moving {
-            signal_icon(ShelfSignal::OnLoan)
-        } else {
-            signal_icon(item.status.signal())
-        },
+        icon: signal_icon(shelf),
+        signal: crate::catalog::signal(shelf).0,
     }
 }
 
@@ -364,6 +892,19 @@ pub(crate) fn unavailable() -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sizes_are_shown_in_bytes_then_binary_units_with_one_decimal() {
+        let t = I18n::english().unwrap();
+        let shown: Vec<String> = [0, 1023, 1024, 1536, 10 << 20, (3 << 30) + (1 << 29)]
+            .into_iter()
+            .map(|bytes| size_text(&t, bytes))
+            .collect();
+        assert_eq!(
+            shown,
+            ["0 B", "1023 B", "1.0 KB", "1.5 KB", "10.0 MB", "3.5 GB"]
+        );
+    }
 
     #[test]
     fn every_status_has_a_message() {

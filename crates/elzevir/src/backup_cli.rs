@@ -194,6 +194,15 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                 );
             }
             restore(&input, &recovery_key, &data_dir, config.as_deref())?;
+            // Every backup action keeps stdout machine-readable JSON, so scripts
+            // and the panel can parse it; the operator hint travels inside it.
+            println!(
+                "{}",
+                serde_json::json!({
+                    "state": "completed",
+                    "next": "Start the institution and check its local catalog.",
+                })
+            );
         }
     }
     Ok(())
@@ -517,6 +526,15 @@ fn rebuild(directory: &Path) -> Result<(), String> {
         };
         elzevir_app::search::index_pending(&store, &store, &index, &options)
             .map_err(|_| "restored index rebuild failed")?;
+        let subscriptions = crate::open_subscription_index(directory)?;
+        elzevir_app::subscription_search::index_subscriptions_until(
+            &store,
+            &store,
+            &subscriptions,
+            crate::INDEX_BATCH,
+            || false,
+        )
+        .map_err(|_| "restored subscription index rebuild failed")?;
         Ok(())
     })();
     result.and(

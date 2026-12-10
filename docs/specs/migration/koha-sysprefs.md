@@ -382,7 +382,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RefundLostOnReturnControl` | `CheckinLibrary` | Fixed behavior: Koha default (CheckinLibrary): the rule comes from the branch that finds the item (lost-items.md, item 10). |
 | `RenewAccruingItemInOpac` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RenewAccruingItemWhenPaid` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RenewalSendNotice` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `RenewalSendNotice` | `0` | Fixed behavior: Koha default (off): a renewal at the desk sends no notice (message-preferences.md, item 12). |
 | `RentalFeesCheckoutConfirmation` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ReservesControlBranch` | `PatronLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ReservesMaxPickUpDelay` | `7` | Fixed behavior: 7 days unless holds_pickup_period specifies otherwise (docs/specs/circulation/holds.md, item 15). |
@@ -479,7 +479,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `AllowMultipleCovers` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `AmazonAssocTag` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `AmazonCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `AmazonCoverImages` | `0` | Fixed behavior: Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28. |
 | `AmazonLocale` | `US` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `Babeltheque` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `Babeltheque_url_js` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
@@ -489,7 +489,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `CustomCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `CustomCoverImagesURL` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `FRBRizeEditions` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `GoogleJackets` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `GoogleJackets` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
 | `HTML5MediaEnabled` | `not` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `HTML5MediaExtensions` | `webm\|ogg\|ogv\|oga\|vtt` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `HTML5MediaYouTube` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
@@ -499,7 +499,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `LibraryThingForLibrariesEnabled` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `LibraryThingForLibrariesID` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `LibraryThingForLibrariesTabbedView` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `LocalCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `LocalCoverImages` | `0` | Fixed behavior: Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17. |
 | `NovelistSelectEnabled` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `NovelistSelectPassword` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
 | `NovelistSelectProfile` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
@@ -507,13 +507,13 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `NovelistSelectStaffProfile` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `NovelistSelectStaffView` | `tab` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `NovelistSelectView` | `tab` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OPACAmazonCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACAmazonCoverImages` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
 | `OPACCustomCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OPACFRBRizeEditions` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OPACLocalCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACLocalCoverImages` | `0` | Fixed behavior: Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17. |
 | `OPACOverDrive` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OpacCoce` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OpenLibraryCovers` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OpenLibraryCovers` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
 | `OpenLibrarySearch` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OverDriveAuthName` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OverDriveCirculation` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
@@ -628,14 +628,14 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `EnableOpacSearchHistory` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `EnableZotero` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `FineNoRenewalsIncludeCredits` | `1` | Fixed behavior: Fixed on, as in Koha by default. The balance deducts unused credits (docs/specs/circulation/renewal.md). |
-| `LibraryName` | (empty) | **`[oai] repository_name`**. The name reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2. |
+| `LibraryName` | (empty) | **`[oai] repository_name`**. The name reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2), and the library's name in the OPAC and staff bars, which the switch sets (docs/specs/interface/appearance.md, item 8). |
 | `MaxOpenSuggestions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `MaxTotalSuggestions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `NotHighlightedWords` | `and\|or\|not` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `NumberOfSuggestionDays` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACAcquisitionDetails` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACAuthorIdentifiersAndInformation` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACBaseURL` | (empty) | **`[oai] base_url`**. With /oai appended, the address reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2. |
+| `OPACBaseURL` | (empty) | **`[oai] base_url, [opac] address`**. With /oai appended, the address reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2); without the final /, where e-mailed links point (docs/specs/opac/patron-account.md, item 28). |
 | `OPACComments` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACDetailQRCode` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACDisableSendList` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -650,7 +650,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACMySummaryHTML` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACNoResultsFound` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACOpenURLItemTypes` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACPatronDetails` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OPACPatronDetails` | `1` | **`[opac] patron_details`**. 0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47. |
 | `OPACPlayMusicalInscripts` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACPopupAuthorsSearch` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACPrivacy` | `0` | Fixed behavior: Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md). |
@@ -674,8 +674,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACSuggestionUnwantedFields` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACTableColExpandedByDefault` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACURLOpenInNewWindow` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACUserCSS` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACUserJS` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OPACUserCSS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
+| `OPACUserJS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `OPACUserSummary` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACViewOthersSuggestions` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACVirtualCard` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -698,7 +698,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacCatalogConcerns` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacCloud` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacExportOptions` | `bibtex,dc,marcxml,marc8,utf8,marcstd,mods,ris,isbd` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacFavicon` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacFavicon` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `OpacHiddenItems` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacHiddenItemsExceptions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacHiddenItemsHidesRecord` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -718,7 +718,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacPublic` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacRenewalAllowed` | `1` | Fixed behavior: Fixed on, as in Koha by default. Patrons renew from their own account (docs/specs/opac/patron-account.md). |
 | `OpacRenewalBranch` | `checkoutbranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacResetPassword` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacResetPassword` | `0` | **`[opac] password_reset`**. Written turned off: it needs the mail server of [notices.email]. See docs/specs/opac/patron-account.md, item 28. |
 | `OpacSeparateHoldings` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacSeparateHoldingsBranch` | `homebranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacShowRecentComments` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -729,20 +729,20 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpenURLImageLocation` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpenURLResolverURL` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpenURLText` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfModificationBorrowerUnwantedField` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfModificationMandatoryField` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistration` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationAgeRestriction` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationAlert` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationConfirmEmail` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationDefaultCategory` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationEmailMustBeUnique` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationExpireTemporaryAccountsDelay` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationLibraryList` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationPrefillForm` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationVerifyByEmail` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `PatronSelfModificationBorrowerUnwantedField` | (empty) | Fixed behavior: The form shows a fixed set of fields. See docs/specs/opac/patron-account.md, item 48. |
+| `PatronSelfModificationMandatoryField` | (empty) | Fixed behavior: Only the surname may not be emptied. See docs/specs/opac/patron-account.md, item 48. |
+| `PatronSelfRegistration` | `0` | **`[opac] self_registration`**. Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35. |
+| `PatronSelfRegistrationAgeRestriction` | (empty) | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
+| `PatronSelfRegistrationAlert` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
+| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | Fixed behavior: The form asks for a fixed set of fields, surname and given name required, Koha's default. See docs/specs/opac/patron-account.md, item 36. |
+| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | Fixed behavior: The form asks for a fixed set of fields. See docs/specs/opac/patron-account.md, item 36. |
+| `PatronSelfRegistrationConfirmEmail` | `0` | Fixed behavior: The e-mail is typed once, Koha's default. See docs/specs/opac/patron-account.md, item 36. |
+| `PatronSelfRegistrationDefaultCategory` | (empty) | **`[opac] self_registration_category`**. Koha's code becomes the category's name. See docs/specs/opac/patron-account.md, item 35. |
+| `PatronSelfRegistrationEmailMustBeUnique` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
+| `PatronSelfRegistrationExpireTemporaryAccountsDelay` | `0` | **`[opac] self_registration_waiting_days`**. Waiting patrons are anonymized; Koha deletes them, and only when its cron passes --del-exp-selfreg. See docs/specs/opac/patron-account.md, item 45. |
+| `PatronSelfRegistrationLibraryList` | (empty) | **`[opac] self_registration_branches`**. Koha's codes, split on \|, become the branches' names. See docs/specs/opac/patron-account.md, item 35. |
+| `PatronSelfRegistrationPrefillForm` | `1` | Fixed behavior: The answer shows the card number and the sign-in form; the patron always types the password. See docs/specs/opac/patron-account.md, item 39. |
+| `PatronSelfRegistrationVerifyByEmail` | `0` | **`[opac] self_registration_verify`**. Needs the mail server of [notices.email], so self_registration is written turned off. See docs/specs/opac/patron-account.md, item 41. |
 | `PurgeListShareInvitesOlderThan` | `14` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `QuoteOfTheDay` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `Reference_NFL_Statuses` | `1\|2` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -760,7 +760,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `hidelostitems` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `numSearchRSSResults` | `50` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `opacbookbag` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `opaclayoutstylesheet` | `opac.css` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `opaclayoutstylesheet` | `opac.css` | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `opacreadinghistory` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `opacthemes` | `bootstrap` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `opacuserlogin` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -776,12 +776,12 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrower` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrowerDays` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AutoApprovePatronProfileSettings` | `0` | To be decided: Decide in the patron spec (Phase 2). |
+| `AutoApprovePatronProfileSettings` | `0` | **`[opac] approve_details`**. 1 becomes true. See docs/specs/opac/patron-account.md, item 50. |
 | `AutoEmailNewUser` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
 | `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowerMandatoryField` | `surname\|cardnumber` | To be decided: Decide in the patron spec (Phase 2). |
-| `BorrowerRenewalPeriodBase` | `now` | To be decided: Decide in the patron spec (Phase 2). |
+| `BorrowerRenewalPeriodBase` | `now` | **`[circulation] enrolment_renewal_base`**. now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27. |
 | `BorrowerUnwantedField` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowersTitles` | `Mr\|Mrs\|Miss\|Ms` | To be decided: Decide in the patron spec (Phase 2). |
 | `CardnumberLength` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
@@ -926,7 +926,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `DisplayPublishedDate` | `1` | Outside v1: Serials are outside v1. |
 | `OPACSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
-| `PreserveSerialNotes` | `1` | Outside v1: Serials are outside v1. |
+| `PreserveSerialNotes` | `1` | **`[serials] carry_notes`**. See docs/specs/serials/receiving.md, item 20. |
 | `RenewSerialAddsSuggestion` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingListAddReserves` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingSerials` | `1` | Outside v1: Serials are outside v1. |
@@ -953,11 +953,11 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `IntranetAddMastheadLibraryPulldown` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetCatalogSearchPulldown` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetCirculationHomeHTML` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetFavicon` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
+| `IntranetFavicon` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `IntranetNav` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetSlipPrinterJS` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetUserCSS` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetUserJS` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
+| `IntranetUserCSS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
+| `IntranetUserJS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `ReportsExportFormatODS` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `ReportsExportLimit` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `StaffHighlightedWords` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |

@@ -55,3 +55,358 @@ fn newer_schema_is_refused() {
         Err(StoreError::SchemaTooNew { .. })
     ));
 }
+
+#[test]
+fn migration_108_gives_news_and_pages_to_whoever_administers() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 107, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 107, 108, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted(
+            "SELECT staff_id FROM staff_permissions WHERE permission = 'news_and_pages'
+             ORDER BY staff_id"
+        ),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions
+             WHERE permission = 'news_and_pages' ORDER BY profile_id"
+        ),
+        [1]
+    );
+}
+
+#[test]
+fn migration_120_gives_purchase_suggestions_to_whoever_administers() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 119, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 119, 120, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'purchase_suggestions'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions
+             WHERE permission = 'purchase_suggestions'"
+        ),
+        [1]
+    );
+}
+
+#[test]
+fn migrations_118_and_119_give_every_page_an_address_name() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 117, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO contents (id, kind, title, body, audience, published_on, updated_at)
+             VALUES (1, 'page', 'Horário de funcionamento', 'x', 'opac', NULL, 0),
+                    (2, 'news', 'Recesso', 'x', 'opac', '2026-12-01', 0),
+                    (3, 'page', 'Horário de funcionamento', 'x', 'both', NULL, 0),
+                    (4, 'page', '2026', 'x', 'staff', NULL, 0);",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 117, 119, false).unwrap();
+    let mut statement = connection
+        .prepare("SELECT id, slug FROM contents ORDER BY id")
+        .unwrap();
+    let slugs: Vec<(i64, Option<String>)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        slugs,
+        [
+            (1, Some("horario-de-funcionamento".to_owned())),
+            (2, None),
+            (3, Some("horario-de-funcionamento-2".to_owned())),
+            (4, Some("page-4".to_owned())),
+        ]
+    );
+    // The rebuilt table refuses a page without a name, a news item with one, a name that
+    // breaks the rules and one another page has.
+    for refused in [
+        "INSERT INTO contents (kind, title, body, audience, updated_at) VALUES ('page', 'a', 'x', 'opac', 0)",
+        "INSERT INTO contents (kind, title, body, audience, published_on, updated_at, slug) VALUES ('news', 'a', 'x', 'opac', '2026-12-01', 0, 'a')",
+        "INSERT INTO contents (kind, title, body, audience, updated_at, slug) VALUES ('page', 'a', 'x', 'opac', 0, '123')",
+        "INSERT INTO contents (kind, title, body, audience, updated_at, slug) VALUES ('page', 'a', 'x', 'opac', 0, 'Horario')",
+        "INSERT INTO contents (kind, title, body, audience, updated_at, slug) VALUES ('page', 'a', 'x', 'opac', 0, 'a--b')",
+        "INSERT INTO contents (kind, title, body, audience, updated_at, slug) VALUES ('page', 'a', 'x', 'opac', 0, 'page-4')",
+    ] {
+        assert!(connection.execute(refused, []).is_err(), "{refused}");
+    }
+    connection
+        .execute(
+            "INSERT INTO page_former_slugs (slug, page_id) VALUES ('horario', 1)",
+            [],
+        )
+        .unwrap();
+}
+
+#[test]
+fn migration_124_publishes_every_page_in_its_home_list_and_keeps_its_former_names() {
+    // A content's id, state, `on_home` and `in_footer`.
+    type PageColumns = (i64, Option<String>, Option<i64>, Option<i64>);
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 123, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO contents (id, kind, title, body, audience, published_on, updated_at, slug)
+             VALUES (1, 'page', 'Horário', 'x', 'opac', NULL, 0, 'horario'),
+                    (2, 'news', 'Recesso', 'x', 'opac', '2026-12-01', 0, NULL);
+             INSERT INTO contents (id, kind, title, body, audience, place, updated_at)
+             VALUES (3, 'block', 'Rodapé', 'x', 'opac', 'opac_footer', 0);
+             INSERT INTO page_former_slugs (slug, page_id) VALUES ('horas', 1);
+             INSERT INTO branches (id, name) VALUES (1, 'Centro');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 123, 124, false).unwrap();
+    let mut statement = connection
+        .prepare("SELECT id, state, on_home, in_footer FROM contents ORDER BY id")
+        .unwrap();
+    let rows: Vec<PageColumns> = statement
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        rows,
+        [
+            (1, Some("published".to_owned()), Some(1), Some(0)),
+            (2, None, None, None),
+            (3, None, None, None),
+        ]
+    );
+    let former: i64 = connection
+        .query_row(
+            "SELECT page_id FROM page_former_slugs WHERE slug = 'horas'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(former, 1);
+    let page = "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
+                    expires_on, updated_at, slug, state, on_home, in_footer)
+                VALUES ('page', 'a', 'x', ";
+    // A page without a state, a staff or one-branch page in the footer, a window that
+    // ends before it starts and a news item with a state are refused.
+    for refused in [
+        format!("{page}'opac', NULL, NULL, NULL, 0, 'a', NULL, 1, 0)"),
+        format!("{page}'staff', NULL, NULL, NULL, 0, 'b', 'draft', 0, 1)"),
+        format!("{page}'opac', 1, NULL, NULL, 0, 'c', 'draft', 0, 1)"),
+        format!("{page}'opac', NULL, '2026-12-10', '2026-12-09', 0, 'd', 'draft', 0, 0)"),
+        format!("{page}'opac', NULL, NULL, NULL, 0, 'e', 'hidden', 0, 0)"),
+        "INSERT INTO contents (kind, title, body, audience, published_on, updated_at, state)
+         VALUES ('news', 'a', 'x', 'opac', '2026-12-01', 0, 'draft')"
+            .to_owned(),
+    ] {
+        assert!(connection.execute(&refused, []).is_err(), "{refused}");
+    }
+    connection
+        .execute(
+            &format!("{page}'both', NULL, '2026-12-10', NULL, 0, 'f', 'draft', 0, 1)"),
+            [],
+        )
+        .unwrap();
+}
+
+#[test]
+fn migration_139_gives_currencies_to_whoever_administers_and_keeps_one_active() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 138, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 138, 139, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'currencies'"),
+        [1]
+    );
+    assert_eq!(
+        granted("SELECT profile_id FROM staff_profile_permissions WHERE permission = 'currencies'"),
+        [1]
+    );
+    let insert = |code: &str, rate: i64, state: &str| {
+        connection.execute(
+            "INSERT INTO currencies (code, symbol, symbol_first, symbol_space, rate, state)
+             VALUES (?1, '$', 1, 0, ?2, ?3)",
+            rusqlite::params![code, rate, state],
+        )
+    };
+    insert("BRL", 100_000, "active").unwrap();
+    insert("USD", 543_000, "offered").unwrap();
+    assert!(
+        insert("EUR", 100_000, "active").is_err(),
+        "a second active currency"
+    );
+    assert!(
+        insert("EUR", 610_000, "active").is_err(),
+        "an active rate other than 1"
+    );
+    assert!(
+        insert("eur", 610_000, "offered").is_err(),
+        "lower-case code"
+    );
+    assert!(insert("EUR", 0, "offered").is_err(), "rate zero");
+    assert!(insert("USD", 1, "archived").is_err(), "a code twice");
+}
+
+#[test]
+fn migration_142_gives_budgets_and_funds_to_whoever_administers() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 141, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 141, 142, false).unwrap();
+    let granted = |sql: &str| -> Vec<(i64, String)> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let expected: Vec<(i64, String)> = ["all_funds", "budgets", "funds"]
+        .into_iter()
+        .map(|permission| (1, permission.to_owned()))
+        .collect();
+    assert_eq!(
+        granted(
+            "SELECT staff_id, permission FROM staff_permissions
+             WHERE permission IN ('budgets', 'funds', 'all_funds') ORDER BY 1, 2"
+        ),
+        expected
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id, permission FROM staff_profile_permissions
+             WHERE permission IN ('budgets', 'funds', 'all_funds') ORDER BY 1, 2"
+        ),
+        expected
+    );
+    let budget = |first: &str, last: &str, total: Option<i64>| {
+        connection.execute(
+            "INSERT INTO budgets (description, first_day, last_day, total, active, locked)
+             VALUES ('2027', ?1, ?2, ?3, 1, 0)",
+            rusqlite::params![first, last, total],
+        )
+    };
+    budget("2027-01-01", "2027-12-31", Some(1_000_000_000)).unwrap();
+    assert!(
+        budget("2027-01-01", "2026-12-31", None).is_err(),
+        "days out of order"
+    );
+    assert!(
+        budget("2027-1-1", "2027-12-31", None).is_err(),
+        "a day not written in full"
+    );
+    assert!(
+        budget("2027-01-01", "2027-12-31", Some(0)).is_err(),
+        "a total of zero"
+    );
+    let fund = |code: &str, key: &str, allocated: i64, access: &str| {
+        connection.execute(
+            "INSERT INTO funds (budget_id, code, code_key, name, allocated, access)
+             VALUES (1, ?1, ?2, 'Livros', ?3, ?4)",
+            rusqlite::params![code, key, allocated, access],
+        )
+    };
+    fund("LIV", "liv", 600_000_000, "anyone").unwrap();
+    assert!(
+        fund("Liv", "liv", 0, "anyone").is_err(),
+        "a code twice in a budget"
+    );
+    assert!(
+        fund("REV", "rev", -1, "anyone").is_err(),
+        "a negative amount"
+    );
+    assert!(fund("REV", "rev", 0, "nobody").is_err(), "an unknown rule");
+    assert!(
+        connection
+            .execute("UPDATE funds SET parent_id = id", [])
+            .is_err(),
+        "a fund under itself"
+    );
+    assert!(
+        connection.execute("DELETE FROM budgets", []).is_err(),
+        "a budget with funds"
+    );
+}

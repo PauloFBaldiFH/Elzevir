@@ -1,0 +1,35 @@
+# The 30 advanced queries of task 9.10a4 (docs/specs/catalog/advanced-search.md, item 19),
+# over the fictional catalog of fictional.py. Columns: name, Koha OPAC advanced search
+# parameters, Elzevir catalog parameters. Values are plain UTF-8; record.pl encodes them.
+# Koha's Zebra search joins two values of one limit with AND, so "two languages" is
+# recorded as two searches whose hits are joined (` | `), which is what Elzevir's OR means.
+title	idx=ti&q=farol	q=farol&in=title
+author	idx=au&q=barros	q=barros&in=author
+subject	idx=su&q=navegação	q=navegação&in=subject
+publisher	idx=pb&q=aurora	q=aurora&in=publisher
+place	idx=pl&q=recife	q=recife&in=place
+note	idx=nt&q=mapas	q=mapas&in=note
+isbn	idx=nb&q=9786550000172	q=9786550000172&in=identifier
+author phrase	idx=au,phr&q=Campos, Helena Ruiz	q=Campos, Helena Ruiz&in=author&m=phrase
+title phrase	idx=ti,phr&q=de papel	q=de papel&in=title&m=phrase
+subject phrase	idx=su,phr&q=poesia brasileira	q=poesia brasileira&in=subject&m=phrase
+two words	idx=kw&q=estrela sertão	q=estrela sertão
+publisher two words	idx=pb&q=edições maré	q=edições maré&in=publisher
+note words	idx=nt&q=edição comemorativa	q=edição comemorativa&in=note
+title and author	idx=ti&q=vento&op=and&idx=au&q=campos	q=vento&in=title&op2=and&q2=campos&in2=author
+title or title	idx=ti&q=farol&op=or&idx=ti&q=ponte	q=farol&in=title&op2=or&q2=ponte&in2=title
+subject not author	idx=su&q=poesia&op=not&idx=au&q=barros	q=poesia&in=subject&op2=not&q2=barros&in2=author
+author or author	idx=au&q=holanda&op=or&idx=au&q=gusmão	q=holanda&in=author&op2=or&q2=gusmão&in2=author
+subject or subject	idx=su&q=astronomia&op=or&idx=su&q=botânica	q=astronomia&in=subject&op2=or&q2=botânica&in2=subject
+title and subject	idx=ti&q=caminho&op=and&idx=su&q=música	q=caminho&in=title&op2=and&q2=música&in2=subject
+author not title	idx=au&q=fonseca&op=not&idx=ti&q=azul	q=fonseca&in=author&op2=not&q2=azul&in2=title
+keyword not subject	idx=kw&q=marés&op=not&idx=su&q=navegação	q=marés&op2=not&q2=navegação&in2=subject
+three rows	idx=ti&q=serra&op=or&idx=su&q=geografia&op=and&idx=pl&q=lisboa	q=serra&in=title&op2=or&q2=geografia&in2=subject&op3=and&q3=lisboa&in3=place
+three rows not	idx=su&q=educação&op=or&idx=su&q=botânica&op=not&idx=pl&q=madrid	q=educação&in=subject&op2=or&q2=botânica&in2=subject&op3=not&q3=madrid&in3=place
+author and language	idx=au&q=andrade&limit=ln,rtrn:por	q=andrade&in=author&f=language:por
+subject and language	idx=su&q=educação&limit=ln,rtrn:spa	q=educação&in=subject&f=language:spa
+keyword and years	idx=kw&q=vento&limit-yr=1950-1980	q=vento&year_from=1950&year_to=1980
+title years language	idx=ti&q=rio&limit-yr=2000-2024&limit=ln,rtrn:por	q=rio&in=title&year_from=2000&year_to=2024&f=language:por
+years alone	idx=kw&q=&limit-yr=1990-1999	q=&year_from=1990&year_to=1999
+two languages	idx=kw&q=&limit=ln,rtrn:spa | idx=kw&q=&limit=ln,rtrn:fre	q=&f=language:spa&f=language:fre
+rows and years	idx=au&q=duarte&op=or&idx=au&q=esteves&limit-yr=1960-2000	q=duarte&in=author&op2=or&q2=esteves&in2=author&year_from=1960&year_to=2000

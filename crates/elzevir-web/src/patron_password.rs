@@ -43,7 +43,7 @@ pub(crate) fn notice(senha: Option<&str>) -> Option<&'static str> {
     }
 }
 
-const fn refusal_key(refusal: PasswordRefusal) -> &'static str {
+pub(crate) const fn refusal_key(refusal: PasswordRefusal) -> &'static str {
     match refusal {
         PasswordRefusal::TooShort => "patron-password-short",
         PasswordRefusal::TooLong => "patron-password-long",

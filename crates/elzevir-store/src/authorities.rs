@@ -52,8 +52,11 @@ pub(crate) fn update_agent(
                     )
                     .optional()
                     .map_err(StoreError::from)?;
-                if taken.is_some() {
-                    return Err(refused(CatalogRefusal::AgentHeadingTaken(heading.clone())));
+                if let Some(other) = taken {
+                    return Err(refused(CatalogRefusal::AgentHeadingTaken {
+                        heading: heading.clone(),
+                        other: AgentId(other),
+                    }));
                 }
                 connection
                     .execute(
@@ -126,18 +129,22 @@ pub(crate) fn update_subject(
                         heading.clone(),
                     )));
                 }
-                let taken = exists_with(
-                    connection,
-                    "SELECT 1 FROM subjects other JOIN subjects this ON this.id = ?1
-                     WHERE other.kind = this.kind AND other.heading = ?2
-                       AND coalesce(other.thesaurus, 0) = coalesce(this.thesaurus, 0)
-                       AND other.subdivisions = this.subdivisions AND other.id <> this.id",
-                    params![subject.0, heading],
-                )?;
-                if taken {
-                    return Err(refused(CatalogRefusal::SubjectHeadingTaken(
-                        heading.clone(),
-                    )));
+                let taken: Option<i64> = connection
+                    .query_row(
+                        "SELECT other.id FROM subjects other JOIN subjects this ON this.id = ?1
+                         WHERE other.kind = this.kind AND other.heading = ?2
+                           AND coalesce(other.thesaurus, 0) = coalesce(this.thesaurus, 0)
+                           AND other.subdivisions = this.subdivisions AND other.id <> this.id",
+                        params![subject.0, heading],
+                        |row| row.get(0),
+                    )
+                    .optional()
+                    .map_err(StoreError::from)?;
+                if let Some(other) = taken {
+                    return Err(refused(CatalogRefusal::SubjectHeadingTaken {
+                        heading: heading.clone(),
+                        other: SubjectId(other),
+                    }));
                 }
                 connection
                     .execute(
@@ -244,6 +251,7 @@ pub(crate) fn link_authority(
                 primary: false,
                 name_parts: Vec::new(),
                 identifiers: authority_record(identifier.as_deref()),
+                authority: None,
             };
             let next = next_position(
                 connection,
@@ -273,9 +281,11 @@ pub(crate) fn link_authority(
                 kind: *kind,
                 heading: heading.clone(),
                 thesaurus: thesaurus.clone(),
+                uncontrolled: false,
                 subdivisions: Vec::new(),
                 name_parts: Vec::new(),
                 identifiers: authority_record(identifier.as_deref()),
+                authority: None,
             };
             let next = next_position(
                 connection,
@@ -511,5 +521,62 @@ impl AuthorityReader for ElzevirStore {
                 })
             })
             .transpose()
+    }
+
+    fn unlinking(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+        works: &[WorkId],
+    ) -> Result<Option<elzevir_app::authority_unlink::UnlinkingAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_unlink::unlinking(c, authority, works))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn works_of(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_works::AuthorityWorks>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_works::works_of(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_unused::unused)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn link_input(&self) -> Result<elzevir_app::authority_linking::LinkInput, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_linking::link_input)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn named_by_both(
+        &self,
+        pair: elzevir_app::authority_merge::MergedPair,
+    ) -> Result<usize, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_merge::named_by_both(c, pair))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn merged_into(
+        &self,
+        removed: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_unlink::LinkedAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_merge::merged_into(c, removed))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn duplicate_input(
+        &self,
+    ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_merge::duplicate_input)
+            .map_err(|e| CatalogReadError(e.to_string()))
     }
 }

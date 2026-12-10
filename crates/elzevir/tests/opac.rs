@@ -119,7 +119,8 @@ fn search_then_record_then_a_new_item_shows_up() {
     let (status, record) = get(&app, &uri);
     assert_eq!(status, StatusCode::OK);
     assert!(record.contains("310.62 P94"));
-    let copies = record.matches("<tr>").count();
+    let copies = record.matches("<li class=\"item-pill signal-").count();
+    assert!(copies > 0, "{record}");
 
     // The edge codes of a branch and a policy: AddItem carries Items as MARC does.
     let edge = store.codes().unwrap().edge;
@@ -163,7 +164,10 @@ fn search_then_record_then_a_new_item_shows_up() {
         .wait()
         .unwrap();
     let (_, after) = get(&app, &uri);
-    assert_eq!(after.matches("<tr>").count(), copies + 1);
+    assert_eq!(
+        after.matches("<li class=\"item-pill signal-").count(),
+        copies + 1
+    );
     assert!(after.contains("310.62 P94 ex.9"));
     assert!(after.contains("Lost"));
 }
@@ -188,7 +192,7 @@ fn a_record_shows_its_other_titles() {
     let (status, record) = get(&app, &format!("/record/{}", instance.0));
     assert_eq!(status, StatusCode::OK);
     assert!(record.contains("Other titles"));
-    assert!(record.contains("<dd>Textos perdidos</dd>"));
+    assert!(record.contains(r#"<span class="field-value">Textos perdidos</span>"#));
 }
 
 #[test]
@@ -211,7 +215,7 @@ fn a_record_shows_its_typed_notes() {
         .instance;
     let (status, record) = get(&app, &format!("/record/{}", instance.0));
     assert_eq!(status, StatusCode::OK);
-    assert!(record.contains("<dd>Não publica índice</dd>"));
+    assert!(record.contains(r#"<span class="field-value">Não publica índice</span>"#));
 }
 
 #[test]
@@ -402,7 +406,7 @@ fn a_renamed_agent_changes_every_record_that_names_it() {
     assert!(matches!(
         rename(2, &other),
         Err(CommandFailed::Rejected(WriteRefusal::Catalog(
-            CatalogRefusal::AgentHeadingTaken(_)
+            CatalogRefusal::AgentHeadingTaken { .. }
         )))
     ));
     index_pending(&*store, &*store, &*index, &options()).unwrap();

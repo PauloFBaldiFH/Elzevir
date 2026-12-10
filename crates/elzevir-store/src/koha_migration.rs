@@ -7,7 +7,7 @@ use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron};
 use elzevir_app::patrons::{CategoryChange, PatronOutput, checked_category};
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -167,6 +167,16 @@ fn save_category(
         crate::due_notices::write(connection, owner, category.due_notices)
             .map_err(StoreError::from)?;
     }
+    // Alike for its guarantee rules and limits (guarantors.md, item 15).
+    let guarantee = category.guarantee;
+    if !guarantee.is_default() {
+        crate::guarantors::set_category(
+            connection,
+            PatronCategoryId(id),
+            (guarantee.rule, guarantee.may_guarantee),
+            guarantee.limits,
+        )?;
+    }
     Ok(())
 }
 
@@ -215,6 +225,7 @@ fn add_patron(
         )
         .map_err(StoreError::from)?;
     done.passwords += set_password(connection, id.0, patron, "1")?;
+    add_guarantee(connection, id.0, patron)?;
     for restriction in &patron.restrictions {
         connection
             .execute(
@@ -231,6 +242,25 @@ fn add_patron(
         done.restrictions += 1;
     }
     done.patrons_added += 1;
+    Ok(())
+}
+
+/// The guarantee's choices and their guarantor outside the library (guarantors.md,
+/// item 15).
+fn add_guarantee(connection: &Connection, id: i64, patron: &KohaPatron) -> Result<(), StoreError> {
+    let view = patron.guarantor_view;
+    connection.execute(
+        "UPDATE patrons SET guarantor_sees_checkouts = ?2, guarantor_sees_fines = ?3
+         WHERE id = ?1",
+        params![id, i64::from(view.checkouts), i64::from(view.fines)],
+    )?;
+    if let Some(outside) = &patron.outside_guarantor {
+        connection.execute(
+            "INSERT INTO patron_guarantors (guarantee_id, name, relationship)
+             VALUES (?1, ?2, ?3)",
+            params![id, outside.name, outside.relationship],
+        )?;
+    }
     Ok(())
 }
 
@@ -267,6 +297,29 @@ impl crate::ElzevirStore {
                     params![Keyed::Patron as i64],
                     |row| row.get(0),
                 )
+            })
+            .map_err(StoreError::from)
+    }
+
+    /// The Instances whose statements hold an address of Koha's `opac-retrieve-file.pl`,
+    /// as a locator of their own or of a supplementary content, in Instance order
+    /// (deposit.md, item 28).
+    ///
+    /// # Errors
+    /// The database could not be read.
+    pub fn koha_upload_instances(&self) -> Result<Vec<InstanceId>, StoreError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare(
+                        "SELECT DISTINCT coalesce(s.subject_id, p.subject_id)
+                         FROM statements s LEFT JOIN statements p ON p.id = s.parent
+                         WHERE s.iri LIKE '%opac-retrieve-file.pl%'
+                           AND coalesce(s.subject_kind, p.subject_kind) = 3
+                         ORDER BY 1",
+                    )?
+                    .query_map([], |row| row.get(0).map(InstanceId))?
+                    .collect()
             })
             .map_err(StoreError::from)
     }

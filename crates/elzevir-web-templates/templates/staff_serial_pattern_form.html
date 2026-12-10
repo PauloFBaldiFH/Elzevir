@@ -1,0 +1,95 @@
+{# A new or a stored numbering pattern (docs/specs/serials/frequencies-and-patterns.md, items 6 to 12, 14 and 18). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get(heading_key) }}{% endblock %}
+{% block content %}
+<div class="contents-admin content-form serial-admin">
+<p class="contents-back"><a href="/equipe/periodicos/padroes">{{ t.get("serial-patterns-back") }}</a></p>
+<h1>{{ t.get(heading_key) }}</h1>
+{% if refused_at == "form" %}{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}{% endif %}
+<form method="post" action="{{ action }}" id="serial-pattern-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  {# Enter in a field shows the sample: the part buttons come first otherwise. #}
+  <button type="submit" name="intent" value="preview" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ t.get("serial-preview") }}</button>
+  <label for="serial-name">{{ t.get("serial-field-name") }}</label>
+  <input id="serial-name" name="name" type="text" maxlength="100" value="{{ name }}"{% if let Some(hint) = name_hint %} placeholder="{{ hint }}" aria-describedby="serial-name-hint"{% else %} required{% endif %}>
+  {% if let Some(hint) = name_hint %}<p class="form-hint" id="serial-name-hint">{{ t.get_with("serial-name-factory-hint", "name", hint) }}</p>{% endif %}
+  {% if refused_at == "name" %}{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}{% endif %}
+  <label for="serial-description">{{ t.get("serial-field-description") }}</label>
+  <textarea id="serial-description" name="description" rows="2" maxlength="500">{{ description }}</textarea>
+  {% if refused_at == "description" %}{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}{% endif %}
+  <fieldset class="serial-builder" id="serial-parts" aria-describedby="serial-builder-hint" data-serial-parts>
+    <legend>{{ t.get("serial-builder") }}</legend>
+    <p class="form-hint" id="serial-builder-hint">{{ t.get("serial-builder-hint") }}</p>
+    {% if refused_at == "parts" %}{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}{% endif %}
+    {% if parts.is_empty() %}<p class="muted">{{ t.get("serial-parts-none") }}</p>{% endif %}
+    <ol class="serial-parts">
+    {% for part in parts %}<li class="serial-part serial-part-{{ part.kind }}"{% if part.fresh %} data-fresh{% endif %}>
+      <input type="hidden" name="part_kind" value="{{ part.kind }}">
+      <input type="hidden" name="part_slot" value="{{ part.slot }}">
+      <div class="serial-part-head">
+        <span class="serial-part-kind">{% match part.body %}{% when PartBody::Text with (_) %}{{ t.get("serial-part-text") }}{% when PartBody::Counter with (_) %}{{ t.get("serial-part-counter") }}{% when PartBody::Repeat with (_) %}{{ t.get("serial-part-counter") }}{% when PartBody::Date with (_) %}{{ t.get("serial-part-date") }}{% endmatch %}</span>
+        <span class="serial-part-tools">
+          <button type="submit" name="intent" value="up-{{ part.index }}" class="icon-btn" data-part-action{% if part.first %} disabled{% endif %} aria-label="{{ t.get_with("serial-part-up", "number", part.number.as_str()) }}" title="{{ t.get("serial-move-up-short") }}"><span aria-hidden="true">↑</span></button>
+          <button type="submit" name="intent" value="down-{{ part.index }}" class="icon-btn" data-part-action{% if part.last %} disabled{% endif %} aria-label="{{ t.get_with("serial-part-down", "number", part.number.as_str()) }}" title="{{ t.get("serial-move-down-short") }}"><span aria-hidden="true">↓</span></button>
+          <button type="submit" name="intent" value="remove-{{ part.index }}" class="icon-btn serial-part-remove" data-part-action aria-label="{{ t.get_with("serial-part-remove", "number", part.number.as_str()) }}" title="{{ t.get("serial-part-remove-short") }}"><span aria-hidden="true">✕</span></button>
+        </span>
+      </div>
+      {% match part.body %}
+      {% when PartBody::Text with (text) %}
+      <label class="serial-part-field"><span class="serial-part-label">{{ t.get("serial-part-text-label") }}</span><input type="text" name="part_text" value="{{ text }}" maxlength="100"></label>
+      <input type="hidden" name="part_date" value="">
+      {% when PartBody::Counter with (counter) %}
+      <input type="hidden" name="part_text" value=""><input type="hidden" name="part_date" value="">
+      {% if let Some(message) = counter.refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+      <div class="serial-counter-fields">
+        <label class="serial-counter-name">{{ t.get("serial-counter-label") }}<input type="text" name="{{ counter.slot }}_label" maxlength="100" value="{{ counter.label }}"{% if let Some(hint) = counter.label_hint %} placeholder="{{ hint }}"{% else %} placeholder="{{ t.get("serial-counter-label-example") }}"{% endif %}></label>
+        <label>{{ t.get("serial-counter-reset") }}<input type="number" name="{{ counter.slot }}_reset" value="{{ counter.reset_to }}" inputmode="numeric"></label>
+        <label>{{ t.get("serial-counter-add") }}<input type="number" name="{{ counter.slot }}_add" value="{{ counter.add }}" inputmode="numeric"></label>
+        <label>{{ t.get("serial-counter-every") }}<input type="number" name="{{ counter.slot }}_every" value="{{ counter.every }}" inputmode="numeric"></label>
+        <label>{{ t.get("serial-counter-ceiling") }}<input type="number" name="{{ counter.slot }}_ceiling" value="{{ counter.ceiling }}" inputmode="numeric" placeholder="{{ t.get("serial-counter-never") }}"></label>
+        <label>{{ t.get("serial-counter-display") }}<select name="{{ counter.slot }}_display">{% for display in counter.displays %}<option value="{{ display.value }}"{% if display.selected %} selected{% endif %}>{{ display.label }}</option>{% endfor %}</select></label>
+      </div>
+      <p class="form-hint">{{ t.get("serial-counter-hint") }}</p>
+      {% when PartBody::Repeat with (name) %}
+      <input type="hidden" name="part_text" value=""><input type="hidden" name="part_date" value="">
+      <p class="serial-part-repeat">{{ t.get_with("serial-part-repeat", "name", name.as_str()) }}</p>
+      {% when PartBody::Date with (choices) %}
+      <input type="hidden" name="part_text" value="">
+      <label class="serial-part-field"><span class="serial-part-label">{{ t.get("serial-part-date-label") }}</span><select name="part_date">{% for choice in choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+      {% endmatch %}
+    </li>{% endfor %}
+    </ol>
+    {% for counter in kept %}<input type="hidden" name="{{ counter.slot }}_label" value="{{ counter.label }}"><input type="hidden" name="{{ counter.slot }}_reset" value="{{ counter.reset_to }}"><input type="hidden" name="{{ counter.slot }}_add" value="{{ counter.add }}"><input type="hidden" name="{{ counter.slot }}_every" value="{{ counter.every }}"><input type="hidden" name="{{ counter.slot }}_ceiling" value="{{ counter.ceiling }}">{% for display in counter.displays %}{% if display.selected %}<input type="hidden" name="{{ counter.slot }}_display" value="{{ display.value }}">{% endif %}{% endfor %}{% endfor %}
+    <div class="serial-part-add">
+      <span class="form-hint">{{ t.get("serial-part-add") }}</span>
+      <button type="submit" name="intent" value="add-text" class="quiet" data-part-action>{{ t.get("serial-part-add-text") }}</button>
+      <button type="submit" name="intent" value="add-counter" class="quiet" data-part-action>{{ t.get("serial-part-add-counter") }}</button>
+      <button type="submit" name="intent" value="add-date" class="quiet" data-part-action>{{ t.get("serial-part-add-date") }}</button>
+    </div>
+  </fieldset>
+  <section class="serial-sample-box" aria-labelledby="serial-sample-title" aria-live="polite" data-serial-preview>
+    <h2 class="eyebrow" id="serial-sample-title">{{ t.get("serial-field-sample") }}</h2>
+    {% if issues.is_empty() %}<p class="muted">{{ t.get("serial-sample-incomplete") }}</p>{% else %}
+    <ol class="serial-issues">{% for issue in issues %}<li{% if loop.first %} class="serial-sample-text"{% endif %}>{{ issue }}</li>{% endfor %}</ol>
+    <p class="form-hint">{{ t.get("serial-sample-hint") }}</p>{% endif %}
+  </section>
+  <div class="form-actions">
+    <button type="submit">{{ t.get("serial-save") }}</button>
+    <button type="submit" name="intent" value="preview" class="quiet">{{ t.get("serial-preview") }}</button>
+    <a href="/equipe/periodicos/padroes">{{ t.get("serial-cancel") }}</a>
+  </div>
+</form>
+{% if let Some(url) = delete %}
+<details class="content-remove">
+  <summary>{{ t.get("serial-pattern-delete") }}</summary>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>{{ t.get("serial-pattern-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("serial-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

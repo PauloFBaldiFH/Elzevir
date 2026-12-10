@@ -15,15 +15,21 @@ use crate::koha_migration::{
 };
 
 mod attributes;
+mod budgets;
 mod calendar;
 mod circulation;
+mod currencies;
 mod rules;
 mod statuses;
+mod suggestions;
 
 /// A rule by its scope as Koha's codes (`None` is "any") and its `rule_name`.
 pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 
+pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
+pub use currencies::currencies;
+pub use suggestions::FoundSuggestion;
 
 /// What the Elzevir holds under Koha's numbers, read from the edge tables (item 2).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -58,6 +64,16 @@ pub struct Footprint {
     pub attributes: BTreeMap<String, usize>,
     /// The status names, by kind and number (lost-items.md, item 18).
     pub status_names: BTreeMap<(StatusKind, i64), String>,
+    /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
+    pub suggestions: BTreeMap<String, FoundSuggestion>,
+    /// The currencies, by Koha's name (budgets.md, item 7).
+    pub currencies: BTreeMap<String, elzevir_domain::acquisitions::currency::Currency>,
+    /// The budgets, by `budget_period_id` (budgets.md, item 22).
+    pub budgets: BTreeMap<String, elzevir_domain::acquisitions::budget::Budget>,
+    /// The funds, by `budget_id`.
+    pub funds: BTreeMap<String, FoundFund>,
+    /// The logins of the staff accounts, for the funds' owners and users.
+    pub staff: BTreeSet<String>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -131,6 +147,14 @@ pub enum Table {
     StatusNames,
     /// The status dates of `items`, by `itemnumber`.
     StatusDates,
+    /// `suggestions`, by `suggestionid`.
+    Suggestions,
+    /// `currency`, by its name.
+    Currencies,
+    /// `aqbudgetperiods`, by `budget_period_id`.
+    Budgets,
+    /// `aqbudgets`, by `budget_id`.
+    Funds,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -169,6 +193,14 @@ pub enum Cause {
     Attribute(crate::koha_migration::ValueLeftover),
     /// Another number of the same kind has the name.
     StatusNameTaken,
+    /// The suggestion lacks what item 1 requires.
+    Suggestion(crate::koha_migration::SuggestionLeftover),
+    /// The currency has no code or rate, repeats a code, or no active currency came.
+    Currency(crate::koha_migration::CurrencyLeftover),
+    /// The budget has no days or ends before it starts.
+    Budget(crate::koha_migration::BudgetLeftOut),
+    /// The fund breaks its budget's tree, or one above it did not come.
+    Fund(crate::koha_migration::FundLeftOut),
 }
 
 /// A difference without a cause.
@@ -260,6 +292,9 @@ pub fn verify(
         attributes::attributes(plan, found),
         statuses::names(plan, found),
         statuses::dates(plan, found),
+        suggestions::suggestions(plan, found),
+        budgets(plan, found),
+        funds(plan, found),
     ]
 }
 

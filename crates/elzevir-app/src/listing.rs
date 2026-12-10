@@ -17,7 +17,7 @@ use unicode_normalization::char::is_combining_mark;
 use crate::catalog::{CatalogReadError, ItemView, ShelfSignal};
 use crate::material::Material;
 use crate::opac::MAX_QUERY_CHARS;
-use crate::search::{Filter, SearchError, SearchIndex, SearchQuery, SearchScope};
+use crate::search::{SearchError, SearchIndex, SearchQuery, SearchScope};
 
 /// Families per page.
 pub const PAGE_SIZE: NonZeroUsize = match NonZeroUsize::new(30) {
@@ -25,8 +25,9 @@ pub const PAGE_SIZE: NonZeroUsize = match NonZeroUsize::new(30) {
     None => NonZeroUsize::MIN,
 };
 
-/// Item pills shown per Instance; the rest is counted as "+N".
-pub const PILLS_PER_INSTANCE: usize = 4;
+/// Item pills read per Instance, as many as the canvas shows; the rest is counted as "+N".
+/// The compact card shows only the first few of them.
+pub const PILLS_PER_INSTANCE: usize = 12;
 
 /// Subjects shown per Work; the rest is counted as "+N".
 pub const SUBJECTS_PER_WORK: usize = 3;
@@ -156,14 +157,40 @@ pub struct FamilyWork {
     pub main_contributor: Option<(AgentKind, String)>,
     /// The main contributor's agent, which its authority block edits.
     pub main_agent: Option<AgentId>,
+    /// Whether the main contributor is the Work's main entry, rather than its first
+    /// contributor (authorities.md, item 21): only a main entry is "written by".
+    pub main_entry: bool,
+    /// Its other contributors, each agent once, in contribution order.
+    pub other_agents: Vec<ShownAgent>,
     /// Classification number.
     pub classification: Option<String>,
     /// Language codes, in order.
     pub languages: Vec<String>,
+    /// Its other titles (`bf:title` variant titles), such as the original title.
+    pub other_titles: Vec<String>,
+    /// Its genres and forms (`bf:genreForm`), as labels.
+    pub genres: Vec<String>,
+    /// Its intended audience, as written.
+    pub audience: Option<String>,
+    /// Its summary.
+    pub summary: Option<String>,
+    /// Its geographic coverage (`bf:geographicCoverage`), as labels.
+    pub coverage: Vec<String>,
     /// Subjects, in order.
     pub subjects: Vec<ShownSubject>,
     /// Its Instances, in id order.
     pub instances: Vec<FamilyInstance>,
+}
+
+/// A contributor of a Work besides its main one, as the authorities column shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShownAgent {
+    /// The agent.
+    pub id: AgentId,
+    /// What kind of agent it is.
+    pub kind: AgentKind,
+    /// Its heading.
+    pub heading: String,
 }
 
 /// A subject of a Work as the listing shows it, and as the authorities column edits it.
@@ -188,16 +215,26 @@ pub struct FamilyInstance {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
+    /// Place of publication.
+    pub place: Option<String>,
     /// Publisher.
     pub publisher: Option<String>,
     /// Date of publication.
     pub date: Option<String>,
+    /// Physical description as ISBD writes it: extent, details, dimensions.
+    pub extent: Option<String>,
+    /// Responsibility statement (`bf:responsibilityStatement`).
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// The first ISBN, as written.
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
     pub material: Material,
     /// Its Items, in creation order.
     pub items: Vec<ItemView>,
+    /// Hidden from the public catalogue: the OPAC canvas leaves it out.
+    pub opac_hidden: bool,
 }
 
 /// Port: reading families for the listing. The store implements it.
@@ -221,6 +258,51 @@ pub trait CatalogListing: Send + Sync {
     ///
     /// When storage fails or holds a value this build does not understand.
     fn families(&self, heads: &[FamilyHead]) -> Result<Vec<Family>, CatalogReadError>;
+
+    /// The Works of `hub`, in listing order, each with its Instances shown in the OPAC
+    /// (not `opac_hidden`). Lighter than [`CatalogListing::families`]: the OPAC canvas
+    /// reads it to choose which Works of a large Hub to draw.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails or holds a value this build does not understand.
+    fn public_members(
+        &self,
+        hub: HubId,
+    ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, CatalogReadError> {
+        let families = self.families(&[FamilyHead::Hub(hub)])?;
+        Ok(families
+            .into_iter()
+            .flat_map(|family| family.works)
+            .map(|work| {
+                let shown = work
+                    .instances
+                    .iter()
+                    .filter(|instance| !instance.opac_hidden)
+                    .map(|instance| instance.id)
+                    .collect();
+                (work.id, shown)
+            })
+            .collect())
+    }
+
+    /// The family of `head` with only the Works in `works`, in listing order. `None`
+    /// when the head does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails or holds a value this build does not understand.
+    fn family_with(
+        &self,
+        head: FamilyHead,
+        works: &[WorkId],
+    ) -> Result<Option<Family>, CatalogReadError> {
+        let mut family = self.families(&[head])?.into_iter().next();
+        if let Some(family) = &mut family {
+            family.works.retain(|work| works.contains(&work.id));
+        }
+        Ok(family)
+    }
 
     /// Whose code this is, read straight from the catalog
     /// (docs/specs/catalog/barcode-scan.md, item 11). `None` when nothing has it.
@@ -370,13 +452,29 @@ pub struct WorkRow {
     pub main_contributor: Option<(AgentKind, String)>,
     /// The main contributor's agent, which its authority block edits.
     pub main_agent: Option<AgentId>,
+    /// Whether the main contributor is the Work's main entry, rather than its first
+    /// contributor (authorities.md, item 21): only a main entry is "written by".
+    pub main_entry: bool,
+    /// Its other contributors, each agent once, in contribution order.
+    pub other_agents: Vec<ShownAgent>,
     /// Classification number.
     pub classification: Option<String>,
     /// Language codes.
     pub languages: Vec<String>,
-    /// The first [`SUBJECTS_PER_WORK`] subjects.
+    /// Its other titles (`bf:title` variant titles), such as the original title.
+    pub other_titles: Vec<String>,
+    /// Its genres and forms (`bf:genreForm`), as labels.
+    pub genres: Vec<String>,
+    /// Its intended audience, as written.
+    pub audience: Option<String>,
+    /// Its summary.
+    pub summary: Option<String>,
+    /// Its geographic coverage (`bf:geographicCoverage`), as labels.
+    pub coverage: Vec<String>,
+    /// All its subjects, in order: the canvas gives each its authority block, and the
+    /// listing line shows the first [`SUBJECTS_PER_WORK`].
     pub subjects: Vec<ShownSubject>,
-    /// How many subjects are not shown.
+    /// How many subjects the listing line does not show.
     pub more_subjects: usize,
     /// Its Instances.
     pub instances: Vec<InstanceRow>,
@@ -395,10 +493,18 @@ pub struct InstanceRow {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
+    /// Place of publication.
+    pub place: Option<String>,
     /// Publisher.
     pub publisher: Option<String>,
     /// Date of publication.
     pub date: Option<String>,
+    /// Physical description as ISBD writes it: extent, details, dimensions.
+    pub extent: Option<String>,
+    /// Responsibility statement (`bf:responsibilityStatement`).
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// The first ISBN.
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
@@ -407,10 +513,36 @@ pub struct InstanceRow {
     pub items: usize,
     /// Items available.
     pub available: usize,
+    /// How many Items show each signal, in [`ShelfSignal::ALL`] order, leaving out the
+    /// signals no Item shows.
+    pub signals: Vec<SignalCount>,
     /// The first [`PILLS_PER_INSTANCE`] Items, available first, then by inventory number.
     pub pills: Vec<ItemPill>,
     /// How many Items are not shown.
     pub more_items: usize,
+}
+
+/// How many Items of an Instance show one signal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SignalCount {
+    /// The signal.
+    pub signal: ShelfSignal,
+    /// How many Items show it; never 0.
+    pub count: usize,
+}
+
+/// The signals of `pills` counted, in [`ShelfSignal::ALL`] order, without the ones no
+/// pill shows. Pure.
+#[must_use]
+pub fn tally(pills: &[ItemPill]) -> Vec<SignalCount> {
+    ShelfSignal::ALL
+        .iter()
+        .map(|signal| SignalCount {
+            signal: *signal,
+            count: pills.iter().filter(|pill| pill.signal == *signal).count(),
+        })
+        .filter(|counted| counted.count > 0)
+        .collect()
 }
 
 /// One Item as a pill: `branch | location | call number | inventory number`.
@@ -493,12 +625,12 @@ pub enum ListingError {
     Catalog(#[from] CatalogReadError),
 }
 
-/// The families of the Instances matching `query` and passing `filters`, starting at hit
-/// `from`: hits are grouped by family (Hub, else Work), families ordered by their best
+/// The families of the Instances matching `asked` (words and rows, passing its filters
+/// and range), starting at hit `from`: hits are grouped by family (Hub, else Work), families ordered by their best
 /// hit, and the Instances found marked. A page ends before the hit that would start a
 /// family past [`PAGE_SIZE`], so no hit is skipped between pages. With filters and no
-/// words, every Instance passing them is a hit (docs/specs/catalog/facets.md, item 5);
-/// with neither, the page is empty and the caller browses.
+/// words or rows, every Instance passing them is a hit (docs/specs/catalog/facets.md,
+/// item 5); with none of these, the page is empty and the caller browses.
 ///
 /// # Errors
 ///
@@ -506,16 +638,19 @@ pub enum ListingError {
 pub fn search<I, L>(
     index: &I,
     listing: &L,
-    query: &str,
-    filters: &[Filter],
+    asked: &SearchQuery<'_>,
     from: usize,
 ) -> Result<SearchPage, ListingError>
 where
     I: SearchIndex + ?Sized,
     L: CatalogListing + ?Sized,
 {
-    let query: String = query.trim().chars().take(MAX_QUERY_CHARS).collect();
-    if query.is_empty() && filters.is_empty() {
+    let query: String = asked.text.trim().chars().take(MAX_QUERY_CHARS).collect();
+    let asked = SearchQuery {
+        text: &query,
+        ..*asked
+    };
+    if asked.is_plain() {
         return Ok(SearchPage {
             query,
             total: 0,
@@ -524,10 +659,6 @@ where
         });
     }
     let from = from.min(MAX_FROM);
-    let asked = SearchQuery {
-        text: &query,
-        filters,
-    };
     let results = index.search(&asked, SearchScope::Staff, from, HITS_PER_PAGE)?;
     let mut heads: Vec<FamilyHead> = Vec::new();
     let mut found: Vec<InstanceId> = Vec::new();
@@ -575,15 +706,21 @@ pub fn row(family: Family, found: &[InstanceId]) -> FamilyRow {
 
 fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
     let more_subjects = work.subjects.len().saturating_sub(SUBJECTS_PER_WORK);
-    let mut subjects = work.subjects;
-    subjects.truncate(SUBJECTS_PER_WORK);
+    let subjects = work.subjects;
     WorkRow {
         id: work.id,
         title: work.title,
         main_contributor: work.main_contributor,
         main_agent: work.main_agent,
+        main_entry: work.main_entry,
+        other_agents: work.other_agents,
         classification: work.classification,
         languages: work.languages,
+        other_titles: work.other_titles,
+        genres: work.genres,
+        audience: work.audience,
+        summary: work.summary,
+        coverage: work.coverage,
         subjects,
         more_subjects,
         instances: {
@@ -609,10 +746,11 @@ fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
 fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
     let items = instance.items.len();
     let mut pills: Vec<ItemPill> = instance.items.into_iter().map(ItemPill::from).collect();
-    let available = pills
+    let signals = tally(&pills);
+    let available = signals
         .iter()
-        .filter(|pill| pill.signal == ShelfSignal::Available)
-        .count();
+        .find(|counted| counted.signal == ShelfSignal::Available)
+        .map_or(0, |counted| counted.count);
     // Stable: Items with the same signal and inventory number keep creation order.
     pills.sort_by(|a, b| {
         (a.signal != ShelfSignal::Available, &a.inventory_number)
@@ -625,12 +763,17 @@ fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
         matched,
         title: instance.title,
         edition: instance.edition,
+        place: instance.place,
         publisher: instance.publisher,
         date: instance.date,
+        extent: instance.extent,
+        responsibility: instance.responsibility,
+        series: instance.series,
         isbn: instance.isbn,
         material: instance.material,
         items,
         available,
+        signals,
         more_items: items.saturating_sub(pills.len()),
         pills,
     }
@@ -655,7 +798,7 @@ impl From<ItemView> for ItemPill {
 mod tests {
     use super::*;
     use crate::catalog::ItemStatus;
-    use crate::search::SearchHit;
+    use crate::search::{Filter, SearchHit};
     use elzevir_domain::catalog::PolicyId;
 
     #[test]
@@ -682,6 +825,118 @@ mod tests {
             ..ItemStatus::default()
         };
         assert_eq!(restricted.signal(), ShelfSignal::NotForLoan);
+        // Withdrawn has left the collection: it wins over lost and damaged.
+        let withdrawn = ItemStatus {
+            withdrawn: 1,
+            lost: 1,
+            damaged: 1,
+            ..ItemStatus::default()
+        };
+        assert_eq!(withdrawn.signal(), ShelfSignal::Withdrawn);
+    }
+
+    #[test]
+    fn a_loan_then_the_status_then_the_movement_give_the_signal() {
+        use crate::catalog::Movement::{InTransit, OnHoldShelf, Shelved};
+        let ok = ItemStatus::default();
+        let local = ItemStatus {
+            not_for_loan: 1,
+            ..ItemStatus::default()
+        };
+        let lost = ItemStatus {
+            lost: 1,
+            ..ItemStatus::default()
+        };
+        let withdrawn = ItemStatus {
+            withdrawn: 1,
+            ..ItemStatus::default()
+        };
+        let day = jiff::civil::date(2026, 12, 10);
+        let cases = [
+            (ok, None, Shelved, ShelfSignal::Available),
+            (ok, None, OnHoldShelf, ShelfSignal::OnHold),
+            (ok, None, InTransit, ShelfSignal::InTransit),
+            (local, None, Shelved, ShelfSignal::NotForLoan),
+            // Off its shelf, a local-use Item says where it is.
+            (local, None, OnHoldShelf, ShelfSignal::OnHold),
+            (local, None, InTransit, ShelfSignal::InTransit),
+            (lost, None, InTransit, ShelfSignal::OutOfCirculation),
+            (withdrawn, None, OnHoldShelf, ShelfSignal::Withdrawn),
+            // The loan keeps the status it went out with.
+            (lost, Some(day), Shelved, ShelfSignal::OnLoan),
+            (ok, Some(day), InTransit, ShelfSignal::OnLoan),
+        ];
+        for (status, due, movement, expected) in cases {
+            let view = ItemView {
+                due,
+                movement,
+                ..item(1, "0001", status)
+            };
+            assert_eq!(view.signal(), expected, "{status:?} {due:?} {movement:?}");
+        }
+    }
+
+    #[test]
+    fn the_tally_counts_every_item_in_signal_order() {
+        use crate::catalog::Movement::{InTransit, OnHoldShelf};
+        let withdrawn = ItemStatus {
+            withdrawn: 1,
+            ..ItemStatus::default()
+        };
+        let ok = ItemStatus::default();
+        let items = vec![
+            item(1, "0001", withdrawn),
+            ItemView {
+                movement: OnHoldShelf,
+                ..item(2, "0002", ok)
+            },
+            item(3, "0003", ok),
+            ItemView {
+                due: Some(jiff::civil::date(2026, 12, 10)),
+                ..item(4, "0004", ok)
+            },
+            item(5, "0005", ok),
+            ItemView {
+                movement: InTransit,
+                ..item(6, "0006", ok)
+            },
+            item(7, "0007", ok),
+        ];
+        let instance = FamilyInstance {
+            opac_hidden: false,
+            id: InstanceId(1),
+            version: 1,
+            title: "T".to_owned(),
+            edition: None,
+            place: None,
+            publisher: None,
+            date: None,
+            extent: None,
+            responsibility: None,
+            series: None,
+            isbn: None,
+            material: Material::default(),
+            items,
+        };
+        let row = instance_row(instance, Match::Family);
+        let counted: Vec<(ShelfSignal, usize)> = row
+            .signals
+            .iter()
+            .map(|counted| (counted.signal, counted.count))
+            .collect();
+        // Every Item counts, also the ones the pills leave out.
+        assert_eq!(
+            counted,
+            [
+                (ShelfSignal::Available, 3),
+                (ShelfSignal::OnLoan, 1),
+                (ShelfSignal::OnHold, 1),
+                (ShelfSignal::InTransit, 1),
+                (ShelfSignal::Withdrawn, 1),
+            ]
+        );
+        assert_eq!((row.items, row.available, row.more_items), (7, 3, 0));
+        assert!(tally(&[]).is_empty());
     }
 
     fn item(id: i64, inventory: &str, status: ItemStatus) -> ItemView {
@@ -693,9 +948,11 @@ mod tests {
             policy: PolicyId(1),
             call_number: None,
             location: None,
+            collection: None,
             status,
             due: None,
             movement: crate::catalog::Movement::Shelved,
+            acquired_on: None,
         }
     }
 
@@ -707,12 +964,17 @@ mod tests {
         };
         let ok = ItemStatus::default();
         let instance = FamilyInstance {
+            opac_hidden: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
             edition: None,
+            place: None,
             publisher: None,
             date: None,
+            extent: None,
+            responsibility: None,
+            series: None,
             isbn: None,
             material: Material::default(),
             items: vec![
@@ -726,8 +988,33 @@ mod tests {
         };
         let row = instance_row(instance, Match::Family);
         let ids: Vec<i64> = row.pills.iter().map(|pill| pill.id.0).collect();
-        assert_eq!(ids, [5, 4, 2, 6]);
-        assert_eq!((row.items, row.available, row.more_items), (6, 4, 2));
+        assert_eq!(ids, [5, 4, 2, 6, 3, 1]);
+        assert_eq!((row.items, row.available, row.more_items), (6, 4, 0));
+    }
+
+    #[test]
+    fn pills_stop_at_the_canvas_limit_and_count_the_rest() {
+        let instance = FamilyInstance {
+            opac_hidden: false,
+            id: InstanceId(1),
+            version: 1,
+            title: "T".to_owned(),
+            edition: None,
+            place: None,
+            publisher: None,
+            date: None,
+            extent: None,
+            responsibility: None,
+            series: None,
+            isbn: None,
+            material: Material::default(),
+            items: (1..=14)
+                .map(|n| item(n, &format!("{n:04}"), ItemStatus::default()))
+                .collect(),
+        };
+        let row = instance_row(instance, Match::Family);
+        assert_eq!(row.pills.len(), PILLS_PER_INSTANCE);
+        assert_eq!(row.more_items, 14 - PILLS_PER_INSTANCE);
     }
 
     struct Fake(Vec<Family>);
@@ -913,6 +1200,29 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_row_keeps_every_subject_for_the_canvas_and_counts_the_ones_its_line_hides() {
+        let mut family = work_family(1, &[10]);
+        let headings = ["A", "B", "C", "D", "E"];
+        family.works[0].subjects = headings
+            .iter()
+            .zip(1..)
+            .map(|(heading, id)| ShownSubject {
+                id: SubjectId(id),
+                kind: SubjectKind::Topic,
+                heading: (*heading).to_owned(),
+            })
+            .collect();
+        let row = row(family, &[]);
+        let shown: Vec<&str> = row.works[0]
+            .subjects
+            .iter()
+            .map(|s| s.heading.as_str())
+            .collect();
+        assert_eq!(shown, headings);
+        assert_eq!(row.works[0].more_subjects, 2);
+    }
+
     fn work_family(work: i64, instances: &[i64]) -> Family {
         Family {
             cursor: FamilyCursor {
@@ -925,18 +1235,30 @@ mod tests {
                 title: String::new(),
                 main_contributor: None,
                 main_agent: None,
+                main_entry: false,
+                other_agents: Vec::new(),
                 classification: None,
                 languages: Vec::new(),
+                other_titles: Vec::new(),
+                genres: Vec::new(),
+                audience: None,
+                summary: None,
+                coverage: Vec::new(),
                 subjects: Vec::new(),
                 instances: instances
                     .iter()
                     .map(|id| FamilyInstance {
+                        opac_hidden: false,
                         id: InstanceId(*id),
                         version: 1,
                         title: String::new(),
                         edition: None,
+                        place: None,
                         publisher: None,
                         date: None,
+                        extent: None,
+                        responsibility: None,
+                        series: None,
                         isbn: None,
                         material: Material::default(),
                         items: Vec::new(),
@@ -950,7 +1272,20 @@ mod tests {
     fn hits_are_grouped_by_family_with_the_found_instances_first() {
         let index = Hits(vec![hit(12, 2, None), hit(10, 1, None), hit(13, 2, None)]);
         let listing = Fake(vec![work_family(1, &[10]), work_family(2, &[11, 12, 13])]);
-        let page = search(&index, &listing, "  x  ", &[], 0).unwrap();
+        let page = search(
+            &index,
+            &listing,
+            &SearchQuery {
+                text: "  x  ",
+                rows: None,
+                filters: &[],
+                years: None,
+                sort: None,
+                acquired: None,
+            },
+            0,
+        )
+        .unwrap();
         assert_eq!(page.query, "x");
         let heads: Vec<FamilyHead> = page.rows.iter().map(|row| row.cursor.head).collect();
         assert_eq!(
@@ -974,13 +1309,38 @@ mod tests {
         let index = Hits(vec![hit(10, 1, None)]);
         let listing = Fake(vec![work_family(1, &[10])]);
         assert!(
-            search(&index, &listing, " ", &[], 0)
-                .unwrap()
-                .rows
-                .is_empty()
+            search(
+                &index,
+                &listing,
+                &SearchQuery {
+                    text: " ",
+                    rows: None,
+                    filters: &[],
+                    years: None,
+                    sort: None,
+                    acquired: None,
+                },
+                0
+            )
+            .unwrap()
+            .rows
+            .is_empty()
         );
         let filters = Filter::parse([("language", "por")]);
-        let page = search(&index, &listing, " ", &filters, 0).unwrap();
+        let page = search(
+            &index,
+            &listing,
+            &SearchQuery {
+                text: " ",
+                rows: None,
+                filters: &filters,
+                years: None,
+                sort: None,
+                acquired: None,
+            },
+            0,
+        )
+        .unwrap();
         assert_eq!((page.query.as_str(), page.rows.len()), ("", 1));
     }
 
@@ -989,10 +1349,36 @@ mod tests {
         // 31 families: the 31st hit starts the next page.
         let index = Hits((1..=31).map(|n| hit(n, n, None)).collect());
         let listing = Fake((1..=31).map(|n| work_family(n, &[n])).collect());
-        let first = search(&index, &listing, "x", &[], 0).unwrap();
+        let first = search(
+            &index,
+            &listing,
+            &SearchQuery {
+                text: "x",
+                rows: None,
+                filters: &[],
+                years: None,
+                sort: None,
+                acquired: None,
+            },
+            0,
+        )
+        .unwrap();
         assert_eq!(first.rows.len(), 30);
         assert_eq!(first.next, Some(30));
-        let second = search(&index, &listing, "x", &[], 30).unwrap();
+        let second = search(
+            &index,
+            &listing,
+            &SearchQuery {
+                text: "x",
+                rows: None,
+                filters: &[],
+                years: None,
+                sort: None,
+                acquired: None,
+            },
+            30,
+        )
+        .unwrap();
         assert_eq!(second.rows.len(), 1);
         assert_eq!(second.next, None);
     }

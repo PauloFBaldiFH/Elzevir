@@ -15,9 +15,11 @@ use super::classification;
 use super::content;
 use super::fixed;
 use super::form;
+use super::hosts;
 use super::locators;
 use super::national;
 use super::notes;
+use super::numbering;
 use super::physical;
 use super::provision;
 use super::relations;
@@ -68,6 +70,7 @@ pub(super) fn instance(marc: &Marc<'_>) -> Description {
     statements.extend(titles::of_owner(marc, Owner::Instance));
     statements.extend(responsibility::of_instance(marc));
     statements.extend(notes::of_owner(marc, Owner::Instance));
+    statements.extend(numbering::of_instance(marc));
     statements.extend(provision::of_instance(marc));
     // A copyright date that `264` already gave is not repeated from `008`.
     for statement in fixed::of_instance(marc) {
@@ -76,6 +79,7 @@ pub(super) fn instance(marc: &Marc<'_>) -> Description {
         }
     }
     statements.extend(locators::of_instance(marc));
+    statements.extend(hosts::of_instance(marc));
     statements.extend(national::of_instance(marc));
     statements.extend(physical::of_instance(marc));
     statements.extend(admin::of_instance(marc));

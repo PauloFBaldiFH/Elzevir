@@ -84,6 +84,54 @@ const LISTS: &[(&str, &str)] = &[
          WHERE t.notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY t.notice_id, t.item_id",
     ),
+    // The reader's purchase suggestions, every field (suggestions.md, item 26).
+    (
+        "suggestions",
+        "SELECT * FROM suggestions WHERE patron_id = ?1 ORDER BY id",
+    ),
+    // What a decision notice says of the reader's purchase suggestion (suggestions.md,
+    // item 24).
+    (
+        "notice_suggestions",
+        "SELECT * FROM notice_suggestions
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
+    // The patron's Telegram chats (message-preferences.md, item 27).
+    (
+        "telegram_links",
+        "SELECT * FROM telegram_links WHERE patron_id = ?1",
+    ),
+    // The numbers of replaced cards (patrons.md, item 30).
+    (
+        "former_cards",
+        "SELECT cardnumber, replaced_on FROM patron_former_cards WHERE patron_id = ?1
+         ORDER BY replaced_on, cardnumber",
+    ),
+    // A request to change their details that waits (patron-account.md, item 52).
+    (
+        "detail_request",
+        "SELECT changes, asked_at FROM patron_detail_requests WHERE patron_id = ?1",
+    ),
+    // A pending link to choose a password, without the key's hash (patron-account.md,
+    // item 34).
+    (
+        "password_recovery",
+        "SELECT asked_at, valid_until FROM patron_password_recovery WHERE patron_id = ?1",
+    ),
+    // The patron's guarantors and guarantees, by card number (guarantors.md, item 7).
+    (
+        "guarantors",
+        "SELECT p.cardnumber, g.name, g.relationship FROM patron_guarantors g
+         LEFT JOIN patrons p ON p.id = g.guarantor_id
+         WHERE g.guarantee_id = ?1 ORDER BY g.id",
+    ),
+    (
+        "guarantees",
+        "SELECT p.cardnumber, g.relationship FROM patron_guarantors g
+         JOIN patrons p ON p.id = g.guarantee_id
+         WHERE g.guarantor_id = ?1 ORDER BY g.id",
+    ),
     // Item 10: when the record was opened, its CPF shown or this copy taken, without who
     // did it (the staff member's login is theirs, not the patron's).
     (

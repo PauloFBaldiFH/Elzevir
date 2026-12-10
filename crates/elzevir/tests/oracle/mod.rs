@@ -211,6 +211,7 @@ fn add_patron(store: &ElzevirStore, branch: BranchId, category: PatronCategoryId
             date_of_birth: None,
             email: None,
             phone: None,
+            mobile_number: None,
             address: None,
             branch,
             category,

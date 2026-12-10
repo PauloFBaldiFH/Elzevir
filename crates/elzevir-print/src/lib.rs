@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+use elzevir_app::citation::CatalogCard;
 use elzevir_app::printing::{
     CardTexts, MAX_CARDS, MAX_LABELS, PatronCard, PrintError, Printer, Receipt, SpineLabel,
 };
@@ -30,6 +31,9 @@ pub const PATRON_CARDS: &str = include_str!("../templates/patron-cards.typ");
 /// The receipt template built into the binary.
 pub const RECEIPTS: &str = include_str!("../templates/receipts.typ");
 
+/// The catalog card template built into the binary.
+pub const CATALOG_CARD: &str = include_str!("../templates/catalog-card.typ");
+
 /// The library's own templates; each one absent is the built-in one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Templates {
@@ -39,6 +43,8 @@ pub struct Templates {
     pub patron_cards: Option<String>,
     /// Receipts.
     pub receipts: Option<String>,
+    /// Catalog cards.
+    pub catalog_card: Option<String>,
 }
 
 /// Typesets the documents with Typst.
@@ -47,6 +53,7 @@ pub struct TypstPrinter {
     spine_labels: Arc<str>,
     patron_cards: Arc<str>,
     receipts: Arc<str>,
+    catalog_card: Arc<str>,
     fonts: Arc<Fonts>,
 }
 
@@ -61,6 +68,7 @@ impl TypstPrinter {
             spine_labels: or(templates.spine_labels, SPINE_LABELS),
             patron_cards: or(templates.patron_cards, PATRON_CARDS),
             receipts: or(templates.receipts, RECEIPTS),
+            catalog_card: or(templates.catalog_card, CATALOG_CARD),
             fonts: Arc::new(Fonts::embedded()),
         }
     }
@@ -102,6 +110,10 @@ impl Printer for TypstPrinter {
 
     fn receipt(&self, receipt: &Receipt) -> Result<Vec<u8>, PrintError> {
         self.render(&self.receipts, &json!({ "receipt": receipt }))
+    }
+
+    fn catalog_card(&self, card: &CatalogCard) -> Result<Vec<u8>, PrintError> {
+        self.render(&self.catalog_card, &json!({ "card": card }))
     }
 }
 
@@ -307,6 +319,32 @@ mod tests {
             ..receipt
         };
         assert!(TypstPrinter::default().receipt(&bare).is_ok());
+    }
+
+    #[test]
+    fn a_catalog_card_is_typeset_on_one_page_with_or_without_a_heading() {
+        let card = CatalogCard {
+            call_number: vec!["L557r".to_owned()],
+            heading: Some("Lemos, Ana Maria, 1950-".to_owned()),
+            body: "O rio : um romance / Ana Maria Lemos. – 2. ed. – São Paulo : Exemplo, 2009."
+                .to_owned(),
+            paragraphs: vec![
+                "320 p. ; 21 cm. – (Coleção Rio ; 3)".to_owned(),
+                "ISBN 9788535914849".to_owned(),
+            ],
+            tracings: "1. Rios – Paraná. I. Título.".to_owned(),
+            classification: vec!["CDD 869.3".to_owned()],
+        };
+        let pdf = TypstPrinter::default().catalog_card(&card).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
+        let title_entry = CatalogCard {
+            heading: None,
+            call_number: Vec::new(),
+            classification: Vec::new(),
+            ..card
+        };
+        assert!(TypstPrinter::default().catalog_card(&title_entry).is_ok());
     }
 
     #[test]

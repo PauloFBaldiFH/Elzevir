@@ -61,6 +61,21 @@ pub(crate) fn concept_icon(value: &str) -> Option<&'static str> {
     }
 }
 
+/// The badge of a file format group ([`elzevir_app::search::file_format`]), with the icon
+/// of the RDA content type it carries (docs/specs/repository/deposit.md, stage 5, item 7).
+pub(crate) fn file_format_badge(format: &str) -> Badge {
+    let (icon, label_key) = match format {
+        "pdf" => ("content-text", "file-format-pdf"),
+        "image" => ("content-still-image", "file-format-image"),
+        "audio" => ("content-audio", "file-format-audio"),
+        "video" => ("content-moving-image", "file-format-video"),
+        "spreadsheet" => ("content-dataset", "file-format-spreadsheet"),
+        "text" => ("content-text", "file-format-text"),
+        _ => ("carrier-online", "file-format-other"),
+    };
+    Badge { icon, label_key }
+}
+
 /// The badges of a record's content and carrier, in that order.
 pub(crate) fn material_badges(material: Material) -> Vec<Badge> {
     material
@@ -103,14 +118,19 @@ pub(crate) const fn subject_icon(kind: SubjectKind) -> &'static str {
     }
 }
 
-/// The icon of an Item's place on the shelf: a padlock when it is only for use there, a
-/// clock while it is on loan.
+/// The icon of an Item's place on the shelf: each signal has its own shape, so the colour
+/// is never the only cue (listing.md, item 20): a padlock when it is only for use there, a
+/// clock while it is on loan, a bookmark on the hold shelf, arrows in transit, a struck
+/// circle when lost or damaged and a box with a cross when withdrawn.
 pub(crate) const fn signal_icon(signal: ShelfSignal) -> &'static str {
     match signal {
         ShelfSignal::Available => "status-available",
         ShelfSignal::OnLoan => "status-on-loan",
+        ShelfSignal::OnHold => "status-on-hold",
+        ShelfSignal::InTransit => "status-in-transit",
         ShelfSignal::NotForLoan => "status-local-use",
         ShelfSignal::OutOfCirculation => "status-unavailable",
+        ShelfSignal::Withdrawn => "status-withdrawn",
     }
 }
 
@@ -167,13 +187,12 @@ mod tests {
             AgentKind::Family,
         ]
         .map(agent_icon);
-        let signals = [
-            ShelfSignal::Available,
-            ShelfSignal::OnLoan,
-            ShelfSignal::NotForLoan,
-            ShelfSignal::OutOfCirculation,
-        ]
-        .map(signal_icon);
+        let signals = ShelfSignal::ALL.map(signal_icon);
+        // One shape per signal.
+        let mut distinct = signals.to_vec();
+        distinct.sort_unstable();
+        distinct.dedup();
+        assert_eq!(distinct.len(), signals.len());
         for icon in agents
             .into_iter()
             .chain(signals)

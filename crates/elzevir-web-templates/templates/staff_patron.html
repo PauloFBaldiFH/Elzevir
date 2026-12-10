@@ -20,6 +20,7 @@
   </div>
   <div class="patron-tools">
     {% if let Some(url) = edit_url %}<a class="icon-button" href="{{ url }}" title="{{ t.get("patron-edit") }}" aria-label="{{ t.get("patron-edit") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-edit"></use></svg></a>{% endif %}
+    {% if let Some(url) = suggest_url %}<a class="icon-button" href="{{ url }}" title="{{ t.get("tool-suggestion-new") }}" aria-label="{{ t.get("tool-suggestion-new") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-acquisitions"></use></svg></a>{% endif %}
     <a class="icon-button" href="#hold-barcode" data-zoom-to="full" title="{{ t.get("holds-place") }}" aria-label="{{ t.get("holds-place") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-hold"></use></svg></a>
     <a class="icon-button" href="/equipe/leitores/{{ id }}/recibo" target="_blank" rel="noopener" title="{{ t.get("slip-title") }}" aria-label="{{ t.get("slip-title") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-slip"></use></svg></a>
     <a class="icon-button" href="/equipe/leitores/carteirinhas?leitor={{ id }}" download title="{{ t.get("patron-card-print") }}" aria-label="{{ t.get("patron-card-print") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-patrons"></use></svg></a>
@@ -39,6 +40,21 @@
 </fieldset>
 {% for restriction in restrictions %}<p class="codes-alert codes-refused" role="alert">{{ restriction.text }} <button type="submit" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ restriction.kind }}">{{ t.get("restriction-lift") }}</button></p>{% endfor %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{# After the checkout box, so Enter in a box still lends. #}
+{% if edit_url.is_some() %}<fieldset class="patron-enrolment">
+  <legend class="visually-hidden">{{ t.get("patron-enrolment-title") }}</legend>
+  <button type="submit" formaction="/equipe/leitores/{{ id }}/matricula" formnovalidate>{{ t.get("patron-enrolment-renew") }}</button>
+  <label for="new-cardnumber">{{ t.get("patron-card-new") }}</label>
+  <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}">
+  <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
+</fieldset>
+<fieldset class="patron-enrolment patron-merge">
+  <legend class="visually-hidden">{{ t.get("patron-merge-title") }}</legend>
+  <label for="merged-cardnumber">{{ t.get("patron-merge-cardnumber") }}</label>
+  <input type="text" id="merged-cardnumber" name="merged_cardnumber" maxlength="32" autocomplete="off">
+  <label><input type="checkbox" name="merge_confirm" value="1"> {{ t.get("patron-merge-confirm") }}</label>
+  <button type="submit" class="danger" formaction="/equipe/leitores/{{ id }}/mesclar" formnovalidate>{{ t.get("patron-merge") }}</button>
+</fieldset>{% endif %}
 <p class="patron-summary z-compact">
   <a href="#holds-title" data-zoom-to="full">{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}</a>
   {% if let Some(owed) = owed %}<a href="#account-title" data-zoom-to="full">{{ owed }}</a>{% endif %}
@@ -57,6 +73,17 @@
     <h2 class="column-head" id="patron-group-identity">{{ t.get("patron-group-identity") }}</h2>
     {% if header.identity.is_empty() %}<p class="patron-fields-empty">{{ t.get("patron-group-empty") }}</p>{% else %}<dl class="patron-fields">{% for (label, value) in header.identity %}<dt>{{ t.get(label) }}</dt><dd>{{ value }}{% if *label == "patron-cpf" && header.cpf_hidden %} <button type="submit" class="cpf-show" formaction="/equipe/leitores/{{ id }}/cpf" formnovalidate>{{ t.get("patron-cpf-show") }}</button>{% endif %}</dd>{% endfor %}</dl>{% endif %}
   </section>
+  {% if !header.guarantors.is_empty() || !header.guarantees.is_empty() || header.guarantor_missing %}
+  <section aria-labelledby="patron-group-guarantors">
+    <h2 class="column-head" id="patron-group-guarantors">{{ t.get("guarantors-title") }}</h2>
+    {% if header.guarantor_missing %}<p class="codes-alert codes-refused" role="alert">{{ t.get("guarantor-missing") }}</p>{% endif %}
+    {% if edit_url.is_some() %}<p><a href="/equipe/leitores/{{ id }}/fiadores">{{ t.get("guarantors-change") }}</a></p>{% endif %}
+    <dl class="patron-fields">
+    {% for line in header.guarantors %}<dt>{{ t.get("guarantor-of") }}{% if !line.relationship.is_empty() %} ({{ line.relationship }}){% endif %}</dt><dd>{% if let Some(link) = line.link %}<a href="{{ link }}">{{ line.name }}</a>{% else %}{{ line.name }} <span class="form-hint">{{ t.get("guarantor-outside") }}</span>{% endif %}</dd>{% endfor %}
+    {% for line in header.guarantees %}<dt>{{ t.get("guarantee-of") }}{% if !line.relationship.is_empty() %} ({{ line.relationship }}){% endif %}</dt><dd>{% if let Some(link) = line.link %}<a href="{{ link }}">{{ line.name }}</a>{% else %}{{ line.name }}{% endif %}</dd>{% endfor %}
+    </dl>
+  </section>
+  {% endif %}
   {% if !header.extra.is_empty() %}
   <section aria-labelledby="patron-group-extra">
     <h2 class="column-head" id="patron-group-extra">{{ t.get("patron-group-extra") }}</h2>

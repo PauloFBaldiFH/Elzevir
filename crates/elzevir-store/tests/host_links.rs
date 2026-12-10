@@ -1,0 +1,503 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Parts and hosts in the store: which host each `773` links to and which part each `774`
+//! names, late links, ambiguous and circular links, the export of linked records and the
+//! migration of records stored before the index (docs/specs/catalog/parts-and-host.md,
+//! items 4, 7, 8, 11, 12, 13 and 14).
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::path::Path;
+
+use elzevir_app::export::{ExportOptions, export_marc21};
+use elzevir_app::import::{ImportOptions, import_marc21};
+use elzevir_marc::{Field, Record, Subfield, Tag};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+fn data(tag: [u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
+    Field::Data {
+        tag: Tag::new(tag),
+        indicators,
+        subfields: subfields
+            .iter()
+            .map(|(code, value)| Subfield {
+                code: *code,
+                value: value.as_bytes().to_vec(),
+            })
+            .collect(),
+    }
+}
+
+fn control(tag: [u8; 3], value: &str) -> Field {
+    Field::Control {
+        tag: Tag::new(tag),
+        value: value.as_bytes().to_vec(),
+    }
+}
+
+/// A fictional record: its control number and agency (none when empty), its title, and
+/// its `773` fields.
+fn record(number: &str, agency: &str, title: &str, hosts: Vec<Field>) -> Record {
+    let mut fields = vec![control(*b"001", number)];
+    if !agency.is_empty() {
+        fields.push(control(*b"003", agency));
+    }
+    fields.push(data(*b"245", *b"10", &[(b'a', title)]));
+    fields.extend(hosts);
+    Record {
+        leader: *b"00000naa a2200000 a 4500",
+        fields,
+    }
+}
+
+fn host_field(w: &str, place: &str) -> Field {
+    data(*b"773", *b"0 ", &[(b'w', w), (b'g', place)])
+}
+
+fn file(records: &[Record]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for record in records {
+        record.write_iso2709(&mut out).unwrap();
+    }
+    out
+}
+
+fn open(path: &Path) -> ElzevirStore {
+    ElzevirStore::open(
+        &path.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap()
+}
+
+fn import(store: &ElzevirStore, records: &[Record]) {
+    let report = import_marc21(file(records).as_slice(), store, &ImportOptions::default()).unwrap();
+    assert_eq!(usize::try_from(report.imported).unwrap(), records.len());
+}
+
+/// `(part, entry, host)` for every link, by the parts' and hosts' titles.
+fn links(path: &Path) -> Vec<(String, i64, String)> {
+    let connection = rusqlite::Connection::open(path.join("elzevir.db")).unwrap();
+    let mut query = connection
+        .prepare(
+            "SELECT p.title, h.entry, o.title FROM instance_hosts h
+             JOIN instances p ON p.id = h.part_id JOIN instances o ON o.id = h.host_id
+             ORDER BY p.title, h.entry",
+        )
+        .unwrap();
+    query
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// `(host, entry, part)` for every part a host names, by their titles.
+fn named_parts(path: &Path) -> Vec<(String, i64, String)> {
+    let connection = rusqlite::Connection::open(path.join("elzevir.db")).unwrap();
+    let mut query = connection
+        .prepare(
+            "SELECT h.title, n.entry, p.title FROM instance_parts n
+             JOIN instances h ON h.id = n.host_id JOIN instances p ON p.id = n.part_id
+             ORDER BY h.title, n.entry",
+        )
+        .unwrap();
+    query
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn part_field(w: &str, title: &str) -> Field {
+    data(*b"774", *b"0 ", &[(b't', title), (b'w', w)])
+}
+
+/// A collection naming two parts of this catalog and one from elsewhere, and its parts.
+fn collection() -> Vec<Record> {
+    vec![
+        record(
+            "800",
+            "XX-Ficticia",
+            "Coletânea inventada",
+            vec![
+                part_field("(XX-Ficticia)801", "Conto um"),
+                part_field("(XX-Outro)555", "Conto de fora"),
+                part_field("802", "Conto dois"),
+            ],
+        ),
+        record("801", "XX-Ficticia", "Conto um", Vec::new()),
+        record("802", "XX-Ficticia", "Conto dois", Vec::new()),
+    ]
+}
+
+fn link(part: &str, entry: i64, host: &str) -> (String, i64, String) {
+    (part.to_owned(), entry, host.to_owned())
+}
+
+fn version(path: &Path, title: &str) -> i64 {
+    rusqlite::Connection::open(path.join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT row_version FROM instances WHERE title = ?1",
+            [title],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+/// A host, three parts naming it in each way `$w` can, and two parts whose hosts are not
+/// in the catalog.
+fn catalog() -> Vec<Record> {
+    vec![
+        record("900", "XX-Ficticia", "Revista inventada", Vec::new()),
+        record(
+            "901",
+            "XX-Ficticia",
+            "Artigo um",
+            vec![host_field("(XX-Ficticia)900", "v. 1, p. 1-9")],
+        ),
+        record(
+            "902",
+            "",
+            "Artigo dois",
+            vec![host_field("900", "v. 1, p. 10-19")],
+        ),
+        record(
+            "903",
+            "XX-Ficticia",
+            "Artigo três",
+            vec![
+                host_field("(XX-Outro)123", "v. 9"),
+                host_field("(XX-Outro)900", "v. 2"),
+            ],
+        ),
+        record(
+            "904",
+            "XX-Ficticia",
+            "Artigo quatro",
+            vec![host_field("(XX-Outro)123", "v. 3")],
+        ),
+        record(
+            "905",
+            "XX-Ficticia",
+            "Artigo cinco",
+            vec![data(
+                *b"773",
+                *b"0 ",
+                &[(b't', "Revista inventada"), (b'g', "v. 4")],
+            )],
+        ),
+    ]
+}
+
+#[test]
+fn each_dollar_w_links_the_one_record_with_that_control_number() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(&store, &catalog());
+    drop(store);
+    assert_eq!(
+        links(dir.path()),
+        [
+            link("Artigo dois", 0, "Revista inventada"),
+            // The first entry names no record; the second names the host by number, its
+            // agency unknown here (Koha's second try).
+            link("Artigo três", 1, "Revista inventada"),
+            link("Artigo um", 0, "Revista inventada"),
+        ]
+    );
+}
+
+#[test]
+fn linked_and_described_hosts_export_byte_for_byte() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(&store, &catalog());
+    let mut out = Vec::new();
+    export_marc21(&store, &mut out, &ExportOptions::default()).unwrap();
+    assert_eq!(out, file(&catalog()));
+}
+
+#[test]
+fn a_host_stored_after_its_parts_links_them_and_raises_their_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let records = catalog();
+    import(&store, &records[1..]);
+    let before = version(dir.path(), "Artigo um");
+    import(&store, &records[..1]);
+    drop(store);
+    assert_eq!(links(dir.path()).len(), 3);
+    assert_eq!(version(dir.path(), "Artigo um"), before + 1);
+    assert_eq!(version(dir.path(), "Artigo quatro"), 1);
+}
+
+#[test]
+fn a_number_two_records_share_links_only_with_its_agency() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(
+        &store,
+        &[
+            record("900", "XX-Ficticia", "Revista A", Vec::new()),
+            record("900", "XX-Outro", "Revista B", Vec::new()),
+            record(
+                "1",
+                "",
+                "Parte sem agência",
+                vec![host_field("900", "p. 1")],
+            ),
+            record(
+                "2",
+                "",
+                "Parte de B",
+                vec![host_field("(XX-Outro)900", "p. 2")],
+            ),
+            record(
+                "3",
+                "",
+                "Parte de C",
+                vec![host_field("(XX-Nenhum)900", "p. 3")],
+            ),
+        ],
+    );
+    drop(store);
+    assert_eq!(links(dir.path()), [link("Parte de B", 0, "Revista B")]);
+}
+
+#[test]
+fn a_part_is_never_its_own_host_nor_its_hosts_host() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(
+        &store,
+        &[
+            record("1", "XX", "Primeiro", vec![host_field("(XX)2", "")]),
+            record(
+                "2",
+                "XX",
+                "Segundo",
+                vec![host_field("(XX)1", ""), host_field("(XX)2", "")],
+            ),
+            record(
+                "3",
+                "XX",
+                "Terceiro",
+                vec![host_field("(XX)1", "a"), host_field("1", "b")],
+            ),
+        ],
+    );
+    drop(store);
+    // "Segundo" links to "Primeiro" when it is stored, and names itself too; "Primeiro"
+    // names "Segundo" back, which would close a circle; "Terceiro" names "Primeiro" twice
+    // and is linked once.
+    assert_eq!(
+        links(dir.path()),
+        [
+            link("Segundo", 0, "Primeiro"),
+            link("Terceiro", 0, "Primeiro"),
+        ]
+    );
+}
+
+#[test]
+fn each_part_a_host_names_links_whenever_either_is_stored() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let records = collection();
+    // The first part comes before the host, the second after it.
+    import(&store, &records[1..2]);
+    import(&store, &records[..1]);
+    let named = version(dir.path(), "Coletânea inventada");
+    import(&store, &records[2..]);
+    drop(store);
+    assert_eq!(
+        named_parts(dir.path()),
+        [
+            link("Coletânea inventada", 0, "Conto um"),
+            link("Coletânea inventada", 2, "Conto dois"),
+        ]
+    );
+    // The late part gave the host a new version, as a late host does to a part.
+    assert_eq!(version(dir.path(), "Coletânea inventada"), named + 1);
+    assert!(links(dir.path()).is_empty());
+}
+
+#[test]
+fn named_parts_export_byte_for_byte() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(&store, &collection());
+    let mut out = Vec::new();
+    export_marc21(&store, &mut out, &ExportOptions::default()).unwrap();
+    assert_eq!(out, file(&collection()));
+}
+
+#[test]
+fn a_host_never_names_as_its_part_an_instance_it_is_part_of() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(
+        &store,
+        &[
+            record(
+                "1",
+                "XX",
+                "Primeiro",
+                vec![
+                    host_field("(XX)2", ""),
+                    part_field("(XX)2", "Segundo"),
+                    part_field("(XX)3", "Terceiro"),
+                ],
+            ),
+            record("2", "XX", "Segundo", vec![part_field("(XX)1", "Primeiro")]),
+            record("3", "XX", "Terceiro", Vec::new()),
+        ],
+    );
+    drop(store);
+    // "Primeiro" is part of "Segundo" by its own `773` and by the `774` of "Segundo",
+    // which agree; it names "Segundo" as its part too, which would close a circle.
+    assert_eq!(links(dir.path()), [link("Primeiro", 0, "Segundo")]);
+    assert_eq!(
+        named_parts(dir.path()),
+        [
+            link("Primeiro", 1, "Terceiro"),
+            link("Segundo", 0, "Primeiro"),
+        ]
+    );
+}
+
+#[test]
+fn the_migration_reads_the_hosts_and_parts_of_records_stored_before_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let mut records = catalog();
+    records.extend(collection());
+    import(&store, &records);
+    drop(store);
+    let expected = (links(dir.path()), named_parts(dir.path()));
+    assert_eq!(expected.1.len(), 2);
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "DELETE FROM statements WHERE subject_kind = 3 AND parent IS NULL
+               AND property = (SELECT id FROM ontology_names WHERE name = 'relation');
+             DROP TABLE instance_parts; DROP TABLE part_keys;
+             DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers;
+             DROP TABLE subscription_history;
+             DROP TABLE content_versions; PRAGMA user_version = 142;",
+        )
+        .unwrap();
+    let store = open(dir.path());
+    let mut out = Vec::new();
+    export_marc21(&store, &mut out, &ExportOptions::default()).unwrap();
+    assert_eq!(out, file(&records));
+    drop(store);
+    assert_eq!((links(dir.path()), named_parts(dir.path())), expected);
+}
+
+#[test]
+fn the_parts_migration_rebuilds_the_host_index_of_the_step_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let mut records = catalog();
+    records.extend(collection());
+    import(&store, &records);
+    drop(store);
+    let expected = (links(dir.path()), named_parts(dir.path()));
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "DELETE FROM instance_hosts;
+             DROP TABLE instance_parts; DROP TABLE part_keys;
+             DROP TABLE content_versions; PRAGMA user_version = 145;",
+        )
+        .unwrap();
+    drop(open(dir.path()));
+    assert_eq!((links(dir.path()), named_parts(dir.path())), expected);
+}
+
+#[test]
+fn the_rdf_of_a_linked_instance_names_its_hosts_and_parts() {
+    use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
+    use elzevir_domain::catalog::InstanceId;
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(&store, &catalog()[..2]);
+    import(&store, &collection());
+    let base = IriBase::new("https://biblioteca.example/bf");
+    let turtle = |id| {
+        export_rdf(&store, InstanceId(id), RdfFormat::Turtle, &base)
+            .unwrap()
+            .unwrap()
+    };
+    // The journal (1) has the article (2) by the article's `773`; the collection (3) has
+    // its stories (4, 5) by its own `774`, and each story is part of it.
+    assert!(turtle(1).contains("bf:hasPart <https://biblioteca.example/bf/instances/2>"));
+    assert!(turtle(2).contains("bf:partOf <https://biblioteca.example/bf/instances/1>"));
+    let collection = turtle(3);
+    for part in [4, 5] {
+        let expected = format!("bf:hasPart <https://biblioteca.example/bf/instances/{part}>");
+        assert!(collection.contains(&expected), "{collection}");
+    }
+    assert!(turtle(4).contains("bf:partOf <https://biblioteca.example/bf/instances/3>"));
+}
+
+#[test]
+fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
+    use elzevir_app::host_view::{HostReader, ShownHost};
+    use elzevir_domain::catalog::InstanceId;
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let mut records = catalog();
+    records.extend(collection());
+    import(&store, &records);
+    let ids: Vec<InstanceId> = (1..=9).map(InstanceId).collect();
+    let hosts = store.hosts_of(&ids).unwrap();
+    // "Artigo um" (2) is in the journal (1) at "v. 1, p. 1-9".
+    let one = &hosts[&InstanceId(2)];
+    assert_eq!(one.entries.len(), 1);
+    assert!(
+        matches!(&one.entries[0].host, ShownHost::Linked(host) if host.title == "Revista inventada")
+    );
+    assert_eq!(one.entries[0].place.as_deref(), Some("v. 1, p. 1-9"));
+    // "Artigo quatro" (5) names a host outside the catalog: its numbers are shown.
+    let four = &hosts[&InstanceId(5)];
+    assert!(matches!(&four.entries[0].host, ShownHost::Described(host)
+        if host.title.is_none() && host.numbers == ["(XX-Outro)123"]));
+    // "Artigo cinco" (6) describes the journal by title only.
+    assert!(
+        matches!(&hosts[&InstanceId(6)].entries[0].host, ShownHost::Described(host)
+        if host.title.as_deref() == Some("Revista inventada"))
+    );
+    // The journal has three parts; the collection (7) has two, and each story shows it
+    // as its host through the collection's `774`.
+    assert_eq!(hosts[&InstanceId(1)].parts, 3);
+    assert_eq!(hosts[&InstanceId(7)].parts, 2);
+    let first_story = &hosts[&InstanceId(8)];
+    assert!(
+        matches!(&first_story.entries[0].host, ShownHost::Linked(host) if host.title == "Coletânea inventada")
+    );
+
+    let parts = store.parts_of(InstanceId(1)).unwrap().unwrap();
+    assert_eq!(parts.total, 3);
+    let listed: Vec<(&str, Option<&str>)> = parts
+        .parts
+        .iter()
+        .map(|part| (part.part.title.as_str(), part.place.as_deref()))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("Artigo dois", Some("v. 1, p. 10-19")),
+            ("Artigo três", Some("v. 2")),
+            ("Artigo um", Some("v. 1, p. 1-9")),
+        ]
+    );
+    assert!(store.parts_of(InstanceId(99)).unwrap().is_none());
+}

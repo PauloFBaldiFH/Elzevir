@@ -193,7 +193,8 @@ fn stale_competitor_and_replay_have_no_audit_or_outbox_side_effects() {
             &c,
             "SELECT count(*) FROM effect_outbox WHERE json_extract(payload,'$.instance')=1"
         ),
-        2
+        // The draft's reindex for the staff's state filter, then the two versions'.
+        3
     );
 }
 #[test]
@@ -214,7 +215,8 @@ fn writer_failure_rolls_back_object_version_head_audit_and_effect() {
     assert_eq!(store.snapshot(D).unwrap().0.primary().unwrap(), &first);
     assert_eq!(count(&c, "SELECT count(*) FROM repo_objects"), 1);
     assert_eq!(count(&c, "SELECT count(*) FROM repo_versions"), 1);
-    assert_eq!(count(&c, "SELECT count(*) FROM effect_outbox"), 1);
+    // The draft's reindex and the publication's.
+    assert_eq!(count(&c, "SELECT count(*) FROM effect_outbox"), 2);
     assert_eq!(
         count(
             &c,
@@ -280,14 +282,15 @@ fn staff_verification_only_reindexes_a_current_public_link_when_health_changes()
         ),
         3
     );
-    assert_eq!(count(&c, "SELECT count(*) FROM effect_outbox"), 3);
+    // The draft's reindex, publication's, and the two changes of health.
+    assert_eq!(count(&c, "SELECT count(*) FROM effect_outbox"), 4);
     let current = store
         .commit_version(actor(), 4, upload(2, Some(1)), object(2))
         .unwrap();
     store
         .record_integrity(actor(), 5, first.version, r::Integrity::Missing)
         .unwrap();
-    assert_eq!(count(&c, "SELECT count(*) FROM effect_outbox"), 4);
+    assert_eq!(count(&c, "SELECT count(*) FROM effect_outbox"), 5);
     assert!(
         c.execute("UPDATE repo_files SET current_seq=1", [])
             .is_err()

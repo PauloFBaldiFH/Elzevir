@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "externalBin": ["binaries/elzevir"],
+    "licenseFile": "binaries/LICENSE",
+    "resources": {
+      "bundle/no-self-update": ".elzevir-no-self-update",
+      "binaries/LICENSE": "LICENSE"
+    }
+  }
+}

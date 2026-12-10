@@ -9,16 +9,18 @@ use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoti
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notices::{
     NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue, NoticeQueueError, PendingNotice,
+    SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::due_notice::Transports as MessageBy;
 use elzevir_domain::notice::{
     NoticeLevel, NoticeSettings, OverdueLevel, Transport, Transports, checked_levels, days_overdue,
     sends_on, transports, triggered,
 };
-use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_text};
+use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_short_text, checked_text};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -27,6 +29,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
+use crate::notice_destinations::destinations;
 use crate::restrictions::restrict_for_overdues;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
@@ -142,9 +145,21 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
         })?
         .collect::<rusqlite::Result<_>>()?;
     texts.sort_by_key(|(kind, _)| *kind);
+    let mut statement = connection.prepare("SELECT kind, body FROM notice_short_texts")?;
+    let mut short_texts: Vec<(NoticeTextKind, String)> = statement
+        .query_map([], |row| {
+            let kind: String = row.get(0)?;
+            let kind = NoticeTextKind::from_name(&kind).ok_or_else(|| {
+                rusqlite::Error::FromSqlConversionFailure(0, Type::Text, "no such kind".into())
+            })?;
+            Ok((kind, row.get(1)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    short_texts.sort_by_key(|(kind, _)| *kind);
     Ok(NoticeRules {
         overdue,
         texts,
+        short_texts,
         due: crate::due_notices::of_categories(connection)?,
     })
 }
@@ -170,6 +185,35 @@ pub(crate) fn set_text(
             .execute(
                 "INSERT INTO notice_texts (kind, subject, body) VALUES (?1, ?2, ?3)",
                 params![kind.as_str(), text.subject, text.body],
+            )
+            .map_err(storage)?;
+    }
+    Ok(WriteOutput::Circulation(CirculationOutput::NoticeTextSet))
+}
+
+/// Applies `circ.set_short_notice_text`: the library's short text of a notice for the
+/// phone, or none for the built-in one (docs/specs/circulation/message-preferences.md,
+/// item 23).
+pub(crate) fn set_short_text(
+    connection: &Connection,
+    kind: NoticeTextKind,
+    text: Option<&str>,
+) -> Applied {
+    let text = text
+        .map(|text| checked_short_text(kind, text))
+        .transpose()
+        .map_err(|error| CommandFailed::Rejected(WriteRefusal::Circulation(error.into())))?;
+    connection
+        .execute(
+            "DELETE FROM notice_short_texts WHERE kind = ?1",
+            [kind.as_str()],
+        )
+        .map_err(storage)?;
+    if let Some(text) = text {
+        connection
+            .execute(
+                "INSERT INTO notice_short_texts (kind, body) VALUES (?1, ?2)",
+                params![kind.as_str(), text],
             )
             .map_err(storage)?;
     }
@@ -404,14 +448,23 @@ fn pending(
 ) -> rusqlite::Result<Vec<PendingNotice>> {
     let mut statement = connection.prepare_cached(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
-                n.hold_until, p.address, t.subject, t.body, n.kind
+                n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
+                n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
+                g.reason
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
+         LEFT JOIN notice_suggestions g ON g.notice_id = n.id
          LEFT JOIN notice_texts t
-             ON t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+             ON n.transport <> 'mobile'
+            AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN telegram_links l
+             ON n.transport = 'mobile' AND l.patron_id = n.patron_id AND l.number = n.to_address
+         LEFT JOIN notice_short_texts s
+             ON n.transport = 'mobile'
+            AND s.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
-           AND (n.transport <> 'email' OR n.to_address IS NOT NULL)
+           AND (n.transport = 'print' OR n.to_address IS NOT NULL)
          ORDER BY n.id LIMIT ?1",
     )?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
@@ -420,7 +473,12 @@ fn pending(
             let first: Option<String> = row.get(2)?;
             let surname: String = row.get(3)?;
             let kind: String = row.get(11)?;
-            let about = about(&kind, row.get(6)?, row.get(7)?).ok_or_else(|| {
+            let suggested = Suggested {
+                title: row.get(14)?,
+                author: row.get(15)?,
+                reason: row.get(16)?,
+            };
+            let about = about(&kind, row.get(6)?, row.get(7)?, suggested).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
             })?;
             Ok(PendingNotice {
@@ -436,9 +494,15 @@ fn pending(
                     .filter(|email| !email.trim().is_empty()),
                 about,
                 items: Vec::new(),
-                text: match (row.get(9)?, row.get(10)?) {
-                    (Some(subject), Some(body)) => Some(NoticeText { subject, body }),
-                    _ => None,
+                chat: row.get(13)?,
+                // A notice to the phone carries the library's short text in the body.
+                text: if row.get(12)? {
+                    Some(NoticeText {
+                        subject: row.get(9)?,
+                        body: row.get(10)?,
+                    })
+                } else {
+                    None
                 },
             })
         })?
@@ -452,15 +516,37 @@ fn pending(
         .collect()
 }
 
-/// What a stored notice is about: an overdue level, the last day of a waiting hold, or
-/// loans due soon or today.
-fn about(kind: &str, level: Option<i64>, hold_until: Option<String>) -> Option<NoticeAbout> {
+/// What a decision notice keeps of its suggestion; all `None` for other notices.
+struct Suggested {
+    title: Option<String>,
+    author: Option<String>,
+    reason: Option<String>,
+}
+
+/// What a stored notice is about: an overdue level, the last day of a waiting hold, loans
+/// due soon or today, or a decision on a purchase suggestion.
+fn about(
+    kind: &str,
+    level: Option<i64>,
+    hold_until: Option<String>,
+    suggested: Suggested,
+) -> Option<NoticeAbout> {
+    if let Some(NoticeTextKind::Suggestion(decision)) = NoticeTextKind::from_name(kind) {
+        return Some(NoticeAbout::Suggestion(SuggestionAbout {
+            decision,
+            title: suggested.title?,
+            author: suggested.author,
+            reason: suggested.reason,
+        }));
+    }
     match (kind, level, hold_until) {
         ("OVERDUE", Some(level), None) => NoticeLevel::from_number(level).map(NoticeAbout::Overdue),
         ("HOLD", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldWaiting),
         ("ADVANCE", None, None) => Some(NoticeAbout::Advance),
         ("DUE", None, None) => Some(NoticeAbout::Due),
         ("RENEWAL", None, None) => Some(NoticeAbout::AutoRenewal),
+        ("CHECKOUT", None, None) => Some(NoticeAbout::Checkout),
+        ("CHECKIN", None, None) => Some(NoticeAbout::Checkin),
         _ => None,
     }
 }
@@ -517,6 +603,18 @@ impl NoticeQueue for ElzevirStore {
             .read(|c| pending(c, Transport::Print, limit))
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
+
+    fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
+        self.readers()
+            .read(|c| pending(c, Transport::Mobile, limit))
+            .map_err(|error| NoticeQueueError(error.to_string()))
+    }
+
+    fn telegram_offset(&self) -> Result<i64, NoticeQueueError> {
+        self.readers()
+            .read(crate::telegram::next_update)
+            .map_err(|error| NoticeQueueError(error.to_string()))
+    }
 }
 
 /// A hold now waiting at its pickup branch, for its notice.
@@ -532,9 +630,8 @@ pub(crate) struct WaitingHold {
 }
 
 /// Queues the notice of a hold that has just started waiting, by the patron's "hold
-/// waiting" preference: an e-mail to a patron without an address goes on paper, once
-/// (docs/specs/circulation/message-preferences.md, item 7). SMS waits for its sender, so a
-/// preference with SMS alone goes on paper too.
+/// waiting" preference: each transport the patron can get, and one printed notice in place
+/// of those the patron cannot (docs/specs/circulation/message-preferences.md, item 7).
 ///
 /// Koha: `C4::Reserves::_koha_notify_reserve`, called by `ModReserveAffect` unless the hold
 /// was already waiting.
@@ -543,27 +640,27 @@ pub(crate) fn queue_hold_notice(
     hold: &WaitingHold,
     at: &Zoned,
 ) -> rusqlite::Result<()> {
-    let wanted: Option<(bool, Option<String>)> = connection
+    let wanted: Option<(bool, bool)> = connection
         .query_row(
-            "SELECT d.email, p.email FROM patrons p
-             JOIN due_notice_preferences d ON d.patron_id = p.id AND d.kind = 'HOLD'
-             WHERE p.id = ?1",
+            "SELECT email, sms FROM due_notice_preferences
+             WHERE patron_id = ?1 AND kind = 'HOLD'",
             [hold.patron.0],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
-    let Some((by_email, email)) = wanted else {
+    let Some((email, sms)) = wanted else {
         return Ok(());
     };
-    let wanted = Transports {
-        email: by_email,
-        print: !by_email,
-    };
-    let email = email.filter(|email| !email.trim().is_empty());
-    for transport in transports(wanted, email.is_some()) {
-        let address = (transport == Transport::Email)
-            .then(|| email.as_deref().map(str::trim))
-            .flatten();
+    let mut printed = false;
+    for (transport, to) in destinations(connection, hold.patron, MessageBy { email, sms })? {
+        let transport = match to {
+            Some(_) => transport,
+            None if !printed => {
+                printed = true;
+                Transport::Print
+            }
+            None => continue,
+        };
         connection.execute(
             "INSERT INTO notices (patron_id, kind, branch_id, transport, to_address, day,
                                   created_at, hold_until)
@@ -572,7 +669,7 @@ pub(crate) fn queue_hold_notice(
                 hold.patron.0,
                 hold.pickup.0,
                 transport.as_str(),
-                address,
+                to,
                 at.date().to_string(),
                 at.to_string(),
                 hold.until.to_string()

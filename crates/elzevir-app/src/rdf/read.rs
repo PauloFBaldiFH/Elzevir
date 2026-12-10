@@ -13,7 +13,7 @@ use elzevir_domain::catalog::{
 };
 use elzevir_domain::statement::{Description, EntityKind, Resource, Statement, Value};
 
-use super::{BF, HeldItem, IriBase, MADSRDF, Node, Object, RDF, RDFS};
+use super::{BF, BFLC, HeldItem, IriBase, MADSRDF, Node, Object, RDF, RDFS};
 use crate::catalog::{
     AuthorityLink, ItemStatus, NamePart, NewContribution, NewIdentifier, NewInstance, NewNote,
     NewRecord, NewSubject, NewWorkRelation,
@@ -127,7 +127,9 @@ impl Reader<'_> {
                 "expressionOf" if record.hub.is_none() => {
                     record.hub = iri_of(object)
                         .and_then(|iri| self.id_of(iri, EntityKind::Hub))
-                        .map(elzevir_domain::catalog::HubId);
+                        .map(|id| {
+                            crate::catalog::HubLink::Stored(elzevir_domain::catalog::HubId(id))
+                        });
                 }
                 "contribution" => {
                     if let Some(contribution) = self.contribution(object) {
@@ -188,7 +190,19 @@ impl Reader<'_> {
         let mut published = false;
         for (name, object) in bf_properties(node) {
             match name {
-                "instanceOf" | "hasItem" => {}
+                // A cover is not fetched from RDF (covers.md, item 13), and a deposit's
+                // supplements are the repository's, not statements (deposit.md, stage 5,
+                // item 24).
+                "instanceOf" | "hasItem" | "coverArt" => {}
+                // Links to the catalog's own Instances are derived from the host entries
+                // and named parts, which the `bf:relation` statements carry
+                // (parts-and-host.md, item 18).
+                "partOf" | "hasPart"
+                    if iri_of(object)
+                        .and_then(|iri| self.base.entity_of(iri))
+                        .is_some_and(|linked| linked.entity == EntityKind::Instance) => {}
+                "supplementaryContent"
+                    if iri_of(object).is_some_and(|iri| self.base.is_deposit_part(iri)) => {}
                 "title" if !titled && main_title(object).is_some() => {
                     titled = true;
                     main_title(object)
@@ -295,18 +309,25 @@ impl Reader<'_> {
             role_term,
             primary,
             identifiers: links(agent),
+            authority: None,
         })
     }
 
     fn subject(node: &Node) -> Option<NewSubject> {
         let kind = subject_kind(node)?;
         let heading = label(node)?;
+        let uncontrolled = node
+            .types
+            .iter()
+            .any(|iri| *iri == format!("{BFLC}Uncontrolled"));
         let thesaurus = bf_values(node, "source")
             .find_map(|source| match source {
                 Object::Node(source) => bf_values(source, "code").find_map(plain),
                 _ => None,
             })
-            .map(str::to_owned);
+            .map(str::to_owned)
+            // An uncontrolled term names no list (local-subjects.md, item 12).
+            .filter(|_| !uncontrolled);
         let components = mads_list(node, "componentList");
         let (subdivisions, name, elements) = match components {
             Some(components) => {
@@ -334,9 +355,11 @@ impl Reader<'_> {
             kind,
             heading,
             thesaurus,
+            uncontrolled,
             subdivisions,
             name_parts,
             identifiers: links(node),
+            authority: None,
         })
     }
 
@@ -876,14 +899,29 @@ fn identifier_link(object: &Object) -> Option<AuthorityLink> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rdf::record::tests::{items, record};
+    use crate::covers::CoverId;
+    use crate::rdf::record::tests::{deposit, items, record};
     use crate::rdf::{read_turtle, record_graph, write_turtle};
 
     #[test]
     fn a_written_record_is_read_back_as_it_was() {
         let base = IriBase::new("https://biblioteca.example/bf/");
         let stored = record();
-        let text = write_turtle(&record_graph(&stored, &items(), &base));
+        let base = base.with_server("https://biblioteca.example");
+        let text = write_turtle(&record_graph(
+            &stored,
+            &items(),
+            &[CoverId(4)],
+            Some(&deposit()),
+            // Links to other Instances are derived, so reading them back adds nothing
+            // (parts-and-host.md, item 18).
+            &crate::export::InstanceLinks {
+                hosts: vec![InstanceId(90)],
+                parts: vec![InstanceId(91), InstanceId(92)],
+            },
+            &base,
+        ));
+        assert!(text.contains("bf:hasPart"), "{text}");
         let read = records_from(&read_turtle(&text).unwrap(), &base);
         let mut record = stored.record;
         // Publication permission is local policy and is not asserted by the RDF graph.

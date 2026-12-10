@@ -1,0 +1,7 @@
+{# One news item or page read whole; `content` is a ReadContent. #}
+<article class="content-body content-read">
+  {% if !content.own_heading %}<h1 class="content-title">{{ content.title }}</h1>{% endif %}
+  {% if let Some(day) = content.day %}<p class="content-day">{{ t.get_with("content-published-on", "day", day) }}</p>{% endif %}
+  {{ content.html|safe }}
+  {% if let Some(edit) = content.edit %}<p class="content-edit"><a class="tool-btn" href="{{ edit }}">{{ t.get("board-edit") }}</a></p>{% endif %}
+</article>

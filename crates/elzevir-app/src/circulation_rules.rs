@@ -115,6 +115,25 @@ pub enum CirculationCommand {
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
+    /// Sets the library's short text of a notice for the phone, or goes back to the built-in
+    /// one (docs/specs/circulation/message-preferences.md, item 23).
+    SetShortNoticeText {
+        /// Which notice.
+        kind: NoticeTextKind,
+        /// The text; `None` is the built-in one.
+        text: Option<String>,
+    },
+    /// Applies what the Telegram bot read: chats linked to the patrons with a number, or
+    /// unlinked, and the next message to read
+    /// (docs/specs/circulation/message-preferences.md, item 26).
+    ReadTelegram {
+        /// The changes, in the order the bot read them.
+        changes: Vec<crate::notices::TelegramChange>,
+        /// The first message the next reading asks for.
+        next_update: i64,
+        /// When.
+        at: Zoned,
+    },
     /// Records what became of a notice the sender tried (docs/specs/circulation/notices.md).
     MarkNotice {
         /// The notice.
@@ -185,6 +204,8 @@ impl CirculationCommand {
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
             Self::SetNoticeText { .. } => "circ.set_notice_text",
+            Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
+            Self::ReadTelegram { .. } => "circ.read_telegram",
             Self::LiftRestriction { .. } => "circ.lift_restriction",
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
@@ -221,6 +242,8 @@ pub struct NoticeRules {
     pub overdue: Vec<OverdueNoticeRule>,
     /// The texts the library wrote, in place of the built-in ones.
     pub texts: Vec<(NoticeTextKind, NoticeText)>,
+    /// The short texts for the phone the library wrote.
+    pub short_texts: Vec<(NoticeTextKind, String)>,
     /// The message preferences of each category with any.
     pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
@@ -244,6 +267,13 @@ pub enum NoticeChange {
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
+    /// `circ.set_short_notice_text`.
+    ShortText {
+        /// Which notice.
+        kind: NoticeTextKind,
+        /// The text; `None` is the built-in one.
+        text: Option<String>,
+    },
 }
 
 impl NoticeChange {
@@ -253,6 +283,7 @@ impl NoticeChange {
         match self {
             Self::Overdue(rule) => CirculationCommand::SetOverdueNoticeRule(rule),
             Self::Text { kind, text } => CirculationCommand::SetNoticeText { kind, text },
+            Self::ShortText { kind, text } => CirculationCommand::SetShortNoticeText { kind, text },
             Self::Due { category, notices } => {
                 CirculationCommand::SetDueNotices { category, notices }
             }
@@ -336,6 +367,12 @@ pub enum CirculationOutput {
     NoticeMarked,
     /// A notice's text was set or went back to the built-in one.
     NoticeTextSet,
+    /// What the Telegram bot read was applied: for each change, how many patrons its chat
+    /// is now linked to (0 for an unlink, or a number no patron has).
+    TelegramRead {
+        /// Patrons linked, by change.
+        linked: Vec<usize>,
+    },
     /// How many overdue notices the daily run queued.
     OverdueNoticesQueued {
         /// Notices queued.
@@ -487,6 +524,7 @@ impl CirculationRefusal {
             Self::NoticeText(NoticeTextError::Empty) => "notices-error-text-empty",
             Self::NoticeText(NoticeTextError::TooLong) => "notices-error-text-long",
             Self::NoticeText(NoticeTextError::SubjectLines) => "notices-error-text-subject",
+            Self::NoticeText(NoticeTextError::ShortLines) => "notices-error-text-short-lines",
             Self::NoticeText(NoticeTextError::UnknownPlaceholder(_)) => {
                 "notices-error-text-placeholder"
             }

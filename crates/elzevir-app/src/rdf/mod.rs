@@ -5,6 +5,7 @@
 //! The trees are built from the model alone, never from the stored MARC record: what the
 //! RDF says is what the catalogue holds.
 
+mod deposit;
 mod items;
 mod mads;
 mod parse;
@@ -27,7 +28,9 @@ use std::num::NonZeroUsize;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 
 use crate::catalog::CatalogReadError;
+use crate::covers::CoverId;
 use crate::export::{ExportError, RecordSource, stored_record};
+use crate::repository::{DepositId, DigitalCollectionId, FileId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 
 /// The BIBFRAME namespace.
@@ -38,6 +41,8 @@ pub const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 pub const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
 /// The MADS/RDF namespace, for links to authority records.
 pub const MADSRDF: &str = "http://www.loc.gov/mads/rdf/v1#";
+/// The LC BIBFRAME extension namespace, for `bflc:Uncontrolled`.
+pub const BFLC: &str = "http://id.loc.gov/ontologies/bflc/";
 
 /// The syntax of an RDF export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +69,10 @@ pub fn export_rdf<S: RecordSource + ?Sized>(
         return Ok(None);
     };
     let items = source.held_items(instance)?;
-    let graph = record_graph(&stored, &items, base);
+    let covers = source.cover_ids(instance)?;
+    let deposit = source.deposit(instance)?;
+    let links = source.instance_links(instance)?;
+    let graph = record_graph(&stored, &items, &covers, deposit.as_ref(), &links, base);
     Ok(Some(match format {
         RdfFormat::Turtle => write_turtle(&graph),
         RdfFormat::RdfXml => write_rdf_xml(&graph),
@@ -118,7 +126,10 @@ pub fn export_rdf_catalog<W: Write, S: RecordSource + ?Sized>(
         after = Some(last.instance);
         for stored in &records {
             let items = source.held_items(stored.instance)?;
-            let graph = record_graph(stored, &items, base);
+            let covers = source.cover_ids(stored.instance)?;
+            let deposit = source.deposit(stored.instance)?;
+            let links = source.instance_links(stored.instance)?;
+            let graph = record_graph(stored, &items, &covers, deposit.as_ref(), &links, base);
             out.write_all(format.blocks(&graph).as_bytes())?;
             written = written.saturating_add(1);
         }
@@ -278,15 +289,77 @@ pub fn literal(text: &str) -> Object {
 }
 
 /// Where the IRIs of the catalogue's own resources start, such as
-/// `https://biblioteca.example/bibframe`.
+/// `https://biblioteca.example/bibframe`, and the server's address when the export knows
+/// it, for the addresses of the covers (covers.md, item 13).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct IriBase(String);
+pub struct IriBase {
+    base: String,
+    server: Option<String>,
+}
 
 impl IriBase {
     /// The base `base`, without a trailing slash.
     #[must_use]
     pub fn new(base: &str) -> Self {
-        Self(base.trim_end_matches('/').to_owned())
+        Self {
+            base: base.trim_end_matches('/').to_owned(),
+            server: None,
+        }
+    }
+
+    /// The same base, for an export that knows the server's address `origin`, such as
+    /// `https://biblioteca.example`.
+    #[must_use]
+    pub fn with_server(self, origin: &str) -> Self {
+        Self {
+            server: Some(origin.trim_end_matches('/').to_owned()),
+            ..self
+        }
+    }
+
+    /// The IRI of a cover, a `bf:CoverArt`.
+    #[must_use]
+    pub fn cover(&self, cover: CoverId) -> String {
+        format!("{}/covers/{}", self.base, cover.0)
+    }
+
+    /// The address the server serves the cover's image at, when the export knows the
+    /// server's address.
+    #[must_use]
+    pub fn cover_image(&self, cover: CoverId) -> Option<String> {
+        Some(format!("{}{}", self.server.as_ref()?, cover.url()))
+    }
+
+    /// The address the server serves `path` at, when the export knows the server's
+    /// address.
+    #[must_use]
+    pub fn served(&self, path: &str) -> Option<String> {
+        Some(format!("{}{path}", self.server.as_ref()?))
+    }
+
+    /// The IRI of a deposit, a `bf:Item` (deposit.md, stage 5, item 24).
+    #[must_use]
+    pub fn deposit(&self, deposit: DepositId) -> String {
+        format!("{}/deposits/{:032x}", self.base, deposit.0)
+    }
+
+    /// The IRI of one of a deposit's files, a `bf:SupplementaryContent`.
+    #[must_use]
+    pub fn deposit_file(&self, deposit: DepositId, file: FileId) -> String {
+        format!("{}/files/{:032x}", self.deposit(deposit), file.0)
+    }
+
+    /// Whether `iri` is one of the deposits' resources, which the RDF import leaves out.
+    #[must_use]
+    pub fn is_deposit_part(&self, iri: &str) -> bool {
+        iri.strip_prefix(&self.base)
+            .is_some_and(|rest| rest.starts_with("/deposits/"))
+    }
+
+    /// The IRI of a digital collection, a `bf:Collection` (item 25).
+    #[must_use]
+    pub fn digital_collection(&self, collection: DigitalCollectionId) -> String {
+        format!("{}/digital-collections/{:032x}", self.base, collection.0)
     }
 
     /// The IRI of a Hub, Work, Instance or Item.
@@ -298,14 +371,14 @@ impl IriBase {
             EntityKind::Instance => "instances",
             EntityKind::Item => "items",
         };
-        format!("{}/{kind}/{}", self.0, entity.id)
+        format!("{}/{kind}/{}", self.base, entity.id)
     }
 
     /// The Hub, Work, Instance or Item `iri` names, when it is one of the catalogue's.
     #[must_use]
     pub fn entity_of(&self, iri: &str) -> Option<EntityRef> {
         let (kind, id) = iri
-            .strip_prefix(&self.0)?
+            .strip_prefix(&self.base)?
             .strip_prefix('/')?
             .split_once('/')?;
         let entity = match kind {
@@ -323,7 +396,7 @@ impl IriBase {
     #[must_use]
     pub fn organization_of(&self, iri: &str) -> Option<BranchId> {
         let id = iri
-            .strip_prefix(&self.0)?
+            .strip_prefix(&self.base)?
             .strip_prefix("/organizations/")?
             .parse()
             .ok()?;
@@ -333,6 +406,6 @@ impl IriBase {
     /// The IRI of a unit of the library, a `bf:Organization`.
     #[must_use]
     pub fn organization(&self, branch: BranchId) -> String {
-        format!("{}/organizations/{}", self.0, branch.0)
+        format!("{}/organizations/{}", self.base, branch.0)
     }
 }

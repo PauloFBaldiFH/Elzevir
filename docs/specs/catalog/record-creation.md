@@ -7,7 +7,7 @@ Task 2.6 has two parts, each in its own PR:
 - **2.6a, writes:** the `catalog.add_instance` command and the routes that create a new family or a new Instance of an existing Work (items 1 to 12).
 - **2.6b, screen:** "+ New" in the Instance column, `Ctrl+N` for a new family, the new block already in editing mode, and continuous cataloging with values inherited from the preceding record (items 13 to 20).
 
-Deferred: creating a Work in the same Hub and suggesting "Group into a Hub" (§20 item 5), which depend on Hub editing, and adding a new item row, which belongs to the grid (2.7).
+Deferred: suggesting "Group into a Hub" for Works that already exist (§20 item 5), and adding a new item row, which belongs to the grid (2.7). Creating a Work in the same Hub is "+ Work" (items 23 to 28).
 
 ## 1. Behavior
 
@@ -48,13 +48,42 @@ Deferred: creating a Work in the same Hub and suggesting "Group into a Hub" (§2
 
 22. For catalogers, each Instance block has **"+ Like this one"**, which opens a form for a new Instance of the same Work already filled with everything from the source Instance (title, edition, publication, extent, series, notes, classes, and statements), except for identifiers (the column and `bf:identifiedBy` statements), which name only that Instance, administrative metadata (`bf:adminMetadata`: control number and dates), which describe the source record, and items, which the form does not contain. The form comes from `GET /equipe/acervo/instancia/{id}/nova?copiar=1`, with the same permissions as item 21, and creates through the route in item 6. The new Instance repeats neither ISBN nor items and exports MARC generated from the model without the fields found only in the source record (such as `012`, `092`, `595`, `852`, and `942`). Checked against an oracle record.
 
+### "+ Work": another expression or a related Work (catalog review, part 3)
+
+23. For catalogers, the Work column header has **"+ Work"**. It opens, below the family, a form for a new Work and its first Instance beside the Work in focus, or the Work of the Instance in focus, or the family's first Work ([listing](listing.md), item 45g). The form comes from `GET /equipe/acervo/instancia/{id}/nova-obra` (the Work of Instance `{id}`), with the permissions of item 21.
+24. The form starts by asking how the new Work stands to the stored one, as radio buttons named by the BIBFRAME property each one writes. The first is checked:
+    - **Another expression of the same work** (`bf:expressionOf`): a revised text or another version. Both Works become expressions of one `bf:Hub`.
+    - **Translation** (`bf:translationOf`): another expression in the same Hub, which also names the stored Work as its original.
+    - **Adaptation** (`bf:derivativeOf`), **Part of this Work** (`bf:partOf`), **Supplement** (`bf:supplementTo`) and **Continuation** (`bf:continues`): a different work. It gets only the typed relation to the stored Work and no Hub, since a Hub gathers the expressions of one work and not related works. The new Work is a family of its own.
+25. The new Work starts with the stored Work's classes, content, contributions, subjects and classification, each marked **"from the stored Work"** until confirmed or changed (as in item 18). Its title, languages and summary are its own, so they start empty. A contributor or subject whose kind and heading (and subdivisions) equal one of the stored Work's names **that same authority**, so the canvas shows it once with a cord to each Work; a heading the stored Work does not have is stored as when typed in a new family. The Instance part starts with the stored Instance's classes, and its title, when left empty, takes the new Work's title (item 9).
+26. `POST /equipe/acervo/obra/{id}/obras` creates it, with the requirements of item 7 and the body of item 5 plus `relation`, the property chosen. An unknown property answers 422 on the `relation` field, and an unknown Work answers 404. An expression or a translation goes through `catalog.add_expression` (`CatalogCommand::AddExpression`), in one transaction:
+    - If the stored Work is already in a Hub, the new Work joins that Hub, whose title does not change.
+    - Otherwise a Hub is created with the stored Work's title, and the stored Work joins it. The stored Work's version and its Instances' versions go up, and its Instances are reindexed, because their pages now show the Hub. Its history shows the change.
+    - The new Work and its Instance are stored as in `catalog.add_record`, with the Hub (`bf:expressionOf`, stored as the Work's Hub). A translation also stores `bf:translationOf` to the stored Work.
+    A related Work goes through `catalog.add_related_work` (`CatalogCommand::AddRelatedWork`), with the relation and no Hub. An unknown stored Work is refused with nothing written.
+27. Successful creation responds with 201, the new Instance, and the listing page that starts with the family: the Hub's family for an expression, whose place follows the Hub's title, or the new Work's family for a related Work (item 20).
+28. Out of scope: moving a Work into or out of a Hub after creation (part 6 of the catalog review, with the drag commands), joining two Works that already exist under a new Hub, and renaming the Hub, which its own block edits.
+
+### Possible duplicates (catalog review, part 7)
+
+29. Creating never checks silently and never blocks: a record that may already be in the catalog is a warning, and **"Create anyway"** stores it as usual. The rule lives in one function of the app (`duplicates::candidates`), which the routes call; the screen only shows its answer.
+30. **Same ISBN.** A new Instance (a new family, "+ Instance", "+ Like this one", or "+ Work") whose ISBN, in either form, is the ISBN of a stored Instance has that Instance as a candidate. The ISBN is compared as its 13-digit match key, the same key importing and the search field use ([record matching](record-matching.md); [barcode scan](barcode-scan.md)); the oldest Instance with the key is the one shown.
+31. **Same title and author.** A new family also has as candidates the Works found by the catalog's own search for the words of the title proper and the main contributor's first name part (the surname, as the heading reads), as Koha's `FindDuplicate` searches title and author when there is no ISBN. A hit counts only when its title and the typed one read the same as the listing sorts them (case, accents and final punctuation ignored), whole or, when one of them has no subtitle, up to ` : `; and, when both name a main contributor, their first name parts read the same. Each Work counts once, with its best Instance. "+ Work" and "+ Instance" do not look for Works: the new Work is meant to stand beside the stored one, and the new Instance belongs to a known Work.
+32. At most 5 candidates are listed, the ISBN ones first. Each shows the Instance title, the main contributor, the date, why it was found ("same ISBN" or "same title and author"), and **"Open"**, which opens its family in a new tab so the form stays as it is.
+33. `POST /equipe/acervo/nova`, `POST /equipe/acervo/obra/{id}/instancias` and `POST /equipe/acervo/obra/{id}/obras` look for candidates after the body is valid and before the command. With candidates they answer **409** with `{"duplicates": html}`, the panel to show above the form's buttons, and write nothing. A body with `"confirmed": true` skips the look-up ("Create anyway").
+34. In a new family, each candidate found by title and author also has **"Add as Instance of this Work"**: the form's Instance part goes to that Work through the route of item 6 (its ISBN is checked again there), and the page opens that Work's family. The Work part is left out, since the Work exists. A candidate with the same ISBN does not offer it: that Instance is already stored.
+35. **While typing.** When an ISBN field of a new Instance loses focus, the check of [editing](editing.md) item 38 (`GET /equipe/acervo/isbn?q=…&nova=1`) also answers the stored Instance with that ISBN, and the field shows "Already in the catalog:" with its title and "Open". Editing an existing Instance does not ask.
+36. Out of scope: candidates for authority headings (part 8), for records the capture station or the import bring (they have their own matching), and merging two records that already exist.
+
 ## 2. Origin in Koha
 
 - Adding: `C4::Biblio::AddBiblio` (called by `cataloguing/addbiblio.pl`).
+- Possible duplicates: `C4::Search::FindDuplicate`, called by `cataloguing/addbiblio.pl` when a new record is saved; it searches the ISBN, else the title and the author, and the cataloguer confirms with `confirm_not_duplicate` to save anyway.
+- Koha has no Work or Hub: the closest is the uniform title (MARC `130`/`240`), which LC's converter turns into a Hub. "+ Work" has no Koha counterpart.
 - Koha does not have continuous cataloging. The closest equivalents are the cataloging framework with default values and record duplication (`addbiblio.pl?op=duplicate`).
 
 ## 3. Parity
 
 `livre`: creation is an interface and internal model concern. The record created on screen has no source record. Export constructs it solely from the mapping ([mapping](marc21-mapping.md)), and the test verifies that the resulting MARC is valid.
 
-Tests: `crates/elzevir-app/src/creating.rs` (conversion and validation), `crates/elzevir/tests/creating.rs` (command, keys, index, and export, end to end), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).
+Tests: `crates/elzevir-app/src/creating.rs` (conversion and validation), `crates/elzevir-app/src/expression.rs` and `crates/elzevir-store/tests/expression.rs` ("+ Work"), `crates/elzevir/tests/creating.rs` (command, keys, index, and export, end to end), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).

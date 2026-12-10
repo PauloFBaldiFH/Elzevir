@@ -907,7 +907,17 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
         managed: true,
     };
     panel.form = Some(Form::new(Operation::ApplyRestore(review)));
-    assert!(sized_screen(&panel, "en", 80, 24).contains("elzevir backup restore"));
+    for language in ["en", "pt-BR"] {
+        let view = sized_screen(&panel, language, 80, 24);
+        assert!(view.contains("elzevir backup restore --help"));
+        assert!(
+            view.contains(
+                &Messages::new(language)
+                    .unwrap()
+                    .get("restore-personal-reopen")
+            )
+        );
+    }
     panel.form.as_mut().unwrap().values[0] = "apply".into();
     panel.submit_form();
     assert!(panel.diagnostics.requested.is_none());

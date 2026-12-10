@@ -146,6 +146,7 @@ fn library(data: &Path) -> i64 {
             date_of_birth: None,
             email: Some("ana@example.org".to_owned()),
             phone: None,
+            mobile_number: None,
             address: None,
             branch,
             category,
@@ -946,8 +947,7 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     assert_status(&written, 200);
     assert!(written.contains("Wrote off 2.50. The patron owes 0.00."));
     assert!(!written.contains("Owes ") && !written.contains("name=\"amount\""));
-    // The newest credit, the write-off, is voided with a note, and only once
-    // (account.md, items 28 to 32).
+    // The newest credit, the write-off, is voided once with a note (account.md, items 28 to 32).
     let credit = value_of(&written, "void");
     let voided = post(&format!("void={credit}&note=Engano"));
     assert_status(&voided, 200);

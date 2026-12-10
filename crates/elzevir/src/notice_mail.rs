@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::notices::{NoticeOutcome, NoticeQueue, PendingNotice};
+use elzevir_app::notices::{MailNow, MailNowError, NoticeOutcome, NoticeQueue, PendingNotice};
 use elzevir_store::ElzevirStore;
 use elzevir_web::notice_text;
 use elzevir_web_templates::I18n;
@@ -82,6 +82,64 @@ impl MailSettings {
             None => builder,
         }
         .build())
+    }
+}
+
+/// The mail server for a message that cannot wait for the queue: the link of a password
+/// recovery (docs/specs/opac/patron-account.md, item 31).
+pub(crate) struct MailAtOnce {
+    pub(crate) settings: MailSettings,
+    /// The instance named in the log.
+    pub(crate) instance: String,
+    /// What the log says when a message does not go.
+    pub(crate) failed: Event,
+}
+
+impl MailNow for MailAtOnce {
+    fn send_now(&self, to: &str, subject: &str, body: &str) -> Result<(), MailNowError> {
+        let sent = (|| {
+            let to = to.parse::<Mailbox>().map_err(|e| e.to_string())?;
+            let message = Message::builder()
+                .from(self.settings.from.clone())
+                .to(to)
+                .subject(subject)
+                .header(ContentType::TEXT_PLAIN)
+                .body(body.to_owned())
+                .map_err(|e| e.to_string())?;
+            let transport = self.settings.transport().map_err(|e| e.to_string())?;
+            transport.send(&message).map_err(|e| e.to_string())?;
+            Ok(())
+        })();
+        sent.map_err(|reason: String| {
+            logging::emit(&self.instance, self.failed);
+            MailNowError(reason)
+        })
+    }
+}
+
+/// Password recovery's mail server and the OPAC address its links point to.
+pub(crate) struct RecoveryMail {
+    /// The OPAC's public address, without a trailing `/`.
+    pub(crate) address: String,
+    /// The mail server.
+    pub(crate) mail: MailAtOnce,
+}
+
+impl RecoveryMail {
+    /// Password recovery when the library turned it on; it needs the mail server, and the
+    /// configuration refuses one without the other (docs/specs/opac/patron-account.md,
+    /// item 28).
+    pub(crate) fn of(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
+        let address = loaded.password_reset.clone()?;
+        let settings = loaded.mail.clone()?;
+        Some(Self {
+            address,
+            mail: MailAtOnce {
+                settings,
+                instance: instance.to_owned(),
+                failed: Event::RecoveryMailFailed,
+            },
+        })
     }
 }
 
@@ -196,9 +254,16 @@ pub(crate) async fn run(
             // A quiet run leaves no line in the log.
             Ok(Some((0, 0))) => {}
             Ok(Some((sent, failed))) => {
-                logging::emit(&instance, Event::NoticesSent { sent, failed });
+                logging::emit(
+                    &instance,
+                    Event::NoticesSent {
+                        by: "email",
+                        sent,
+                        failed,
+                    },
+                );
             }
-            _ => logging::emit(&instance, Event::NoticesSendFailed),
+            _ => logging::emit(&instance, Event::NoticesSendFailed { by: "email" }),
         }
         tokio::select! {
             () = tokio::time::sleep(EVERY) => {}
@@ -239,6 +304,7 @@ mod tests {
                 ),
                 renewal: None,
             }],
+            chat: None,
             text: None,
         }
     }
@@ -342,6 +408,27 @@ mod tests {
         assert_eq!(subject, "Renovação automática na Central");
         assert!(
             body.contains("renovado até 16/11/2026. Esta foi a última renovação automática."),
+            "{body}"
+        );
+    }
+
+    #[test]
+    fn the_desk_notices_list_the_items_checked_out_and_in() {
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let mut desk = notice();
+        desk.about = NoticeAbout::Checkout;
+        let (subject, body) = notice_text(&I18n::english().unwrap(), &desk, &zone);
+        assert_eq!(subject, "Items checked out at Central");
+        assert!(
+            body.contains("at Central:\n\n- Dom Casmurro (0001), due 2026-11-16\n"),
+            "{body}"
+        );
+        desk.about = NoticeAbout::Checkin;
+        desk.items[0].due = None;
+        let (subject, body) = notice_text(&I18n::portuguese().unwrap(), &desk, &zone);
+        assert_eq!(subject, "Exemplares devolvidos na Central");
+        assert!(
+            body.contains("na Central:\n\n- Dom Casmurro (0001)\n"),
             "{body}"
         );
     }

@@ -11,7 +11,7 @@ use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::statement::{
     self, Description, EntityKind, EntityRef, Resource, Statement, StatementRefusal, Value,
 };
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{record_changed, refused};
 use crate::editing::{bump, check_version, instances_of, version};
@@ -70,6 +70,7 @@ pub(crate) fn set_statements(tx: &WriteTx<'_>, update: &StatementsUpdate) -> Set
         )
         .map_err(StoreError::from)?;
     insert_level(connection, Owner::Subject(subject), &update.statements)?;
+    indexed(connection, subject, &update.statements)?;
     let row_version = changed(tx, subject)?;
     Ok(CatalogOutput::StatementsSet {
         subject,
@@ -126,6 +127,7 @@ pub(crate) fn store_description(
         .map_err(StoreError::from)?;
     insert_classes(connection, subject, &description.classes)?;
     insert_level(connection, Owner::Subject(subject), &description.statements)?;
+    indexed(connection, subject, &description.statements)?;
     Ok(())
 }
 
@@ -170,6 +172,20 @@ pub(crate) fn replace_property(
         )
         .map_err(StoreError::from)?;
     insert_level(connection, Owner::Subject(subject), &statements)?;
+    indexed(connection, subject, &statements)?;
+    Ok(())
+}
+
+/// Keeps the index of parts and hosts in step with an Instance's statements just written
+/// (docs/specs/catalog/parts-and-host.md, item 11).
+fn indexed(
+    connection: &Connection,
+    subject: EntityRef,
+    statements: &[Statement],
+) -> Result<(), StoreError> {
+    if subject.entity == EntityKind::Instance {
+        crate::host_links::refresh(connection, subject.id, statements)?;
+    }
     Ok(())
 }
 
@@ -231,8 +247,48 @@ pub(crate) fn store_record_descriptions(
     store_description(
         connection,
         subject(EntityKind::Instance, instance),
-        &record.instance.description,
+        &without_deposit_pages(connection, &record.instance.description)?,
     )
+}
+
+/// `description` without the `bf:electronicLocator`s that are the stable page of a
+/// deposit in this catalog: the MARC export derives that `856` from the repository, so a
+/// record imported back from it never keeps the page as a statement of its own
+/// (docs/specs/repository/deposit.md, stage 5, item 26).
+pub(crate) fn without_deposit_pages(
+    connection: &Connection,
+    description: &Description,
+) -> Result<Description, StoreError> {
+    let mut kept = Vec::with_capacity(description.statements.len());
+    for statement in &description.statements {
+        if !is_deposit_page(connection, statement)? {
+            kept.push(statement.clone());
+        }
+    }
+    Ok(Description {
+        classes: description.classes.clone(),
+        statements: kept,
+    })
+}
+
+fn is_deposit_page(connection: &Connection, statement: &Statement) -> Result<bool, StoreError> {
+    let deposit = match &statement.value {
+        Value::Iri(address) if statement.property == "electronicLocator" => {
+            elzevir_app::export::deposit_of_page(address)
+        }
+        _ => None,
+    };
+    let Some(deposit) = deposit else {
+        return Ok(false);
+    };
+    Ok(connection
+        .query_row(
+            "SELECT 1 FROM repo_deposits WHERE id = ?1",
+            params![deposit.0.to_be_bytes().as_slice()],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
 }
 
 /// The classes and statements of `subject` (item 10h).
@@ -380,6 +436,27 @@ fn insert_level(
         }
     }
     Ok(())
+}
+
+/// Gives `subject` the class `class` after its others, unless it has it already; says
+/// whether it was added.
+pub(crate) fn add_class(
+    connection: &Connection,
+    subject: EntityRef,
+    class: &str,
+) -> Result<bool, StoreError> {
+    let class = name_id(connection, class)?;
+    let added = connection.execute(
+        "INSERT INTO entity_classes (subject_kind, subject_id, position, class)
+         SELECT ?1, ?2,
+                COALESCE((SELECT MAX(position) + 1 FROM entity_classes
+                          WHERE subject_kind = ?1 AND subject_id = ?2), 0),
+                ?3
+         WHERE NOT EXISTS (SELECT 1 FROM entity_classes
+                           WHERE subject_kind = ?1 AND subject_id = ?2 AND class = ?3)",
+        params![kind_number(subject.entity), subject.id, class],
+    )?;
+    Ok(added > 0)
 }
 
 fn name_id(connection: &Connection, name: &str) -> Result<i64, StoreError> {

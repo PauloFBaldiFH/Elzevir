@@ -1,0 +1,107 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("budgets-title") }}{% endblock %}
+{% block content %}
+<div class="currencies budgets">
+<h1>{{ t.get("budgets-title") }}</h1>
+<p class="form-hint">{{ t.get("budgets-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if rows.is_empty() %}
+<p class="currency-empty">{{ t.get("budgets-empty") }}</p>
+{% else %}
+<table class="currency-table budget-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("budgets-description") }}</th>
+    <th scope="col">{{ t.get("budgets-period") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("budgets-total") }}</th>
+    <th scope="col">{{ t.get("budgets-state") }}</th>
+    {% if form.is_some() %}<th scope="col"><span class="visually-hidden">{{ t.get("budgets-actions") }}</span></th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr class="{% if !row.active %}budget-inactive{% endif %}">
+    <th scope="row"><a class="budget-name" href="/equipe/aquisicao/orcamentos/{{ row.id }}">{{ row.description }}</a> <span class="currency-name">{{ row.funds_label }}</span></th>
+    <td class="budget-days">{{ row.days }}</td>
+    <td class="currency-rate">{% match row.total %}{% when Some(total) %}{{ total }}{% when None %}<span class="currency-name">{{ t.get("budgets-no-total") }}</span>{% endmatch %}</td>
+    <td class="budget-states">
+      {% if row.active %}<span class="currency-state state-active">{{ t.get("budgets-active") }}</span>{% else %}<span class="currency-state state-archived">{{ t.get("budgets-inactive") }}</span>{% endif %}
+      {% if row.locked %}<span class="currency-state budget-locked">{{ t.get("budgets-locked") }}</span>{% endif %}
+    </td>
+    {% if form.is_some() %}
+    <td class="currency-actions"><div>
+      <a class="currency-link" href="/equipe/aquisicao/orcamentos?editar={{ row.id }}#currency-form" aria-label="{{ t.get("budgets-edit") }}: {{ row.description }}">{{ t.get("budgets-edit") }}</a>
+      <form method="post" action="/equipe/aquisicao/orcamentos/travar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ row.id }}">
+        {% if row.locked %}
+        <button type="submit" class="quiet" aria-label="{{ t.get("budgets-unlock") }}: {{ row.description }}">{{ t.get("budgets-unlock") }}</button>
+        {% else %}
+        <input type="hidden" name="lock" value="1">
+        <button type="submit" class="quiet" aria-label="{{ t.get("budgets-lock") }}: {{ row.description }}">{{ t.get("budgets-lock") }}</button>
+        {% endif %}
+      </form>
+      {% if row.funds == 0 %}
+      <form method="post" action="/equipe/aquisicao/orcamentos/apagar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ row.id }}">
+        <button type="submit" class="quiet danger" aria-label="{{ t.get("budgets-delete") }}: {{ row.description }}">{{ t.get("budgets-delete") }}</button>
+      </form>
+      {% endif %}
+    </div></td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% match form %}
+{% when Some(form) %}
+<section class="currency-form" id="currency-form" aria-labelledby="budget-form-title">
+  {% match form.editing %}
+  {% when Some(_) %}<h2 id="budget-form-title">{{ t.get("budgets-editing") }} {{ form.description }}</h2>
+  {% when None %}<h2 id="budget-form-title">{{ t.get("budgets-add") }}</h2>
+  {% endmatch %}
+  <form method="post" action="/equipe/aquisicao/orcamentos">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% match form.editing %}{% when Some(id) %}<input type="hidden" name="editing" value="{{ id }}">{% when None %}{% endmatch %}
+    <div class="currency-fields">
+      <label class="currency-field currency-code-field">
+        <span>{{ t.get("budgets-description") }}</span>
+        <input type="text" name="description" value="{{ form.description }}" maxlength="200" required>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("budgets-first-day") }}</span>
+        <input type="date" name="first_day" value="{{ form.first_day }}" required>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("budgets-last-day") }}</span>
+        <input type="date" name="last_day" value="{{ form.last_day }}" required>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("budgets-total") }}</span>
+        <input type="text" name="total" value="{{ form.total }}" inputmode="decimal" maxlength="30" aria-describedby="budget-total-hint">
+      </label>
+    </div>
+    <p class="form-hint" id="budget-total-hint">{{ total_hint }}</p>
+    <div class="budget-checks">
+      <label class="currency-check">
+        <input type="checkbox" name="active" value="1" aria-describedby="budget-active-hint"{% if form.active %} checked{% endif %}>
+        <span>{{ t.get("budgets-active-box") }}</span>
+      </label>
+      <p class="form-hint" id="budget-active-hint">{{ t.get("budgets-active-hint") }}</p>
+      <label class="currency-check">
+        <input type="checkbox" name="locked" value="1" aria-describedby="budget-locked-hint"{% if form.locked %} checked{% endif %}>
+        <span>{{ t.get("budgets-locked-box") }}</span>
+      </label>
+      <p class="form-hint" id="budget-locked-hint">{{ t.get("budgets-locked-hint") }}</p>
+    </div>
+    <div class="currency-buttons">
+      <button type="submit">{{ t.get("registries-save") }}</button>
+      {% if form.editing.is_some() %}<a class="currency-link" href="/equipe/aquisicao/orcamentos">{{ t.get("budgets-cancel") }}</a>{% endif %}
+    </div>
+  </form>
+</section>
+{% when None %}
+{% endmatch %}
+</div>
+{% endblock %}

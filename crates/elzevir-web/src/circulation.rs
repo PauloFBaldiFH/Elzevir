@@ -124,6 +124,16 @@ fn impossible_text(t: &I18n, reason: &Impossible) -> String {
             "checkout-impossible-suspended-lifted",
         ),
         Impossible::PatronExpired => t.get("checkout-impossible-expired"),
+        Impossible::GuaranteesDebt(owed) => t.get_with(
+            "checkout-impossible-guarantees-debt",
+            "amount",
+            &money(t, *owed),
+        ),
+        Impossible::FamilyDebt(owed) => t.get_with(
+            "checkout-impossible-family-debt",
+            "amount",
+            &money(t, *owed),
+        ),
         Impossible::Debt(owed) => {
             t.get_with("checkout-impossible-debt", "amount", &money(t, *owed))
         }
@@ -138,6 +148,14 @@ fn confirm_text(t: &I18n, reason: &Confirm) -> String {
     match reason {
         Confirm::Renew => t.get("checkout-confirm-renew"),
         Confirm::IssuedToAnother => t.get("checkout-confirm-issued-to-another"),
+        Confirm::GuaranteesDebt(owed) => t.get_with(
+            "checkout-confirm-guarantees-debt",
+            "amount",
+            &money(t, *owed),
+        ),
+        Confirm::FamilyDebt(owed) => {
+            t.get_with("checkout-confirm-family-debt", "amount", &money(t, *owed))
+        }
         Confirm::Debt(owed) => t.get_with("checkout-confirm-debt", "amount", &money(t, *owed)),
         Confirm::PatronCannotBorrow => t.get("checkout-confirm-cannot-borrow"),
         Confirm::TooMany(too_many) => limit_text(t, "checkout-confirm-too-many", too_many),
@@ -292,6 +310,18 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
+        .route(
+            "/equipe/leitores/{id}/matricula",
+            post(crate::patron_enrolment::renew),
+        )
+        .route(
+            "/equipe/leitores/{id}/carteirinha",
+            post(crate::patron_enrolment::replace_card),
+        )
+        .route(
+            "/equipe/leitores/{id}/mesclar",
+            post(crate::patron_enrolment::merge),
+        )
         .route(
             "/equipe/leitores/{id}/conta",
             post(crate::patron_account::pay),
@@ -463,6 +493,8 @@ pub(crate) async fn page(
             .identity
             .can(Permission::Patrons)
             .then(|| format!("/equipe/leitores/{}/editar", id.0)),
+        suggest_url: crate::staff_bar::works_suggestions(state, session)
+            .then(|| format!("/equipe/aquisicao/sugestoes/nova?leitor={}", id.0)),
         id: id.0,
         csrf: &session.csrf,
         restrictions: restriction_rows(t, &suspended),

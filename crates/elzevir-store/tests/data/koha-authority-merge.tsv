@@ -1,0 +1,12 @@
+1	100	a=Ribeiro, Lia,|d=1950-|e=autor.	kept
+1	650	a=Horticultura	kept
+2	100	a=Ribeiro, Lia,|d=1950-|e=autor.	kept
+2	650	a=Horticultura.	kept
+3	100	a=Ribeiro, Lia,|d=1950-|e=autor.	kept
+3	700	a=Ribeiro, Lia,|d=1950-|e=ilustrador.	kept
+3	650	a=Horticultura	kept
+3	650	a=Horticultura.	kept
+4	100	a=Ribeiro, Lia,|d=1950-|e=autor.	kept
+4	700	a=Ribeiro, Lia,|d=1950-|e=autor.	kept
+5	100	a=Fontes, Caio,|e=autor.	none
+5	650	a=Jardins.	none

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Typed notes, custodial history and frequency back to `310` and the `5XX` fields
+//! Typed notes, custodial history and frequency back to `310`, `321` and the `5XX` fields
 //! (bibframe-completo.md, item 29, part 5b).
 
 use elzevir_domain::statement::{Statement, Value, is_typed_note};
 use elzevir_marc::Field;
 
-use super::super::notes::{TAGS, note_code, of_field};
+use super::super::notes::{TAGS, former_status, note_code, of_field};
 use super::super::titles::Owner;
 use super::described::StatementFields;
 use super::fields::data_field;
@@ -26,7 +26,12 @@ fn field_of(owner: Owner, statement: &Statement) -> Option<Field> {
                 Value::Literal { text, .. } if s.property == "date" => Some((b'b', text.as_str())),
                 _ => None,
             }));
-            Some(data_field(*b"310", *b"  ", &subfields))
+            let former = frequency.statements.contains(&former_status());
+            Some(data_field(
+                if former { *b"321" } else { *b"310" },
+                *b"  ",
+                &subfields,
+            ))
         }
         (Owner::Instance, "custodialHistory", Value::Literal { text, .. }) => {
             Some(data_field(*b"561", *b"  ", &[(b'a', text)]))
@@ -133,5 +138,34 @@ mod tests {
         expected.sort_by_key(|statement| format!("{statement:?}"));
         assert_eq!(back, expected);
         assert_eq!(of_owner(&marc, Owner::Work), work.statements);
+    }
+
+    #[test]
+    fn a_former_frequency_goes_back_to_321_and_the_current_one_to_310() {
+        use elzevir_domain::statement::Resource;
+        let frequency = |label: &str, former: bool| Statement {
+            property: "frequency".to_owned(),
+            value: Value::Resource(Resource {
+                class: "Frequency".to_owned(),
+                label: Some(label.to_owned()),
+                statements: former.then(former_status).into_iter().collect(),
+            }),
+        };
+        let instance = Description {
+            classes: Vec::new(),
+            statements: vec![frequency("Mensal", false), frequency("Bimestral", true)],
+        };
+        let mut out = Record {
+            leader: *b"00000nas a2200000 i 4500",
+            fields: Vec::new(),
+        };
+        write(&mut out, &NOTES, &Description::default(), &instance, None);
+        let tags: Vec<[u8; 3]> = out
+            .fields
+            .iter()
+            .map(|field| *field.tag().as_bytes())
+            .collect();
+        assert_eq!(tags, [*b"310", *b"321"]);
+        assert_eq!(of_owner(&Marc(&out), Owner::Instance), instance.statements);
     }
 }

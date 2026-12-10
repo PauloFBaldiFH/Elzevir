@@ -1,0 +1,13 @@
+{# The live preview's page, inside a frame of the block editor (page-builder.md, item 24): the reader's styles and accent, no scripts. #}
+<!doctype html>
+<html lang="{{ t.lang() }}" data-accent="{{ t.brand().accent }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t.get("contents-preview-pane") }}</title>
+  <link rel="stylesheet" href="/static/elzevir.css">
+</head>
+<body class="pb-preview-page">
+<main><div class="content-reading" id="pb-preview-body"><p class="muted">{{ t.get("contents-preview-loading") }}</p></div></main>
+</body>
+</html>

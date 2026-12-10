@@ -1,0 +1,78 @@
+# Koha 26.0505000 on the oracle: tools/koha-parity/fund_totals.pl
+# (docs/specs/acquisitions/budgets.md, items 17 to 19). Fictional rows, inserted in a
+# transaction that was undone; preferences answered in the recording process only.
+# fund: number, parent, allocated.
+# line: fund, quantity, quantity received, cancelled, estimated cost with and without
+# tax, unit price with and without tax ("-" for NULL).
+# invoice: number, closed, shipping fund, shipping cost.
+# adjustment: invoice, fund, amount, encumber while open.
+# totals: tax (included|excluded), rounding (exact|nearest_cent), fund, then
+# GetBudgetOrdered, GetBudgetSpent, GetBudgetHierarchyOrdered, GetBudgetHierarchySpent.
+# cast: price, then CAST(price*100 AS SIGNED)/100 as MariaDB computes it.
+fund	1	-	1000.000000
+fund	2	1	400.000000
+fund	3	2	100.000000
+fund	4	1	300.000000
+fund	5	-	500.000000
+fund	6	-	50.000000
+line	1	3	0	0	29.997000	27.270000	-	-
+line	1	2	0	0	10.005000	9.095000	-	-
+line	1	1	0	0	-	-	-	-
+line	2	2	2	0	12.344000	11.222000	12.345000	11.222500
+line	2	1	1	0	7.500000	6.800000	-	-
+line	2	5	0	1	100.000000	90.000000	-	-
+line	2	1	0	0	-3.335000	-3.030000	-	-
+line	3	4	4	0	0.010000	0.009000	0.004999	0.004000
+line	3	1	0	0	0.005000	0.004500	-	-
+line	4	1	1	0	49.000000	44.550000	50.125000	-
+line	4	0	0	0	99.000000	90.000000	-	-
+line	4	2	2	1	20.000000	18.000000	20.000000	18.000000
+line	4	3	1	0	2.500000	2.270000	2.505000	2.275000
+invoice	1	0	1	15.555000
+adjustment	1	1	5.555000	1
+adjustment	1	1	2.000000	0
+adjustment	1	2	-1.250000	1
+adjustment	1	-	3.000000	1
+invoice	2	1	3	4.444000
+adjustment	2	4	7.777000	0
+adjustment	2	2	-2.500000	1
+invoice	3	0	-	9.990000
+invoice	4	1	6	1.111000
+adjustment	4	6	0.333333	1
+totals	included	exact	1	115.556000	15.555000	110.976000	115.125996
+totals	included	exact	2	-4.585000	29.690000	-4.580000	34.153996
+totals	included	exact	3	0.005000	4.463996	0.005000	4.463996
+totals	included	exact	4	0.000000	65.417000	0.000000	65.417000
+totals	included	exact	5	0.000000	0.000000	0.000000	0.000000
+totals	included	exact	6	0.000000	1.444333	0.000000	1.444333
+totals	included	nearest_cent	1	115.575000	15.555000	110.995000	115.136000
+totals	included	nearest_cent	2	-4.590000	29.700000	-4.580000	34.144000
+totals	included	nearest_cent	3	0.010000	4.444000	0.010000	4.444000
+totals	included	nearest_cent	4	0.000000	65.437000	0.000000	65.437000
+totals	included	nearest_cent	5	0.000000	0.000000	0.000000	0.000000
+totals	included	nearest_cent	6	0.000000	1.444333	0.000000	1.444333
+totals	excluded	exact	1	105.555000	15.555000	101.279500	105.912000
+totals	excluded	exact	2	-4.280000	26.745000	-4.275500	31.205000
+totals	excluded	exact	3	0.004500	4.460000	0.004500	4.460000
+totals	excluded	exact	4	0.000000	59.152000	0.000000	59.152000
+totals	excluded	exact	5	0.000000	0.000000	0.000000	0.000000
+totals	excluded	exact	6	0.000000	1.444333	0.000000	1.444333
+totals	excluded	nearest_cent	1	105.565000	15.555000	101.285000	105.906000
+totals	excluded	nearest_cent	2	-4.280000	26.740000	-4.280000	31.184000
+totals	excluded	nearest_cent	3	0.000000	4.444000	0.000000	4.444000
+totals	excluded	nearest_cent	4	0.000000	59.167000	0.000000	59.167000
+totals	excluded	nearest_cent	5	0.000000	0.000000	0.000000	0.000000
+totals	excluded	nearest_cent	6	0.000000	1.444333	0.000000	1.444333
+cast	10.005000	10.0100
+cast	10.004999	10.0000
+cast	-10.005000	-10.0100
+cast	0.005000	0.0100
+cast	-0.005000	-0.0100
+cast	0.004999	0.0000
+cast	1234.565000	1234.5700
+cast	29.997000	30.0000
+cast	12.345000	12.3500
+cast	-3.335000	-3.3400
+cast	2.505000	2.5100
+cast	0.995000	1.0000
+cast	-0.995000	-1.0000

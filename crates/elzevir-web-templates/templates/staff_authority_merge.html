@@ -1,0 +1,27 @@
+<form method="dialog" class="move-form merge-form" data-endpoint="{{ endpoint }}" data-version="{{ from.version }}"{% if let Some(into) = into %} data-to="{{ into.id }}" data-to-version="{{ into.version }}"{% endif %} data-stale="{{ t.get("merge-stale") }}" data-failed="{{ t.get("merge-failed") }}">
+  <h2 id="move-title">{{ t.get("merge-title") }}</h2>
+  <dl class="move-records">
+    <dt>{{ t.get("merge-removed") }}</dt>
+    <dd><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg> <span class="move-title">{{ from.heading }}</span> <span class="muted">· {{ t.get(kind_key) }} · {{ self.usage_text(from) }}</span></dd>
+    <dt>{{ t.get("merge-kept") }}</dt>
+    <dd>{% if let Some(into) = into %}<svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg> <span class="move-title">{{ into.heading }}</span> <span class="muted">· {{ self.usage_text(into) }}</span>{% else if !choices.is_empty() %}<span class="muted">{{ t.get("merge-choose") }}</span>{% else %}<span class="muted">{{ t.get("merge-none-chosen") }}</span>{% endif %}</dd>
+  </dl>
+  <div class="move-find">
+    <label for="move-query">{{ t.get("merge-find-label") }}</label>
+    <input id="move-query" type="text" name="para" value="{{ query }}" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{ t.get("merge-placeholder") }}"{% if into.is_none() %} autofocus{% endif %}>
+    <button type="button" class="move-search">{{ t.get("move-find") }}</button>
+  </div>
+  {% include "staff_move_choices.html" %}
+  <p class="move-problem" role="alert">{% if let Some(problem) = problem %}{{ t.get(problem) }}{% endif %}</p>
+  {% if let Some(into) = into %}
+  <div class="merge-decision">
+    <p><strong>{{ from.heading }}</strong> → <strong>{{ into.heading }}</strong>{% if let Some(swap) = swap %} <button type="button" class="quiet merge-swap" data-endpoint="{{ swap.endpoint }}" data-choose="{{ swap.choose }}" title="{{ t.get("merge-swap-label") }}">{{ t.get("merge-swap") }}</button>{% endif %}</p>
+    <p>{{ self.moves_text() }}{% if both > 0 %} {{ self.both_text() }}{% endif %}</p>
+    <p class="muted">{{ self.variant_text(into) }} {{ t.get("merge-deleted") }}</p>
+  </div>
+  {% endif %}
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate>{{ t.get("move-cancel") }}</button>
+    <button type="button" class="move-confirm"{% if into.is_none() || problem.is_some() %} disabled{% else %} autofocus{% endif %}>{{ t.get("merge-confirm") }}</button>
+  </div>
+</form>

@@ -32,7 +32,8 @@ pub enum TransferLimitsLeft {
     Incomplete,
 }
 
-fn preference(tables: &BTreeMap<Table, Vec<Row>>, name: &str) -> Option<String> {
+/// The value of a preference the switch reads ([`super::dump::READ_PREFERENCES`]).
+pub(super) fn preference(tables: &BTreeMap<Table, Vec<Row>>, name: &str) -> Option<String> {
     tables
         .get(&Table::Preferences)?
         .iter()

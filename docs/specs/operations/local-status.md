@@ -14,8 +14,17 @@
 3. `elzevir status --data-dir PASTA` or `--config ARQUIVO`
    queries the existing lock and local health without opening SQLite, making
    directories, or writing files. CLI settings override the file and resolve
-   paths as in A1. `--json` emits schema 1, state, optional health, and
-   optional reason. Without the flag, the command gives a text summary.
+   paths as in A1. Without either option, the command queries the personal
+   installation's default data directory, the one first use creates
+   (`%LOCALAPPDATA%\Elzevir\data` on Windows, `$XDG_DATA_HOME/elzevir` or
+   `~/.local/share/elzevir` elsewhere); a missing one is `unavailable`.
+   `--json` emits schema 1, state, optional health, the observed listen address
+   and staff topology, and optional reason. While the server answers
+   (`running` or `degraded`), it also carries `catalog_url` and `staff_url`,
+   the addresses on this computer that the tray opens; otherwise both are
+   null. The desktop window ([ADR 0010](../../adr/0010-desktop-shell.md))
+   reads these fields instead of repeating the address rules. Without the
+   flag, the command gives a text summary.
 4. A free lock means `stopped` even with stale metadata. A held lock
    requires a health response with schema, identity, and PID matching the
    metadata. A 200 response with ready components means `running`.
@@ -44,7 +53,8 @@ offer no server health endpoint.
 
 ## Verification
 
-Tests cover a running server, abrupt and normal shutdown, reads with no side
+Tests cover a running server and its addresses, the default data directory,
+abrupt and normal shutdown, reads with no side
 effects on the data, relative paths and precedence, unrecognized content,
 identity mismatch, excessive data, remote addresses, links, inconsistencies
 between HTTP status and components, and environment proxies.

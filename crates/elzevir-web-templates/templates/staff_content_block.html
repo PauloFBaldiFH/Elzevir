@@ -1,0 +1,98 @@
+{# One block of the page editor (page-builder.md, items 18 and 20); also drawn empty, numbered 0, as what "Add block" copies (item 22). #}
+<section class="pb-edit-block" aria-labelledby="block-{{ block.number }}-heading" data-number="{{ block.number }}" data-type-name="{{ block.type_name }}">
+      <div class="pb-edit-head">
+        <button type="button" class="pb-handle" hidden aria-label="{{ block.drag_label }}" title="{{ t.get("contents-block-drag-hint") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#page-grip"></use></svg></button>
+        <svg class="ico pb-edit-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#block-{{ block.kind }}"></use></svg>
+        <h2 class="pb-edit-title" id="block-{{ block.number }}-heading">{{ block.heading }}</h2>
+        <span class="pb-edit-summary" hidden></span>
+        <div class="pb-edit-actions"><button type="submit" name="op" value="up-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-up") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="down-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-down") }}<span class="visually-hidden">: {{ block.heading }}</span></button><details class="pb-more"><summary class="note-mini">{{ t.get("contents-block-more") }}<span class="visually-hidden">: {{ block.heading }}</span></summary><div class="pb-more-menu"><button type="submit" name="op" value="duplicate-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-duplicate") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="remove-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-remove") }}<span class="visually-hidden">: {{ block.heading }}</span></button></div></details></div>
+      </div>
+      <div class="pb-edit-body" id="block-{{ block.number }}-body">
+      <input type="hidden" name="block-{{ block.number }}-type" value="{{ block.kind }}">
+      {% if block.kind == "hero" %}<label for="block-{{ block.number }}-title">{{ t.get("contents-hero-title") }}</label>
+      <input id="block-{{ block.number }}-title" name="block-{{ block.number }}-title" type="text" maxlength="120" value="{{ block.title }}">
+      <label for="block-{{ block.number }}-subtitle">{{ t.get("contents-hero-subtitle") }}</label>
+      <input id="block-{{ block.number }}-subtitle" name="block-{{ block.number }}-subtitle" type="text" maxlength="240" value="{{ block.subtitle }}">
+      <div class="pb-edit-row">
+        <p><label for="block-{{ block.number }}-tone">{{ t.get("contents-hero-tone") }}</label><select id="block-{{ block.number }}-tone" name="block-{{ block.number }}-tone">{% for tone in block.tones %}<option value="{{ tone.value }}"{% if tone.selected %} selected{% endif %}>{{ tone.label }}</option>{% endfor %}</select></p>
+        <p><label for="block-{{ block.number }}-height">{{ t.get("contents-hero-height") }}</label><select id="block-{{ block.number }}-height" name="block-{{ block.number }}-height">{% for height in block.heights %}<option value="{{ height.value }}"{% if height.selected %} selected{% endif %}>{{ height.label }}</option>{% endfor %}</select></p>
+      </div>
+      <div class="pb-edit-row">
+        <p><label for="block-{{ block.number }}-image">{{ t.get("contents-hero-image") }}</label><input id="block-{{ block.number }}-image" name="block-{{ block.number }}-image" type="text" maxlength="40" value="{{ block.image }}" aria-describedby="block-{{ block.number }}-image-hint"></p>
+        <p><label for="block-{{ block.number }}-focus">{{ t.get("contents-hero-focus") }}</label><select id="block-{{ block.number }}-focus" name="block-{{ block.number }}-focus">{% for focus in block.focuses %}<option value="{{ focus.value }}"{% if focus.selected %} selected{% endif %}>{{ focus.label }}</option>{% endfor %}</select></p>
+      </div>
+      <p class="form-hint" id="block-{{ block.number }}-image-hint">{{ t.get("contents-hero-image-hint") }}</p>
+      <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="block-{{ block.number }}-image" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
+        <label class="tool-btn" for="block-{{ block.number }}-image-file">{{ t.get("contents-add-image") }}</label>
+        <input type="file" id="block-{{ block.number }}-image-file" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
+        <p class="content-image-status" role="status" aria-live="polite"></p>
+      </div>
+      {% else if block.kind == "links" %}<label for="block-{{ block.number }}-heading-text">{{ t.get("contents-links-heading") }}</label>
+      <input id="block-{{ block.number }}-heading-text" name="block-{{ block.number }}-heading" type="text" maxlength="120" value="{{ block.links_heading }}">
+      <p class="pb-edit-row-single"><label for="block-{{ block.number }}-style">{{ t.get("contents-links-style") }}</label><select id="block-{{ block.number }}-style" name="block-{{ block.number }}-style">{% for style in block.styles %}<option value="{{ style.value }}"{% if style.selected %} selected{% endif %}>{{ style.label }}</option>{% endfor %}</select></p>
+      <p class="form-hint">{{ t.get("contents-links-hint") }}</p>
+      {% else if block.kind == "cards" %}<label for="block-{{ block.number }}-heading-text">{{ t.get("contents-cards-heading") }}</label>
+      <input id="block-{{ block.number }}-heading-text" name="block-{{ block.number }}-heading" type="text" maxlength="120" value="{{ block.links_heading }}">
+      <p class="form-hint">{{ t.get("contents-cards-hint") }}</p>
+      {% else if block.kind == "columns" %}<p class="pb-edit-row-single"><label for="block-{{ block.number }}-ratio">{{ t.get("contents-columns-ratio") }}</label><select id="block-{{ block.number }}-ratio" name="block-{{ block.number }}-ratio">{% for ratio in block.ratios %}<option value="{{ ratio.value }}"{% if ratio.selected %} selected{% endif %}>{{ ratio.label }}</option>{% endfor %}</select></p>
+      {% for cell in block.cells %}{% let field = format!("block-{}-cell-{}", block.number, cell.number) %}<fieldset class="pb-edit-cell{% if cell.is_image %} is-image{% endif %}">
+        <legend>{{ cell.legend }}</legend>
+        <p class="pb-edit-row-single"><label for="{{ field }}-kind">{{ t.get("contents-cell-holds") }}</label><select id="{{ field }}-kind" name="{{ field }}-kind" class="pb-cell-kind">{% for kind in cell.kinds %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select></p>
+        <div class="pb-cell-fields pb-cell-text-fields">
+        <label for="{{ field }}-text">{{ t.get("contents-field-text") }}</label>
+        {% let md_image = false %}{% include "markdown_bar.html" %}
+        <textarea id="{{ field }}-text" name="{{ field }}-text" rows="6" maxlength="20000">{{ cell.text }}</textarea>
+        </div>
+        <div class="pb-cell-fields pb-cell-image-fields">
+        <label for="{{ field }}-image">{{ t.get("contents-cell-image-address") }}</label>
+        <input id="{{ field }}-image" name="{{ field }}-image" type="text" maxlength="40" value="{{ cell.image }}" aria-describedby="{{ field }}-image-hint">
+        <p class="form-hint" id="{{ field }}-image-hint">{{ t.get("contents-cell-image-hint") }}</p>
+        <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="{{ field }}-image" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
+          <label class="tool-btn" for="{{ field }}-image-file">{{ t.get("contents-add-image") }}</label>
+          <input type="file" id="{{ field }}-image-file" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
+          <p class="content-image-status" role="status" aria-live="polite"></p>
+        </div>
+        <label for="{{ field }}-description">{{ t.get("contents-cell-description") }}</label>
+        <input id="{{ field }}-description" name="{{ field }}-description" type="text" maxlength="250" value="{{ cell.description }}" aria-describedby="{{ field }}-description-hint">
+        <p class="form-hint" id="{{ field }}-description-hint">{{ t.get("contents-cell-description-hint") }}</p>
+        <label for="{{ field }}-caption">{{ t.get("contents-cell-caption") }}</label>
+        <input id="{{ field }}-caption" name="{{ field }}-caption" type="text" maxlength="250" value="{{ cell.caption }}">
+        </div>
+      </fieldset>{% endfor %}
+      {% endif %}
+      {% for button in block.buttons %}{% let field = format!("block-{}-button-{}", block.number, button.number) %}<fieldset class="pb-edit-button">
+        <legend>{{ button.legend }}</legend>
+        {% if block.kind == "cards" %}<p class="pb-edit-row-single"><label for="{{ field }}-branch">{{ t.get("contents-card-shows") }}</label><select id="{{ field }}-branch" name="{{ field }}-branch">{% for branch in button.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></p>
+        <div class="pb-edit-row">
+          <p><label for="{{ field }}-title">{{ t.get("contents-card-title") }}</label><input id="{{ field }}-title" name="{{ field }}-title" type="text" maxlength="80" value="{{ button.title }}"></p>
+          <p><label for="{{ field }}-icon">{{ t.get("contents-card-icon") }}</label><select id="{{ field }}-icon" name="{{ field }}-icon">{% for icon in button.icons %}<option value="{{ icon.value }}"{% if icon.selected %} selected{% endif %}>{{ icon.label }}</option>{% endfor %}</select></p>
+        </div>
+        <label for="{{ field }}-body">{{ t.get("contents-card-text") }}</label>
+        {% let md_image = false %}{% include "markdown_bar.html" %}
+        <textarea id="{{ field }}-body" name="{{ field }}-body" rows="4" maxlength="2000">{{ button.body }}</textarea>{% endif %}
+        <div class="pb-edit-row">
+          <p><label for="{{ field }}-label">{% if block.kind == "cards" %}{{ t.get("contents-card-link-label") }}{% else %}{{ t.get("contents-button-label") }}{% endif %}</label><input id="{{ field }}-label" name="{{ field }}-label" type="text" maxlength="{% if block.kind == "links" %}60{% else %}40{% endif %}" value="{{ button.label }}"></p>
+          <p><label for="{{ field }}-kind">{{ t.get("contents-button-destination") }}</label><select id="{{ field }}-kind" name="{{ field }}-kind">{% for kind in button.kinds %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select></p>
+        </div>
+        {% if block.kind == "links" %}<div class="pb-edit-row">
+          <p><label for="{{ field }}-description">{{ t.get("contents-item-description") }}</label><input id="{{ field }}-description" name="{{ field }}-description" type="text" maxlength="160" value="{{ button.description }}"></p>
+          <p><label for="{{ field }}-icon">{{ t.get("contents-item-icon") }}</label><select id="{{ field }}-icon" name="{{ field }}-icon">{% for icon in button.icons %}<option value="{{ icon.value }}"{% if icon.selected %} selected{% endif %}>{{ icon.label }}</option>{% endfor %}</select></p>
+        </div>{% endif %}
+        <div class="pb-edit-row">
+          <p><label for="{{ field }}-page">{{ t.get("contents-button-page") }}</label><select id="{{ field }}-page" name="{{ field }}-page">{% for page in button.pages %}<option value="{{ page.value }}"{% if page.selected %} selected{% endif %}>{{ page.label }}</option>{% endfor %}</select></p>
+          <p><label for="{{ field }}-text">{{ t.get("contents-button-text") }}</label><input id="{{ field }}-text" name="{{ field }}-text" type="text" maxlength="2000" value="{{ button.text }}" aria-describedby="{{ field }}-hint"></p>
+        </div>
+        <p class="form-hint" id="{{ field }}-hint">{{ t.get("contents-button-hint") }}</p>
+        <p class="pb-edit-check"><input type="checkbox" id="{{ field }}-newtab" name="{{ field }}-newtab" value="1"{% if button.new_tab %} checked{% endif %}> <label for="{{ field }}-newtab">{{ t.get("contents-button-new-tab") }}</label></p>
+        {% if let Some(unavailable) = button.unavailable %}<p class="pb-unavailable" role="note">{{ unavailable }}</p>{% endif %}
+      </fieldset>{% endfor %}
+      {% if block.kind == "text" %}<label for="block-{{ block.number }}-text">{{ t.get("contents-field-text") }}</label>
+      {% let md_image = true %}{% include "markdown_bar.html" %}
+      <textarea id="block-{{ block.number }}-text" name="block-{{ block.number }}-text" rows="8">{{ block.text }}</textarea>
+      <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="block-{{ block.number }}-text" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
+        <label class="tool-btn" for="block-{{ block.number }}-image">{{ t.get("contents-add-image") }}</label>
+        <input type="file" id="block-{{ block.number }}-image" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
+        <p class="content-image-status" role="status" aria-live="polite"></p>
+      </div>{% endif %}
+      </div>
+    </section>

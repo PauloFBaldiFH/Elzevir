@@ -1,0 +1,56 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("patron-sheet-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<h1>{{ t.get("patron-sheet-title") }}</h1>
+<p class="form-hint">{{ t.get("patron-sheet-intro") }}</p>
+{% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
+{% if let Some(result) = result %}
+<section aria-labelledby="sheet-result">
+  <h2 id="sheet-result">{% if result.written %}{{ t.get("patron-sheet-written") }}{% else %}{{ t.get("patron-sheet-preview") }}{% endif %}</h2>
+  <table class="code-table">
+    <tr><th scope="row">{{ t.get("patron-sheet-imported") }}</th><td>{{ result.imported }}</td></tr>
+    <tr><th scope="row">{{ t.get("patron-sheet-overwritten") }}</th><td>{{ result.overwritten }}</td></tr>
+    <tr><th scope="row">{{ t.get("patron-sheet-already") }}</th><td>{{ result.already }}</td></tr>
+    <tr><th scope="row">{{ t.get("patron-sheet-invalid") }}</th><td>{{ result.invalid }}</td></tr>
+    <tr><th scope="row">{{ t.get("patron-sheet-restrictions") }}</th><td>{{ result.restrictions }}</td></tr>
+  </table>
+  {% if !result.lines.is_empty() %}
+  <h3>{{ t.get("patron-sheet-lines") }}</h3>
+  <table class="code-table">
+    <thead><tr><th scope="col">{{ t.get("patron-sheet-line") }}</th><th scope="col">{{ t.get("patron-sheet-why") }}</th><th scope="col">{{ t.get("patron-sheet-column") }}</th></tr></thead>
+    <tbody>
+    {% for line in result.lines %}<tr><td>{{ line.number }}</td><td><code>{{ line.key }}</code></td><td><code>{{ line.column }}</code></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if !result.not_kept.is_empty() %}
+  <h3>{{ t.get("patron-sheet-not-kept") }}</h3>
+  <ul>{% for (column, count) in result.not_kept %}<li><code>{{ column }}</code>: {{ count }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if !result.written %}<p class="form-hint">{{ t.get("patron-sheet-again") }}</p>{% endif %}
+</section>
+{% endif %}
+<form method="post" action="/equipe/leitores/planilha" enctype="multipart/form-data" class="registry-row">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("patron-sheet-file") }} <input type="file" name="file" accept=".csv,text/csv" required></label>
+  <label>{{ t.get("patron-sheet-matchpoint") }} <input type="text" name="matchpoint" value="{{ choices.matchpoint }}" maxlength="256" required></label>
+  <label><input type="checkbox" name="overwrite" value="1"{% if choices.overwrite %} checked{% endif %}> {{ t.get("patron-sheet-overwrite") }}</label>
+  <label><input type="checkbox" name="overwrite_passwords" value="1"{% if choices.overwrite_passwords %} checked{% endif %}> {{ t.get("patron-sheet-overwrite-passwords") }}</label>
+  <label><input type="checkbox" name="preserve_fields" value="1"{% if choices.preserve_fields %} checked{% endif %}> {{ t.get("patron-sheet-preserve-fields") }}</label>
+  <label>{{ t.get("patron-sheet-preserve") }} <input type="text" name="preserve" value="{{ choices.preserve }}" maxlength="2000"></label>
+  <label>{{ t.get("patron-sheet-expiry") }}
+    <select name="expiry">
+      <option value="kept"{% if choices.expiry == "kept" %} selected{% endif %}>{{ t.get("patron-sheet-expiry-kept") }}</option>
+      <option value="enrolment"{% if choices.expiry == "enrolment" %} selected{% endif %}>{{ t.get("patron-sheet-expiry-enrolment") }}</option>
+      <option value="today"{% if choices.expiry == "today" %} selected{% endif %}>{{ t.get("patron-sheet-expiry-today") }}</option>
+      <option value="existing"{% if choices.expiry == "existing" %} selected{% endif %}>{{ t.get("patron-sheet-expiry-existing") }}</option>
+    </select>
+  </label>
+  <label>{{ t.get("patron-sheet-defaults") }} <textarea name="defaults" rows="3" placeholder="branchcode=CTR">{{ choices.defaults }}</textarea></label>
+  <button type="submit" name="confirm" value="0">{{ t.get("patron-sheet-do-preview") }}</button>
+  <button type="submit" name="confirm" value="1">{{ t.get("patron-sheet-do-import") }}</button>
+</form>
+</div>
+{% endblock %}

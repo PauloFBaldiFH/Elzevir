@@ -1,0 +1,35 @@
+{# One purchase suggestion as the staff open and edit it (docs/specs/acquisitions/suggestions.md, item 18). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="staff-suggestion suggestion-edit">
+<p class="suggestion-back"><a href="{{ back_url }}">{{ t.get("suggestion-edit-back") }}</a></p>
+<h1>{{ heading }}</h1>
+<div class="suggestion-summary">
+  <p class="suggestion-chips"><span class="suggestion-status {{ status.1 }}">{{ status.0 }}</span>{% if archived %} <span class="suggestion-status status-expired">{{ t.get("worklist-archived-chip") }}</span>{% endif %}</p>
+  <p>{% if let Some(reader) = reader %}{{ t.get("suggestion-edit-reader") }} <a href="{{ reader.url }}">{{ reader.name }}</a> <span class="muted">{{ reader.card }}</span>{% else %}{{ t.get("worklist-library-own") }}{% endif %}</p>
+  {% if let Some(reason) = reason %}<p>{{ t.get_with("worklist-reason", "reason", reason) }}</p>{% endif %}
+  <ul class="suggestion-history">{% for line in history %}<li>{{ line }}</li>{% endfor %}</ul>
+</div>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<form method="post" action="/equipe/aquisicao/sugestoes/{{ id }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% include "suggestion_fields.html" %}
+  <div class="suggestion-fields suggestion-staff-fields">
+    <label class="suggestion-field">
+      <span>{{ t.get("suggestion-edit-manager") }}</span>
+      <select name="responsavel"><option value="">{{ t.get("suggestion-edit-no-manager") }}</option>{% for choice in managers %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+    </label>
+    <label class="suggestion-field suggestion-note">
+      <span>{{ t.get("worklist-note") }}</span>
+      <textarea name="nota_equipe" maxlength="{{ note_max }}" rows="3">{{ staff_note }}</textarea>
+      <span class="form-hint">{{ t.get("suggestion-edit-note-hint") }}</span>
+    </label>
+  </div>
+  <div class="suggestion-actions">
+    <button type="submit">{{ t.get("suggestion-edit-save") }}</button>
+  </div>
+</form>
+</div>
+{% endblock %}

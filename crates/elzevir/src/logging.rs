@@ -58,13 +58,30 @@ pub(crate) enum Event {
         history: u64,
         anonymized: u64,
         kept: u64,
+        /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
+        suggestions: u64,
     },
     RetentionFailed,
+    /// Images of news and pages no text mentions, removed by the hourly run.
+    ImagesForgotten {
+        removed: u64,
+    },
+    ImagesForgetFailed,
+    /// Notices sent and failed in one run, `by` e-mail or to the phone.
     NoticesSent {
+        by: &'static str,
         sent: u64,
         failed: u64,
     },
-    NoticesSendFailed,
+    NoticesSendFailed {
+        by: &'static str,
+    },
+    /// The mail of a password recovery did not go; never the address or the link
+    /// (docs/specs/opac/patron-account.md, item 31).
+    RecoveryMailFailed,
+    /// A self-registration's link did not go; the request was taken back
+    /// (docs/specs/opac/patron-account.md, item 42).
+    RegistrationMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
     /// its position in `elzevir.toml`, never its name or the query.
     DraftSourceAnswered {
@@ -97,7 +114,47 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     }
 }
 
+/// Records a run of cover lookups (docs/specs/catalog/covers.md, item 23): how many
+/// Instances were looked up and covers kept, and why it stopped; never an ISBN.
+pub(crate) fn covers_looked(instance: &str, looked: u64, kept: u64, stop: &'static str) {
+    if stop == "done" || stop == "spent" {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "covers.looked", looked, kept, stop, "cover lookups ran");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "covers.looked", looked, kept, stop, "cover lookups stopped early; retried next hour");
+    }
+}
+
 /// Records a known event with the identity generated for this execution.
+fn registration_mail_failed(instance: &str) {
+    tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.registration_mail_failed", "self-registration mail not sent; the request was taken back");
+}
+
+fn recovery_mail_failed(instance: &str) {
+    tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", "password recovery mail not sent; the link was taken back");
+}
+
+fn runtime_cleanup_failed(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "runtime.cleanup_failed", "runtime metadata cleanup failed");
+}
+
+/// The hourly removal of unused images: how many went, or `None` when it failed.
+fn images_forgotten(instance: &str, removed: Option<u64>) {
+    match removed {
+        Some(removed) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "contents.images_forgotten", removed, "unused images removed");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "contents.images_forget_failed", "removing unused images failed; retried next hour");
+        }
+    }
+}
+
+/// The retention run's counts: history entries, patrons anonymized and kept, purchase
+/// suggestions deleted.
+fn retention_applied(instance: &str, [history, anonymized, kept, suggestions]: [u64; 4]) {
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, anonymized, kept, suggestions, "retention periods applied");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted => {
@@ -167,14 +224,15 @@ pub(crate) fn emit(instance: &str, event: Event) {
             history,
             anonymized,
             kept,
-        } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, anonymized, kept, "retention periods applied");
-        }
+            suggestions,
+        } => retention_applied(instance, [history, anonymized, kept, suggestions]),
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }
-        Event::NoticesSent { sent, failed } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", sent, failed, "e-mail notices sent");
+        Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
+        Event::ImagesForgetFailed => images_forgotten(instance, None),
+        Event::NoticesSent { by, sent, failed } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }
         Event::DraftSourceAnswered {
             position,
@@ -190,12 +248,12 @@ pub(crate) fn emit(instance: &str, event: Event) {
         } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
         }
-        Event::NoticesSendFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", "e-mail notices not sent; tried again in 15 minutes");
+        Event::NoticesSendFailed { by } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
         }
-        Event::RuntimeCleanupFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "runtime.cleanup_failed", "runtime metadata cleanup failed");
-        }
+        Event::RecoveryMailFailed => recovery_mail_failed(instance),
+        Event::RegistrationMailFailed => registration_mail_failed(instance),
+        Event::RuntimeCleanupFailed => runtime_cleanup_failed(instance),
     }
 }
 

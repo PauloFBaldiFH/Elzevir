@@ -4,12 +4,36 @@
 
 use std::collections::BTreeMap;
 
-use crate::import::koha_sql::{DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
+use crate::import::koha_sql::{
+    DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, MAX_SQL_VALUE_BYTES, Target,
+};
 
 /// Most patrons, Items, loans, holds or restrictions read from one dump.
 pub const MAX_KOHA_ROWS: usize = 1_000_000;
 /// Most rows read from each of the small tables.
 const MAX_SMALL_ROWS: usize = 100_000;
+/// Most bytes of one news or page text: Koha's editor writes images into the HTML, so a
+/// page can be megabytes long (news-and-pages.md, edge case 14). A statement holds at
+/// most 16 MiB, so no value is longer.
+const MAX_CONTENT_HTML_BYTES: usize = 16 * 1024 * 1024;
+/// Most bytes of news and page texts read from one dump, all together.
+const MAX_CONTENTS_HTML_BYTES: usize = 256 * 1024 * 1024;
+/// Most bytes of one cover image: `cover_images.imagefile` is a `mediumblob`
+/// (covers.md, item 14).
+const MAX_COVER_IMAGE_BYTES: usize = 16 * 1024 * 1024;
+/// Most bytes of cover images read from one dump, all together.
+const MAX_COVER_IMAGES_BYTES: usize = 512 * 1024 * 1024;
+
+/// The columns kept of `uploaded_files` (deposit.md, item 28).
+const UPLOADED_FILES: &[&str] = &[
+    "id",
+    "hashvalue",
+    "filename",
+    "dir",
+    "filesize",
+    "public",
+    "permanent",
+];
 
 /// The columns kept of `reserves`.
 const RESERVES: &[&str] = &[
@@ -142,6 +166,73 @@ const MESSAGE_PREFERENCES: &[&str] = &[
     "wants_digest",
 ];
 
+/// The columns kept of `subscription_frequencies` (frequencies-and-patterns.md, item 21).
+const SERIAL_FREQUENCIES: &[&str] = &[
+    "id",
+    "description",
+    "displayorder",
+    "unit",
+    "unitsperissue",
+    "issuesperunit",
+];
+
+/// The columns kept of `search_filters` (advanced-search.md, item 57).
+/// The columns of `subscription` read (subscriptions.md, items 25 and 26).
+const SUBSCRIPTIONS: &[&str] = &[
+    "subscriptionid",
+    "biblionumber",
+    "branchcode",
+    "location",
+    "ccode",
+    "serialsadditems",
+    "callnumber",
+    "notes",
+    "internalnotes",
+    "periodicity",
+    "numberpattern",
+    "locale",
+    "lastvalue1",
+    "lastvalue2",
+    "lastvalue3",
+    "innerloop1",
+    "innerloop2",
+    "innerloop3",
+    "countissuesperunit",
+    "firstacquidate",
+    "startdate",
+    "numberlength",
+    "weeklength",
+    "monthlength",
+    "enddate",
+    "graceperiod",
+    "irregularity",
+    "skip_serialseq",
+    "closed",
+    "aqbooksellerid",
+    "cost",
+    "aqbudgetid",
+    "letter",
+    "distributedto",
+    "manualhistory",
+    "staffdisplaycount",
+    "opacdisplaycount",
+    "itemtype",
+    "previousitemtype",
+    "published_on_template",
+    "preselect_issues_in_collections_table",
+    "reneweddate",
+    "mana_id",
+];
+
+const SEARCH_FILTERS: &[&str] = &[
+    "search_filter_id",
+    "name",
+    "query",
+    "limits",
+    "opac",
+    "staff_client",
+];
+
 /// The table a kept row came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Table {
@@ -190,7 +281,147 @@ pub(super) enum Table {
     Transfers,
     /// `user_permissions`, the staff's sub-permissions (staff-profiles.md, item 16).
     UserPermissions,
+    /// `borrower_relationships`, the links of guarantees to guarantors (guarantors.md,
+    /// item 15).
+    Relationships,
+    /// `additional_contents`, the news, pages and HTML blocks (news-and-pages.md,
+    /// item 20).
+    Contents,
+    /// `additional_contents_localizations`, their titles and texts.
+    ContentTexts,
+    /// `cover_images`, the local covers (covers.md, item 14).
+    CoverImages,
+    /// `uploaded_files`, the files Koha keeps outside the database (deposit.md, item 28).
+    UploadedFiles,
+    /// `subscription_frequencies` (frequencies-and-patterns.md, item 21).
+    SerialFrequencies,
+    /// `subscription_numberpatterns` (frequencies-and-patterns.md, item 21).
+    SerialPatterns,
+    /// `subscription`, the serial subscriptions (subscriptions.md, item 25).
+    Subscriptions,
+    /// `suggestions`, the purchase suggestions (suggestions.md, item 29).
+    Suggestions,
+    /// `search_filters`, the saved search filters (advanced-search.md, item 57).
+    SearchFilters,
+    /// `aqbudgetperiods`, the budgets (budgets.md, item 22).
+    Budgets,
+    /// `aqbudgets`, the funds.
+    Funds,
+    /// `aqbudgetborrowers`, the users of each fund.
+    FundUsers,
+    /// `aqbudgets_planning`, only counted.
+    FundPlanning,
 }
+
+/// The columns of `aqbudgetperiods` kept: all of them (budgets.md, item 22).
+const BUDGETS: &[&str] = &[
+    "budget_period_id",
+    "budget_period_startdate",
+    "budget_period_enddate",
+    "budget_period_active",
+    "budget_period_description",
+    "budget_period_total",
+    "budget_period_locked",
+    "sort1_authcat",
+    "sort2_authcat",
+];
+
+/// The columns of `aqbudgets` kept: all but `timestamp` (budgets.md, item 22).
+const FUNDS: &[&str] = &[
+    "budget_id",
+    "budget_parent_id",
+    "budget_code",
+    "budget_name",
+    "budget_branchcode",
+    "budget_amount",
+    "budget_encumb",
+    "budget_expend",
+    "budget_notes",
+    "budget_period_id",
+    "sort1_authcat",
+    "sort2_authcat",
+    "budget_owner_id",
+    "budget_permission",
+];
+
+/// The columns of `currency` kept: all but `timestamp` (budgets.md, item 7).
+const CURRENCY: &[&str] = &[
+    "currency",
+    "symbol",
+    "isocode",
+    "rate",
+    "active",
+    "archived",
+    "p_sep_by_space",
+    "p_cs_precedes",
+];
+
+/// The columns of `suggestions` kept (suggestions.md, item 29). `date`, Koha's timestamp
+/// of the row, says nothing `lastmodificationdate` does not.
+const SUGGESTIONS: &[&str] = &[
+    "suggestionid",
+    "suggestedby",
+    "suggesteddate",
+    "managedby",
+    "manageddate",
+    "acceptedby",
+    "accepteddate",
+    "rejectedby",
+    "rejecteddate",
+    "lastmodificationby",
+    "lastmodificationdate",
+    "status",
+    "archived",
+    "note",
+    "staff_note",
+    "author",
+    "title",
+    "copyrightdate",
+    "publishercode",
+    "volumedesc",
+    "publicationyear",
+    "place",
+    "isbn",
+    "biblionumber",
+    "reason",
+    "patronreason",
+    "budgetid",
+    "branchcode",
+    "collectiontitle",
+    "itemtype",
+    "quantity",
+    "currency",
+    "price",
+    "total",
+];
+
+/// The columns of `subscription_numberpatterns` kept: all of them, since each says how an
+/// issue is numbered (frequencies-and-patterns.md, item 23).
+const SERIAL_PATTERNS: &[&str] = &[
+    "id",
+    "label",
+    "displayorder",
+    "description",
+    "numberingmethod",
+    "label1",
+    "add1",
+    "every1",
+    "whenmorethan1",
+    "setto1",
+    "numbering1",
+    "label2",
+    "add2",
+    "every2",
+    "whenmorethan2",
+    "setto2",
+    "numbering2",
+    "label3",
+    "add3",
+    "every3",
+    "whenmorethan3",
+    "setto3",
+    "numbering3",
+];
 
 /// The columns of `branchtransfers` kept (transfers.md, item 17).
 const TRANSFERS: &[&str] = &[
@@ -206,9 +437,17 @@ const TRANSFERS: &[&str] = &[
 ];
 
 /// The preferences the switch reads from `systempreferences`; the others are
-/// `import-koha-prefs`' (transfers.md, item 14).
-pub(super) const READ_PREFERENCES: &[&str] =
-    &["UseBranchTransferLimits", "BranchTransferLimitsType"];
+/// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15).
+pub(super) const READ_PREFERENCES: &[&str] = &[
+    "UseBranchTransferLimits",
+    "BranchTransferLimitsType",
+    "ChildNeedsGuarantor",
+    "borrowerRelationship",
+    "NoIssuesChargeGuarantees",
+    "NoIssuesChargeGuarantorsWithGuarantees",
+    "LocalCoverImages",
+    "OPACLocalCoverImages",
+];
 
 impl Table {
     /// The columns kept, lowercase as the grammar reads them.
@@ -220,36 +459,12 @@ impl Table {
                 "description",
                 "enrolmentperiod",
                 "enrolmentperioddate",
+                "category_type",
+                "can_be_guarantee",
+                "noissueschargeguarantees",
+                "noissueschargeguarantorswithguarantees",
             ],
-            Self::Borrowers => &[
-                "borrowernumber",
-                "cardnumber",
-                "surname",
-                "firstname",
-                "dateofbirth",
-                "email",
-                "emailpro",
-                "phone",
-                "mobile",
-                "phonepro",
-                "streettype",
-                "address",
-                "streetnumber",
-                "address2",
-                "city",
-                "state",
-                "zipcode",
-                "country",
-                "branchcode",
-                "categorycode",
-                "dateenrolled",
-                "dateexpiry",
-                "borrowernotes",
-                "privacy",
-                "flags",
-                "password",
-                "autorenew_checkouts",
-            ],
+            Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
             Self::Items => &[
                 "itemnumber",
@@ -293,7 +508,7 @@ impl Table {
             Self::AttributeTypeBranches => &["bat_code"],
             Self::Attributes => &["id", "borrowernumber", "code", "attribute"],
             Self::AuthorisedValues => &["id", "category", "authorised_value", "lib"],
-            Self::Currencies => &["currency", "active"],
+            Self::Currencies => CURRENCY,
             Self::MessageAttributes => &["message_attribute_id", "message_name"],
             Self::MessagePreferences => MESSAGE_PREFERENCES,
             Self::MessageTransports => {
@@ -304,6 +519,29 @@ impl Table {
             Self::Preferences => &["variable", "value"],
             Self::Transfers => TRANSFERS,
             Self::UserPermissions => &["borrowernumber", "module_bit", "code"],
+            Self::Relationships => &["id", "guarantor_id", "guarantee_id", "relationship"],
+            Self::Contents => &[
+                "id",
+                "category",
+                "location",
+                "branchcode",
+                "published_on",
+                "expirationdate",
+                "number",
+                "borrowernumber",
+            ],
+            Self::ContentTexts => &["id", "additional_content_id", "title", "content", "lang"],
+            Self::CoverImages => &["imagenumber", "biblionumber", "itemnumber", "imagefile"],
+            Self::UploadedFiles => UPLOADED_FILES,
+            Self::SerialFrequencies => SERIAL_FREQUENCIES,
+            Self::SerialPatterns => SERIAL_PATTERNS,
+            Self::Subscriptions => SUBSCRIPTIONS,
+            Self::Suggestions => SUGGESTIONS,
+            Self::SearchFilters => SEARCH_FILTERS,
+            Self::Budgets => BUDGETS,
+            Self::Funds => FUNDS,
+            Self::FundUsers => &["budget_id", "borrowernumber"],
+            Self::FundPlanning => &["plan_id"],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -313,6 +551,33 @@ impl Table {
                 "created_on",
             ],
         }
+    }
+
+    /// Whether the table is one of the small ones, which read fewer rows at most.
+    const fn is_small(self) -> bool {
+        matches!(
+            self,
+            Self::Branches
+                | Self::Categories
+                | Self::Rules
+                | Self::RepeatableHolidays
+                | Self::AttributeTypes
+                | Self::AttributeTypeBranches
+                | Self::AuthorisedValues
+                | Self::Currencies
+                | Self::MessageAttributes
+                | Self::Preferences
+                | Self::Contents
+                | Self::ContentTexts
+                | Self::CoverImages
+                | Self::UploadedFiles
+                | Self::SerialFrequencies
+                | Self::SerialPatterns
+                | Self::Subscriptions
+                | Self::SearchFilters
+                | Self::Budgets
+                | Self::Funds
+        )
     }
 
     /// The column a row cannot do without.
@@ -333,16 +598,66 @@ impl Table {
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
+            Self::CoverImages => "imagenumber",
+            Self::Suggestions => "suggestionid",
+            Self::Subscriptions => "subscriptionid",
+            Self::SearchFilters => "search_filter_id",
+            Self::Budgets => "budget_period_id",
+            Self::Funds | Self::FundUsers => "budget_id",
+            Self::FundPlanning => "plan_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
+            | Self::Relationships
+            | Self::Contents
+            | Self::ContentTexts
             | Self::AuthorisedValues
             | Self::Rules
             | Self::RepeatableHolidays
-            | Self::SpecialHolidays => "id",
+            | Self::SpecialHolidays
+            | Self::SerialFrequencies
+            | Self::SerialPatterns
+            | Self::UploadedFiles => "id",
         }
     }
 }
+
+/// The columns of `borrowers` the migration reads.
+const BORROWER_COLUMNS: &[&str] = &[
+    "borrowernumber",
+    "cardnumber",
+    "surname",
+    "firstname",
+    "dateofbirth",
+    "email",
+    "emailpro",
+    "phone",
+    "mobile",
+    "smsalertnumber",
+    "phonepro",
+    "streettype",
+    "address",
+    "streetnumber",
+    "address2",
+    "city",
+    "state",
+    "zipcode",
+    "country",
+    "branchcode",
+    "categorycode",
+    "dateenrolled",
+    "dateexpiry",
+    "borrowernotes",
+    "privacy",
+    "flags",
+    "password",
+    "autorenew_checkouts",
+    "contactname",
+    "contactfirstname",
+    "relationship",
+    "privacy_guarantor_checkouts",
+    "privacy_guarantor_fines",
+];
 
 /// Columns of `borrowers` the Elzevir does not keep, counted for the report when filled
 /// (item 17). Koha 26.05 `kohastructure.sql`.
@@ -364,10 +679,7 @@ pub const LEFT_OUT_COLUMNS: &[&str] = &[
     "b_country",
     "b_email",
     "b_phone",
-    "contactname",
-    "contactfirstname",
     "contacttitle",
-    "relationship",
     "sex",
     "opacnote",
     "contactnote",
@@ -382,7 +694,6 @@ pub const LEFT_OUT_COLUMNS: &[&str] = &[
     "altcontactzipcode",
     "altcontactcountry",
     "altcontactphone",
-    "smsalertnumber",
     "userid",
     "gonenoaddress",
     "lost",
@@ -399,6 +710,10 @@ pub(super) struct KohaTables {
     pub(super) left_out: BTreeMap<&'static str, usize>,
     /// Whether the dump declares `borrowers`, even empty.
     declares_patrons: bool,
+    /// Bytes of news and page texts kept so far.
+    contents_html: usize,
+    /// Bytes of cover images kept so far.
+    cover_images: usize,
 }
 
 impl Target for KohaTables {
@@ -426,6 +741,20 @@ impl Target for KohaTables {
             "systempreferences" => Some(Table::Preferences),
             "branchtransfers" => Some(Table::Transfers),
             "user_permissions" => Some(Table::UserPermissions),
+            "borrower_relationships" => Some(Table::Relationships),
+            "additional_contents" => Some(Table::Contents),
+            "additional_contents_localizations" => Some(Table::ContentTexts),
+            "cover_images" => Some(Table::CoverImages),
+            "uploaded_files" => Some(Table::UploadedFiles),
+            "subscription_frequencies" => Some(Table::SerialFrequencies),
+            "subscription_numberpatterns" => Some(Table::SerialPatterns),
+            "subscription" => Some(Table::Subscriptions),
+            "suggestions" => Some(Table::Suggestions),
+            "search_filters" => Some(Table::SearchFilters),
+            "aqbudgetperiods" => Some(Table::Budgets),
+            "aqbudgets" => Some(Table::Funds),
+            "aqbudgetborrowers" => Some(Table::FundUsers),
+            "aqbudgets_planning" => Some(Table::FundPlanning),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -453,6 +782,16 @@ impl Target for KohaTables {
             .chain(left_out)
             .find(|column| **column == name)
             .copied()
+    }
+
+    fn max_value_bytes(&self, column: &'static str) -> usize {
+        // Of the kept columns, only `additional_contents_localizations` has `content` and
+        // only `cover_images` has `imagefile`.
+        match column {
+            "content" => MAX_CONTENT_HTML_BYTES,
+            "imagefile" => MAX_COVER_IMAGE_BYTES,
+            _ => MAX_SQL_VALUE_BYTES,
+        }
     }
 
     fn has_keys(&self, table: Table, layout: &[Option<&'static str>]) -> bool {
@@ -488,20 +827,35 @@ impl Target for KohaTables {
         {
             return Ok(());
         }
+        if table == Table::ContentTexts {
+            let bytes: usize = cells
+                .iter()
+                .filter_map(|(_, value)| value.as_ref().map(Vec::len))
+                .sum();
+            self.contents_html = self.contents_html.saturating_add(bytes);
+            if self.contents_html > MAX_CONTENTS_HTML_BYTES {
+                return Err(DumpError {
+                    offset,
+                    problem: DumpProblem::Limit("bytes of news and pages"),
+                });
+            }
+        }
+        if table == Table::CoverImages {
+            let bytes = cells
+                .iter()
+                .find(|(column, _)| *column == "imagefile")
+                .and_then(|(_, value)| value.as_ref().map(Vec::len))
+                .unwrap_or(0);
+            self.cover_images = self.cover_images.saturating_add(bytes);
+            if self.cover_images > MAX_COVER_IMAGES_BYTES {
+                return Err(DumpError {
+                    offset,
+                    problem: DumpProblem::Limit("bytes of cover images"),
+                });
+            }
+        }
         let rows = self.rows.entry(table).or_default();
-        let most = if matches!(
-            table,
-            Table::Branches
-                | Table::Categories
-                | Table::Rules
-                | Table::RepeatableHolidays
-                | Table::AttributeTypes
-                | Table::AttributeTypeBranches
-                | Table::AuthorisedValues
-                | Table::Currencies
-                | Table::MessageAttributes
-                | Table::Preferences
-        ) {
+        let most = if table.is_small() {
             MAX_SMALL_ROWS
         } else {
             MAX_KOHA_ROWS

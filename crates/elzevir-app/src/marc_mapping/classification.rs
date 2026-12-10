@@ -53,8 +53,9 @@ pub(super) fn of_work(marc: &Marc<'_>) -> Vec<Statement> {
     statements
 }
 
-/// The Work's main classification number and its scheme (`ddc`, `udc`, `lcc`): the first
-/// number of the first DDC classification, or else of the UDC, or else of the LCC.
+/// The Work's main classification number and its scheme (`ddc`, `udc`, `lcc`, or the
+/// source code of an `084`): the first number of the first DDC classification, or else of
+/// the UDC, or else of the LCC, or else of the first `084` with a `$2`.
 pub(super) fn main(marc: &Marc<'_>) -> (Option<String>, Option<String>) {
     let statements = all(marc);
     let Some(Value::Resource(main)) = main_index(&statements)
@@ -70,8 +71,28 @@ pub(super) fn main(marc: &Marc<'_>) -> (Option<String>, Option<String>) {
     let scheme = MAIN_SCHEMES
         .iter()
         .find(|(class, _)| *class == main.class)
-        .map(|(_, scheme)| (*scheme).to_owned());
+        .map(|(_, scheme)| *scheme)
+        .or_else(|| source_code(main))
+        .map(str::to_owned);
     (number, scheme)
+}
+
+/// The scheme of a plain `bf:Classification` (`084`): the code of its first source.
+pub(super) fn source_code(resource: &Resource) -> Option<&str> {
+    if resource.class != "Classification" {
+        return None;
+    }
+    resource
+        .statements
+        .iter()
+        .filter(|s| s.property == "source")
+        .find_map(|s| match &s.value {
+            Value::Resource(source) => source.statements.iter().find_map(|s| match &s.value {
+                Value::Literal { text, .. } if s.property == "code" => Some(text.as_str()),
+                _ => None,
+            }),
+            _ => None,
+        })
 }
 
 /// The classes that can give the main number, in order of preference, with their scheme.
@@ -81,12 +102,21 @@ pub(super) const MAIN_SCHEMES: [(&str, &str); 3] = [
     ("ClassificationLcc", "lcc"),
 ];
 
+/// The main classification: the first of the DDC, or else the UDC, or else the LCC, or else
+/// the first `084` that names its scheme (editing.md, item 49).
 fn main_index(statements: &[Statement]) -> Option<usize> {
-    MAIN_SCHEMES.iter().find_map(|(class, _)| {
-        statements
-            .iter()
-            .position(|s| matches!(&s.value, Value::Resource(r) if r.class == *class))
-    })
+    MAIN_SCHEMES
+        .iter()
+        .find_map(|(class, _)| {
+            statements
+                .iter()
+                .position(|s| matches!(&s.value, Value::Resource(r) if r.class == *class))
+        })
+        .or_else(|| {
+            statements
+                .iter()
+                .position(|s| matches!(&s.value, Value::Resource(r) if source_code(r).is_some()))
+        })
 }
 
 /// Every classification field, in field order.

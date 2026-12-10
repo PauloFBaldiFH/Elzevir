@@ -1,0 +1,38 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("authority-linking-title") }}{% endblock %}
+{% block content %}
+<div class="patrons authority-linking">
+<h1>{{ t.get("authority-linking-title") }}</h1>
+<p class="form-hint">{{ t.get("authority-linking-hint") }}</p>
+{% if let Some(notice) = notice %}{% match notice %}{% when UnusedNotice::Done(text) %}<p class="codes-alert codes-saved" role="status">{{ text }}</p>{% when UnusedNotice::Refused(text) %}<p class="form-error" role="alert">{{ text }}</p>{% endmatch %}{% endif %}
+<p class="muted">{{ summary }}</p>
+{% if links.is_empty() %}
+<p class="muted">{{ t.get("authority-linking-none") }}</p>
+{% else %}
+<h2>{{ t.get("authority-linking-links") }}</h2>
+<ul class="unused-authorities linking-plan">
+  {% for link in links %}
+  <li class="unused-authority"><span class="unused-name"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ link.icon }}"></use></svg> <span>{{ link.from }}</span> <span aria-hidden="true">→</span> <span class="move-title">{{ link.into }}</span> <span class="muted">· {{ link.works }}</span></span></li>
+  {% endfor %}
+</ul>
+{% if hidden > 0 %}<p class="muted">{{ self.hidden_text() }}</p>{% endif %}
+{% endif %}
+{% if let Some(stamp) = stamp %}
+<form method="post" action="/equipe/acervo/autoridades/ligar" class="form-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="stamp" value="{{ stamp }}">
+  <button type="submit">{{ confirm }}</button>
+</form>
+{% endif %}
+{% if !ambiguous.is_empty() %}
+<h2>{{ t.get("authority-linking-ambiguous") }}</h2>
+<p class="form-hint">{{ t.get("authority-linking-ambiguous-hint") }}</p>
+<ul class="unused-authorities linking-plan">
+  {% for heading in ambiguous %}
+  <li class="unused-authority"><span class="unused-name"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ heading.icon }}"></use></svg> <span class="move-title">{{ heading.heading }}</span> <span class="muted">· {{ heading.records }}</span></span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+</div>
+{% endblock %}

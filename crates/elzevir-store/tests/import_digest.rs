@@ -23,7 +23,13 @@ const STAFF_EXPORT: &[u8] =
 
 // Schema 61 includes the original representation, decoder evidence and scoped headings.
 // The fixed catalog fixture must still export the same 200 ISO records byte for byte.
-const STAFF_EXPORT_DIGEST: &str = "0280171440ec1014";
+// Since the uniform-title Hubs (marc21-mapping.md, §1.2), the 15 records with `130` or
+// `240` join Hubs and their audited commands name them. Since local subjects
+// (local-subjects.md), the 3 records with `690` keep those headings as Work subjects.
+// Since serials' numbering (complete-bibframe.md, part 10.2a), the 2 records with `362`
+// keep their first issue as a statement. Since authority merges (authority-merge.md),
+// the digest also covers the variant and merge tables, empty here.
+const STAFF_EXPORT_DIGEST: &str = "ddea8da859c2d361";
 
 /// Keep the commands and their order identical to `import.rs`'s
 /// `the_staff_export_imports_whole`, including one `NameCodes` command per code.
@@ -88,6 +94,7 @@ fn the_staff_export_keeps_the_fixed_import_digest() {
         originals: std::collections::BTreeMap::new(),
         matching: None,
         translations: TypeTranslations::default(),
+        koha_headings: None,
     };
     let report = import_marc21(STAFF_EXPORT, &store, &options).unwrap();
     assert!(report.failures.is_empty(), "{:?}", report.failures);

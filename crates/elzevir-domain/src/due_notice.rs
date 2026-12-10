@@ -95,7 +95,8 @@ impl DueNotice {
 /// A patron's or a category's message preferences; `None` is no message.
 ///
 /// Koha: `borrower_message_preferences` for `Advance_Notice`, `Item_Due`, `Auto_Renewals`,
-/// `Hold_Filled`, `Item_Checkout` and `Item_Check_in`.
+/// `Hold_Filled`, `Item_Checkout` and `Item_Check_in`; Koha has no preference for the
+/// suggestion letters, which it sends by e-mail to every reader (`ModSuggestion`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DueNotices {
     /// Before the due date.
@@ -115,6 +116,10 @@ pub struct DueNotices {
     /// A check-in; never a digest.
     #[serde(default)]
     pub checkin: Option<DueNotice>,
+    /// The library's answer to a purchase suggestion: accepted, declined, ordered or
+    /// available (docs/specs/acquisitions/suggestions.md, item 24); never a digest.
+    #[serde(default)]
+    pub suggestion: Option<DueNotice>,
 }
 
 /// Why preferences are refused.
@@ -123,8 +128,8 @@ pub enum DueNoticesError {
     /// Days before the due date outside 1 to [`MAX_DAYS_BEFORE`].
     #[error("the days before the due date are 1 to 30")]
     Days,
-    /// A digest of the checkout or check-in message, which has none.
-    #[error("the checkout and check-in messages have no digest")]
+    /// A digest of the checkout, check-in or suggestion message, which have none.
+    #[error("the checkout, check-in and suggestion messages have no digest")]
     Digest,
 }
 
@@ -133,7 +138,7 @@ pub enum DueNoticesError {
 /// # Errors
 ///
 /// [`DueNoticesError::Days`] for days outside 1 to [`MAX_DAYS_BEFORE`], and
-/// [`DueNoticesError::Digest`] for a digest of the checkout or check-in. A preference
+/// [`DueNoticesError::Digest`] for a digest of the checkout, check-in or suggestion. A preference
 /// without a transport is dropped, as no preference.
 pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
     if let Some(AdvanceNotice { days, .. }) = notices.advance
@@ -141,7 +146,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
     {
         return Err(DueNoticesError::Days);
     }
-    if [notices.checkout, notices.checkin]
+    if [notices.checkout, notices.checkin, notices.suggestion]
         .iter()
         .flatten()
         .any(|notice| notice.digest)
@@ -155,6 +160,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
         &mut notices.hold,
         &mut notices.checkout,
         &mut notices.checkin,
+        &mut notices.suggestion,
     ] {
         *notice = notice.filter(|notice| notice.by.any());
     }
@@ -205,21 +211,22 @@ pub struct DueNoticeOut {
     pub digest: bool,
     /// The Items, with their due day, in the order of the loans.
     pub items: Vec<(ItemId, Date)>,
+    /// How it goes: one notice is queued for each transport.
+    pub by: Transports,
 }
 
-/// The notice a loan due in `days` asks for, with whether it is a digest.
-/// Only e-mail goes for now: SMS waits for its sender (message-preferences.md, part 8.2d).
-fn wanted(notices: DueNotices, days: i32) -> Option<(DueNoticeKind, bool)> {
+/// The notice a loan due in `days` asks for, with whether it is a digest and how it goes.
+fn wanted(notices: DueNotices, days: i32) -> Option<(DueNoticeKind, bool, Transports)> {
     if days == 0 {
         return notices
             .due
-            .filter(|due| due.by.email)
-            .map(|due| (DueNoticeKind::Due, due.digest));
+            .filter(|due| due.by.any())
+            .map(|due| (DueNoticeKind::Due, due.digest, due.by));
     }
     notices
         .advance
-        .filter(|advance| i32::from(advance.days) == days && advance.by.email)
-        .map(|advance| (DueNoticeKind::Advance, advance.digest))
+        .filter(|advance| i32::from(advance.days) == days && advance.by.any())
+        .map(|advance| (DueNoticeKind::Advance, advance.digest, advance.by))
 }
 
 /// The notices the loans give `today`: a loan due today gives a due notice to a patron who
@@ -245,7 +252,7 @@ pub fn due_notices<S: BuildHasher>(
         let Some(patron) = patrons.get(&loan.patron) else {
             continue;
         };
-        let Some((kind, digest)) = wanted(patron.notices, days) else {
+        let Some((kind, digest, by)) = wanted(patron.notices, days) else {
             continue;
         };
         if digest {
@@ -257,6 +264,7 @@ pub fn due_notices<S: BuildHasher>(
                     branch: patron.home,
                     digest: true,
                     items: Vec::new(),
+                    by,
                 })
                 .items
                 .push((loan.item, loan.due));
@@ -267,6 +275,7 @@ pub fn due_notices<S: BuildHasher>(
                 branch: loan.branch,
                 digest: false,
                 items: vec![(loan.item, loan.due)],
+                by,
             });
         }
     }
@@ -402,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn sms_alone_gives_no_e_mail_notice() {
+    fn a_notice_by_mobile_alone_goes_by_mobile() {
         let sms = DueNotices {
             due: Some(DueNotice {
                 digest: false,
@@ -413,6 +422,14 @@ mod tests {
             }),
             ..DueNotices::default()
         };
-        assert!(due_notices(&[loan(1, HOME, 0)], &ana(sms), TODAY).is_empty());
+        let notices = due_notices(&[loan(1, HOME, 0)], &ana(sms), TODAY);
+        assert_eq!(notices.len(), 1);
+        assert_eq!(
+            notices.first().map(|notice| notice.by),
+            Some(Transports {
+                email: false,
+                sms: true,
+            })
+        );
     }
 }

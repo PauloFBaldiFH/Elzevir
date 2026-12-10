@@ -261,6 +261,48 @@ fn a_koha_dump_brings_its_patrons_once() {
 }
 
 #[test]
+fn koha_news_come_once_and_the_report_has_no_text() {
+    // docs/specs/interface/news-and-pages.md, items 20 to 24: the news recorded on the
+    // oracle.
+    let dump = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../elzevir-store/tests/data/koha-contents-oracle.sql"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let wrong = elzevir(&["migrate-koha", "--data-dir", &data, "--lang", "fr", dump]);
+    assert!(!wrong.status.success());
+    assert!(text(&wrong.stderr).contains("--lang must be en or pt-BR"));
+    let first = elzevir(&["migrate-koha", "--data-dir", &data, "--lang", "pt-BR", dump]);
+    assert!(first.status.success(), "{}", text(&first.stderr));
+    let report = text(&first.stdout);
+    for line in [
+        "news and pages: 11 news, 0 pages and 0 home page blocks migrated, 0 from an \
+         earlier switch replaced; 1 images kept, 0 already kept; 0 titled from their text; \
+         5 positions moved to keep Koha's order; 0 blocks given a position to keep Koha's \
+         order; 0 texts in other languages not kept; 0 without their author's staff \
+         account",
+        "news and pages HTML dropped: 1 scripts",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    for text_of_a_news in ["Horário", "Abrimos", "Clube"] {
+        assert!(
+            !report.contains(text_of_a_news),
+            "{text_of_a_news} in the report"
+        );
+    }
+    let again = elzevir(&["migrate-koha", "--data-dir", &data, "--lang", "pt-BR", dump]);
+    assert!(text(&again.stdout).contains(
+        "11 news, 0 pages and 0 home page blocks migrated, 11 from an earlier switch \
+         replaced; 0 images kept, 1 already kept"
+    ));
+}
+
+#[test]
 fn koha_preferences_become_an_elzevir_toml() {
     // docs/specs/migration/koha-preferences.md: a whole-database dump, with a table the
     // importer skips.
@@ -277,6 +319,8 @@ fn koha_preferences_become_an_elzevir_toml() {
         ('OAI-PMH','1',NULL,NULL,'YesNo'),\
         ('OAI-PMH:archiveID','biblioteca',NULL,NULL,'Free'),\
         ('LibraryName','Biblioteca Pública de Exemplo',NULL,NULL,'Free'),\
+        ('OpacResetPassword','1',NULL,NULL,'YesNo'),\
+        ('OPACBaseURL','https://opac.example.org/',NULL,NULL,'Free'),\
         ('OPACUserCSS','#logo { display: none; }\\n',NULL,NULL,'free'),\
         ('SMSSendPassword','fictícia',NULL,NULL,'free'),\
         ('dateformat','us','metric|us|iso|dmydot','','Choice'),\
@@ -297,6 +341,9 @@ fn koha_preferences_become_an_elzevir_toml() {
         "enabled = false",
         "repository_identifier = \"biblioteca\"",
         "repository_name = \"Biblioteca Pública de Exemplo\"",
+        "[opac]",
+        "address = \"https://opac.example.org\"",
+        "password_reset = false",
         "[koha_legacy]",
         "OPACUserCSS = \"#logo { display: none; }\\n\"",
         "LocalPreference = \"x\"",
@@ -312,11 +359,12 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(!toml.contains("fictícia"));
     let report = text(&output.stderr);
     for line in [
-        "system preferences: 10 read, 2 at Koha's default left out, 5 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "system preferences: 12 read, 2 at Koha's default left out, 7 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
         "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
         "not from Koha 26.05: LocalPreference",
         "not copied: SMSSendPassword",
         "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true",
+        "Koha sent e-mail for password recovery or self-registration: [opac] has them turned off; set [notices.email], then turn them on",
     ] {
         assert!(
             report.lines().any(|found| found == line),
@@ -329,17 +377,64 @@ fn koha_preferences_become_an_elzevir_toml() {
 
 /// A record of the synthetic catalog, as `biblio_metadata.metadata` keeps it.
 fn marcxml(biblionumber: u32, title: &str) -> String {
+    marcxml_with(biblionumber, title, "")
+}
+
+/// A record with `fields` before its title.
+fn marcxml_with(biblionumber: u32, title: &str, fields: &str) -> String {
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<record xmlns=\"http://www.loc.gov/MARC21/slim\">\
-         <leader>00000nam a2200000 a 4500</leader>\
+         <leader>00000nam a2200000 a 4500</leader>{fields}\
          <datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">{title}</subfield></datafield>\
          <datafield tag=\"999\" ind1=\" \" ind2=\" \"><subfield code=\"c\">{biblionumber}</subfield>\
          <subfield code=\"d\">{biblionumber}</subfield></datafield></record>"
     )
 }
 
-/// The patrons' synthetic dump, with the catalog, the item types and the preferences of
-/// the same database, and the patrons' dump alone.
+/// A PNG of `width` × 40 pixels as an `X'…'` literal of `MySQL`, a fictional cover.
+fn cover_literal(width: u32) -> String {
+    let mut bytes = Vec::new();
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+        width,
+        40,
+        image::Rgb([30, 60, 90]),
+    ))
+    .write_with_encoder(image::codecs::png::PngEncoder::new(&mut bytes))
+    .unwrap();
+    let hex = bytes.iter().fold(String::new(), |mut hex, byte| {
+        std::fmt::Write::write_fmt(&mut hex, format_args!("{byte:02X}")).unwrap();
+        hex
+    });
+    format!("X'{hex}'")
+}
+
+/// The patrons' synthetic dump, with the catalog, the item types, the preferences and the
+/// covers of the same database, and the patrons' dump alone.
+/// Koha's search filters of `switch_dump` (advanced-search.md, item 57): a staff filter,
+/// one only for the OPAC, one whose name repeats the first's in capitals, one unreadable.
+const SEARCH_FILTERS: &str = "CREATE TABLE `search_filters` (`search_filter_id` int(11) NOT NULL, `name` varchar(255) NOT NULL, \
+     `query` mediumtext, `limits` mediumtext, `opac` tinyint(1) NOT NULL, `staff_client` tinyint(1) NOT NULL);\n\
+     INSERT INTO `search_filters` VALUES \
+     (1,'Romances do centro','{\"operators\":[],\"operands\":[\"cortiço\",\"\"],\"indexes\":[\"ti\",null]}',\
+     '{\"limits\":[\"branch:CTR\",\"available\",\"mc-itype,phr:LIV\"]}',0,1),\
+     (2,'Só no OPAC','{\"operands\":[\"x\"]}','{\"limits\":[]}',1,0),\
+     (3,'ROMANCES DO CENTRO','{\"operands\":[\"y\"]}','{\"limits\":[]}',1,1),\
+     (4,'Quebrado','{nada','{\"limits\":[]}',0,1);\n";
+
+/// A fictional authority record of the switch's dump (authority-merge.md, item 36).
+const AUTHORITY_ONE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nz  a2200000n  4500</leader>\
+    <controlfield tag=\"001\">1</controlfield><datafield tag=\"100\" ind1=\"1\" ind2=\" \">\
+    <subfield code=\"a\">Ferraz, Clara</subfield></datafield></record>";
+/// The headings of a record of the dump that name authority records by `$9`.
+const LINKED_HEADINGS: &str = "<datafield tag=\"100\" ind1=\"1\" ind2=\" \"><subfield code=\"a\">Ferraz, Clara,</subfield>\
+    <subfield code=\"9\">1</subfield></datafield><datafield tag=\"700\" ind1=\"1\" ind2=\" \">\
+    <subfield code=\"a\">Lobo, Inês</subfield><subfield code=\"e\">ilustradora</subfield><subfield code=\"9\">77</subfield></datafield>";
+/// A second one, whose `500` names the first by `$9` (item 38).
+const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nz  a2200000n  4500</leader>\
+    <controlfield tag=\"001\">3</controlfield><datafield tag=\"100\" ind1=\"1\" ind2=\" \">\
+    <subfield code=\"a\">Ferraz, C.</subfield></datafield><datafield tag=\"500\" ind1=\"1\" ind2=\" \">\
+    <subfield code=\"a\">Ferraz, Clara</subfield><subfield code=\"9\">1</subfield></datafield></record>";
+
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -351,6 +446,9 @@ fn switch_dump() -> (String, String) {
     let rows =
         "(100,10,'B100','CTR'),(101,10,'B101','CTR'),(110,11,'B110','CTR'),(120,11,'B120','CTR')";
     assert!(patrons.contains(rows));
+    let (_, after_covers) = patrons.split_once("CREATE TABLE `cover_images`").unwrap();
+    let (old_covers, _) = after_covers.split_once("UNLOCK TABLES;").unwrap();
+    let old_covers = format!("CREATE TABLE `cover_images`{old_covers}");
     let dump = patrons.clone()
         .replace(
             items,
@@ -368,15 +466,18 @@ fn switch_dump() -> (String, String) {
             &format!(
                 "CREATE TABLE `itemtypes` (`itemtype` varchar(10) NOT NULL, `description` longtext);\n\
                  INSERT INTO `itemtypes` VALUES ('LIV','Livros'),('REV','Revistas');\n\
-                 INSERT INTO `auth_header` (`id`, `marcxml`) VALUES (1,'private heading'),(2,NULL);\n\
-                 INSERT INTO `AUTH_HEADER` (`id`, `marcxml`) VALUES (3,'private third');\n\
+                 INSERT INTO `auth_header` (`authid`, `marcxml`) VALUES (1,'{a1}'),(2,NULL);\n\
+                 INSERT INTO `AUTH_HEADER` (`authid`, `marcxml`) VALUES (3,'{a3}');\n\
                  CREATE TABLE `biblio_metadata` (`id` int(11) NOT NULL, `biblionumber` int(11) NOT NULL, \
                  `format` varchar(16) NOT NULL, `schema` varchar(16) NOT NULL, `metadata` longtext NOT NULL);\n\
                  INSERT INTO `biblio_metadata` VALUES (1,10,'marcxml','MARC21','{}'),(2,11,'marcxml','MARC21','{}'),\
                  (3,12,'marcxml','MARC21','{}');\n\
                  CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
                  INSERT INTO `systempreferences` VALUES ('PatronAnonymizeDelay','1095'),('LocalPreference','x'),\
-                 ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype');\n\
+                 ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype'),\
+                 ('PatronSelfRegistration','1'),('PatronSelfRegistrationDefaultCategory','est'),\
+                 ('PatronSelfRegistrationLibraryList','NRT|ZZZ'),('LibraryName','Biblioteca<br>Exemplo'),\
+                 ('OPACUserJS','alert(1)');\n\
                  CREATE TABLE `branch_transfer_limits` (`limitId` int(8) NOT NULL, `toBranch` varchar(10) NOT NULL, \
                  `fromBranch` varchar(10) NOT NULL, `itemtype` varchar(10), `ccode` varchar(80));\n\
                  INSERT INTO `branch_transfer_limits` VALUES (1,'CTR','NRT','LIV',NULL),(2,'LUA','CTR','LIV',NULL),\
@@ -409,10 +510,32 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
                  (2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
                  (4,'CTR',31,4,2026,0,'Nunca','');\n\
+                 {SEARCH_FILTERS}\
                  -- Dump completed",
-                marcxml(10, "Memórias de um sargento de milícias"),
+                // Its author names authority 1 by `$9`, and its illustrator a record that
+                // did not come (authority-merge.md, items 39 and 40).
+                marcxml_with(10, "Memórias de um sargento de milícias", LINKED_HEADINGS),
                 marcxml(11, "O cortiço"),
-                marcxml(12, "Dom Casmurro")
+                marcxml(12, "Dom Casmurro"),
+                a1 = AUTHORITY_ONE,
+                a3 = AUTHORITY_THREE,
+            ),
+        )
+        // Koha 26.05's `cover_images`, in place of the older one the patrons' dump has.
+        .replace(
+            &old_covers,
+            &format!(
+                "CREATE TABLE `cover_images` (`imagenumber` int(11) NOT NULL, `biblionumber` int(11), \
+                 `itemnumber` int(11), `mimetype` varchar(15) NOT NULL, `imagefile` mediumblob NOT NULL, \
+                 `thumbnail` mediumblob NOT NULL, `timestamp` timestamp NOT NULL);\n\
+                 INSERT INTO `cover_images` VALUES (7,10,NULL,'image/png',{},X'00','2026-11-20 10:00:00'),\
+                 (3,10,100,'image/png',{},X'00','2026-11-20 10:00:00'),\
+                 (4,12,NULL,'image/png',{},X'00','2026-11-20 10:00:00'),\
+                 (5,NULL,110,'image/png',{},X'00','2026-11-20 10:00:00');\n",
+                cover_literal(37),
+                cover_literal(33),
+                cover_literal(34),
+                cover_literal(35)
             ),
         );
     (dump, patrons)
@@ -424,9 +547,10 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
     UseBranchTransferLimits is off, 0 because they limit by collection, 2 incomplete, 1 naming \
     a branch or itemtype not in the Elzevir";
 
-/// The limits, calendar and open transfers of `switch_dump`: transfer 4 arrived, so it is
-/// not read (transfers.md, item 17).
-const SWITCH_LINES: [&str; 10] = [
+/// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
+/// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
+/// copied (appearance.md, item 9).
+const SWITCH_LINES: [&str; 16] = [
     LIMITS_LINE,
     "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
     "  repeatable_holidays id 3: branchcode not in the Elzevir",
@@ -437,7 +561,121 @@ const SWITCH_LINES: [&str; 10] = [
     "  branchtransfer_id 3: asked for but never sent",
     "  branchtransfer_id 5: branchcode not in branches",
     "  branchtransfer_id 6: no Item, or two, with its itemnumber or barcode",
+    "appearance: the library's name came from LibraryName",
+    "appearance: not carried over, pick the logo and color in Elzevir: OPACUserJS",
+    // The staff's filters become saved searches (advanced-search.md, item 57).
+    "saved searches: 1 brought from Koha's search filters, 1 with a name already saved",
+    "search filter 3 \"ROMANCES DO CENTRO\" not brought: its name is already saved",
+    "search filter 2 \"Só no OPAC\" left out: shown only in the OPAC, which has no saved searches",
+    "search filter 4 \"Quebrado\" left out: query or limits unreadable",
 ];
+
+/// The steps the switch times in its report.
+const SWITCH_STEPS: [&str; 6] = [
+    "reading the dump",
+    "preferences",
+    "catalog",
+    "circulation",
+    "covers",
+    "search index",
+];
+
+/// The covers of `switch_dump`: record 12 was refused (covers.md, items 14 to 17).
+const COVER_LINES: [&str; 4] = [
+    "covers: 2 migrated to 1 Instances, 0 from an earlier switch replaced; 1 of them covers \
+     of an Item, kept on its record",
+    "covers left out: 1 whose record did not come",
+    "covers left out: 1: a cover of an Item without its record",
+    "covers: Koha had local covers off in the staff interface and the OPAC; Elzevir shows \
+     them everywhere",
+];
+
+/// Koha's codes became the names the switch gave the category and the branch, which the
+/// server finds when it starts (koha-preferences.md, item 4).
+fn self_registration_after_the_switch(dir: &Path, toml: &str) {
+    for line in [
+        "self_registration = true",
+        "self_registration_category = \"Estudante\"",
+        "self_registration_branches = [\"Ramal Norte\"]",
+    ] {
+        assert!(
+            toml.lines().any(|found| found == line),
+            "{line} not in\n{toml}"
+        );
+    }
+    let store = elzevir_store::ElzevirStore::open(
+        &dir.join("data/elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let offer = store
+        .registration_offer("Estudante", &["Ramal Norte".to_owned()])
+        .unwrap();
+    assert_eq!(offer.branches.len(), 1);
+    // Koha's `LibraryName` is the library's name (appearance.md, item 8).
+    let appearance = elzevir_app::appearance::AppearanceSettings::appearance(&store).unwrap();
+    assert_eq!(
+        appearance
+            .name
+            .as_ref()
+            .map(elzevir_app::appearance::LibraryName::as_str),
+        Some("Biblioteca Exemplo")
+    );
+    drop(store);
+}
+
+/// The staff's search filter is a saved search with its title row, its branch as the place
+/// Koha's code became and "available now"; the item type has no filter in Elzevir.
+fn saved_search_after_the_switch(dir: &Path) {
+    use elzevir_app::worklist::WorkListReader;
+    let store = elzevir_store::ElzevirStore::open(
+        &dir.join("data/elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let saved = store.saved_searches().unwrap();
+    assert_eq!(saved.len(), 1, "{saved:?}");
+    let search = saved.first().unwrap();
+    assert_eq!(search.name, "Romances do centro");
+    let address = &search.address;
+    assert!(address.starts_with("q=corti%C3%A7o&in=title"), "{address}");
+    assert!(
+        address.contains("&f=branch%3A") && address.contains("&f=availability%3Aavailable"),
+        "{address}"
+    );
+    assert!(!address.contains("LIV"), "{address}");
+    drop(store);
+}
+
+/// The author is the authority record's agent, its heading the record's; the
+/// illustrator stays a typed heading (authority-merge.md, items 39 to 41).
+fn linked_headings_after_the_switch(data: &str) {
+    let database = rusqlite::Connection::open(Path::new(data).join("elzevir.db")).unwrap();
+    let linked: (i64, i64) = database
+        .query_row(
+            "SELECT count(*) FILTER (WHERE n.id IS NOT NULL AND a.heading='Ferraz, Clara'), \
+             count(*) FILTER (WHERE n.id IS NULL AND a.heading='Lobo, Inês') \
+             FROM contributions c JOIN agents a ON a.id=c.agent_id \
+             LEFT JOIN authority_nodes n ON n.agent_id=a.id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(linked, (1, 1));
+    // The source keeps the field as Koha had it: `$9` and no `$0`.
+    let kept: (i64, i64) = database
+        .query_row(
+            "SELECT count(*) FILTER (WHERE instr(record, X'1F39311E')), \
+             count(*) FILTER (WHERE instr(record, CAST('(Koha)1' AS BLOB))) FROM source_records",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(kept, (1, 0));
+    drop(database);
+}
 
 #[test]
 fn a_koha_dump_switches_to_elzevir_in_one_command() {
@@ -464,36 +702,38 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         "records: 3 read, 2 stored, 1 refused",
         "  biblionumber 12: unknown branch `LUA`",
         "Items: 4 stored, 0 refused",
-        "standalone authorities: 3 auth_header rows outside the Koha cutover",
+        "authority records: 2 brought, 1 left out, 1 see-also links, 0 see-also fields without a record, 0 identifiers already claimed",
+        "  authid 2: no MARCXML",
+        "authority links by $9: 1 fields in 1 records, 0 written otherwise in the record; not followed: \
+         1 naming no authority record, 0 of another class or kind, 0 with other subdivisions, \
+         0 naming a name-title, 0 with two $9",
         "loans: 2 migrated, 4 left out",
         "loans and holds already migrated: 0",
         "search index: 2 documents",
     ]
     .into_iter()
     .chain(SWITCH_LINES)
+    .chain(COVER_LINES)
     {
         assert!(
             report.lines().any(|found| found == line),
             "{line} not in\n{report}"
         );
     }
-    for step in [
-        "reading the dump",
-        "preferences",
-        "catalog",
-        "circulation",
-        "search index",
-    ] {
+    for step in SWITCH_STEPS {
         assert!(
             report.contains(&format!("== {step} (")),
             "{step} not in\n{report}"
         );
     }
-    for private in ["Silva", "A0001", "Acácias", "ana@example.org"] {
+    linked_headings_after_the_switch(&data);
+    for private in ["Silva", "A0001", "Acácias", "ana@example.org", "alert(1)"] {
         assert!(!report.contains(private), "{private} in the report");
     }
     let toml = std::fs::read_to_string(dir.path().join("data/elzevir.toml")).unwrap();
     assert!(toml.contains("anonymize_expired_days = 1095"), "{toml}");
+    self_registration_after_the_switch(dir.path(), &toml);
+    saved_search_after_the_switch(dir.path());
 
     // The index is ready before the first `serve`.
     let index = elzevir_search::TantivyIndex::open(
@@ -782,7 +1022,7 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
         "  branchcode not in branches: 1 (borrowernumber 4)",
         "records: 3 in the dump, 2 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  a branch the Elzevir lacks (LUA): 1 (biblionumber 12)",
-        "standalone authorities: 3 auth_header rows outside the Koha cutover",
+        "standalone authorities: 3 auth_header rows, brought as authority records",
         "Items: 5 in the dump, 4 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  its record did not come: 1 (itemnumber 130)",
         "loans: 6 in the dump, 2 in the Elzevir, 4 left out with a cause, 0 differences without a cause",
@@ -833,4 +1073,398 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
     assert!(!empty.status.success());
     assert!(text(&empty.stdout).contains("WITHOUT A CAUSE borrowernumber 1: not in the Elzevir"));
     assert!(text(&empty.stderr).contains("differences without a cause"));
+}
+
+#[test]
+fn the_switch_reports_serial_frequencies_and_patterns() {
+    // frequencies-and-patterns.md, items 21 to 25: the fictional rows recorded on the oracle.
+    let dump = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../elzevir-store/tests/data/koha-serials-oracle.sql"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let first = elzevir(&["migrate-koha", "--data-dir", &data, dump]);
+    assert!(first.status.success(), "{}", text(&first.stderr));
+    let report = text(&first.stdout);
+    for line in [
+        "serial frequencies: 4 as factory rows, 2 of the library; numbering patterns: 3 as \
+         factory rows, 5 of the library; 0 found again from an earlier switch",
+        "serial frequency left out: 6 \"Two every two weeks\": both counts above 1",
+        "serial frequency 7 \"Monthly\" became the factory row monthly",
+        "numbering pattern 14 \"Odd numbers\" repaired: counter X every set to 1; check it",
+        "numbering pattern 15 \"Weekly word\" repaired: {Week} kept as text; check it",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    let again = elzevir(&["migrate-koha", "--data-dir", &data, dump]);
+    assert!(
+        text(&again.stdout).lines().any(|line| line
+            == "serial frequencies: 4 as factory rows, 2 of the library; numbering patterns: \
+                3 as factory rows, 5 of the library; 7 found again from an earlier switch"),
+        "{}",
+        text(&again.stdout)
+    );
+}
+
+#[test]
+fn the_switch_reports_serial_subscriptions_by_koha_number() {
+    // subscriptions.md, items 25 to 27, with fictional rows; `migrate-koha` brings no
+    // records, so subscription 1 waits for its record.
+    let patrons = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
+    let serials = "
+CREATE TABLE `subscription_frequencies` (`id` int, `description` mediumtext,
+  `displayorder` int, `unit` enum('day','week','month','year'), `unitsperissue` int,
+  `issuesperunit` int);
+INSERT INTO `subscription_frequencies` VALUES (7,'1/month',7,'month',1,1);
+CREATE TABLE `subscription_numberpatterns` (`id` int, `label` varchar(255),
+  `displayorder` int, `description` mediumtext, `numberingmethod` varchar(255),
+  `label1` varchar(255), `add1` int, `every1` int, `whenmorethan1` int, `setto1` int);
+INSERT INTO `subscription_numberpatterns` VALUES (1,'Number',1,'','No. {X}','Number',1,1,
+  99999,1);
+CREATE TABLE `subscription` (`subscriptionid` int, `biblionumber` int,
+  `branchcode` varchar(10), `periodicity` int, `numberpattern` int, `locale` varchar(80),
+  `lastvalue1` int, `countissuesperunit` int, `firstacquidate` date, `startdate` date,
+  `numberlength` int, `enddate` date, `irregularity` mediumtext, `cost` int,
+  `aqbooksellerid` int, `notes` longtext);
+INSERT INTO `subscription` VALUES
+  (1,501,'CTR',7,1,'fr-FR',1,1,'2026-01-15','2026-01-15',12,'2027-01-15','3;x',120,4,
+   'Na hemeroteca.'),
+  (2,501,'CTR',NULL,1,'en',1,1,'2026-01-15','2026-01-15',12,'2027-01-15','',0,NULL,NULL);
+";
+    let dir = tempfile::tempdir().unwrap();
+    let dump = dir.path().join("serials.sql");
+    std::fs::write(&dump, format!("{patrons}\n{serials}")).unwrap();
+    let data = path(dir.path(), "data");
+    let switched = elzevir(&["migrate-koha", "--data-dir", &data, dump.to_str().unwrap()]);
+    assert!(switched.status.success(), "{}", text(&switched.stderr));
+    let report = text(&switched.stdout);
+    for line in [
+        "serial subscriptions: 0 written, 0 found again from an earlier switch, 2 left out",
+        "serial subscription 2 left out: it has no frequency the switch brings",
+        "serial subscription 1 left out: its record did not arrive",
+        "serial subscription 1: not kept, bring by hand if needed: aqbooksellerid, cost",
+        "serial subscription 1: irregular issues that are not positions, dropped: x",
+        "serial subscription 1: locale \"fr-FR\" became the library's language",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(
+        !report.contains("hemeroteca"),
+        "notes stay out of the report"
+    );
+}
+
+#[test]
+fn the_switch_brings_the_currencies_koha_stored() {
+    // docs/specs/acquisitions/budgets.md, item 7: the fictional currencies Koha's own code
+    // stored on the oracle. REAL, the active one, has no ISO code, as on the copy.
+    let recording = include_str!("../../elzevir-store/tests/data/koha-currencies-oracle.sql");
+    let dir = tempfile::tempdir().unwrap();
+    // verify-koha also reads the catalog, so the dump declares an empty one.
+    let dump = path(dir.path(), "library.sql");
+    let catalog = "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` text);";
+    std::fs::write(&dump, format!("{recording}{catalog}\n")).unwrap();
+    let run = |command: &str, data: &str, names: &[&str]| {
+        let mut args = vec![command, "--data-dir", data];
+        for name in names {
+            args.extend(["--currency", name]);
+        }
+        args.push(&dump);
+        let output = elzevir(&args);
+        (output.status.success(), text(&output.stdout))
+    };
+    let has = |report: &str, lines: &[&str]| {
+        for line in lines {
+            assert!(
+                report.lines().any(|found| found == *line),
+                "{line} not in\n{report}"
+            );
+        }
+    };
+    let (done, report) = run("migrate-koha", &path(dir.path(), "unnamed"), &[]);
+    assert!(done);
+    has(
+        &report,
+        &[
+            "currencies: 0 brought, 0 already here",
+            "currencies without a code: PESO, REAL",
+        ],
+    );
+    let data = path(dir.path(), "data");
+    let (done, report) = run("migrate-koha", &data, &["REAL=BRL"]);
+    assert!(done);
+    has(
+        &report,
+        &[
+            "currencies: 5 brought, 0 already here",
+            "currencies whose code --currency gave: 1",
+            "currencies without a symbol, given their code as symbol: 1",
+            "currencies without a code: PESO",
+        ],
+    );
+    let (done, report) = run("verify-koha", &data, &["REAL=BRL"]);
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "currencies: 8 in the dump, 5 in the Elzevir, 3 left out with a cause, 0 differences without a cause",
+            "  a currency left out without a rate: 1 (currency LIBRA)",
+            "  a currency left out giving a code another Koha currency already gave: 1 (currency USD)",
+        ],
+    );
+    // Checked without the names the switch was given, what it brought has no cause.
+    let (done, report) = run("verify-koha", &data, &[]);
+    assert!(!done);
+    assert!(
+        report.contains("WITHOUT A CAUSE currency REAL: "),
+        "{report}"
+    );
+    // Changing a stored rate is a difference without a cause.
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let changed = "UPDATE currencies SET rate = rate + 1 WHERE code = 'EUR'";
+    assert_eq!(database.execute(changed, []).unwrap(), 1);
+    drop(database);
+    let (done, report) = run("verify-koha", &data, &["REAL=BRL"]);
+    assert!(!done);
+    assert!(
+        report.contains("WITHOUT A CAUSE currency EURO: rate differs"),
+        "{report}"
+    );
+}
+
+#[test]
+fn the_switch_brings_the_budgets_and_funds_koha_stored() {
+    // docs/specs/acquisitions/budgets.md, item 22: the fictional budgets and funds Koha's
+    // own code stored on the oracle, with what Koha accepts and the Elzevir leaves out.
+    let recording = include_str!("../../elzevir-store/tests/data/koha-budgets-oracle.sql");
+    let dir = tempfile::tempdir().unwrap();
+    // verify-koha also reads the catalog, so the dump declares an empty one.
+    let dump = path(dir.path(), "library.sql");
+    let catalog = "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` text);";
+    std::fs::write(&dump, format!("{recording}{catalog}\n")).unwrap();
+    let data = path(dir.path(), "data");
+    let run = |command: &str| {
+        let output = elzevir(&[command, "--data-dir", &data, &dump]);
+        (output.status.success(), text(&output.stdout))
+    };
+    let has = |report: &str, lines: &[&str]| {
+        for line in lines {
+            assert!(
+                report.lines().any(|found| found == *line),
+                "{line} not in\n{report}"
+            );
+        }
+    };
+    let (done, report) = run("migrate-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "budgets: 2 brought with 5 funds, 0 already here",
+            "fund owners and users without a staff account, left off: 1",
+            "budgets without a description, described by their days: 1",
+            "funds without a code, coded by their Koha number: 1",
+            "funds without a name, named by their code: 1",
+            "fund thresholds negative, unreadable or above 1,000%, brought as none: 2",
+            "fund percentages rounded to the hundredth: 1",
+            "budget 3 left out ending before it starts",
+            "fund 3 left out repeating the code of another fund of its budget",
+            "fund 4 left out under fund 3, which did not come",
+            "fund 6 left out with a negative or too large amount",
+            "fund 9 left out whose parent is in another budget",
+            "fund 10 left out whose budget did not come",
+            "funds whose funds were given more than they have, brought as they were: 1",
+            "budgets whose funds were given more than the total, brought as they were: 1",
+        ],
+    );
+    let (done, report) = run("verify-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "budgets: 3 in the dump, 2 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
+            "funds: 10 in the dump, 5 in the Elzevir, 5 left out with a cause, 0 differences without a cause",
+        ],
+    );
+    // Switching again adds nothing, and the comparison still holds.
+    let (done, report) = run("migrate-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &["budgets: 0 brought with 0 funds, 2 already here"],
+    );
+    // A fund moved to the top is a difference without a cause.
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let moved = "UPDATE funds SET parent_id = NULL WHERE code = 'liv-inf'";
+    assert_eq!(database.execute(moved, []).unwrap(), 1);
+    drop(database);
+    let (done, report) = run("verify-koha");
+    assert!(!done);
+    assert!(
+        report.contains("WITHOUT A CAUSE budget_id 2: budget_parent_id differs"),
+        "{report}"
+    );
+}
+
+const PDF: &str = "0123456789abcdef0123456789abcdef";
+const PNG: &str = "11111111111111111111111111111111";
+const PRIVATE: &str = "22222222222222222222222222222222";
+const MISSING: &str = "33333333333333333333333333333333";
+const TEMPORARY: &str = "44444444444444444444444444444444";
+
+#[test]
+fn the_switch_brings_the_public_files_that_records_link_to() {
+    // docs/specs/repository/deposit.md, item 28: fictional uploads, as Koha keeps them
+    // under its `upload_path` and its temporary directory.
+    use elzevir_app::catalog::StatementReader;
+    use elzevir_app::export::RecordSource;
+    use elzevir_domain::catalog::InstanceId;
+    use elzevir_domain::statement::{EntityKind, EntityRef};
+    let dump = uploads_dump();
+    let dir = tempfile::tempdir().unwrap();
+    let sql = path(dir.path(), "library.sql");
+    std::fs::write(&sql, &dump).unwrap();
+    let uploads = dir.path().join("uploads/theses");
+    std::fs::create_dir_all(&uploads).unwrap();
+    std::fs::write(uploads.join(format!("{PDF}_thesis.pdf")), b"%PDF-1.4").unwrap();
+    std::fs::write(
+        uploads.join(format!("{PNG}_plate.png")),
+        b"\x89PNG\r\n\x1a\n",
+    )
+    .unwrap();
+    let temporary = dir.path().join("tmp/koha_library_upload");
+    std::fs::create_dir_all(&temporary).unwrap();
+    std::fs::write(
+        temporary.join(format!("{TEMPORARY}_notes.pdf")),
+        b"%PDF-1.7",
+    )
+    .unwrap();
+    let data = path(dir.path(), "data");
+    let switch = elzevir(&[
+        "switch-from-koha",
+        "--data-dir",
+        &data,
+        "--koha-uploads",
+        &path(dir.path(), "uploads"),
+        "--koha-temporary-uploads",
+        &path(dir.path(), "tmp"),
+        &sql,
+    ]);
+    assert!(switch.status.success(), "{}", text(&switch.stderr));
+    let report = text(&switch.stdout);
+    for line in [
+        "digital files: 1 deposits published with 3 files (24 bytes)",
+        "digital files left out, their link kept on the record: 1: not public in Koha",
+        "digital files left out, their link kept on the record: 1: no file at its path",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(report.contains("== digital files ("), "{report}");
+    assert!(!report.contains("thesis"), "a file name in the report");
+    let store = elzevir_store::ElzevirStore::open(
+        &dir.path().join("data/elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let addresses = |instance: i64| -> String {
+        format!(
+            "{:?}",
+            store
+                .statements(EntityRef {
+                    entity: EntityKind::Instance,
+                    id: instance,
+                })
+                .unwrap()
+        )
+    };
+    let (with, without): (Vec<i64>, Vec<i64>) =
+        (1..=2).partition(|&instance| store.deposit(InstanceId(instance)).unwrap().is_some());
+    let [with] = with[..] else {
+        panic!("one deposit: {with:?}");
+    };
+    let deposit = store.deposit(InstanceId(with)).unwrap().unwrap();
+    let primary = deposit.primary.unwrap();
+    assert_eq!(
+        (
+            primary.label.as_str(),
+            primary.media_type.as_str(),
+            primary.bytes
+        ),
+        ("thesis.pdf", "application/pdf", 8)
+    );
+    let supplements: Vec<_> = deposit
+        .supplements
+        .iter()
+        .map(|file| (file.label.as_str(), file.media_type.as_str()))
+        .collect();
+    assert_eq!(
+        supplements,
+        [("plate.png", "image/png"), ("notes.pdf", "application/pdf")],
+        "in record order"
+    );
+    // The migrated links left the record; the private one stayed, and so did the
+    // missing file's on the other record.
+    let kept = addresses(with);
+    assert!(
+        !kept.contains(PDF) && !kept.contains(PNG) && !kept.contains(TEMPORARY),
+        "{kept}"
+    );
+    assert!(kept.contains(PRIVATE), "{kept}");
+    assert!(addresses(without[0]).contains(MISSING));
+    drop(store);
+}
+
+/// `switch_dump` with records 10 and 11 linking to Koha uploads, and `uploaded_files`.
+fn uploads_dump() -> String {
+    let link = |hash: &str, second: char| {
+        format!(
+            "<datafield tag=\"856\" ind1=\"4\" ind2=\"{second}\"><subfield code=\"u\">\
+             https://old.example/cgi-bin/koha/opac-retrieve-file.pl?id={hash}</subfield></datafield>"
+        )
+    };
+    let last = |biblionumber: u32| {
+        format!("<datafield tag=\"999\" ind1=\" \" ind2=\" \"><subfield code=\"c\">{biblionumber}<")
+    };
+    let (dump, _) = switch_dump();
+    assert!(dump.contains(&last(10)) && dump.contains(&last(11)));
+    dump.replace(
+        &last(10),
+        &format!(
+            "{}{}{}{}{}",
+            link(PDF, ' '),
+            link(PNG, '2'),
+            link(PRIVATE, '0'),
+            link(TEMPORARY, '2'),
+            last(10)
+        ),
+    )
+    .replace(&last(11), &format!("{}{}", link(MISSING, ' '), last(11)))
+    .replace(
+        "-- Dump completed",
+        &format!(
+            "CREATE TABLE `uploaded_files` (`id` int(11) NOT NULL, `hashvalue` char(40) NOT NULL, \
+                 `filename` mediumtext NOT NULL, `dir` mediumtext NOT NULL, `filesize` int(11), \
+                 `dtcreated` timestamp NOT NULL, `uploadcategorycode` text, `owner` int(11), \
+                 `public` tinyint(4), `permanent` tinyint(4));\n\
+                 INSERT INTO `uploaded_files` VALUES \
+                 (1,'{PDF}','thesis.pdf','theses',8,'2026-11-20 10:00:00','theses',NULL,1,1),\
+                 (2,'{PNG}','plate.png','theses',8,'2026-11-20 10:00:00','theses',NULL,1,1),\
+                 (3,'{PRIVATE}','draft.pdf','theses',8,'2026-11-20 10:00:00','theses',NULL,0,1),\
+                 (4,'{MISSING}','gone.pdf','theses',8,'2026-11-20 10:00:00','theses',NULL,1,1),\
+                 (5,'{TEMPORARY}','notes.pdf','koha_library_upload',8,'2026-11-20 10:00:00',\
+                 'koha_library_upload',NULL,1,0);\n\
+                 -- Dump completed"
+        ),
+    )
 }

@@ -257,6 +257,7 @@ fn library(data: &Path) -> i64 {
             date_of_birth: None,
             email: None,
             phone: None,
+            mobile_number: None,
             address: None,
             branch: central,
             category,

@@ -1,0 +1,26 @@
+<form method="dialog" class="move-form series-form" data-endpoint="/equipe/acervo/matriz/{{ hub }}/serie" data-version="{{ version }}"{% if let Some(family) = family %} data-family="{{ family }}"{% endif %} data-ready="1" data-stale="{{ t.get("series-stale") }}" data-failed="{{ t.get("series-failed") }}">
+  <h2 id="move-title">{{ t.get("series-title") }}</h2>
+  <p class="series-hub"><span class="muted">{{ t.get("staff-badge-hub") }}:</span> <span class="move-title">{{ hub_title }}</span></p>
+  <p class="series-explain">{{ t.get("series-explain") }}</p>
+  <div class="series-name">
+    <label for="series-title">{{ t.get("series-field-title") }}</label>
+    <input id="series-title" type="text" name="title" value="{{ title }}" maxlength="2000" autocomplete="off" required autofocus>
+  </div>
+  <table class="series-volumes">
+    <caption>{{ t.get("series-volumes") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("staff-column-work") }}</th><th scope="col">{{ t.get("series-field-number") }}</th></tr></thead>
+    <tbody>
+    {% for work in works %}
+      <tr>
+        <th scope="row"><span class="move-title">{{ work.title }}</span> <span class="muted">· {{ work.number }}</span></th>
+        <td><input type="text" name="enumeration" data-work="{{ work.id }}" data-version="{{ work.version }}" maxlength="64" inputmode="text" autocomplete="off" aria-label="{{ t.get("series-field-number") }}: {{ work.title }}"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="move-problem" role="alert"></p>
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate>{{ t.get("move-cancel") }}</button>
+    <button type="button" class="move-confirm">{{ t.get("series-confirm") }}</button>
+  </div>
+</form>

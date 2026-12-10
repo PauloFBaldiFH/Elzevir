@@ -99,6 +99,7 @@ fn fields(branch: BranchId, category: PatronCategoryId) -> PatronFields {
         date_of_birth: Some(date(2010, 5, 1)),
         email: None,
         phone: None,
+        mobile_number: None,
         address: None,
         branch,
         category,
@@ -524,6 +525,7 @@ fn retention_drops_old_history_and_anonymizes_long_expired_patrons_once_a_day() 
                 retention: Retention {
                     reading_history_days: Some(365),
                     anonymize_expired_days: Some(365),
+                    ..Retention::default()
                 },
             },
         )
@@ -536,6 +538,7 @@ fn retention_drops_old_history_and_anonymizes_long_expired_patrons_once_a_day() 
             history: 2,
             anonymized: 1,
             kept: 2,
+            ..RetentionApplied::default()
         })
     );
     let kept: String = read(
@@ -560,6 +563,7 @@ fn retention_drops_old_history_and_anonymizes_long_expired_patrons_once_a_day() 
             history: 0,
             anonymized: 0,
             kept: 2,
+            ..RetentionApplied::default()
         })
     );
 }

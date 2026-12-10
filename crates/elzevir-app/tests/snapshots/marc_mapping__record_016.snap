@@ -50,6 +50,18 @@ subjects:
     subdivisions: []
     name_parts: []
     identifiers: []
+  - kind: topic
+    heading: Ciências sociais
+    thesaurus: local
+    subdivisions: []
+    name_parts: []
+    identifiers: []
+  - kind: topic
+    heading: Ciência política
+    thesaurus: local
+    subdivisions: []
+    name_parts: []
+    identifiers: []
 instance:
   title: Discursos
   description:

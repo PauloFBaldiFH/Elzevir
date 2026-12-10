@@ -114,6 +114,7 @@ mod tests {
             primary,
             name_parts: Vec::new(),
             identifiers: Vec::new(),
+            authority: None,
         }
     }
 

@@ -1,0 +1,70 @@
+{# A serial subscription's page (docs/specs/serials/subscriptions.md, item 24). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-page">
+<p class="contents-back"><a href="/equipe/periodicos/assinaturas">{{ t.get("subscription-page-back") }}</a></p>
+<header class="subscription-head">
+  <h1>{{ title }}</h1>
+  {% if let Some(url) = edit_url %}<p class="subscription-actions"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-page-edit") }}</a></p>{% endif %}
+  <p class="subscription-head-tags">{% if !issn.is_empty() %}<span>ISSN {{ issn }}</span>{% endif %}<span class="contents-status {{ state_class }}">{{ state }}</span></p>
+</header>
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<section class="subscription-expected" aria-labelledby="subscription-expected-title">
+  <h2 id="subscription-expected-title">{{ t.get("subscription-page-expected") }}</h2>
+  {% if let Some((number, day)) = expected %}<p class="subscription-expected-number">{{ number }}</p><p class="muted">{{ day }}</p>{% else %}<p class="muted">{{ t.get("subscription-page-none-expected") }}</p>{% endif %}
+</section>
+<section class="subscription-issues" aria-labelledby="subscription-issues-title">
+  <h2 id="subscription-issues-title">{{ t.get("subscription-page-issues") }}</h2>
+  {% if latest.is_empty() %}<p class="muted">{{ t.get("subscription-issues-empty") }}</p>{% else %}{% let rows = latest.clone() %}{% let ticks = false %}{% include "staff_issue_table.html" %}{% endif %}
+  <dl class="account-facts subscription-facts issue-history">
+    <dt>{{ t.get("subscription-issues-received") }}</dt><dd>{{ received }}</dd>
+    <dt>{{ t.get("subscription-issues-missing") }}</dt><dd>{{ missing }}</dd>
+  </dl>
+  <p class="subscription-actions">{% if let Some(url) = receive_url %}<a class="tool-btn tool-primary" href="{{ url }}">{{ t.get("issue-receive") }}</a> {% endif %}<a class="tool-btn" href="{{ issues_url }}">{{ all_issues }}</a></p>
+</section>
+<div class="subscription-groups">
+<section aria-labelledby="subscription-delivery-title">
+  <h2 id="subscription-delivery-title">{{ t.get("subscription-page-delivery") }}</h2>
+  <dl class="account-facts subscription-facts">{% for fact in delivery %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
+</section>
+<section aria-labelledby="subscription-prediction-title">
+  <h2 id="subscription-prediction-title">{{ t.get("subscription-page-prediction") }}</h2>
+  <dl class="account-facts subscription-facts">{% for fact in prediction %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
+</section>
+</div>
+{% if !notes.is_empty() %}<section aria-labelledby="subscription-notes-title">
+  <h2 id="subscription-notes-title">{{ t.get("subscription-page-notes") }}</h2>
+  <dl class="account-facts subscription-facts subscription-notes">{% for fact in notes %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
+</section>{% endif %}
+<section aria-labelledby="subscription-preview-title">
+  <h2 id="subscription-preview-title">{{ t.get("subscription-page-preview") }}</h2>
+  {% if issues.is_empty() %}<p class="muted">{{ t.get("subscription-page-preview-none") }}</p>{% else %}<p class="muted">{{ t.get("subscription-page-preview-intro") }}</p>
+  <div class="contents-scroll"><table class="subscription-preview">
+    <thead><tr>
+      <th scope="col">{{ t.get("subscription-page-position") }}</th>
+      <th scope="col">{{ t.get("subscription-page-number") }}</th>
+      <th scope="col">{{ t.get("subscription-page-date") }}</th>
+    </tr></thead>
+    <tbody>{% for issue in issues %}<tr{% if issue.irregular %} class="subscription-skipped"{% endif %}>
+      <td>{{ issue.position }}</td>
+      <th scope="row">{{ issue.number }}{% if issue.irregular %} <span class="contents-status status-draft">{{ t.get("subscription-page-irregular-mark") }}</span>{% endif %}</th>
+      <td class="subscription-day">{{ issue.date }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
+  {% if let Some(more) = more %}<p class="muted">{{ more }}</p>{% endif %}
+</section>
+{% if let Some((url, row_version)) = delete %}
+<details class="content-remove"{% if refused.is_some() %} open{% endif %}>
+  <summary>{{ t.get("subscription-delete") }}</summary>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("subscription-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("subscription-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

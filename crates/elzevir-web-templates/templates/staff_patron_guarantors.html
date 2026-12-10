@@ -1,0 +1,42 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("guarantors-title") }}{% endblock %}
+{% macro relationship(prefix, index, chosen) %}
+{% if relationships.is_empty() %}<input type="hidden" name="{{ prefix }}{{ index }}" value="">{% else %}
+<select name="{{ prefix }}{{ index }}" aria-label="{{ t.get("guarantor-relationship") }}">{% for option in relationships %}<option value="{{ option }}"{% if option.as_str() == chosen.as_str() %} selected{% endif %}>{{ option }}</option>{% endfor %}</select>{% endif %}
+{% endmacro %}
+{% block content %}
+<div class="patron-form">
+<p><a href="/equipe/leitores/{{ id }}">{{ name }}</a></p>
+<h1>{{ t.get("guarantors-title") }}</h1>
+<p class="form-hint">{{ t.get("guarantors-hint") }}</p>
+{% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("registries-saved") }}</p>{% endif %}
+{% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
+<form method="post" action="/equipe/leitores/{{ id }}/fiadores" class="registry-contact">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset>
+    <legend>{{ t.get("guarantors-patrons") }}</legend>
+    {% for (index, card, chosen) in rows %}
+    <p><input type="text" name="card.{{ index }}" value="{{ card }}" maxlength="32" aria-label="{{ t.get("patron-cardnumber") }}">
+    {% call relationship("rel.", index, chosen) %}{% endcall %}</p>
+    {% endfor %}
+  </fieldset>
+  <fieldset>
+    <legend>{{ t.get("guarantors-outside") }}</legend>
+    <p><input type="text" name="outside_name" value="{{ outside.0 }}" maxlength="256" aria-label="{{ t.get("guarantor-outside-name") }}">
+    {% call relationship("outside_rel", "", outside.1) %}{% endcall %}</p>
+  </fieldset>
+  <button type="submit">{{ t.get("registries-save") }}</button>
+</form>
+<section aria-labelledby="guarantor-view-title">
+  <h2 id="guarantor-view-title">{{ t.get("guarantor-view-title") }}</h2>
+  <p class="form-hint">{{ t.get("guarantor-view-staff-hint") }}</p>
+  <form method="post" action="/equipe/leitores/{{ id }}/fiadores/visao" class="registry-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="emprestimos" value="1"{% if view.checkouts %} checked{% endif %}> {{ t.get("guarantor-view-checkouts") }}</label>
+    <label><input type="checkbox" name="multas" value="1"{% if view.fines %} checked{% endif %}> {{ t.get("guarantor-view-fines") }}</label>
+    <button type="submit">{{ t.get("registries-save") }}</button>
+  </form>
+</section>
+</div>
+{% endblock %}

@@ -145,6 +145,7 @@ impl Library {
                 date_of_birth: None,
                 email: email.map(str::to_owned),
                 phone: None,
+                mobile_number: None,
                 address: None,
                 branch: self.central,
                 category: self.category,

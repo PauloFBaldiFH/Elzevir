@@ -9,7 +9,8 @@
 //! `holds/cancel_expired_holds.pl` from cron, and `batch_anonymise.pl` and
 //! `cleanup_database.pl` for the retention periods (docs/specs/circulation/lgpd.md); here the
 //! server runs
-//! them when it starts and then every hour, so no system scheduler is needed. A run only
+//! them when it starts and then every hour, so no system scheduler is needed. The same run
+//! removes the images of news and pages that no text mentions. A run only
 //! changes a fine when its cents change, and an Item already lost is left alone, so
 //! running more often than daily charges the same.
 
@@ -18,6 +19,8 @@ use std::time::Duration;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::content_images::unused_before;
+use elzevir_app::contents::{ContentCommand, ContentOutput};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention};
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::long_overdue::LongOverdueSettings;
@@ -44,6 +47,35 @@ async fn submit(
     match done {
         Ok(Ok(Ok(WriteOutput::Circulation(output)))) => Some(output),
         _ => None,
+    }
+}
+
+/// Removes the images of news and pages that no text mentions any more and that were
+/// uploaded more than a day ago (docs/specs/interface/news-and-pages.md, item 19).
+async fn forget_images(store: &Arc<ElzevirStore>, instance: &str) {
+    let store = Arc::clone(store);
+    let command = ContentCommand::ForgetImages {
+        uploaded_before: unused_before(jiff::Timestamp::now()),
+    };
+    let done = tokio::task::spawn_blocking(move || {
+        store
+            .submit(WriteCommand::Content(command))
+            .map(elzevir_store::Pending::wait)
+    })
+    .await;
+    match done {
+        Ok(Ok(Ok(WriteOutput::Content(ContentOutput::Forgotten(removed))))) => {
+            // A run that removes nothing is the usual case and stays out of the log.
+            if removed > 0 {
+                logging::emit(
+                    instance,
+                    Event::ImagesForgotten {
+                        removed: count(removed),
+                    },
+                );
+            }
+        }
+        _ => logging::emit(instance, Event::ImagesForgetFailed),
     }
 }
 
@@ -185,6 +217,7 @@ pub(crate) async fn run(
         logging::emit(&instance, event);
         auto_renew(&store, &at, auto_renewal, &instance).await;
         queue_notices(&store, &at, &instance).await;
+        forget_images(&store, &instance).await;
         if retention != Retention::default() {
             match retain(&store, at.date(), retention).await {
                 Some(PatronOutput::RetentionApplied(applied)) if applied.ran => {
@@ -192,8 +225,9 @@ pub(crate) async fn run(
                         &instance,
                         Event::RetentionApplied {
                             history: count(applied.history),
-                            anonymized: count(applied.anonymized),
+                            anonymized: count(applied.anonymized + applied.waiting),
                             kept: count(applied.kept),
+                            suggestions: count(applied.suggestions),
                         },
                     );
                 }

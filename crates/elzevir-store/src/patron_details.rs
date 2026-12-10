@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A patron's request to change their own details, on SQLite
+//! (docs/specs/opac/patron-account.md, items 47 to 53).
+
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::patron_account::PatronAccountError;
+use elzevir_app::patron_details::{
+    DetailChanges, DetailRequest, DetailRequests, DetailsCommand, DetailsOutput, OPAC_FIELDS,
+    OwnDetails, applied, field_name, shown,
+};
+use elzevir_app::patrons::{
+    PatronCommand, PatronFields, PatronOutput, PatronRefusal, PatronUpdate, checked_patron,
+};
+use elzevir_domain::patron::PatronId;
+use jiff::Timestamp;
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::patron_desk::{PATRON, patron_of};
+use crate::patrons::refused;
+use crate::{CommandFailed, ElzevirStore, StoreError};
+
+type Failed = CommandFailed<WriteRefusal>;
+
+/// Runs the command inside the writer's transaction.
+pub(crate) fn apply(
+    connection: &Connection,
+    command: &DetailsCommand,
+) -> Result<PatronOutput, Failed> {
+    let output = match command {
+        DetailsCommand::Ask {
+            patron,
+            changes,
+            at,
+            approve,
+        } => ask(connection, *patron, changes, *at, *approve)?,
+        DetailsCommand::Approve(patron) => {
+            let Some(changes) = waiting(connection, *patron)? else {
+                return Err(refused(PatronRefusal::NoDetailRequest));
+            };
+            apply_changes(connection, *patron, &changes)?;
+            DetailsOutput::Applied(*patron)
+        }
+        DetailsCommand::Deny(patron) => {
+            if forget(connection, *patron)? == 0 {
+                return Err(refused(PatronRefusal::NoDetailRequest));
+            }
+            DetailsOutput::Denied(*patron)
+        }
+    };
+    Ok(PatronOutput::Details(output))
+}
+
+/// Item 49: checked as the record would be with the changes, then kept, replacing a request
+/// that waits; with `approve`, applied at once (item 50).
+///
+/// Koha: `Koha::Patron::request_modification`.
+fn ask(
+    connection: &Connection,
+    patron: PatronId,
+    changes: &DetailChanges,
+    at: Timestamp,
+    approve: bool,
+) -> Result<DetailsOutput, Failed> {
+    let (_, fields) = record(connection, patron)?;
+    checked_patron(applied(fields, changes).map_err(refused)?).map_err(refused)?;
+    forget(connection, patron)?;
+    if approve {
+        apply_changes(connection, patron, changes)?;
+        return Ok(DetailsOutput::Applied(patron));
+    }
+    let typed = serde_json::to_string(changes).map_err(StoreError::from)?;
+    connection
+        .execute(
+            "INSERT INTO patron_detail_requests (patron_id, changes, asked_at)
+             VALUES (?1, ?2, ?3)",
+            params![patron.0, typed, at.as_second()],
+        )
+        .map_err(StoreError::from)?;
+    Ok(DetailsOutput::Asked(patron))
+}
+
+/// Item 51: the fields asked go onto the record as it is now, through the rules of the
+/// patron form; the request goes.
+///
+/// Koha: `Koha::Patron::Modification::approve`.
+fn apply_changes(
+    connection: &Connection,
+    patron: PatronId,
+    changes: &DetailChanges,
+) -> Result<(), Failed> {
+    let (row_version, fields) = record(connection, patron)?;
+    let update = PatronUpdate {
+        patron,
+        row_version,
+        fields: applied(fields, changes).map_err(refused)?,
+    };
+    crate::patrons::update_patron(connection, &update)?;
+    forget(connection, patron)?;
+    Ok(())
+}
+
+/// The patron's record, with its version, or the refusal for one not on file.
+fn record(connection: &Connection, patron: PatronId) -> Result<(i64, PatronFields), Failed> {
+    let found = connection
+        .query_row(PATRON, [patron.0], patron_of)
+        .optional()
+        .map_err(StoreError::from)?;
+    let Some(mut found) = found else {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    };
+    found.fields.extra =
+        crate::patron_fields::values_of(connection, patron.0).map_err(StoreError::from)?;
+    Ok((found.row_version, found.fields))
+}
+
+/// The changes the patron asked, if a request waits.
+fn waiting(connection: &Connection, patron: PatronId) -> Result<Option<DetailChanges>, Failed> {
+    let typed: Option<String> = connection
+        .query_row(
+            "SELECT changes FROM patron_detail_requests WHERE patron_id = ?1",
+            [patron.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    Ok(typed
+        .map(|typed| serde_json::from_str(&typed))
+        .transpose()
+        .map_err(StoreError::from)?)
+}
+
+/// Deletes the patron's request; how many there were.
+fn forget(connection: &Connection, patron: PatronId) -> Result<usize, StoreError> {
+    Ok(connection.execute(
+        "DELETE FROM patron_detail_requests WHERE patron_id = ?1",
+        [patron.0],
+    )?)
+}
+
+/// The requests that wait, for one patron or for all, oldest first.
+fn requests(
+    connection: &Connection,
+    patron: Option<PatronId>,
+) -> rusqlite::Result<Vec<DetailRequest>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT r.patron_id, r.changes, r.asked_at FROM patron_detail_requests r
+         JOIN patrons p ON p.id = r.patron_id
+         WHERE p.anonymized_at IS NULL AND (?1 IS NULL OR r.patron_id = ?1)
+         ORDER BY r.asked_at, r.patron_id",
+    )?;
+    let rows = statement
+        .query_map([patron.map(|patron| patron.0)], |row| {
+            Ok((
+                PatronId(row.get(0)?),
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut found = Vec::with_capacity(rows.len());
+    for (patron, typed, asked_at) in rows {
+        let Some(record) = connection
+            .query_row(PATRON, [patron.0], patron_of)
+            .optional()?
+        else {
+            continue;
+        };
+        let changes: DetailChanges = serde_json::from_str(&typed).map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(1, rusqlite::types::Type::Text, error.into())
+        })?;
+        let fields = &record.fields;
+        found.push(DetailRequest {
+            patron,
+            name: [fields.first_name.as_deref(), Some(fields.surname.as_str())]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" "),
+            cardnumber: fields.cardnumber.clone(),
+            asked_at: Timestamp::from_second(asked_at).unwrap_or(Timestamp::UNIX_EPOCH),
+            lines: OPAC_FIELDS
+                .into_iter()
+                .filter_map(|field| {
+                    let asked = changes.get(field_name(field)?)?;
+                    Some((
+                        field,
+                        shown(fields, field),
+                        asked.clone().unwrap_or_default(),
+                    ))
+                })
+                .collect(),
+        });
+    }
+    Ok(found)
+}
+
+impl DetailRequests for ElzevirStore {
+    fn own(&self, patron: PatronId) -> Result<Option<OwnDetails>, PatronAccountError> {
+        self.readers()
+            .read(|c| {
+                let Some(record) = c.query_row(PATRON, [patron.0], patron_of).optional()? else {
+                    return Ok(None);
+                };
+                Ok(Some(OwnDetails {
+                    fields: record.fields,
+                    waiting: requests(c, Some(patron))?.into_iter().next(),
+                }))
+            })
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
+    fn ask(
+        &self,
+        patron: PatronId,
+        changes: DetailChanges,
+        at: Timestamp,
+        approve: bool,
+    ) -> Result<Result<DetailsOutput, PatronRefusal>, PatronAccountError> {
+        let unavailable = |error: &dyn std::fmt::Display| PatronAccountError(error.to_string());
+        // The patron acts, not a staff member (item 49).
+        let pending = self
+            .submit(WriteCommand::Patrons(PatronCommand::Details(
+                DetailsCommand::Ask {
+                    patron,
+                    changes,
+                    at,
+                    approve,
+                },
+            )))
+            .map_err(|error| unavailable(&error))?;
+        match pending.wait() {
+            Ok(WriteOutput::Patrons(PatronOutput::Details(output))) => Ok(Ok(output)),
+            Ok(_) => Err(unavailable(&"unexpected answer")),
+            Err(CommandFailed::Rejected(WriteRefusal::Patrons(refusal))) => Ok(Err(refusal)),
+            Err(failure) => Err(unavailable(&failure)),
+        }
+    }
+
+    fn waiting(&self) -> Result<Vec<DetailRequest>, PatronAccountError> {
+        self.readers()
+            .read(|c| requests(c, None))
+            .map_err(|error| PatronAccountError(error.to_string()))
+    }
+}

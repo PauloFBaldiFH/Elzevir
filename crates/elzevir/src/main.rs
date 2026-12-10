@@ -19,6 +19,9 @@ mod cloud;
 mod cloud_cli;
 mod cloud_plans;
 mod config;
+mod cover_finder;
+mod cover_run;
+mod covers_config;
 mod desk_day_cli;
 mod desktop;
 mod diagnostic_logs;
@@ -36,12 +39,23 @@ mod import_service;
 mod init;
 mod installation;
 mod institution_repository;
+mod koha_appearance_cli;
 mod koha_attributes_cli;
+mod koha_authorities_cli;
+mod koha_budgets_cli;
 mod koha_codes;
+mod koha_contents_cli;
+mod koha_covers_cli;
+mod koha_currencies_cli;
+mod koha_guarantors_cli;
 mod koha_migration_cli;
 mod koha_prefs_cli;
+mod koha_search_filters_cli;
+mod koha_serials_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
+mod koha_suggestions_cli;
+mod koha_uploads_cli;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
@@ -50,8 +64,11 @@ mod managed_restore;
 mod managed_tools;
 mod memory;
 mod notice_mail;
+mod notice_phone;
+mod notice_telegram;
 mod oai_config;
 mod object_storage;
+mod opac_config;
 mod operations;
 mod operations_cli;
 mod operations_config;
@@ -59,6 +76,7 @@ mod overdue_run;
 mod panel_cli;
 mod panel_startup;
 mod parity_cli;
+mod patron_sheet_cli;
 mod personal_update;
 mod private_record;
 mod private_temp;
@@ -76,6 +94,7 @@ mod shutdown;
 mod sip2_server;
 mod sru_config;
 mod status;
+mod suggestions_config;
 mod support_archive;
 mod switch_cli;
 mod tools_cli;
@@ -97,11 +116,17 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender, TryRecvError};
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
+use elzevir_app::acquisition_search::index_acquisitions_until;
+use elzevir_app::authority_search::{IndexedSuggestions, index_authorities_until};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::page_search::index_pages_until;
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_search::TantivyIndex;
+use elzevir_app::subscription_search::index_subscriptions_until;
+use elzevir_search::{
+    AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivySubscriptions,
+};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
 use elzevir_web_templates::I18n;
@@ -186,6 +211,8 @@ enum Command {
     KohaTypes(catalog_cli::KohaTypesArgs),
     /// Brings branches, patron categories and patrons from a whole Koha database dump.
     MigrateKoha(koha_migration_cli::MigrateKohaArgs),
+    /// Imports patrons from a Koha patron spreadsheet (CSV with Koha's column names).
+    ImportPatronSheet(patron_sheet_cli::PatronSheetArgs),
     /// Writes an `elzevir.toml` from the system preferences of a Koha database dump.
     ImportKohaPrefs(koha_prefs_cli::ImportKohaPrefsArgs),
     /// Brings preferences, patrons, catalog and circulation from a whole Koha database
@@ -328,6 +355,7 @@ fn main() -> ExitCode {
         Command::AuthoritySearch(args) => draft_search::run_authorities(&args),
         Command::KohaTypes(args) => catalog_cli::koha_types(&args),
         Command::MigrateKoha(args) => koha_migration_cli::run(&args),
+        Command::ImportPatronSheet(args) => patron_sheet_cli::run(&args),
         Command::ImportKohaPrefs(args) => koha_prefs_cli::run(&args),
         Command::SwitchFromKoha(args) => switch_cli::run(&args),
         Command::VerifyKoha(args) => verify_cli::run(&args),
@@ -418,15 +446,133 @@ fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
     Ok((index, parallelism))
 }
 
+/// Opens the acquisitions' search index in `data_dir/index/acquisitions`, inside the
+/// catalog's directory so that backups, restores and rebuilds treat both as one: a fresh
+/// or dropped index is filled again from the outbox.
+fn open_acquisitions_index(data_dir: &Path) -> Result<AcquisitionsIndex, String> {
+    let directory = data_dir.join("index").join("acquisitions");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    AcquisitionsIndex::open(&directory).map_err(|e| e.to_string())
+}
+
+/// Opens the subscriptions' index in `data_dir/index/subscriptions`
+/// (docs/specs/serials/subscriptions.md, item 20.1), inside the catalog's directory as
+/// the acquisitions' index is.
+fn open_subscription_index(data_dir: &Path) -> Result<TantivySubscriptions, String> {
+    let directory = data_dir.join("index").join("subscriptions");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    TantivySubscriptions::open(&directory).map_err(|e| e.to_string())
+}
+
+/// Opens the authorities' index in `data_dir/index/authorities`
+/// (docs/specs/catalog/editing.md, item 63), inside the catalog's directory as the
+/// acquisitions' index is.
+fn open_authority_index(data_dir: &Path) -> Result<TantivyAuthorities, String> {
+    let directory = data_dir.join("index").join("authorities");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    TantivyAuthorities::open(&directory).map_err(|e| e.to_string())
+}
+
+/// Opens the pages' index in `data_dir/index/pages`
+/// (docs/specs/interface/page-builder.md, item 34), inside the catalog's directory as
+/// the acquisitions' index is; a fresh or dropped index is filled from storage.
+fn open_page_index(data_dir: &Path) -> Result<PagesIndex, String> {
+    let directory = data_dir.join("index").join("pages");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    PagesIndex::open(&directory).map_err(|e| e.to_string())
+}
+
+/// The catalog's, the acquisitions', the subscriptions', the authorities' and the pages'
+/// indexes.
+type Indexes<'a, C> = (
+    &'a C,
+    &'a AcquisitionsIndex,
+    &'a TantivySubscriptions,
+    &'a TantivyAuthorities,
+    &'a PagesIndex,
+);
+
+/// [`Indexes`] shared with the indexer's thread.
+type SharedIndexes<C> = (
+    Arc<C>,
+    Arc<AcquisitionsIndex>,
+    Arc<TantivySubscriptions>,
+    Arc<TantivyAuthorities>,
+    Arc<PagesIndex>,
+);
+
+/// Opens the indexes beside the catalog's `index` in `data_dir`.
+fn open_indexes(
+    data_dir: &Path,
+    index: TantivyIndex,
+) -> Result<SharedIndexes<TantivyIndex>, String> {
+    Ok((
+        Arc::new(index),
+        Arc::new(open_acquisitions_index(data_dir)?),
+        Arc::new(open_subscription_index(data_dir)?),
+        Arc::new(open_authority_index(data_dir)?),
+        Arc::new(open_page_index(data_dir)?),
+    ))
+}
+
+/// Another handle on each of `indexes`.
+fn shared<C>(indexes: &SharedIndexes<C>) -> SharedIndexes<C> {
+    (
+        Arc::clone(&indexes.0),
+        Arc::clone(&indexes.1),
+        Arc::clone(&indexes.2),
+        Arc::clone(&indexes.3),
+        Arc::clone(&indexes.4),
+    )
+}
+
+/// Runs the indexers once over the effects not yet indexed, the catalog's first, and
+/// counts the effects read. Each keeps its own cursor, so a failure in one loses
+/// nothing in the others. All read the same outbox, so the count is the largest of
+/// them, not their sum.
+fn index_once<C: SearchIndex>(
+    store: &ElzevirStore,
+    indexes: Indexes<'_, C>,
+    options: &IndexOptions,
+    mut should_stop: impl FnMut() -> bool,
+) -> Result<u64, ()> {
+    let (catalog, acquisitions, subscriptions, authorities, pages) = indexes;
+    let catalog = index_pending_until(store, store, catalog, options, &mut should_stop);
+    let acquisitions =
+        index_acquisitions_until(store, store, acquisitions, options.batch, &mut should_stop);
+    let subscriptions =
+        index_subscriptions_until(store, store, subscriptions, options.batch, &mut should_stop);
+    let authorities =
+        index_authorities_until(store, store, authorities, options.batch, &mut should_stop);
+    let pages = index_pages_until(store, store, pages, options.batch, should_stop);
+    match (catalog, acquisitions, subscriptions, authorities, pages) {
+        (Ok(catalog), Ok(acquisitions), Ok(subscriptions), Ok(authorities), Ok(pages)) => {
+            Ok(catalog
+                .effects
+                .max(acquisitions.effects)
+                .max(subscriptions)
+                .max(authorities.effects)
+                .max(pages.effects))
+        }
+        // The errors carry no personal data, but the log only records that a run failed.
+        _ => Err(()),
+    }
+}
+
 /// Keeps the index up to date with the outbox, in its own thread, for as long as the
 /// process runs. A failed run is reported and tried again on the next tick: the cursor
 /// only moves with a successful commit, so nothing is lost.
-fn spawn_indexer(
+fn spawn_indexer<C: SearchIndex + 'static>(
     store: Arc<ElzevirStore>,
-    index: Arc<impl SearchIndex + 'static>,
+    indexes: SharedIndexes<C>,
     options: IndexOptions,
     probe: Arc<health::Probe>,
 ) -> Result<Indexer, String> {
+    let (index, acquisitions, subscriptions, authorities, pages) = indexes;
     let (stop, receiver) = mpsc::channel();
     let instance = probe.instance().to_owned();
     let task = std::thread::Builder::new()
@@ -435,17 +581,22 @@ fn spawn_indexer(
             loop {
                 // Dropping the sender wakes an idle worker and stops an active one before
                 // it fetches another batch.
-                let result = index_pending_until(&*store, &*store, &*index, &options, || {
+                let indexes = (
+                    &*index,
+                    &*acquisitions,
+                    &*subscriptions,
+                    &*authorities,
+                    &*pages,
+                );
+                let result = index_once(&store, indexes, &options, || {
                     matches!(receiver.try_recv(), Err(TryRecvError::Disconnected))
                 });
-                if let Ok(report) = result {
+                if let Ok(effects) = result {
                     probe.indexed(true);
-                    if report.effects > 0 {
+                    if effects > 0 {
                         logging::emit(
                             probe.instance(),
-                            logging::Event::IndexerCommitted {
-                                effects: report.effects,
-                            },
+                            logging::Event::IndexerCommitted { effects },
                         );
                     }
                 } else {
@@ -498,18 +649,177 @@ fn language_bundle(language: &str) -> Result<I18n, String> {
     .map_err(|error| error.to_string())
 }
 
+/// What the OPAC adds when the library turns it on (docs/specs/opac/patron-account.md,
+/// items 28 and 35).
+struct OpacExtras {
+    recovery: Option<notice_mail::RecoveryMail>,
+    /// Purchase suggestions, when readers make them.
+    suggestions: Option<suggestions_config::SuggestionNames>,
+    /// Self-registration's names and, to verify the e-mail first, the mail server.
+    registration: Option<(
+        opac_config::SelfRegistrationNames,
+        Option<notice_mail::MailAtOnce>,
+    )>,
+    /// The staff's "Look for covers", when Open Library or the Archive is a source.
+    cover_finder: Option<cover_finder::NetworkFinder>,
+}
+
+impl OpacExtras {
+    fn of(loaded: &config::Loaded, instance: &str) -> Self {
+        let registration = loaded.self_registration.clone().map(|names| {
+            let mail = names
+                .verify
+                .as_ref()
+                .and(loaded.mail.clone())
+                .map(|settings| notice_mail::MailAtOnce {
+                    settings,
+                    instance: instance.to_owned(),
+                    failed: logging::Event::RegistrationMailFailed,
+                });
+            (names, mail)
+        });
+        Self {
+            recovery: notice_mail::RecoveryMail::of(loaded, instance),
+            suggestions: loaded.suggestions.clone(),
+            registration,
+            cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
+        }
+    }
+
+    /// Turns on what the library asked for; a self-registration name that is not a
+    /// category or a branch stops the server (item 35).
+    fn turn_on(self, state: AppState, store: &Arc<ElzevirStore>) -> Result<AppState, String> {
+        let state = match self.recovery {
+            Some(recovery) => state.with_password_recovery(
+                Arc::clone(store) as _,
+                Arc::new(recovery.mail),
+                &recovery.address,
+            ),
+            None => state,
+        };
+        let state = match self.suggestions {
+            Some(names) => state.with_suggestion_settings(suggestion_settings(store, names)?),
+            None => state,
+        };
+        let state = match self.cover_finder {
+            Some(finder) => state.with_cover_finder(Arc::new(finder)),
+            None => state,
+        };
+        let Some((names, mail)) = self.registration else {
+            return Ok(state);
+        };
+        let offer = store
+            .registration_offer(&names.category, &names.branches)
+            .map_err(|e| format!("opac: {e}"))?;
+        let verify = mail.zip(names.verify.as_deref()).map(|(mail, address)| {
+            (
+                Arc::new(mail) as Arc<dyn elzevir_app::notices::MailNow>,
+                address,
+            )
+        });
+        Ok(state.with_self_registration(Arc::clone(store) as _, offer, verify))
+    }
+}
+
+/// `[suggestions]` with its categories found; a name that is not a category stops the
+/// server (docs/specs/acquisitions/suggestions.md, item 4).
+fn suggestion_settings(
+    store: &ElzevirStore,
+    names: suggestions_config::SuggestionNames,
+) -> Result<elzevir_app::purchase_suggestions::SuggestionSettings, String> {
+    use elzevir_app::patrons::PatronDesk as _;
+    let categories = store
+        .categories()
+        .map_err(|e| format!("suggestions: {e}"))?;
+    let excluded_categories = names
+        .excluded_categories
+        .iter()
+        .map(|name| {
+            categories
+                .iter()
+                .find(|category| category.name == *name)
+                .map(|category| category.id)
+                .ok_or_else(|| {
+                    format!("[suggestions]: excluded category `{name}` is not a patron category")
+                })
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(elzevir_app::purchase_suggestions::SuggestionSettings {
+        form: names.form,
+        limits: names.limits,
+        excluded_categories,
+    })
+}
+
+/// What the web screens take from the server settings and `elzevir.toml`.
+fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> WebConfig {
+    WebConfig {
+        secure_cookies: !settings.insecure_cookies,
+        iri_base: settings.iri_base.clone(),
+        public_address: settings.public_address.clone(),
+        author_table: loaded.author_table.clone(),
+        time_zone: loaded.time_zone.clone(),
+        patrons_suspend_holds: loaded.patrons_suspend_holds,
+        patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
+        renewal_base: loaded.renewal_base,
+        on_site_checkouts: loaded.on_site_checkouts,
+        carry_notes: loaded.carry_notes,
+        record_local_use: loaded.record_local_use,
+        enrolment_renewal_base: loaded.enrolment_renewal_base,
+        patron_details: loaded.patron_details,
+        numbers: loaded.numbers.clone(),
+        cover_hosts: loaded
+            .covers
+            .sources
+            .iter()
+            .filter_map(|source| source.image_host())
+            .collect(),
+        ..WebConfig::default()
+    }
+}
+
+/// The institution's repository desk, with its files in `data_dir`.
+fn repository_desk(
+    store: &Arc<ElzevirStore>,
+    data_dir: &Path,
+    lock: Arc<InstitutionLock>,
+) -> Result<Arc<dyn elzevir_app::repository::RepositoryDesk>, String> {
+    Ok(Arc::new(institution_repository::ServerDesk(
+        institution_repository::InstitutionRepository {
+            metadata: elzevir_store::repository::MetadataStore::shared(Arc::clone(store)),
+            objects: repository_fs::FsObjectStore::new(
+                data_dir,
+                lock,
+                repository_fs::MAX_BYTES,
+                repository_fs::MIN_FREE,
+            )
+            .map_err(|e| e.to_string())?,
+            clock: institution_repository::WallClock,
+        },
+    )))
+}
+
+/// The covers, the hosts and parts, and the appearance, which the catalog's pages draw.
+fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
+    state
+        .with_covers(Arc::clone(store) as _)
+        .with_hosts(Arc::clone(store) as _)
+        .with_appearance(Arc::clone(store) as _)
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
-    index: Arc<TantivyIndex>,
+    (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
     data_dir: &Path,
     (config, history_days): (WebConfig, Option<u32>),
-    language: &str,
-    (sources, oai, sru, printer): (
+    (language, extras): (&str, OpacExtras),
+    (sources, oai, sru, printer, phone): (
         draft_search::ScreenSources,
         Option<elzevir_web::OaiRepository>,
         Option<elzevir_web::SruServer>,
         elzevir_print::TypstPrinter,
+        Vec<notice_phone::Channel>,
     ),
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
@@ -521,7 +831,12 @@ fn web_app(
         listing: Arc::clone(store) as _,
         records: Arc::clone(store) as _,
         editor: Arc::clone(store) as _,
-        suggestions: Arc::clone(store) as _,
+        // Names typed in the editor are found by the authorities' index (editing.md,
+        // items 61 to 63).
+        suggestions: Arc::new(IndexedSuggestions {
+            index: authorities,
+            rows: Arc::clone(store),
+        }),
         items: Arc::clone(store) as _,
         statements: Arc::clone(store) as _,
         history: Arc::clone(store) as _,
@@ -544,19 +859,7 @@ fn web_app(
         history_days,
     }))
     .map_err(|error| error.to_string())?
-    .with_repository_desk(Arc::new(institution_repository::ServerDesk(
-        institution_repository::InstitutionRepository {
-            metadata: elzevir_store::repository::MetadataStore::shared(Arc::clone(store)),
-            objects: repository_fs::FsObjectStore::new(
-                data_dir,
-                lock,
-                repository_fs::MAX_BYTES,
-                repository_fs::MIN_FREE,
-            )
-            .map_err(|e| e.to_string())?,
-            clock: institution_repository::WallClock,
-        },
-    )))
+    .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(
         Arc::clone(store),
         data_dir,
@@ -568,11 +871,29 @@ fn web_app(
     .with_calendar(Arc::clone(store) as _)
     .with_notices(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)
-    .with_staff_profiles(Arc::clone(store) as _)
-    .with_pending(Arc::clone(store) as _)
-    .with_patron_accounts(Arc::clone(store) as _)
-    .with_printer(Arc::new(printer))
-    .with_reports(Arc::clone(store) as _);
+    .with_contents(Arc::clone(store) as _)
+    .with_suggestions(Arc::clone(store) as _)
+    .with_currencies(Arc::clone(store) as _)
+    .with_budgets(Arc::clone(store) as _)
+    .with_acquisitions_index(acquisitions)
+    .with_page_index(pages);
+    let state = with_catalog_extras(state, store)
+        .with_serial_settings(Arc::clone(store) as _)
+        .with_subscriptions(Arc::clone(store), subscriptions)
+        .with_staff_profiles(Arc::clone(store) as _)
+        .with_pending(Arc::clone(store) as _)
+        .with_patron_accounts(Arc::clone(store) as _)
+        .with_detail_requests(Arc::clone(store) as _)
+        .with_printer(Arc::new(printer))
+        .with_reports(Arc::clone(store) as _);
+    // The screens show the mobile number and boxes only when a channel sends to the phone
+    // (docs/specs/circulation/message-preferences.md, item 22).
+    let state = if phone.is_empty() {
+        state
+    } else {
+        state.with_phone(Arc::new(notice_phone::Phone(phone)))
+    };
+    let state = extras.turn_on(state, store)?;
     let state = match sources.drafts {
         Some(drafts) => state.with_draft_sources(Arc::new(drafts)),
         None => state,
@@ -595,10 +916,23 @@ fn web_app(
     })
 }
 
+/// The records the protocol servers (OAI-PMH, SRU, Z39.50) answer with: the store, with
+/// the configured public address only. A harvester keeps what it read, so a record must
+/// not change with the host name a request happened to use (deposit.md, item 26).
+fn public_catalog(
+    store: &Arc<ElzevirStore>,
+    settings: &server_config::Settings,
+) -> Arc<dyn elzevir_app::oai::OaiCatalog> {
+    Arc::new(elzevir_app::export::Addressed::new(
+        Arc::clone(store),
+        settings.public_address.clone(),
+    ))
+}
+
 /// The OAI-PMH repository and the SRU server that `[oai]` and `[sru]` turn on.
 fn public_services(
     loaded: &config::Loaded,
-    store: &Arc<ElzevirStore>,
+    catalog: &Arc<dyn elzevir_app::oai::OaiCatalog>,
     index: &Arc<TantivyIndex>,
     instance: &str,
 ) -> (
@@ -609,11 +943,11 @@ fn public_services(
         loaded
             .oai
             .as_ref()
-            .map(|settings| oai_config::repository(settings, store, instance)),
+            .map(|settings| oai_config::repository(settings, catalog, instance)),
         loaded
             .sru
             .as_ref()
-            .map(|settings| sru_config::server(settings, store, index, instance)),
+            .map(|settings| sru_config::server(settings, catalog, index, instance)),
     )
 }
 
@@ -627,7 +961,7 @@ struct Listeners {
 impl Listeners {
     fn open(
         loaded: &config::Loaded,
-        store: &Arc<ElzevirStore>,
+        (store, catalog): (&Arc<ElzevirStore>, &Arc<dyn elzevir_app::oai::OaiCatalog>),
         index: &Arc<TantivyIndex>,
         instance: &str,
     ) -> Result<Self, String> {
@@ -642,7 +976,7 @@ impl Listeners {
                 },
                 instance,
             )?,
-            _z3950: z3950_server::open(loaded.z3950.as_ref(), store, index, instance)?,
+            _z3950: z3950_server::open(loaded.z3950.as_ref(), catalog, index, instance)?,
         })
     }
 }
@@ -656,6 +990,15 @@ struct Background {
     /// Where an automatic renewal's period starts, and whether it sends its notices.
     auto_renewal: (elzevir_domain::circulation::RenewalBase, bool),
     mail: Option<notice_mail::MailSettings>,
+    /// The channels to the phone; with none, the pending notices to the phone fail.
+    phone: Vec<notice_phone::Channel>,
+    /// The country and area code the numbers patrons share with the bot are read with.
+    numbers: elzevir_domain::mobile_number::NumberDefaults,
+    /// The waiting category of self-registration, by name, and its days
+    /// (docs/specs/opac/patron-account.md, item 45).
+    waiting: Option<(String, u32)>,
+    /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
+    covers: covers_config::CoverSettings,
 }
 
 impl From<&config::Loaded> for Background {
@@ -664,12 +1007,26 @@ impl From<&config::Loaded> for Background {
             time_zone: loaded.time_zone.clone(),
             long_overdue: loaded.long_overdue,
             expire_holds: loaded.expire_waiting_holds,
-            retention: loaded.retention,
+            retention: elzevir_app::patrons::Retention {
+                registration_requests: loaded
+                    .self_registration
+                    .as_ref()
+                    .is_some_and(|names| names.verify.is_some()),
+                ..loaded.retention
+            },
             auto_renewal: (
                 loaded.automatic_renewal.base,
                 loaded.automatic_renewal.notices,
             ),
             mail: loaded.mail.clone(),
+            phone: loaded.phone.clone(),
+            numbers: loaded.numbers.clone(),
+            waiting: loaded.self_registration.as_ref().and_then(|names| {
+                names
+                    .waiting_days
+                    .map(|days| (names.category.clone(), days))
+            }),
+            covers: loaded.covers.clone(),
         }
     }
 }
@@ -683,26 +1040,66 @@ impl Background {
         language: &str,
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
+        let mut retention = self.retention;
+        if let Some((category, days)) = &self.waiting {
+            let category = store
+                .registration_offer(category, &[])
+                .map_err(|e| format!("opac: {e}"))?
+                .category;
+            retention.waiting = Some(elzevir_app::patrons::WaitingPatrons {
+                category,
+                days: *days,
+            });
+        }
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             self.time_zone.clone(),
             (
                 self.long_overdue,
                 self.expire_holds,
-                self.retention,
+                retention,
                 self.auto_renewal,
             ),
             instance.to_owned(),
             control.receiver(),
         ))];
+        runs.push(runtime.spawn(cover_run::run(
+            Arc::clone(store),
+            self.covers,
+            instance.to_owned(),
+            control.receiver(),
+        )));
+        let t = Arc::new(language_bundle(language)?);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
-                (mail, Arc::new(language_bundle(language)?), self.time_zone),
+                (mail, Arc::clone(&t), self.time_zone.clone()),
                 instance.to_owned(),
                 control.receiver(),
             )));
         }
+        // The bot that sends is also the one patrons link their chats with (item 26).
+        let bot = self.phone.iter().find_map(|channel| match channel {
+            notice_phone::Channel::Telegram { api, token } => Some(notice_telegram::Bot {
+                api: api.clone(),
+                token: token.clone(),
+            }),
+            _ => None,
+        });
+        if let Some(bot) = bot {
+            runs.push(runtime.spawn(notice_telegram::run(
+                Arc::clone(store),
+                (bot, Arc::clone(&t), self.numbers, self.time_zone.clone()),
+                instance.to_owned(),
+                control.receiver(),
+            )));
+        }
+        runs.push(runtime.spawn(notice_phone::run(
+            Arc::clone(store),
+            (self.phone, t, self.time_zone),
+            instance.to_owned(),
+            control.receiver(),
+        )));
         Ok(runs)
     }
 }
@@ -753,10 +1150,11 @@ fn serve_controlled(
     let result = (|| {
         let (mut index, parallelism) = open_index(data_dir)?;
         index.complete_words(loaded.complete_words);
-        let index = Arc::new(index);
+        let all_indexes = open_indexes(data_dir, index)?;
+        let index = Arc::clone(&all_indexes.0);
         let indexer = spawn_indexer(
             Arc::clone(&store),
-            Arc::clone(&index),
+            shared(&all_indexes),
             IndexOptions {
                 parallelism,
                 batch: INDEX_BATCH,
@@ -766,34 +1164,25 @@ fn serve_controlled(
         let drafts = loaded.draft_sources.clone();
         let authorities = loaded.authority_sources.clone();
         let background = Background::from(&loaded);
-        let (oai, sru) = public_services(&loaded, &store, &index, &instance);
-        let listeners = Listeners::open(&loaded, &store, &index, &instance)?;
+        let catalog = public_catalog(&store, settings);
+        let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
+        let listeners = Listeners::open(&loaded, (&store, &catalog), &index, &instance)?;
         let app = web_app(
             Arc::clone(&lock),
             &store,
-            index,
+            all_indexes,
             data_dir,
             (
-                WebConfig {
-                    secure_cookies: !settings.insecure_cookies,
-                    iri_base: settings.iri_base.clone(),
-                    author_table: loaded.author_table,
-                    time_zone: loaded.time_zone,
-                    patrons_suspend_holds: loaded.patrons_suspend_holds,
-                    patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
-                    renewal_base: loaded.renewal_base,
-                    on_site_checkouts: loaded.on_site_checkouts,
-                    record_local_use: loaded.record_local_use,
-                    ..WebConfig::default()
-                },
+                web_config(settings, &loaded),
                 loaded.retention.reading_history_days,
             ),
-            &settings.lang,
+            (&settings.lang, OpacExtras::of(&loaded, &instance)),
             (
                 draft_search::ScreenSources::new(drafts, authorities, &instance)?,
                 oai,
                 sru,
                 elzevir_print::TypstPrinter::new(loaded.templates),
+                loaded.phone.clone(),
             ),
         )?;
         let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
@@ -812,6 +1201,8 @@ fn serve_controlled(
         }
         drop(indexer);
         drop(listeners);
+        // The protocol servers' records hold the store too.
+        drop(catalog);
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);
@@ -1106,7 +1497,18 @@ mod indexer_tests {
                 parallelism,
                 batch: INDEX_BATCH,
             };
-            let _worker = spawn_indexer(store, Arc::new(index), options, probe).unwrap();
+            let acquisitions = Arc::new(open_acquisitions_index(root.path()).unwrap());
+            let subscriptions = Arc::new(open_subscription_index(root.path()).unwrap());
+            let authorities = Arc::new(open_authority_index(root.path()).unwrap());
+            let pages = Arc::new(open_page_index(root.path()).unwrap());
+            let indexes = (
+                Arc::new(index),
+                acquisitions,
+                subscriptions,
+                authorities,
+                pages,
+            );
+            let _worker = spawn_indexer(store, indexes, options, probe).unwrap();
         }
         assert!(weak.upgrade().is_none());
     }
@@ -1138,8 +1540,18 @@ mod indexer_tests {
             parallelism: Parallelism::Serial,
             batch: NonZeroUsize::MIN,
         };
-        let mut worker =
-            spawn_indexer(Arc::clone(&store), Arc::clone(&index), options, probe).unwrap();
+        let acquisitions = Arc::new(AcquisitionsIndex::in_memory().unwrap());
+        let subscriptions = Arc::new(TantivySubscriptions::in_memory().unwrap());
+        let authorities = Arc::new(TantivyAuthorities::in_memory().unwrap());
+        let pages = Arc::new(PagesIndex::in_memory().unwrap());
+        let indexes = (
+            Arc::clone(&index),
+            acquisitions,
+            subscriptions,
+            authorities,
+            pages,
+        );
+        let mut worker = spawn_indexer(Arc::clone(&store), indexes, options, probe).unwrap();
 
         started.recv_timeout(Duration::from_secs(5)).unwrap();
         // Signal before letting the blocked commit complete, without waiting for join yet.

@@ -17,12 +17,16 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use elzevir_app::catalog::{InstanceView, ItemStatus, ItemView, Movement};
+use elzevir_app::listing::{
+    Family, FamilyCursor, FamilyHead, FamilyInstance, FamilyWork, ShownSubject,
+};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::search::SearchHit;
 use elzevir_app::staff::{StaffAccount, StaffDirectory, StaffDirectoryError};
 use elzevir_domain::catalog::{
-    AgentKind, BranchId, InstanceId, ItemId, NoteKind, PolicyId, SublocationId, WorkId,
+    AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, NoteKind, PolicyId, SubjectId,
+    SubjectKind, SublocationId, WorkId,
 };
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
 use elzevir_web_templates::I18n;
@@ -66,6 +70,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         title: title.to_owned(),
         other_titles: Vec::new(),
         series: None,
+        series_titles: Vec::new(),
         place: None,
         typed_notes: Vec::new(),
         publisher: Some("Editora".to_owned()),
@@ -74,8 +79,13 @@ fn view(id: i64, title: &str) -> InstanceView {
         summary: None,
         audience: Some("Ensino médio.".to_owned()),
         genres: vec!["Romances".to_owned()],
+        audience_codes: Vec::new(),
+        supplements: Vec::new(),
+        original_languages: Vec::new(),
         contributors: vec![(AgentKind::Person, "Silva, Ana".to_owned())],
         subjects: Vec::new(),
+        contributor_variants: Vec::new(),
+        subject_variants: Vec::new(),
         identifiers: Vec::new(),
         notes: vec![
             (NoteKind::General, "Inclui índice.".to_owned()),
@@ -95,9 +105,11 @@ fn item(id: i64, status: ItemStatus) -> ItemView {
         policy: PolicyId(1),
         call_number: Some("310.62 P94".to_owned()),
         location: Some(SublocationId(1)),
+        collection: None,
         status,
         due: None,
         movement: Movement::Shelved,
+        acquired_on: None,
     }
 }
 
@@ -127,6 +139,10 @@ const LOST: ItemStatus = ItemStatus {
 };
 
 fn app(catalog: Arc<Catalog>, hits: Vec<SearchHit>) -> Router {
+    app_with(catalog, hits, Vec::new())
+}
+
+fn app_with(catalog: Arc<Catalog>, hits: Vec<SearchHit>, families: Vec<Family>) -> Router {
     router(AppState::new(
         Arc::new(NoStaff),
         Arc::new(NoCounters),
@@ -135,7 +151,7 @@ fn app(catalog: Arc<Catalog>, hits: Vec<SearchHit>) -> Router {
             index: Arc::new(Index(hits)),
         },
         StaffPorts {
-            listing: Arc::new(common::Families::default()),
+            listing: Arc::new(common::Families(families)),
             records: Arc::new(common::Records(Vec::new())),
             editor: Arc::new(common::Editor::default()),
             suggestions: Arc::new(common::Suggestions),
@@ -201,6 +217,13 @@ async fn results_show_availability_and_escape_titles() {
         )
     );
     assert!(html.contains("#carrier-print"));
+    // The staff card's visual language (docs/specs/opac/search-and-record.md, item 16).
+    assert!(html.contains(r#"<li class="result opac-hit">"#));
+    assert!(html.contains(r#"<span class="authority-chip">Prefeitura</span>"#));
+    // The drawn cover (covers.md, item 29).
+    assert!(html.contains(r#"<span class="cover-stack opac-hit-cover result-cover"><span class="book-cover" aria-hidden="true"><svg class="drawn-cover""#));
+    assert!(html.contains(r#"<span class="opac-call-pill signal-available">310.62 P94</span>"#));
+    assert!(html.contains(r#"<span class="opac-call-pill ">310.62 P94</span>"#));
 }
 
 #[tokio::test]
@@ -252,24 +275,31 @@ async fn a_record_shows_its_items_and_is_rendered_once_per_version() {
     assert!(html.contains("Available"));
     assert!(html.contains("Lost"));
     // Names in place of codes (docs/specs/catalog/items.md, item 29).
-    assert!(html.contains("<td>Main Library</td>"));
+    assert!(html.contains(
+        r#"<span class="item-pill-text">Main Library | General stacks | 310.62 P94</span>"#
+    ));
     assert!(html.contains("General stacks"));
     assert!(!html.contains(">1<"));
-    assert!(html.contains("<dt>Contents</dt>\n    <dd>Parte 1 -- Parte 2.</dd>"));
+    assert!(html.contains(
+        "<span class=\"field-label\">Contents</span>\n  <span class=\"field-value\">Parte 1 -- Parte 2.</span>"
+    ));
     // Audience, genre, agents and item status each carry their icon (bibframe-completo.md,
     // item 17b).
     assert!(html.contains(
-        r#"<dt>Audience</dt><dd><span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#audience"></use></svg>Ensino médio.</span></dd>"#
+        r#"<span class="field-label">Audience</span>
+  <span class="field-value chips"><span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#audience"></use></svg>Ensino médio.</span></span>"#
     ));
-    assert!(html.contains("<dt>Genre and form</dt>"));
+    assert!(html.contains(r#"<span class="field-label">Genre and form</span>"#));
     assert!(html.contains(r#"elzevir-icons.svg#genre"></use></svg>Romances</span>"#));
     assert!(html.contains("elzevir-icons.svg#agent-person"));
     assert!(html.contains("elzevir-icons.svg#status-available"));
     assert!(html.contains("elzevir-icons.svg#status-unavailable"));
-    assert!(html.contains("<dt>Notes</dt>\n    <dd>Inclui índice.</dd>"));
+    assert!(html.contains(
+        "<span class=\"field-label\">Notes</span>\n  <span class=\"field-value\">Inclui índice.</span>"
+    ));
     assert!(!html.contains("<Anuário>"));
     // The four citation formats (docs/specs/catalog/citation-and-interchange.md, item 2).
-    assert!(html.contains("<summary>Save record</summary>"));
+    assert!(html.contains(r#"<summary class="tool-btn">Save record</summary>"#));
     for format in ["ris", "bibtex", "mods", "dc"] {
         assert!(html.contains(&format!(r#"href="/record/1/export?format={format}""#)));
     }
@@ -279,6 +309,221 @@ async fn a_record_shows_its_items_and_is_rendered_once_per_version() {
     assert_eq!(catalog.reads.load(Ordering::SeqCst), 1);
     let (_, empty) = get(&app, "/record/2", false).await;
     assert!(empty.contains("This record has no copies."));
+}
+
+#[tokio::test]
+async fn a_record_reads_as_the_staff_card() {
+    let catalog = catalog();
+    {
+        let mut records = catalog.records.lock().unwrap();
+        let view = &mut records.get_mut(&1).unwrap().1;
+        view.place = Some("Curitiba".to_owned());
+        view.series = Some("Pesquisa ; 103".to_owned());
+        view.subjects = vec![(SubjectKind::Topic, "Democracia -- Paraná".to_owned())];
+        view.identifiers = vec![
+            (IdentifierKind::Lccn, "2005112813".to_owned()),
+            (IdentifierKind::Isbn, "8570414560".to_owned()),
+        ];
+    }
+    let app = app(Arc::new(catalog), Vec::new());
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    // No family in the listing: the Work and the Instance still read as canvas blocks,
+    // with the record's own fields (docs/specs/opac/search-and-record.md, items 17 to 19).
+    assert!(html.contains(
+        r#"<article class="card card-work" data-level="work" tabindex="0" data-node="w1">"#
+    ));
+    assert!(html.contains(r#"<article class="card card-instance found" data-level="instance" tabindex="0" data-node="i1" data-parent="w1""#));
+    assert!(html.contains(r#"<h1 class="record-crumb">"#));
+    assert!(html.contains("<span class=\"field-value\">Curitiba : Editora, 1995</span>"));
+    assert!(html.contains("<span class=\"field-label\">Series</span>\n  <span class=\"field-value\">Pesquisa ; 103</span>"));
+    assert!(html.contains(r#"<span class="chip mono">8570414560</span>"#));
+    assert!(html.contains(
+        r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#subject-topic"></use></svg>Democracia -- Paraná</span>"#
+    ), "{html}");
+    assert!(html.contains(r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#agent-person"></use></svg>Silva, Ana</span>"#));
+    assert!(html.contains(
+        r#"<li class="item-pill signal-available" data-parent="i1" data-cord-label="items">"#
+    ));
+    // Nothing of the earlier two-pane card is left.
+    for gone in ["opac-work", "opac-edition", "opac-copy", "<table"] {
+        assert!(!html.contains(gone), "{gone}");
+    }
+}
+
+fn canvas_instance(id: i64, title: &str, hidden: bool) -> FamilyInstance {
+    FamilyInstance {
+        id: InstanceId(id),
+        version: 1,
+        title: title.to_owned(),
+        edition: None,
+        place: Some("Curitiba".to_owned()),
+        publisher: Some("Editora".to_owned()),
+        date: Some("1995".to_owned()),
+        extent: None,
+        responsibility: None,
+        series: None,
+        isbn: None,
+        material: Material::default(),
+        items: vec![ItemView {
+            inventory_number: Some(format!("TOMBO{id}")),
+            barcode: Some(format!("BARRA{id}")),
+            ..item(id, ItemStatus::default())
+        }],
+        opac_hidden: hidden,
+    }
+}
+
+fn canvas_work(id: i64, title: &str, instances: Vec<FamilyInstance>) -> FamilyWork {
+    FamilyWork {
+        id: WorkId(id),
+        title: title.to_owned(),
+        main_contributor: Some((AgentKind::Person, "Silva, Ana".to_owned())),
+        main_agent: None,
+        main_entry: true,
+        other_agents: Vec::new(),
+        classification: Some("310.62".to_owned()),
+        languages: vec!["por".to_owned()],
+        other_titles: Vec::new(),
+        genres: Vec::new(),
+        audience: None,
+        summary: None,
+        coverage: Vec::new(),
+        subjects: vec![ShownSubject {
+            id: SubjectId(1),
+            kind: SubjectKind::Topic,
+            heading: "Estatística & censo".to_owned(),
+        }],
+        instances,
+    }
+}
+
+/// Record 1 in Hub 5, beside a hidden edition and a Work whose only edition is hidden.
+fn hub_family() -> Family {
+    Family {
+        cursor: FamilyCursor {
+            sort_key: "perfil".to_owned(),
+            head: FamilyHead::Hub(HubId(5)),
+        },
+        hub_title: Some("Perfil estatístico".to_owned()),
+        works: vec![
+            canvas_work(
+                1,
+                "Perfil",
+                vec![
+                    canvas_instance(1, "Perfil 1995", false),
+                    canvas_instance(3, "Edição oculta", true),
+                ],
+            ),
+            canvas_work(
+                7,
+                "Obra só oculta",
+                vec![canvas_instance(8, "Também oculta", true)],
+            ),
+            canvas_work(9, "Tradução", vec![canvas_instance(10, "Profile", false)]),
+        ],
+    }
+}
+
+#[tokio::test]
+async fn a_record_draws_its_family_canvas_without_what_the_opac_hides() {
+    let catalog = catalog();
+    catalog.records.lock().unwrap().get_mut(&1).unwrap().1.hub = Some(HubId(5));
+    let app = app_with(Arc::new(catalog), Vec::new(), vec![hub_family()]);
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    // The staff canvas's columns and cords (docs/specs/opac/search-and-record.md, item 21).
+    assert!(html.contains(r#"<script type="module" src="/static/elzevir-cords.js"></script>"#));
+    assert!(html.contains(r#"<article class="record opac-canvas opac-cards">"#));
+    assert!(html.contains(r#"data-node="h5""#) && html.contains("Perfil estatístico"));
+    assert!(html.contains(r#"data-node="w1""#) && html.contains(r#"data-node="w9""#));
+    assert!(html.contains(r#"data-node="i10""#));
+    assert!(html.contains(r#"href="/record/10""#));
+    // The visited edition is marked; the authorities lead to a search.
+    assert!(
+        html.contains(r#"data-parent="w1" data-cord-label="edition" aria-current="page""#),
+        "{html}"
+    );
+    assert!(html.contains("You are here"));
+    assert!(
+        !html.contains("canvas-more"),
+        "a small family is drawn whole"
+    );
+    assert!(
+        html.contains(r#"href="/search?q=Estat%C3%ADstica%20%26%20censo""#),
+        "{html}"
+    );
+    // Hidden editions, and a Work left with none, are not drawn.
+    for hidden in [
+        "Edição oculta",
+        "Também oculta",
+        "Obra só oculta",
+        r#"data-node="i3""#,
+    ] {
+        assert!(!html.contains(hidden), "{hidden}");
+    }
+    // No barcode, no inventory number, no staff action.
+    for staff in ["BARRA", "TOMBO", "/equipe/", "data-action", "draggable"] {
+        assert!(!html.contains(staff), "{staff}");
+    }
+    assert!(
+        html.contains(
+            r#"<span class="item-pill-text">Main Library | General stacks | 310.62 P94</span>"#
+        ),
+        "{html}"
+    );
+}
+
+#[tokio::test]
+async fn a_large_family_draws_the_works_around_the_record_and_counts_the_rest() {
+    let catalog = catalog();
+    catalog.records.lock().unwrap().get_mut(&1).unwrap().1.hub = Some(HubId(5));
+    let mut family = hub_family();
+    // Twenty Works; the record's own is the sixteenth.
+    family.works = (0..20)
+        .map(|n| {
+            let instance = if n == 15 { 1 } else { 200 + n };
+            canvas_work(
+                100 + n,
+                &format!("Obra {n}"),
+                vec![canvas_instance(instance, &format!("Edição {n}"), false)],
+            )
+        })
+        .collect();
+    let app = app_with(Arc::new(catalog), Vec::new(), vec![family]);
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    // The twelve Works up to the end of the family, the record's own among them
+    // (docs/specs/opac/search-and-record.md, item 21).
+    for drawn in 108..120 {
+        assert!(
+            html.contains(&format!(r#"data-node="w{drawn}""#)),
+            "w{drawn}"
+        );
+    }
+    for left in 100..108 {
+        assert!(
+            !html.contains(&format!(r#"data-node="w{left}""#)),
+            "w{left}"
+        );
+    }
+    assert!(html.contains(r#"aria-current="page""#));
+    assert!(
+        html.contains(
+            r#"<a class="canvas-more" href="/search?q=Perfil%20estat%C3%ADstico">8 more works in this family</a>"#
+        ),
+        "{html}"
+    );
+}
+
+#[tokio::test]
+async fn a_record_outside_any_listed_family_keeps_its_own_blocks() {
+    let app = app(Arc::new(catalog()), Vec::new());
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains(r#"data-node="w1""#) && html.contains(r#"data-node="i1""#));
+    assert!(!html.contains("track-auth\"><div"), "no authority blocks");
+    assert!(!html.contains(r#"data-node="a"#));
 }
 
 #[tokio::test]
@@ -324,6 +569,15 @@ async fn loans_transfers_and_holds_show_at_once_without_a_new_version() {
     assert!(after.contains("In transit") && after.contains("On hold for a reader"));
     assert!(!after.contains(">Available<"));
     assert!(after.contains("elzevir-icons.svg#status-on-loan"));
+    // Each copy pill takes the colour of its shelf signal, as on the staff card.
+    for signal in ["on-loan", "in-transit", "on-hold", "out-of-circulation"] {
+        assert!(
+            after.contains(&format!(
+                r#"<li class="item-pill signal-{signal}" data-parent="i1""#
+            )),
+            "{signal}: {after}"
+        );
+    }
     let (_, results) = get(&app, "/search?q=perfil", false).await;
     assert!(results.contains("No copies available"), "{results}");
 }
@@ -434,6 +688,7 @@ async fn the_api_gives_a_record_without_who_has_its_items() {
         items.push(ItemView {
             movement: Movement::InTransit,
             location: None,
+            collection: None,
             ..item(3, ItemStatus::default())
         });
         let mut hidden = view(3, "Oculto");

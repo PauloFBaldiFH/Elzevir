@@ -1,0 +1,11 @@
+{# One filter group of the advanced panel as a menu like the strip's (advanced-search.md, item 14): its summary names it and counts what is chosen; it opens on the values with their family counts, a filter box when the list is long. #}
+{% if group.toggle() %}{% for option in group.options %}<label class="advanced-toggle" data-facet="{{ group.name }}"><input type="checkbox" name="f" value="{{ option.value }}" data-label="{{ t.get(group.title_key) }}: {{ option.label }}"{% if option.checked %} checked{% endif %}> {{ option.label }} <span class="facet-count">{{ option.families }}</span></label>{% endfor %}{% else %}
+<details class="facet-menu advanced-group{% if group.chosen() > 0 %} advanced-active{% endif %}" data-facet="{{ group.name }}">
+  <summary>{{ t.get(group.title_key) }}<span class="advanced-chosen"{% if group.chosen() == 0 %} hidden{% endif %}>{{ group.chosen() }}</span></summary>
+  <fieldset class="advanced-values">
+    <legend class="visually-hidden">{{ t.get(group.title_key) }}</legend>
+    {% if !group.more.is_empty() %}<input type="search" class="advanced-filter" placeholder="{{ t.get("advanced-filter") }}" aria-label="{{ t.get("advanced-filter") }}" hidden>{% endif %}
+    {% for option in group.options %}{% include "staff_advanced_option.html" %}{% endfor %}
+    {% for option in group.more %}{% include "staff_advanced_option.html" %}{% endfor %}
+  </fieldset>
+</details>{% endif %}

@@ -1,0 +1,23 @@
+{# The Instance of a new serial subscription (docs/specs/serials/subscriptions.md, item 23.2). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("subscription-new") }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-pick">
+<p class="contents-back"><a href="/equipe/periodicos/assinaturas">{{ t.get("subscription-page-back") }}</a></p>
+<h1>{{ t.get("subscription-new") }}</h1>
+<p class="muted">{{ t.get("subscription-pick-intro") }}</p>
+<form class="worklist-filter" method="get" action="/equipe/periodicos/assinaturas/nova" role="search">
+  <label class="worklist-search">{{ t.get("subscription-pick-search") }}
+    <input type="search" name="busca" value="{{ search }}" maxlength="200" autofocus>
+  </label>
+  <button type="submit" class="tool-btn">{{ t.get("subscriptions-filter") }}</button>
+</form>
+{% if !search.is_empty() %}
+{% if choices.is_empty() %}<p class="worklist-empty" role="status">{{ t.get_with("subscription-pick-none", "search", search) }}</p>
+{% else %}<ul class="subscription-choices">
+{% for choice in choices %}<li><a href="{{ choice.url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a></li>{% endfor %}
+</ul>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

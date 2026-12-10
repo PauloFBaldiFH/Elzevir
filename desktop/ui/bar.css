@@ -1,0 +1,101 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+:root {
+  --bar: 36px;
+  --ink: #211e1b;
+  --paper: #f3efe8;
+  --screen: #1b1917;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--screen);
+}
+
+.bar {
+  box-sizing: border-box;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 13px system-ui, sans-serif;
+}
+
+.notice {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+}
+
+.actions[hidden] {
+  display: none;
+}
+
+.action {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.action:hover,
+.action:focus-visible {
+  background: rgb(255 255 255 / 12%);
+  outline: none;
+}
+
+.gear {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.gear:hover,
+.gear:focus-visible {
+  background: rgb(255 255 255 / 12%);
+  outline: none;
+}
+
+[data-view="panel"] .gear {
+  background: rgb(255 255 255 / 20%);
+}
+
+.panel-area {
+  position: absolute;
+  inset: var(--bar) 0 0 0;
+  box-sizing: border-box;
+  padding: 4px;
+}
+
+.panel-area[hidden] {
+  display: none;
+}
+
+.idle {
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+}

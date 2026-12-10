@@ -1,0 +1,5 @@
+<select class="detail-pick" aria-label="{{ t.get("detail-pick") }}">
+  <option value="">{{ t.get("detail-pick") }}</option>
+  {% if !own.is_empty() %}<optgroup label="{{ class_label }}">{% for (name, label) in own %}<option value="{{ name }}">{{ label }}</option>{% endfor %}</optgroup>{% endif %}
+  <optgroup label="{{ t.get("detail-pick-anywhere") }}">{% for (name, label) in anywhere %}<option value="{{ name }}">{{ label }}</option>{% endfor %}</optgroup>
+</select>

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Which purchase suggestions Koha's OPAC form accepts and refuses, recorded on the Koha
+# oracle (Koha 26.05.05) on 2026-12-07 with tools/koha-parity/suggestions_limits.pl for
+# docs/specs/acquisitions/suggestions.md, item 30 (part c3c2). A fictional reader signed in
+# to the OPAC over HTTP and posted the form under each scenario's limits and earlier
+# suggestions; the copy was backed up before and restored after, every table checked.
+# Columns: scenario, MaxTotalSuggestions, NumberOfSuggestionDays, MaxOpenSuggestions,
+# earlier suggestions (days back,STATUS,title,author,whose; separated by ";"), the form
+# (title|author|note) and Koha's answer.
+period: two today	2	1		0,ASKED,Um;0,ACCEPTED,Dois	Três||	total_suggestions
+period: two yesterday	2	1		1,ASKED,Um;1,ASKED,Dois	Três||	success_on_inserted
+period: last day of three	2	3		2,ASKED,Um;3,ASKED,Dois	Três||	success_on_inserted
+period: both inside three	2	3		2,REJECTED,Um;1,ASKED,Dois	Três||	total_suggestions
+period: another reader	1	1		0,ASKED,Um,,other	Dois||	success_on_inserted
+open: one pending			1	5,ASKED,Um;5,ACCEPTED,Dois	Três||	too_many
+open: checked is not pending			1	5,CHECKED,Um;5,ACCEPTED,Dois	Três||	success_on_inserted
+open: below the limit			2	5,ASKED,Um	Dois||	success_on_inserted
+both: the period first	1	1	1	0,ASKED,Um	Dois||	total_suggestions
+none: no limits				0,ASKED,Livro 1;0,ASKED,Livro 2;0,ASKED,Livro 3;0,ASKED,Livro 4;0,ASKED,Livro 5	Outro||	success_on_inserted
+same: title and author				10,REJECTED,Rios do interior,Clara Mendes	Rios do interior|Clara Mendes|	already_exists
+same: title only				10,REJECTED,Rios do interior,Clara Mendes	Rios do interior||	already_exists
+same: another author				10,REJECTED,Rios do interior,Clara Mendes	Rios do interior|Bruno Lima|	success_on_inserted
+same: with a note				10,ASKED,Rios do interior,Clara Mendes	Rios do interior|Clara Mendes|Para o clube	success_on_inserted
+same: other case				10,ASKED,Rios do interior,Clara Mendes	RIOS DO INTERIOR|clara mendes|	already_exists
+same: accented title				10,ASKED,Águas do planalto,Clara Mendes	Águas do planalto|Clara Mendes|	already_exists
+same: accent left out				10,ASKED,Rios do interior,Clara Mendes	Rios do ínterior|Clara Mendes|	success_on_inserted
+same: another reader				10,ASKED,Rios do interior,Clara Mendes,other	Rios do interior|Clara Mendes|	success_on_inserted

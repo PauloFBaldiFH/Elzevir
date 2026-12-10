@@ -9,16 +9,26 @@ use std::collections::BTreeSet;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
 
+use crate::appearance::{AppearanceCommand, AppearanceOutput, AppearanceRefusal};
 use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
+use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
+use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
+use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
+use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
+use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
+use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
 
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WriteCommand {
+    /// Reviewed staff capture, accepted only in process.
+    #[serde(skip)]
+    ConfirmCapture(Box<crate::capture_confirmation::Confirmation>),
     /// Internal, owner-bound report revision. Excluded from generic command input.
     #[serde(skip)]
     SaveReport(StaffId, crate::reports::studio::Draft),
@@ -28,6 +38,9 @@ pub enum WriteCommand {
     /// Atomic import of independently identified semantic authorities.
     #[serde(skip)]
     ImportAuthorities(Box<crate::import::authority::Command>),
+    /// Koha's standalone authorities, written by the switch (authority-merge.md, item 43).
+    #[serde(skip)]
+    MigrateKohaAuthorities(Box<crate::import::authority::koha::KohaAuthorityBatch>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -47,6 +60,26 @@ pub enum WriteCommand {
     Circulation(CirculationCommand),
     /// The notice board of the homes.
     Board(BoardCommand),
+    /// Writes the news and pages (docs/specs/interface/news-and-pages.md).
+    Content(ContentCommand),
+    /// Changes the library's name, logo and accent (docs/specs/interface/appearance.md).
+    Appearance(AppearanceCommand),
+    /// Adds, removes or reorders an Instance's covers (docs/specs/catalog/covers.md).
+    Cover(CoverCommand),
+    /// Edits the serial frequencies and numbering patterns
+    /// (docs/specs/serials/frequencies-and-patterns.md).
+    Serials(SerialCommand),
+    /// Purchase suggestions and their reasons (docs/specs/acquisitions/suggestions.md).
+    PurchaseSuggestions(SuggestionCommand),
+    /// Creates, edits or deletes a serial subscription (docs/specs/serials/subscriptions.md).
+    Subscriptions(SubscriptionCommand),
+    /// Changes, adds, deletes or generates a subscription's issues
+    /// (docs/specs/serials/receiving.md).
+    Issues(IssueCommand),
+    /// Adds, edits or deletes a currency (docs/specs/acquisitions/budgets.md).
+    Currencies(crate::currencies::CurrencyCommand),
+    /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
+    Budgets(crate::budgets::BudgetCommand),
 }
 
 /// Staff account commands.
@@ -80,6 +113,7 @@ pub enum StaffCommand {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum AuditPayload<'a> {
+    Capture(&'a serde_json::Value),
     Report {
         report_id: i64,
         previous_revision: i64,
@@ -98,18 +132,50 @@ enum AuditPayload<'a> {
     Registration {
         rows: usize,
     },
+    Guarantors {
+        guarantee: PatronId,
+        guarantors: usize,
+    },
+    PasswordRecovery {
+        patron: Option<PatronId>,
+    },
+    Details {
+        patron: PatronId,
+        fields: Vec<&'a str>,
+    },
+    /// An image's hash and size, never its bytes (news-and-pages.md, item 17).
+    Image {
+        sha256: &'a str,
+        bytes: usize,
+    },
+    /// A new cover's Instance, hash and size, never its bytes (covers.md, item 7).
+    Cover {
+        instance: elzevir_domain::catalog::InstanceId,
+        sha256: &'a str,
+        bytes: usize,
+    },
+    /// Who suggested and from which record, never what was typed: the note is the
+    /// reader's own words (suggestions.md, item 3).
+    Suggestion {
+        patron: Option<PatronId>,
+        instance: Option<elzevir_domain::catalog::InstanceId>,
+    },
     Command(&'a WriteCommand),
 }
 
 /// What a successful command returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteOutput {
+    /// Native family created by staff capture.
+    Capture(crate::capture_confirmation::CreatedFamily),
     /// Identifier of the saved report.
     ReportSaved(i64),
     /// Optional receipt for a repository upload.
     Repository(Option<Box<crate::repository::UploadReceipt>>),
     /// Authority review counts after confirmation.
     AuthoritiesImported(crate::import::independent::Review),
+    /// How many Koha authority records or see-also links a switch batch wrote.
+    KohaAuthoritiesMigrated(usize),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// Reviewed circulation events committed.
@@ -128,6 +194,24 @@ pub enum WriteOutput {
     Circulation(CirculationOutput),
     /// A board command succeeded.
     Board(BoardOutput),
+    /// A news and pages command succeeded.
+    Content(ContentOutput),
+    /// An appearance command succeeded.
+    Appearance(AppearanceOutput),
+    /// A cover command succeeded.
+    Cover(CoverOutput),
+    /// A serials command succeeded.
+    Serials(SerialOutput),
+    /// A currency command succeeded.
+    Currencies(crate::currencies::CurrencyOutput),
+    /// A budget or fund command succeeded.
+    Budgets(crate::budgets::BudgetOutput),
+    /// A subscription command succeeded.
+    Subscriptions(SubscriptionOutput),
+    /// An issue command succeeded.
+    Issues(IssueOutput),
+    /// A purchase suggestion command succeeded.
+    PurchaseSuggestions(SuggestionOutput),
     /// The accounts whose permissions a profile change replaced.
     Profile(ProfileOutput),
     /// What the switch did with Koha's staff.
@@ -137,6 +221,12 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// Capture requires a fresh review.
+    #[error("capture requires a fresh authorized review")]
+    CaptureConflict,
+    /// Replay returns the committed IDs after rolling back the redundant audit.
+    #[error("capture previously confirmed")]
+    CaptureReplay(crate::capture_confirmation::CreatedFamily),
     /// The report changed or this revision cannot be saved.
     #[error("report revision refused")]
     ReportRevision,
@@ -177,17 +267,101 @@ pub enum WriteRefusal {
     /// A board command was refused.
     #[error(transparent)]
     Board(#[from] BoardRefusal),
+    /// A news and pages command was refused.
+    #[error(transparent)]
+    Content(#[from] ContentRefusal),
+    /// An appearance command was refused.
+    #[error(transparent)]
+    Appearance(#[from] AppearanceRefusal),
+    /// A cover command was refused.
+    #[error(transparent)]
+    Cover(#[from] CoverRefusal),
+    /// A serials command was refused.
+    #[error(transparent)]
+    Serials(#[from] SerialRefusal),
+    /// A currency command was refused.
+    #[error(transparent)]
+    Currencies(#[from] crate::currencies::CurrencyChangeRefusal),
+    /// A budget or fund command was refused.
+    #[error(transparent)]
+    Budgets(#[from] crate::budgets::BudgetChangeRefusal),
+    /// A subscription command was refused.
+    #[error(transparent)]
+    Subscriptions(#[from] SubscriptionRefusal),
+    /// An issue command was refused.
+    #[error(transparent)]
+    Issues(#[from] IssueRefusal),
+    /// A purchase suggestion command was refused.
+    #[error(transparent)]
+    PurchaseSuggestions(#[from] SuggestionRefusal),
     /// A staff profile command was refused.
     #[error(transparent)]
     Profile(#[from] ProfileRefusal),
 }
 
+/// The audit name of a change of patron categories.
+const fn category_kind(change: &CategoryChange) -> &'static str {
+    match change {
+        CategoryChange::Create { .. } => "patrons.create_category",
+        CategoryChange::Update { .. } => "patrons.update_category",
+        CategoryChange::Delete(_) => "patrons.delete_category",
+        CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
+    }
+}
+
+/// The audit name of a change of additional patron fields.
+const fn field_kind(change: &crate::patron_fields::FieldChange) -> &'static str {
+    match change {
+        crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
+        crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
+        crate::patron_fields::FieldChange::Delete(_) => "patrons.delete_field",
+    }
+}
+
+/// The audit name of a noticeboard command.
+const fn board_kind(command: &BoardCommand) -> &'static str {
+    match command {
+        BoardCommand::Add(_) => "board.add",
+        BoardCommand::Update { .. } => "board.update",
+        BoardCommand::Remove { .. } => "board.remove",
+    }
+}
+
 impl WriteCommand {
+    /// How many rows a batch of the Koha switch brings, the only thing its audit entry
+    /// keeps.
+    fn switch_rows(&self) -> Option<usize> {
+        match self {
+            // Logins and password hashes stay out of the audit log (item 20).
+            Self::Staff(StaffCommand::MigrateKoha(batch)) => Some(batch.accounts.len()),
+            // The texts and images are the library's own, already in the contents
+            // (news-and-pages.md, item 24).
+            Self::Content(ContentCommand::MigrateKoha { batch, .. }) => Some(batch.contents.len()),
+            // Koha's numbers stay at the edge (frequencies-and-patterns.md, item 21).
+            Self::Serials(SerialCommand::MigrateKoha { batch }) => {
+                Some(batch.frequencies.len() + batch.patterns.len())
+            }
+            // Koha's numbers stay at the edge (subscriptions.md, item 25).
+            Self::Subscriptions(SubscriptionCommand::MigrateKoha { .. }) => Some(1),
+            // Headings stay at the edge, as the authority import keeps them (item 43 of
+            // authority-merge.md).
+            Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
+            // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
+            Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
+                Some(batch.suggestions.len())
+            }
+            _ => None,
+        }
+    }
+
     /// Payload stored alongside the actor and action. Credential changes record the target
     /// and, for patrons, whether OPAC access was enabled. Other commands keep their
     /// existing representation for readers such as the catalog history.
     #[must_use]
     pub fn audit_payload(&self) -> impl Serialize {
+        if let Some(rows) = self.switch_rows() {
+            return AuditPayload::Registration { rows };
+        }
         match self {
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
@@ -210,10 +384,44 @@ impl WriteCommand {
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
-            // Logins and password hashes stay out of the audit log (item 20).
-            Self::Staff(StaffCommand::MigrateKoha(batch)) => AuditPayload::Registration {
-                rows: batch.accounts.len(),
+            // The patrons and their password hashes stay out of the audit log: only how many
+            // lines (patron-sheet.md, item 14).
+            Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
+                rows: import.lines.len() + import.refused.len(),
             },
+            // Chats and numbers are personal data: only how many changes (item 27 of
+            // message-preferences.md).
+            Self::Circulation(CirculationCommand::ReadTelegram { changes, .. }) => {
+                AuditPayload::Registration {
+                    rows: changes.len(),
+                }
+            }
+            Self::ConfirmCapture(c) => AuditPayload::Capture(c.origins()),
+            Self::Content(ContentCommand::AddImage { image, .. }) => AuditPayload::Image {
+                sha256: image.sha256(),
+                bytes: image.bytes().len(),
+            },
+            // Only how many: the switch's images are the library's own, the others come
+            // from the outside sources (covers.md, items 16 and 21).
+            Self::Cover(
+                command @ (CoverCommand::MigrateKoha { .. }
+                | CoverCommand::Looked { .. }
+                | CoverCommand::Searched { .. }),
+            ) => AuditPayload::Registration {
+                rows: command.registration_rows(),
+            },
+            Self::Cover(CoverCommand::Add {
+                instance, cover, ..
+            }) => AuditPayload::Cover {
+                instance: *instance,
+                sha256: cover.sha256(),
+                bytes: cover.image().bytes.len(),
+            },
+            Self::Appearance(AppearanceCommand::SetLogo { image, .. }) => AuditPayload::Image {
+                sha256: image.image().sha256(),
+                bytes: image.image().bytes().len(),
+            },
+            Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -229,6 +437,31 @@ impl WriteCommand {
                 target: *patron,
                 access_enabled: password_hash.is_some(),
             },
+            // Never the key nor the password (patron-account.md, item 33).
+            Self::Patrons(PatronCommand::Recovery(command)) => AuditPayload::PasswordRecovery {
+                patron: match command {
+                    crate::password_recovery::RecoveryCommand::Start { patron, .. } => {
+                        Some(*patron)
+                    }
+                    _ => None,
+                },
+            },
+            // Neither the person's data nor the password hash (patron-account.md, item 38).
+            Self::Patrons(
+                PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_),
+            ) => AuditPayload::Registration { rows: 1 },
+            // The fields, never their values (patron-account.md, item 52).
+            Self::Patrons(PatronCommand::Details(command)) => {
+                let (patron, fields) = command.audited();
+                AuditPayload::Details { patron, fields }
+            }
+            // Without names: an outside guarantor is personal data (guarantors.md, item 8).
+            Self::Patrons(PatronCommand::SetGuarantors { patron, guarantors }) => {
+                AuditPayload::Guarantors {
+                    guarantee: *patron,
+                    guarantors: guarantors.len(),
+                }
+            }
             _ => AuditPayload::Command(self),
         }
     }
@@ -241,21 +474,14 @@ impl WriteCommand {
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportAuthorities(_) => "authorities.import",
+            Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::ImportPatrons(_) => "patrons.import",
+            Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
             Self::Staff(StaffCommand::Create { .. }) => "staff.create",
             Self::Staff(StaffCommand::MigrateKoha(_)) => "staff.migrate_koha",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::Save { .. })) => "staff.save_profile",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::Remove(_))) => "staff.remove_profile",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::Give { .. })) => "staff.give_profile",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::Open { .. })) => "staff.open_account",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::SetPassword { .. })) => {
-                "staff.set_password"
-            }
-            Self::Staff(StaffCommand::Profile(ProfileCommand::SetActive { .. })) => {
-                "staff.set_active"
-            }
+            Self::Staff(StaffCommand::Profile(command)) => command.kind(),
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
             Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
@@ -266,9 +492,14 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::UpdateWork(_)) => "catalog.update_work",
             Self::Catalog(CatalogCommand::UpdateInstance(_)) => "catalog.update_instance",
             Self::Catalog(CatalogCommand::AddInstance(_)) => "catalog.add_instance",
+            Self::Catalog(CatalogCommand::AddExpression(_)) => "catalog.add_expression",
+            Self::Catalog(CatalogCommand::AddRelatedWork(_)) => "catalog.add_related_work",
             Self::Catalog(CatalogCommand::SaveItems(_)) => "catalog.save_items",
+            Self::Catalog(CatalogCommand::MoveItem(_)) => "catalog.move_item",
+            Self::Catalog(CatalogCommand::MoveInstance(_)) => "catalog.move_instance",
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
+            Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
             Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
             Self::Catalog(CatalogCommand::ChangeRegistry(_)) => "catalog.change_registry",
             Self::Catalog(CatalogCommand::SetTypeTranslations(_)) => {
@@ -278,18 +509,16 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::EditStatements(_)) => "catalog.edit_statements",
             Self::Catalog(CatalogCommand::UpdateAgent(_)) => "catalog.update_agent",
             Self::Catalog(CatalogCommand::LinkAuthority(_)) => "catalog.link_authority",
+            Self::Catalog(CatalogCommand::UnlinkAuthority(_)) => "catalog.unlink_authority",
+            Self::Catalog(CatalogCommand::MergeAuthorities(_)) => "catalog.merge_authorities",
+            Self::Catalog(CatalogCommand::MarkDistinct(_)) => "catalog.mark_distinct_authorities",
+            Self::Catalog(CatalogCommand::DeleteAuthorities(_)) => "catalog.delete_authorities",
+            Self::Catalog(CatalogCommand::LinkToRecords(_)) => "catalog.link_to_authority_records",
+            Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
-            Self::Patrons(PatronCommand::ChangeCategory(change)) => match change {
-                CategoryChange::Create { .. } => "patrons.create_category",
-                CategoryChange::Update { .. } => "patrons.update_category",
-                CategoryChange::Delete(_) => "patrons.delete_category",
-            },
-            Self::Patrons(PatronCommand::ChangeField(change)) => match **change {
-                crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
-                crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
-                crate::patron_fields::FieldChange::Delete(_) => "patrons.delete_field",
-            },
+            Self::Patrons(PatronCommand::ChangeCategory(change)) => category_kind(change),
+            Self::Patrons(PatronCommand::ChangeField(change)) => field_kind(change),
             Self::Patrons(PatronCommand::Add(_)) => "patrons.add",
             Self::Patrons(PatronCommand::Update(_)) => "patrons.update",
             Self::Patrons(PatronCommand::View(_)) => "patrons.view",
@@ -298,6 +527,9 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::SetReadingHistory { .. }) => "patrons.set_reading_history",
             Self::Patrons(PatronCommand::SetDueNotices { .. }) => "patrons.set_due_notices",
             Self::Patrons(PatronCommand::SetAutoRenew { .. }) => "patrons.set_auto_renew",
+            Self::Patrons(PatronCommand::SetGuarantors { .. }) => "patrons.set_guarantors",
+            Self::Patrons(PatronCommand::SetRelationships(_)) => "patrons.set_relationships",
+            Self::Patrons(PatronCommand::SetGuarantorView { .. }) => "patrons.set_guarantor_view",
             Self::Patrons(PatronCommand::Anonymize(_)) => "patrons.anonymize",
             Self::Patrons(PatronCommand::Export(_)) => "patrons.export",
             Self::Patrons(PatronCommand::ApplyRetention { .. }) => "patrons.apply_retention",
@@ -313,10 +545,26 @@ impl WriteCommand {
                 "patrons.migrate_koha_attributes"
             }
             Self::Patrons(PatronCommand::MigrateKohaStatuses(_)) => "patrons.migrate_koha_statuses",
+            Self::Patrons(PatronCommand::MigrateKohaGuarantors(_)) => {
+                "patrons.migrate_koha_guarantors"
+            }
+            Self::Patrons(PatronCommand::ImportSheet(_)) => "patrons.import_sheet",
+            Self::Patrons(PatronCommand::Recovery(command)) => command.kind(),
+            Self::Patrons(PatronCommand::SelfRegister(_)) => "patrons.self_register",
+            Self::Patrons(PatronCommand::RegistrationRequest(request)) => request.kind(),
+            Self::Patrons(PatronCommand::Enrolment(command)) => command.kind(),
+            Self::Patrons(PatronCommand::Details(command)) => command.kind(),
             Self::Circulation(command) => command.kind(),
-            Self::Board(BoardCommand::Add(_)) => "board.add",
-            Self::Board(BoardCommand::Update { .. }) => "board.update",
-            Self::Board(BoardCommand::Remove { .. }) => "board.remove",
+            Self::Board(command) => board_kind(command),
+            Self::Content(command) => command.kind(),
+            Self::Appearance(command) => command.kind(),
+            Self::Cover(command) => command.kind(),
+            Self::Serials(command) => command.kind(),
+            Self::Currencies(command) => command.kind(),
+            Self::Budgets(command) => command.kind(),
+            Self::Subscriptions(command) => command.kind(),
+            Self::Issues(command) => command.kind(),
+            Self::PurchaseSuggestions(command) => command.kind(),
         }
     }
 
@@ -360,14 +608,47 @@ impl WriteCommand {
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::SaveReport(_, _) => Permission::ReportStudio,
+            // Koha: `tools.edit_additional_contents`.
+            Self::Content(_) => Permission::NewsAndPages,
+            // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
+            Self::Serials(_) => Permission::SerialSettings,
+            // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
+            Self::Currencies(_) => Permission::Currencies,
+            // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
+            Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
+            // Koha: `acquisition.period_manage` (budgets.md, item 15).
+            Self::Budgets(_) => Permission::Budgets,
+            // Koha: `serials.create_subscription`, `edit_subscription` and
+            // `delete_subscription` (subscriptions.md, item 19).
+            // The switch runs with no staff member, as the rest of the switch does.
+            Self::Subscriptions(
+                SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. },
+            ) => Permission::CreateSubscriptions,
+            Self::Subscriptions(SubscriptionCommand::Edit { .. }) => Permission::EditSubscriptions,
+            Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
+                Permission::DeleteSubscriptions
+            }
+            // Koha: `serials.receive_serials` (receiving.md, item 21).
+            Self::Issues(_) => Permission::ReceiveIssues,
+            // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
+            // with no staff account and passes (suggestions.md, item 23).
+            Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for
             // the calendar, and the notices; the nightly runs come with no staff member.
-            Self::Circulation(_) | Self::Board(_) => Permission::Administration,
+            // Koha: `parameters.manage_sysprefs` for the appearance.
+            Self::Circulation(_) | Self::Board(_) | Self::Appearance(_) => {
+                Permission::Administration
+            }
+            // Koha: `tools.upload_local_cover_images`; here editing the record is enough
+            // (covers.md, section 5).
             Self::Catalog(_)
+            | Self::Cover(_)
+            | Self::ConfirmCapture(_)
             | Self::Repository(_)
             | Self::ImportAuthorities(_)
+            | Self::MigrateKohaAuthorities(_)
             | Self::ImportRegistrations(_) => Permission::Cataloguing,
         }
     }
@@ -384,8 +665,21 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
             }
+            // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
+            // item 15); the writer then checks the fund itself.
+            Self::Budgets(command) if command.changes_a_fund() => {
+                granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
+            }
             _ => granted.contains(&self.permission()),
         }
+    }
+}
+
+/// Who suggested and from which record, never what was typed (suggestions.md, item 3).
+const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> AuditPayload<'_> {
+    AuditPayload::Suggestion {
+        patron: new.patron,
+        instance: new.instance,
     }
 }
 

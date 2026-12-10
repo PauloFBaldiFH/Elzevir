@@ -1,0 +1,39 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("authority-duplicates-title") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script>{% endblock %}
+{% block content %}
+<div class="patrons authority-duplicates" data-csrf="{{ csrf }}">
+<h1>{{ t.get("authority-duplicates-title") }}</h1>
+<p class="form-hint">{{ t.get("authority-duplicates-hint") }}</p>
+{% if groups.is_empty() %}
+<p class="muted">{{ t.get("authority-duplicates-none") }}</p>
+{% else %}
+<p class="muted">{{ self.total_text() }}</p>
+<ol class="duplicate-groups">
+  {% for group in groups %}
+  <li class="duplicate-group">
+    <p class="duplicate-why">{{ group.why }}</p>
+    <ul class="duplicate-members">
+      {% for member in group.members %}
+      <li class="duplicate-member">
+        <span class="duplicate-name"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ member.icon }}"></use></svg> <span class="move-title">{{ member.heading }}</span> <span class="muted">· {{ member.detail }}</span></span>
+        <span class="duplicate-actions"><button type="button" class="quiet" data-action="authority-works" data-works="{{ member.works }}" title="{{ t.get("works-dialog-label") }}">{{ t.get("works-dialog") }}</button>{% if let Some((endpoint, choose)) = member.merge %}<button type="button" data-action="merge-authority" data-merge="{{ endpoint }}" data-choose="{{ choose }}">{{ t.get("authority-duplicates-merge") }}</button>{% else %}<span class="chip">{{ t.get("authority-duplicates-most-used") }}</span>{% endif %}
+        <form method="post" action="/equipe/acervo/autoridades/duplicadas">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="pagina" value="{{ page }}">
+          <input type="hidden" name="one" value="{{ member.key }}">
+          <input type="hidden" name="others" value="{{ member.others }}">
+          <button type="submit" class="quiet" title="{{ t.get("authority-duplicates-distinct-label") }}">{{ t.get("authority-duplicates-distinct") }}</button>
+        </form></span>
+      </li>
+      {% endfor %}
+    </ul>
+  </li>
+  {% endfor %}
+</ol>
+<nav class="duplicate-pages" aria-label="{{ t.get("authority-duplicates-pages") }}">{% if let Some(previous) = self.previous() %}<a href="/equipe/acervo/autoridades/duplicadas?pagina={{ previous }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if more %}<a href="/equipe/acervo/autoridades/duplicadas?pagina={{ page + 1 }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+{% endif %}
+<dialog class="move-dialog" aria-labelledby="move-title"></dialog>
+</div>
+{% endblock %}

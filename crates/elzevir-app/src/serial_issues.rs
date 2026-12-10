@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Receiving a subscription's issues (docs/specs/serials/receiving.md, items 4 to 17).
+
+use elzevir_domain::serial::frequency::Count;
+use elzevir_domain::serial::names::Numbering;
+use elzevir_domain::serial::receiving::{ChangeRefusal, HistoryLists, IssueEdit, IssueState};
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::subscriptions::SubscriptionId;
+
+/// An issue of a subscription.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct IssueId(pub i64);
+
+/// An issue as stored (item 1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Issue {
+    /// Which issue.
+    pub id: IssueId,
+    /// Its state.
+    pub state: IssueState,
+    /// Its planned date.
+    pub planned: Option<Date>,
+    /// Its published date.
+    pub published: Option<Date>,
+    /// Which issue of its unit it is.
+    pub in_unit: Count,
+    /// The counters' values that number it.
+    pub values: [i64; 3],
+    /// Its number as staff typed it; none means the pattern's number for `values`.
+    pub number: Option<String>,
+    /// Its "published on" text.
+    pub published_on: Option<String>,
+    /// Its note.
+    pub note: Option<String>,
+    /// The version a change sends back.
+    pub row_version: i64,
+}
+
+/// What a change does to one issue (items 4 and 13).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IssueAction {
+    /// The issue becomes what staff sent.
+    Edit(IssueEdit),
+    /// The issue is deleted (Koha's state 6), with what the form showed of it.
+    Delete {
+        /// Its number, as the form showed it, which leaves the lists.
+        number: String,
+        /// Its published date, which the next expected issue is dated from.
+        published: Option<Date>,
+        /// Its note, which the next expected issue may take (item 20).
+        note: Option<String>,
+    },
+}
+
+/// One issue of a change (item 4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IssueChange {
+    /// The issue.
+    pub issue: IssueId,
+    /// The version the person read.
+    pub row_version: i64,
+    /// What happens to it.
+    pub action: IssueAction,
+}
+
+/// An issue and the version the person read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IssueRead {
+    /// The issue.
+    pub issue: IssueId,
+    /// The version the person read.
+    pub row_version: i64,
+}
+
+/// What "generate next" does to the expected issue (item 15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Generate {
+    /// Marks the expected issue late and creates the next (Koha: no `nbissues`).
+    Late,
+    /// Marks that many expected issues arrived, one after the other, 1 to 99.
+    Arrived(u8),
+}
+
+/// A change to a subscription's issues.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IssueCommand {
+    /// Changes issues in the order listed (items 4 to 11).
+    Change {
+        /// The subscription the issues belong to.
+        subscription: SubscriptionId,
+        /// The issues, in the order staff listed them.
+        changes: Vec<IssueChange>,
+        /// Issues the next expected one skips (item 10), 0 to 99.
+        skipped: u8,
+        /// Whether the next expected issue takes the changed issue's note (item 20; Koha:
+        /// `PreserveSerialNotes`).
+        carry_notes: bool,
+        /// An issue the subscription did not expect, added after the changes as the
+        /// receiving form's last line does (items 12 and 29); with it, `changes` may be
+        /// empty.
+        added: Option<IssueEdit>,
+    },
+    /// Adds an issue the subscription did not expect (item 12).
+    Add {
+        /// The subscription.
+        subscription: SubscriptionId,
+        /// The issue.
+        edit: IssueEdit,
+    },
+    /// Deletes issues from the list of issues, in the order listed (item 13).
+    Delete {
+        /// The subscription the issues belong to.
+        subscription: SubscriptionId,
+        /// The issues.
+        issues: Vec<IssueRead>,
+        /// How numbers staff did not type read, for the lists.
+        numbering: Box<Numbering>,
+    },
+    /// "Generate next" from the list of issues (items 15 and 16).
+    Generate {
+        /// The subscription.
+        subscription: SubscriptionId,
+        /// What happens to the expected issue.
+        generate: Generate,
+        /// Issues each new expected one skips (item 10), 0 to 99.
+        skipped: u8,
+        /// Whether a new expected issue takes the note of the one before (item 20).
+        carry_notes: bool,
+        /// Today in the library's time zone, for an issue without a date.
+        today: Date,
+        /// Whether the planned date of each issue it marks, or creates when none is
+        /// expected, is today (Koha: `date_received_today`).
+        planned_today: bool,
+        /// How numbers staff did not type read, for the lists.
+        numbering: Box<Numbering>,
+    },
+}
+
+impl IssueCommand {
+    /// The kind recorded in `audit_log`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Change { .. } => "serial_issues.change",
+            Self::Add { .. } => "serial_issues.add",
+            Self::Delete { .. } => "serial_issues.delete",
+            Self::Generate { .. } => "serial_issues.generate",
+        }
+    }
+}
+
+/// What a successful issue command returns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IssueOutput {
+    /// The issues changed; `next` is the expected issue the change created, if any.
+    Changed {
+        /// The new expected issue.
+        next: Option<IssueId>,
+        /// The issue the change added, if it added one.
+        added: Option<IssueId>,
+    },
+    /// The unexpected issue was added.
+    Added {
+        /// Which issue.
+        id: IssueId,
+    },
+    /// The issues were deleted; `next` is the expected issue that replaced a deleted one.
+    Deleted {
+        /// The new expected issue.
+        next: Option<IssueId>,
+    },
+    /// "Generate next" ran; `next` is the expected issue now.
+    Generated {
+        /// The expected issue.
+        next: IssueId,
+    },
+}
+
+/// Every reason to refuse one issue's edit (item 5); `issue` is none for a new one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IssueReasons {
+    /// The issue, or none for an added one.
+    pub issue: Option<IssueId>,
+    /// Why.
+    pub reasons: Vec<ChangeRefusal>,
+}
+
+/// Why an issue command was refused (items 5 and 17).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum IssueRefusal {
+    /// No such subscription.
+    #[error("no such subscription")]
+    UnknownSubscription,
+    /// The subscription is closed (item 17).
+    #[error("the subscription is closed")]
+    Closed,
+    /// No such issue in the subscription.
+    #[error("no such issue")]
+    UnknownIssue(IssueId),
+    /// Someone changed the issue since it was read (item 5.4).
+    #[error("the issue changed meanwhile")]
+    Stale(IssueId),
+    /// The change lists the same issue twice.
+    #[error("the change lists an issue twice")]
+    Repeated(IssueId),
+    /// The change lists no issue.
+    #[error("the change lists no issue")]
+    Empty,
+    /// More skipped issues than [`elzevir_domain::serial::receiving::MAX_SKIPPED`].
+    #[error("too many skipped issues")]
+    TooManySkipped,
+    /// "Generate next" asked for no issue or more than
+    /// [`elzevir_domain::serial::receiving::MAX_SKIPPED`].
+    #[error("generate 1 to 99 issues")]
+    BadCount,
+    /// An issue would become expected while another is (item 5.5); `issue` is none for an
+    /// added one.
+    #[error("another issue is expected")]
+    AnotherExpected(Option<IssueId>),
+    /// Edits the domain refuses, every reason of every issue (item 5).
+    #[error("the issues need changes")]
+    Invalid(Vec<IssueReasons>),
+}
+
+impl IssueRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(&self) -> &'static str {
+        match self {
+            Self::UnknownSubscription => "issue-unknown-subscription",
+            Self::Closed => "issue-subscription-closed",
+            Self::UnknownIssue(_) => "issue-unknown",
+            Self::Stale(_) => "issue-stale",
+            Self::Repeated(_) => "issue-repeated",
+            Self::Empty => "issue-none-listed",
+            Self::TooManySkipped => "issue-too-many-skipped",
+            Self::BadCount => "issue-bad-count",
+            Self::AnotherExpected(_) => "issue-another-expected",
+            Self::Invalid(_) => "issue-invalid",
+        }
+    }
+}
+
+/// An issue read or change failed or was refused.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum IssuesError {
+    /// The change was refused.
+    #[error(transparent)]
+    Refused(#[from] IssueRefusal),
+    /// The writer queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("issues unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// A subscription's issues, read and changed.
+pub trait SerialIssues: Send + Sync {
+    /// The issues of `subscription`, newest first: by published date, then planned date,
+    /// an issue without either first, then by most recently made.
+    ///
+    /// # Errors
+    /// [`IssuesError::Unavailable`] when storage fails.
+    fn issues(&self, subscription: SubscriptionId) -> Result<Vec<Issue>, IssuesError>;
+
+    /// The received and missing lists of `subscription` (item 9), empty when none was kept.
+    ///
+    /// # Errors
+    /// [`IssuesError::Unavailable`] when storage fails.
+    fn history(&self, subscription: SubscriptionId) -> Result<HistoryLists, IssuesError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`IssuesError`] when it is refused or storage fails.
+    fn change(
+        &self,
+        actor: crate::staff::StaffId,
+        command: IssueCommand,
+    ) -> Result<IssueOutput, IssuesError>;
+}

@@ -1,0 +1,17 @@
+{# One page of a field's headings (docs/specs/catalog/advanced-search.md, item 58): each opens the exact search of that heading. #}
+<section class="browse-headings" aria-labelledby="browse-title">
+  <h2 class="browse-title" id="browse-title">{{ browse.title(t) }}</h2>
+  {% if browse.headings.is_empty() %}<p class="muted">{{ t.get("browse-none") }}</p>{% else %}
+  <ol class="browse-list">
+    {% for heading in browse.headings %}
+    <li><a href="{{ heading.url }}">{{ heading.text }}</a> <span class="browse-count muted">{{ browse.records(heading, t) }}</span></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if browse.previous_url.is_some() || browse.next_url.is_some() %}
+  <nav class="browse-pages" aria-label="{{ t.get("browse-pages") }}">
+    {% if let Some(url) = browse.previous_url %}<a href="{{ url }}" rel="prev">‹ {{ t.get("browse-previous") }}</a>{% endif %}
+    {% if let Some(url) = browse.next_url %}<a href="{{ url }}" rel="next">{{ t.get("browse-next") }} ›</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>

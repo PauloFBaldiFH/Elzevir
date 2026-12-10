@@ -113,6 +113,45 @@ identify unresolved values before considering any gap-filling request. Server
 composition, staff authorization and the capture screen remain dependencies
 for exposing the combined workflow.
 
+### IA3c field comparison for one selected edition
+
+At `5741bbf9` #427 was on main with all seven PR checks passing. The #443
+circulation changes and the recovery work had landed by `88f8572b`; its
+main CI was running. #241 still owns the server composition changes.
+The [field comparison](../specs/catalog/ai-proposals.md#field-comparison-after-selecting-an-edition-ia3c)
+takes the validated photographic fields through the domain layer. It compares
+one selection from the lookup, with an ordinary catalog read or the native
+mapping of an exact external match. No source is contacted again.
+
+A workspace search found the capture lookup is the sole constructor of
+`SourceCandidate`. It now supplies a compact native description for review.
+The source port, manual search, protocol adapters, approval mapping and
+catalog reader keep their signatures. Existing binary and web clients use
+the ordinary drafts. There is no new crate dependency or storage format.
+
+The next catalog increment can use the missing-field statuses to bound an
+optional suggestion. Conflicts require operator review. Permission checks,
+secret resolution and the staff interface still belong to server integration.
+
+### IA3d optional suggestions for reviewed gaps
+
+At `ef0f3da6` the comparison from #446 was on main, with its CI running.
+A second check at `2d1e5344` found #447 and #448 integrated and the main
+CI running. On resuming at `91ee3f01`, all seven checks for #446 had passed.
+The new main baseline had a failing due-notice Python test and a failed
+Windows x86-64 test job. #241 still touches server composition. The independent
+[gap-suggestion exchange](../specs/catalog/ai-proposals.md#optional-suggestions-for-gaps-ia3d)
+uses the existing institution text transport. The application comparison is
+the only workspace constructor of `CaptureReview` and now retains the
+selected ISBN. A small domain request carries only this identifier and the
+missing Work properties across the existing layers. Completed suggestions
+remain separate from the photograph and the selected source values.
+
+Before exposing capture to staff, recheck institutional configuration and
+client lifetime, permissions at dispatch, and review and approval through the
+ordinary catalog commands. The comparison and optional suggestion do not
+require a provider at application startup.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)
@@ -149,3 +188,35 @@ Each row is a review unit. Split a row at a real interface boundary when its tes
 - Write an audit event for authorized assistance and link an approved edit to the existing writer audit. Include actor, institution, operation, provider/model, outcome, time, bounded usage and approval evidence. Apply native retention and access controls. Protect bibliographic evidence and confidential source text from diagnostic capture. Model output cannot create rights or grant access to a record.
 - For each code PR, start with the owning specification and a failing test. Use synthetic fixtures, bounded parsers with fuzz targets, a simulated server and offline integration tests. Check both the new path and all existing consumers. Keep the workspace gates for formatting, Clippy, nextest, dependency policy, xtask, browser and platform tests. Report the base and head, paths, new dependencies and reasons, test evidence, remaining limitations and any untested behavior.
 - Record a new architectural decision only if a proposed change actually alters a settled boundary. Public draft compatibility, provenance persistence, provider secret handling and expansion of the analytical catalog each need evidence in the owning specification before code. Local inference, unattended mutations, a parallel reporting engine and training on institutional data are outside this roadmap.
+
+### IA4 native approval boundary under review
+
+On main at `654b66b2`, IA3d (#455) is integrated. Open work covers server/TUI
+composition (#241), Reporting Studio (#456), backups (#457) and catalog
+availability (#459). The [native approval contract](../specs/catalog/ai-proposals.md#native-capture-approval-ia4-contract-for-review)
+is an independent review before changing the staff capture station. Once
+accepted, implement deterministic field selection and its application tests
+first. Writer confirmation and staff UI depend on that result.
+
+### IA4 final ISBN match review
+
+At `0f550452`, #462 supplies the validated native preview. Catalog
+availability work (#459) touches the shared application catalog module.
+The confirmation command and its consumers need a fresh compatibility
+review when that work lands. Independent work on the
+[final ISBN match read](../specs/catalog/ai-proposals.md#reviewing-matches-for-the-final-identifiers)
+uses the existing SQLite match keys and read pool. The next writer change
+must reread the snapshot inside the savepoint, check the staff grant and
+distinct-edition decision, and commit creation, attribution, effects and
+the retry receipt together.
+
+### IA4 writer confirmation
+
+At `2d5f57d4`, #463 was integrated with seven passing checks. Open changes
+to the staff catalog toolbar, Reporting Studio, backups and TUI use other
+paths. [Transactional confirmation](../specs/catalog/ai-proposals.md#transactional-confirmation)
+uses the typed single writer and ordinary catalog creation. Its additive
+migration stores an institution binding and immutable retry receipts.
+The staff integration still owns the session-bound review, ticket issuance,
+expiry and revision checks before dispatch. Recheck server composition and
+the active staff UI work before introducing those entry points.

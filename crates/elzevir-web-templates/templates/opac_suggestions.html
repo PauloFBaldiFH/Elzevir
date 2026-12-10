@@ -1,0 +1,32 @@
+{# The reader's own purchase suggestions (docs/specs/acquisitions/suggestions.md, items 6 and 11). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-suggestions-title") }}{% endblock %}
+{% block content %}
+<div class="opac-suggestions">
+<section class="panel" aria-labelledby="suggestions-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a></p>
+  <div class="suggestions-head">
+    <h1 id="suggestions-title">{{ t.get("opac-suggestions-title") }}</h1>
+    <a class="tool-btn suggestion-new" href="/conta/sugestoes/nova">{{ t.get("opac-suggestion-new") }}</a>
+  </div>
+  {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+  {% if rows.is_empty() %}
+  <p class="muted">{{ t.get("opac-suggestions-none") }}</p>
+  {% else %}
+  <ul class="own-suggestions">
+  {% for row in rows %}
+    <li>
+      <div class="own-suggestion-text">
+        <span class="own-suggestion-title">{{ row.title }}</span>
+        <span class="muted">{% if let Some(author) = row.author %}{{ author }} · {% endif %}{{ t.get_with("opac-suggestion-on", "date", row.suggested_on) }}</span>
+        {% if let Some(reason) = row.reason %}<span class="own-suggestion-reason">{{ t.get_with("opac-suggestion-reason", "reason", reason) }}</span>{% endif %}
+      </div>
+      <span class="suggestion-status {{ row.status_class }}">{{ row.status }}</span>
+      {% if row.deletable %}<form method="post" action="/conta/sugestoes/{{ row.id }}/remover"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="tool-btn">{{ t.get("opac-suggestion-delete") }}</button></form>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

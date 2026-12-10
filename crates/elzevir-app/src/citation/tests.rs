@@ -6,7 +6,7 @@ use elzevir_marc::{Field, Record, Subfield, Tag};
 
 use super::{CitationFormat, cite};
 
-fn data(tag: [u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
+pub(super) fn data(tag: [u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
     Field::Data {
         tag: Tag::new(tag),
         indicators,
@@ -20,14 +20,14 @@ fn data(tag: [u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
     }
 }
 
-fn control(tag: [u8; 3], value: &str) -> Field {
+pub(super) fn control(tag: [u8; 3], value: &str) -> Field {
     Field::Control {
         tag: Tag::new(tag),
         value: value.as_bytes().to_vec(),
     }
 }
 
-fn leader(type_and_level: [u8; 2]) -> [u8; 24] {
+pub(super) fn leader(type_and_level: [u8; 2]) -> [u8; 24] {
     let mut leader = *b"00000nam a2200000 a 4500";
     leader[6] = type_and_level[0];
     leader[7] = type_and_level[1];
@@ -35,7 +35,7 @@ fn leader(type_and_level: [u8; 2]) -> [u8; 24] {
 }
 
 /// A book with most of what the formats read.
-fn book() -> Record {
+pub(super) fn book() -> Record {
     Record {
         leader: leader(*b"am"),
         fields: vec![
