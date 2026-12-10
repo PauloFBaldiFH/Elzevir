@@ -16,6 +16,7 @@
 <form method="post" action="/equipe/aquisicao/sugestoes/{{ id }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% include "suggestion_fields.html" %}
+  {% include "suggestion_cost_fields.html" %}
   <div class="suggestion-fields suggestion-staff-fields">
     <label class="suggestion-field">
       <span>{{ t.get("suggestion-edit-manager") }}</span>
