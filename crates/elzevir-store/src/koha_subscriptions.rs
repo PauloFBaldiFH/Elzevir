@@ -8,8 +8,9 @@ use elzevir_app::koha_migration::KohaSubscription;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscriptions::{
     SubscriptionDraft, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, SwitchMissing,
+    UnmappedTypes,
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::places::{COLLECTIONS, Coded, SUBLOCATIONS, by_code, place};
@@ -91,11 +92,19 @@ fn draft(connection: &Connection, koha: &KohaSubscription) -> Written<Subscripti
         sublocation: sublocation.map(SublocationId),
         collection: collection.map(CollectionId),
         adds_items: koha.adds_items,
+        item_policy: policy(connection, koha.item_type.as_deref())?,
+        previous_policy: policy(connection, koha.previous_type.as_deref())?,
         frequency: FrequencyId(frequency),
         pattern: PatternId(pattern),
         language: koha.language,
         terms: koha.terms.clone(),
     })
+}
+
+/// The circulation policy a Koha item type became, if the switch brought it.
+fn policy(connection: &Connection, code: Option<&str>) -> Written<Option<PolicyId>> {
+    let Some(code) = code else { return Ok(None) };
+    Ok(by_code(connection, Coded::Policy, code)?.map(PolicyId))
 }
 
 /// Writes one Koha subscription where the counters stand in Koha, with the `bf:Serial`
@@ -107,6 +116,7 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
         return Ok(SubscriptionOutput::Switched {
             id: SubscriptionId(id),
             again: true,
+            unmapped: UnmappedTypes::default(),
         });
     }
     let draft = draft(connection, koha)?;
@@ -144,5 +154,9 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
     Ok(SubscriptionOutput::Switched {
         id: SubscriptionId(id),
         again: false,
+        unmapped: UnmappedTypes {
+            new_items: koha.item_type.is_some() && draft.item_policy.is_none(),
+            previous_issues: koha.previous_type.is_some() && draft.previous_policy.is_none(),
+        },
     })
 }

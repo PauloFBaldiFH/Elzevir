@@ -18,7 +18,7 @@ use crate::subscriptions::SubscriptionLanguage;
 
 /// The columns of `subscription` whose values Elzevir does not keep, in the order the
 /// report lists them (item 26); a value counts when it is not empty and not 0.
-const LEFT_OUT: [&str; 14] = [
+const LEFT_OUT: [&str; 12] = [
     "aqbooksellerid",
     "cost",
     "aqbudgetid",
@@ -27,8 +27,6 @@ const LEFT_OUT: [&str; 14] = [
     "manualhistory",
     "staffdisplaycount",
     "opacdisplaycount",
-    "itemtype",
-    "previousitemtype",
     "published_on_template",
     "preselect_issues_in_collections_table",
     "reneweddate",
@@ -50,6 +48,10 @@ pub struct KohaSubscriptionRow {
     pub collection: Option<String>,
     /// `serialsadditems`.
     pub adds_items: bool,
+    /// `itemtype`, the item type of new Items.
+    pub item_type: Option<String>,
+    /// `previousitemtype`, the item type of previous issues.
+    pub previous_type: Option<String>,
     /// `callnumber`.
     pub call_number: Option<String>,
     /// `notes`, shown in the OPAC.
@@ -103,6 +105,10 @@ pub struct KohaSubscription {
     pub collection: Option<String>,
     /// Whether receiving adds Items.
     pub adds_items: bool,
+    /// Koha's item type of new Items; the writer finds the switched circulation policy.
+    pub item_type: Option<String>,
+    /// Koha's item type of previous issues, found the same way.
+    pub previous_type: Option<String>,
     /// Koha's frequency `id`, switched before.
     pub frequency: u64,
     /// Koha's pattern `id`, switched before.
@@ -174,6 +180,8 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             location: text(row, "location"),
             collection: text(row, "ccode"),
             adds_items: flag("serialsadditems"),
+            item_type: text(row, "itemtype"),
+            previous_type: text(row, "previousitemtype"),
             call_number: text(row, "callnumber"),
             notes: text(row, "notes"),
             internal_notes: text(row, "internalnotes"),
@@ -362,6 +370,8 @@ fn subscription(
         location: row.location.clone(),
         collection: row.collection.clone(),
         adds_items: row.adds_items,
+        item_type: row.item_type.clone(),
+        previous_type: row.previous_type.clone(),
         frequency,
         pattern,
         language,

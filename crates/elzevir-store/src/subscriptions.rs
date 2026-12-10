@@ -109,6 +109,22 @@ pub(crate) fn check(
     )? {
         return Err(refused(SubscriptionRefusal::CollectionOfAnotherBranch));
     }
+    for (policy, refusal) in [
+        (draft.item_policy, SubscriptionRefusal::UnknownPolicy),
+        (
+            draft.previous_policy,
+            SubscriptionRefusal::UnknownPreviousPolicy,
+        ),
+    ] {
+        let Some(policy) = policy else { continue };
+        if !exists(
+            connection,
+            "SELECT 1 FROM circulation_policies WHERE id = ?1",
+            policy.0,
+        )? {
+            return Err(refused(refusal));
+        }
+    }
     let (rule, frequency_state) = frequency_rule(connection, draft.frequency)
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::UnknownFrequency))?;
@@ -215,6 +231,7 @@ pub(crate) fn write_columns(
             ],
         )
         .map_err(storage)?;
+    write_policies(connection, id, draft)?;
     connection
         .execute(
             "DELETE FROM subscription_irregular WHERE subscription_id = ?1",
@@ -228,6 +245,35 @@ pub(crate) fn write_columns(
         .map_err(storage)?;
     for position in &terms.irregular {
         insert.execute(params![id, position]).map_err(storage)?;
+    }
+    Ok(())
+}
+
+/// Writes the circulation policies of the subscription's Items; a row only when it names
+/// one.
+fn write_policies(
+    connection: &Connection,
+    id: i64,
+    draft: &SubscriptionDraft,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    connection
+        .execute(
+            "DELETE FROM subscription_policies WHERE subscription_id = ?1",
+            [id],
+        )
+        .map_err(storage)?;
+    if draft.item_policy.is_some() || draft.previous_policy.is_some() {
+        connection
+            .execute(
+                "INSERT INTO subscription_policies (subscription_id, new_items, previous_issues)
+                 VALUES (?1, ?2, ?3)",
+                params![
+                    id,
+                    draft.item_policy.map(|policy| policy.0),
+                    draft.previous_policy.map(|policy| policy.0)
+                ],
+            )
+            .map_err(storage)?;
     }
     Ok(())
 }
