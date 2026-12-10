@@ -54,6 +54,64 @@ pub struct HostDescription {
     pub isbn: Option<String>,
 }
 
+/// One row of the "Contained in" field as the screen sends it (item 21): the stored entry
+/// it keeps, by position, or the record chosen, or the description typed, and the place.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HostRow {
+    /// The position of the stored entry the row keeps, as the form wrote it.
+    #[serde(default)]
+    pub kept: Option<String>,
+    /// The record chosen as the host.
+    #[serde(default)]
+    pub record: Option<i64>,
+    /// Title of a described host.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Main author of a described host.
+    #[serde(default)]
+    pub author: Option<String>,
+    /// Publication of a described host.
+    #[serde(default)]
+    pub publication: Option<String>,
+    /// ISSN of a described host.
+    #[serde(default)]
+    pub issn: Option<String>,
+    /// ISBN of a described host.
+    #[serde(default)]
+    pub isbn: Option<String>,
+    /// The place in the host.
+    #[serde(default)]
+    pub place: Option<String>,
+}
+
+impl HostRow {
+    /// The choice the row makes: a kept entry wins over a chosen record, which wins over
+    /// the description the row's hidden fields may still hold.
+    #[must_use]
+    pub fn choice(self) -> HostChoice {
+        let kept = self
+            .kept
+            .as_deref()
+            .and_then(|kept| kept.trim().parse::<usize>().ok());
+        let host = match (kept, self.record) {
+            (Some(position), _) => HostTarget::Kept(position),
+            (None, Some(record)) => HostTarget::Record(InstanceId(record)),
+            (None, None) => HostTarget::Described(HostDescription {
+                title: self.title,
+                author: self.author,
+                publication: self.publication,
+                issn: self.issn,
+                isbn: self.isbn,
+            }),
+        };
+        HostChoice {
+            host,
+            place: self.place,
+        }
+    }
+}
+
 /// Why a row was refused (item 4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HostProblem {
@@ -433,6 +491,34 @@ mod tests {
         assert_eq!(place_of(&moved).as_deref(), Some("v. 2"));
         assert_eq!(place_of(&placed(&entry, None)), None);
         assert_eq!(placed(&moved, Some("v. 1")), entry);
+    }
+
+    #[test]
+    fn a_row_keeps_then_links_then_describes() {
+        let row: HostRow =
+            serde_json::from_str(r#"{"kept": "1", "record": 7, "title": "T", "place": "v. 2"}"#)
+                .unwrap();
+        assert_eq!(
+            row.choice(),
+            HostChoice {
+                host: HostTarget::Kept(1),
+                place: Some("v. 2".to_owned())
+            }
+        );
+        let row: HostRow =
+            serde_json::from_str(r#"{"kept": null, "record": 7, "title": "T"}"#).unwrap();
+        assert_eq!(row.choice().host, HostTarget::Record(InstanceId(7)));
+        let row: HostRow =
+            serde_json::from_str(r#"{"kept": null, "record": null, "title": "T"}"#).unwrap();
+        assert_eq!(
+            row.choice().host,
+            HostTarget::Described(HostDescription {
+                title: Some("T".to_owned()),
+                ..HostDescription::default()
+            })
+        );
+        // The command's own shape is not a row.
+        assert!(serde_json::from_str::<HostRow>(r#"{"host": {"Kept": 0}}"#).is_err());
     }
 
     #[test]

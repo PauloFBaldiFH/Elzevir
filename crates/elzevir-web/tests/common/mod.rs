@@ -408,6 +408,28 @@ impl elzevir_app::export::RecordSource for Records {
     }
 }
 
+fn host_refusal(
+    update: &elzevir_app::catalog::InstanceUpdate,
+) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    use elzevir_app::catalog::{CatalogRefusal, InstanceChange};
+    use elzevir_app::host_editing::{HostProblem, HostRefusal, HostTarget};
+    let refused: Vec<HostRefusal> = update
+        .changes
+        .iter()
+        .filter_map(|change| match change {
+            InstanceChange::Hosts(choices) => Some(choices),
+            _ => None,
+        })
+        .flat_map(|choices| choices.iter().enumerate())
+        .filter(|(_, choice)| matches!(choice.host, HostTarget::Record(record) if record.0 == 404))
+        .map(|(row, _)| HostRefusal {
+            row,
+            problem: HostProblem::Unknown,
+        })
+        .collect();
+    (!refused.is_empty()).then_some(CatalogRefusal::Hosts(refused))
+}
+
 /// Records edits from the screen. An edit read at version 1 is accepted and moves to 2;
 /// any other version is stale, as if someone else had edited first. Creations are
 /// accepted, except a new Instance of Work 404, which does not exist; a link of an
@@ -431,7 +453,10 @@ impl elzevir_app::editing::CatalogEditor for Editor {
         }
         let read = match &edit {
             Edit::Work(update) => update.row_version,
-            Edit::Instance(update) => update.row_version,
+            // A host row naming record 404 stands for a record removed since the form was
+            // read (parts-and-host.md, item 22).
+            Edit::Instance(update) => host_refusal(update)
+                .map_or(Ok(update.row_version), |r| Err(EditFailed::Refused(r)))?,
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
             Edit::MoveInstance(movement) => movement.version,

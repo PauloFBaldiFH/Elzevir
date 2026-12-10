@@ -14,7 +14,7 @@ use elzevir_web_templates::{
     RecordForm,
 };
 
-use crate::form_sections::{instance_sections, work_sections};
+use crate::form_sections::work_sections;
 use crate::icons::class_icon;
 
 /// The serde names of the vocabularies, with their labels. A unit test checks each name
@@ -403,7 +403,7 @@ pub(crate) fn instance_form<'a>(
         t,
         endpoint: format!("/equipe/acervo/instancia/{instance}"),
         version,
-        sections: instance_sections(t, record),
+        sections: crate::host_field::edited_instance_sections(t, record),
         history: Some(format!("/equipe/acervo/instancia/{instance}/historico")),
         authority: None,
     }

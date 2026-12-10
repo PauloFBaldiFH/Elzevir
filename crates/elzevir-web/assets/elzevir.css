@@ -1006,6 +1006,21 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .select-icon { flex: none; width: 18px; height: 18px; align-self: center; color: var(--text-muted); }
 .record-form .row-remove, .record-form .row-add { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .row-add { align-self: flex-start; margin-top: 4px; }
+/* "Contained in" rows (parts-and-host.md, item 21): the host on the first line, its
+   description and place under it; a chosen record hides the description. */
+.record-form .form-row:has(> .cell-host) { flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed var(--card-border); }
+.record-form .form-row .cell-host { flex: 1 1 calc(100% - 3rem); display: flex; gap: 8px; align-items: center; min-width: 0; }
+.record-form .cell-host .host-label { font-weight: 600; overflow-wrap: anywhere; }
+.record-form .cell-host :is(.row-up, .host-choose, .host-unchoose) { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
+.record-form .cell-host .host-choose { color: var(--text-main); }
+.record-form .form-row:first-child .cell-host .row-up { visibility: hidden; }
+.record-form .form-row:has(> .cell-host) :is(.cell-title, .cell-author, .cell-publication) { flex: 2 1 10rem; }
+.record-form .form-row:has(> .cell-host) :is(.cell-issn, .cell-isbn) { flex: 1 1 7rem; }
+.record-form .form-row:has(> .cell-host) .cell-place { flex: 2 1 12rem; }
+.record-form .form-row:has(> .cell-host) > .row-remove { order: 1; }
+.record-form .form-row:has(> .cell-host) > :not(.cell-host, .row-remove) { order: 2; }
+.record-form .form-row.host-linked :is(.cell-title, .cell-author, .cell-publication, .cell-issn, .cell-isbn) { display: none; }
+.record-form .form-row.invalid-row { outline: 1px solid var(--elzevir-color-signal-out); outline-offset: 2px; border-radius: 4px; }
 /* The authority sources searched from a row, and where an approved heading came from
    (editing.md, items 51 to 53). */
 .record-form .form-row:has(> .row-sources), .record-form .form-row:has(> .row-link-note) { flex-wrap: wrap; }
