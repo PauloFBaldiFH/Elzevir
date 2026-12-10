@@ -520,6 +520,10 @@ pub struct NewSuggestion {
     /// The reader's limits; `None` when staff suggest, as Koha applies them only on the
     /// OPAC (item 12).
     pub limits: Option<SuggestionLimits>,
+    /// The fund and price staff give it (budgets.md, item 21); empty from the OPAC, whose
+    /// form has no cost fields.
+    #[serde(default)]
+    pub cost: crate::suggestion_cost::SuggestionCost,
 }
 
 /// A write on purchase suggestions.

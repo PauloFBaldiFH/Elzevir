@@ -24,6 +24,7 @@
     </label>
   </div>
   {% include "suggestion_fields.html" %}
+  {% include "suggestion_cost_fields.html" %}
   <div class="suggestion-actions">
     <button type="submit">{% if duplicate.is_some() %}{{ t.get("opac-suggestion-anyway") }}{% else %}{{ t.get("staff-suggestion-save") }}{% endif %}</button>
   </div>

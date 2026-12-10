@@ -26,6 +26,7 @@ use elzevir_app::purchase_suggestions::{
 };
 use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_app::suggestion_record::{ManagerChoice, StaffMark, SuggestionUpdate};
 use elzevir_app::suggestion_worklist::{
     StaffChange, SuggestionBatch, WorklistQuery, WorklistSearch,
@@ -146,6 +147,7 @@ impl Library {
                     instance: None,
                     today,
                     limits: Some(limits),
+                    cost: SuggestionCost::default(),
                 },
             )
             .unwrap()
@@ -284,6 +286,7 @@ fn staff_suggest_without_limits_and_for_the_library_itself() {
                     instance: None,
                     today,
                     limits: None,
+                    cost: SuggestionCost::default(),
                 },
             )
             .unwrap()
@@ -309,6 +312,7 @@ fn unknown_references_and_bad_fields_are_refused() {
         instance: None,
         today: date(2026, 12, 6),
         limits: None,
+        cost: SuggestionCost::default(),
     };
     let refused = |suggestion| {
         library
@@ -949,6 +953,7 @@ fn no_notice_without_a_reader_or_their_message() {
                 instance: None,
                 today,
                 limits: None,
+                cost: SuggestionCost::default(),
             },
         )
         .unwrap()
@@ -1267,6 +1272,7 @@ fn a_search_keeps_the_found_suggestions_and_the_readers_by_card_number() {
                 instance: None,
                 today,
                 limits: None,
+                cost: SuggestionCost::default(),
             },
         )
         .unwrap()

@@ -198,6 +198,8 @@ pub struct StaffSuggestionForm<'a> {
     pub inputs: Vec<SuggestionInput>,
     /// The record found in the catalog, offered before sending anyway.
     pub duplicate: Option<SuggestionDuplicate>,
+    /// The fund, price and currency (budgets.md, item 21).
+    pub cost: SuggestionCostFields,
 }
 
 /// The patron a staff suggestion is for (item 12).

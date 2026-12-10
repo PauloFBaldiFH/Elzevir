@@ -716,3 +716,59 @@ fn the_staff_give_a_suggestion_a_fund_and_a_price() {
         "{page}"
     );
 }
+
+#[test]
+fn the_staff_give_a_new_suggestion_a_fund_and_a_price() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    acquisitions(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = staff(address, "buyer");
+    let form = get(address, FORM_PATH, &buyer);
+    assert!(
+        form.contains(
+            "<optgroup label=\"Livros 2027\"><option value=\"1\">LIV – Livros</option></optgroup>"
+        ) && !form.contains("RAR")
+            && form.contains("value=\"BRL\" selected")
+            && form.contains("No price yet."),
+        "the new suggestion's form offers the buyer's funds: {form}"
+    );
+    let token = csrf(&form).to_owned();
+    let create = |extra: &str| {
+        post(
+            address,
+            FORM_PATH,
+            &buyer,
+            &format!("csrf={token}&title=Livro+dois&quantity=2&confirmar=1{extra}"),
+        )
+    };
+    let bad = create("&fundo=1&preco=dez&moeda=USD");
+    assert_status(&bad, 422);
+    assert!(
+        bad.contains("Type the price as a number")
+            && bad.contains("value=\"dez\"")
+            && bad.contains("value=\"Livro dois\"")
+            && bad.contains("<option value=\"1\" selected>"),
+        "what was typed stays: {bad}"
+    );
+    let theirs = create("&fundo=2&preco=10.50");
+    assert_status(&theirs, 422);
+    assert!(
+        theirs.contains("You may not order from that fund.") && theirs.contains("value=\"10.50\""),
+        "{theirs}"
+    );
+    assert!(row_ids(&get(address, WORKLIST, &buyer)).is_empty());
+
+    let saved = create("&fundo=1&preco=10.50&moeda=USD");
+    assert_status(&saved, 303);
+    let ids = row_ids(&get(address, WORKLIST, &buyer));
+    assert_eq!(ids.len(), 1);
+    let page = get(address, &format!("{WORKLIST}/{}", ids[0]), &buyer);
+    // 10.50 * 2 * 5.4321 = 114.0741.
+    assert!(
+        page.contains("<option value=\"1\" selected>LIV – Livros</option>")
+            && page.contains("value=\"USD\" selected")
+            && page.contains("Total: 114.07 BRL"),
+        "{page}"
+    );
+}

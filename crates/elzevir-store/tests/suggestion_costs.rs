@@ -13,7 +13,7 @@ use elzevir_app::currencies::{
     Currencies, CurrenciesError, CurrencyChangeRefusal, CurrencyCommand,
 };
 use elzevir_app::purchase_suggestions::{
-    PurchaseSuggestions, SuggestionFields, SuggestionId, SuggestionRefusal,
+    NewSuggestion, PurchaseSuggestions, SuggestionFields, SuggestionId, SuggestionRefusal,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::suggestion_cost::{CostRead, SuggestionCost, SuggestionPrice};
@@ -335,4 +335,60 @@ fn a_currency_a_suggestion_names_cannot_be_deleted() {
         .store
         .change(admin, CurrencyCommand::Delete(usd))
         .unwrap();
+}
+
+#[test]
+fn a_new_suggestion_takes_the_cost_staff_give_it() {
+    let library = Library::open(true);
+    let new = |title: &str, cost| NewSuggestion {
+        patron: None,
+        fields: SuggestionFields {
+            title: title.to_owned(),
+            quantity: Some(3),
+            ..SuggestionFields::default()
+        },
+        instance: None,
+        today: date(2026, 12, 10),
+        limits: None,
+        cost,
+    };
+    let cost = SuggestionCost {
+        fund: Some(OPEN),
+        price: Some(price(12_500_000, Some("USD"))),
+    };
+    let theirs = SuggestionCost {
+        fund: Some(OWNED),
+        ..cost
+    };
+    assert_eq!(
+        library
+            .store
+            .create(Some(library.buyer), new("Outro livro", theirs))
+            .unwrap(),
+        Err(SuggestionRefusal::FundNotYours),
+        "the same fund rule as on the suggestion's page"
+    );
+    let id = library
+        .store
+        .create(Some(library.buyer), new("Outro livro", cost))
+        .unwrap()
+        .unwrap();
+    // 12.50 * 3 * 5.4321 = 203.70375.
+    assert_eq!(
+        library.store.record(id).unwrap().unwrap().cost,
+        CostRead {
+            cost,
+            total: Some(total(203_703_750)),
+        }
+    );
+    let read = library
+        .store
+        .create(None, new("Livro de leitor", cost))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        library.store.record(read).unwrap().unwrap().cost,
+        CostRead::default(),
+        "a reader's suggestion carries no cost"
+    );
 }
