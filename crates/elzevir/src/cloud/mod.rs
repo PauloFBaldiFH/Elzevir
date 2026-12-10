@@ -150,7 +150,7 @@ fn catalog(directory: &Path) -> Result<Catalog, String> {
             if connection.provider != "crypt"
                 || !catalog.connections.iter().any(|candidate| {
                     candidate.id == parent.id
-                        && candidate.ready
+                        && (!connection.ready || candidate.ready)
                         && candidate.config_id == connection.config_id
                         && candidate.parent.is_none()
                 })
@@ -169,6 +169,14 @@ fn save(directory: &Path, catalog: &Catalog) -> Result<(), String> {
         &directory.join("cloud.json"),
         &serde_json::to_vec(catalog).map_err(|_| "cannot encode cloud connection catalog")?,
     )
+}
+
+pub(crate) fn require_reauthorization(directory: &Path) -> Result<(), String> {
+    let mut restored = catalog(directory)?;
+    for connection in &mut restored.connections {
+        connection.ready = false;
+    }
+    save(directory, &restored)
 }
 
 pub(crate) fn connection(directory: &Path, id: &str) -> Result<Connection, String> {
@@ -600,6 +608,21 @@ fn advance(
     progress: Option<Progress>,
 ) -> Result<(), String> {
     let _lock = lock(directory, connection)?;
+    if let Some(parent) = &connection.parent {
+        if !self::connection(directory, &parent.id)?.ready {
+            return Err("authorize the base connection first".into());
+        }
+    } else {
+        crate::backup_cli::make_directory(&directory.join("secrets"))?;
+        let file = config(directory, connection);
+        if !file
+            .try_exists()
+            .map_err(|_| "cloud configuration unavailable")?
+        {
+            archive::write_new(&file, b"")?;
+            crate::file_owner::private_tree(&file, directory)?;
+        }
+    }
     advance_unlocked(directory, connection, program, runner, progress)
 }
 fn advance_unlocked(

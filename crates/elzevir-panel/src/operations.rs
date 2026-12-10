@@ -401,6 +401,18 @@ impl Form {
             field.push_str(value);
         }
     }
+    pub(crate) fn restore_files(&self) -> Option<(String, String)> {
+        let input = self.checks[0].resolved(self.values.first()?)?;
+        let key = if std::path::Path::new(&input)
+            .extension()
+            .is_some_and(|ext| ext == "zst")
+        {
+            String::new()
+        } else {
+            self.checks[1].resolved(self.values.get(1)?)?
+        };
+        Some((input, key))
+    }
     /// Whether all fields are ready for explicit confirmation.
     #[must_use]
     pub fn confirming(&self) -> bool {
@@ -415,9 +427,13 @@ impl Form {
         if let Operation::Cloud(action) = self.operation {
             return Some(Operation::Cloud(action.finish(self.values)?));
         }
+        if matches!(self.operation, Operation::Restore { .. }) {
+            let (input, key) = self.restore_files()?;
+            return Some(Operation::Restore { input, key });
+        }
         let mut values = self.values.into_iter();
         Some(match self.operation {
-            Operation::Cloud(_) => return None,
+            Operation::Cloud(_) | Operation::Restore { .. } => return None,
             Operation::Server(action) => Operation::Server(action),
             Operation::InstallRclone => Operation::InstallRclone,
             Operation::CheckUpdates => Operation::CheckUpdates,
@@ -471,10 +487,6 @@ impl Form {
                 }
                 Operation::ApplyRestore(review)
             }
-            Operation::Restore { .. } => Operation::Restore {
-                input: self.checks[0].resolved(&values.next()?)?,
-                key: self.checks[1].resolved(&values.next()?)?,
-            },
             Operation::Policy { .. } => Operation::Policy {
                 keep: values.next()?,
                 time: values.next()?,
