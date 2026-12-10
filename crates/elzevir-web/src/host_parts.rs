@@ -120,5 +120,18 @@ pub(crate) async fn dialog(
                 place: part.place,
             })
             .collect(),
+        search: parts_search(InstanceId(id)),
     })
+}
+
+/// The staff search for every part of `host`, by title (item 25).
+fn parts_search(host: InstanceId) -> String {
+    format!(
+        "{}?q={}&in={}&{}={}",
+        crate::facets::STAFF_LISTING,
+        host.0,
+        elzevir_app::advanced_search::RowField::Host.name(),
+        crate::facets::SORT_PARAM,
+        elzevir_app::search::Sort::Title.name()
+    )
 }

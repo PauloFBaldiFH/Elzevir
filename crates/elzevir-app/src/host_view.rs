@@ -143,6 +143,40 @@ pub fn public_parts(parts: Vec<PartEntry>) -> Vec<PartEntry> {
         .collect()
 }
 
+/// What the index holds of an Instance's hosts (item 25).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct IndexedHosts {
+    /// The title of each host that has one: a linked host's Instance title, else the
+    /// description's title, each once, in the order of the "In:" lines.
+    pub titles: Vec<String>,
+    /// The linked hosts, by either field, each once, in the same order.
+    pub records: Vec<InstanceId>,
+}
+
+/// The titles and numbers of the hosts of `entries`, the "In:" lines of one Instance, for
+/// its index document (item 25).
+#[must_use]
+pub fn indexed_hosts(entries: &[HostEntry]) -> IndexedHosts {
+    let mut indexed = IndexedHosts::default();
+    for entry in entries {
+        let title = match &entry.host {
+            ShownHost::Linked(linked) => {
+                if !indexed.records.contains(&linked.instance) {
+                    indexed.records.push(linked.instance);
+                }
+                Some(&linked.title)
+            }
+            ShownHost::Described(described) => described.title.as_ref(),
+        };
+        if let Some(title) = title.filter(|title| !title.trim().is_empty())
+            && !indexed.titles.contains(title)
+        {
+            indexed.titles.push(title.clone());
+        }
+    }
+    indexed
+}
+
 /// The text of one host entry or named part: its relationship text, its place and its
 /// description.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -357,5 +391,45 @@ mod tests {
             public_parts(vec![part(3, false), part(4, true), part(5, false)]),
             [part(3, false), part(5, false)]
         );
+    }
+
+    #[test]
+    fn the_index_holds_each_host_title_once_and_the_linked_hosts_numbers() {
+        let linked = |id: i64, title: &str| {
+            ShownHost::Linked(LinkedInstance {
+                instance: InstanceId(id),
+                title: title.to_owned(),
+                work: WorkId(id),
+                work_title: title.to_owned(),
+                hub: None,
+                opac_hidden: true,
+            })
+        };
+        let described = |title: Option<&str>| {
+            ShownHost::Described(DescribedHost {
+                title: title.map(str::to_owned),
+                numbers: vec!["(XX-Ficticia)77".to_owned()],
+                ..DescribedHost::default()
+            })
+        };
+        let entry = |host: ShownHost| HostEntry {
+            relationship: None,
+            host,
+            place: None,
+        };
+        let indexed = indexed_hosts(&[
+            entry(linked(7, "Revista de Estudos")),
+            entry(described(Some("Anais do Congresso"))),
+            // No title: only its numbers, which the index leaves to the host link.
+            entry(described(None)),
+            entry(described(Some("  "))),
+            // The same host by its `774` too, and another host with the same title.
+            entry(linked(7, "Revista de Estudos")),
+            entry(linked(9, "Revista de Estudos")),
+        ]);
+        assert_eq!(indexed.titles, ["Revista de Estudos", "Anais do Congresso"]);
+        // A hidden host is still a host: the staff's `host` field finds its parts.
+        assert_eq!(indexed.records, [InstanceId(7), InstanceId(9)]);
+        assert_eq!(indexed_hosts(&[]), IndexedHosts::default());
     }
 }

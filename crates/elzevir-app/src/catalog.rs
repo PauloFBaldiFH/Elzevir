@@ -1406,6 +1406,9 @@ pub struct InstanceView {
     pub typed_notes: Vec<String>,
     /// Language codes, in order.
     pub languages: Vec<String>,
+    /// The titles and numbers of its hosts, which search finds it by
+    /// (docs/specs/catalog/parts-and-host.md, item 25).
+    pub hosts: crate::host_view::IndexedHosts,
     /// Hidden from the public catalogue.
     pub opac_hidden: bool,
 }

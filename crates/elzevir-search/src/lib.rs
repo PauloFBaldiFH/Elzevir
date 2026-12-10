@@ -227,6 +227,9 @@ impl TantivyIndex {
                 .map_or(id(source.work.0), |hub| id(hub.0) | HUB_FAMILY),
         );
         document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
+        for host in &source.host_records {
+            document.add_u64(f.host, id(host.0));
+        }
         self.add_repository(&mut document, source);
         self.add_staff(&mut document, source);
         document.add_text(f.title, &source.title);
@@ -246,6 +249,7 @@ impl TantivyIndex {
             (f.contributor, &source.contributors),
             (f.contributor, &source.contributor_variants),
             (f.series, &source.series),
+            (f.host_item, &source.host_titles),
             (f.person, &source.persons),
             (f.organization, &source.organizations),
             (f.meeting, &source.meetings),
@@ -364,6 +368,7 @@ impl TantivyIndex {
             f.place,
             f.summary,
             f.note,
+            f.host_item,
         ];
         // A repository search also finds the names of digital collections (stage 4b).
         let schema = if repository {
@@ -912,6 +917,8 @@ mod tests {
             contributors: Vec::new(),
             series: Vec::new(),
             series_headings: Vec::new(),
+            host_titles: Vec::new(),
+            host_records: Vec::new(),
             persons: Vec::new(),
             organizations: Vec::new(),
             meetings: Vec::new(),
@@ -1482,6 +1489,49 @@ mod tests {
             ("m", "any"),
         ];
         assert_eq!(found_by_rows(&index, &either), [2]);
+    }
+
+    #[test]
+    fn a_part_is_found_by_its_hosts_titles_and_by_its_hosts_numbers() {
+        // docs/specs/catalog/parts-and-host.md, item 25.
+        let index = indexed(vec![
+            SearchDocument {
+                title: "Os faróis da costa".to_owned(),
+                work_title: "Os faróis da costa".to_owned(),
+                host_titles: vec!["Revista de Navegação Inventada".to_owned()],
+                host_records: vec![InstanceId(9)],
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                host_titles: vec!["Anais do Congresso Fictício".to_owned()],
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                host_records: vec![InstanceId(9), InstanceId(12)],
+                ..document(3, 3, None, &["por"], &["1"])
+            },
+            // The host itself: its title is its own, not a host's.
+            SearchDocument {
+                title: "Revista de Navegação Inventada".to_owned(),
+                work_title: "Revista de Navegação Inventada".to_owned(),
+                ..document(9, 9, None, &["por"], &["1"])
+            },
+        ]);
+        let row = |field: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field)])
+        };
+        // The keyword search finds the host and its part; "Host item" only the part.
+        assert_eq!(
+            found(&index, "navegacao inventada", &[], SearchScope::Public),
+            [1, 9]
+        );
+        assert_eq!(row("host-item", "navegação inventada"), [1]);
+        assert_eq!(row("host-item", "congresso"), [2]);
+        assert_eq!(row("title", "congresso"), Vec::<i64>::new());
+        // The staff's `host` field finds every part linked to a host, by its number.
+        assert_eq!(row("host", "9"), [1, 3]);
+        assert_eq!(row("host", "12"), [3]);
+        assert_eq!(row("host", "nove"), Vec::<i64>::new());
     }
 
     #[test]

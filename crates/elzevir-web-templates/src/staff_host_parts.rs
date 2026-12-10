@@ -18,6 +18,8 @@ pub struct HostPartsDialog<'a> {
     pub total: u64,
     /// The parts listed.
     pub parts: Vec<HostPartView>,
+    /// The catalog search that finds every part, linked when some are left out (item 25).
+    pub search: String,
 }
 
 /// A part as the dialog lists it.
