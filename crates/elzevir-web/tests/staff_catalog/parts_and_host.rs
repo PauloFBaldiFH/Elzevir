@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The "In:" lines of an Instance block and the parts dialog of a host, the "Contained
-//! in" field and "New part" (docs/specs/catalog/parts-and-host.md, items 19 to 23).
+//! in" field, "New part" and the OPAC record (docs/specs/catalog/parts-and-host.md, items
+//! 19 to 24).
 
 use std::collections::BTreeMap;
 
@@ -25,6 +26,15 @@ fn linked(id: i64, title: &str, hub: Option<(HubId, &str)>) -> LinkedInstance {
         work: WorkId(id / 10),
         work_title: title.to_owned(),
         hub: hub.map(|(hub, title)| (hub, title.to_owned())),
+        opac_hidden: false,
+    }
+}
+
+/// `linked`, hidden from the OPAC.
+fn hidden(linked: LinkedInstance) -> LinkedInstance {
+    LinkedInstance {
+        opac_hidden: true,
+        ..linked
     }
 }
 
@@ -62,6 +72,11 @@ impl HostReader for Hosts {
                             }),
                             place: Some("v. 2".to_owned()),
                         },
+                        HostEntry {
+                            relationship: None,
+                            host: ShownHost::Linked(hidden(linked(30, "Livro 003", None))),
+                            place: None,
+                        },
                     ],
                     parts: 0,
                 },
@@ -92,7 +107,7 @@ impl HostReader for Hosts {
                     place: Some("v. 1, p. 3-9".to_owned()),
                 },
                 PartEntry {
-                    part: linked(40, "Livro 004", Some((HubId(7), "Obra reunida"))),
+                    part: hidden(linked(40, "Livro 004", Some((HubId(7), "Obra reunida")))),
                     place: None,
                 },
             ],
@@ -484,4 +499,63 @@ async fn the_host_dialog_of_a_new_family_leaves_out_no_record() {
     );
     let anonymous = send(&app, get("/equipe/acervo/nova/obra-principal", None, None)).await;
     assert_ne!(anonymous.status(), StatusCode::OK);
+}
+
+/// [`Hosts`], with Instance 11, which the OPAC catalog has, as the host of Instance 20's
+/// parts.
+struct PublicHosts;
+
+impl HostReader for PublicHosts {
+    fn hosts_of(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, InstanceHosts>, CatalogReadError> {
+        let mut found = Hosts.hosts_of(instances)?;
+        if instances.contains(&InstanceId(11)) {
+            found.insert(
+                InstanceId(11),
+                InstanceHosts {
+                    entries: Vec::new(),
+                    parts: 2,
+                },
+            );
+        }
+        Ok(found)
+    }
+
+    fn parts_of(&self, host: InstanceId) -> Result<Option<HostParts>, CatalogReadError> {
+        if host == InstanceId(11) {
+            Hosts.parts_of(InstanceId(20))
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_opac_record_shows_its_hosts_and_its_public_parts() {
+    let app = router(state(Arc::new(common::Editor::default())).with_hosts(Arc::new(PublicHosts)));
+    let part = body(send(&app, get("/record/10", None, None)).await).await;
+    // A public host links to its OPAC record, with the place in it (item 24).
+    assert!(
+        part.contains(
+            r#"<a href="/record/20">Livro 002</a> <span class="host-place">· v. 1, p. 3-9</span>"#
+        ),
+        "{part}"
+    );
+    assert!(part.contains(r#"<span class="field-label">Separata de</span>"#));
+    assert!(part.contains(
+        "Revista inventada <span class=\"muted\">· Sociedade Fictícia · Cidade, 2020</span>"
+    ));
+    // A host hidden from the OPAC is named, never linked.
+    assert!(part.contains(r#"<span class="field-value">Livro 003</span>"#));
+    assert!(!part.contains(r#"href="/record/30""#));
+    // A host lists its parts visible in the OPAC, each linked to its record.
+    let host = body(send(&app, get("/record/11", None, None)).await).await;
+    assert!(
+        host.contains("<summary class=\"field-label\">Parts (1)</summary>"),
+        "{host}"
+    );
+    assert!(host.contains(r#"<li><a href="/record/10">Dom Casmurro</a> <span class="host-place">· v. 1, p. 3-9</span></li>"#));
+    assert!(!host.contains("Livro 004"));
 }
