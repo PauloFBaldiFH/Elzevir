@@ -42,6 +42,8 @@ pub(super) fn sample_after(
         InventorySource::Instances => "SELECT e.id, e.work_id, w.hub_id,
             EXISTS(SELECT 1 FROM items i WHERE i.instance_id=e.id)
             FROM instances e JOIN works w ON w.id=e.work_id",
+        InventorySource::Agents => "SELECT e.id, e.kind,
+            EXISTS(SELECT 1 FROM contributions c WHERE c.agent_id=e.id) FROM agents e",
         InventorySource::Contributions => "SELECT e.work_id, e.position, e.agent_id, e.role, e.is_primary FROM contributions e",
     };
     let (order, seek) = if source == InventorySource::Contributions {

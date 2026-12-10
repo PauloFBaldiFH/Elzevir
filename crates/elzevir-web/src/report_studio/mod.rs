@@ -114,6 +114,7 @@ fn screen<'a>(
         grain_label: match source {
             InventorySource::Inventory => "studio-grain",
             InventorySource::Bibliographic => "studio-bibliographic-grain",
+            InventorySource::Agents => "studio-agent-grain",
             InventorySource::Works => "studio-work-grain",
             InventorySource::Instances => "studio-instance-grain",
             InventorySource::Contributions => "studio-contribution-grain",
