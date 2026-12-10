@@ -223,8 +223,9 @@ the active staff UI work before introducing those entry points.
 
 ### IA4 staff session approval
 
-At `75270039`, #468 had integrated the confirmation writer. #467 changes
-the staff catalog toolbar and #241 touches composition. The
+At `4704c31b`, main includes the confirmation writer and the import digest
+correction (`57657099`). Open work covers serials (#705), acquisitions
+(#704), reporting (#703), external items (#692) and TUI composition (#241). The
 [session approval](../specs/catalog/ai-proposals.md#session-bound-approval)
 extends the current in-memory staff login session. It covers ticket issuance,
 stale tabs, permission loss, preview and retry. The HTTP handlers still need
