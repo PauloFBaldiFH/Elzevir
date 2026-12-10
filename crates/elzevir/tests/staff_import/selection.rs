@@ -566,3 +566,97 @@ fn review_mariadb_catalog(data: &Path, file: &Path, sha: &str, counts: (u64, u64
         0
     );
 }
+
+#[test]
+fn mariadb_relational_catalog_confirms_on_staff_and_replays_with_external_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    let path = data.join("elzevir.db");
+    add_patron_registries(&path);
+    let db = Connection::open(path).unwrap();
+    add_catalog_registries(&db);
+    let xml = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 a 4500</leader><datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">Example</subfield></datafield></record>";
+    let sql = format!(
+        "INSERT INTO copies (cid,edition,label,owner,location,kind) VALUES ('0001','X','scan','B','B','BK');\nINSERT INTO editions (eid,payload) VALUES ('X','{xml}');"
+    );
+    let mapping = r#"{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}}"#;
+    let plan = data.join("catalog.json");
+    std::fs::write(&plan, mapping).unwrap();
+    let stage = |sql: &str| {
+        let path = data.join("selection.sql");
+        std::fs::write(&path, sql).unwrap();
+        let output = command(data, "stage-set")
+            .args(["--origin", "matrix"])
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        (
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .split_whitespace()
+                .nth(1)
+                .unwrap()
+                .to_owned(),
+            digest(sql.as_bytes()),
+        )
+    };
+    let run = |(id, sha): &(String, String), stamp: Option<&str>| {
+        let mut cmd = command(data, "register-selected");
+        cmd.args([id, "1", "--catalog-sha256", sha, "--catalog-mapping"])
+            .arg(&plan);
+        if let Some(s) = stamp {
+            cmd.args(["--confirm", s]);
+        }
+        cmd.output().unwrap()
+    };
+    let batch = stage(&sql);
+    let first = run(&batch, None);
+    assert!(first.status.success(), "{first:?}");
+    let review: Value = serde_json::from_slice(&first.stdout).unwrap();
+    assert_eq!(review["catalog"]["items"], 1);
+    let stamp = review["stamp"].as_str().unwrap();
+    db.execute_batch("CREATE TRIGGER stop_item BEFORE INSERT ON items BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert!(!run(&batch, Some(stamp)).status.success());
+    db.execute_batch("DROP TRIGGER stop_item").unwrap();
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM instances", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    confirm_registrations_on_staff(data, &batch.0, "", "", stamp, (&batch.1, mapping));
+    assert_eq!(
+        db.query_row("SELECT original FROM original_records", [], |r| r
+            .get::<_, Vec<u8>>(0))
+            .unwrap(),
+        xml.as_bytes()
+    );
+    let export = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["export", "--data-dir"])
+        .arg(data)
+        .output()
+        .unwrap();
+    assert!(export.status.success(), "{export:?}");
+    let record =
+        elzevir_marc::RecordRef::parse(&export.stdout, &elzevir_marc::Limits::default()).unwrap();
+    let field = record
+        .fields_with_tag(elzevir_marc::Tag::new(*b"952"))
+        .next()
+        .unwrap();
+    assert_eq!(field.subfield_values(b'p').next(), Some(b"scan".as_slice()));
+    assert_eq!(db.query_row("SELECT i.barcode FROM items i JOIN item_origins k ON k.item_id=i.id WHERE k.external_id='0001'",[],|r|r.get::<_,String>(0)).unwrap(),"scan");
+    let replay: Value = serde_json::from_slice(&run(&batch, None).stdout).unwrap();
+    assert_eq!(replay["catalog"]["previously_imported"], 1);
+    assert!(run(&batch, replay["stamp"].as_str()).status.success());
+    for changed in [
+        sql.replace("INSERT INTO copies (cid,edition,label,owner,location,kind) VALUES ('0001','X','scan','B','B','BK')",
+            "CREATE TABLE copies (cid text,edition text,label text,owner text,location text,kind text)"),
+        sql.replace("0001", "0002"),
+        sql.replace("'scan'", "'other'"),
+        sql.replace("Example", "Changed"),
+        sql.replace("'0001','X'", "'0001','orphan'"),
+    ] {
+        assert!(!run(&stage(&changed), None).status.success());
+    }
+}
