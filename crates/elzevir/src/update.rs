@@ -481,7 +481,10 @@ pub(crate) fn backup_stopped(
     settings: &crate::server_config::Settings,
 ) -> Result<PathBuf, String> {
     crate::backup_cli::make_directory(&directory.join("backups"))?;
-    let path = crate::backup_cli::artifact(directory, &archive::identifier()?)?;
+    // The pre-update rollback image must restore credentials and be readable by the previous executable.
+    let path = directory
+        .join("backups")
+        .join(elzevir_panel::BackupFormat::Age.filename(&archive::identifier()?));
     archive::create(
         directory,
         &crate::server_config::snapshot(settings)

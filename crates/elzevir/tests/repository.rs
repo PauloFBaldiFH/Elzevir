@@ -311,10 +311,8 @@ fn full_backup_moves_history_shared_objects_and_permissions_to_another_instituti
     run(s, &["retire", &deposit, &primary, "1"]);
     let artifact = checked_backup(&["now", "--data-dir", source]);
     let temp = tempfile::tempdir().unwrap();
-    let archive = temp.path().join("thesis.age");
-    let key = temp.path().join("recovery.key");
+    let archive = temp.path().join("thesis.elzevir.zst");
     let archive = archive.to_str().unwrap();
-    let key = key.to_str().unwrap();
     checked_backup(&[
         "export",
         "--data-dir",
@@ -324,9 +322,9 @@ fn full_backup_moves_history_shared_objects_and_permissions_to_another_instituti
         "--output",
         archive,
     ]);
-    checked_backup(&["key", "--data-dir", source, "--output", key]);
+    assert!(!s.join("backup.key").exists());
     drop(src);
-    let manifest = checked_backup(&["verify", "--input", archive, "--recovery-key", key]);
+    let manifest = checked_backup(&["verify", "--input", archive]);
     assert_eq!(manifest["schema"], 3);
     let objects: Vec<_> = manifest["entries"]
         .as_array()
@@ -342,8 +340,6 @@ fn full_backup_moves_history_shared_objects_and_permissions_to_another_instituti
         "--confirm-restore",
         "--input",
         archive,
-        "--recovery-key",
-        key,
         "--data-dir",
         t.to_str().unwrap(),
     ];
