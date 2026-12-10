@@ -937,6 +937,7 @@ const MIGRATIONS: &[&str] = &[
         committed INTEGER NOT NULL CHECK(committed > 0)
     ) STRICT, WITHOUT ROWID;",
     include_str!("suggestion_costs.sql"),
+    include_str!("serial_items.sql"),
 ];
 
 /// The migration that creates `match_keys`.

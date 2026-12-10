@@ -211,6 +211,8 @@ fn subscribe(
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,

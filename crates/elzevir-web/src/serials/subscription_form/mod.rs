@@ -17,7 +17,7 @@ use elzevir_app::subscriptions::{
     SubscriptionLanguage, SubscriptionOutput, SubscriptionRefusal, Subscriptions,
     SubscriptionsError,
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use elzevir_domain::serial::RowState;
 use elzevir_domain::serial::frequency::{Count, FrequencyRule, TimeUnit};
 use elzevir_domain::serial::numbering::Slot;
@@ -103,6 +103,8 @@ struct Fields {
     sublocation: String,
     collection: String,
     adds_items: bool,
+    item_policy: String,
+    previous_policy: String,
     call_number: String,
     note: String,
     staff_note: String,
@@ -179,6 +181,8 @@ impl Fields {
                 "sublocation" => fields.sublocation = value,
                 "collection" => fields.collection = value,
                 "adds_items" => fields.adds_items = true,
+                "item_policy" => fields.item_policy = value,
+                "previous_policy" => fields.previous_policy = value,
                 "call_number" => fields.call_number = value,
                 "note" => fields.note = value,
                 "staff_note" => fields.staff_note = value,
@@ -239,6 +243,14 @@ impl Fields {
                 .map(|id| id.0.to_string())
                 .unwrap_or_default(),
             adds_items: draft.adds_items,
+            item_policy: draft
+                .item_policy
+                .map(|id| id.0.to_string())
+                .unwrap_or_default(),
+            previous_policy: draft
+                .previous_policy
+                .map(|id| id.0.to_string())
+                .unwrap_or_default(),
             call_number: terms.call_number.clone().unwrap_or_default(),
             note: terms.note.clone().unwrap_or_default(),
             staff_note: terms.staff_note.clone().unwrap_or_default(),
@@ -367,6 +379,8 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         SubscriptionRefusal::UnknownBranch => "branch",
         SubscriptionRefusal::SublocationOfAnotherBranch => "sublocation",
         SubscriptionRefusal::CollectionOfAnotherBranch => "collection",
+        SubscriptionRefusal::UnknownPolicy => "item_policy",
+        SubscriptionRefusal::UnknownPreviousPolicy => "previous_policy",
         SubscriptionRefusal::UnknownFrequency | SubscriptionRefusal::RetiredFrequency => {
             "frequency"
         }
@@ -487,6 +501,8 @@ fn draft(t: &I18n, fields: &Fields, settings: &Settings) -> Result<SubscriptionD
                 sublocation: id_of(&fields.sublocation).map(SublocationId),
                 collection: id_of(&fields.collection).map(CollectionId),
                 adds_items: fields.adds_items,
+                item_policy: id_of(&fields.item_policy).map(PolicyId),
+                previous_policy: id_of(&fields.previous_policy).map(PolicyId),
                 frequency: frequency.id,
                 pattern: pattern.id,
                 language: SubscriptionLanguage::from_tag(fields.language.trim()),
@@ -611,6 +627,19 @@ fn grouped<Id: Copy>(
         .collect()
 }
 
+/// The circulation policies, for the policies of new Items and of previous issues.
+fn policies(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
+    codes
+        .policies
+        .iter()
+        .map(|policy| {
+            let value = policy.id.0.to_string();
+            let selected = value == chosen.trim();
+            choice(value, policy.name.clone(), selected)
+        })
+        .collect()
+}
+
 fn branches(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
     codes
         .branches
@@ -717,6 +746,8 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
             |id: CollectionId| id.0,
         ),
         adds_items: fields.adds_items,
+        item_policies: policies(&settings.codes, &fields.item_policy),
+        previous_policies: policies(&settings.codes, &fields.previous_policy),
         call_number: fields.call_number.clone(),
         note: fields.note.clone(),
         staff_note: fields.staff_note.clone(),

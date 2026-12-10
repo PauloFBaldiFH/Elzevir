@@ -129,6 +129,19 @@ fn delivery(t: &I18n, read: &Read) -> Vec<SubscriptionFact> {
         ),
         fact(
             t,
+            "subscription-page-item-policy",
+            or_none(t, draft.item_policy.map(|id| read.codes.policy(id))),
+        ),
+        fact(
+            t,
+            "subscription-page-previous-policy",
+            draft.previous_policy.map_or_else(
+                || t.get("subscription-form-previous-policy-same"),
+                |id| read.codes.policy(id).to_owned(),
+            ),
+        ),
+        fact(
+            t,
             "subscription-page-call-number",
             or_none(t, draft.terms.call_number.as_deref()),
         ),

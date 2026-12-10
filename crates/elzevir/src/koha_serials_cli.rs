@@ -159,6 +159,8 @@ pub(crate) struct SubscriptionsMigrated {
     again: usize,
     /// Subscriptions the writer refused, by Koha number, with why.
     refused: Vec<(u64, String)>,
+    /// Koha item types that name no switched circulation policy, by Koha number.
+    unmapped: Vec<(u64, Vec<String>)>,
 }
 
 /// The subscriptions, one command each, after the frequencies and patterns they use.
@@ -170,6 +172,10 @@ pub(crate) fn migrate_subscriptions(
     let mut done = SubscriptionsMigrated::default();
     for subscription in batch {
         let koha_id = subscription.koha_id;
+        let types = [
+            subscription.item_type.clone(),
+            subscription.previous_type.clone(),
+        ];
         let answer = store
             .submit(WriteCommand::Subscriptions(
                 SubscriptionCommand::MigrateKoha {
@@ -179,7 +185,22 @@ pub(crate) fn migrate_subscriptions(
             .map_err(|e| e.to_string())?
             .wait();
         match answer {
-            Ok(WriteOutput::Subscriptions(SubscriptionOutput::Switched { again, .. })) => {
+            Ok(WriteOutput::Subscriptions(SubscriptionOutput::Switched {
+                again,
+                unmapped,
+                ..
+            })) => {
+                let [new_items, previous] = types;
+                let codes: Vec<String> = [
+                    new_items.filter(|_| unmapped.new_items),
+                    previous.filter(|_| unmapped.previous_issues),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+                if !codes.is_empty() {
+                    done.unmapped.push((koha_id, codes));
+                }
                 if again {
                     done.again += 1;
                 } else {
@@ -238,6 +259,14 @@ pub(crate) fn subscriptions_report(
     }
     for (koha_id, why) in &done.refused {
         writeln!(text, "serial subscription {koha_id} left out: {why}").unwrap_or_default();
+    }
+    for (koha_id, codes) in &done.unmapped {
+        writeln!(
+            text,
+            "serial subscription {koha_id}: item types that name no circulation policy, left empty: {}",
+            codes.join(", ")
+        )
+        .unwrap_or_default();
     }
     for (koha_id, columns) in &read.left_out {
         writeln!(

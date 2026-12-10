@@ -211,6 +211,8 @@ fn subscribe(
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,
@@ -269,6 +271,8 @@ fn library(data: &Path) {
         .unwrap()
         .execute_batch(
             "INSERT INTO branches (id, name) VALUES (1, 'Central') ON CONFLICT (id) DO NOTHING;
+             INSERT INTO circulation_policies (id, name)
+                 VALUES (40, 'Revista do mês'), (41, 'Revista emprestável');
              INSERT INTO staff_permissions SELECT id, 'create_subscriptions' FROM staff_accounts
                  WHERE login = 'assinaturas';",
         )
@@ -344,8 +348,16 @@ fn staff_choose_a_title_and_create_a_subscription() {
     assert!(form.contains("ISSN 1234-5679"), "{form}");
     // A year of issues is offered at once (item 23.7).
     assert!(form.contains("name=\"length\" type=\"number\" min=\"1\" max=\"9999\" inputmode=\"numeric\" value=\"12\""), "{form}");
+    // Both policies are offered; the previous issue's defaults to keeping its own.
+    assert!(
+        form.contains("<option value=\"40\">Revista do mês</option>"),
+        "{form}"
+    );
+    assert!(form.contains("Keep the policy it has"), "{form}");
     let token = csrf(&form);
-    let saved = post(address, &session, NEW, &fields(&token, "2"));
+    let mut typed = fields(&token, "2");
+    typed.extend([("item_policy", "40"), ("previous_policy", "41")]);
+    let saved = post(address, &session, NEW, &typed);
     assert_status(&saved, 303);
     assert_eq!(location(&saved), "/equipe/periodicos/assinaturas/3");
     let page = get(address, &session, "/equipe/periodicos/assinaturas/3");
@@ -356,6 +368,8 @@ fn staff_choose_a_title_and_create_a_subscription() {
         "5 days",
         "12 issues",
         "2027-03-10 (from the length)",
+        "Revista do mês",
+        "Revista emprestável",
     ] {
         assert!(page.contains(shown), "{shown}: {page}");
     }
@@ -390,6 +404,21 @@ fn a_refused_form_comes_back_with_its_reasons_beside_the_fields() {
     }
     let refused = post(address, &session, NEW, &wrong);
     assert_status(&refused, 422);
+    // A previous-issue policy that names none is refused at its own select.
+    let mut unknown = fields(&token, "1");
+    unknown.push(("previous_policy", "999"));
+    let at_previous = post(address, &session, NEW, &unknown);
+    assert_status(&at_previous, 422);
+    assert!(
+        at_previous.contains(
+            "id=\"sub-previous-policy-error\">Choose a circulation policy from the list."
+        ),
+        "{at_previous}"
+    );
+    assert!(
+        !at_previous.contains("sub-item-policy-error"),
+        "{at_previous}"
+    );
     for (field, message) in [
         ("sub-branch-error", "Choose a library."),
         ("sub-frequency-error", "Choose a frequency."),

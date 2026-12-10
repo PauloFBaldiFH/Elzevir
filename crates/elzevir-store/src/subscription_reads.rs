@@ -11,7 +11,9 @@ use elzevir_app::subscriptions::{
     ExpectedIssueRow, InstanceHeading, Subscription, SubscriptionDraft, SubscriptionId,
     SubscriptionLanguage, SubscriptionLine, SubscriptionsError,
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, IdentifierKind, InstanceId, SublocationId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, IdentifierKind, InstanceId, PolicyId, SublocationId,
+};
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
@@ -118,6 +120,8 @@ fn subscription(row: &Row<'_>) -> rusqlite::Result<Subscription> {
             sublocation: row.get::<_, Option<i64>>(3)?.map(SublocationId),
             collection: row.get::<_, Option<i64>>(4)?.map(CollectionId),
             adds_items: row.get(6)?,
+            item_policy: None,
+            previous_policy: None,
             frequency: FrequencyId(row.get(7)?),
             pattern: PatternId(row.get(8)?),
             language,
@@ -153,6 +157,18 @@ fn complete(connection: &Connection, subscription: &mut Subscription) -> rusqlit
             },
         )
         .optional()?;
+    if let Some((new_items, previous)) = connection
+        .query_row(
+            "SELECT new_items, previous_issues FROM subscription_policies
+             WHERE subscription_id = ?1",
+            [id],
+            |row| Ok((row.get::<_, Option<i64>>(0)?, row.get::<_, Option<i64>>(1)?)),
+        )
+        .optional()?
+    {
+        subscription.draft.item_policy = new_items.map(PolicyId);
+        subscription.draft.previous_policy = previous.map(PolicyId);
+    }
     Ok(())
 }
 
