@@ -12,6 +12,9 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mapping {
+    /// Maximum whole descriptions in one resumable confirmation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<usize>,
     descriptions: Descriptions,
     items: Items,
 }
@@ -51,10 +54,22 @@ impl Mapping {
     pub(super) fn visit(
         &self,
         input: &[u8],
-        mut visit: impl FnMut(RawRecord, SourceKeys) -> Result<(), String>,
+        visit: impl FnMut(RawRecord, SourceKeys) -> Result<(), String>,
     ) -> Result<(), String> {
+        if self.page_size.is_some() {
+            return Err("paged catalog requires a resumable selection".into());
+        }
+        self.read(input, None)?.visit(visit)
+    }
+
+    fn read(
+        &self,
+        input: impl std::io::BufRead,
+        selected: Option<&BTreeSet<String>>,
+    ) -> Result<PageRows, String> {
         let d = &self.descriptions;
         let h = &self.items;
+        let mut bytes = 0usize;
         let mut descriptions = BTreeMap::new();
         let mut holdings = BTreeMap::<String, BTreeMap<String, Field>>::new();
         let mut item_keys = BTreeSet::new();
@@ -70,8 +85,13 @@ impl Mapping {
                 ),
             ],
             |_, cells| {
+                let row_bytes = cells.iter().flatten().map(Vec::len).sum::<usize>();
                 match cells {
                     [id, xml] => {
+                        let id = required(id)?;
+                        if selected.is_some_and(|s| !s.contains(&id)) {
+                            return Ok(());
+                        }
                         if descriptions.len() >= MAX_RECORDS {
                             return Err(DumpProblem::Limit("joint catalog records"));
                         }
@@ -79,11 +99,15 @@ impl Mapping {
                             .take()
                             .filter(|x| !x.is_empty())
                             .ok_or(DumpProblem::Syntax("empty MARCXML cell"))?;
-                        if descriptions.insert(required(id)?, xml).is_some() {
+                        if descriptions.insert(id, xml).is_some() {
                             return Err(DumpProblem::Duplicate("description key"));
                         }
                     }
                     [id, parent, barcode, home, holding, policy] => {
+                        let parent = required(parent)?;
+                        if selected.is_some_and(|s| !s.contains(&parent)) {
+                            return Ok(());
+                        }
                         if item_keys.len() >= 32_768 {
                             return Err(DumpProblem::Limit("joint catalog items"));
                         }
@@ -103,7 +127,7 @@ impl Mapping {
                                 value: required(value)?.into_bytes(),
                             });
                         }
-                        holdings.entry(required(parent)?).or_default().insert(
+                        holdings.entry(parent).or_default().insert(
                             id,
                             Field::Data {
                                 tag: Tag::new(*b"952"),
@@ -114,9 +138,38 @@ impl Mapping {
                     }
                     _ => return Err(DumpProblem::Syntax("invalid catalog binding")),
                 }
+                bytes += row_bytes;
+                if bytes > super::MAX_BYTES {
+                    return Err(DumpProblem::Limit("catalog page bytes"));
+                }
                 Ok(())
             },
         )?;
+        Ok(PageRows {
+            descriptions,
+            holdings,
+        })
+    }
+}
+
+/// Bounded description cells and external holdings for one transaction.
+pub struct PageRows {
+    descriptions: BTreeMap<String, Vec<u8>>,
+    holdings: BTreeMap<String, BTreeMap<String, Field>>,
+}
+
+impl PageRows {
+    pub(super) fn is_empty(&self) -> bool {
+        self.descriptions.is_empty()
+    }
+    pub(super) fn visit(
+        self,
+        mut visit: impl FnMut(RawRecord, SourceKeys) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let Self {
+            descriptions,
+            mut holdings,
+        } = self;
         for (index, (description, xml)) in (0..).zip(descriptions) {
             let items = holdings.remove(&description).unwrap_or_default();
             let (raw, keys) = project_description(index, xml, items)?;
@@ -132,6 +185,90 @@ impl Mapping {
             return Err("unresolved external item parent".into());
         }
         Ok(())
+    }
+}
+
+impl Mapping {
+    /// Bind the selected table and column semantics independently of the page size.
+    /// # Errors
+    /// Returns a serialization error if the typed mapping cannot be fingerprinted.
+    pub fn bindings_digest(&self) -> Result<String, serde_json::Error> {
+        crate::import::independent::fingerprint(&(&self.descriptions, &self.items))
+    }
+
+    /// Read the complete key inventory, then extract only the families in the next window.
+    /// The caller supplies a fresh, digest-verifying reader for each pass.
+    /// # Errors
+    /// Rejects invalid layouts, ambiguous keys, orphaned copies and exhausted budgets.
+    pub fn read_page<R: std::io::BufRead>(
+        &self,
+        mut open: impl FnMut() -> Result<R, String>,
+        committed: usize,
+    ) -> Result<(super::Page, PageRows), String> {
+        let size = self
+            .page_size
+            .filter(|n| (1..=MAX_RECORDS).contains(n))
+            .ok_or("invalid catalog page size")?;
+        let d = &self.descriptions;
+        let h = &self.items;
+        let mut descriptions = BTreeSet::new();
+        let mut items = BTreeSet::new();
+        let mut barcodes = BTreeSet::new();
+        let mut parents = BTreeSet::new();
+        let mut bytes = 0usize;
+        inspection::mariadb_rows(
+            open()?,
+            &[
+                (&d.table, &[&d.key]),
+                (&h.table, &[&h.key, &h.parent, &h.barcode]),
+            ],
+            |_, cells| {
+                bytes += cells.iter().flatten().map(Vec::len).sum::<usize>();
+                if descriptions.len() + items.len() >= 500_000 || bytes > 48 * 1024 * 1024 {
+                    return Err(DumpProblem::Limit("catalog key inventory"));
+                }
+                match cells {
+                    [id] => {
+                        if !descriptions.insert(required(id)?) {
+                            return Err(DumpProblem::Duplicate("description key"));
+                        }
+                    }
+                    [id, parent, barcode] => {
+                        if barcode.as_ref().is_none_or(Vec::is_empty) {
+                            return Err(DumpProblem::Syntax("missing mapped item barcode"));
+                        }
+                        if !items.insert(required(id)?) || !barcodes.insert(required(barcode)?) {
+                            return Err(DumpProblem::Duplicate("item key or barcode"));
+                        }
+                        parents.insert(required(parent)?);
+                    }
+                    _ => return Err(DumpProblem::Syntax("invalid catalog key layout")),
+                }
+                Ok(())
+            },
+        )?;
+        if !parents.is_subset(&descriptions) {
+            return Err("unresolved external item parent".into());
+        }
+        let total = descriptions.len();
+        if total == 0 || committed > total {
+            return Err("invalid or empty catalog page range".into());
+        }
+        let selected: BTreeSet<_> = descriptions
+            .into_iter()
+            .skip(committed)
+            .take(size)
+            .collect();
+        let page = super::Page {
+            committed,
+            end: committed + selected.len(),
+            total,
+        };
+        let rows = self.read(open()?, Some(&selected))?;
+        if rows.descriptions.keys().ne(selected.iter()) {
+            return Err("catalog page source changed".into());
+        }
+        Ok((page, rows))
     }
 }
 
@@ -167,4 +304,39 @@ fn project_description(
     let raw = encode_source(&record, RawPlace { index, offset }, text)
         .map_err(|_| "catalog record exceeds MARC limits")?;
     Ok((raw, keys))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_span_the_atomic_record_limit_and_validate_keys_outside_the_window() {
+        use std::fmt::Write;
+        let mapping: Mapping = serde_json::from_str(r#"{"page_size":1024,"descriptions":{"table":"editions","key":"id","xml":"xml"},"items":{"table":"stock","key":"id","parent":"parent","barcode":"barcode","home":"a","holding":"b","policy":"p"}}"#).unwrap();
+        let mut sql = String::from(
+            "CREATE TABLE stock (id text,parent text,barcode text,a text,b text,p text);\n",
+        );
+        for n in (0..=MAX_RECORDS).rev() {
+            writeln!(
+                sql,
+                "INSERT INTO editions (id,xml) VALUES ('{n:05}','test');"
+            )
+            .unwrap();
+        }
+        let read = |sql: &str, committed| mapping.read_page(|| Ok(sql.as_bytes()), committed);
+        let (_, first) = read(&sql, 0).unwrap();
+        assert_eq!(first.descriptions.len(), MAX_RECORDS);
+        let (last, rows) = read(&sql, MAX_RECORDS).unwrap();
+        assert_eq!((last.committed, last.end, last.total), (1024, 1025, 1025));
+        assert_eq!(rows.descriptions.keys().next().unwrap(), "01024");
+        for invalid in [
+            "INSERT INTO editions (id,xml) VALUES ('01024','other');",
+            "INSERT INTO stock VALUES ('i','none','scan','a','b','p');",
+            "INSERT INTO stock VALUES ('i','01024',NULL,'a','b','p');",
+            "INSERT INTO stock VALUES ('i','01024','scan','a','b','p'),('j','01024','scan','a','b','p');",
+        ] {
+            assert!(read(&format!("{sql}{invalid}"), 0).is_err());
+        }
+    }
 }

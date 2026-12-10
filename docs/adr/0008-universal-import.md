@@ -66,3 +66,14 @@ proposes streaming inventory only, with controlled rereading of the source.
 Any additional intermediate persistence requires a measured budget and a
 retention policy before it is introduced. The study and roadmap record the
 status and criteria of this proposal. [v4 contract](../specs/catalog/universal-import-v4.md)
+
+## Resuming an explicitly paged catalog
+
+The application orders complete description families by the opaque keys in
+the approved mapping. The native writer commits each page and its cursor in
+one transaction. Keeping the cursor in the private staging directory would
+leave two independent writes to reconcile after a crash. The institution
+retains one row per committed batch with the batch ID, selection fingerprint
+and committed count. A restored institution therefore recovers the cursor
+at the same point as its catalog. Resuming still requires the original staged
+source. Each page rereads that source to bound memory and verify its identity.

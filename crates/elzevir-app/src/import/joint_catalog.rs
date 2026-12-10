@@ -9,7 +9,29 @@ use serde::Serialize;
 
 #[path = "joint_catalog_mariadb.rs"]
 mod mariadb;
-pub use mariadb::Mapping as MariaDbMapping;
+pub use mariadb::{Mapping as MariaDbMapping, PageRows};
+
+/// Source-key window of a resumable catalog run.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Page {
+    /// Descriptions committed before this window.
+    pub committed: usize,
+    /// Exclusive end of the current window.
+    pub end: usize,
+    /// Total descriptions in the verified member.
+    pub total: usize,
+}
+
+/// Cursor transition authorized for the same native transaction as the families.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct Checkpoint {
+    /// Private staged source-set identifier.
+    pub batch: String,
+    /// Digest of the immutable source, revision and mapping.
+    pub selection: String,
+    /// Expected and next cursor.
+    pub page: Page,
+}
 
 /// Mapped SQL identities alongside a native unit, in its item order.
 #[derive(Clone, PartialEq, Eq, Serialize)]
@@ -52,6 +74,8 @@ pub const MAX_RECORDS: usize = 1024;
 pub struct Command {
     /// Ordered native records, including their source evidence.
     pub records: Vec<Unit>,
+    /// Cursor advanced by a paged catalog write.
+    pub checkpoint: Option<Checkpoint>,
     /// Reviewed state before creating any selected class.
     pub stamp: String,
 }
@@ -82,6 +106,9 @@ impl std::io::Write for Budget {
 /// Counts free of titles and personal identifiers.
 #[derive(Serialize)]
 pub struct Review {
+    /// Progress for resumable confirmations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<Page>,
     /// New bibliographic descriptions.
     pub create: usize,
     /// Source identities already present with the same original.
@@ -133,6 +160,64 @@ pub fn project_units(
     if bytes.len() > MAX_BYTES {
         return Err("joint catalog byte limit exceeded".into());
     }
+    project_with(origin, translations, |visit| {
+        if let Binding::MariaDb(mapping) = binding {
+            mapping.visit(bytes, |raw, keys| {
+                visit(Ok(raw), Some(keys)).map_err(projection_error)
+            })?;
+        } else if let Binding::Copy(copy) = binding {
+            for (index, cell) in copy.read(bytes, MAX_RECORDS)?.into_iter().enumerate() {
+                let row = index + 1;
+                let mut seen = false;
+                preview::scan_text(super::xml_records(cell.as_slice()), &mut |_, record| {
+                    if seen {
+                        return Err(PreviewError::Edit(
+                            "multiple bibliographic records in COPY cell".into(),
+                        ));
+                    }
+                    seen = true;
+                    visit(record, None)
+                })
+                .map_err(|e| format!("bibliographic COPY row {row}: {}", projection_error(e)))?;
+                if !seen {
+                    return Err(format!("empty bibliographic COPY cell at row {row}"));
+                }
+            }
+        } else {
+            preview::scan(bytes, elzevir_marc::Limits::default(), |r| visit(r, None))
+                .map_err(projection_error)?;
+        }
+        Ok(())
+    })
+}
+
+/// Prepare a window of relational families using the normal native projection.
+/// # Errors
+/// Refuses invalid records and oversized projections.
+pub fn project_page(
+    rows: PageRows,
+    origin: &str,
+    translations: TypeTranslations,
+) -> Result<Vec<Unit>, String> {
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+    project_with(origin, translations, |visit| {
+        rows.visit(|raw, keys| visit(Ok(raw), Some(keys)).map_err(projection_error))
+    })
+}
+
+type Visitor<'a> = dyn FnMut(
+        Result<super::RawRecord, super::FailedRecord>,
+        Option<SourceKeys>,
+    ) -> Result<(), PreviewError>
+    + 'a;
+
+fn project_with(
+    origin: &str,
+    translations: TypeTranslations,
+    scan: impl FnOnce(&mut Visitor<'_>) -> Result<(), String>,
+) -> Result<Vec<Unit>, String> {
     let options = ImportOptions {
         origin: Some(origin.into()),
         translations,
@@ -171,31 +256,7 @@ pub fn project_units(
         records.push(unit);
         Ok(())
     };
-    if let Binding::MariaDb(mapping) = binding {
-        mapping.visit(bytes, |raw, keys| {
-            visit(Ok(raw), Some(keys)).map_err(projection_error)
-        })?;
-    } else if let Binding::Copy(copy) = binding {
-        for (index, cell) in copy.read(bytes, MAX_RECORDS)?.into_iter().enumerate() {
-            let row = index + 1;
-            let mut seen = false;
-            preview::scan_text(super::xml_records(cell.as_slice()), &mut |_, record| {
-                if seen {
-                    return Err(PreviewError::Edit(
-                        "multiple bibliographic records in COPY cell".into(),
-                    ));
-                }
-                seen = true;
-                visit(record, None)
-            })
-            .map_err(|e| format!("bibliographic COPY row {row}: {}", projection_error(e)))?;
-            if !seen {
-                return Err(format!("empty bibliographic COPY cell at row {row}"));
-            }
-        }
-    } else {
-        preview::scan(bytes, options.limits, |r| visit(r, None)).map_err(projection_error)?;
-    }
+    scan(&mut visit)?;
     if records.is_empty() {
         return Err("empty joint catalog member".into());
     }

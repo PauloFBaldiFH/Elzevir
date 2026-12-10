@@ -6,7 +6,9 @@ use elzevir_app::{
     commands::{WriteOutput, WriteRefusal},
     import::{
         independent::fingerprint,
-        joint_catalog::{Binding, Command, Review, Unit, project_units},
+        joint_catalog::{
+            Binding, Checkpoint, Command, PageRows, Review, Unit, project_page, project_units,
+        },
     },
     matching::source_control_number,
 };
@@ -64,6 +66,71 @@ pub fn review_joint_catalog_selection(
     binding: Binding<'_>,
     authorities: Option<&Document>,
 ) -> Result<(Review, Command), String> {
+    review_selection(path, actor, origin, authorities, None, |translations| {
+        project_units(bytes, binding, origin, translations)
+    })
+}
+
+/// Read the committed catalog cursor for an operator's staged selection.
+/// # Errors
+/// Rejects inaccessible institutions and a mapping that differs from the committed selection.
+pub fn catalog_cursor(
+    path: &Path,
+    actor: i64,
+    batch: &str,
+    selection: &str,
+) -> Result<usize, String> {
+    ReadPool::open(path, NonZeroUsize::MIN)
+        .map_err(|_| UNAVAILABLE)?
+        .read(|c| {
+            if !crate::elzevir::mixed_permissions(c, actor).map_err(|_| UNAVAILABLE)? {
+                return Err("inaccessible batch".into());
+            }
+            cursor(c, batch, selection)
+        })
+}
+
+fn cursor(c: &Connection, batch: &str, selection: &str) -> Result<usize, String> {
+    let prior = c
+        .query_row(
+            "SELECT selection,committed FROM import_catalog_cursors WHERE batch=?1",
+            [batch],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
+        )
+        .optional()
+        .map_err(|_| UNAVAILABLE)?;
+    match prior {
+        Some((digest, n)) if digest == selection => {
+            usize::try_from(n).map_err(|_| UNAVAILABLE.to_owned())
+        }
+        Some(_) => Err("catalog mapping changed after a committed page".into()),
+        None => Ok(0),
+    }
+}
+
+/// Observe one complete family window in a single read snapshot.
+/// # Errors
+/// Refuses stale cursors, projections or native destinations.
+pub fn review_catalog_page(
+    path: &Path,
+    actor: i64,
+    origin: &str,
+    rows: PageRows,
+    checkpoint: Checkpoint,
+) -> Result<(Review, Command), String> {
+    review_selection(path, actor, origin, None, Some(checkpoint), |t| {
+        project_page(rows, origin, t)
+    })
+}
+
+fn review_selection(
+    path: &Path,
+    actor: i64,
+    origin: &str,
+    authorities: Option<&Document>,
+    checkpoint: Option<Checkpoint>,
+    project: impl FnOnce(elzevir_app::koha_types::TypeTranslations) -> Result<Vec<Unit>, String>,
+) -> Result<(Review, Command), String> {
     ReadPool::open(path, NonZeroUsize::MIN)
         .map_err(|_| UNAVAILABLE)?
         .read(|c| {
@@ -72,7 +139,8 @@ pub fn review_joint_catalog_selection(
                 return Err("inaccessible batch".into());
             }
             let translations = crate::koha_types::read(&tx).map_err(|_| UNAVAILABLE)?;
-            let records = project_units(bytes, binding, origin, translations)?;
+            let records = project(translations)?;
+            verify_window(&tx, checkpoint.as_ref(), records.len())?;
             let (stamp, create, pending) = observe(&tx, origin, &records, authorities)?;
             let count = create.iter().filter(|v| **v).count();
             let items = records
@@ -83,12 +151,17 @@ pub fn review_joint_catalog_selection(
                 .sum();
             Ok((
                 Review {
+                    page: checkpoint.as_ref().map(|c| c.page),
                     pending_headings: pending,
                     create: count,
                     previously_imported: records.len() - count,
                     items,
                 },
-                Command { records, stamp },
+                Command {
+                    records,
+                    stamp: window_stamp(stamp, checkpoint.as_ref())?,
+                    checkpoint,
+                },
             ))
         })
 }
@@ -265,6 +338,31 @@ fn observe(
     Ok((stamp, create, pending))
 }
 
+fn verify_window(
+    c: &Connection,
+    checkpoint: Option<&Checkpoint>,
+    count: usize,
+) -> Result<(), String> {
+    if let Some(checkpoint) = checkpoint {
+        let p = checkpoint.page;
+        if p.committed.checked_add(count) != Some(p.end)
+            || p.end > p.total
+            || (count == 0 && p.end != p.total)
+            || cursor(c, &checkpoint.batch, &checkpoint.selection)? != p.committed
+        {
+            return Err("catalog page changed".into());
+        }
+    }
+    Ok(())
+}
+
+fn window_stamp(stamp: String, checkpoint: Option<&Checkpoint>) -> Result<String, String> {
+    match checkpoint {
+        Some(c) => fingerprint(&("catalog-page-v1", stamp, c)).map_err(|_| UNAVAILABLE.into()),
+        None => Ok(stamp),
+    }
+}
+
 pub(crate) fn revalidate(
     tx: &WriteTx<'_>,
     origin: &str,
@@ -276,9 +374,18 @@ pub(crate) fn revalidate(
             "joint catalog changed".into(),
         ))
     };
+    if command.checkpoint.is_some() && command.records.is_empty() {
+        return Err(refused());
+    }
     let (stamp, selection, _) =
         observe(tx.connection(), origin, &command.records, authorities).map_err(|_| refused())?;
-    if stamp != command.stamp {
+    verify_window(
+        tx.connection(),
+        command.checkpoint.as_ref(),
+        command.records.len(),
+    )
+    .map_err(|_| refused())?;
+    if window_stamp(stamp, command.checkpoint.as_ref()).map_err(|_| refused())? != command.stamp {
         return Err(refused());
     }
     Ok(selection)
@@ -317,6 +424,23 @@ pub(crate) fn apply(
                     params![origin,ITEM_SYSTEM,external,item.0]).map_err(crate::StoreError::from)?;
             }
         }
+    }
+    if let Some(checkpoint) = &command.checkpoint {
+        tx.connection()
+            .execute(
+                "INSERT INTO import_catalog_cursors (batch, selection, committed) VALUES (?1,?2,?3)
+             ON CONFLICT(batch) DO UPDATE SET committed=excluded.committed",
+                params![
+                    checkpoint.batch,
+                    checkpoint.selection,
+                    i64::try_from(checkpoint.page.end).map_err(|_| catalog::refused(
+                        elzevir_app::catalog::CatalogRefusal::ImportConflict(
+                            "invalid catalog cursor".into()
+                        )
+                    ))?
+                ],
+            )
+            .map_err(crate::StoreError::from)?;
     }
     Ok(())
 }

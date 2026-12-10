@@ -472,6 +472,39 @@ MARC export, transaction rollback and CLI replay with this command.
 cargo test --locked -p elzevir --test staff_import mariadb_relational_catalog
 ```
 
+### Resuming a large relational catalog
+
+For catalog-only registration, add `"page_size":100` inside the `mariadb`
+mapping to review and confirm up to 100 descriptions at a time (1–1,024).
+The staged member can be up to the SQL reader's 512 MiB limit. Each page contains
+whole families in ascending source-key order and keeps the existing per-write
+item, byte and projection limits. Before selecting a page, check the entire
+source for duplicate description keys, item keys, barcodes and orphaned parents.
+Only the selected families undergo native semantic review for that transaction.
+
+Repeat the same selection to review the next page. Each approval is specific
+to its page and native observations. A durable cursor bound to the staged batch,
+source revision and mapping advances in the same database transaction as the
+native records. A writer failure leaves the page available for another review.
+After an interruption or lost reply, a fresh review reports the committed count,
+the end of the proposed page and the total. At completion a review reports all
+three counts equal. Changing the table or column bindings after the first
+commit requires a new batch. The operator can reduce the size of subsequent pages, for example when
+several large families would exceed one transaction's payload budget.
+Single-transaction selection remains the default. The key inventory is bounded to 500,000 source rows and 48 MiB of decoded keys. Each review and
+confirmation scans the staged member twice after source-set verification.
+
+The pinned Koha rehearsal includes 24 SQL NULL barcodes among 30,034 items.
+The catalog mapping requires a barcode for each item. Global review reports
+the first missing barcode at byte 137096022, before offering the first page.
+The optional test verifies the digest of the uncompressed SQL first.
+
+```sh
+cargo test --locked -p elzevir-app --lib windows_span_the_atomic_record_limit
+cargo test --locked -p elzevir --test staff_import mariadb_catalog_pages_resume
+ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import catalog_pages_report_the_missing_barcode -- --ignored
+```
+
 ### Reviewing authority XML from MariaDB VALUES
 
 For a staged SQL member, choose the authority class and a version 1 recipe with

@@ -169,16 +169,16 @@
       <input type="hidden" name="plan" value="{{ plan }}">
       <button name="confirm" value="{{ stamp }}">{{ t.get("import-movement-confirm") }}</button>
     </form>{% endif %}
-  {% when ImportView::Combined with { id, revision, patron_plan, authority_plan, catalog_sha256, catalog_copy, stamp, counts, confirmed } %}
+  {% when ImportView::Combined with { id, revision, patron_plan, authority_plan, catalog_sha256, catalog_copy, stamp, counts, confirmed, next_page } %}
     <p><a href="/equipe/acervo/importar/{{ id }}">{{ t.get("import-source-set") }}</a></p>
     <h2>{% if confirmed %}{{ t.get("import-combined-done") }}{% else %}{{ t.get("import-combined-review") }}{% endif %}</h2>
     <dl>{% for (key, count) in counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
-    {% if !confirmed %}<form method="post" action="/equipe/acervo/importar/{{ id }}/cadastros">
+    {% if !confirmed || next_page %}<form method="post" action="/equipe/acervo/importar/{{ id }}/cadastros">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <input type="hidden" name="patron_plan" value="{{ patron_plan }}"><input type="hidden" name="authority_plan" value="{{ authority_plan }}">
       <input type="hidden" name="catalog_copy" value="{{ catalog_copy }}">
       <input type="hidden" name="catalog_sha256" value="{{ catalog_sha256 }}">
-      <button name="confirm" value="{{ stamp }}">{{ t.get("import-combined-confirm") }}</button>
+      {% if next_page %}<button>{{ t.get("import-page-next") }}</button>{% else %}<button name="confirm" value="{{ stamp }}">{{ t.get("import-combined-confirm") }}</button>{% endif %}
     </form>{% endif %}
   {% when ImportView::Inspection with { batch, member, origin, counts, headers, rows, json } %}
     <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a> · {{ origin }} · {{ member }}</p>

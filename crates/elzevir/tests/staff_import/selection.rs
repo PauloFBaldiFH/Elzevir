@@ -660,3 +660,130 @@ fn mariadb_relational_catalog_confirms_on_staff_and_replays_with_external_keys()
         assert!(!run(&stage(&changed), None).status.success());
     }
 }
+
+#[test]
+fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    let path = data.join("elzevir.db");
+    add_patron_registries(&path);
+    let db = Connection::open(path).unwrap();
+    add_catalog_registries(&db);
+    let xml = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 a 4500</leader><datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">Page</subfield></datafield></record>";
+    let mut sql = format!(
+        "INSERT INTO copies (cid,parent,bc,h,b,p) VALUES ('j','B','second','B','B','BK'),('i','A','first','B','B','BK'); INSERT INTO books (id,xml) VALUES ('B','{xml}'),('A','{xml}');\n"
+    );
+    // A large, unrelated table takes the source past the single-transaction byte bound.
+    let filler = format!(
+        "INSERT INTO unrelated (value) VALUES ('{}');\n",
+        "x".repeat(940)
+    );
+    sql.push_str(&filler.repeat(9000));
+    let source = data.join("pages.sql");
+    std::fs::write(&source, &sql).unwrap();
+    let sha = digest(sql.as_bytes());
+    let stage = command(data, "stage-set")
+        .args(["--origin", "pages"])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(stage.status.success(), "{stage:?}");
+    let id = String::from_utf8(stage.stdout)
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .to_owned();
+    let mapping = r#"{"mariadb":{"page_size":1,"descriptions":{"table":"books","key":"id","xml":"xml"},"items":{"table":"copies","key":"cid","parent":"parent","barcode":"bc","home":"h","holding":"b","policy":"p"}}}"#;
+    let plan = data.join("mapping.json");
+    std::fs::write(&plan, mapping).unwrap();
+    let run = |stamp: Option<&str>| {
+        let mut c = command(data, "register-selected");
+        c.args([&id, "1", "--catalog-sha256", &sha, "--catalog-mapping"])
+            .arg(&plan);
+        if let Some(stamp) = stamp {
+            c.args(["--confirm", stamp]);
+        }
+        c.output().unwrap()
+    };
+    let review = || {
+        let out = run(None);
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    let first = review();
+    assert_eq!(
+        first["catalog"]["page"],
+        json!({"committed":0,"end":1,"total":2})
+    );
+    let first_stamp = first["stamp"].as_str().unwrap();
+    assert!(run(Some(first_stamp)).status.success());
+    assert!(!run(Some(first_stamp)).status.success());
+    let changed_mapping =
+        mapping.replace(r#""home":"h","holding":"b""#, r#""home":"b","holding":"h""#);
+    std::fs::write(&plan, changed_mapping).unwrap();
+    let refused = run(None);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("mapping changed"));
+    let resized = mapping.replace("page_size\":1", "page_size\":2");
+    std::fs::write(&plan, &resized).unwrap();
+    let original = data.join("imports").join(&id).join("original");
+    let preserved = std::fs::read(&original).unwrap();
+    let mut damaged = preserved.clone();
+    *damaged.last_mut().unwrap() = b' ';
+    std::fs::write(&original, damaged).unwrap();
+    assert!(!run(None).status.success());
+    std::fs::write(&original, preserved).unwrap();
+    let second = review();
+    assert_eq!(
+        second["catalog"]["page"],
+        json!({"committed":1,"end":2,"total":2})
+    );
+    let second_stamp = second["stamp"].as_str().unwrap();
+    db.execute_batch("CREATE TRIGGER refuse_second BEFORE UPDATE OF committed ON import_catalog_cursors BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert!(!run(Some(second_stamp)).status.success());
+    db.execute_batch("DROP TRIGGER refuse_second").unwrap();
+    assert_eq!(review(), second);
+    confirm_registrations_on_staff(data, &id, "", "", second_stamp, (&sha, &resized));
+    assert_eq!(
+        review()["catalog"]["page"],
+        json!({"committed":2,"end":2,"total":2})
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM items", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+}
+
+#[test]
+#[ignore = "full-size sanitized MariaDB catalog page"]
+fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
+    use elzevir_app::import::joint_catalog::MariaDbMapping;
+    use sha2::{Digest, Sha256};
+    let root = tempfile::tempdir().unwrap();
+    let path = unpack_koha_snapshot(root.path()).unwrap();
+    let mut sha = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(&path).unwrap(), &mut sha).unwrap();
+    assert_eq!(
+        format!("{:x}", sha.finalize()),
+        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
+    );
+    let mapping: MariaDbMapping = serde_json::from_value(json!({"page_size":16,
+        "descriptions":{"table":"biblio_metadata","key":"biblionumber","xml":"metadata"},
+        "items":{"table":"items","key":"itemnumber","parent":"biblionumber","barcode":"barcode","home":"homebranch","holding":"holdingbranch","policy":"itype"}
+    })).unwrap();
+    let result = mapping.read_page(
+        || {
+            std::fs::File::open(&path)
+                .map(std::io::BufReader::new)
+                .map_err(|_| "missing fixture".to_owned())
+        },
+        0,
+    );
+    assert_eq!(
+        result.err().as_deref(),
+        Some("MariaDB VALUES at byte 137096022: missing mapped item barcode")
+    );
+}
