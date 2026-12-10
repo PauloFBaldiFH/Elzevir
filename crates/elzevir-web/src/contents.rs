@@ -22,6 +22,7 @@ use elzevir_app::page_address::PageSlug;
 use elzevir_app::page_document::{
     BlockType, DocumentProblem, DocumentRefusal, PageDocument, TypedBlock,
 };
+use elzevir_app::page_history::PageVersion;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
@@ -33,6 +34,7 @@ use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::content_blocks::{self, Edit, PageChoice};
+use crate::content_history;
 use crate::contents_shown::Drawn;
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
@@ -689,6 +691,7 @@ async fn form(
         Vec::new()
     };
     let branches = branches(state).await;
+    let (history, history_title) = content_history::of_form(state, kind, id).await;
     let t = &state.inner.i18n;
     let branch_choices = branch_choices(t, &branches, fields.branch.trim());
     let heading_key = match (kind, id.is_some()) {
@@ -767,6 +770,8 @@ async fn form(
             Vec::new()
         },
         can_convert: !in_blocks && !taken.is_empty(),
+        history,
+        history_title,
     };
     (status, render(&page)).into_response()
 }
@@ -860,12 +865,7 @@ fn fields_of(content: &Content) -> ContentFields {
         kind: content.draft.dates.kind().as_str().to_owned(),
         row_version: content.row_version,
         title: content.draft.title.as_str().to_owned(),
-        text: content
-            .draft
-            .body
-            .markdown()
-            .map(|text| text.as_str().to_owned())
-            .unwrap_or_default(),
+        text: body_text(&content.draft.body),
         audience: content.draft.audience.as_str().to_owned(),
         place: place.as_str().to_owned(),
         branch: content
@@ -890,19 +890,44 @@ fn fields_of(content: &Content) -> ContentFields {
         in_footer: ticked(links.footer),
         format: content.draft.body.format().as_str().to_owned(),
         op: String::new(),
-        blocks: match &content.draft.body {
-            ContentBody::Blocks(document) => {
-                document.blocks().iter().map(TypedBlock::from).collect()
-            }
-            ContentBody::Markdown(_) => Vec::new(),
-        },
+        blocks: body_blocks(&content.draft.body),
         adding: BTreeMap::new(),
         open: None,
     }
 }
 
+/// The Markdown of a body, as the form holds it; empty for blocks.
+fn body_text(body: &ContentBody) -> String {
+    body.markdown()
+        .map(|text| text.as_str().to_owned())
+        .unwrap_or_default()
+}
+
+/// The blocks of a body, as the form holds them; none for Markdown.
+fn body_blocks(body: &ContentBody) -> Vec<TypedBlock> {
+    match body {
+        ContentBody::Blocks(document) => document.blocks().iter().map(TypedBlock::from).collect(),
+        ContentBody::Markdown(_) => Vec::new(),
+    }
+}
+
+/// The form's fields with the words of an earlier version put back (page-builder.md,
+/// item 35); the rest stays as the page has it, with its current version to save over.
+fn restored(fields: ContentFields, version: &PageVersion) -> ContentFields {
+    ContentFields {
+        title: version.title.as_str().to_owned(),
+        text: body_text(&version.body),
+        format: version.body.format().as_str().to_owned(),
+        blocks: body_blocks(&version.body),
+        ..fields
+    }
+}
+
 /// One stored content, or the answer that ends the request.
-async fn stored(contents: &Arc<dyn ContentLibrary>, id: i64) -> Result<Content, Box<Response>> {
+pub(crate) async fn stored(
+    contents: &Arc<dyn ContentLibrary>,
+    id: i64,
+) -> Result<Content, Box<Response>> {
     let contents = Arc::clone(contents);
     match tokio::task::spawn_blocking(move || contents.content(ContentId(id))).await {
         Ok(Ok(Some(content))) => Ok(content),
@@ -916,6 +941,9 @@ async fn stored(contents: &Arc<dyn ContentLibrary>, id: i64) -> Result<Content, 
 pub(crate) struct EditParams {
     #[serde(default)]
     feito: Option<String>,
+    /// An earlier version to put back into the form (page-builder.md, item 35).
+    #[serde(default)]
+    versao: Option<i64>,
 }
 
 /// `GET /equipe/conteudo/{id}`: a stored content to edit.
@@ -933,11 +961,24 @@ pub(crate) async fn edit_form(
         Ok(content) => content,
         Err(response) => return *response,
     };
-    let fields = fields_of(&content);
-    let said = match params.feito.as_deref() {
-        Some("duplicado") => Said::Done(state.inner.i18n.get("contents-duplicated")),
+    let mut fields = fields_of(&content);
+    let t = &state.inner.i18n;
+    let mut said = match params.feito.as_deref() {
+        Some("duplicado") => Said::Done(t.get("contents-duplicated")),
         _ => Said::Nothing,
     };
+    if let Some(number) = params.versao {
+        if content.draft.dates.kind() != ContentKind::Page {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        let version = match content_history::version(&contents, content.id, number).await {
+            Ok(version) => version,
+            Err(response) => return *response,
+        };
+        let when = content_history::saved_text(t, &state.inner.config.time_zone, version.saved_at);
+        said = Said::Done(t.get_with("contents-history-restored", "when", &when));
+        fields = restored(fields, &version);
+    }
     form(
         &state,
         &session,
