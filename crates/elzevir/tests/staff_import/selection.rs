@@ -324,3 +324,133 @@ fn verify_replay(replay: &Value, catalog: bool, patrons: bool, authorities: bool
         }
     }
 }
+
+/// The source and cell digests come from independent decoding of the pinned dump.
+#[test]
+#[ignore = "full-size sanitized MariaDB cutover rehearsal"]
+fn reviewed_mariadb_authority_from_the_full_koha_snapshot() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("snapshot.sql");
+    let gz = std::fs::File::open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../samples-import-tool/koha sql sample.gz"
+    ))
+    .unwrap();
+    let mut sql = std::fs::File::create(&file).unwrap();
+    assert_eq!(
+        std::io::copy(&mut flate2::read::MultiGzDecoder::new(gz), &mut sql).unwrap(),
+        149_343_360
+    );
+    drop(sql);
+    mariadb_roundtrip(
+        root.path(),
+        &file,
+        "auth_header",
+        "marcxml",
+        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1",
+        "c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7",
+    );
+}
+
+#[test]
+fn reviewed_mariadb_authority_from_an_operator_named_table() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("small.sql");
+    let xml = r#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>     nz  a22     n  4500</leader><controlfield tag="001">01</controlfield><controlfield tag="003">agency</controlfield><datafield tag="100" ind1="1" ind2=" "><subfield code="a">O'Brien</subfield></datafield></record>"#;
+    let dump = format!(
+        "/*!40101 SET NAMES utf8mb4 */;
+        CREATE TABLE refs (x text);
+        LOCK TABLES refs WRITE;
+        /*!40000 ALTER TABLE refs DISABLE KEYS */;
+        INSERT INTO refs VALUES ('{}');
+        /*!40000 ALTER TABLE refs ENABLE KEYS */;
+        UNLOCK TABLES;
+        INSERT INTO accounts (x) VALUES ('private');
+        /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;",
+        xml.replace('\\', "\\\\").replace('\'', "''")
+    );
+    std::fs::write(&file, &dump).unwrap();
+    mariadb_roundtrip(
+        root.path(),
+        &file,
+        "refs",
+        "x",
+        &digest(dump.as_bytes()),
+        &digest(xml.as_bytes()),
+    );
+}
+
+fn mariadb_roundtrip(
+    data: &Path,
+    file: &Path,
+    table: &str,
+    column: &str,
+    sha: &str,
+    original_sha: &str,
+) {
+    account(data);
+    let stage = command(data, "stage-set")
+        .args(["--origin", "snapshot"])
+        .arg(file)
+        .output()
+        .unwrap();
+    assert!(
+        stage.status.success(),
+        "{}",
+        String::from_utf8_lossy(&stage.stderr)
+    );
+    let staged = std::str::from_utf8(&stage.stdout).unwrap();
+    let id = staged.split_whitespace().nth(1).unwrap();
+    let plan = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,"mariadb":{"table":table,"column":column}}).to_string();
+    let path = data.join("authority.json");
+    std::fs::write(&path, &plan).unwrap();
+    let review = || {
+        let output = command(data, "register-selected")
+            .args([id, "1", "--authority-plan"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let first = review();
+    assert_eq!(first.pointer("/authorities/create"), Some(&json!(1)));
+    confirm_registrations_on_staff(
+        data,
+        id,
+        "",
+        &plan,
+        first.get("stamp").and_then(Value::as_str).unwrap(),
+        ("", ""),
+    );
+    let db = Connection::open(data.join("elzevir.db")).unwrap();
+    let (bytes, stored): (Vec<u8>, String) = db
+        .query_row(
+            "SELECT d.original,e.mapping FROM authority_documents d
+        JOIN authority_evidence e ON e.document=d.sha256 JOIN authority_nodes n ON n.id=e.node_id
+        JOIN agents a ON a.id=n.agent_id WHERE n.origin='snapshot'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    let (length, cell) = bytes.split_at(4);
+    assert_eq!(length, u32::try_from(cell.len()).unwrap().to_be_bytes());
+    assert_eq!(digest(cell), original_sha);
+    assert_eq!(
+        serde_json::from_str::<Value>(&stored).unwrap(),
+        serde_json::from_str::<Value>(&plan).unwrap()
+    );
+    for t in ["instances", "items", "patrons", "loans"] {
+        assert_eq!(
+            db.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
+    assert_eq!(review().pointer("/authorities/unchanged"), Some(&json!(1)));
+}

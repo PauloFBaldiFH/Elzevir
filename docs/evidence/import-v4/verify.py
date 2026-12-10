@@ -61,6 +61,8 @@ def copy_rows(lines):
 # full metadata row, validating the trailing columns and all escape sequences.
 KOHA_METADATA = re.compile(
     rb"^\(\d+,(\d+),'marcxml','MARC21','((?:[^'\\]++|\\.)*+)','[^']+',(?:NULL|\d+)\)[,;]$")
+KOHA_STRING = rb"'(?:[^'\\]++|\\.)*+'"
+KOHA_AUTHORITY = re.compile(rb"^\(\d+,((?:" + KOHA_STRING + rb"|NULL),){7}'((?:[^'\\]++|\\.)*+)'\)[,;]$")
 KOHA_ESCAPES = {b'"': b'"', b"'": b"'", b"\\": b"\\", b"n": b"\n", b"r": b"\r"}
 
 
@@ -107,16 +109,24 @@ def verify_source_oracles(native_koha=None):
     declarations = set()
     rows = Counter()
     size = 0
+    source_sha = hashlib.sha256()
     table = None
     with gzip.open(CORPUS / "koha sql sample.gz", "rb") as src:
         for line in src:
             size += len(line)
+            source_sha.update(line)
             if table is not None:
                 value = line.rstrip()
                 assert value.startswith(b"(") and value.endswith((b"),", b");"))
                 match = prefix[table].match(value)
                 assert match is not None, "unexpected numeric key layout"
                 keys[table].append(tuple(match.group(index + 1) for index in positions[table]))
+                if table == "auth_header":
+                    authority = KOHA_AUTHORITY.fullmatch(value)
+                    assert authority is not None, "unexpected authority tuple"
+                    xml = re.sub(rb"\\(.)", lambda escape: KOHA_ESCAPES[escape[1]], authority[2])
+                    assert len(xml) == 1244
+                    assert hashlib.sha256(xml).hexdigest() == "c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7"
                 if native_koha and table == "biblio_metadata":
                     number, digest = metadata_digest(value)
                     originals[number] = digest
@@ -139,6 +149,8 @@ def verify_source_oracles(native_koha=None):
             if statement and statement[1].decode("ascii") in expected:
                 table = statement[1].decode("ascii")
     assert table is None
+    assert declared_columns["auth_header"][8:] == ["marcxml"]
+    assert source_sha.hexdigest() == "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
     assert len(declarations) == 297 and expected.keys() <= declarations
     assert size == 149343360 and all(rows[t] == n for t, n in expected.items())
     for name, fields in positions.items():

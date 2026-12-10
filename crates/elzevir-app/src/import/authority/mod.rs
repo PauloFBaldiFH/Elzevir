@@ -9,7 +9,7 @@ pub mod koha;
 pub mod koha_headings;
 mod table;
 mod unimarc;
-pub use document::{Command, Document, Plan, digest, document};
+pub use document::{Command, Document, Plan, digest, document, document_from_reader};
 use std::{collections::BTreeMap, io::BufRead};
 
 /// Maximum input bytes per independent review. Includes markup and record separators.
