@@ -202,8 +202,10 @@ pub(crate) async fn save(
     };
     let t = &state.inner.i18n;
     let refused_page = |refusal: SuggestionRefusal| Some(refused(refusal_text(t, refusal)));
+    // The page has no cost fields yet (budgets item 21, part d2): `None` leaves the stored
+    // fund and price to the writer, so a save never writes back an older cost.
     let checked = unreadable.map_or_else(
-        || SuggestionUpdate::checked(id, fields, form.nota_equipe, manager, today(&state)),
+        || SuggestionUpdate::checked(id, fields, form.nota_equipe, manager, None, today(&state)),
         Err,
     );
     let update = match checked {

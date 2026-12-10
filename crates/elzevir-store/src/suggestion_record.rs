@@ -101,7 +101,12 @@ pub(crate) fn update(
     if changed == 0 {
         return Err(refused(SuggestionRefusal::UnknownSuggestion));
     }
-    Ok(())
+    match &update.cost {
+        Some(cost) => {
+            crate::suggestion_costs::write(connection, actor, update.id, cost, fields.quantity)
+        }
+        None => Ok(()),
+    }
 }
 
 /// A day column and the login of its account column, when the day is set.
@@ -133,6 +138,7 @@ pub(crate) fn record(
     else {
         return Ok(None);
     };
+    let cost = crate::suggestion_costs::read(connection, id)?;
     connection
         .query_row(
             "SELECT p.id, p.surname, p.first_name, p.cardnumber, created.login,
@@ -168,6 +174,7 @@ pub(crate) fn record(
                     changed: mark(row, 11)?,
                     manager: row.get::<_, Option<i64>>(13)?.map(StaffId),
                     staff_note: row.get(14)?,
+                    cost,
                 })
             },
         )
