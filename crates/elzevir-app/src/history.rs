@@ -208,6 +208,7 @@ fn change_of(command: &WriteCommand) -> Change {
         // A record with its source record came from a file.
         CatalogCommand::AddRecord(record) if record.source.is_some() => Change::Imported,
         CatalogCommand::AddRecord(_)
+        | CatalogCommand::AddPart(_)
         | CatalogCommand::AddInstance(_)
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_) => Change::Created,

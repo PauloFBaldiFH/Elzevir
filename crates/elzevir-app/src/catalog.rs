@@ -45,6 +45,9 @@ pub enum CatalogCommand {
     },
     /// Adds one bibliographic record: a new Work and its first Instance.
     AddRecord(Box<NewRecord>),
+    /// Adds a new family and its host entries in one transaction
+    /// (docs/specs/catalog/parts-and-host.md, item 23).
+    AddPart(Box<crate::host_editing::NewPart>),
     /// Adds an Item to an Instance.
     AddItem(Box<NewItem>),
     /// Imports one record, matching it with a stored one first

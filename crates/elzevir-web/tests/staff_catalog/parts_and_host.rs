@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The "In:" lines of an Instance block and the parts dialog of a host
-//! (docs/specs/catalog/parts-and-host.md, items 19 and 20).
+//! The "In:" lines of an Instance block and the parts dialog of a host, the "Contained
+//! in" field and "New part" (docs/specs/catalog/parts-and-host.md, items 19 to 23).
 
 use std::collections::BTreeMap;
 
@@ -350,4 +350,138 @@ async fn the_host_dialog_finds_a_record_but_never_the_one_being_edited() {
     )
     .await;
     assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn new_part_opens_a_new_family_already_contained_in_the_host() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(page.contains(r#"data-action="new-part" data-from="10" title="New record contained in this one">+ New part</button>"#), "{page}");
+    let form = body(
+        send(
+            &app,
+            get("/equipe/acervo/nova?parte_de=11", Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(form.contains(">New part<"), "{form}");
+    let (_, hosts) = form.split_once(r#"data-change="Hosts""#).unwrap();
+    let (hosts, _) = hosts.split_once("</fieldset>").unwrap();
+    // The row names the host, chosen, with its place still to type (item 23).
+    assert!(
+        hosts.contains(r#"data-name="record" data-type="number" value="11""#),
+        "{hosts}"
+    );
+    assert!(hosts.contains(
+        r#"<span class="cell cell-host host-chosen"><button type="button" class="row-up""#
+    ));
+    assert!(hosts.contains(r#"<span class="host-label">Dom Casmurro (2a ed.)</span>"#));
+    assert!(hosts.contains(r#"data-action="choose-host" hidden>"#));
+    // Every new family has the field, without rows.
+    let blank = body(send(&app, get("/equipe/acervo/nova", Some(&ana), None)).await).await;
+    let (_, hosts) = blank.split_once(r#"data-change="Hosts""#).unwrap();
+    let (rows, _) = hosts.split_once("<template>").unwrap();
+    assert!(!rows.contains("cell-host"), "{rows}");
+    // An unknown host is not found; a reader has no form.
+    let gone = send(
+        &app,
+        get("/equipe/acervo/nova?parte_de=99", Some(&ana), None),
+    )
+    .await;
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+    let bia = signed_in_as(&app, "bia").await;
+    let reader = send(
+        &app,
+        get("/equipe/acervo/nova?parte_de=11", Some(&bia), None),
+    )
+    .await;
+    assert_eq!(reader.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_family_with_hosts_is_created_as_a_new_part_in_one_edit() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let family = |hosts: &str| {
+        format!(
+            r#"{{"work": [{{"Title": "Capítulo inventado"}}, {{"Classes": [{{"class": "Text"}}]}}], "instance": [{{"Hosts": [{hosts}]}}]}}"#
+        )
+    };
+    let created = send(
+        &app,
+        post_json(
+            "/equipe/acervo/nova",
+            Some(&ana),
+            Some(&token),
+            &family(r#"{"kept": null, "record": 11, "place": " p. 11-30 "}"#),
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    {
+        let edits = editor.0.lock().unwrap();
+        let Some((_, Edit::NewPart(part))) = edits.last() else {
+            panic!("not a new part");
+        };
+        assert_eq!(part.record.work_title, "Capítulo inventado");
+        assert_eq!(part.hosts[0].host, HostTarget::Record(InstanceId(11)));
+        assert_eq!(part.hosts[0].place.as_deref(), Some("p. 11-30"));
+    }
+    // Without rows it stays an ordinary new family.
+    let plain = send(
+        &app,
+        post_json("/equipe/acervo/nova", Some(&ana), Some(&token), &family("")),
+    )
+    .await;
+    assert_eq!(plain.status(), StatusCode::CREATED);
+    assert!(matches!(
+        editor.0.lock().unwrap().last(),
+        Some((_, Edit::NewRecord(_)))
+    ));
+    // A host gone since the form was read comes back beside the field, by row.
+    let gone = send(
+        &app,
+        post_json(
+            "/equipe/acervo/nova",
+            Some(&ana),
+            Some(&token),
+            &family(r#"{"kept": null, "record": 404}"#),
+        ),
+    )
+    .await;
+    assert_eq!(gone.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body(gone).await.contains(
+        r#""field":"hosts","key":"edit-error-host-unknown","message":"Row 1: This host is not in the catalog any more.","row":0"#
+    ));
+}
+
+#[tokio::test]
+async fn the_host_dialog_of_a_new_family_leaves_out_no_record() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let found = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo/nova/obra-principal?para=bf:Instance/10",
+                Some(&ana),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(
+        found.contains(r#"data-endpoint="/equipe/acervo/nova/obra-principal" data-to="10""#),
+        "{found}"
+    );
+    assert!(
+        found.contains(r#"<button type="button" class="host-confirm" autofocus>Choose</button>"#)
+    );
+    let anonymous = send(&app, get("/equipe/acervo/nova/obra-principal", None, None)).await;
+    assert_ne!(anonymous.status(), StatusCode::OK);
 }

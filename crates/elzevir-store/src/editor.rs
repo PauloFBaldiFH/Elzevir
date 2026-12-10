@@ -15,6 +15,7 @@ impl CatalogEditor for ElzevirStore {
             Edit::Work(update) => CatalogCommand::UpdateWork(Box::new(update)),
             Edit::Instance(update) => CatalogCommand::UpdateInstance(Box::new(update)),
             Edit::NewRecord(record) => CatalogCommand::AddRecord(record),
+            Edit::NewPart(part) => CatalogCommand::AddPart(part),
             Edit::NewInstance(new) => CatalogCommand::AddInstance(new),
             Edit::NewExpression(new) => CatalogCommand::AddExpression(new),
             Edit::NewRelatedWork(new) => CatalogCommand::AddRelatedWork(new),

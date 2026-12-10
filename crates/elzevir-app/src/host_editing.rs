@@ -18,6 +18,16 @@ use crate::marc_mapping::linked_host_entry;
 /// The longest text of a described host or of a place, in characters.
 pub const MAX_HOST_TEXT: usize = 500;
 
+/// A new family contained in other records (docs/specs/catalog/parts-and-host.md, item
+/// 23): the family, then its host entries, written in one transaction.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewPart {
+    /// The family.
+    pub record: NewRecord,
+    /// Its hosts, already normalized, as the `Hosts` change of an edit names them.
+    pub hosts: Vec<HostChoice>,
+}
+
 /// One row of the "Contained in" field: the host and the place in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostChoice {

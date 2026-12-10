@@ -1270,6 +1270,10 @@ fn block_routes() -> Router<AppState> {
             get(host_choice::dialog),
         )
         .route(
+            "/equipe/acervo/nova/obra-principal",
+            get(host_choice::new_dialog),
+        )
+        .route(
             "/equipe/acervo/matriz/{id}/serie",
             get(hub_series::dialog).post(hub_series::hub_to_series),
         )

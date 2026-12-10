@@ -62,8 +62,8 @@ impl HostPartsDialog<'_> {
 pub struct HostChoiceDialog<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// The Instance being edited.
-    pub instance: i64,
+    /// Where the dialog asks again: under the edited Instance, or under the new family.
+    pub endpoint: String,
     /// The record found.
     pub to: Option<MoveRecord>,
     /// What was typed.

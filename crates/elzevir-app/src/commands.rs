@@ -486,6 +486,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
             Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
             Self::Catalog(CatalogCommand::AddRecord(_)) => "catalog.add_record",
+            Self::Catalog(CatalogCommand::AddPart(_)) => "catalog.add_part",
             Self::Catalog(CatalogCommand::AddItem(_)) => "catalog.add_item",
             Self::Catalog(CatalogCommand::ImportRecord(_)) => "catalog.import_record",
             Self::Catalog(CatalogCommand::ReplaceRecord { .. }) => "catalog.replace_record",
