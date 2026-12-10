@@ -330,22 +330,8 @@ fn verify_replay(replay: &Value, catalog: bool, patrons: bool, authorities: bool
 #[ignore = "full-size sanitized MariaDB cutover rehearsal"]
 fn reviewed_mariadb_authority_from_the_full_koha_snapshot() {
     let root = tempfile::tempdir().unwrap();
-    let file = root.path().join("snapshot.sql");
-    let dump = std::env::var_os("ELZEVIR_TEST_KOHA_DUMP").map_or_else(
-        || {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../samples-import-tool/koha sql sample.gz")
-        },
-        std::path::PathBuf::from,
-    );
-    let gz =
-        std::fs::File::open(dump).expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
-    let mut sql = std::fs::File::create(&file).unwrap();
-    assert_eq!(
-        std::io::copy(&mut flate2::read::MultiGzDecoder::new(gz), &mut sql).unwrap(),
-        149_343_360
-    );
-    drop(sql);
+    let file = unpack_koha_snapshot(root.path())
+        .expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
     mariadb_roundtrip(
         root.path(),
         &file,
@@ -354,6 +340,24 @@ fn reviewed_mariadb_authority_from_the_full_koha_snapshot() {
         "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1",
         "c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7",
     );
+}
+
+fn unpack_koha_snapshot(directory: &Path) -> std::io::Result<std::path::PathBuf> {
+    let file = directory.join("snapshot.sql");
+    let dump = std::env::var_os("ELZEVIR_TEST_KOHA_DUMP").map_or_else(
+        || {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../samples-import-tool/koha sql sample.gz")
+        },
+        std::path::PathBuf::from,
+    );
+    let gz = std::fs::File::open(dump)?;
+    let mut sql = std::fs::File::create(&file)?;
+    assert_eq!(
+        std::io::copy(&mut flate2::read::MultiGzDecoder::new(gz), &mut sql)?,
+        149_343_360
+    );
+    Ok(file)
 }
 
 #[test]
@@ -457,4 +461,108 @@ fn mariadb_roundtrip(
         );
     }
     assert_eq!(review().pointer("/authorities/unchanged"), Some(&json!(1)));
+}
+
+#[test]
+#[ignore = "full-size sanitized MariaDB dependency review"]
+fn catalog_dependency_review_counts_all_external_items_in_the_koha_snapshot() {
+    let root = tempfile::tempdir().unwrap();
+    let file = unpack_koha_snapshot(root.path())
+        .expect("set ELZEVIR_TEST_KOHA_DUMP to the pinned sanitized dump");
+    review_mariadb_catalog(
+        root.path(),
+        &file,
+        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1",
+        (18_919, 30_034, 0, 171_132),
+    );
+}
+
+#[test]
+fn catalog_dependency_review_in_staff_agrees_with_cli_for_mariadb() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("sample.sql");
+    let sql = b"INSERT INTO items (itemnumber,biblionumber) VALUES ('01','03'),('02','3');
+        INSERT INTO biblio_metadata (biblionumber) VALUES ('03');
+        INSERT INTO other (notes) VALUES ('private-test-value');";
+    std::fs::write(&file, sql).unwrap();
+    review_mariadb_catalog(root.path(), &file, &digest(sql), (1, 1, 1, 1));
+}
+
+fn review_mariadb_catalog(data: &Path, file: &Path, sha: &str, counts: (u64, u64, u64, u64)) {
+    account(data);
+    let staged = command(data, "stage-set")
+        .args(["--origin", "source"])
+        .arg(file)
+        .output()
+        .unwrap();
+    assert!(
+        staged.status.success(),
+        "{}",
+        String::from_utf8_lossy(&staged.stderr)
+    );
+    let staged = std::str::from_utf8(&staged.stdout).unwrap();
+    let id = staged.split_whitespace().nth(1).unwrap();
+    let plan = r#"{"version":1,"reader":"mariadb_values","descriptions":{"table":"biblio_metadata","id":"biblionumber"},"items":{"table":"items","id":"itemnumber","description":"biblionumber"}}"#;
+    let path = data.join("catalog-keys.json");
+    std::fs::write(&path, plan).unwrap();
+    let output = command(data, "mixed-review")
+        .args([id, "1", "--sha256", sha, "--class", "catalog", "--plan"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let cli: Value = serde_json::from_slice(&output.stdout).unwrap();
+    for (pointer, n) in [
+        ("/report/descriptions/ready", counts.0),
+        ("/report/descriptions/pending", 0),
+        ("/report/items/ready", counts.1),
+        ("/report/items/pending", counts.2),
+        ("/report/outside_selection", counts.3),
+    ] {
+        assert_eq!(
+            cli.pointer(pointer).and_then(Value::as_u64),
+            Some(n),
+            "{pointer}"
+        );
+    }
+    let (_server, addr) = start(data);
+    let cookie = sign_in(addr, "bia");
+    let batch = format!("{IMPORT}/{id}");
+    let page = request(addr, "GET", &batch, &format!("Cookie: {cookie}\r\n"), "");
+    let plan = elzevir_web_templates::url_encode(plan);
+    let page = form(
+        addr,
+        &format!("{batch}/dependencias"),
+        &cookie,
+        &format!(
+            "csrf={}&revision=1&digest={sha}&catalog=on&plan={plan}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&page, 200);
+    assert_eq!(header(&page, "cache-control"), "no-store");
+    let raw = page
+        .split_once("<pre>")
+        .unwrap()
+        .1
+        .split_once("</pre>")
+        .unwrap()
+        .0
+        .replace("&#34;", "\"");
+    assert_eq!(serde_json::from_str::<Value>(&raw).unwrap(), cli);
+    assert!(!page.contains("private-test-value"));
+    let db = Connection::open(data.join("elzevir.db")).unwrap();
+    assert_eq!(
+        db.query_row(
+            "SELECT (SELECT count(*) FROM instances) + (SELECT count(*) FROM items)",
+            [],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        0
+    );
 }

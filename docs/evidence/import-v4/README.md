@@ -448,3 +448,32 @@ the same CLI and Staff workflow with operator-defined table and column names.
 python3 docs/evidence/import-v4/verify.py
 cargo test --locked -p elzevir --test staff_import reviewed_mariadb_authority_from_the_full_koha_snapshot -- --ignored
 ```
+
+### MariaDB catalog dependency review
+
+The pinned gzip has 18,919 distinct bibliographic metadata keys and 30,034
+distinct item keys whose parent occurs in the metadata table. The Python
+oracle checks the source identities and counts 171,132 other rows. The
+full-size test stages this file, requests the catalog class through the CLI
+and Staff, compares the reports, and checks that the institution still has
+zero instances and zero items. Set `ELZEVIR_TEST_KOHA_DUMP` to the local
+sanitized gzip listed in the manifest.
+
+```sh
+python3 docs/evidence/import-v4/verify.py
+cargo test --locked -p elzevir --test staff_import catalog_dependency_review -- --include-ignored
+```
+
+For the same review on a staged member, supply the following plan to
+`import mixed-review` with `--class catalog`, or paste it in the Staff
+dependency form. The counts measure source identities and parent links.
+MARC interpretation and native catalog writes are subsequent operations.
+
+```json
+{
+  "version": 1,
+  "reader": "mariadb_values",
+  "descriptions": {"table": "biblio_metadata", "id": "biblionumber"},
+  "items": {"table": "items", "id": "itemnumber", "description": "biblionumber"}
+}
+```

@@ -10,7 +10,8 @@ use std::io::BufRead;
 mod projection;
 mod snapshot;
 pub use projection::MariaDbColumn;
-use projection::Selection;
+pub(crate) use projection::read_rows;
+use projection::{RowLayout, Selection};
 
 #[derive(Default, Serialize)]
 /// Rows and distinct layouts observed in one source table.
@@ -173,9 +174,9 @@ fn insert<R: BufRead>(
         return Err(lex.syntax("unknown INSERT column"));
     }
     let columns = explicit.or_else(|| table.declared_columns.clone());
-    let position = selection
+    let mut selected = selection
         .as_ref()
-        .map(|s| s.position(&name, columns.as_deref()))
+        .map(|s| s.layout(&name, columns.as_deref()))
         .transpose()
         .map_err(|problem| lex.error(problem))?
         .flatten();
@@ -204,7 +205,10 @@ fn insert<R: BufRead>(
         .get_mut(index)
         .ok_or_else(|| lex.syntax("missing layout"))?;
     loop {
-        tuple(lex, layout, selection.as_deref_mut(), position)?;
+        tuple(lex, layout, selection.is_some(), selected.as_mut())?;
+        if let (Some(project), Some(row)) = (selection.as_mut(), selected.as_mut()) {
+            (project.visit)(row.binding, &mut row.cells).map_err(|problem| lex.error(problem))?;
+        }
         layout.rows += 1;
         table.rows += 1;
         if !lex.accept(b',')? {
@@ -248,8 +252,8 @@ fn conditional_name<R: BufRead>(lex: &mut Lexer<R>, create: bool) -> Result<Stri
 fn tuple<R: BufRead>(
     lex: &mut Lexer<R>,
     layout: &mut Layout,
-    mut selection: Option<&mut Selection<'_>>,
-    position: Option<usize>,
+    projecting: bool,
+    mut selected: Option<&mut RowLayout>,
 ) -> Result<(), DumpError> {
     lex.expect(b'(', "expected VALUES tuple")?;
     let mut width = 0;
@@ -258,11 +262,10 @@ fn tuple<R: BufRead>(
         if width > MAX_SQL_COLUMNS {
             return Err(lex.error(DumpProblem::Limit("tuple width")));
         }
-        if let Some(selected) = selection
-            .as_deref_mut()
-            .filter(|_| position == Some(width - 1))
-        {
-            let offset = lex.offset;
+        if let Some(cell) = selected.as_deref_mut().and_then(|row| {
+            let slot = row.positions.iter().position(|p| *p == width - 1)?;
+            row.cells.get_mut(slot)
+        }) {
             if lex.head()? == Some(b'_') {
                 let charset = lex.keyword()?;
                 if !matches!(
@@ -273,8 +276,7 @@ fn tuple<R: BufRead>(
                     return Err(lex.syntax("unsupported mapped string introducer"));
                 }
             }
-            let cell = lex.literal(true)?;
-            selected.push(cell, offset)?;
+            *cell = lex.literal(true)?;
         } else {
             match lex.head()? {
                 Some(b'd' | b'D') => {
@@ -297,7 +299,7 @@ fn tuple<R: BufRead>(
                 },
                 _ => {
                     let quoted = matches!(lex.head()?, Some(b'\'' | b'"'));
-                    let value = lex.literal(selection.is_none())?;
+                    let value = lex.literal(!projecting)?;
                     if quoted && value.as_ref().is_some_and(Vec::is_empty) {
                         layout.empty_text += 1;
                     }

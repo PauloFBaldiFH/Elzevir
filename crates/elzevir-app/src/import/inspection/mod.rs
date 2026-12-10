@@ -8,6 +8,7 @@ mod values;
 
 pub use hybrid::Decision;
 pub use values::MariaDbColumn;
+pub(crate) use values::read_rows as mariadb_rows;
 
 /// Explicit structural reader for a member of a private inventory.
 #[derive(Debug, Copy, Clone)]

@@ -430,6 +430,21 @@ cargo test --locked -p elzevir --test staff_import seven_native_selections_from_
 The Koha reference uses MariaDB INSERT statements and external holdings.
 Its independent source counts are verified by `python3 docs/evidence/import-v4/verify.py`.
 
+### Reviewing external item dependencies in a MariaDB snapshot
+
+The private mixed dependency review accepts a version 1 plan with
+`"reader":"mariadb_values"`. Tables and key columns come from the role
+bindings. Each selected member uses the specified reader. Omission keeps
+the PostgreSQL text COPY contract. A MariaDB member is scanned once through
+EOF, including unselected tables. Each INSERT resolves its own named layout.
+The review compares decoded keys exactly, keeping leading zeros. A missing
+or repeated key or an unresolved parent contributes to pending counts.
+Missing mapped columns, ambiguous table spellings, unsupported expressions
+in mapped cells, incomplete inputs and resource limits refuse the report.
+The review reports counts and binds them to staged source digests. It performs
+no native writes. Native catalog confirmation with external items is a
+separate step.
+
 ### Reviewing authority XML from MariaDB VALUES
 
 For a staged SQL member, choose the authority class and a version 1 recipe with

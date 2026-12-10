@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A bounded named projection, independent of the native class that consumes it.
-use super::{DumpError, DumpProblem, Table, scan};
+use super::{DumpProblem, scan};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{
-    collections::BTreeMap,
-    io::{self, BufReader, Read},
-};
+use std::io::{self, BufReader, Read};
 
 /// A named column in a `MariaDB` VALUES dump.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,17 +15,7 @@ pub struct MariaDbColumn {
 
 impl MariaDbColumn {
     pub(crate) fn validate(&self) -> Result<(), String> {
-        let identifier = |name: &str| {
-            !name.is_empty()
-                && name.len() <= 64
-                && name
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"_$".contains(&b))
-        };
-        if self.table.split('.').count() > 2
-            || !self.table.split('.').all(identifier)
-            || !identifier(&self.column)
-        {
+        if !valid_table(&self.table) || !identifier(&self.column) {
             return Err("invalid MariaDB column binding".into());
         }
         Ok(())
@@ -42,45 +29,49 @@ impl MariaDbColumn {
         max_bytes: usize,
     ) -> Result<Vec<Vec<u8>>, String> {
         self.validate()?;
-        let mut projection = Selection {
-            binding: self,
-            cells: Vec::new(),
-            remaining: max_bytes,
-            max_rows,
-        };
+        let mut cells = Vec::new();
+        let mut remaining = max_bytes;
         let mut hash = Sha256::new();
         let input = BufReader::new(HashReader {
             input,
             hash: &mut hash,
         });
-        let tables = scan(input, Some(&mut projection))
-            .map_err(|e| format!("MariaDB VALUES at byte {}: {}", e.offset, e.problem))?;
+        read_rows(
+            input,
+            &[(self.table.as_str(), &[self.column.as_str()])],
+            |_, row| {
+                let bytes = row
+                    .first_mut()
+                    .and_then(Option::take)
+                    .filter(|b| !b.is_empty())
+                    .ok_or(DumpProblem::Syntax("empty or NULL mapped MariaDB cell"))?;
+                if cells.len() == max_rows {
+                    return Err(DumpProblem::Limit("selected rows"));
+                }
+                remaining = remaining
+                    .checked_sub(bytes.len() + 4)
+                    .ok_or(DumpProblem::Limit("framed selected bytes"))?;
+                cells.push(bytes);
+                Ok(())
+            },
+        )?;
         if format!("{:x}", hash.finalize()) != expected {
             return Err("MariaDB source digest changed".into());
         }
-        self.check_table(&tables)?;
-        Ok(projection.cells)
+        Ok(cells)
     }
+}
 
-    fn check_table(&self, tables: &BTreeMap<String, Table>) -> Result<(), String> {
-        let table = tables
-            .get(&self.table)
-            .ok_or("missing mapped MariaDB table")?;
-        if tables
-            .keys()
-            .any(|name| name != &self.table && same_table(name, &self.table))
-        {
-            return Err("ambiguous MariaDB table spelling".into());
-        }
-        if table
-            .declared_columns
-            .as_ref()
-            .is_some_and(|cols| !cols.iter().any(|c| c.eq_ignore_ascii_case(&self.column)))
-        {
-            return Err("missing mapped MariaDB column".into());
-        }
-        Ok(())
-    }
+fn identifier(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_$".contains(&b))
+}
+
+fn valid_table(name: &str) -> bool {
+    name.split('.').count() <= 2 && name.split('.').all(identifier)
 }
 
 /// An unqualified name may refer to the same table as a qualified one.
@@ -92,46 +83,101 @@ pub(super) fn same_table(left: &str, right: &str) -> bool {
     }
 }
 
+type Binding<'a> = (&'a str, &'a [&'a str]);
+type Visit<'a> = dyn FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem> + 'a;
+
 pub(super) struct Selection<'a> {
-    binding: &'a MariaDbColumn,
-    cells: Vec<Vec<u8>>,
-    remaining: usize,
-    max_rows: usize,
+    bindings: &'a [Binding<'a>],
+    pub(super) visit: &'a mut Visit<'a>,
+}
+
+pub(super) struct RowLayout {
+    pub(super) binding: usize,
+    pub(super) positions: Vec<usize>,
+    pub(super) cells: Vec<Option<Vec<u8>>>,
 }
 
 impl Selection<'_> {
-    pub(super) fn position(
+    pub(super) fn layout(
         &self,
         table: &str,
         columns: Option<&[String]>,
-    ) -> Result<Option<usize>, DumpProblem> {
-        if table != self.binding.table {
+    ) -> Result<Option<RowLayout>, DumpProblem> {
+        let Some((binding, (_, keys))) = self
+            .bindings
+            .iter()
+            .enumerate()
+            .find(|(_, (name, _))| *name == table)
+        else {
             return Ok(None);
-        }
-        columns
-            .and_then(|cols| {
-                cols.iter()
-                    .position(|c| c.eq_ignore_ascii_case(&self.binding.column))
+        };
+        let positions = keys
+            .iter()
+            .map(|key| {
+                columns
+                    .and_then(|cols| cols.iter().position(|c| c.eq_ignore_ascii_case(key)))
+                    .ok_or(DumpProblem::Syntax("missing mapped MariaDB column"))
             })
-            .map(Some)
-            .ok_or(DumpProblem::Syntax("missing mapped MariaDB column"))
+            .collect::<Result<_, _>>()?;
+        Ok(Some(RowLayout {
+            binding,
+            positions,
+            cells: vec![None; keys.len()],
+        }))
     }
+}
 
-    pub(super) fn push(&mut self, value: Option<Vec<u8>>, offset: u64) -> Result<(), DumpError> {
-        let error = |problem| DumpError { offset, problem };
-        let bytes = value
-            .filter(|b| !b.is_empty())
-            .ok_or_else(|| error(DumpProblem::Syntax("empty or NULL mapped MariaDB cell")))?;
-        if self.cells.len() == self.max_rows {
-            return Err(error(DumpProblem::Limit("selected rows")));
+/// Stream selected cells in binding order. Only a complete scan returns the count of unselected rows.
+pub(crate) fn read_rows(
+    input: impl io::BufRead,
+    bindings: &[Binding<'_>],
+    mut visit: impl FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
+) -> Result<u64, String> {
+    for (index, (name, keys)) in bindings.iter().enumerate() {
+        if !valid_table(name)
+            || bindings
+                .iter()
+                .take(index)
+                .any(|(other, _)| same_table(other, name))
+        {
+            return Err("invalid or ambiguous MariaDB table binding".into());
         }
-        self.remaining = self
-            .remaining
-            .checked_sub(bytes.len() + 4)
-            .ok_or_else(|| error(DumpProblem::Limit("framed selected bytes")))?;
-        self.cells.push(bytes);
-        Ok(())
+        for (slot, key) in keys.iter().enumerate() {
+            if !identifier(key)
+                || keys
+                    .iter()
+                    .take(slot)
+                    .any(|other| other.eq_ignore_ascii_case(key))
+            {
+                return Err("invalid or repeated MariaDB column binding".into());
+            }
+        }
     }
+    let mut selection = Selection {
+        bindings,
+        visit: &mut visit,
+    };
+    let tables = scan(input, Some(&mut selection))
+        .map_err(|e| format!("MariaDB VALUES at byte {}: {}", e.offset, e.problem))?;
+    for (name, _) in bindings {
+        let table = tables.get(*name).ok_or("missing mapped MariaDB table")?;
+        if tables
+            .keys()
+            .any(|other| other != name && same_table(other, name))
+        {
+            return Err("ambiguous MariaDB table spelling".into());
+        }
+        if let Some(columns) = &table.declared_columns {
+            selection
+                .layout(name, Some(columns))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(tables
+        .iter()
+        .filter(|(name, _)| !bindings.iter().any(|(bound, _)| bound == name))
+        .map(|(_, t)| t.rows)
+        .sum())
 }
 
 struct HashReader<'a, R> {

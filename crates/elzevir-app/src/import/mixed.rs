@@ -32,11 +32,21 @@ impl std::str::FromStr for Class {
     }
 }
 
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Reader {
+    #[default]
+    PostgresCopy,
+    MariadbValues,
+}
+
 /// Explicit bindings. Each role can name its own source table and key columns.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Plan {
     version: u32,
+    #[serde(default)]
+    reader: Reader,
     #[serde(default)]
     members: Members,
     descriptions: Option<Entity>,
@@ -109,7 +119,7 @@ pub struct Report {
     pub include_movements: bool,
     /// Members scanned in deterministic order.
     pub source_members: Vec<String>,
-    /// COPY rows outside the selected bindings, including unrecognized tables.
+    /// Source rows outside the selected bindings, including unrecognized tables.
     pub outside_selection: u64,
     /// Bibliographic descriptions.
     pub descriptions: Counts,
@@ -201,7 +211,7 @@ fn entity(e: &Entity) -> (&String, [&String; 1]) {
     (&e.table, [&e.id])
 }
 
-/// Read all COPY blocks before returning any counts. Only mapped key cells enter memory.
+/// Read the entire mapped source before returning any counts. Only mapped key cells enter memory.
 /// # Errors
 /// Rejects unsupported plans, missing selected roots, ambiguous layouts and input limits.
 pub fn review(
@@ -300,8 +310,15 @@ pub fn review_set<R: BufRead>(
     }
     let mut row_count = 0;
     let mut outside = 0;
+    let mut key_bytes = 0;
     for member in &members {
-        outside += read_source(open(member)?, &mut datasets, member, &mut row_count)?;
+        let input = open(member)?;
+        outside += match plan.reader {
+            Reader::PostgresCopy => read_source(input, &mut datasets, member, &mut row_count)?,
+            Reader::MariadbValues => {
+                read_values(input, &mut datasets, member, &mut row_count, &mut key_bytes)?
+            }
+        };
     }
     let mut report = reconcile(&datasets, classes, movements, outside);
     report.source_members = members
@@ -379,6 +396,64 @@ fn read_source(
         .filter(|(name, _)| !layouts.contains_key(name.as_str()))
         .map(|(_, table)| table.rows)
         .sum())
+}
+
+fn read_values(
+    input: impl BufRead,
+    datasets: &mut [Dataset],
+    member: &str,
+    row_count: &mut usize,
+    key_bytes: &mut usize,
+) -> Result<u64, String> {
+    use super::koha_sql::DumpProblem;
+    let (bindings, mut rows): (Vec<_>, Vec<_>) = datasets
+        .iter_mut()
+        .filter(|d| !d.table.is_empty() && d.member == member)
+        .map(|d| ((d.table, d.columns.as_slice()), &mut d.rows))
+        .unzip();
+    super::inspection::mariadb_rows(input, &bindings, |index, cells| {
+        *row_count += 1;
+        if *row_count > 500_000 {
+            return Err(DumpProblem::Limit("mixed review rows"));
+        }
+        let mut row: [String; 4] = Default::default();
+        for (slot, (field, cell)) in row.iter_mut().zip(cells.iter_mut()).enumerate() {
+            let bytes = cell.take();
+            if slot == 3 {
+                *field = match bytes.as_deref() {
+                    None => "open",
+                    Some(date) if valid_sql_return(date) => "returned",
+                    _ => "",
+                }
+                .into();
+            } else if let Some(bytes) = bytes {
+                if bytes.len() > 256 {
+                    return Err(DumpProblem::Limit("mixed source key bytes"));
+                }
+                *key_bytes += bytes.len();
+                if *key_bytes > 48 * 1024 * 1024 {
+                    return Err(DumpProblem::Limit("mixed review key bytes"));
+                }
+                *field = String::from_utf8(bytes)
+                    .map_err(|_| DumpProblem::Syntax("invalid source key encoding"))?;
+            }
+        }
+        rows.get_mut(index)
+            .ok_or(DumpProblem::Syntax("invalid mapped role"))?
+            .push(row);
+        Ok(())
+    })
+}
+
+fn valid_sql_return(bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return false;
+    };
+    match bytes.len() {
+        10 => text.parse::<jiff::civil::Date>().is_ok(),
+        19 if bytes.get(10) == Some(&b' ') => text.parse::<jiff::civil::DateTime>().is_ok(),
+        _ => false,
+    }
 }
 
 // A text COPY null denotes an open loan. Blank or malformed dates require review.
