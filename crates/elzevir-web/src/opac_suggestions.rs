@@ -17,6 +17,7 @@ use elzevir_app::purchase_suggestions::{
     checked_fields, identical,
 };
 use elzevir_app::suggestion_catalog::{find_duplicate, prefill};
+use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::suggestion::{LimitRefusal, OwnSuggestion, SuggestionStatus, check_limits};
 use elzevir_web_templates::{
@@ -594,6 +595,7 @@ pub(crate) async fn create(
         instance: record,
         today,
         limits: Some(reader.settings.limits),
+        cost: SuggestionCost::default(),
     };
     let port = Arc::clone(&reader.port);
     match tokio::task::spawn_blocking(move || port.create(None, new)).await {
