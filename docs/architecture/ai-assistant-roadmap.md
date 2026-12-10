@@ -220,3 +220,14 @@ migration stores an institution binding and immutable retry receipts.
 The staff integration still owns the session-bound review, ticket issuance,
 expiry and revision checks before dispatch. Recheck server composition and
 the active staff UI work before introducing those entry points.
+
+### IA4 staff session approval
+
+At `75270039`, #468 had integrated the confirmation writer. #467 changes
+the staff catalog toolbar and #241 touches composition. The
+[session approval](../specs/catalog/ai-proposals.md#session-bound-approval)
+extends the current in-memory staff login session. It covers ticket issuance,
+stale tabs, permission loss, preview and retry. The HTTP handlers still need
+to obtain server-held evidence, render the revision and dispatch through the
+institution's writer. Recheck the active staff and composition changes before
+connecting those entry points.

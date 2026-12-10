@@ -144,6 +144,7 @@ pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::notice_text;
 pub use session::Sessions;
+pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
 pub use short_notices::{cut_to, short_notice_text};
 pub use sru::{SruEvent, SruServer};
 
