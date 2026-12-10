@@ -3,7 +3,9 @@
 //! offered, what was typed and the total (docs/specs/acquisitions/budgets.md, item 21).
 
 use elzevir_app::purchase_suggestions::SuggestionRefusal;
-use elzevir_app::suggestion_cost::{CostChoices, CostRead, SuggestionCost, SuggestionPrice};
+use elzevir_app::suggestion_cost::{
+    CostChoices, CostRead, FundChoice, SuggestionCost, SuggestionPrice,
+};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -77,10 +79,10 @@ impl TypedCost {
     }
 }
 
-/// The funds offered, grouped by budget in the order given, the typed one selected.
-fn fund_groups(t: &I18n, choices: &CostChoices, typed: &TypedCost) -> Vec<FundGroup> {
+/// `funds` grouped by budget in the order given, the one whose id is `chosen` selected.
+pub(crate) fn fund_groups(t: &I18n, funds: &[FundChoice], chosen: &str) -> Vec<FundGroup> {
     let mut groups: Vec<FundGroup> = Vec::new();
-    for fund in &choices.funds {
+    for fund in funds {
         let budget = if fund.active {
             fund.budget.clone()
         } else {
@@ -90,7 +92,7 @@ fn fund_groups(t: &I18n, choices: &CostChoices, typed: &TypedCost) -> Vec<FundGr
             value: fund.id.0.to_string(),
             label: format!("{} – {}", fund.code, fund.name),
             icon: None,
-            selected: typed.fundo.trim() == fund.id.0.to_string(),
+            selected: chosen.trim() == fund.id.0.to_string(),
         };
         match groups.last_mut() {
             Some(group) if group.budget == budget => group.choices.push(choice),
@@ -131,7 +133,7 @@ pub(crate) fn cost_fields(
         .find(|currency| currency.active)
         .map(|currency| currency.code.as_str());
     SuggestionCostFields {
-        funds: fund_groups(t, choices, typed),
+        funds: fund_groups(t, &choices.funds, &typed.fundo),
         price: typed.preco.clone(),
         currencies,
         total: stored.total.map(|total| {
