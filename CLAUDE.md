@@ -50,6 +50,7 @@ If a task is ambiguous, choose the most likely interpretation, state that choice
 - **Parity required:** due dates and the calendar, fines, the hold queue, MARC export, SIP2, and Z39.50. Koha is the oracle in these areas. Every difference is either a bug or a documented deviation.
 - **Room for improvement:** interface, configuration (typed `elzevir.toml` in place of individual preferences), and search.
 - Never translate Perl line by line. Port the rule. If Koha has an observable bug in a parity area, reproduce it and document the deviation we want to make later.
+- **The oracle must be on (Paulo, 2026-12-10).** When a step needs the Koha oracle (recording a scenario, a proof, a parity check, or revalidating one after a conflict) and the oracle is unavailable, stop. Report that the oracle is unavailable and must be turned on, and pause the work. Do not work around it, replace it with assumptions, or skip the proof step.
 
 ## Rust rules
 
@@ -123,6 +124,32 @@ Definition of Done: update the spec if behavior changed, add tests at the right 
 7. **Vertical slice.** Deliver the specification, model, command, screen, index, Koha migration, and proof in the same item. Finish each item before opening the next.
 
 Keep PRs small (up to ~500 lines) and focused on one subject. Write Conventional Commits in English, for example `feat(circ): ...` and `fix(marc): ...`. Source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`.
+
+## Concurrent work and integration
+
+Several agents and people work on `main` at the same time. Integration has two layers, kept apart on purpose ([pr-integration.md](docs/development/pr-integration.md)):
+
+- **Deterministic (GitHub Actions, [`pr-integration.yml`](.github/workflows/pr-integration.yml)).** Turns auto-merge on for every ready pull request from this repository to `main`, keeps one branch at a time up to date with `main`, and leaves one status comment on each pull request that is blocked by a conflict or failing checks. It never resolves conflicts, changes code, runs pull request code, or bypasses the rulesets (seven required checks, up to date before merging, no force push). There is no need to turn auto-merge on by hand, and agents do not copy this logic into their own steps. To keep a pull request from merging, mark it as a draft or add the `hold` label.
+- **Semantic (coding agents).** Everything below. Only an agent or a person can judge intent.
+
+### Preventing conflicts
+
+1. **Start from the latest `main`.** Fetch and branch from `origin/main` right before implementing, and merge `origin/main` again before each push when it moved.
+2. **Look for concurrent work first.** List the paths you expect to change and run `python3 -I tools/pr-integration.py overlaps <path>...` (a path ending in `/` covers its folder). Check the open pull requests it names for the same modules, interfaces, migrations, Fluent messages, specifications, and contracts in doc 04/05. When one changes what you depend on, build on its branch or wait for it, and say so in your pull request; do not reimplement or reshape its work.
+3. **Touch shared files as little as possible.** The hot spots are the `MIGRATIONS` list and the `*_VERSION` constants in `schema.rs`, `digest.rs`, `tests/data/rewind_*.sql`, `lib.rs` module lists, the Fluent `main.ftl` files, `elzevir.css`, and generated files. Add Fluent messages next to the messages of the same feature, not at the end of the file. Never hand-edit generated files; run the generator.
+4. **No unrelated changes.** No drive-by refactors, renames, reformatting, or reordering in shared files. Keep pull requests small (~500 lines), cohesive, and independently mergeable; split dependent work into a chain and name the order in each description.
+
+### Resolving conflicts
+
+When a branch is behind or conflicts, merge `origin/main` into it (never rebase or force-push a branch that others may have built on, and never push to `main`). Then:
+
+1. **Read both intents first.** For each conflicted hunk, read the commit or pull request that introduced the other side and state, in one sentence each, what both sides do. Resolve only when the result keeps both behaviors.
+2. **Never take a side blindly.** `git checkout --ours/--theirs`, `-X ours/theirs`, and deleting the other side's code to make the conflict go away are forbidden unless that side is provably obsolete; say why in the merge commit.
+3. **Reconcile, do not just concatenate.** Shared interfaces and signatures, callers on both sides, dependencies in `Cargo.toml` and `Cargo.lock` (regenerate the lock file with `cargo`), Fluent keys in both languages, tests, specifications, and contracts. Generated files are regenerated (`cargo xtask codegen`), never merged by hand.
+4. **Migrations.** Migrations already on `main` keep their numbers. Move your migrations after them: update your `*_VERSION` constants, the numbers in comments and in the rewind files' "Undo migrations" headers, your `DROP` statements in rewind order, `PRAGMA user_version` in tests, and keep both sides' entries in the digest exclusion list. Never edit or reorder a migration that is on `main`.
+5. **Look for semantic conflicts too.** A clean textual merge can still break: a renamed function used by new code, a changed rule or default, a duplicate Fluent key or route, two migrations creating the same table, an index field added on one side only. Search for uses of everything the other side changed.
+6. **Revalidate.** Run every check in "Before opening a PR" after the merge, plus the scenarios of the parity areas either side touched. If that needs the oracle and it is unavailable, follow the oracle rule above.
+7. **Escalate instead of guessing.** When intents contradict, a resolution would drop or change behavior, the conflict touches a ruleset or workflow, data or a released migration, a security boundary, or an architectural contract, or you are not sure: do not push a resolution. Add the `hold` label, explain both sides and the options in the pull request, and ask Paulo.
 
 ## Data, privacy, and secrets
 

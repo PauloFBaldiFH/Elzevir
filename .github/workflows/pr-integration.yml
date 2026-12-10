@@ -1,0 +1,97 @@
+# Deterministic pull request integration (docs/development/pr-integration.md).
+#
+# - Turns auto-merge on for every ready pull request from this repository to main.
+# - Keeps one pull request at a time up to date with main, so CI runs only for the
+#   pull request that merges next, and explains in one comment why others cannot merge.
+#
+# Safety: no job checks out or runs pull request code. `pull_request_target` runs this
+# file as it is on main, and the only checkout is of main itself, for the script.
+# GitHub's rulesets (seven required checks, up to date before merging, no force push)
+# still decide every merge; nothing here can bypass them. Conflicts are left to a
+# coding agent or a person (CLAUDE.md, "Concurrent work and integration").
+name: PR integration
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, converted_to_draft, labeled, unlabeled]
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    # Safety net for events GitHub does not deliver (for example a merge made with the
+    # workflow's own token starts no `push` run).
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to turn auto-merge on for (empty runs the update step)
+        required: false
+
+permissions: {}
+
+env:
+  # A fine-grained token of a maintainer, limited to this repository (contents and pull
+  # requests: read and write). Without it the workflow's own token is used: auto-merge
+  # still works, but branch updates and merges made with it start no CI or push runs,
+  # so branch updates are then left to agents and people.
+  GH_TOKEN: ${{ secrets.PR_INTEGRATION_TOKEN || github.token }}
+  CAN_UPDATE_BRANCHES: ${{ secrets.PR_INTEGRATION_TOKEN != '' }}
+
+jobs:
+  auto-merge:
+    name: auto-merge
+    if: >-
+      (github.event_name == 'pull_request_target'
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && (github.event.action != 'labeled' && github.event.action != 'unlabeled'
+          || github.event.label.name == 'hold'))
+      || (github.event_name == 'workflow_dispatch' && inputs.pr != '')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # enabling auto-merge and merging a pull request that is already clean
+      pull-requests: write
+    concurrency:
+      group: pr-integration-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Turn auto-merge on or off
+        env:
+          NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+        run: |
+          if [ "$ACTION" = converted_to_draft ] || { [ "$ACTION" = labeled ] && [ "$LABEL" = hold ]; }; then
+            python3 -I tools/pr-integration.py hold "$NUMBER"
+          else
+            python3 -I tools/pr-integration.py enable "$NUMBER"
+          fi
+
+  advance:
+    name: keep the next pull request up to date
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule'
+      || github.event_name == 'workflow_run'
+      || (github.event_name == 'workflow_dispatch' && inputs.pr == '')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # merging main into a pull request branch
+      pull-requests: write # status comments
+      checks: read
+    concurrency:
+      # One run at a time, each reading fresh state; a newer pending run replaces an older one.
+      group: pr-integration-advance
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Update the next branch and explain blocked pull requests
+        run: python3 -I tools/pr-integration.py advance
