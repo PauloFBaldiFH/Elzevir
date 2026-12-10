@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::serial_issues::{
     Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRefusal, IssuesError,
 };
+use elzevir_app::serial_items::ReceivedItems;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState, MAX_SKIPPED};
@@ -506,6 +507,12 @@ pub(crate) async fn save(
         skipped: command.skipped,
         carry_notes: state.inner.config.carry_notes,
         added: command.added,
+        // The form's Item blocks come with task 10.3d3; the settings apply already.
+        items: ReceivedItems {
+            blocks: Vec::new(),
+            auto_barcode: state.inner.config.auto_barcode,
+            previous_loanable: state.inner.config.previous_issue_loanable,
+        },
     };
     match tokio::task::spawn_blocking(move || port.change(actor, change)).await {
         Ok(Ok(IssueOutput::Changed { added, .. })) => {

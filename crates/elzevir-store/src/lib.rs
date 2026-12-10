@@ -132,6 +132,7 @@ mod patron_sheet;
 mod purchase_suggestions;
 mod self_registration;
 mod serial_issues;
+mod serial_item_making;
 mod serial_settings;
 mod suggestion_costs;
 mod suggestion_decisions;
