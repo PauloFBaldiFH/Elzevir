@@ -9,6 +9,7 @@ use elzevir_app::purchase_suggestions::{
     SuggestionRefusal, SuggestionsUnavailable, checked_fields, identical,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_app::suggestion_record::{ManagerChoice, SuggestionRecord, SuggestionUpdate};
 use elzevir_app::suggestion_worklist::{SuggestionBatch, Worklist, WorklistQuery};
 use elzevir_domain::catalog::{BranchId, InstanceId};
@@ -160,7 +161,8 @@ fn check_references(
 }
 
 /// Stores a pending suggestion after the checks of item 9 that need the database: the
-/// limits, for a reader, and the identical suggestion.
+/// limits, for a reader, and the identical suggestion; then the fund and price staff gave
+/// it (budgets.md, item 21).
 ///
 /// Koha: `opac/opac-suggestions.pl` (`cud-add_confirm`), `Koha::Suggestion::store`.
 fn create(
@@ -214,7 +216,16 @@ fn create(
             ],
         )
         .map_err(storage)?;
-    Ok(SuggestionId(connection.last_insert_rowid()))
+    let id = SuggestionId(connection.last_insert_rowid());
+    // Only staff give a cost: without an actor, `suggestion_costs::write` would check no
+    // more than that the fund exists, as it does for the switch, so a reader's cost is
+    // not written. The reader's form has no cost fields.
+    if let Some(staff) = actor
+        && new.cost != SuggestionCost::default()
+    {
+        crate::suggestion_costs::write(connection, Some(staff), id, &new.cost, fields.quantity)?;
+    }
+    Ok(id)
 }
 
 /// Deletes a suggestion: a reader only their own pending one (item 11); staff any but one
@@ -492,7 +503,7 @@ impl PurchaseSuggestions for ElzevirStore {
     fn cost_choices(
         &self,
         staff: StaffId,
-        kept: elzevir_app::suggestion_cost::SuggestionCost,
+        kept: SuggestionCost,
     ) -> Result<elzevir_app::suggestion_cost::CostChoices, SuggestionsUnavailable> {
         self.readers()
             .read(|c| crate::suggestion_costs::choices(c, staff, &kept))

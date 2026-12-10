@@ -13,6 +13,7 @@ use elzevir_app::purchase_suggestions::{
     SuggestionFields, SuggestionForm as ShownFields, SuggestionRefusal, checked_fields, identical,
 };
 use elzevir_app::staff::Permission;
+use elzevir_app::suggestion_cost::{CostRead, SuggestionCost};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     Notice, ReasonListView, StaffSuggestionForm, StaffSuggestionReasons, SuggestionDuplicate,
@@ -26,6 +27,7 @@ use crate::patrons::{full_name, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
+use crate::suggestion_cost::{TypedCost, cost_fields};
 use crate::{AppState, render};
 
 /// The signed-in operator with the purchase suggestions permission and the store, or the
@@ -170,6 +172,7 @@ struct StaffPage {
     holder: Option<CardHolder>,
     notice: Option<Notice>,
     duplicate: Option<SuggestionDuplicate>,
+    cost: TypedCost,
     status: StatusCode,
 }
 
@@ -179,6 +182,15 @@ async fn staff_page(
     port: Arc<dyn PurchaseSuggestions>,
     page: StaffPage,
 ) -> Response {
+    let staff = session.identity.id;
+    let cost_port = Arc::clone(&port);
+    let Ok(Ok(cost_choices)) = tokio::task::spawn_blocking(move || {
+        cost_port.cost_choices(staff, SuggestionCost::default())
+    })
+    .await
+    else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let Some(choices) = choices(state, port).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
@@ -194,6 +206,7 @@ async fn staff_page(
         }),
         inputs: inputs(t, &ShownFields::default(), &choices, &page.fields),
         duplicate: page.duplicate,
+        cost: cost_fields(t, &cost_choices, &page.cost, &CostRead::default()),
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = page.status;
@@ -260,6 +273,7 @@ pub(crate) async fn new_form(
         notice: (params.aviso.as_deref() == Some("salva"))
             .then(|| ok(t.get("staff-suggestion-saved"))),
         duplicate: None,
+        cost: TypedCost::default(),
         status: StatusCode::OK,
     };
     staff_page(&state, &session, port, page).await
@@ -292,11 +306,21 @@ async fn staff_checked(
     )
 }
 
-/// `POST /equipe/aquisicao/sugestoes/nova` (item 12).
+/// The staff form as sent: the fields and card of item 12, with the fund, price and
+/// currency of budgets.md, item 21.
+#[derive(Deserialize)]
+pub(crate) struct StaffSuggestionPost {
+    #[serde(flatten)]
+    typed: TypedSuggestion,
+    #[serde(flatten)]
+    cost: TypedCost,
+}
+
+/// `POST /equipe/aquisicao/sugestoes/nova` (item 12; budgets.md, item 21).
 pub(crate) async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<TypedSuggestion>,
+    Form(StaffSuggestionPost { typed: form, cost }): Form<StaffSuggestionPost>,
 ) -> Response {
     let (session, port) = match open(&state, &headers) {
         Ok(opened) => opened,
@@ -314,6 +338,7 @@ pub(crate) async fn create(
         holder,
         notice: Some(refused(refusal_text(t, refusal))),
         duplicate: None,
+        cost: cost.clone(),
         status: StatusCode::UNPROCESSABLE_ENTITY,
     };
     let holder = match holder_of(&port, &card).await {
@@ -324,10 +349,13 @@ pub(crate) async fn create(
         }
         Err(response) => return response,
     };
-    if let Some(refusal) = unreadable {
-        let page = refused_page(typed, holder, refusal);
-        return staff_page(&state, &session, port, page).await;
-    }
+    let new_cost = match unreadable.map_or_else(|| cost.cost(t), Err) {
+        Ok(new_cost) => new_cost,
+        Err(refusal) => {
+            let page = refused_page(typed, holder, refusal);
+            return staff_page(&state, &session, port, page).await;
+        }
+    };
     let mut fields = match staff_checked(&port, typed.clone(), holder.as_ref()).await {
         Ok(Ok(fields)) => fields,
         Ok(Err(refusal)) => {
@@ -349,6 +377,7 @@ pub(crate) async fn create(
                     holder,
                     notice: None,
                     duplicate: Some(found),
+                    cost: cost.clone(),
                     status: StatusCode::OK,
                 };
                 return staff_page(&state, &session, port, page).await;
@@ -362,6 +391,7 @@ pub(crate) async fn create(
         instance: None,
         today: today(&state),
         limits: None,
+        cost: new_cost,
     };
     let actor = session.identity.id;
     let writer = Arc::clone(&port);
