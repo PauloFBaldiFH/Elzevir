@@ -489,6 +489,16 @@ impl PurchaseSuggestions for ElzevirStore {
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
     }
 
+    fn cost_choices(
+        &self,
+        staff: StaffId,
+        kept: elzevir_app::suggestion_cost::SuggestionCost,
+    ) -> Result<elzevir_app::suggestion_cost::CostChoices, SuggestionsUnavailable> {
+        self.readers()
+            .read(|c| crate::suggestion_costs::choices(c, staff, &kept))
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
     fn update(
         &self,
         staff: StaffId,

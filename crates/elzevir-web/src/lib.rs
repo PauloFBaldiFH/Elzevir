@@ -118,6 +118,7 @@ mod staff;
 mod staff_bar;
 mod staff_profiles;
 mod suggesting;
+mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
