@@ -305,7 +305,7 @@ pub const MAX_SUBJECTS: usize = 16;
 pub enum SubjectOperand {
     /// The report's runtime integer parameter.
     Parameter,
-    /// Local subject authority identifier.
+    /// Local catalog subject identifier.
     Id(i64),
 }
 

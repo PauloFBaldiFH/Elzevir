@@ -23,7 +23,7 @@ pub enum Predicate {
     LessOrEqual(Field),
     /// Field is at least the parameter.
     GreaterOrEqual(Field),
-    /// Whether the Work has any of the listed subject authority IDs.
+    /// Whether the Work has any of the listed catalog subject IDs.
     HasAnySubject(String),
     /// Both children are true.
     And(Box<[Self; 2]>),

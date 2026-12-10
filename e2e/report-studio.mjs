@@ -64,7 +64,7 @@ try {
     const link = page.getByRole("link",{name,exact:true});
     await link.focus();
     await page.keyboard.press("Enter");
-    const ids = page.getByRole("textbox",{name:/Subject authority IDs/});
+    const ids = page.getByRole("textbox",{name:/Catalog subject IDs/});
     await ids.fill("1, 2");
     await page.locator("#studio-undo").click();
     assert.equal(await ids.inputValue(),":value");

@@ -135,7 +135,7 @@ chart groups by presence of Items. Full JSON downloads identify these population
 with `scope` values `full_works` and `full_instances`.
 
 **Works by subject** and **Items by Work subject** start with a membership filter.
-Enter a subject authority ID in the integer parameter, or edit the filter to
+Enter a local catalog subject ID (`subjects.id`) in the integer parameter, or edit the filter to
 list IDs separated by commas. A list can also include `:value`. Literal IDs
 are saved with the report. There are up to 16 operands per list and 16 distinct
 operands per query. Matching any selected ID includes the parent once, even
