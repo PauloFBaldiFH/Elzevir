@@ -17,7 +17,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args().find(|arg| {
         matches!(
             arg.as_str(),
-            "--bibliographic" | "--works" | "--instances" | "--contributions" | "--subjects"
+            "--bibliographic"
+                | "--works"
+                | "--instances"
+                | "--contributions"
+                | "--subjects"
+                | "--agents"
         )
     });
     let query = match mode.as_deref() {
@@ -28,6 +33,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("--instances") => "SELECT has_items, count(*) FROM instances_v1 GROUP BY has_items",
         Some("--contributions") => {
             "SELECT is_primary, count(DISTINCT agent_id), count(*) FROM contributions_v1 GROUP BY is_primary"
+        }
+        Some("--agents") => {
+            "SELECT has_contributions, count(*) FROM agents_v1 GROUP BY has_contributions"
         }
         Some("--subjects") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_subject(work_id,1,2) GROUP BY has_items"
@@ -66,6 +74,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     INSERT INTO work_subjects SELECT id,1,2 FROM works;",
                 )?;
             }
+            if mode.as_deref() == Some("--agents") {
+                populate_agents(&db, items)?;
+            }
             if mode.as_deref() == Some("--contributions") {
                 db.execute(
                     "INSERT INTO agents(kind,heading) VALUES (1,'Synthetic')",
@@ -101,5 +112,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{items},{},51,{p50},{p95}", warmup.sampled);
         store.shutdown()?;
     }
+    Ok(())
+}
+
+fn populate_agents(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+        INSERT INTO agents(kind,heading) SELECT 1,printf('Agent %d',n) FROM seq",
+        [count],
+    )?;
+    db.execute(
+        "INSERT INTO contributions(work_id,position,agent_id,is_primary)
+        SELECT 1,id,id,0 FROM agents WHERE id%2=0",
+        [],
+    )?;
     Ok(())
 }

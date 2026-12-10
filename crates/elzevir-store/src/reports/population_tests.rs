@@ -93,18 +93,33 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1121)
         INSERT INTO works SELECT n*2,NULL FROM seq;
         INSERT INTO instances SELECT id*10,id FROM works;
-        INSERT INTO items SELECT id,id FROM instances WHERE work_id<=2000;",
+        INSERT INTO items SELECT id,id FROM instances WHERE work_id<=2000;
+        CREATE TABLE agents(id INTEGER PRIMARY KEY, kind INTEGER);
+        CREATE TABLE contributions(agent_id INTEGER);
+        CREATE INDEX contributions_by_agent ON contributions(agent_id);
+        INSERT INTO agents SELECT id,1 FROM works;
+        INSERT INTO contributions SELECT id FROM agents WHERE id<=2000;",
     )
     .unwrap();
-    for (name, key) in [("works_v1", "work_id"), ("instances_v1", "instance_id")] {
+    for (name, key, column, flag, expected) in [
+        ("works_v1", "work_id", "hub_id", "has_items", None),
+        ("instances_v1", "instance_id", "hub_id", "has_items", None),
+        (
+            "agents_v1",
+            "agent_id",
+            "agent_kind",
+            "has_contributions",
+            Some(Cell::Integer(1)),
+        ),
+    ] {
         let blocks = Definition::try_from_sql(&format!(
-            "SELECT hub_id FROM {name} WHERE has_items=:value ORDER BY {key}"
+            "SELECT {column} FROM {name} WHERE {flag}=:value ORDER BY {key}"
         ))
         .unwrap();
         let mut pages = Vec::new();
         studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
-            assert_eq!(page.columns, ["hub_id"]);
-            assert!(page.rows.iter().all(|r| r == &[None]));
+            assert_eq!(page.columns, [column]);
+            assert!(page.rows.iter().all(|r| r.first() == Some(&expected)));
             pages.push((page.rows.len(), last));
             Ok(())
         })
@@ -207,5 +222,54 @@ fn contribution_cursor_resumes_inside_one_work_and_crosses_to_the_next() {
                 .collect::<Vec<_>>();
             assert_eq!(row, &expected);
         }
+    }
+}
+
+#[test]
+fn agents_remain_distinct_across_roles_and_works_and_include_unused_agents() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE agents(id INTEGER PRIMARY KEY, kind INTEGER, heading TEXT);
+         CREATE TABLE contributions(work_id INTEGER, position INTEGER, agent_id INTEGER);
+         CREATE INDEX contributions_by_agent ON contributions(agent_id);
+         INSERT INTO agents VALUES (4,1,'Same name'), (9,1,'Same name'), (12,2,'Society');
+         INSERT INTO contributions VALUES (17,0,4), (17,1,4), (20,0,4), (20,1,12);",
+    )
+    .unwrap();
+    let sql = "SELECT agent_id, agent_kind, has_contributions FROM agents_v1 ORDER BY agent_id";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    let source = InventorySource::for_version(blocks.version).unwrap();
+    let rows = studio::sample_after(&db, source, None).unwrap();
+    let truth = db
+        .prepare(
+            "SELECT a.id, a.kind, count(c.work_id)>0 FROM agents a
+         LEFT JOIN contributions c ON c.agent_id=a.id GROUP BY a.id ORDER BY a.id",
+        )
+        .unwrap()
+        .query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?]))
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<[i64; 3]>>>()
+        .unwrap();
+    assert_eq!(truth, [[4, 1, 1], [9, 1, 0], [12, 2, 1]]);
+    let expected: Vec<_> = truth
+        .into_iter()
+        .map(|row| row.map(|v| Some(Cell::Integer(v))).to_vec())
+        .collect();
+    assert_eq!(studio::preview(&rows, sql, 0).unwrap().rows, expected);
+    let mut exported = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, _| {
+        exported.extend_from_slice(&page.rows);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(exported, expected);
+    for denied in [
+        "SELECT heading FROM agents_v1",
+        "SELECT role_id FROM agents_v1",
+        "SELECT agent_kind FROM contributions_v1",
+        "SELECT agent_id FROM agents",
+        "SELECT agent_id FROM agents_v1, contributions_v1",
+    ] {
+        assert!(!studio::accepts_sql(denied), "{denied}");
     }
 }
