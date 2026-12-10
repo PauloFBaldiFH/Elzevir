@@ -4127,3 +4127,20 @@ parts-dialog-more = { $count ->
    *[other] Mais { $count } partes não aparecem: estão as 300 primeiras por título.
 }
 parts-dialog-close = Fechar
+staff-fields-hosts = Contido em
+hosts-column-host = Obra principal
+hosts-column-title = Título
+hosts-column-author = Autor
+hosts-column-publication = Publicação
+hosts-column-issn = ISSN
+hosts-column-isbn = ISBN
+hosts-column-place = Local nela (v. 2, p. 10-19)
+hosts-choose = Escolher registro…
+hosts-unchoose = Descrever em vez disso
+hosts-row-up = Subir
+host-dialog-title = Escolher o registro da obra principal
+host-dialog-chosen = Contido em
+host-dialog-none = Nenhum registro escolhido ainda.
+host-dialog-find = Busque o registro por título, autor, ISBN, código de barras ou número do registro
+host-dialog-confirm = Escolher
+edit-error-host-row = Linha { $row }:

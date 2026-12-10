@@ -1,0 +1,18 @@
+<form method="dialog" class="move-form host-form" data-endpoint="/equipe/acervo/instancia/{{ instance }}/obra-principal"{% if let Some(to) = to %} data-to="{{ to.id }}" data-title="{{ to.title }}"{% endif %}>
+  <h2 id="move-title">{{ t.get("host-dialog-title") }}</h2>
+  <dl class="move-records">
+    <dt>{{ t.get("host-dialog-chosen") }}</dt>
+    <dd>{% if let Some(to) = to %}<span class="move-title">{{ to.title }}</span>{% if let Some(imprint) = to.imprint %} <span class="muted">{{ imprint }}</span>{% endif %} <span class="muted">· {{ self.record_text(to) }}</span>{% else if !choices.is_empty() %}<span class="muted">{{ t.get("move-choose") }}</span>{% else %}<span class="muted">{{ t.get("host-dialog-none") }}</span>{% endif %}</dd>
+  </dl>
+  <div class="move-find">
+    <label for="move-query">{{ t.get("host-dialog-find") }}</label>
+    <input id="move-query" type="text" name="para" value="{{ query }}" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{ t.get("move-placeholder") }}"{% if to.is_none() %} autofocus{% endif %}>
+    <button type="button" class="move-search">{{ t.get("move-find") }}</button>
+  </div>
+  {% include "staff_move_choices.html" %}
+  <p class="move-problem" role="alert">{% if let Some(problem) = problem %}{{ t.get(problem) }}{% endif %}</p>
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate>{{ t.get("move-cancel") }}</button>
+    <button type="button" class="host-confirm"{% if to.is_none() || problem.is_some() %} disabled{% else %} autofocus{% endif %}>{{ t.get("host-dialog-confirm") }}</button>
+  </div>
+</form>

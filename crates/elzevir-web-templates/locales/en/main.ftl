@@ -4141,3 +4141,20 @@ parts-dialog-more = { $count ->
    *[other] { $count } more parts are not listed: the first 300 by title are shown.
 }
 parts-dialog-close = Close
+staff-fields-hosts = Contained in
+hosts-column-host = Host
+hosts-column-title = Title
+hosts-column-author = Author
+hosts-column-publication = Publication
+hosts-column-issn = ISSN
+hosts-column-isbn = ISBN
+hosts-column-place = Place in it (v. 2, p. 10-19)
+hosts-choose = Choose a record…
+hosts-unchoose = Describe instead
+hosts-row-up = Move up
+host-dialog-title = Choose the host record
+host-dialog-chosen = Contained in
+host-dialog-none = No record chosen yet.
+host-dialog-find = Find the record by title, author, ISBN, barcode or record number
+host-dialog-confirm = Choose
+edit-error-host-row = Row { $row }:

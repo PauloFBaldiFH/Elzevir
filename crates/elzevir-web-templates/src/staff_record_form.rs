@@ -439,6 +439,12 @@ pub enum ColumnKind {
     /// One of `options`, or "Other…" with a code typed, such as the source code of a
     /// classification scheme (editing.md, item 49). The value sent is the code.
     Coded(Vec<FormOption>),
+    /// The host a kept "Contained in" row names, shown as the value's text and sent as
+    /// nothing (parts-and-host.md, item 21).
+    HostKept,
+    /// The button that chooses a record as the host of a new "Contained in" row, and the
+    /// title of the one chosen (parts-and-host.md, item 21).
+    HostChooser,
 }
 
 /// One choice of a select.

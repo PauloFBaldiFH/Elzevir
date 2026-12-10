@@ -19,6 +19,7 @@ use elzevir_app::editing::{
     Edit, EditFailed, FieldError, IsbnCheck, check_isbn, validate_instance_changes,
     validate_work_changes,
 };
+use elzevir_app::host_editing::{HostRefusal, HostRow};
 use elzevir_app::instance_move::Removed;
 use elzevir_app::items::RowRefusal;
 use elzevir_app::listing::{FamilyCursor, FamilyHead, sort_key};
@@ -61,6 +62,11 @@ pub(crate) enum FormChange<C> {
         #[serde(rename = "Classifications")]
         rows: Vec<ClassificationRow>,
     },
+    /// `{"Hosts": [...]}`: an Instance's "Contained in" rows (parts-and-host.md, item 21).
+    Hosts {
+        #[serde(rename = "Hosts")]
+        rows: Vec<HostRow>,
+    },
     /// Any other change.
     Model(C),
 }
@@ -73,6 +79,7 @@ fn read_rows<M, C>(
     model: fn(M) -> C,
     statements: fn(String, Vec<Statement>) -> C,
     classifications: fn(&[ClassificationRow]) -> Result<Vec<C>, FieldError>,
+    hosts: fn(Vec<HostRow>) -> Result<C, FieldError>,
 ) -> Result<Vec<C>, Vec<FieldError>> {
     let mut errors = Vec::new();
     let mut read = Vec::new();
@@ -81,6 +88,10 @@ fn read_rows<M, C>(
             FormChange::Model(change) => read.push(model(change)),
             FormChange::Classifications { rows } => match classifications(&rows) {
                 Ok(changes) => read.extend(changes),
+                Err(error) => errors.push(error),
+            },
+            FormChange::Hosts { rows } => match hosts(rows) {
+                Ok(change) => read.push(change),
                 Err(error) => errors.push(error),
             },
             FormChange::Statements { rows } => match statements_of(kind, &rows) {
@@ -109,6 +120,7 @@ pub(crate) fn work_changes(
             statements,
         },
         |rows| changes_of(rows).map(Vec::from),
+        not_of_an_instance,
     )
 }
 
@@ -117,6 +129,15 @@ pub(crate) fn work_changes(
 fn not_of_a_work<C>(_: &[ClassificationRow]) -> Result<Vec<C>, FieldError> {
     Err(FieldError {
         field: "classification",
+        message_key: "edit-error-statement",
+    })
+}
+
+/// "Contained in" rows sent for anything but an Instance: only an Instance has a host
+/// (parts-and-host.md, item 1).
+fn not_of_an_instance<C>(_: Vec<HostRow>) -> Result<C, FieldError> {
+    Err(FieldError {
+        field: "hosts",
         message_key: "edit-error-statement",
     })
 }
@@ -134,6 +155,11 @@ pub(crate) fn instance_changes(
             statements,
         },
         not_of_a_work,
+        |rows| {
+            Ok(InstanceChange::Hosts(
+                rows.into_iter().map(HostRow::choice).collect(),
+            ))
+        },
     )
 }
 
@@ -143,6 +169,9 @@ struct FieldMessage {
     field: &'static str,
     key: &'static str,
     message: String,
+    /// The refused row of a field of rows, from 0, when the refusal names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    row: Option<usize>,
 }
 
 /// The answer to an accepted edit: the new version of what was edited.
@@ -432,6 +461,7 @@ pub(crate) async fn edit_described(
             statements,
         },
         not_of_a_work,
+        not_of_an_instance,
     );
     let changes = match read {
         Ok(changes) => changes,
@@ -499,6 +529,34 @@ pub(crate) fn invalid(state: &AppState, errors: &[FieldError]) -> Response {
             field: error.field,
             key: error.message_key,
             message: t.get(error.message_key),
+            row: None,
+        })
+        .collect();
+    let invalid = Invalid {
+        errors,
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
+/// Host rows the store refused, each beside the "Contained in" field with its row
+/// (parts-and-host.md, items 4 and 22).
+fn invalid_hosts(state: &AppState, refusals: &[HostRefusal]) -> Response {
+    let t = &state.inner.i18n;
+    let errors = refusals
+        .iter()
+        .map(|refusal| {
+            let key = refusal.problem.message_key();
+            let row = t.get_numbers(
+                "edit-error-host-row",
+                &[("row", u64::try_from(refusal.row + 1).unwrap_or(u64::MAX))],
+            );
+            FieldMessage {
+                field: "hosts",
+                key,
+                message: format!("{row} {}", t.get(key)),
+                row: Some(refusal.row),
+            }
         })
         .collect();
     let invalid = Invalid {
@@ -630,6 +688,9 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
                 message_key: refusal.message_key(),
             }],
         ),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::Hosts(refusals)))) => {
+            invalid_hosts(state, &refusals)
+        }
         Ok(Err(EditFailed::Refused(CatalogRefusal::BatchItems(refusals)))) => {
             invalid_items(state, &refusals)
         }
@@ -687,6 +748,7 @@ fn heading_taken(
             field: "heading",
             key,
             message: t.get(key),
+            row: None,
         }],
         merge: renamed.map(|renamed| MergeLink {
             endpoint: crate::authority_merge::endpoint(renamed),

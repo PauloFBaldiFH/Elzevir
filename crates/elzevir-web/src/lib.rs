@@ -54,6 +54,8 @@ mod history;
 mod hold_history;
 mod hold_reasons;
 mod holds_to_pull;
+mod host_choice;
+mod host_field;
 mod host_parts;
 mod hub_series;
 mod icons;
@@ -1251,6 +1253,10 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/mover",
             get(instance_move::dialog).post(instance_move::move_instance),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/obra-principal",
+            get(host_choice::dialog),
         )
         .route(
             "/equipe/acervo/matriz/{id}/serie",
