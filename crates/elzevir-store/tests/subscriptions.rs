@@ -10,7 +10,10 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
+use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog::StatementReader;
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::registries::{RegistryChange, RegistryEntry, RegistryRefusal};
 use elzevir_app::serials::{
     FrequencyId, PatternId, SerialCommand, SerialRefusal, SerialRow, SerialSettings,
     SerialSettingsError,
@@ -20,12 +23,12 @@ use elzevir_app::subscriptions::{
     ExpectedIssueRow, SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionLanguage,
     SubscriptionOutput, SubscriptionRefusal, Subscriptions, SubscriptionsError,
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use elzevir_domain::serial::frequency::Count;
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_domain::statement::{EntityKind, EntityRef};
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 
 const LIBRARIAN: StaffId = StaffId(1);
@@ -46,6 +49,7 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
                                              (1, 'edit_subscriptions'), (1, 'delete_subscriptions'),
                                              (1, 'serial_settings');
          INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Bairro');
+         INSERT INTO circulation_policies (id, name) VALUES (1, 'Periódicos'), (2, 'Empréstimo');
          INSERT INTO sublocations (id, branch_id, name) VALUES (1, 1, 'Hemeroteca'), (2, 2, 'Sala');
          INSERT INTO collections (id, branch_id, name) VALUES (1, 1, 'Periódicos'), (2, 2, 'Geral');
          INSERT INTO works (id, title) VALUES (1, 'A fictional journal'), (2, 'A fictional review');
@@ -85,6 +89,8 @@ fn draft() -> SubscriptionDraft {
         sublocation: Some(SublocationId(1)),
         collection: Some(CollectionId(1)),
         adds_items: true,
+        item_policy: None,
+        previous_policy: None,
         frequency: MONTHLY,
         pattern: NUMBER,
         language: Some(SubscriptionLanguage::Portuguese),
@@ -254,6 +260,14 @@ fn records_that_do_not_exist_or_do_not_agree_are_refused() {
         (
             |draft| draft.collection = Some(CollectionId(2)),
             SubscriptionRefusal::CollectionOfAnotherBranch,
+        ),
+        (
+            |draft| draft.item_policy = Some(PolicyId(99)),
+            SubscriptionRefusal::UnknownPolicy,
+        ),
+        (
+            |draft| draft.previous_policy = Some(PolicyId(99)),
+            SubscriptionRefusal::UnknownPolicy,
         ),
         (
             |draft| draft.frequency = FrequencyId(99),
@@ -467,4 +481,56 @@ fn a_frequency_or_pattern_in_use_cannot_be_deleted() {
         },
     )
     .unwrap();
+}
+
+#[test]
+fn the_policies_of_new_items_and_previous_issues_are_kept_and_in_use() {
+    let (_dir, store, db) = institution();
+    let mut with_policies = draft();
+    with_policies.item_policy = Some(PolicyId(1));
+    with_policies.previous_policy = Some(PolicyId(2));
+    let id = create(&store, with_policies.clone()).unwrap();
+    assert_eq!(
+        store.subscription(id).unwrap().unwrap().draft,
+        with_policies
+    );
+    let delete_policy = |policy| {
+        store
+            .submit(WriteCommand::Catalog(CatalogCommand::ChangeRegistry(
+                RegistryChange::Delete(RegistryEntry::Policy(policy)),
+            )))
+            .unwrap()
+            .wait()
+    };
+    for policy in [PolicyId(1), PolicyId(2)] {
+        assert!(
+            matches!(
+                delete_policy(policy),
+                Err(CommandFailed::Rejected(WriteRefusal::Catalog(
+                    elzevir_app::catalog::CatalogRefusal::Registry(RegistryRefusal::InUse)
+                )))
+            ),
+            "a subscription uses policy {policy:?}"
+        );
+    }
+    let mut only_previous = with_policies;
+    only_previous.item_policy = None;
+    edit(&store, id, only_previous.clone(), None).unwrap();
+    assert_eq!(
+        store.subscription(id).unwrap().unwrap().draft,
+        only_previous
+    );
+    assert!(matches!(
+        delete_policy(PolicyId(1)),
+        Ok(WriteOutput::Catalog(_))
+    ));
+    let mut without = only_previous;
+    without.previous_policy = None;
+    edit(&store, id, without, None).unwrap();
+    assert_eq!(
+        version_of(&db, "SELECT count(*) FROM subscription_policies"),
+        0,
+        "a subscription without policies has no row"
+    );
+    delete(&store, id).unwrap();
 }

@@ -71,7 +71,9 @@ const POLICIES: Table = Table {
     rename: "UPDATE circulation_policies SET name = ?2, row_version = row_version + 1
              WHERE id = ?1",
     users: "SELECT (SELECT count(*) FROM items WHERE policy_id = ?1)
-                 + (SELECT count(*) FROM circulation_rules WHERE policy_id = ?1)",
+                 + (SELECT count(*) FROM circulation_rules WHERE policy_id = ?1)
+                 + (SELECT count(*) FROM subscription_policies
+                    WHERE new_items = ?1 OR previous_issues = ?1)",
     delete: "DELETE FROM circulation_policies WHERE id = ?1",
 };
 

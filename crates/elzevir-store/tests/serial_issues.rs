@@ -68,6 +68,8 @@ fn subscribe(library: &Library, frequency: FrequencyId) -> SubscriptionId {
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
         frequency,
         pattern: NUMBER,
         language: None,
@@ -542,6 +544,7 @@ fn the_migration_keeps_the_issues_and_lets_subscription_editors_receive() {
          INSERT INTO serial_issues (id, subscription_id, status, planned, published,
              value_x, value_y, value_z)
              VALUES (5, 1, 'expected', '2026-01-15', '2026-01-15', 1, 0, 0);
+         DROP TABLE serial_items; DROP TABLE subscription_policies;
          DROP TABLE subscription_history; DROP TABLE instance_parts; DROP TABLE part_keys;
          DROP TABLE content_versions; PRAGMA user_version = 143;",
     )

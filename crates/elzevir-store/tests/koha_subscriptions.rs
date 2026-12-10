@@ -16,9 +16,9 @@ use elzevir_app::patrons::PatronCommand;
 use elzevir_app::serials::{SerialCommand, SerialSettings};
 use elzevir_app::subscriptions::{
     SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionOutput,
-    SubscriptionRefusal, Subscriptions, SwitchMissing,
+    SubscriptionRefusal, Subscriptions, SwitchMissing, UnmappedTypes,
 };
-use elzevir_domain::catalog::MatchRule;
+use elzevir_domain::catalog::{MatchRule, PolicyId};
 use elzevir_domain::serial::numbering::CalendarNames;
 use elzevir_domain::serial::prediction::Length;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -31,7 +31,8 @@ const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sq
 
 /// A monthly frequency and a numbering pattern; subscription 1 receives record 501 at
 /// branch `CTR`, shelved at `PER` in collection `REV`, where the counters stand at 7 after
-/// three issues of 12; 2 names record 999, which did not come; 3 names branch `ZZZ`,
+/// three issues of 12, its new Items of item type `PERIOD` (a switched policy) and its
+/// previous issues of `ANTIGO` (none); 2 names record 999, which did not come; 3 names branch `ZZZ`,
 /// which the library does not have; 4 has no frequency.
 const SERIALS: &str = "
 CREATE TABLE `subscription_frequencies` (`id` int, `description` mediumtext,
@@ -54,16 +55,16 @@ CREATE TABLE `subscription` (`subscriptionid` int, `biblionumber` int,
   `innerloop2` int, `innerloop3` int, `countissuesperunit` int, `firstacquidate` date,
   `startdate` date, `numberlength` int, `weeklength` int, `monthlength` int,
   `enddate` date, `graceperiod` int, `irregularity` mediumtext, `skip_serialseq` tinyint,
-  `closed` int);
+  `closed` int, `itemtype` varchar(10), `previousitemtype` varchar(10));
 INSERT INTO `subscription` VALUES
   (1,501,'CTR','PER','REV',1,'050 R454','Na hemeroteca.',NULL,7,1,'pt-BR',7,NULL,NULL,
-   0,0,0,1,'2026-01-15','2026-01-15',12,0,0,'2027-01-15',5,'',0,0),
+   0,0,0,1,'2026-01-15','2026-01-15',12,0,0,'2027-01-15',5,'',0,0,'PERIOD','ANTIGO'),
   (2,999,'CTR',NULL,NULL,0,NULL,NULL,NULL,7,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0),
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL),
   (3,501,'ZZZ',NULL,NULL,0,NULL,NULL,NULL,7,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0),
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL),
   (4,501,'CTR',NULL,NULL,0,NULL,NULL,NULL,NULL,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0);
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL);
 ";
 
 fn the_plan() -> KohaPlan {
@@ -101,7 +102,9 @@ fn institution(plan: &KohaPlan) -> (tempfile::TempDir, ElzevirStore, Connection)
     let db = Connection::open(path).unwrap();
     db.execute_batch(
         "INSERT INTO works (id, title) VALUES (1, 'Revista do vale');
-         INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Revista do vale');",
+         INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Revista do vale');
+         INSERT INTO circulation_policies (id, name) VALUES (30, 'Periódicos');
+         INSERT INTO koha_codes (kind, local_id, code) VALUES (4, 30, 'PERIOD');",
     )
     .unwrap();
     db.execute(
@@ -145,7 +148,12 @@ fn a_koha_subscription_comes_where_its_counters_stand() {
     let (_dir, store, db) = institution(&plan);
     let outcomes = switch(&store, &plan);
     let [
-        (1, Ok(SubscriptionOutput::Switched { id, again: false })),
+        (
+            1,
+            Ok(SubscriptionOutput::Switched {
+                id, again: false, ..
+            }),
+        ),
         ..,
     ] = outcomes.as_slice()
     else {
@@ -225,6 +233,38 @@ fn a_koha_subscription_comes_where_its_counters_stand() {
             "SELECT count(*) FROM effect_outbox WHERE kind = 'serials.reindex_subscription'"
         ),
         1
+    );
+}
+
+#[test]
+fn koha_item_types_become_the_policies_of_new_items_and_previous_issues() {
+    let plan = the_plan();
+    let (_dir, store, _db) = institution(&plan);
+    let outcomes = switch(&store, &plan);
+    let [
+        (
+            1,
+            Ok(SubscriptionOutput::Switched {
+                id,
+                again: false,
+                unmapped,
+            }),
+        ),
+        ..,
+    ] = outcomes.as_slice()
+    else {
+        panic!("subscription 1 comes, got {outcomes:?}");
+    };
+    let draft = store.subscription(*id).unwrap().unwrap().draft;
+    assert_eq!(draft.item_policy, Some(PolicyId(30)), "PERIOD is a policy");
+    assert_eq!(draft.previous_policy, None, "ANTIGO names no policy");
+    assert_eq!(
+        *unmapped,
+        UnmappedTypes {
+            new_items: false,
+            previous_issues: true
+        },
+        "the report lists ANTIGO"
     );
 }
 

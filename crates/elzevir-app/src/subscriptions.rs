@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Commands on serial subscriptions (docs/specs/serials/subscriptions.md).
 
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use elzevir_domain::serial::frequency::Count;
 use elzevir_domain::serial::subscription::Terms;
 use jiff::civil::Date;
@@ -57,6 +57,11 @@ pub struct SubscriptionDraft {
     pub collection: Option<CollectionId>,
     /// Whether receiving an issue adds Items.
     pub adds_items: bool,
+    /// The circulation policy of new Items (Koha: `itemtype`).
+    pub item_policy: Option<PolicyId>,
+    /// The circulation policy a previous issue's Item takes when it becomes loanable
+    /// (Koha: `previousitemtype`; docs/specs/serials/receiving.md, item 23).
+    pub previous_policy: Option<PolicyId>,
     /// The frequency.
     pub frequency: FrequencyId,
     /// The numbering pattern.
@@ -182,7 +187,19 @@ pub enum SubscriptionOutput {
         id: SubscriptionId,
         /// Whether an earlier switch brought it, so it was left as it is.
         again: bool,
+        /// Koha's item types that name no switched circulation policy (item 25).
+        unmapped: UnmappedTypes,
     },
+}
+
+/// Which of a Koha subscription's item types name no switched circulation policy, so the
+/// subscription was written without that policy (item 25).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UnmappedTypes {
+    /// `itemtype`, the policy of new Items.
+    pub new_items: bool,
+    /// `previousitemtype`, the policy of previous issues.
+    pub previous_issues: bool,
 }
 
 /// What a Koha subscription needs that did not arrive (item 25.3).
@@ -232,6 +249,9 @@ pub enum SubscriptionRefusal {
     /// The collection is not one of the branch's.
     #[error("the collection is not one of the branch's")]
     CollectionOfAnotherBranch,
+    /// No such circulation policy.
+    #[error("no such circulation policy")]
+    UnknownPolicy,
     /// No such frequency.
     #[error("no such frequency")]
     UnknownFrequency,
@@ -269,6 +289,7 @@ impl SubscriptionRefusal {
             Self::UnknownBranch => "subscription-unknown-branch",
             Self::SublocationOfAnotherBranch => "subscription-sublocation-of-another-branch",
             Self::CollectionOfAnotherBranch => "subscription-collection-of-another-branch",
+            Self::UnknownPolicy => "subscription-unknown-policy",
             Self::UnknownFrequency => "subscription-unknown-frequency",
             Self::UnknownPattern => "subscription-unknown-pattern",
             Self::RetiredFrequency => "subscription-retired-frequency",
