@@ -169,9 +169,10 @@ pub use staff_reports::{
 };
 pub use staff_serials::{
     CounterFields, DeleteConfirm, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
-    SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialFrequencyForm,
-    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptionIssues,
-    StaffSubscriptions, SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+    ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving,
+    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
+    SubscriptionLink, SubscriptionRow,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,

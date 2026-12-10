@@ -37,6 +37,8 @@ pub struct Issue {
     pub note: Option<String>,
     /// The version a change sends back.
     pub row_version: i64,
+    /// How many Items it has (item 22.1; Koha: `serialitems`).
+    pub items: u32,
 }
 
 /// What a change does to one issue (items 4 and 13).

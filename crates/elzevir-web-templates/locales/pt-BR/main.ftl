@@ -3545,6 +3545,11 @@ subscription-issues-done = { $count ->
    *[other] { $count } fascículos alterados.
 }
 subscription-issues-done-added = O fascículo não previsto foi acrescentado.
+subscription-issues-done-items = { $count ->
+    [one] { $count } exemplar criado.
+   *[other] { $count } exemplares criados.
+}
+subscription-issues-done-taken = O código de barras { $barcode } de { $issue } já está em uso: esse exemplar não foi criado.
 subscription-issues-done-deleted = { $count ->
     [one] { $count } fascículo apagado.
    *[other] { $count } fascículos apagados.
@@ -3586,6 +3591,24 @@ receive-skipped-hint = Para fascículos que saíram, mas que a biblioteca nunca 
 receive-save = Salvar
 receive-cancel = Cancelar
 receive-bad-date = Uma data não é válida.
+receive-items-title = Exemplares deste fascículo
+receive-items-hint = Criados quando o fascículo é salvo como recebido, um por cópia, com o que a assinatura define.
+receive-items-branch = Biblioteca
+receive-items-policy = Política de circulação
+receive-items-choose = Escolha…
+receive-items-call-number = Número de chamada
+receive-items-enumeration = Numeração no exemplar
+receive-items-barcode = Código de barras do primeiro exemplar
+receive-items-barcode-auto = Vazio: numerado automaticamente. As cópias seguintes continuam a partir dele.
+receive-items-barcode-none = Vazio: sem código de barras. As cópias seguintes continuam a partir de um código digitado.
+receive-items-copy-number = Número da cópia
+receive-items-copies = Cópias
+receive-items-made = { $count ->
+    [one] Este fascículo tem 1 exemplar.
+   *[other] Este fascículo tem { $count } exemplares.
+}
+receive-items-see = Ver os exemplares
+receive-items-required = Escolha a biblioteca e a política de circulação dos exemplares.
 issue-bad-number = A numeração precisa ter de 1 a 255 caracteres.
 issue-published-on-too-long = A data como impressa tem no máximo 255 caracteres.
 issue-note-too-long = A nota tem no máximo 2.000 caracteres.

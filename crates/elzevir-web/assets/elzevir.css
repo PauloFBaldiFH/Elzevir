@@ -2895,6 +2895,12 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .receive-fields .receive-note { grid-column: span 3; }
 .receive-issue [aria-invalid="true"] { border-color: var(--elzevir-color-out-text); }
 .receive-errors { color: var(--elzevir-color-out-text); font-weight: 600; font-size: 0.9rem; }
+.receive-items { margin: 14px 0 0; padding: 12px 14px 14px; border: 1px dashed var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-bg); min-width: 0; }
+.receive-items[hidden] { display: none; }
+.receive-items legend { font-size: 0.95rem; }
+.receive-field-hint { font-weight: 400; font-size: 0.8rem; }
+.receive-fields .receive-barcode { grid-column: span 2; }
+.receive-items-made { margin: 12px 0 0; font-size: 0.92rem; }
 .receive-skip { display: grid; gap: 4px; max-width: 32rem; }
 .receive-skip label { font-weight: 600; }
 .receive-skip input { width: 6rem; font: inherit; }
@@ -2908,6 +2914,8 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 @media (max-width: 560px) {
   .receive-issue { padding: 12px; }
   .receive-fields { grid-template-columns: 1fr; }
+  .receive-fields .receive-barcode { grid-column: 1 / -1; }
+  .receive-items { padding: 10px; }
 }
 
 /* The library's pages a search found, above the results (page-builder.md, item 34). */
