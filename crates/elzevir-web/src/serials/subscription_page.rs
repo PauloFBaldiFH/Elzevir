@@ -41,7 +41,7 @@ const LATEST_ISSUES: usize = 3;
 /// What the page reads.
 pub(super) struct Read {
     pub(super) line: SubscriptionLine,
-    codes: CodeLists,
+    pub(super) codes: CodeLists,
     frequency: Option<Frequency>,
     pub(super) pattern: Option<Pattern>,
 }

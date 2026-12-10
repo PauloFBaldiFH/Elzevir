@@ -521,16 +521,20 @@
   else start();
 })();
 
-// The receiving form (docs/specs/serials/receiving.md, item 29): as Koha's form does,
-// choosing "arrived" or "claimed" puts today in the issue's planned date, and any other
-// state puts back the date it had.
+// The receiving form (docs/specs/serials/receiving.md, items 22.1 and 29): as Koha's form
+// does, choosing "arrived" or "claimed" puts today in the issue's planned date, and any
+// other state puts back the date it had; the issue's Item block shows only while it is
+// arrived, the only state that makes Items.
 (() => {
   const RECEIPTS = new Set(["arrived", "claimed"]);
   document.addEventListener("change", (event) => {
     const select = event.target;
     if (!(select instanceof HTMLSelectElement) || !select.matches("[data-receive-state]")) return;
+    const block = select.closest("[data-receive-block]");
+    const items = block?.querySelector("[data-receive-items]");
+    if (items instanceof HTMLElement) items.hidden = select.value !== "arrived";
     const form = select.closest("form[data-receive-today]");
-    const planned = select.closest("[data-receive-block]")?.querySelector("input[data-receive-planned]");
+    const planned = block?.querySelector("input[data-receive-planned]");
     if (!(form instanceof HTMLFormElement) || !(planned instanceof HTMLInputElement)) return;
     planned.value = RECEIPTS.has(select.value) ? form.dataset.receiveToday ?? "" : planned.dataset.receivePlanned ?? "";
   });

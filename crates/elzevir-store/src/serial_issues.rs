@@ -581,7 +581,8 @@ fn optional_date(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Date>>
 
 /// The columns [`issue`] reads.
 const ISSUE_COLUMNS: &str = "SELECT id, status, planned, published, in_unit, value_x, value_y,
-         value_z, number, published_on, note, row_version
+         value_z, number, published_on, note, row_version,
+         (SELECT count(*) FROM serial_items WHERE serial_items.issue_id = serial_issues.id)
      FROM serial_issues";
 
 fn issue(row: &Row<'_>) -> rusqlite::Result<Issue> {
@@ -596,6 +597,7 @@ fn issue(row: &Row<'_>) -> rusqlite::Result<Issue> {
         published_on: row.get(9)?,
         note: row.get(10)?,
         row_version: row.get(11)?,
+        items: row.get(12)?,
     })
 }
 
