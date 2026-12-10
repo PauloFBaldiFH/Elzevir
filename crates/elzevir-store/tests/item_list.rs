@@ -365,3 +365,48 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
     );
     assert_eq!(count(&store, "SELECT sum(row_version) FROM items"), before);
 }
+
+#[test]
+fn a_list_finds_its_items_by_barcode_in_any_case_or_by_number() {
+    use elzevir_app::item_list::{ItemList, ListKind, ListLine};
+    use elzevir_app::items::ItemGridSource;
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let [(first, _), (second, _), _] = three_items(&store);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "UPDATE items SET barcode = 'ABC001' WHERE id = ?1",
+        [first.0],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE items SET barcode = 'abc002' WHERE id = ?1",
+        [second.0],
+    )
+    .unwrap();
+    // Edge cases 1 and 2.
+    let list = ItemList::read(ListKind::Barcodes, "abc001 ABC002 abc002 NOPE abc001").unwrap();
+    let lines = store.listed_items(&list).unwrap();
+    let found = |line: &ListLine| match line {
+        ListLine::Found { item, .. } => Some(item.item),
+        ListLine::NotFound(_) => None,
+    };
+    assert_eq!(
+        lines.iter().map(found).collect::<Vec<_>>(),
+        [Some(first), Some(second), Some(second), None]
+    );
+    let ListLine::Found { entry, item } = &lines[0] else {
+        panic!("found");
+    };
+    assert_eq!(entry, "abc001");
+    assert_eq!(item.barcode.as_deref(), Some("ABC001"));
+    assert!(!item.title.is_empty());
+    assert_eq!(lines[3], ListLine::NotFound("NOPE".to_owned()));
+    let numbers = format!("{}\n9999999\nx\n", first.0);
+    let list = ItemList::read(ListKind::ItemNumbers, &numbers).unwrap();
+    let lines = store.listed_items(&list).unwrap();
+    assert_eq!(
+        lines.iter().map(found).collect::<Vec<_>>(),
+        [Some(first), None, None]
+    );
+}

@@ -938,6 +938,37 @@ impl elzevir_app::suggestions::AuthoritySuggestions for Suggestions {
 pub(crate) struct ItemGrid;
 
 impl elzevir_app::items::ItemGridSource for ItemGrid {
+    fn listed_items(
+        &self,
+        list: &elzevir_app::item_list::ItemList,
+    ) -> Result<Vec<elzevir_app::item_list::ListLine>, CatalogReadError> {
+        use elzevir_app::item_list::{FoundItem, ListLine};
+        // Item 3 of Instance 10 answers its barcode, in any case.
+        Ok(list
+            .entries
+            .iter()
+            .map(|entry| {
+                if entry.eq_ignore_ascii_case("000123") {
+                    ListLine::Found {
+                        entry: entry.clone(),
+                        item: FoundItem {
+                            item: elzevir_domain::catalog::ItemId(3),
+                            instance: InstanceId(10),
+                            barcode: Some("000123".to_owned()),
+                            title: "Dom Casmurro".to_owned(),
+                            call_number: Some("869.3 A848d".to_owned()),
+                            home_branch: BranchId(1),
+                            status: ItemStatus::default(),
+                            on_loan: false,
+                        },
+                    }
+                } else {
+                    ListLine::NotFound(entry.clone())
+                }
+            })
+            .collect())
+    }
+
     fn grid_items(
         &self,
         instance: InstanceId,
