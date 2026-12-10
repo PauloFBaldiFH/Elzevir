@@ -5,6 +5,9 @@ pub(crate) mod library;
 #[cfg(test)]
 mod population_tests;
 mod studio;
+#[cfg(test)]
+mod subject_tests;
+#[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
@@ -181,16 +184,16 @@ impl ReportReader for ElzevirStore {
         value: i64,
         after: Option<PageCursor>,
     ) -> Result<(Preview, Option<PageCursor>), PreviewError> {
-        let source =
-            InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
-        if after.is_some_and(|c| c.position.is_some() != (source.row_key().len() == 2)) {
+        let sql = definition.sql().ok_or(PreviewError::Refused)?;
+        let plan = studio::query_plan(&sql).ok_or(PreviewError::Refused)?;
+        if after.is_some_and(|c| c.position.is_some() != (plan.source.row_key().len() == 2)) {
             return Err(PreviewError::Refused);
         }
         let items = self
             .readers()
-            .read(|db| studio::sample_after(db, source, after))
+            .read(|db| plan.sample(db, after, value))
             .map_err(|_| PreviewError::Unavailable)?;
-        studio::block_page(&items, definition, value)
+        studio::matched_page(items, definition, value)
     }
 
     fn visit_inventory_snapshot(
@@ -207,12 +210,12 @@ impl ReportReader for ElzevirStore {
     }
 
     fn inventory_preview(&self, sql: &str, value: i64) -> Result<Preview, PreviewError> {
-        let source = studio::sql_source(sql).ok_or(PreviewError::Refused)?;
+        let plan = studio::query_plan(sql).ok_or(PreviewError::Refused)?;
         let sample = self
             .readers()
-            .read(|db| studio::sample_after(db, source, None))
+            .read(|db| plan.sample(db, None, value))
             .map_err(|_| PreviewError::Unavailable)?;
-        studio::preview(&sample, sql, value).map_err(|_| PreviewError::Refused)
+        studio::run_sample(sample, sql, value, &plan).map_err(|_| PreviewError::Refused)
     }
 
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {

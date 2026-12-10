@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff SQL is prepared only on a disposable, in-memory analytical database.
 
+use std::collections::{BTreeSet, HashSet};
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::catalog::{INTEGER_AGGREGATES, InventorySource};
+use elzevir_app::reports::catalog::{INTEGER_AGGREGATES, InventorySource, SubjectOperand};
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
@@ -64,6 +65,76 @@ pub(super) fn sample_after(
     .collect()
 }
 
+type SubjectMatches = HashSet<(i64, i64)>;
+
+/// Only references in validated calls may cause subject relationships to be copied.
+pub(super) struct QueryPlan {
+    pub(super) source: InventorySource,
+    operands: Vec<SubjectOperand>,
+}
+
+pub(super) struct Sample {
+    rows: Vec<SourceRow>,
+    subjects: SubjectMatches,
+}
+
+impl QueryPlan {
+    pub(super) fn sample(
+        &self,
+        db: &Connection,
+        after: Option<PageCursor>,
+        value: i64,
+    ) -> Result<Sample> {
+        // Parent IDs and membership must describe the same instant. Full exports
+        // already hold a read transaction across every page.
+        let tx = if !self.operands.is_empty() && db.is_autocommit() {
+            Some(db.unchecked_transaction()?)
+        } else {
+            None
+        };
+        let rows = sample_after(db, self.source, after)?;
+        let mut subjects = HashSet::new();
+        if !self.operands.is_empty() && !rows.is_empty() {
+            let work_column = self
+                .source
+                .fields()
+                .iter()
+                .position(|f| *f == Field::WorkId)
+                .ok_or(Error::InvalidQuery)?;
+            let works: BTreeSet<_> = rows
+                .iter()
+                .take(SOURCE_LIMIT)
+                .filter_map(|row| row.get(work_column).copied().flatten())
+                .collect();
+            let ids: BTreeSet<_> = self
+                .operands
+                .iter()
+                .map(|operand| match operand {
+                    SubjectOperand::Parameter => value,
+                    SubjectOperand::Id(id) => *id,
+                })
+                .collect();
+            // At most 1,000 distinct parents x 16 requested IDs. EXISTS short-circuits
+            // repeated assignments. No free-form SQL is prepared on this connection.
+            let mut stmt = db.prepare("SELECT w.value,s.value FROM json_each(?1) w CROSS JOIN json_each(?2) s
+                WHERE EXISTS(SELECT 1 FROM work_subjects ws WHERE ws.work_id=w.value AND ws.subject_id=s.value)")?;
+            subjects = stmt
+                .query_map(
+                    [
+                        serde_json::json!(works).to_string(),
+                        serde_json::json!(ids).to_string(),
+                    ],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )?
+                .collect::<Result<_>>()?;
+        }
+        if let Some(tx) = tx {
+            tx.commit()?;
+        }
+        Ok(Sample { rows, subjects })
+    }
+}
+
 /// Keep the WAL read transaction only while preparing the file. Dropping it on
 /// any exit releases the snapshot, including when the visitor cancels the export.
 pub(super) fn visit_snapshot(
@@ -72,15 +143,17 @@ pub(super) fn visit_snapshot(
     value: i64,
     visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
 ) -> Result<(), PreviewError> {
-    let relation = InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
+    let sql = definition.sql().ok_or(PreviewError::Refused)?;
+    let plan = query_plan(&sql).ok_or(PreviewError::Refused)?;
     let snapshot = source
         .transaction()
         .map_err(|_| PreviewError::Unavailable)?;
     let mut after = None;
     loop {
-        let items =
-            sample_after(&snapshot, relation, after).map_err(|_| PreviewError::Unavailable)?;
-        let (page, next) = block_page(&items, definition.clone(), value)?;
+        let items = plan
+            .sample(&snapshot, after, value)
+            .map_err(|_| PreviewError::Unavailable)?;
+        let (page, next) = matched_page(items, definition.clone(), value)?;
         visit(&page, next.is_none())?;
         if next.is_none() {
             return Ok(());
@@ -90,8 +163,8 @@ pub(super) fn visit_snapshot(
 }
 
 /// Carry the source row key even when the librarian projects only nonunique fields.
-pub(super) fn block_page(
-    items: &[SourceRow],
+pub(super) fn matched_page(
+    sample: Sample,
     mut definition: Definition,
     value: i64,
 ) -> Result<(Preview, Option<PageCursor>), PreviewError> {
@@ -113,7 +186,9 @@ pub(super) fn block_page(
         key_indices.push(index);
     }
     let query = definition.sql().ok_or(PreviewError::Refused)?;
-    let mut result = preview(items, &query, value).map_err(|_| PreviewError::Refused)?;
+    let items = &sample.rows;
+    let mut result = execute(items, &query, value, source, sample.subjects)
+        .map_err(|_| PreviewError::Refused)?;
     let next = if result.partial_result {
         let last = result.rows.last().ok_or(PreviewError::Unavailable)?;
         Some(page_cursor(source, |i| {
@@ -160,7 +235,11 @@ fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
             // SQLite uses an empty column for count(*).
             column_name.is_empty() || source.field(column_name).is_some()
         }
-        AuthAction::Function { function_name } => allowed_function(function_name),
+        AuthAction::Function { function_name } => {
+            allowed_function(function_name)
+                || (source.supports_subject_filter()
+                    && function_name.eq_ignore_ascii_case("has_any_subject"))
+        }
         _ => false,
     };
     if allowed {
@@ -170,8 +249,28 @@ fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
     }
 }
 
-fn isolate(source: InventorySource, items: &[SourceRow]) -> Result<Connection> {
+fn isolate(
+    source: InventorySource,
+    items: &[SourceRow],
+    subjects: SubjectMatches,
+) -> Result<Connection> {
     let mut db = Connection::open_in_memory()?;
+    if source.supports_subject_filter() {
+        db.create_scalar_function(
+            "has_any_subject",
+            -1,
+            rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+            move |ctx| {
+                let work: i64 = ctx.get(0)?;
+                for index in 1..ctx.len() {
+                    if subjects.contains(&(work, ctx.get(index)?)) {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            },
+        )?;
+    }
     let name = source.name();
     let columns = source
         .fields()
@@ -229,13 +328,14 @@ fn isolate(source: InventorySource, items: &[SourceRow]) -> Result<Connection> {
 // Accept one SELECT over exactly one versioned inventory source.
 // This conservative vocabulary also caps preparation complexity before SQLite runs.
 // SQLite validates the syntax and independently enforces the isolated read policy.
-pub(super) fn sql_source(sql: &str) -> Option<InventorySource> {
+pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
     if sql.len() > 4096 || !sql.is_ascii() || sql.contains("--") {
         return None;
     }
     let mut selects = 0;
     let mut source = None;
     let mut fields = Vec::new();
+    let mut operands = Vec::new();
     let mut tokens = 0;
     let mut chars = sql.as_bytes();
     while let Some((&first, rest)) = chars.split_first() {
@@ -246,6 +346,22 @@ pub(super) fn sql_source(sql: &str) -> Option<InventorySource> {
                 .count();
             let (word, tail) = chars.split_at(len);
             let identifier = std::str::from_utf8(word).ok()?;
+            if identifier.eq_ignore_ascii_case("has_any_subject") {
+                let suffix = std::str::from_utf8(tail)
+                    .ok()?
+                    .trim_ascii_start()
+                    .strip_prefix('(')?;
+                let (args, rest) = suffix.split_once(')')?;
+                let (field, list) = args.split_once(',')?;
+                if !field.trim_ascii().eq_ignore_ascii_case("work_id") {
+                    return None;
+                }
+                let parsed = SubjectOperand::parse(list)?;
+                tokens += 4 + parsed.len() * 2;
+                SubjectOperand::include(&mut operands, &parsed)?;
+                chars = rest.as_bytes();
+                continue;
+            }
             if identifier.eq_ignore_ascii_case("select") {
                 selects += 1;
             } else if let Some(relation) = InventorySource::from_name(identifier) {
@@ -280,20 +396,59 @@ pub(super) fn sql_source(sql: &str) -> Option<InventorySource> {
             tokens += 1;
         }
     }
-    source.filter(|relation| {
-        selects == 1
-            && tokens <= 256
-            && fields.iter().all(|field| relation.fields().contains(field))
-    })
+    source
+        .filter(|relation| {
+            selects == 1
+                && tokens <= 256
+                && fields.iter().all(|field| relation.fields().contains(field))
+                && (operands.is_empty() || relation.supports_subject_filter())
+        })
+        .map(|source| QueryPlan { source, operands })
 }
 
 pub(super) fn accepts_sql(sql: &str) -> bool {
-    preview(&[], sql, 0).is_ok()
+    query_plan(sql).is_some_and(|plan| execute(&[], sql, 0, plan.source, HashSet::new()).is_ok())
 }
 
+pub(super) fn run_sample(
+    sample: Sample,
+    sql: &str,
+    value: i64,
+    plan: &QueryPlan,
+) -> Result<Preview> {
+    execute(&sample.rows, sql, value, plan.source, sample.subjects)
+}
+
+#[cfg(test)]
 pub(super) fn preview(items: &[SourceRow], sql: &str, value: i64) -> Result<Preview> {
-    let source = sql_source(sql).ok_or(Error::InvalidQuery)?;
-    let db = isolate(source, items)?;
+    let plan = query_plan(sql).ok_or(Error::InvalidQuery)?;
+    execute(items, sql, value, plan.source, HashSet::new())
+}
+
+#[cfg(test)]
+pub(super) fn block_page(
+    items: &[SourceRow],
+    definition: Definition,
+    value: i64,
+) -> Result<(Preview, Option<PageCursor>), PreviewError> {
+    matched_page(
+        Sample {
+            rows: items.to_vec(),
+            subjects: HashSet::new(),
+        },
+        definition,
+        value,
+    )
+}
+
+fn execute(
+    items: &[SourceRow],
+    sql: &str,
+    value: i64,
+    source: InventorySource,
+    subjects: SubjectMatches,
+) -> Result<Preview> {
+    let db = isolate(source, items, subjects)?;
     let mut stmt = db.prepare_with_flags(sql.trim(), PrepFlags::SQLITE_PREPARE_NO_VTAB)?;
     if !stmt.readonly() || stmt.is_explain() != 0 || stmt.column_count() == 0 {
         return Err(Error::InvalidQuery);
@@ -358,6 +513,7 @@ mod tests {
         let db = isolate(
             InventorySource::Inventory,
             &[[1, 2, 3, 3, 0].map(Some).to_vec()],
+            HashSet::new(),
         )
         .unwrap();
         for statement in [
@@ -382,7 +538,7 @@ mod tests {
         let rows: Vec<_> = (1..=1000)
             .map(|id| [id, 1, 1, 1, 0].map(Some).to_vec())
             .collect();
-        let db = isolate(InventorySource::Inventory, &rows).unwrap();
+        let db = isolate(InventorySource::Inventory, &rows, HashSet::new()).unwrap();
         // Drive the VM with trusted fixture SQL to test the inner execution budget
         // independently of the smaller vocabulary of the public editor.
         let result = db.query_row(

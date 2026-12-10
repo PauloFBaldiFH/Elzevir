@@ -60,6 +60,31 @@ try {
     await newReport.click();
   }
   await templates.click();
+  for (const [name,source] of [["Works by subject","works_v1"],["Items by Work subject","inventory_v2"]]) {
+    const link = page.getByRole("link",{name,exact:true});
+    await link.focus();
+    await page.keyboard.press("Enter");
+    const ids = page.getByRole("textbox",{name:/Catalog subject IDs/});
+    await ids.fill("1, 2");
+    await page.locator("#studio-undo").click();
+    assert.equal(await ids.inputValue(),":value");
+    await page.locator("#studio-redo").click();
+    assert.equal(await ids.inputValue(),"1, 2");
+    await page.locator('button[value="to_sql"]').click();
+    const sql = await page.locator("#studio-sql").inputValue();
+    assert.ok(sql.includes("FROM " + source) && sql.includes("has_any_subject(work_id, 1, 2)"));
+    await page.locator('button[value="to_blocks"]').click();
+    assert.equal(await ids.inputValue(),"1, 2");
+    await page.locator('button[value="count"]').click();
+    const total = Number(await page.locator('p[role="status"] strong').innerText());
+    const pending = page.waitForEvent("download");
+    await page.locator('button[value="full_json"]').click();
+    const body = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+    assert.equal(body.rows.length,total);
+    assert.equal(new Set(body.rows.map(row => row[0])).size,total);
+    await newReport.click();
+    await templates.click();
+  }
   const contributions = page.getByRole("link", {name:"Contributions by Work"});
   await contributions.focus();
   await page.keyboard.press("Enter");

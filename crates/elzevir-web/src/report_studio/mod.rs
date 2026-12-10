@@ -124,6 +124,9 @@ fn screen<'a>(
             .copied()
             .map(Field::dictionary_entry)
             .collect(),
+        subject_filter: source
+            .supports_subject_filter()
+            .then_some(("has_any_subject", "studio-has-any-subject")),
         comparisons: IntegerComparison::ALL
             .map(|op| (op.block, op.label, op.symbol))
             .to_vec(),
