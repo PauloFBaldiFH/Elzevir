@@ -404,6 +404,21 @@ fn a_refused_form_comes_back_with_its_reasons_beside_the_fields() {
     }
     let refused = post(address, &session, NEW, &wrong);
     assert_status(&refused, 422);
+    // A previous-issue policy that names none is refused at its own select.
+    let mut unknown = fields(&token, "1");
+    unknown.push(("previous_policy", "999"));
+    let at_previous = post(address, &session, NEW, &unknown);
+    assert_status(&at_previous, 422);
+    assert!(
+        at_previous.contains(
+            "id=\"sub-previous-policy-error\">Choose a circulation policy from the list."
+        ),
+        "{at_previous}"
+    );
+    assert!(
+        !at_previous.contains("sub-item-policy-error"),
+        "{at_previous}"
+    );
     for (field, message) in [
         ("sub-branch-error", "Choose a library."),
         ("sub-frequency-error", "Choose a frequency."),

@@ -48,8 +48,9 @@
       </div>
       <div class="subscription-field">
         <label for="sub-previous-policy">{{ t.get("subscription-page-previous-policy") }}</label>
-        <select id="sub-previous-policy" name="previous_policy" aria-describedby="sub-previous-policy-hint"><option value="">{{ t.get("subscription-form-previous-policy-same") }}</option>{% for policy in previous_policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select>
+        <select id="sub-previous-policy" name="previous_policy" aria-describedby="sub-previous-policy-hint{% if errors.contains_key("previous_policy") %} sub-previous-policy-error{% endif %}"{% if errors.contains_key("previous_policy") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("subscription-form-previous-policy-same") }}</option>{% for policy in previous_policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select>
         <p class="form-hint" id="sub-previous-policy-hint">{{ t.get("subscription-form-previous-policy-hint") }}</p>
+        {% if let Some(message) = errors.get("previous_policy") %}<p class="field-error" id="sub-previous-policy-error">{{ message }}</p>{% endif %}
       </div>
     </div>
     <div class="subscription-fields subscription-notes-fields">

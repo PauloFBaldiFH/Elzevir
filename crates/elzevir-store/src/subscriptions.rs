@@ -109,16 +109,20 @@ pub(crate) fn check(
     )? {
         return Err(refused(SubscriptionRefusal::CollectionOfAnotherBranch));
     }
-    for policy in [draft.item_policy, draft.previous_policy]
-        .into_iter()
-        .flatten()
-    {
+    for (policy, refusal) in [
+        (draft.item_policy, SubscriptionRefusal::UnknownPolicy),
+        (
+            draft.previous_policy,
+            SubscriptionRefusal::UnknownPreviousPolicy,
+        ),
+    ] {
+        let Some(policy) = policy else { continue };
         if !exists(
             connection,
             "SELECT 1 FROM circulation_policies WHERE id = ?1",
             policy.0,
         )? {
-            return Err(refused(SubscriptionRefusal::UnknownPolicy));
+            return Err(refused(refusal));
         }
     }
     let (rule, frequency_state) = frequency_rule(connection, draft.frequency)

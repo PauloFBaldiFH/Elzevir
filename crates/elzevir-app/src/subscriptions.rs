@@ -249,9 +249,12 @@ pub enum SubscriptionRefusal {
     /// The collection is not one of the branch's.
     #[error("the collection is not one of the branch's")]
     CollectionOfAnotherBranch,
-    /// No such circulation policy.
+    /// The circulation policy of new Items does not exist.
     #[error("no such circulation policy")]
     UnknownPolicy,
+    /// The circulation policy of previous issues does not exist.
+    #[error("no such circulation policy for previous issues")]
+    UnknownPreviousPolicy,
     /// No such frequency.
     #[error("no such frequency")]
     UnknownFrequency,
@@ -289,7 +292,7 @@ impl SubscriptionRefusal {
             Self::UnknownBranch => "subscription-unknown-branch",
             Self::SublocationOfAnotherBranch => "subscription-sublocation-of-another-branch",
             Self::CollectionOfAnotherBranch => "subscription-collection-of-another-branch",
-            Self::UnknownPolicy => "subscription-unknown-policy",
+            Self::UnknownPolicy | Self::UnknownPreviousPolicy => "subscription-unknown-policy",
             Self::UnknownFrequency => "subscription-unknown-frequency",
             Self::UnknownPattern => "subscription-unknown-pattern",
             Self::RetiredFrequency => "subscription-retired-frequency",

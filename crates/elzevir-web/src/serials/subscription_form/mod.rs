@@ -380,6 +380,7 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         SubscriptionRefusal::SublocationOfAnotherBranch => "sublocation",
         SubscriptionRefusal::CollectionOfAnotherBranch => "collection",
         SubscriptionRefusal::UnknownPolicy => "item_policy",
+        SubscriptionRefusal::UnknownPreviousPolicy => "previous_policy",
         SubscriptionRefusal::UnknownFrequency | SubscriptionRefusal::RetiredFrequency => {
             "frequency"
         }

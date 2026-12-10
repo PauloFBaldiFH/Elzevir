@@ -267,7 +267,7 @@ fn records_that_do_not_exist_or_do_not_agree_are_refused() {
         ),
         (
             |draft| draft.previous_policy = Some(PolicyId(99)),
-            SubscriptionRefusal::UnknownPolicy,
+            SubscriptionRefusal::UnknownPreviousPolicy,
         ),
         (
             |draft| draft.frequency = FrequencyId(99),
