@@ -583,9 +583,6 @@ mod tests {
             ),
         )
         .unwrap();
-        let id = "d".repeat(32);
-        let source = dir.path().join(format!("elzevir-{id}.age"));
-        std::fs::write(&source, b"round trip").unwrap();
         let program = Path::new("/usr/bin/rclone");
         let session = Session {
             directory: dir.path(),
@@ -595,36 +592,43 @@ mod tests {
             progress: None,
         };
         let digest = format!("{:x}", sha2::Sha256::digest(b"round trip"));
-        session.upload(&target.folder, &source, &digest).unwrap();
-        session.browse(&target, 1).unwrap();
-        session.download(&target, &id).unwrap();
-        assert_eq!(
-            std::fs::read(downloaded(dir.path()).unwrap().1).unwrap(),
-            b"round trip"
-        );
-        let object = destination(
-            &connection,
-            &target.folder,
-            source.file_name().unwrap().to_str().unwrap(),
-        )
-        .unwrap();
-        assert!(
-            delete_confirmed(
-                dir.path(),
+        for (format, id) in [
+            (elzevir_panel::BackupFormat::Age, "d".repeat(32)),
+            (elzevir_panel::BackupFormat::Zstandard, "e".repeat(32)),
+        ] {
+            let source = dir.path().join(format.filename(&id));
+            std::fs::write(&source, b"round trip").unwrap();
+            session.upload(&target.folder, &source, &digest).unwrap();
+            session.browse(&target, 1).unwrap();
+            session.download(&target, &id).unwrap();
+            assert_eq!(
+                std::fs::read(downloaded(dir.path()).unwrap().1).unwrap(),
+                b"round trip"
+            );
+            let object = destination(
                 &connection,
-                program,
-                &object,
-                &"0".repeat(64),
-                None
+                &target.folder,
+                source.file_name().unwrap().to_str().unwrap(),
             )
-            .is_err()
-        );
-        let stored = remote
-            .path()
-            .join(&target.folder)
-            .join(source.file_name().unwrap());
-        assert!(stored.is_file());
-        delete_confirmed(dir.path(), &connection, program, &object, &digest, None).unwrap();
-        assert!(!stored.exists());
+            .unwrap();
+            assert!(
+                delete_confirmed(
+                    dir.path(),
+                    &connection,
+                    program,
+                    &object,
+                    &"0".repeat(64),
+                    None
+                )
+                .is_err()
+            );
+            let stored = remote
+                .path()
+                .join(&target.folder)
+                .join(source.file_name().unwrap());
+            assert!(stored.is_file());
+            delete_confirmed(dir.path(), &connection, program, &object, &digest, None).unwrap();
+            assert!(!stored.exists());
+        }
     }
 }

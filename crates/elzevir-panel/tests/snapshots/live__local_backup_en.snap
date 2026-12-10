@@ -28,7 +28,7 @@ expression: "screen(&panel, language)"
                                 +--------------------------------------------------------------------------+View details
                   - Scroll up                              - Scroll down
 
-           + Create backup                     Restore data                        Schedules                         Export key
+           + Create backup                     Restore data                        Schedules                        - Export key
 
 
  Click an action   ·   Tab to focus   ·   Esc to close   ·   Q to quit
