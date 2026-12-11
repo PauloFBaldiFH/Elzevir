@@ -93,6 +93,7 @@ pub use opac_account::{
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
+    SharedWith,
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Patrons' own lists on SQLite (docs/specs/opac/lists.md, items 15 to 18 and 20).
+//! Patrons' own lists on SQLite (docs/specs/opac/lists.md, items 15 to 18, 20 and, for
+//! sharing, 22 to 25).
 //!
 //! A list that a patron neither owns nor shares answers as if it did not exist (item 17).
 //! Names are checked against the lists the patron owns or shares, and lists and entries
@@ -7,8 +8,8 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_lists::{
-    Invitation, PatronList, PatronListChange, PatronListCommand, PatronListLine, PatronListOutput,
-    PatronListRefusal, PatronLists, PatronListsError,
+    Invitation, ListSharee, PatronList, PatronListChange, PatronListCommand, PatronListLine,
+    PatronListOutput, PatronListRefusal, PatronLists, PatronListsError,
 };
 use elzevir_app::record_lists::ListId;
 use elzevir_domain::patron::PatronId;
@@ -125,6 +126,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronListCommand) -> Result<Wri
         PatronListChange::Accept { key_hash } => {
             PatronListOutput::Saved(accept(connection, patron, key_hash, at)?)
         }
+        PatronListChange::RemoveSharee { list, sharee } => {
+            allowed(connection, patron, *list, ListAct::Manage)?;
+            unshare(connection, *list, *sharee)?;
+            PatronListOutput::Saved(*list)
+        }
+        PatronListChange::Leave { list } => leave(connection, patron, *list)?,
+        PatronListChange::Transfer { list, to } => {
+            allowed(connection, patron, *list, ListAct::Manage)?;
+            transfer(connection, (patron, *to), *list, at)?;
+            PatronListOutput::Saved(*list)
+        }
     };
     Ok(WriteOutput::PatronLists(output))
 }
@@ -204,6 +216,91 @@ fn accept(
         )
         .map_err(storage)?;
     Ok(list)
+}
+
+/// `sharee` no longer shares `list`; refused when they did not (item 24).
+///
+/// Koha: `opac-shelves.pl`, `cud-remove_share`.
+fn unshare(connection: &Connection, list: ListId, sharee: PatronId) -> Result<(), Failed> {
+    let removed = connection
+        .execute(
+            "DELETE FROM record_list_sharees WHERE list_id = ?1 AND patron_id = ?2",
+            params![list.0, sharee.0],
+        )
+        .map_err(storage)?;
+    if removed == 0 {
+        return Err(refused(PatronListRefusal::NotSharee(sharee)));
+    }
+    Ok(())
+}
+
+/// `patron` stops sharing `list`; its owner cannot, and a stranger learns nothing
+/// (items 17 and 24).
+fn leave(
+    connection: &Connection,
+    patron: PatronId,
+    list: ListId,
+) -> Result<PatronListOutput, Failed> {
+    match standing(connection, patron, list).map_err(storage)? {
+        Some((ListStanding::Sharee, _)) => {
+            unshare(connection, list, patron)?;
+            Ok(PatronListOutput::Saved(list))
+        }
+        Some((ListStanding::Owner, _)) => Err(refused(PatronListRefusal::OwnerStays(list))),
+        Some((ListStanding::Stranger, _)) | None => Err(refused(PatronListRefusal::Unknown(list))),
+    }
+}
+
+/// `list` passes from `former` to the sharee `to`, who stops sharing it while `former`
+/// starts; the new owner's name rule and list limit apply, and the links waiting stop
+/// working (item 25).
+///
+/// Koha: `Koha::Virtualshelf::transfer_ownership`, called from `opac-shelves.pl`,
+/// `cud-transfer`.
+fn transfer(
+    connection: &Connection,
+    (former, to): (PatronId, PatronId),
+    list: ListId,
+    at: i64,
+) -> Result<(), Failed> {
+    unshare(connection, list, to)?;
+    let name: String = connection
+        .query_row(
+            "SELECT name FROM record_lists WHERE id = ?1",
+            [list.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    let owned: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM record_lists WHERE patron_id = ?1",
+            [to.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    one_more_list(usize::try_from(owned).unwrap_or(usize::MAX)).map_err(invalid)?;
+    let name = ListName::parse(&name).map_err(invalid)?;
+    name_free(connection, to, &name, Some(list))?;
+    connection
+        .execute(
+            "UPDATE record_lists SET patron_id = ?2, changed_at = ?3, row_version = row_version + 1
+             WHERE id = ?1",
+            params![list.0, to.0, at],
+        )
+        .map_err(storage)?;
+    connection
+        .execute(
+            "INSERT INTO record_list_sharees (list_id, patron_id, accepted_at) VALUES (?1, ?2, ?3)",
+            params![list.0, former.0, at],
+        )
+        .map_err(storage)?;
+    connection
+        .execute(
+            "DELETE FROM record_list_invitations WHERE list_id = ?1",
+            [list.0],
+        )
+        .map_err(storage)?;
+    Ok(())
 }
 
 /// How `patron` stands to patron list `list` and who may change its titles; `None` when
@@ -384,7 +481,30 @@ fn read_list(
         created_at: moment(created_at)?,
         changed_at: moment(changed_at)?,
         entries: entries(connection, id)?,
+        sharees: if standing == ListStanding::Owner {
+            read_sharees(connection, id)?
+        } else {
+            Vec::new()
+        },
     }))
+}
+
+/// The patrons `list` is shared with, by given name (item 24).
+fn read_sharees(connection: &Connection, list: ListId) -> rusqlite::Result<Vec<ListSharee>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT s.patron_id, p.first_name, s.accepted_at
+         FROM record_list_sharees s JOIN patrons p ON p.id = s.patron_id
+         WHERE s.list_id = ?1 ORDER BY p.first_name COLLATE NOCASE, s.patron_id",
+    )?;
+    statement
+        .query_map([list.0], |row| {
+            Ok(ListSharee {
+                patron: PatronId(row.get(0)?),
+                name: row.get(1)?,
+                accepted_at: moment(row.get(2)?)?,
+            })
+        })?
+        .collect()
 }
 
 /// Links of `list` that still work at `at`, when `patron` owns it (item 22).

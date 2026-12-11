@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 164: kind 19 of `koha_keys`: a serial issue by `serial.serialid`, so that the switch
+-- 165: kind 19 of `koha_keys`: a serial issue by `serial.serialid`, so that the switch
 -- keeps Koha's number of each issue it brought at the edge
 -- (docs/specs/serials/receiving.md, item 24).
 CREATE TABLE koha_keys_new (

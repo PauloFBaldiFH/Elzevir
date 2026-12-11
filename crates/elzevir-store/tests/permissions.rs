@@ -170,8 +170,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Vendors
         | Permission::Funds
         | Permission::AllFunds => acquisitions_command(permission),
-        Permission::ReportSql | Permission::ReportExport => {
-            panic!("these permissions guard reads, tested with the report studio")
+        // The report permissions guard reads, tested with the report studio; no command
+        // needs deleting Items before the delete of item-batches.md, part b1b.
+        Permission::ReportSql | Permission::ReportExport | Permission::DeleteItems => {
+            panic!("{permission:?} guards no command")
         }
     }
 }

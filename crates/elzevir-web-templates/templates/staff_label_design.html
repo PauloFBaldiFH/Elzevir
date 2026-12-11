@@ -6,7 +6,7 @@
 <h1>{{ t.get("print-settings-title") }}</h1>
 <nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
-<form method="post" action="{{ form.action }}" class="label-design-layout" data-label-design>
+<form method="post" action="{{ form.action }}" class="print-sheet-layout label-design-layout" data-label-design>
 <section class="currency-form print-form" aria-labelledby="print-form-title">
   <h2 id="print-form-title">{{ title }}{% if form.retired == Some(true) %} <span class="currency-state state-archived">{{ t.get("label-designs-retired") }}</span>{% endif %}</h2>
     {# Enter in a field saves, as on the other pages, and never moves or removes an element. #}
@@ -157,6 +157,26 @@
       {% if let Some(uses) = form.uses %}<span class="currency-name">{{ uses }}</span>{% endif %}
     </div>
     {% endif %}
+</section>
+<section class="print-preview" aria-labelledby="print-preview-title">
+  <h2 id="print-preview-title">{{ t.get("print-sheets-preview") }}</h2>
+  <div class="print-preview-controls">
+    <label class="currency-field">
+      <span>{{ t.get("label-design-preview-sheet") }}</span>
+      <select name="preview_sheet">
+        {% for choice in form.preview_sheets %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="quiet" name="action" value="preview" formnovalidate>{{ t.get("print-sheets-preview-update") }}</button>
+  </div>
+  {% if let Some(note) = form.preview_note %}<p class="print-hint">{{ note }}</p>{% endif %}
+  <div class="print-preview-drawing label-design-drawing">
+  {% match form.preview %}
+  {% when Some(svg) %}{{ svg|safe }}
+  {% when None %}<p class="currency-empty">{{ t.get("print-sheets-preview-invalid") }}</p>
+  {% endmatch %}
+  </div>
+  {% for warning in form.warnings %}<p class="print-warning" role="status">{{ warning }}</p>{% endfor %}
 </section>
 </form>
 </div>

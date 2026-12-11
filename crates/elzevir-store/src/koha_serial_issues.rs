@@ -11,7 +11,7 @@ use super::{Failed, refused, storage};
 
 /// `koha_keys.kind` of a subscription (migration 141).
 const SUBSCRIPTION_KEY: i64 = 12;
-/// `koha_keys.kind` of an issue (migration 164).
+/// `koha_keys.kind` of an issue (migration 165).
 const ISSUE_KEY: i64 = 19;
 
 /// Writes one Koha subscription's issues, Item links and lists (items 24.1 to 24.5). A

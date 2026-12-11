@@ -49,6 +49,13 @@ pub(crate) fn part_codes() -> impl Iterator<Item = &'static str> {
     PART_CODES.into_iter().map(|(code, _)| code)
 }
 
+/// The parts read from the catalog with their form codes.
+pub(crate) fn read_parts() -> impl Iterator<Item = (&'static str, Part)> {
+    PART_CODES
+        .into_iter()
+        .filter_map(|(code, part)| Some((code, part?)))
+}
+
 /// A part's form code and, for a fixed text, its text.
 fn part_code(part: &Part) -> (&'static str, String) {
     match part {
@@ -226,6 +233,7 @@ pub(crate) struct Posted {
     pub(crate) down: String,
     pub(crate) outlines: bool,
     pub(crate) elements: Vec<PostedElement>,
+    pub(crate) preview_sheet: String,
     pub(crate) action: Option<String>,
 }
 
@@ -306,6 +314,7 @@ impl Posted {
                 "line_spacing" => &mut posted.line_spacing,
                 "across" => &mut posted.across,
                 "down" => &mut posted.down,
+                "preview_sheet" => &mut posted.preview_sheet,
                 _ => continue,
             };
             *field = value;

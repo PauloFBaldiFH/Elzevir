@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's own lists, as commands and a read port (docs/specs/opac/lists.md, items 15
-//! to 18, 20 and, for sharing by link, 22 and 23). A patron list is private: its owner and the patrons it is shared with
+//! to 18, 20 and, for sharing, 22 to 25). A patron list is private: its owner and the patrons it is shared with
 //! see it, and no one else learns it exists.
 //!
 //! Who may do what is pure, in [`elzevir_domain::record_list::may`]; the writer finds how
@@ -97,6 +97,26 @@ pub enum PatronListChange {
         /// SHA-256 of the link's key, in lowercase hexadecimal.
         key_hash: String,
     },
+    /// The list is no longer shared with this patron; the owner's only (item 24).
+    RemoveSharee {
+        /// The list.
+        list: ListId,
+        /// The sharee.
+        sharee: PatronId,
+    },
+    /// The patron stops sharing the list; a sharee's only (item 24).
+    Leave {
+        /// The list.
+        list: ListId,
+    },
+    /// The list passes to one of its sharees, and its owner becomes one; the owner's only
+    /// (item 25).
+    Transfer {
+        /// The list.
+        list: ListId,
+        /// The sharee who becomes its owner.
+        to: PatronId,
+    },
 }
 
 impl PatronListChange {
@@ -109,6 +129,9 @@ impl PatronListChange {
             Self::Rename { list, .. }
             | Self::Invite { list, .. }
             | Self::CancelInvitations { list }
+            | Self::RemoveSharee { list, .. }
+            | Self::Leave { list }
+            | Self::Transfer { list, .. }
             | Self::SetSort { list, .. }
             | Self::SetWhoMayChange { list, .. }
             | Self::Add { list, .. }
@@ -131,6 +154,9 @@ impl PatronListChange {
             Self::Invite { .. } => "invite",
             Self::CancelInvitations { .. } => "cancel_invitations",
             Self::Accept { .. } => "accept",
+            Self::RemoveSharee { .. } => "remove_sharee",
+            Self::Leave { .. } => "leave",
+            Self::Transfer { .. } => "transfer",
         }
     }
 }
@@ -185,6 +211,12 @@ pub enum PatronListRefusal {
     /// The patron accepting a link shares its list already (item 23).
     #[error("list {} is shared with the patron already", .0.0)]
     AlreadyShared(ListId),
+    /// The patron named does not share the list (items 24 and 25).
+    #[error("patron {} does not share the list", .0.0)]
+    NotSharee(PatronId),
+    /// The owner asked to leave their own list (item 24).
+    #[error("the owner cannot leave list {}", .0.0)]
+    OwnerStays(ListId),
 }
 
 impl PatronListRefusal {
@@ -199,6 +231,8 @@ impl PatronListRefusal {
             Self::LinkGone => "list-error-link-gone",
             Self::OwnList(_) => "list-error-own-list",
             Self::AlreadyShared(_) => "list-error-already-shared",
+            Self::NotSharee(_) => "list-error-not-sharee",
+            Self::OwnerStays(_) => "list-error-owner-stays",
         }
     }
 }
@@ -257,6 +291,20 @@ pub struct PatronList {
     pub changed_at: Timestamp,
     /// Its entries, the one added last first, as stored; the pages sort them.
     pub entries: Vec<ListEntry>,
+    /// The patrons it is shared with, by given name, for its owner; empty for a sharee
+    /// (item 24).
+    pub sharees: Vec<ListSharee>,
+}
+
+/// A patron a list is shared with, as its owner sees them (item 24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListSharee {
+    /// The patron.
+    pub patron: PatronId,
+    /// Their given name.
+    pub name: Option<String>,
+    /// When they accepted.
+    pub accepted_at: Timestamp,
 }
 
 /// A list as an invitation link shows it to the patron who opens it (item 23).
@@ -368,6 +416,8 @@ mod tests {
             PatronListRefusal::LinkGone,
             PatronListRefusal::OwnList(ListId(1)),
             PatronListRefusal::AlreadyShared(ListId(1)),
+            PatronListRefusal::NotSharee(PatronId(1)),
+            PatronListRefusal::OwnerStays(ListId(1)),
         ];
         let keys: std::collections::BTreeSet<_> = refusals
             .iter()

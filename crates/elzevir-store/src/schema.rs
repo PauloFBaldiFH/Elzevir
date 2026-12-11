@@ -951,6 +951,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("patron_lists.sql"),
     include_str!("patron_list_invitations.sql"),
     include_str!("label_designs.sql"),
+    include_str!("deleted_items.sql"),
     include_str!("koha_issue_keys.sql"),
 ];
 
