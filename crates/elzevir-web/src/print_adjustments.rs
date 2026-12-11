@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff pages of printer adjustments, the first tab of labels and cards
+//! The staff pages of printer adjustments, the second tab of labels and cards
 //! (docs/specs/catalog/labels.md, items 15 to 25).
 
 use std::sync::Arc;
@@ -38,6 +38,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(LIST, get(list))
         .route("/equipe/etiquetas/ajustes/nova", get(new).post(add))
         .route("/equipe/etiquetas/ajustes/{id}", get(show).post(change))
+        .merge(crate::print_sheets::routes())
 }
 
 /// Whether the operator may keep sheets and adjustments, for the drawer (item 25).
@@ -47,7 +48,7 @@ pub(crate) fn keeps_print_settings(state: &AppState, session: &ActiveSession) ->
 
 /// The signed-in operator with the permission and the store, or the answer that ends the
 /// request (item 25).
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn PrintSettings>), Box<Response>> {
@@ -65,14 +66,17 @@ fn open(
 
 /// The tabs of the labels and cards pages, `current` marked.
 pub(crate) fn tabs(t: &I18n, current: &str) -> Vec<PrintTab> {
-    [(LIST, "print-adjustments-title")]
-        .into_iter()
-        .map(|(url, key)| PrintTab {
-            url,
-            label: t.get(key),
-            current: url == current,
-        })
-        .collect()
+    [
+        (crate::print_sheets::LIST, "print-sheets-title"),
+        (LIST, "print-adjustments-title"),
+    ]
+    .into_iter()
+    .map(|(url, key)| PrintTab {
+        url,
+        label: t.get(key),
+        current: url == current,
+    })
+    .collect()
 }
 
 /// The decimal separator of the page's language.
@@ -96,10 +100,10 @@ pub(crate) fn unit_choices(t: &I18n, chosen: LengthUnit) -> Vec<PrintChoice> {
         .collect()
 }
 
-/// `GET /equipe/etiquetas`: the first tab.
+/// `GET /equipe/etiquetas`: the first tab, the sheets.
 async fn home(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match open(&state, &headers) {
-        Ok(_) => Redirect::to(LIST).into_response(),
+        Ok(_) => Redirect::to(crate::print_sheets::LIST).into_response(),
         Err(response) => *response,
     }
 }
@@ -375,6 +379,7 @@ fn form(
                     .iter()
                     .find(|(marked, _)| *marked == which)
                     .map(|(_, text)| text.clone()),
+                inputmode: "decimal",
             })
             .collect(),
         retired: stored.map(|stored| stored.state == RowState::Retired),
