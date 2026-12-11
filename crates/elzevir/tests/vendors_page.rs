@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The vendor pages through the running server (docs/specs/acquisitions/vendors.md, items 9
+//! and 10, test 8).
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::fmt::Write as _;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+/// A serials librarian with the vendors permission and a cataloguer without it.
+fn library(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (login, permission) in [
+        ("serials", Permission::Vendors),
+        ("cat", Permission::Cataloguing),
+    ] {
+        let created = store
+            .submit(WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: [Permission::StaffInterface, permission].into(),
+            }))
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert!(matches!(created, WriteOutput::StaffCreated(_)));
+    }
+    store.shutdown().unwrap();
+}
+
+fn csrf(page: &str) -> String {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let login_cookie = cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {login_cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
+}
+
+fn encoded(fields: &[(&str, &str)]) -> String {
+    let mut body = String::new();
+    for (name, value) in fields {
+        if !body.is_empty() {
+            body.push('&');
+        }
+        body.push_str(name);
+        body.push('=');
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() {
+                body.push(char::from(byte));
+            } else {
+                write!(body, "%{byte:02X}").unwrap();
+            }
+        }
+    }
+    body
+}
+
+fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)]) -> String {
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(address, "POST", path, &headers, &encoded(fields))
+}
+
+const LIST: &str = "/equipe/aquisicao/fornecedores";
+
+/// The `Location:` of a redirect.
+fn location(response: &str) -> String {
+    response
+        .lines()
+        .find(|line| line.to_ascii_lowercase().starts_with("location: "))
+        .and_then(|line| line.split_once(": "))
+        .unwrap()
+        .1
+        .trim()
+        .to_owned()
+}
+
+fn body(response: &str) -> &str {
+    response.split_once("\r\n\r\n").unwrap().1
+}
+
+/// Adds a vendor through the form and returns its page's path.
+fn add(address: SocketAddr, session: &str, fields: &[(&str, &str)]) -> String {
+    let form = request(address, "GET", &format!("{LIST}/novo"), session, "");
+    assert_status(&form, 200);
+    let token = csrf(&form);
+    let mut all = vec![("csrf", token.as_str())];
+    all.extend_from_slice(fields);
+    let saved = post(address, session, &format!("{LIST}/novo"), &all);
+    assert_status(&saved, 303);
+    let to = location(&saved);
+    to.split_once('?').unwrap().0.to_owned()
+}
+
+/// The list after adding "Agência Periódicos Sul" (two contacts) and an inactive
+/// "Editora Antiga".
+fn the_list_hides_inactive_vendors_and_filters_without_accents(address: SocketAddr, session: &str) {
+    let listed = request(address, "GET", LIST, session, "");
+    let html = body(&listed);
+    assert!(html.contains("Agência Periódicos Sul"), "{html}");
+    assert!(html.contains("2 contacts"), "{html}");
+    assert!(
+        !html.contains("Editora Antiga"),
+        "inactive vendors are hidden: {html}"
+    );
+    let with_inactive = request(address, "GET", &format!("{LIST}?inativos=1"), session, "");
+    assert!(body(&with_inactive).contains("Editora Antiga"));
+    let filtered = request(
+        address,
+        "GET",
+        &format!("{LIST}?nome=AGENCIA&inativos=1"),
+        session,
+        "",
+    );
+    let html = body(&filtered);
+    assert!(html.contains("Agência Periódicos Sul"), "{html}");
+    assert!(!html.contains("Editora Antiga"), "{html}");
+    assert!(html.contains("1 of 2 vendors"), "{html}");
+}
+
+#[test]
+fn vendors_are_added_listed_filtered_changed_and_deleted() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "serials");
+
+    let empty = request(address, "GET", LIST, &session, "");
+    assert_status(&empty, 200);
+    assert!(body(&empty).contains("No vendors yet"), "{empty}");
+
+    let page = add(
+        address,
+        &session,
+        &[
+            ("name", "Agência Periódicos Sul"),
+            ("active", "1"),
+            ("notes", "Assinaturas anuais"),
+            ("contact-1-name", "Ana Souza"),
+            ("contact-1-email", "ana@example.org"),
+            ("contact-1-serial_claims", "1"),
+            ("contact-1-serials_primary", "1"),
+            ("contact-2-name", "Bruno Lima"),
+            ("contact-2-phone", "(11) 5555-0100"),
+            ("contact-3-name", ""),
+        ],
+    );
+    let shown = request(address, "GET", &format!("{page}?salvo=1"), &session, "");
+    assert_status(&shown, 200);
+    let html = body(&shown);
+    assert!(html.contains("The vendor was saved."), "{html}");
+    assert!(html.contains("value=\"Ana Souza\""), "{html}");
+    assert!(
+        html.contains("name=\"contact-2-phone\" value=\"(11) 5555-0100\""),
+        "{html}"
+    );
+    // The two contacts and one empty card for the next one.
+    assert!(
+        html.contains("name=\"contact-3-name\" value=\"\""),
+        "{html}"
+    );
+    assert!(!html.contains("name=\"contact-4-name\""), "{html}");
+    assert!(html.contains("__N__"), "the card the page copies");
+
+    add(address, &session, &[("name", "Editora Antiga")]);
+    the_list_hides_inactive_vendors_and_filters_without_accents(address, &session);
+
+    // A stale save is refused; the current version saves.
+    let token = csrf(&shown);
+    let stale = post(
+        address,
+        &session,
+        &page,
+        &[
+            ("csrf", &token),
+            ("row_version", "0"),
+            ("name", "Agência Sul"),
+        ],
+    );
+    assert_status(&stale, 422);
+    assert!(
+        body(&stale).contains("Someone changed this vendor"),
+        "{stale}"
+    );
+    let saved = post(
+        address,
+        &session,
+        &page,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("name", "Agência Sul"),
+            ("active", "1"),
+        ],
+    );
+    assert_status(&saved, 303);
+
+    let deleted = post(
+        address,
+        &session,
+        &format!("{page}/apagar"),
+        &[("csrf", &token), ("row_version", "2")],
+    );
+    assert_status(&deleted, 303);
+    let after = request(address, "GET", &location(&deleted), &session, "");
+    assert!(
+        body(&after).contains("The vendor Agência Sul was deleted."),
+        "{after}"
+    );
+    assert_status(&request(address, "GET", &page, &session, ""), 404);
+}
+
+#[test]
+fn a_refused_contact_keeps_what_was_typed_and_is_named() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "serials");
+    let form = request(address, "GET", &format!("{LIST}/novo"), &session, "");
+    let token = csrf(&form);
+    let refused = post(
+        address,
+        &session,
+        &format!("{LIST}/novo"),
+        &[
+            ("csrf", &token),
+            ("name", "Livraria Centro"),
+            ("active", "1"),
+            ("contact-1-name", "Ana"),
+            ("contact-1-email", "ana@example.org"),
+            ("contact-4-name", "Balcão"),
+            ("contact-4-serial_claims", "1"),
+        ],
+    );
+    assert_status(&refused, 422);
+    let html = body(&refused);
+    assert!(
+        html.contains("Contact 2: A contact that receives serial claims needs an e-mail"),
+        "{html}"
+    );
+    assert!(
+        html.contains("vendor-contact vendor-contact-refused"),
+        "{html}"
+    );
+    assert!(
+        html.contains("name=\"contact-2-name\" value=\"Balcão\""),
+        "{html}"
+    );
+    assert!(html.contains("value=\"Livraria Centro\""), "{html}");
+    let listed = request(address, "GET", LIST, &session, "");
+    assert!(
+        body(&listed).contains("No vendors yet"),
+        "nothing was saved"
+    );
+}
+
+#[test]
+fn staff_without_the_permission_are_refused_and_unknown_vendors_are_404() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let cataloguer = sign_in(address, "cat");
+    for path in [LIST.to_owned(), format!("{LIST}/novo"), format!("{LIST}/1")] {
+        assert_status(&request(address, "GET", &path, &cataloguer, ""), 403);
+    }
+    assert_status(
+        &post(
+            address,
+            &cataloguer,
+            &format!("{LIST}/novo"),
+            &[("csrf", "x"), ("name", "Editora")],
+        ),
+        403,
+    );
+    let drawer = request(address, "GET", "/equipe/barra", &cataloguer, "");
+    assert!(!body(&drawer).contains(LIST), "{drawer}");
+
+    let serials = sign_in(address, "serials");
+    let drawer = request(address, "GET", "/equipe/barra", &serials, "");
+    assert!(body(&drawer).contains(LIST), "{drawer}");
+    assert_status(
+        &request(address, "GET", &format!("{LIST}/99"), &serials, ""),
+        404,
+    );
+    let token = csrf(&request(
+        address,
+        "GET",
+        &format!("{LIST}/novo"),
+        &serials,
+        "",
+    ));
+    assert_status(
+        &post(
+            address,
+            &serials,
+            &format!("{LIST}/novo"),
+            &[
+                ("csrf", &token),
+                ("name", "Editora"),
+                ("contact-0-name", "Ana"),
+            ],
+        ),
+        400,
+    );
+}

@@ -125,6 +125,7 @@ mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
+mod vendors;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -260,6 +261,8 @@ pub struct AppState {
     currencies: Option<Arc<dyn elzevir_app::currencies::Currencies>>,
     /// The library's budgets and funds (docs/specs/acquisitions/budgets.md).
     budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
+    /// The vendor registry (docs/specs/acquisitions/vendors.md).
+    vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -346,6 +349,7 @@ impl AppState {
             suggestions: None,
             currencies: None,
             budgets: None,
+            vendors: None,
             suggestion_settings: None,
             acquisitions: None,
             pages: None,
@@ -566,6 +570,14 @@ impl AppState {
     #[must_use]
     pub fn with_budgets(mut self, budgets: Arc<dyn elzevir_app::budgets::Budgets>) -> Self {
         self.budgets = Some(budgets);
+        self
+    }
+
+    /// Connects the vendor registry (docs/specs/acquisitions/vendors.md). Without it its
+    /// pages answer 404.
+    #[must_use]
+    pub fn with_vendors(mut self, vendors: Arc<dyn elzevir_app::vendors::Vendors>) -> Self {
+        self.vendors = Some(vendors);
         self
     }
 
@@ -1108,6 +1120,19 @@ fn suggestion_routes() -> Router<AppState> {
             get(currencies::list).post(currencies::save),
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
+        .route("/equipe/aquisicao/fornecedores", get(vendors::list))
+        .route(
+            "/equipe/aquisicao/fornecedores/novo",
+            get(vendors::new).post(vendors::add),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}",
+            get(vendors::show).post(vendors::save),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/apagar",
+            post(vendors::delete),
+        )
         .route(
             "/equipe/aquisicao/orcamentos",
             get(budgets::list).post(budgets::save),

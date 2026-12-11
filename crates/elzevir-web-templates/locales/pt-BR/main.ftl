@@ -4043,6 +4043,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Moedas
+tool-vendors = Fornecedores
 currencies-title = Moedas
 currencies-hint = A moeda ativa é a da biblioteca: orçamentos, fundos e preços ficam nela, e sua taxa é sempre 1. Um preço estrangeiro vezes a taxa da sua moeda dá o preço na moeda da biblioteca.
 currencies-empty = Nenhuma moeda ainda. Cadastre primeiro a da biblioteca: ela será a ativa.
@@ -4089,6 +4090,53 @@ vendor-error-contact-claims-email = Um contato que recebe reclamações de peri�
 vendor-error-contact-second-primary = Só um contato pode ser o principal para periódicos.
 vendor-error-unknown = Este fornecedor não está mais na lista.
 vendor-error-stale = Alguém alterou este fornecedor enquanto você editava. Abra-o de novo para ver as mudanças.
+vendor-error-in-contact = Contato { $number }: { $reason }
+vendors-title = Fornecedores
+vendors-add = Novo fornecedor
+vendors-hint = As agências, livrarias e editoras pelas quais a biblioteca assina ou compra. As reclamações de fascículos atrasados vão por e-mail para os contatos marcados para recebê-las.
+vendors-empty = Ainda não há fornecedores. Cadastre as agências e editoras pelas quais a biblioteca assina, com os contatos que recebem reclamações.
+vendors-filter = Buscar pelo nome
+vendors-show-inactive = Mostrar fornecedores inativos
+vendors-filter-apply = Filtrar
+vendors-count = { $total ->
+    [one] { $shown } de { $total } fornecedor
+   *[other] { $shown } de { $total } fornecedores
+}
+vendors-name = Nome
+vendors-state = Situação
+vendors-contacts = Contatos
+vendors-active = Ativo
+vendors-inactive = Inativo
+vendors-contact-count = { $count ->
+    [0] Nenhum
+    [one] { $count } contato
+   *[other] { $count } contatos
+}
+vendors-back = Todos os fornecedores
+vendors-new = Novo fornecedor
+vendors-saved = O fornecedor foi salvo.
+vendors-deleted = O fornecedor { $name } foi apagado.
+vendor-details = Fornecedor
+vendor-active = Ativo
+vendor-active-hint = Um fornecedor inativo continua nas assinaturas que o indicam, mas não é oferecido para novas.
+vendor-notes = Observações para a equipe
+vendor-contacts = Contatos
+vendor-contacts-hint = Um contato que recebe reclamações de periódicos precisa de e-mail. Marque um contato como o principal para periódicos.
+vendor-contact = Contato
+vendor-contact-name = Nome
+vendor-contact-position = Cargo
+vendor-contact-email = E-mail
+vendor-contact-phone = Telefone
+vendor-contact-other-phone = Outro telefone
+vendor-contact-notes = Observações
+vendor-contact-claims = Recebe reclamações de periódicos
+vendor-contact-primary = Contato principal para periódicos
+vendor-add-contact = Adicionar contato
+vendor-remove-contact = Remover contato
+vendor-cancel = Cancelar
+vendor-delete = Apagar este fornecedor
+vendor-delete-warning = O fornecedor e seus contatos serão apagados. Para mantê-lo no cadastro sem oferecê-lo, desmarque "Ativo".
+vendor-delete-confirm = Apagar o fornecedor
 tool-budgets = Orçamentos
 budgets-title = Orçamentos
 budgets-hint = Um orçamento é o dinheiro de um período, em geral um ano, dividido em fundos. Os fundos dos orçamentos ativos aparecem nos novos pedidos; os fundos de um orçamento travado não podem ser alterados.
