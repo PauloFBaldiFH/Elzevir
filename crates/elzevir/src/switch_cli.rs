@@ -227,6 +227,9 @@ fn migrate_files(
         &subscriptions,
         &subscriptions_read,
     ));
+    let (issues, issues_read) =
+        crate::koha_issues_cli::migrate(store, plan).map_err(|e| format!("serial issues: {e}"))?;
+    report.push(crate::koha_issues_cli::report(&issues, &issues_read));
 
     // Checked before the first write by `run`.
     let names = crate::koha_currencies_cli::names(&args.currencies)?;
