@@ -38,7 +38,8 @@ use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListRe
 use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, CompactMeta, Cord, FacetStrip, FamilyLine, HeadingsView, HubLine,
-    I18n, InstanceLine, PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine, url_encode,
+    I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine,
+    url_encode,
 };
 use serde::Deserialize;
 
@@ -539,6 +540,11 @@ pub(crate) async fn catalog(
         can_circulate,
         can_subscribe: state.subscriptions.is_some()
             && session.identity.can(Permission::CreateSubscriptions),
+        list_adding: if crate::library_lists::keeps_library_lists(&state, &session) {
+            ListAdding::Offered
+        } else {
+            ListAdding::Hidden
+        },
         query: shown.query,
         total: shown.total,
         scan: shown.scan,

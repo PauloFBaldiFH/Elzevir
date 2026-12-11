@@ -73,6 +73,7 @@ mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod library_list_adding;
 mod library_lists;
 mod move_search;
 mod new_record;
@@ -1360,6 +1361,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
+        .route(
+            "/static/elzevir-library-lists.js",
+            get(assets::library_lists_script),
+        )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
         .route(

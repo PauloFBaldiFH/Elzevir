@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff pages of the library's lists through the running server
-//! (docs/specs/opac/lists.md, items 9 and 11).
+//! The staff pages of the library's lists, and adding to them from the catalog, through
+//! the running server (docs/specs/opac/lists.md, items 9 to 11).
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -365,4 +365,162 @@ fn staff_fill_publish_rename_empty_and_delete_a_library_list() {
     let after = request(address, "GET", &location(&deleted), &session, "");
     assert!(body(&after).contains("was deleted"), "{after}");
     assert_status(&request(address, "GET", &list, &session, ""), 404);
+}
+
+/// Posts `json` to the adding endpoint with the form token `token`.
+fn join(address: SocketAddr, session: &str, token: &str, json: &str) -> String {
+    let headers = format!("{session}Content-Type: application/json\r\nx-elzevir-csrf: {token}\r\n");
+    request(address, "POST", "/equipe/listas/juntar", &headers, json)
+}
+
+/// The JSON answer of the adding endpoint.
+fn answer(response: &str) -> serde_json::Value {
+    serde_json::from_str(body(response)).unwrap()
+}
+
+/// The page's form token, which the catalog's script sends in a header.
+fn page_token(page: &str) -> String {
+    page.split_once("data-csrf=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+#[test]
+fn only_staff_with_the_permission_see_the_catalog_adding() {
+    let dir = tempfile::tempdir().unwrap();
+    library(dir.path());
+    let (_server, address) = start(dir.path());
+    let cataloguer = sign_in(address, "cat");
+    let catalog = request(address, "GET", "/equipe/acervo", &cataloguer, "");
+    assert_status(&catalog, 200);
+    assert!(!body(&catalog).contains("data-action=\"library-list\""));
+    assert!(!body(&catalog).contains("elzevir-library-lists.js"));
+    assert_status(
+        &request(address, "GET", "/equipe/listas/escolha", &cataloguer, ""),
+        403,
+    );
+    let token = page_token(&catalog);
+    let refused = join(
+        address,
+        &cataloguer,
+        &token,
+        r#"{"name":"X","instance":10}"#,
+    );
+    assert_status(&refused, 403);
+
+    let session = sign_in(address, "lists");
+    let catalog = request(address, "GET", "/equipe/acervo", &session, "");
+    let html = body(&catalog);
+    assert!(html.contains("class=\"selection-library-list\""), "{html}");
+    assert!(
+        html.contains("data-action=\"library-list\" data-instance=\"10\""),
+        "{html}"
+    );
+    let dialog = request(address, "GET", "/equipe/listas/escolha", &session, "");
+    assert_status(&dialog, 200);
+    assert!(body(&dialog).contains("<option value=\"new\">New list…</option>"));
+    assert!(body(&dialog).contains("<label class=\"library-list-join-name\">"));
+    let wrong = join(address, &session, "wrong", r#"{"name":"X","instance":10}"#);
+    assert_status(&wrong, 403);
+}
+
+#[test]
+fn a_card_or_the_selection_joins_a_new_or_an_existing_list() {
+    let dir = tempfile::tempdir().unwrap();
+    library(dir.path());
+    let (_server, address) = start(dir.path());
+    let session = sign_in(address, "lists");
+    let token = page_token(&request(address, "GET", "/equipe/acervo", &session, ""));
+
+    let nameless = join(address, &session, &token, r#"{"name":" ","instance":10}"#);
+    assert_status(&nameless, 422);
+    assert_eq!(answer(&nameless)["message"], "The list needs a name.");
+    assert_status(&join(address, &session, &token, "{}"), 400);
+
+    let created = join(
+        address,
+        &session,
+        &token,
+        r#"{"name":"New arrivals","instance":10}"#,
+    );
+    assert_status(&created, 200);
+    let created = answer(&created);
+    assert_eq!(
+        created["message"],
+        "The list \"New arrivals\" now has one title."
+    );
+    let url = created["url"].as_str().unwrap().to_owned();
+    let number = url.rsplit('/').next().unwrap().to_owned();
+
+    // The novel is in the list already; only the poems join it.
+    let added = join(
+        address,
+        &session,
+        &token,
+        &format!(r#"{{"list":{number},"heads":["w3","w1"]}}"#),
+    );
+    assert_status(&added, 200);
+    assert_eq!(
+        answer(&added)["message"],
+        "The list \"New arrivals\" now has 2 titles."
+    );
+    let picked = join(
+        address,
+        &session,
+        &token,
+        r#"{"name":"Picked","heads":["w3","w2","w1"]}"#,
+    );
+    assert_status(&picked, 200);
+    let gone = join(address, &session, &token, r#"{"list":999,"instance":10}"#);
+    assert_status(&gone, 422);
+    assert_eq!(answer(&gone)["message"], "This list no longer exists.");
+    let unknown = join(
+        address,
+        &session,
+        &token,
+        &format!(r#"{{"list":{number},"instance":77}}"#),
+    );
+    assert_status(&unknown, 422);
+
+    // A new list stays out of the OPAC; the selection keeps the listing's order.
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let order: Vec<(String, i64, bool)> = db
+        .prepare(
+            "SELECT l.name, e.instance_id, l.published FROM record_list_entries e
+             JOIN record_lists l ON l.id = e.list_id ORDER BY l.id, e.id",
+        )
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let arrivals = "New arrivals".to_owned();
+    let picked = "Picked".to_owned();
+    assert_eq!(
+        order,
+        [
+            (arrivals.clone(), 10, false),
+            (arrivals, 30, false),
+            (picked.clone(), 30, false),
+            (picked.clone(), 20, false),
+            (picked, 10, false),
+        ]
+    );
+    let dialog = body(&request(
+        address,
+        "GET",
+        "/equipe/listas/escolha",
+        &session,
+        "",
+    ))
+    .to_owned();
+    assert!(
+        dialog.contains(&format!("<option value=\"{number}\">New arrivals</option>")),
+        "{dialog}"
+    );
+    assert!(dialog.contains("<label class=\"library-list-join-name\" hidden>"));
 }
