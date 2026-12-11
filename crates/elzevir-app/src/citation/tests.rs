@@ -4,7 +4,7 @@
 use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 
-use super::{CitationFormat, cite};
+use super::{CitationFormat, cite, cite_all};
 
 pub(super) fn data(tag: [u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
     Field::Data {
@@ -273,4 +273,29 @@ fn dublin_core_is_the_oai_crosswalk_with_the_deposit() {
     assert!(
         dc.contains("<dc:identifier>https://b.example/repository/ab</dc:identifier></oai_dc:dc>")
     );
+}
+
+#[test]
+fn several_records_make_one_file_in_each_format() {
+    let all = |format| {
+        let one = cite(&book(), InstanceId(7), None, format);
+        cite_all(&[one.clone(), one], format)
+    };
+    let ris = all(CitationFormat::Ris);
+    assert_eq!(ris.matches("TY  - ").count(), 2);
+    assert_eq!(ris.matches("ER  - ").count(), 2);
+    assert_eq!(all(CitationFormat::Bibtex).matches("@book{").count(), 2);
+    let mods = all(CitationFormat::Mods);
+    assert_eq!(mods.matches("<?xml ").count(), 1, "{mods}");
+    assert!(mods.starts_with(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<modsCollection xmlns=\"http://www.loc.gov/mods/v3\">\n<mods "
+    ));
+    assert_eq!(mods.matches("</mods>").count(), 2);
+    assert!(mods.ends_with("</mods>\n</modsCollection>\n"), "{mods}");
+    let dc = all(CitationFormat::DublinCore);
+    assert_eq!(dc.matches("<?xml ").count(), 1);
+    assert!(dc.contains("<collection>\n<oai_dc:dc "));
+    assert_eq!(dc.matches("</oai_dc:dc>\n").count(), 2);
+    assert!(dc.ends_with("</collection>\n"));
+    assert_eq!(cite_all(&[], CitationFormat::Ris), "");
 }

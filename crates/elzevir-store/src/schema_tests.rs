@@ -661,3 +661,38 @@ fn migration_159_lets_whoever_receives_issues_claim_them_and_counts_from_zero() 
     );
     assert_eq!(columns, [2]);
 }
+
+#[test]
+fn migration_160_takes_the_claim_text_and_keeps_the_librarys_texts() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 159, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO notice_texts (kind, subject, body) VALUES ('HOLD', 'Reserva', '{items}');",
+        )
+        .unwrap();
+    assert!(
+        connection
+            .execute_batch("INSERT INTO notice_texts VALUES ('CLAIM', 'Reclamação', '{issues}');")
+            .is_err()
+    );
+    migrate_range(&mut connection, 159, 160, false).unwrap();
+    connection
+        .execute_batch("INSERT INTO notice_texts VALUES ('CLAIM', 'Reclamação', '{issues}');")
+        .unwrap();
+    let kinds: Vec<String> = connection
+        .prepare("SELECT kind FROM notice_texts ORDER BY kind")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(kinds, ["CLAIM", "HOLD"]);
+    // A claim goes to a vendor's e-mail only: there is no short text for it.
+    assert!(
+        connection
+            .execute_batch("INSERT INTO notice_short_texts VALUES ('CLAIM', 'x');")
+            .is_err()
+    );
+}

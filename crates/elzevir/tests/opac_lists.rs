@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The library's lists in the OPAC over the real store and index, with the 200 records of
-//! the staff export (docs/specs/opac/lists.md, items 3, 5, 6 and 12).
+//! the staff export (docs/specs/opac/lists.md, items 3, 5, 6, 7 and 12).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -83,6 +83,12 @@ fn app(store: &Arc<ElzevirStore>, index: &Arc<TantivyIndex>) -> Router {
 }
 
 fn get(app: &Router, uri: &str) -> (StatusCode, String) {
+    let (status, _, body) = get_with_name(app, uri);
+    (status, body)
+}
+
+/// The status, the attachment's `Content-Disposition` if any, and the body.
+fn get_with_name(app: &Router, uri: &str) -> (StatusCode, Option<String>, String) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap();
@@ -93,8 +99,12 @@ fn get(app: &Router, uri: &str) -> (StatusCode, String) {
             .await
             .unwrap();
         let status = response.status();
+        let name = response
+            .headers()
+            .get("content-disposition")
+            .map(|value| value.to_str().unwrap().to_owned());
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
-        (status, String::from_utf8(bytes.to_vec()).unwrap())
+        (status, name, String::from_utf8(bytes.to_vec()).unwrap())
     })
 }
 
@@ -264,5 +274,70 @@ fn a_long_list_comes_twenty_titles_a_page() {
     assert_eq!(
         get(&opac, &format!("{page}?pagina=3")).0,
         StatusCode::NOT_FOUND
+    );
+}
+
+#[test]
+fn save_list_writes_what_the_opac_shows_in_the_list_sort() {
+    let (_dir, store, index, instances) = library(4);
+    let list = change(
+        &store,
+        LibraryListChange::Create {
+            name: ListName::parse("Summer reading").unwrap(),
+            sort: ListSort::Title,
+            instances: vec![instances[3], instances[0], instances[1], instances[2]],
+        },
+    );
+    let export = format!("/listas/{}/export", list.0);
+    let opac = app(&store, &index);
+    assert_eq!(
+        get(&opac, &format!("{export}?format=ris")).0,
+        StatusCode::NOT_FOUND,
+        "not published yet"
+    );
+    change(
+        &store,
+        LibraryListChange::Publish {
+            list,
+            published: true,
+        },
+    );
+    let opac = app(&store, &index);
+    assert!(
+        get(&opac, &format!("/listas/{}", list.0))
+            .1
+            .contains("Save list")
+    );
+    assert_eq!(
+        get(&opac, &format!("{export}?format=marc")).0,
+        StatusCode::BAD_REQUEST
+    );
+    let (status, name, ris) = get_with_name(&opac, &format!("{export}?format=ris"));
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        name.as_deref(),
+        Some(format!("attachment; filename=\"elzevir-lista-{}.ris\"", list.0).as_str())
+    );
+    assert_eq!(
+        ris.matches("TY  - ").count(),
+        3,
+        "the hidden one is left out"
+    );
+    // The same records, in the same order, as each record's own file.
+    let alone: Vec<String> = [instances[0], instances[2], instances[3]]
+        .iter()
+        .map(|id| get(&opac, &format!("/record/{}/export?format=ris", id.0)).1)
+        .collect();
+    assert_eq!(ris, alone.join("\n"));
+    let (_, name, mods) = get_with_name(&opac, &format!("{export}?format=mods"));
+    assert!(name.unwrap().ends_with("-mods.xml\""));
+    assert!(mods.contains("<modsCollection "));
+    assert_eq!(mods.matches("</mods>").count(), 3);
+    let dc = get(&opac, &format!("{export}?format=dc")).1;
+    assert_eq!(dc.matches("<oai_dc:dc ").count(), 3);
+    let bibtex = get(&opac, &format!("{export}?format=bibtex")).1;
+    assert_eq!(
+        bibtex.lines().filter(|line| line.starts_with('@')).count(),
+        3
     );
 }

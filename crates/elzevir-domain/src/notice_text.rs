@@ -39,11 +39,14 @@ pub enum NoticeTextKind {
     /// `ORDERED`, `AVAILABLE` of the `suggestions` module;
     /// docs/specs/acquisitions/suggestions.md, item 24).
     Suggestion(SuggestionDecision),
+    /// A claim of late or missing serial issues sent to a vendor (Koha: `CLAIMISSUES` of
+    /// the `claimissues` module; docs/specs/serials/late-issues.md, item 19).
+    Claim,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -57,6 +60,7 @@ impl NoticeTextKind {
         Self::Suggestion(SuggestionDecision::Rejected),
         Self::Suggestion(SuggestionDecision::Ordered),
         Self::Suggestion(SuggestionDecision::Available),
+        Self::Claim,
     ];
 
     /// The name stored and sent by forms.
@@ -76,6 +80,7 @@ impl NoticeTextKind {
             Self::Suggestion(SuggestionDecision::Rejected) => "SUGGESTION_REJECTED",
             Self::Suggestion(SuggestionDecision::Ordered) => "SUGGESTION_ORDERED",
             Self::Suggestion(SuggestionDecision::Available) => "SUGGESTION_AVAILABLE",
+            Self::Claim => "CLAIM",
         }
     }
 
@@ -97,7 +102,16 @@ impl NoticeTextKind {
             | Self::Checkin => &["name", "library", "items"],
             Self::Hold => &["name", "library", "items", "date"],
             Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
+            Self::Claim => &["vendor", "contact", "issues"],
         }
+    }
+
+    /// Whether the notice also goes to patrons' phones, so it has a short text
+    /// (docs/specs/circulation/message-preferences.md, item 23): a claim goes to a
+    /// vendor's e-mail only.
+    #[must_use]
+    pub const fn has_short_text(self) -> bool {
+        !matches!(self, Self::Claim)
     }
 }
 
@@ -290,6 +304,17 @@ mod tests {
         assert!(checked_text(NoticeTextKind::Hold, &text("Waiting", "until {date}")).is_ok());
         let rejected = NoticeTextKind::Suggestion(SuggestionDecision::Rejected);
         assert!(checked_text(rejected, &text("{title}", "{author}: {reason}")).is_ok());
+        assert!(
+            checked_text(
+                NoticeTextKind::Claim,
+                &text("{vendor}", "{contact}\n{issues}")
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            checked_text(NoticeTextKind::Claim, &text("Claim", "{name}")),
+            Err(NoticeTextError::UnknownPlaceholder("{name}".to_owned()))
+        );
         assert_eq!(
             checked_text(rejected, &text("No", "{items}")),
             Err(NoticeTextError::UnknownPlaceholder("{items}".to_owned()))
@@ -322,6 +347,12 @@ mod tests {
             assert_eq!(NoticeTextKind::from_name(kind.as_str()), Some(kind));
         }
         assert_eq!(NoticeTextKind::from_name("ODUE"), None);
+        assert_eq!(
+            NoticeTextKind::from_name("CLAIM"),
+            Some(NoticeTextKind::Claim)
+        );
+        assert!(!NoticeTextKind::Claim.has_short_text());
+        assert!(NoticeTextKind::Hold.has_short_text());
     }
 
     #[test]

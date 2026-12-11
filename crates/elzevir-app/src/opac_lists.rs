@@ -6,7 +6,11 @@
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::record_list::ListSort;
 
+use elzevir_marc::Limits;
+
 use crate::catalog::CatalogReader;
+use crate::citation::{CitationFormat, cite, cite_all};
+use crate::export::{RecordExportError, RecordSource, marc_record};
 use crate::opac::{OpacError, ResultRow, with_availability};
 use crate::record_lists::{LibraryList, LibraryLists, LibraryListsError, ListId};
 use crate::search::{SearchError, SearchIndex, SearchScope, Sort};
@@ -152,4 +156,48 @@ pub fn published_list<C: CatalogReader + ?Sized>(
 /// When the lists cannot be read.
 pub fn any_published(lists: &dyn LibraryLists) -> Result<bool, LibraryListsError> {
     Ok(lists.library_lists()?.iter().any(|line| line.published))
+}
+
+/// Every entry of published list `id` the OPAC shows, in the list's own sort, as one file
+/// of `format`, each record with the address `deposit` gives its published deposit;
+/// `None` when there is no such published list (item 7). A record that cannot be written
+/// is left out, as in the batch export.
+///
+/// # Errors
+///
+/// When the lists, the index or the catalog cannot be read.
+pub fn list_file<S: RecordSource + ?Sized>(
+    lists: &dyn LibraryLists,
+    index: &dyn SearchIndex,
+    records: &S,
+    (id, format): (ListId, CitationFormat),
+    limits: &Limits,
+    deposit: impl Fn(InstanceId) -> Option<String>,
+) -> Result<Option<String>, OpacListError> {
+    let Some(list) = lists.library_list(id)?.filter(|list| list.published) else {
+        return Ok(None);
+    };
+    let asked = instances(&list);
+    let found = index.among(
+        &asked,
+        SearchScope::Public,
+        index_order(list.sort),
+        0,
+        asked.len(),
+    )?;
+    let mut cited = Vec::with_capacity(found.hits.len());
+    for hit in found.hits {
+        match marc_record(records, hit.instance, limits) {
+            Ok(Some(record)) => cited.push(cite(
+                &record,
+                hit.instance,
+                deposit(hit.instance).as_deref(),
+                format,
+            )),
+            // Gone since the index read it, or not writable: left out (batch.md, item 8).
+            Ok(None) | Err(RecordExportError::Failure(_)) => {}
+            Err(RecordExportError::Read(error)) => return Err(OpacError::Catalog(error).into()),
+        }
+    }
+    Ok(Some(cite_all(&cited, format)))
 }

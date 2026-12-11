@@ -1,4 +1,4 @@
-{# docs/specs/opac/lists.md, items 3, 5, 6 and 12. #}
+{# docs/specs/opac/lists.md, items 3, 5, 6, 7 and 12. #}
 {% extends "base.html" %}
 {% block title %}{{ name }}{% endblock %}
 {% block content %}
@@ -11,6 +11,15 @@
     <select id="list-sort" name="ordem">{% for sort in sorts %}<option value="{{ sort.code }}"{% if sort.chosen %} selected{% endif %}>{{ sort.label }}</option>{% endfor %}</select>
     <button type="submit">{{ t.get("opac-list-sort-apply") }}</button>
   </form>
+  {% if !rows.is_empty() %}<details class="record-export tool-menu">
+    <summary class="tool-btn">{{ t.get("opac-list-save") }}</summary>
+    <ul>
+      <li><a href="{{ href }}/export?format=ris" download>RIS</a></li>
+      <li><a href="{{ href }}/export?format=bibtex" download>BibTeX</a></li>
+      <li><a href="{{ href }}/export?format=mods" download>MODS</a></li>
+      <li><a href="{{ href }}/export?format=dc" download>Dublin Core</a></li>
+    </ul>
+  </details>{% endif %}
 </div>
 <section id="results">
 {% if rows.is_empty() %}<p class="muted">{{ t.get("opac-list-empty") }}</p>{% else %}
