@@ -101,16 +101,36 @@ fn the_suggestions_come_with_their_status_marks_and_texts() {
             staff_reason: Some("Mais vendido".to_owned()),
             staff_note: Some("Comprar em dezembro".to_owned()),
             archived: true,
+            cost: KohaSuggestionCost::default(),
         }
     );
     let atlas = &batch.suggestions[0];
     assert_eq!((atlas.patron, atlas.year), (None, Some(2024)));
     assert_eq!(atlas.status, SuggestionStatus::Pending);
+    let price = |millionths| Some(Amount::from_millionths(millionths).unwrap());
+    assert_eq!(
+        atlas.cost,
+        KohaSuggestionCost {
+            fund: Some(5),
+            price: price(12_500_000),
+            currency: Some("BRL".to_owned()),
+        },
+        "Koha's total is computed again by the writer"
+    );
     // A custom status comes as pending; the tab is taken out and the ends trimmed.
     let contos = &batch.suggestions[2];
     assert_eq!(contos.status, SuggestionStatus::Pending);
     assert_eq!(contos.title, "Contosdo rio");
     assert_eq!(contos.quantity, None, "1200 is more than 999");
+    assert_eq!(
+        contos.cost,
+        KohaSuggestionCost {
+            fund: None,
+            price: price(0),
+            currency: None,
+        },
+        "a price of zero is a price"
+    );
     assert_eq!(
         read,
         SuggestionsRead {
@@ -124,8 +144,7 @@ fn the_suggestions_come_with_their_status_marks_and_texts() {
             out_of_range: 1,
             staff_missing: 1,
             volume: 1,
-            // The fund, currency and prices of suggestion 1; suggestion 4's price is 0.
-            money: 1,
+            bad_price: 0,
         }
     );
 }
@@ -169,4 +188,30 @@ fn a_dump_without_suggestions_brings_none() {
     let (batch, read) = read("CREATE TABLE `borrowers` (`borrowernumber` int);");
     assert_eq!(batch, KohaSuggestionsBatch::default());
     assert_eq!(read, SuggestionsRead::default());
+}
+
+#[test]
+fn a_price_comes_unless_negative_or_too_large_and_its_currency_only_beside_it() {
+    let dump = "CREATE TABLE `borrowers` (`borrowernumber` int);
+         CREATE TABLE `suggestions` (`suggestionid` int, `suggesteddate` date, `STATUS`
+           varchar(10), `title` varchar(300), `budgetid` int, `currency` varchar(10),
+           `price` decimal(28,6), `total` decimal(28,6));
+         INSERT INTO `suggestions` VALUES (1,'2026-12-01','ASKED','Um',NULL,'REAL',NULL,NULL),
+           (2,'2026-12-01','ASKED','Dois',3,'USD',-1.000000,-3.000000),
+           (3,'2026-12-01','ASKED','Tres',NULL,'USD',1000000000000.000000,NULL);";
+    let (batch, read) = read(dump);
+    let costs: Vec<&KohaSuggestionCost> = batch.suggestions.iter().map(|s| &s.cost).collect();
+    assert_eq!(
+        costs,
+        [
+            // The staff form always sends the active currency, price or not.
+            &KohaSuggestionCost::default(),
+            &KohaSuggestionCost {
+                fund: Some(3),
+                ..KohaSuggestionCost::default()
+            },
+            &KohaSuggestionCost::default(),
+        ]
+    );
+    assert_eq!(read.bad_price, 2, "negative, and 13 whole digits");
 }

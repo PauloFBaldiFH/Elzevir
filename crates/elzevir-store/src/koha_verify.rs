@@ -8,10 +8,13 @@ use elzevir_app::item_status::StatusKind;
 use elzevir_app::koha_verify::{
     Footprint, FoundHold, FoundItem, FoundLoan, FoundPatron, FoundSuggestion, HoldState,
 };
+use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::suggestion::SuggestionStatus;
 use std::collections::BTreeMap;
 
 use elzevir_domain::patron::PatronId;
+use rusqlite::types::Type;
 use rusqlite::{Connection, params};
 
 use crate::StoreError;
@@ -218,11 +221,7 @@ fn holds(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundHold>>, St
                 (true, None) => Some(Suspension::Indefinite),
                 (true, Some(day)) => Some(Suspension::Until(day.parse().map_err(
                     |error: jiff::Error| {
-                        rusqlite::Error::FromSqlConversionFailure(
-                            5,
-                            rusqlite::types::Type::Text,
-                            error.into(),
-                        )
+                        rusqlite::Error::FromSqlConversionFailure(5, Type::Text, error.into())
                     },
                 )?)),
             },
@@ -366,35 +365,48 @@ fn status_names(connection: &Connection) -> rusqlite::Result<BTreeMap<(StatusKin
 }
 
 /// The suggestions the switch brought, by `suggestionid`, with the `borrowernumber` of
-/// their patron (docs/specs/acquisitions/suggestions.md, item 29).
+/// their patron (docs/specs/acquisitions/suggestions.md, item 29) and the Koha number of
+/// their fund, their price and its currency (budgets.md, item 22).
 fn suggestions(connection: &Connection) -> rusqlite::Result<BTreeMap<String, FoundSuggestion>> {
     let mut statement = connection.prepare(
         "SELECT k.koha_key, s.status, s.title,
-                (SELECT p.koha_key FROM koha_keys p WHERE p.kind = 2 AND p.local_id = s.patron_id)
-         FROM koha_keys k JOIN suggestions s ON s.id = k.local_id WHERE k.kind = 11",
+                (SELECT p.koha_key FROM koha_keys p WHERE p.kind = 2 AND p.local_id = s.patron_id),
+                (SELECT f.koha_key FROM koha_keys f WHERE f.kind = 14 AND f.local_id = c.fund_id),
+                c.price, c.currency
+         FROM koha_keys k JOIN suggestions s ON s.id = k.local_id
+         LEFT JOIN suggestion_costs c ON c.suggestion_id = s.id
+         WHERE k.kind = 11",
     )?;
-    let rows = statement.query_map([], |row| {
-        Ok((
-            row.get::<_, String>(0)?,
-            row.get::<_, String>(1)?,
-            row.get::<_, String>(2)?,
-            row.get::<_, Option<String>>(3)?,
-        ))
-    })?;
+    let mut rows = statement.query([])?;
     let mut found = BTreeMap::new();
-    for row in rows {
-        let (number, status, title, patron) = row?;
+    while let Some(row) = rows.next()? {
+        let status: String = row.get(1)?;
         // The table's CHECK keeps the status to the six names.
-        if let Some(status) = SuggestionStatus::from_name(&status) {
-            found.insert(
-                number,
-                FoundSuggestion {
-                    status,
-                    title,
-                    patron,
-                },
-            );
-        }
+        let Some(status) = SuggestionStatus::from_name(&status) else {
+            continue;
+        };
+        let bad = |column: usize, error: String| {
+            rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
+        };
+        let price = row
+            .get::<_, Option<i64>>(5)?
+            .map(|price| Amount::from_millionths(price).map_err(|e| bad(5, e.to_string())))
+            .transpose()?;
+        let currency = row
+            .get::<_, Option<String>>(6)?
+            .map(|code| CurrencyCode::parse(&code).map_err(|e| bad(6, e.to_string())))
+            .transpose()?;
+        found.insert(
+            row.get(0)?,
+            FoundSuggestion {
+                status,
+                title: row.get(2)?,
+                patron: row.get(3)?,
+                fund: row.get(4)?,
+                price,
+                currency,
+            },
+        );
     }
     Ok(found)
 }

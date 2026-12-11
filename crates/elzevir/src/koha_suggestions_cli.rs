@@ -83,7 +83,22 @@ pub(crate) fn report(done: &KohaSuggestionsMigrated, read: &SuggestionsRead) -> 
             read.volume,
             "with a volume description, which no field keeps",
         ),
-        (read.money, "with a fund or price, which task 11.3 brings"),
+        (
+            done.fund_missing,
+            "whose fund did not come, brought without one",
+        ),
+        (
+            read.bad_price,
+            "with a negative, unreadable or too large price, brought without one",
+        ),
+        (
+            done.currency_missing,
+            "whose currency has no code, priced in the active one",
+        ),
+        (
+            done.total_too_large,
+            "whose total would be too large, brought without a price",
+        ),
     ];
     // Writing to a String cannot fail.
     for (count, what) in counts {
@@ -116,7 +131,7 @@ mod tests {
         };
         let read = SuggestionsRead {
             left: [(SuggestionLeftover::NoTitle, 1)].into(),
-            money: 2,
+            bad_price: 2,
             ..SuggestionsRead::default()
         };
         assert_eq!(
@@ -124,7 +139,8 @@ mod tests {
             "purchase suggestions: 3 brought, 0 found again from an earlier switch; 2 \
              reasons added\n\
              purchase suggestions whose patron did not come, kept without one: 1\n\
-             purchase suggestions with a fund or price, which task 11.3 brings: 2\n\
+             purchase suggestions with a negative, unreadable or too large price, brought \
+             without one: 2\n\
              purchase suggestions left out without a title: 1\n"
         );
     }
