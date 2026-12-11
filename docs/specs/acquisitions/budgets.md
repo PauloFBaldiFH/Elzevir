@@ -93,7 +93,7 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
     - Proof: `tools/koha-parity/budget_copy.pl` copied a fictional budget with a three-level fund tree and a locked budget without a total on the oracle with Koha's own `CloneBudgetPeriod`, with each option of the form, inside a transaction undone afterward, and recorded every copy in `crates/elzevir-domain/tests/data/koha-budget-copy-oracle.tsv`. The domain test computes each total and fund amount of the twelve copies from the original's and equals Koha's to the millionth.
 25. **Move unreceived lines.** The order lines of a budget that are not cancelled and not fully received move to the fund with the same code in another active budget (Koha: `MoveOrders`). A fund with no match is listed and its lines stay. On request, each fund's unspent amount (its allocated amount minus what it and its subtree spent, when positive; Koha does not subtract the ordered amount) is added to its match (Koha: `move_remaining_unspent`, `GetBudgetHierarchySpent`). Moving lines arrives with the order lines of task 11.4.
 26. **One write.** A copy or a move is one command in one transaction, refused on a locked target budget, and its report names the funds and counts the lines moved.
-27. **Prices and the cent.** An ADR records why order-line amounts are integer millionths and totals are shown in cents (doc 03, Phase 11).
+27. **Prices and the cent.** [ADR 0012](../../adr/0012-acquisitions-amounts.md) records why acquisitions amounts are integer millionths, computed exactly and rounded once, and shown in cents (doc 03, Phase 11).
 
 ## 2. Edge cases
 
