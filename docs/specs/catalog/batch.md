@@ -42,7 +42,7 @@
 
 Koha batch item modification (`tools/batchMod.pl`, `Koha::Items::batch_update`) takes barcodes or item numbers, shows a form with `952` subfields, and applies them to each item, skipping failures. In Elzevir the change starts from selected families, only changes branch, policy, location, and collection in this part, and is all or nothing.
 
-Koha gathers records in the cart (`opac-basket.pl`, `basket/basket.pl`) and lists (`virtualshelves/shelves.pl`), and exports via `basket/downloadcart.pl` and `virtualshelves/downloadshelf.pl`, with `Koha::Exporter::Record::export` (MARC21, MARCXML, and others). Elzevir selects families without a server-side cart. Koha lists (`Koha::Virtualshelves`) are private or public and store records. Elzevir lists belong to staff, store families, and do not appear in the OPAC.
+Koha gathers records in the cart (`opac-basket.pl`, `basket/basket.pl`) and lists (`virtualshelves/shelves.pl`), and exports via `basket/downloadcart.pl` and `virtualshelves/downloadshelf.pl`, with `Koha::Exporter::Record::export` (MARC21, MARCXML, and others). Elzevir selects families without a server-side cart. Koha lists (`Koha::Virtualshelves`) are private or public and store records. Elzevir staff lists belong to staff, store families, and do not appear in the OPAC. Lists of Instances that the library publishes in the OPAC, and each patron's own lists, are a separate model ([lists in the OPAC](../opac/lists.md), task 9.8).
 
 ## 3. Parity
 
