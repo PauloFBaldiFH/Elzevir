@@ -4917,6 +4917,46 @@ item-batches-unchanged = Unchanged
 item-batches-refused = Refused
 item-batches-gone = Not found
 item-batches-gone-detail = The Item was deleted after the list was read.
+item-batches-delete = Delete these Items
+item-batches-delete-hint = Each Item is checked on its own, as in Koha. An Item on loan, set aside for a hold, asked for by a hold, linked from another description, the last Item of a record with holds, or in transit is kept, and the result says why. A deleted Item cannot be brought back; its history keeps its number.
+item-batches-delete-ask = { $count ->
+    [one] Delete 1 Item…
+   *[other] Delete { $count } Items…
+}
+item-batches-delete-question = { $count ->
+    [one] Delete 1 Item? This cannot be undone.
+   *[other] Delete { $count } Items? This cannot be undone.
+}
+item-batches-delete-confirm = { $count ->
+    [one] Yes, delete 1 Item
+   *[other] Yes, delete { $count } Items
+}
+item-batches-delete-cancel = Cancel
+item-batches-deleted = Deleted
+item-batches-deleted-detail = Kept among the deleted Items, with its history.
+item-batches-deleted-count = { $count } deleted
+item-batches-refused-count = { $count } refused
+item-batches-refused-reasons = { $refused } ({ $reasons })
+item-batches-not-found-count = { $count } not found
+item-batches-deleted-summary = { $deleted }, { $refused }, { $missing }
+item-batches-refusal-on-loan = On loan
+item-batches-refusal-fills-hold = Set aside for a hold
+item-batches-refusal-has-holds = A hold asks for this Item
+item-batches-refusal-linked = Another description links to this Item
+item-batches-refusal-last-item-for-hold = Last Item of a record with holds
+item-batches-refusal-in-transit = In transit between branches
+item-batches-refusals-on-loan = { $count } on loan
+item-batches-refusals-fills-hold = { $count } set aside for a hold
+item-batches-refusals-has-holds = { $count ->
+    [one] 1 asked for by a hold
+   *[other] { $count } asked for by holds
+}
+item-batches-refusals-linked = { $count } linked from another description
+item-batches-refusals-last-item-for-hold = { $count ->
+    [one] 1 last Item of a record with holds
+   *[other] { $count } last Items of records with holds
+}
+item-batches-refusals-in-transit = { $count } in transit
 
 capture-review-title = Review bibliographic capture
 capture-matches = Catalog editions with matching ISBNs

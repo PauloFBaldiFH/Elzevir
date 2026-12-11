@@ -349,6 +349,14 @@ fn state_with_hits(
             .into(),
             active: true,
         },
+        // May delete Items and nothing else of the catalog (item-batches.md, item 22).
+        StaffAccount {
+            id: StaffId(4),
+            login: "duda".to_owned(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::DeleteItems].into(),
+            active: true,
+        },
     ]);
     AppState::new(
         Arc::new(accounts),

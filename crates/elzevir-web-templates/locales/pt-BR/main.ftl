@@ -4924,6 +4924,79 @@ item-batches-unchanged = Sem mudança
 item-batches-refused = Recusado
 item-batches-gone = Não encontrado
 item-batches-gone-detail = O exemplar foi apagado depois da leitura da lista.
+item-batches-delete = Apagar estes exemplares
+item-batches-delete-hint = Cada exemplar é conferido sozinho, como no Koha. Um exemplar emprestado, separado para uma reserva, pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido, e o resultado diz por quê. Um exemplar apagado não volta; o histórico guarda o número dele.
+item-batches-delete-ask = { $count ->
+    [0] Apagar 0 exemplares…
+    [one] Apagar 1 exemplar…
+   *[other] Apagar { $count } exemplares…
+}
+item-batches-delete-question = { $count ->
+    [0] Apagar 0 exemplares? Não é possível desfazer.
+    [one] Apagar 1 exemplar? Não é possível desfazer.
+   *[other] Apagar { $count } exemplares? Não é possível desfazer.
+}
+item-batches-delete-confirm = { $count ->
+    [0] Sim, apagar 0 exemplares
+    [one] Sim, apagar 1 exemplar
+   *[other] Sim, apagar { $count } exemplares
+}
+item-batches-delete-cancel = Cancelar
+item-batches-deleted = Apagado
+item-batches-deleted-detail = Guardado entre os exemplares apagados, com o histórico.
+item-batches-deleted-count = { $count ->
+    [0] 0 apagados
+    [one] 1 apagado
+   *[other] { $count } apagados
+}
+item-batches-refused-count = { $count ->
+    [0] 0 recusados
+    [one] 1 recusado
+   *[other] { $count } recusados
+}
+item-batches-refused-reasons = { $refused } ({ $reasons })
+item-batches-not-found-count = { $count ->
+    [0] 0 não encontrados
+    [one] 1 não encontrado
+   *[other] { $count } não encontrados
+}
+item-batches-deleted-summary = { $deleted }, { $refused }, { $missing }
+item-batches-refusal-on-loan = Emprestado
+item-batches-refusal-fills-hold = Separado para uma reserva
+item-batches-refusal-has-holds = Uma reserva pede este exemplar
+item-batches-refusal-linked = Outra descrição aponta para este exemplar
+item-batches-refusal-last-item-for-hold = Último exemplar de um registro com reservas
+item-batches-refusal-in-transit = Em trânsito entre bibliotecas
+item-batches-refusals-on-loan = { $count ->
+    [0] 0 emprestados
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+item-batches-refusals-fills-hold = { $count ->
+    [0] 0 separados para reservas
+    [one] 1 separado para reserva
+   *[other] { $count } separados para reservas
+}
+item-batches-refusals-has-holds = { $count ->
+    [0] 0 pedidos por reservas
+    [one] 1 pedido por reserva
+   *[other] { $count } pedidos por reservas
+}
+item-batches-refusals-linked = { $count ->
+    [0] 0 ligados a outras descrições
+    [one] 1 ligado a outra descrição
+   *[other] { $count } ligados a outras descrições
+}
+item-batches-refusals-last-item-for-hold = { $count ->
+    [0] 0 últimos exemplares de registros com reservas
+    [one] 1 último exemplar de registro com reservas
+   *[other] { $count } últimos exemplares de registros com reservas
+}
+item-batches-refusals-in-transit = { $count ->
+    [0] 0 em trânsito
+    [one] 1 em trânsito
+   *[other] { $count } em trânsito
+}
 
 capture-review-title = Revisar captura bibliográfica
 capture-matches = Edições do catálogo com ISBNs correspondentes

@@ -561,7 +561,8 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::NewExpression(_)
             | Edit::NewRelatedWork(_)
             | Edit::Inventory(_)
-            | Edit::ItemList(_) => 1,
+            | Edit::ItemList(_)
+            | Edit::DeleteItems(_) => 1,
         };
         if read != 1 {
             return Err(EditFailed::Refused(CatalogRefusal::Stale {
@@ -1375,6 +1376,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             items: change.instances.len() * 2,
         },
         Edit::ItemList(change) => item_list_output(change),
+        Edit::DeleteItems(deletion) => deletion_output(deletion),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
@@ -1409,6 +1411,30 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             }))
         }
     }
+}
+
+/// The Items of a deletion: Item 3 is on loan and kept, Item 9 is gone, the others are
+/// deleted from Instance 1.
+fn deletion_output(
+    deletion: &elzevir_app::item_deletion::ItemDeletion,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::item_deletion::{DeleteRefusal, DeletedOutcome, DeletedResult};
+    elzevir_app::catalog::CatalogOutput::ItemsDeleted(
+        deletion
+            .items
+            .iter()
+            .map(|&item| DeletedOutcome {
+                item,
+                instance: (item.0 != 9).then_some(InstanceId(1)),
+                label: format!("{:06}", item.0 * 41),
+                result: match item.0 {
+                    3 => DeletedResult::Refused(DeleteRefusal::OnLoan),
+                    9 => DeletedResult::Gone,
+                    _ => DeletedResult::Deleted,
+                },
+            })
+            .collect(),
+    )
 }
 
 /// Every Item of a list change, changed in the fields it sets, on Instance 1.
