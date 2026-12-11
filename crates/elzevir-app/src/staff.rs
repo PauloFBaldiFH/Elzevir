@@ -90,6 +90,11 @@ pub enum Permission {
     ///
     /// Koha: the `serials.receive_serials` permission.
     ReceiveIssues,
+    /// May claim late and missing issues from the vendor by e-mail
+    /// (docs/specs/serials/late-issues.md, item 15).
+    ///
+    /// Koha: the `serials.claim_serials` permission.
+    ClaimIssues,
     /// May suggest a purchase for a patron, keep the reason lists and work through the
     /// suggestions (docs/specs/acquisitions/suggestions.md, item 23).
     ///
@@ -135,7 +140,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -161,6 +166,7 @@ impl Permission {
         Self::EditSubscriptions,
         Self::DeleteSubscriptions,
         Self::ReceiveIssues,
+        Self::ClaimIssues,
     ];
 
     /// Stable name used in storage.
@@ -184,6 +190,7 @@ impl Permission {
             Self::EditSubscriptions => "edit_subscriptions",
             Self::DeleteSubscriptions => "delete_subscriptions",
             Self::ReceiveIssues => "receive_issues",
+            Self::ClaimIssues => "claim_issues",
             Self::PurchaseSuggestions => "purchase_suggestions",
             Self::Currencies => "currencies",
             Self::Vendors => "vendors",
@@ -216,6 +223,7 @@ impl Permission {
             "edit_subscriptions" => Some(Self::EditSubscriptions),
             "delete_subscriptions" => Some(Self::DeleteSubscriptions),
             "receive_issues" => Some(Self::ReceiveIssues),
+            "claim_issues" => Some(Self::ClaimIssues),
             "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             "currencies" => Some(Self::Currencies),
             "vendors" => Some(Self::Vendors),
@@ -249,6 +257,7 @@ impl Permission {
                 Self::EditSubscriptions,
                 Self::DeleteSubscriptions,
                 Self::ReceiveIssues,
+                Self::ClaimIssues,
                 Self::Currencies,
                 Self::Vendors,
                 Self::Budgets,

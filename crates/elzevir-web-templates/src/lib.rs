@@ -712,6 +712,9 @@ pub struct ItemLine {
     pub icon: &'static str,
     /// CSS class of its shelf signal, the colours of the staff card's item pills.
     pub signal: &'static str,
+    /// Its public note (`952$z`); the staff note never reaches the public pages
+    /// (item-batches.md, item 19).
+    pub note: Option<String>,
 }
 
 /// The fields of a record page, in two blocks: `work` for its Work's canvas block and

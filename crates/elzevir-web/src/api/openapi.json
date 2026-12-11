@@ -1908,6 +1908,10 @@
             "type": "string",
             "format": "date",
             "description": "The day it is due, only while it is on loan."
+          },
+          "note": {
+            "type": "string",
+            "description": "The Item's public note, only when it has one. The staff note is never given."
           }
         },
         "additionalProperties": false

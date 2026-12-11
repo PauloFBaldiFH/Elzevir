@@ -733,10 +733,15 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
     };
     let codes = catalog.codes().map_err(drop)?;
     let t = &state.inner.i18n;
+    // The notes are read with the Items, since they change without the record's version.
+    let notes = catalog.item_notes(id).map_err(drop)?;
     let lines = |items: &[ItemView]| -> Vec<ItemLine> {
         items
             .iter()
-            .map(|item| item_line(t, item, &codes))
+            .map(|item| {
+                let note = notes.get(&item.id).and_then(|notes| notes.public.clone());
+                item_line(t, item, &codes, note)
+            })
             .collect()
     };
     let canvas = |head: FamilyHead| -> Result<Option<Canvas>, ()> {
@@ -832,7 +837,7 @@ fn notes(notes: &[(NoteKind, String)], keep: impl Fn(NoteKind) -> bool) -> Vec<&
 }
 
 /// One Item, with names in place of codes (exemplares.md, item 29).
-fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists) -> ItemLine {
+fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists, note: Option<String>) -> ItemLine {
     let state = item.state();
     // The staff card's signal, except that a lost Item reads as lost, as its status
     // text does, even while on loan.
@@ -849,6 +854,7 @@ fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists) -> ItemLine {
         status: status_text(t, item),
         icon: signal_icon(shelf),
         signal: crate::catalog::signal(shelf).0,
+        note,
     }
 }
 

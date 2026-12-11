@@ -618,3 +618,46 @@ fn migration_156_gives_labels_and_cards_to_whoever_catalogues_and_adds_the_facto
         "a name taken by a sheet of the same kind, ignoring case"
     );
 }
+
+#[test]
+fn migration_159_lets_whoever_receives_issues_claim_them_and_counts_from_zero() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 158, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'periodicos', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'receive_issues'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Periódicos'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'receive_issues'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 158, 159, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'claim_issues'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'claim_issues'"
+        ),
+        [1]
+    );
+    let columns = granted(
+        "SELECT count(*) FROM pragma_table_info('serial_issues')
+         WHERE name IN ('claims', 'claimed_on')",
+    );
+    assert_eq!(columns, [2]);
+}
