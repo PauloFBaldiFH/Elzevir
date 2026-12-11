@@ -10,6 +10,9 @@ mod ean13;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod oracle_tests;
+
 use crate::labels::{code39, code39_value};
 
 /// Width of the quiet zone on each side of a symbol, in modules (labels.md, item 40).
@@ -178,34 +181,26 @@ fn mod43_check(data: &str) -> char {
     crate::labels::code39_character(u8::try_from(sum).unwrap_or(0)).unwrap_or('0')
 }
 
-/// The check digit Koha appends for Code 39 modulo 10: a Luhn sum over the digits of `data`
-/// (spaces skipped) in which every doubled digit `d` adds `2d / 10 + 2d % 10` with Perl's
-/// floating-point division, so a tenth of `2d` is added, and the sum is cut to a whole
-/// number before taking it modulo 10. It differs from Luhn's digit for most numbers
-/// (labels.md, item 41).
+/// The check digit Koha appends for Code 39 modulo 10: Luhn's digit over the digits of
+/// `data`, spaces skipped (labels.md, item 41). The module runs under Perl's `use integer`,
+/// so `2d / 10` is a whole division, as Luhn's.
 ///
 /// Koha: `Algorithm::CheckDigits::M10_002::_compute_checkdigit` (`CheckDigits('siret')`).
 #[must_use]
-#[expect(
-    clippy::float_arithmetic,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "Koha's digit comes from Perl's double-precision sum, rounding included: summed               tenths such as 1.2 + 0.6 + 0.2 fall just under 2 and the cut gives 1, so only               the same arithmetic in the same order gives Koha's digit"
-)]
 pub fn koha_mod10_check(data: &str) -> char {
-    let digits: Vec<u32> = data.chars().filter_map(|c| c.to_digit(10)).collect();
-    let mut sum = 0.0_f64;
-    for (index, digit) in digits.iter().rev().enumerate() {
-        if index % 2 == 0 {
-            let doubled = 2 * digit;
-            sum += f64::from(doubled) / 10.0 + f64::from(doubled % 10);
-        } else {
-            sum += f64::from(*digit);
-        }
-    }
-    // Perl's `%` cuts a positive number to its whole part; the sum is never negative and
-    // stays far below `u32::MAX` for any barcode a form accepts.
-    let whole = sum.trunc() as u64;
-    let check = (10 - whole % 10) % 10;
-    char::from_digit(u32::try_from(check).unwrap_or(0), 10).unwrap_or('0')
+    let sum: u32 = data
+        .chars()
+        .filter_map(|c| c.to_digit(10))
+        .rev()
+        .enumerate()
+        .map(|(index, digit)| {
+            if index % 2 == 0 {
+                let doubled = 2 * digit;
+                doubled / 10 + doubled % 10
+            } else {
+                digit
+            }
+        })
+        .fold(0, |sum: u32, each| (sum + each) % 10);
+    char::from_digit((10 - sum) % 10, 10).unwrap_or('0')
 }
