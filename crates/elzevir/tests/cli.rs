@@ -1162,6 +1162,60 @@ INSERT INTO `subscription` VALUES
 }
 
 #[test]
+fn the_switch_brings_label_templates_and_printer_profiles_once() {
+    // docs/specs/catalog/labels.md, items 27 to 30, with fictional rows.
+    let patrons = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
+    let print = "
+CREATE TABLE `creator_templates` (`template_id` int(4), `profile_id` int(4),
+  `template_code` char(100), `template_desc` char(100), `page_width` float,
+  `page_height` float, `label_width` float, `label_height` float, `top_text_margin` float,
+  `left_text_margin` float, `top_margin` float, `left_margin` float, `cols` int(2),
+  `rows` int(2), `col_gap` float, `row_gap` float, `units` char(20), `creator` char(15));
+INSERT INTO `creator_templates` VALUES
+  (1,2,'Lombada fictícia','5 colunas',21.1,29.8,3.8,2.1,0.15,0.35,2.5,0.96,5,13,0.3,0.01,'CM','Labels'),
+  (3,0,'Unidade estranha','',1,1,1,1,0,0,0,0,1,1,0,0,'FURLONG','Labels');
+CREATE TABLE `printers_profile` (`profile_id` int(4), `printer_name` varchar(40),
+  `template_id` int(4), `paper_bin` varchar(20), `offset_horz` float, `offset_vert` float,
+  `creep_horz` float, `creep_vert` float, `units` char(20), `creator` char(15));
+INSERT INTO `printers_profile` VALUES (2,'Laser fictícia',1,'Bypass',0.5,0,0,0,'MM','Labels');
+";
+    let dir = tempfile::tempdir().unwrap();
+    let dump = dir.path().join("print.sql");
+    std::fs::write(&dump, format!("{patrons}\n{print}")).unwrap();
+    let data = path(dir.path(), "data");
+    let run = || {
+        let switched = elzevir(&["migrate-koha", "--data-dir", &data, dump.to_str().unwrap()]);
+        assert!(switched.status.success(), "{}", text(&switched.stderr));
+        text(&switched.stdout)
+    };
+    let has = |report: &str, lines: &[&str]| {
+        for line in lines {
+            assert!(
+                report.lines().any(|found| found == *line),
+                "{line} not in\n{report}"
+            );
+        }
+    };
+    has(
+        &run(),
+        &[
+            "printer profiles: 1 brought, 0 updated, 0 already here",
+            "label and card templates: 1 brought, 0 updated, 0 already here",
+            "template 3 \"Unidade estranha\" left out: unit FURLONG is not one Koha knows",
+            "template 1: the last column ends 0.6 mm past the page's right edge (kept, with a warning)",
+            "template 1: the last row ends 1.2 mm past the page's bottom edge (kept, with a warning)",
+        ],
+    );
+    has(
+        &run(),
+        &[
+            "printer profiles: 0 brought, 0 updated, 1 already here",
+            "label and card templates: 0 brought, 0 updated, 1 already here",
+        ],
+    );
+}
+
+#[test]
 fn the_switch_brings_the_currencies_koha_stored() {
     // docs/specs/acquisitions/budgets.md, item 7: the fictional currencies Koha's own code
     // stored on the oracle. REAL, the active one, has no ISO code, as on the copy.
