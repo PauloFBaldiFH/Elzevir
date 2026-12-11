@@ -9,7 +9,7 @@ A **vendor** is the company a library buys from or subscribes through: a periodi
 - **10.4a3**: the subscription's vendor (item 11, part a3a), and subscriptions found by vendor (item 12, part a3b).
 - **10.4a4**: the switch of `aqbooksellers` and `aqcontacts` (item 13, part a4a), each subscription's vendor (part a4b), and the proof on the oracle (part a4c).
 
-The late run (10.4b) and the claims (10.4c) have their own sections when they start.
+The late run (10.4b) and the claims (10.4c) are specified in [late issues and claims](../serials/late-issues.md).
 
 ## 1. Behavior
 
