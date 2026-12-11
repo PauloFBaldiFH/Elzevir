@@ -808,6 +808,32 @@ slip-title = Recibo de empréstimo
 slip-quick-title = Recibo rápido
 patron-cards-print = Imprimir as carteirinhas destes leitores (PDF)
 patron-card-print = Imprimir carteirinha (PDF)
+print-sheet-factory-a4_labels_65 = A4, 65 etiquetas
+print-sheet-factory-a4_cards_10 = A4, 10 carteirinhas ID-1
+print-settings-error-invalid = Alguns campos precisam de correção; cada um diz o motivo.
+print-settings-error-name-missing = Dê um nome.
+print-settings-error-name-too-long = O nome tem no máximo 100 caracteres.
+print-settings-error-description-too-long = A descrição tem no máximo 500 caracteres.
+print-settings-error-tray-too-long = A observação da bandeja tem no máximo 40 caracteres.
+print-settings-error-name-taken = Já existe outro com este nome.
+print-settings-error-stale = Alguém alterou isto enquanto você editava. Abra de novo para ver as mudanças.
+print-sheet-error-zero = Esta medida precisa ser maior que zero.
+print-sheet-error-too-long = Esta medida tem no máximo um metro.
+print-sheet-error-negative = Esta medida não pode ser negativa.
+print-sheet-error-count = Colunas e linhas vão de 1 a 99.
+print-sheet-error-off-page = { $axis ->
+    [across] A última coluna começaria fora da página, { $overflow } além da borda direita.
+   *[down] A última linha começaria fora da página, { $overflow } além da borda de baixo.
+}
+print-sheet-error-padding = O recuo precisa ser menor que a etiqueta.
+print-sheet-error-unknown = Esta folha não está mais na lista.
+print-adjustment-error-range = Um deslocamento ou ajuste de tamanho vai até 50 mm para cada lado.
+print-adjustment-error-unknown = Este ajuste de impressora não está mais na lista.
+print-adjustment-error-retired = Este ajuste de impressora foi aposentado e não pode ser escolhido de novo.
+print-adjustment-error-in-use = { $sheets ->
+    [one] Uma folha usa este ajuste, então ele não pode ser excluído. Aposente-o.
+   *[other] { $sheets } folhas usam este ajuste, então ele não pode ser excluído. Aposente-o.
+}
 patron-cards-cardnumber = Nº
 patron-cards-expires = Validade
 slip-out = Emprestados
@@ -2975,6 +3001,7 @@ staff-permission-receive_issues = Receber fascículos de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-permission-currencies = Moedas e taxas de câmbio
 staff-permission-vendors = Fornecedores e seus contatos
+staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável

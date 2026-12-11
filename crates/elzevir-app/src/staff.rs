@@ -112,6 +112,11 @@ pub enum Permission {
     /// Koha: the `lists` permissions `edit_public_lists`, `delete_public_lists` and
     /// `edit_public_list_contents`, kept as one.
     PublicLists,
+    /// May keep the sheets, printer adjustments, designs and images of labels and patron
+    /// cards (docs/specs/catalog/labels.md, item 21).
+    ///
+    /// Koha: the `tools.label_creator` permission.
+    LabelsAndCards,
     /// May add, edit, lock and delete budgets and close the year
     /// (docs/specs/acquisitions/budgets.md, item 15).
     ///
@@ -130,7 +135,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -143,6 +148,7 @@ impl Permission {
         Self::AllFunds,
         Self::Cataloguing,
         Self::PublicLists,
+        Self::LabelsAndCards,
         Self::Circulation,
         Self::Holds,
         Self::Fines,
@@ -182,6 +188,7 @@ impl Permission {
             Self::Currencies => "currencies",
             Self::Vendors => "vendors",
             Self::PublicLists => "public_lists",
+            Self::LabelsAndCards => "labels_and_cards",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
@@ -213,6 +220,7 @@ impl Permission {
             "currencies" => Some(Self::Currencies),
             "vendors" => Some(Self::Vendors),
             "public_lists" => Some(Self::PublicLists),
+            "labels_and_cards" => Some(Self::LabelsAndCards),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
@@ -223,15 +231,15 @@ impl Permission {
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
-    /// lists in 9.8a), which the command line still gives along with it, as migrations 91,
-    /// 108, 117, 120, 133, 139, 142, 144, 152 and 155 did
+    /// lists in 9.8a, labels and cards in 9.14a), which the command line still gives along
+    /// with it, as migrations 91, 108, 117, 120, 133, 139, 142, 144, 152, 155 and 156 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
             Self::Circulation => &[Self::Holds, Self::Fines],
-            Self::Cataloguing => &[Self::PublicLists],
+            Self::Cataloguing => &[Self::PublicLists, Self::LabelsAndCards],
             Self::Administration => &[
                 Self::StaffAccounts,
                 Self::NewsAndPages,

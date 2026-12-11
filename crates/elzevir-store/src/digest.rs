@@ -92,6 +92,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // Purchase suggestions are readers' requests, and currencies and vendors are the
         // library's acquisitions settings.
         // Lists of Instances are the library's and its readers' own choices.
+        // Sheets and printer adjustments are the library's printing settings.
         // The availability and suggestion notes are working tables, empty once each command
         // commits.
         // The pairs marked "Not the same" are a cataloger's decisions about the list of
@@ -121,6 +122,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
                             'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors',
                             'record_lists', 'record_list_entries',
+                            'print_sheets', 'printer_adjustments',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'import_catalog_cursors')
