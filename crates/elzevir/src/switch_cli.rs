@@ -213,6 +213,10 @@ fn migrate_files(
         crate::koha_vendors_cli::migrate(store, plan).map_err(|e| format!("vendors: {e}"))?;
     report.push(crate::koha_vendors_cli::report(&vendors, &vendors_read));
 
+    let (print, print_read) = crate::koha_print_settings_cli::migrate(store, plan)
+        .map_err(|e| format!("label and card templates: {e}"))?;
+    report.push(crate::koha_print_settings_cli::report(&print, &print_read));
+
     let (serials, serials_read) = crate::koha_serials_cli::migrate(store, plan)
         .map_err(|e| format!("serial frequencies and patterns: {e}"))?;
     report.push(crate::koha_serials_cli::report(&serials, &serials_read));

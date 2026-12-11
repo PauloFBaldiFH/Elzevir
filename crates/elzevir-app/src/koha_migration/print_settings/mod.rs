@@ -51,6 +51,24 @@ const PROFILE_LENGTHS: [(&str, AdjustmentLength); 4] = [
     ("creep_vert", AdjustmentLength::CreepDown),
 ];
 
+/// Koha's `creator_templates` column of a sheet length, for the report.
+#[must_use]
+pub fn template_column(which: SheetLength) -> &'static str {
+    TEMPLATE_LENGTHS
+        .iter()
+        .find(|(_, length)| *length == which)
+        .map_or("", |(column, _)| column)
+}
+
+/// Koha's `printers_profile` column of an adjustment length, for the report.
+#[must_use]
+pub fn profile_column(which: AdjustmentLength) -> &'static str {
+    PROFILE_LENGTHS
+        .iter()
+        .find(|(_, length)| *length == which)
+        .map_or("", |(column, _)| column)
+}
+
 /// A unit of Koha's label creator.
 ///
 /// Koha: `C4::Creators::Lib::get_unit_values`
