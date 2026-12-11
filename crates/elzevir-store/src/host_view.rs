@@ -130,10 +130,12 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
         places.insert(part, place_of(&own, entry));
     }
     let mut titled: Vec<(String, i64)> = Vec::with_capacity(places.len());
+    let mut hidden = 0;
     for &part in places.keys() {
-        let title: String = c
-            .prepare_cached("SELECT title FROM instances WHERE id = ?1")?
-            .query_row(params![part], |row| row.get(0))?;
+        let (title, opac_hidden): (String, bool) = c
+            .prepare_cached("SELECT title, opac_hidden FROM instances WHERE id = ?1")?
+            .query_row(params![part], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        hidden += usize::from(opac_hidden);
         titled.push((sort_key(&title), part));
     }
     titled.sort_unstable();
@@ -150,6 +152,7 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
     Ok(Some(HostParts {
         host: shown,
         total,
+        hidden,
         parts,
     }))
 }

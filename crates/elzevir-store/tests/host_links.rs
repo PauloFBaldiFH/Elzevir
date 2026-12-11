@@ -547,7 +547,7 @@ fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
     );
 
     let parts = store.parts_of(InstanceId(1)).unwrap().unwrap();
-    assert_eq!(parts.total, 3);
+    assert_eq!((parts.total, parts.hidden), (3, 0));
     let listed: Vec<(&str, Option<&str>)> = parts
         .parts
         .iter()
@@ -579,4 +579,7 @@ fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
         .map(|part| part.part.title.as_str())
         .collect();
     assert_eq!(hidden, ["Artigo dois"]);
+    // The count of hidden parts covers every part, and the OPAC's total leaves them out
+    // (item 26).
+    assert_eq!((parts.total, parts.hidden, parts.public_total()), (3, 1, 2));
 }

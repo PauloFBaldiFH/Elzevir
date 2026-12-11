@@ -2,10 +2,12 @@
 //! HTTP-level tests of the staff catalog listing (docs/specs/catalog/listing.md).
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
 mod common;
+mod contract;
 
 use std::sync::Arc;
 
