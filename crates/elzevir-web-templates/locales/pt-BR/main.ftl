@@ -2139,6 +2139,11 @@ list-error-too-many-entries = Uma lista comporta até 5.000 títulos.
 list-error-too-many-lists = Cada leitor mantém até 100 listas.
 list-error-unknown = Esta lista não existe mais.
 list-error-owner-only = Só quem criou esta lista pode fazer isso.
+list-error-too-many-links = Uma lista tem no máximo 20 links aguardando. Cancele os links antes.
+list-error-too-many-sharees = Uma lista é compartilhada com no máximo 50 pessoas.
+list-error-link-gone = Este link não funciona mais; peça um novo.
+list-error-own-list = Esta lista já é sua.
+list-error-already-shared = Esta lista já está compartilhada com você.
 list-error-unknown-instance = Um desses registros não está mais no acervo.
 tool-library-lists = Listas da biblioteca
 library-lists-title = Listas da biblioteca
@@ -2232,6 +2237,23 @@ opac-own-list-delete-warning = A lista some para você e para as pessoas com que
 opac-own-list-delete-confirm = Apagar a lista
 opac-account-lists = Minhas listas
 opac-own-list-added = Os títulos foram salvos nesta lista.
+opac-own-list-share-title = Compartilhar
+opac-own-list-share-hint = Gere um link e envie a uma pessoa como preferir. Ele funciona uma vez, por 14 dias; quem abrir verá o nome da lista e o seu primeiro nome.
+opac-own-list-share = Gerar um link
+opac-own-list-link-made = Aqui está o link. Copie e envie para a pessoa com quem quer compartilhar a lista.
+opac-own-list-link-label = Link de convite
+opac-own-list-links-waiting = { $count ->
+    [one] Um link está aguardando.
+   *[other] { $count } links estão aguardando.
+}
+opac-own-list-links-cancel = Cancelar os links
+opac-own-list-links-cancelled = Os links que aguardavam não funcionam mais.
+opac-own-list-accepted = A lista agora está compartilhada com você.
+opac-list-invitation-title = Convite para uma lista
+opac-list-invitation-from = { $name } compartilha com você a lista “{ $list }”.
+opac-list-invitation-list = Você foi convidado a compartilhar a lista “{ $list }”.
+opac-list-invitation-accept = Aceitar
+opac-list-invitation-open = Abrir a lista
 opac-list-save-to = Salvar em uma lista
 opac-list-save-selected = Salvar selecionados em uma lista
 opac-list-pick = Selecionar “{ $title }”

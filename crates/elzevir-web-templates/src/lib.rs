@@ -90,8 +90,8 @@ pub use opac_account::{
     PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
-    AddingChoice, OpacList, OpacListAdding, OpacListLink, OpacLists, OpacOwnList, OpacOwnLists,
-    OwnListForms, OwnListRow, RemovableTitle,
+    AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
+    OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
@@ -989,6 +989,8 @@ mod tests {
             include_str!("../templates/opac_record.html"),
             include_str!("../templates/opac_hit.html"),
             include_str!("../templates/opac_list_adding.html"),
+            include_str!("../templates/opac_list_invitation.html"),
+            include_str!("../templates/opac_own_list.html"),
             include_str!("../templates/opac_record_body.html"),
             include_str!("../templates/opac_canvas.html"),
             include_str!("../templates/opac_canvas_alone.html"),
