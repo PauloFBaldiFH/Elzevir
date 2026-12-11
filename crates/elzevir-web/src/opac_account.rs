@@ -210,6 +210,7 @@ pub(crate) async fn account(
             .then_some("/conta/dados"),
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
+        lists: state.patron_lists.is_some().then_some("/conta/listas"),
     }))
 }
 

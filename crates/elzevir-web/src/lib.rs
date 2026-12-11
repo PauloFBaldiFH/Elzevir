@@ -87,6 +87,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
+mod own_lists;
 mod page_contact;
 mod patron_account;
 mod patron_card;
@@ -276,6 +277,8 @@ pub struct AppState {
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
     library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
+    /// Patrons' own lists (docs/specs/opac/lists.md, items 15 to 20).
+    patron_lists: Option<Arc<dyn elzevir_app::patron_lists::PatronLists>>,
     /// Sheets and printer adjustments for labels and patron cards
     /// (docs/specs/catalog/labels.md, section 2).
     print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
@@ -373,6 +376,7 @@ impl AppState {
             budgets: None,
             vendors: None,
             library_lists: None,
+            patron_lists: None,
             print_settings: None,
             serial_claims: None,
             claim_mail: None,
@@ -639,6 +643,17 @@ impl AppState {
         let shown = elzevir_app::opac_lists::any_published(&*lists).unwrap_or(false);
         self.inner.i18n.set_public_lists(shown);
         self.library_lists = Some(lists);
+        self
+    }
+
+    /// Connects patrons' own lists (docs/specs/opac/lists.md, items 15 to 20). Without them
+    /// the account has no "My lists" and its pages answer 404.
+    #[must_use]
+    pub fn with_patron_lists(
+        mut self,
+        lists: Arc<dyn elzevir_app::patron_lists::PatronLists>,
+    ) -> Self {
+        self.patron_lists = Some(lists);
         self
     }
 
@@ -1242,6 +1257,7 @@ fn suggestion_routes() -> Router<AppState> {
 fn content_routes() -> Router<AppState> {
     Router::new()
         .merge(library_lists::routes())
+        .merge(own_lists::routes())
         .merge(opac_lists::routes())
         .route(
             "/equipe/conteudo",
