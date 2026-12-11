@@ -46,6 +46,7 @@ struct Fields {
     words: Field,
     title_sort: Field,
     branch: Field,
+    vendor: Field,
     closed: Field,
     end: Field,
 }
@@ -62,6 +63,7 @@ fn schema() -> (Schema, Fields) {
         words: builder.add_text_field("words", words),
         title_sort: builder.add_text_field(TITLE_SORT, STRING | FAST),
         branch: builder.add_u64_field("branch", INDEXED),
+        vendor: builder.add_u64_field("vendor", INDEXED),
         closed: builder.add_u64_field("closed", INDEXED),
         end: builder.add_i64_field("end", INDEXED),
     };
@@ -147,6 +149,9 @@ impl TantivySubscriptions {
         }
         document.add_text(fields.title_sort, sort_key(&subscription.title));
         document.add_u64(fields.branch, id(subscription.branch.0));
+        if let Some(vendor) = subscription.vendor {
+            document.add_u64(fields.vendor, id(vendor.0));
+        }
         document.add_u64(fields.closed, u64::from(subscription.closed));
         document.add_i64(fields.end, subscription.end_date.map_or(NO_END, day_number));
         document
@@ -183,6 +188,9 @@ impl TantivySubscriptions {
         };
         if let Some(branch) = asked.branch {
             clauses.push((Occur::Must, exact(fields.branch, id(branch.0))));
+        }
+        if let Some(vendor) = asked.vendor {
+            clauses.push((Occur::Must, exact(fields.vendor, id(vendor.0))));
         }
         let today = day_number(asked.today);
         let end = |from: Bound<i64>, to: Bound<i64>| -> Box<dyn Query> {
