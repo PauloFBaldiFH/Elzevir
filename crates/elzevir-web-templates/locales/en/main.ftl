@@ -290,6 +290,22 @@ library-list-title-count = { $count ->
     [one] { $count } title
    *[other] { $count } titles
 }
+library-list-join-selection = Add to library list
+library-list-join-instance = Library list
+library-list-join-instance-label = Add this record to one of the library's lists
+library-list-join-title = Add to a library list
+library-list-join-what-selection = Every record of the selected families, in the order you selected them.
+library-list-join-what-instance = This record only.
+library-list-join-list = List
+library-list-join-new = New list…
+library-list-join-close = Close
+library-list-join-apply = Add
+library-list-join-failed = The list could not be saved. Try again.
+library-list-join-open = Open the list
+library-list-join-done = { $count ->
+    [one] The list "{ $name }" now has one title.
+   *[other] The list "{ $name }" now has { $count } titles.
+}
 list-sort-title = Title
 list-sort-author = Author
 list-sort-date = Publication date
