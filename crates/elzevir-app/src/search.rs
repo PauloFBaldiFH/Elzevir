@@ -985,6 +985,22 @@ pub trait SearchIndex: Send + Sync {
         limit: usize,
     ) -> Result<SearchResults, SearchError>;
 
+    /// The Instances of `instances` that `scope` sees, skipping `offset` and returning at
+    /// most `limit`, with how many it sees in all: in `sort`, or in the order of
+    /// `instances` when `sort` is `None` (docs/specs/opac/lists.md, items 3 and 5).
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn among(
+        &self,
+        instances: &[InstanceId],
+        scope: SearchScope,
+        sort: Option<Sort>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<SearchResults, SearchError>;
+
     /// The facets of what `query` matches, counted by family, at most [`FACET_VALUES`]
     /// values each besides the filters of `query`.
     ///
@@ -1442,6 +1458,20 @@ mod tests {
             &self,
             _: &SearchQuery<'_>,
             _: SearchScope,
+            _: usize,
+            _: usize,
+        ) -> Result<SearchResults, SearchError> {
+            Ok(SearchResults {
+                total: 0,
+                hits: Vec::new(),
+            })
+        }
+
+        fn among(
+            &self,
+            _: &[InstanceId],
+            _: SearchScope,
+            _: Option<Sort>,
             _: usize,
             _: usize,
         ) -> Result<SearchResults, SearchError> {

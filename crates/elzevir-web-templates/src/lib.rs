@@ -24,6 +24,7 @@ pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod markdown;
 mod opac_account;
+mod opac_lists;
 mod patron_details;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
@@ -86,6 +87,7 @@ pub use opac_account::{
     OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,
     PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
+pub use opac_lists::{OpacList, OpacListLink, OpacLists};
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
@@ -220,6 +222,9 @@ pub struct I18n {
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
     repository: AtomicBool,
+    // Whether the library has published a list, which adds "Lists" to the OPAC bar on
+    // every page (docs/specs/opac/lists.md, item 12).
+    public_lists: AtomicBool,
 }
 
 /// The home page blocks drawn the same for every reader, as safe HTML from
@@ -323,6 +328,7 @@ impl I18n {
             brand: RwLock::new(Brand::default()),
             site_blocks: RwLock::new(SiteBlocks::default()),
             repository: AtomicBool::new(false),
+            public_lists: AtomicBool::new(false),
         })
     }
 
@@ -382,6 +388,17 @@ impl I18n {
     /// Offers the Repository scope in the OPAC bar from now on, or stops offering it.
     pub fn set_repository(&self, enabled: bool) {
         self.repository.store(enabled, Ordering::Relaxed);
+    }
+
+    /// Whether the OPAC bar links to the library's lists.
+    #[must_use]
+    pub fn public_lists(&self) -> bool {
+        self.public_lists.load(Ordering::Relaxed)
+    }
+
+    /// Links the OPAC bar to the library's lists from now on, or stops linking it.
+    pub fn set_public_lists(&self, shown: bool) {
+        self.public_lists.store(shown, Ordering::Relaxed);
     }
 
     /// The name in the browser tab and the bars: the library's, or Elzevir's.

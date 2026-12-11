@@ -265,6 +265,24 @@ impl SearchIndex for Index {
         })
     }
 
+    fn among(
+        &self,
+        instances: &[InstanceId],
+        _: SearchScope,
+        _: Option<elzevir_app::search::Sort>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<SearchResults, SearchError> {
+        let seen: Vec<_> = instances
+            .iter()
+            .filter_map(|id| self.0.iter().find(|hit| hit.instance == *id))
+            .collect();
+        Ok(SearchResults {
+            total: seen.len(),
+            hits: seen.into_iter().skip(offset).take(limit).cloned().collect(),
+        })
+    }
+
     fn browse(
         &self,
         _: elzevir_app::browse::BrowseField,

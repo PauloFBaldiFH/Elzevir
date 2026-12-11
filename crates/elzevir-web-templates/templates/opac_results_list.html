@@ -33,22 +33,7 @@
   <p class="muted">{{ count_text() }}</p>
   <ol class="results opac-cards">
     {% for row in rows %}
-    <li class="result opac-hit">
-      <span class="cover-stack opac-hit-cover result-cover{% if row.sketched() %} has-sketch{% endif %}"><span class="book-cover" aria-hidden="true">{{ row.drawn()|safe }}<span>{{ row.title }}</span></span>{% if let Some(src) = row.cover %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</span>
-      <div class="opac-hit-body">
-        <a class="result-title" href="/record/{{ row.instance }}">{{ row.title }}</a>
-        {% if let Some(contributor) = row.contributor %}<span class="opac-chips"><span class="authority-chip">{{ contributor }}</span></span>{% endif %}
-        <div class="result-meta">
-          {% if let Some(date) = row.date %}<span><strong>{{ t.get("opac-record-publication") }}:</strong> {{ date }}</span>{% endif %}
-          {% if !row.material.is_empty() %}<span>{% for badge in row.material %}<span class="material-badge"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ badge.icon }}"></use></svg>{{ t.get(badge.label_key) }}</span>{% endfor %}</span>{% endif %}
-          {% if let Some(digital) = row.digital %}<span class="material-badge digital-badge" title="{{ t.get(digital.label_key) }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ digital.icon }}"></use></svg>{{ t.get("opac-digital") }}<span class="visually-hidden"> · {{ t.get(digital.label_key) }}</span></span>{% endif %}
-        </div>
-      </div>
-      <div class="opac-hit-copies">
-        <span class="availability {{ row.availability_class() }}">{{ row.availability_text(t) }}</span>
-        {% if let Some(call_number) = row.call_number %}<span class="opac-call-pill {{ row.signal_class() }}">{{ call_number }}</span>{% endif %}
-      </div>
-    </li>
+    {% include "opac_hit.html" %}
     {% endfor %}
   </ol>
   <nav class="pages" aria-label="{{ t.get("opac-results-pages") }}">

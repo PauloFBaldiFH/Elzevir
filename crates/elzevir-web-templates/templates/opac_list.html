@@ -1,0 +1,25 @@
+{# docs/specs/opac/lists.md, items 3, 5, 6 and 12. #}
+{% extends "base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<p class="contents-back"><a href="/listas">{{ t.get("opac-lists-all") }}</a></p>
+<h1>{{ name }}</h1>
+<div class="opac-list-bar">
+  <p class="muted">{{ count }}</p>
+  <form class="opac-list-sort" method="get" action="{{ href }}">
+    <label for="list-sort">{{ t.get("opac-list-sort") }}</label>
+    <select id="list-sort" name="ordem">{% for sort in sorts %}<option value="{{ sort.code }}"{% if sort.chosen %} selected{% endif %}>{{ sort.label }}</option>{% endfor %}</select>
+    <button type="submit">{{ t.get("opac-list-sort-apply") }}</button>
+  </form>
+</div>
+<section id="results">
+{% if rows.is_empty() %}<p class="muted">{{ t.get("opac-list-empty") }}</p>{% else %}
+<ol class="results opac-cards">
+  {% for row in rows %}{% include "opac_hit.html" %}{% endfor %}
+</ol>
+<nav class="pages" aria-label="{{ t.get("opac-list-pages") }}">
+  {% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("opac-results-previous") }}</a>{% endif %}
+  {% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("opac-results-next") }}</a>{% endif %}
+</nav>{% endif %}
+</section>
+{% endblock %}

@@ -80,6 +80,7 @@ pub mod memory;
 pub mod notices;
 pub mod oai;
 pub mod opac;
+pub mod opac_lists;
 pub mod page_address;
 pub mod page_cards;
 pub mod page_columns;

@@ -97,7 +97,7 @@ const fn sort_key(sort: ListSort) -> &'static str {
 }
 
 /// The sorts as a form offers them, `chosen` selected.
-fn sort_choices(t: &I18n, chosen: ListSort) -> Vec<ListSortChoice> {
+pub(crate) fn sort_choices(t: &I18n, chosen: ListSort) -> Vec<ListSortChoice> {
     ListSort::ALL
         .into_iter()
         .map(|sort| ListSortChoice {
@@ -109,15 +109,17 @@ fn sort_choices(t: &I18n, chosen: ListSort) -> Vec<ListSortChoice> {
 }
 
 /// How many titles, in words.
-fn titles(t: &I18n, count: usize) -> String {
+pub(crate) fn titles(t: &I18n, count: usize) -> String {
     t.get_numbers(
         "library-list-title-count",
         &[("count", u64::try_from(count).unwrap_or(u64::MAX))],
     )
 }
 
-/// Sends `change` as the operator, at the server's clock.
+/// Sends `change` as the operator, at the server's clock, and then shows or hides the
+/// OPAC bar's "Lists" as a list is published or not (item 12).
 pub(crate) async fn send(
+    state: &AppState,
     lists: Arc<dyn LibraryLists>,
     session: &ActiveSession,
     change: LibraryListChange,
@@ -127,9 +129,19 @@ pub(crate) async fn send(
         change,
         at: Timestamp::now(),
     };
-    tokio::task::spawn_blocking(move || lists.change_library_list(actor, command))
-        .await
-        .unwrap_or_else(|error| Err(LibraryListsError::Unavailable(error.to_string())))
+    let inner = Arc::clone(&state.inner);
+    tokio::task::spawn_blocking(move || {
+        let done = lists.change_library_list(actor, command);
+        // Lists that cannot be read keep the bar as it was until the next change.
+        if done.is_ok()
+            && let Ok(shown) = elzevir_app::opac_lists::any_published(&*lists)
+        {
+            inner.i18n.set_public_lists(shown);
+        }
+        done
+    })
+    .await
+    .unwrap_or_else(|error| Err(LibraryListsError::Unavailable(error.to_string())))
 }
 
 /// Query string of the lists page.
@@ -233,7 +245,7 @@ pub(crate) async fn create(
                 sort,
                 instances: Vec::new(),
             };
-            match send(Arc::clone(&lists), &session, change).await {
+            match send(&state, Arc::clone(&lists), &session, change).await {
                 Ok(LibraryListOutput::Saved(list)) => {
                     return Redirect::to(&format!("{}?salvo=1", page_of(list))).into_response();
                 }
@@ -580,7 +592,7 @@ pub(crate) async fn change(
     };
     if notices.is_empty() || matches!(changes.first(), Some(LibraryListChange::Add { .. })) {
         for change in changes {
-            match send(Arc::clone(&lists), &session, change).await {
+            match send(&state, Arc::clone(&lists), &session, change).await {
                 Ok(_) => {}
                 Err(LibraryListsError::Refused(refusal)) => {
                     notices.push(refused(t.get(refusal.message_key())));
@@ -625,7 +637,14 @@ pub(crate) async fn delete(
         Ok(list) => list,
         Err(response) => return *response,
     };
-    match send(lists, &session, LibraryListChange::Delete { list: list.id }).await {
+    match send(
+        &state,
+        lists,
+        &session,
+        LibraryListChange::Delete { list: list.id },
+    )
+    .await
+    {
         Ok(LibraryListOutput::Deleted(_)) => {
             let query =
                 serde_urlencoded::to_string([("apagada", list.name.as_str())]).unwrap_or_default();
