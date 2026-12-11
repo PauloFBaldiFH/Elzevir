@@ -13,6 +13,7 @@ use elzevir_app::print_settings::{
 use elzevir_domain::label_design::Design;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::print_defaults::Default;
 use crate::{CommandFailed, StoreError};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -160,6 +161,9 @@ pub(crate) fn set_state(
     state: RowState,
 ) -> Checked<PrintSettingsOutput> {
     current(connection, id, row_version)?;
+    if state == RowState::Retired {
+        crate::print_defaults::refuse_default(connection, Default::Design, id.0)?;
+    }
     connection
         .execute(
             "UPDATE label_designs SET state = ?2, row_version = row_version + 1 WHERE id = ?1",
@@ -172,13 +176,14 @@ pub(crate) fn set_state(
     })
 }
 
-/// Deletes a design: nothing names one until printing defaults (item 38).
+/// Deletes a design the printing defaults do not name (items 38 and 65).
 pub(crate) fn delete(
     connection: &Connection,
     id: DesignId,
     row_version: i64,
 ) -> Checked<PrintSettingsOutput> {
     current(connection, id, row_version)?;
+    crate::print_defaults::refuse_default(connection, Default::Design, id.0)?;
     connection
         .execute("DELETE FROM label_designs WHERE id = ?1", [id.0])
         .map_err(storage)?;
@@ -200,7 +205,8 @@ pub(crate) fn naming_sheet(
     Ok(usize::try_from(count).unwrap_or(usize::MAX))
 }
 
-const COLUMNS: &str = "id, row_version, factory, state, name, description, sheet_id, design";
+const COLUMNS: &str = "id, row_version, factory, state, name, description, sheet_id, design,
+    (SELECT count(*) FROM label_print_defaults WHERE design_id = label_designs.id)";
 
 /// A stored code or document the schema allows but this build cannot read.
 fn unreadable(
@@ -234,7 +240,7 @@ fn design_row(row: &Row<'_>) -> Result<StoredDesign, rusqlite::Error> {
             sheet: row.get::<_, Option<i64>>(6)?.map(SheetId),
             design: serde_json::from_str(&design).map_err(|error| unreadable(7, error))?,
         },
-        uses: 0,
+        uses: row.get(8)?,
     })
 }
 

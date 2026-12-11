@@ -871,3 +871,26 @@ fn migration_163_brings_the_factory_spine_design_on_the_factory_sheet() {
             .is_err()
     );
 }
+
+#[test]
+fn migration_167_sets_the_factory_design_and_sheet_as_printing_defaults() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 167, false).unwrap();
+    let (design, sheet): (String, String) = connection
+        .query_row(
+            "SELECT d.factory, s.factory FROM label_print_defaults p
+             JOIN label_designs d ON d.id = p.design_id
+             JOIN print_sheets s ON s.id = p.sheet_id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((design.as_str(), sheet.as_str()), ("spine", "a4_labels_65"));
+    assert!(
+        connection
+            .execute_batch("INSERT INTO label_print_defaults (id) VALUES (2);")
+            .is_err(),
+        "the defaults are one row"
+    );
+}
