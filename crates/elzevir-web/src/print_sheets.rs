@@ -572,8 +572,10 @@ impl Marks {
                     Axis::Across => "left_padding",
                     Axis::Down => "top_padding",
                 },
-                // An adjustment's problems never come from this form.
-                FieldProblem::TrayTooLong | FieldProblem::Adjustment(_) => {
+                // An adjustment's or a design's problems never come from this form.
+                FieldProblem::TrayTooLong
+                | FieldProblem::Adjustment(_)
+                | FieldProblem::Design(_) => {
                     marks.notice = Some(text);
                     continue;
                 }
@@ -595,6 +597,13 @@ impl Marks {
             | PrintSettingsRefusal::RetiredAdjustment(_) => Self {
                 fields: vec![("adjustment", text)],
                 ..Self::invalid(t)
+            },
+            PrintSettingsRefusal::SheetInUse { designs } => Self {
+                notice: Some(t.get_numbers(
+                    refusal.message_key(),
+                    &[("designs", u64::try_from(*designs).unwrap_or(u64::MAX))],
+                )),
+                ..Self::default()
             },
             _ => Self {
                 notice: Some(text),

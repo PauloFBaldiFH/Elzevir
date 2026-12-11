@@ -1682,6 +1682,10 @@ print-sheet-error-off-page = { $axis ->
 }
 print-sheet-error-padding = The padding must be smaller than the label.
 print-sheet-error-unknown = This sheet is no longer on the list.
+print-sheet-error-in-use = { $designs ->
+    [one] A label design uses this sheet, so it cannot be deleted. Retire it instead.
+   *[other] { $designs } label designs use this sheet, so it cannot be deleted. Retire it instead.
+}
 print-adjustment-error-range = An offset or creep goes up to 50 mm either way.
 print-adjustment-error-unknown = This printer adjustment is no longer on the list.
 print-adjustment-error-retired = This printer adjustment is retired, so it cannot be chosen again.
