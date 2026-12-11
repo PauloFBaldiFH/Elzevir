@@ -348,3 +348,17 @@ proptest! {
         prop_assert!(!has_entry(&removed, &number));
     }
 }
+
+#[test]
+fn an_issue_is_late_from_the_last_day_of_its_grace() {
+    let planned = date(2027, 3, 10);
+    assert!(!is_late(planned, 5, date(2027, 3, 14)));
+    assert!(is_late(planned, 5, date(2027, 3, 15)));
+    assert!(is_late(planned, 5, date(2027, 4, 1)));
+    // Without grace, the planned day itself.
+    assert!(!is_late(planned, 0, date(2027, 3, 9)));
+    assert!(is_late(planned, 0, planned));
+    // Across a month and a year.
+    assert!(is_late(date(2027, 12, 20), 365, date(2028, 12, 19)));
+    assert!(!is_late(date(2027, 12, 20), 365, date(2028, 12, 18)));
+}

@@ -8,8 +8,11 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::serial_issues::{LanguageNumbering, LateNumbering};
 use elzevir_app::serials::{Pattern, PatternDraft, SerialCommand, SerialRefusal, SerialSettings};
+use elzevir_app::subscriptions::SubscriptionLanguage;
 use elzevir_domain::serial::RowState;
+use elzevir_domain::serial::names::NameTable;
 use elzevir_domain::serial::numbering::{
     CalendarNames, CounterDisplay, FactoryPattern, NumberingPattern, PatternRefusal, Placeholder,
     Slot,
@@ -22,6 +25,7 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 
 use super::pattern_parts::{DATE_PARTS, Intent, PartRefusal, PatternFields, TypedPart, slot_field};
+use super::subscriptions::texts_of;
 use super::{Kind, change, open, saved};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -67,6 +71,29 @@ pub(crate) async fn read(
 
 fn factory_text(t: &I18n, factory: FactoryPattern, part: &str) -> String {
     t.get(&format!("serial-pattern-{}{part}", factory.key()))
+}
+
+/// How the late run reads numbers staff never typed, in the library's language and in
+/// each language a subscription may name (docs/specs/serials/late-issues.md, item 8).
+#[must_use]
+pub fn late_numbering(library: &I18n) -> LateNumbering {
+    let pack = |t: &I18n| LanguageNumbering {
+        names: NameTable::from_names(&FluentCalendar(t)),
+        formulas: FactoryPattern::ALL
+            .iter()
+            .map(|factory| (*factory, factory_text(t, *factory, "-formula")))
+            .collect(),
+    };
+    LateNumbering {
+        library: pack(library),
+        languages: [
+            SubscriptionLanguage::English,
+            SubscriptionLanguage::Portuguese,
+        ]
+        .into_iter()
+        .map(|language| (language, pack(texts_of(library, Some(language)))))
+        .collect(),
+    }
 }
 
 /// The name shown: the library's, or the factory one in the reader's language (item 12).

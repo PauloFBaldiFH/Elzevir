@@ -166,8 +166,8 @@ pub use staff_patrons::{
     StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StatusChip,
 };
 pub use staff_print_settings::{
-    AdjustmentForm, AdjustmentRow, LengthInput, PrintChoice, PrintTab, StaffPrintAdjustment,
-    StaffPrintAdjustments,
+    AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
+    SheetRow, StaffPrintAdjustment, StaffPrintAdjustments, StaffPrintSheet, StaffPrintSheets,
 };
 pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};

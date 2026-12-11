@@ -57,6 +57,7 @@ mod koha_statuses_cli;
 mod koha_suggestions_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
+mod late_issues_run;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
@@ -1005,6 +1006,9 @@ struct Background {
     waiting: Option<(String, u32)>,
     /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
     covers: covers_config::CoverSettings,
+    /// Whether the late run's new expected issue takes the late one's note
+    /// (docs/specs/serials/receiving.md, item 20).
+    carry_notes: bool,
 }
 
 impl From<&config::Loaded> for Background {
@@ -1033,6 +1037,7 @@ impl From<&config::Loaded> for Background {
                     .map(|days| (names.category.clone(), days))
             }),
             covers: loaded.covers.clone(),
+            carry_notes: loaded.carry_notes,
         }
     }
 }
@@ -1057,6 +1062,7 @@ impl Background {
                 days: *days,
             });
         }
+        let t = Arc::new(language_bundle(language)?);
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             self.time_zone.clone(),
@@ -1069,13 +1075,19 @@ impl Background {
             instance.to_owned(),
             control.receiver(),
         ))];
+        runs.push(runtime.spawn(late_issues_run::run(
+            Arc::clone(store),
+            self.time_zone.clone(),
+            (elzevir_web::late_numbering(&t), self.carry_notes),
+            instance.to_owned(),
+            control.receiver(),
+        )));
         runs.push(runtime.spawn(cover_run::run(
             Arc::clone(store),
             self.covers,
             instance.to_owned(),
             control.receiver(),
         )));
-        let t = Arc::new(language_bundle(language)?);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),

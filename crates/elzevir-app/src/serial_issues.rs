@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Receiving a subscription's issues (docs/specs/serials/receiving.md, items 4 to 17).
+//! Receiving a subscription's issues (docs/specs/serials/receiving.md, items 4 to 17),
+//! and the daily run that marks late issues (docs/specs/serials/late-issues.md).
 
 use elzevir_domain::serial::frequency::Count;
-use elzevir_domain::serial::names::Numbering;
+use elzevir_domain::serial::names::{NameTable, Numbering};
+use elzevir_domain::serial::numbering::FactoryPattern;
 use elzevir_domain::serial::receiving::{ChangeRefusal, HistoryLists, IssueEdit, IssueState};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::serial_items::{ItemsReasons, MadeItems, ReceivedItems};
-use crate::subscriptions::SubscriptionId;
+use crate::subscriptions::{SubscriptionId, SubscriptionLanguage};
 
 /// An issue of a subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -141,6 +143,77 @@ pub enum IssueCommand {
         /// How numbers staff did not type read, for the lists.
         numbering: Box<Numbering>,
     },
+    /// The daily run: marks late every expected issue past its date and grace period, once
+    /// a day (late-issues.md, items 1 to 7).
+    MarkLate {
+        /// Today in the library's time zone.
+        today: Date,
+        /// Whether each new expected issue takes the note of the late one (receiving.md,
+        /// item 20).
+        carry_notes: bool,
+        /// How numbers staff did not type read, in each language (item 8).
+        numbering: Box<LateNumbering>,
+    },
+}
+
+/// How numbers staff did not type read in one language: the calendar names and the
+/// factory patterns' formulas (late-issues.md, item 8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LanguageNumbering {
+    /// The day, month and season names.
+    pub names: NameTable,
+    /// Each factory pattern's formula in the language.
+    pub formulas: Vec<(FactoryPattern, String)>,
+}
+
+/// How numbers staff did not type read, for every subscription the late run may mark: the
+/// writer has no language packs (late-issues.md, item 8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LateNumbering {
+    /// The library's language, for subscriptions that name none.
+    pub library: LanguageNumbering,
+    /// Each language a subscription may name.
+    pub languages: Vec<(SubscriptionLanguage, LanguageNumbering)>,
+}
+
+impl LateNumbering {
+    /// The numbering of a subscription in `language` whose pattern is the factory row
+    /// `factory` with its formula untouched, or none for a pattern the library wrote.
+    #[must_use]
+    pub fn numbering(
+        &self,
+        language: Option<SubscriptionLanguage>,
+        factory: Option<FactoryPattern>,
+    ) -> Numbering {
+        let pack = language
+            .and_then(|wanted| {
+                self.languages
+                    .iter()
+                    .find(|(language, _)| *language == wanted)
+                    .map(|(_, pack)| pack)
+            })
+            .unwrap_or(&self.library);
+        Numbering {
+            names: pack.names.clone(),
+            factory_formula: factory.and_then(|wanted| {
+                pack.formulas
+                    .iter()
+                    .find(|(factory, _)| *factory == wanted)
+                    .map(|(_, formula)| formula.clone())
+            }),
+        }
+    }
+}
+
+/// What one late run did (late-issues.md, items 3, 4 and 7).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LateRun {
+    /// Whether this was the day's first run; later ones mark nothing.
+    pub ran: bool,
+    /// The issues marked late, by subscription.
+    pub marked: Vec<(SubscriptionId, IssueId)>,
+    /// Subscriptions whose issue could not be marked, left as they were.
+    pub failed: Vec<SubscriptionId>,
 }
 
 impl IssueCommand {
@@ -152,6 +225,7 @@ impl IssueCommand {
             Self::Add { .. } => "serial_issues.add",
             Self::Delete { .. } => "serial_issues.delete",
             Self::Generate { .. } => "serial_issues.generate",
+            Self::MarkLate { .. } => "serial_issues.mark_late",
         }
     }
 }
@@ -183,6 +257,8 @@ pub enum IssueOutput {
         /// The expected issue.
         next: IssueId,
     },
+    /// The late run ran (late-issues.md).
+    MarkedLate(LateRun),
 }
 
 /// Every reason to refuse one issue's edit (item 5); `issue` is none for a new one.
