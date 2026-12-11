@@ -888,7 +888,7 @@ fn receiving_makes_the_items_and_the_list_names_a_taken_barcode() {
     let made: Vec<(String, String)> = rusqlite::Connection::open(data.path().join("elzevir.db"))
         .unwrap()
         .prepare(
-            "SELECT items.barcode, item_issues.enumeration FROM serial_items
+            "SELECT items.barcode, item_issues.statement FROM serial_items
              JOIN items ON items.id = serial_items.item_id
              JOIN item_issues ON item_issues.item_id = items.id ORDER BY items.id",
         )

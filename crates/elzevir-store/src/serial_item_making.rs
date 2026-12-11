@@ -171,8 +171,10 @@ fn make_copy(
         collection: fields.collection.map(|id| id.0),
     };
     let item = ItemData {
-        issue_statement: None,
-        enumeration: block.enumeration.clone(),
+        // Koha's `enumchron`, which `952$h` carries, is the statement of the Item's
+        // enumeration and chronology (receiving.md, items 22.2 and 25).
+        issue_statement: block.enumeration.clone(),
+        enumeration: None,
         chronology: None,
         barcode,
         inventory_number: fields.inventory_number.clone(),
