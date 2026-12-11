@@ -38,3 +38,4 @@ pub mod serial;
 pub mod statement;
 pub mod suggestion;
 pub mod suspension;
+pub mod symbology;
