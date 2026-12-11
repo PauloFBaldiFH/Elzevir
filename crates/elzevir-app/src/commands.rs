@@ -682,6 +682,12 @@ impl WriteCommand {
             Self::Budgets(command) if command.changes_a_fund() => {
                 granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
             }
+            // A batch that changes a status needs the desk's permission too
+            // (item-batches.md, item 17).
+            Self::Catalog(CatalogCommand::ChangeItemList(change)) if change.needs_circulation() => {
+                granted.contains(&Permission::Cataloguing)
+                    && granted.contains(&Permission::Circulation)
+            }
             _ => granted.contains(&self.permission()),
         }
     }
@@ -716,6 +722,37 @@ mod tests {
             permissions: BTreeSet::new(),
         });
         assert_eq!(account.permission(), Permission::StaffAccounts);
+    }
+
+    #[test]
+    fn a_batch_with_a_status_needs_circulation_as_well() {
+        use crate::item_list::{ItemListChange, ListSet};
+        let at: jiff::Zoned = "2026-12-11T09:00:00-03:00[America/Sao_Paulo]"
+            .parse()
+            .unwrap();
+        let batch = |set| {
+            let change = ItemListChange::new(
+                vec![elzevir_domain::catalog::ItemId(1)],
+                vec![set],
+                at.clone(),
+            )
+            .unwrap();
+            WriteCommand::Catalog(CatalogCommand::ChangeItemList(Box::new(change)))
+        };
+        let cataloguer: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::Cataloguing].into();
+        let both: BTreeSet<Permission> = [
+            Permission::StaffInterface,
+            Permission::Cataloguing,
+            Permission::Circulation,
+        ]
+        .into();
+        let desk: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::Circulation].into();
+        assert!(batch(ListSet::CallNumber(None)).allowed(&cataloguer));
+        assert!(!batch(ListSet::Lost(1)).allowed(&cataloguer));
+        assert!(!batch(ListSet::Lost(1)).allowed(&desk));
+        assert!(batch(ListSet::Lost(1)).allowed(&both));
     }
 
     #[test]

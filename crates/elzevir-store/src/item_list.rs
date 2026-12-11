@@ -5,12 +5,14 @@
 
 use std::collections::HashMap;
 
+use elzevir_app::catalog::ItemStatus;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_list::{
     FoundItem, ItemList, ItemListChange, ItemResult, ListKind, ListLine, ListedFields,
     ListedOutcome,
 };
+use elzevir_app::item_status::ItemStatusChanged;
 use elzevir_app::items::ItemFields;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
@@ -35,8 +37,10 @@ pub(crate) fn change_item_list(
     change: &ItemListChange,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     // The command may come from anywhere that serializes one: its rules hold here too.
-    let change = ItemListChange::new(change.items.clone(), change.set.clone())
+    let change = change
+        .rechecked()
         .map_err(|refusal| refused(CatalogRefusal::ItemList(refusal)))?;
+    let at = change.at.as_ref().map(ToString::to_string);
     let connection = tx.connection();
     let mut outcomes = Vec::with_capacity(change.items.len());
     let mut changed_instances: Vec<InstanceId> = Vec::new();
@@ -64,11 +68,28 @@ pub(crate) fn change_item_list(
         } else if columns.is_empty() {
             ItemResult::Unchanged
         } else {
-            write(connection, item, &after).map_err(StoreError::from)?;
+            write(connection, item, &listed.fields, &after, at.as_deref())
+                .map_err(StoreError::from)?;
+            let circulation = match &change.at {
+                Some(moment) if listed.fields.status.lost != after.status.lost => {
+                    crate::item_status::lost_in_batch(
+                        connection,
+                        item,
+                        listed.fields.status.lost,
+                        after.status.lost,
+                        moment,
+                    )
+                    .map_err(StoreError::from)?
+                }
+                _ => ItemStatusChanged::default(),
+            };
             if !changed_instances.contains(&listed.instance) {
                 changed_instances.push(listed.instance);
             }
-            ItemResult::Changed { columns }
+            ItemResult::Changed {
+                columns,
+                circulation,
+            }
         };
         outcomes.push(ListedOutcome {
             item,
@@ -106,7 +127,8 @@ fn listed(connection: &Connection, item: ItemId) -> Result<Option<Listed>, rusql
         .prepare_cached(
             "SELECT instance_id, barcode, inventory_number, home_branch, holding_branch,
                     policy_id, sublocation_id, collection_id, call_number, copy_number,
-                    price_cents, replacement_price_cents, acquired_on
+                    price_cents, replacement_price_cents, acquired_on,
+                    not_for_loan, damaged, lost, withdrawn, restricted
              FROM items WHERE id = ?1",
         )?
         .query_row(params![item.0], |row| {
@@ -129,14 +151,29 @@ fn listed(connection: &Connection, item: ItemId) -> Result<Option<Listed>, rusql
                     price: row.get::<_, Option<i64>>(10)?.map(Money),
                     replacement_price: row.get::<_, Option<i64>>(11)?.map(Money),
                     acquired_on: row.get(12)?,
+                    status: ItemStatus {
+                        not_for_loan: row.get(13)?,
+                        damaged: row.get(14)?,
+                        lost: row.get(15)?,
+                        withdrawn: row.get(16)?,
+                        restricted: row.get(17)?,
+                    },
                 },
             })
         })
         .optional()
 }
 
-/// Writes the fields of one Item, moving its version.
-fn write(connection: &Connection, item: ItemId, fields: &ListedFields) -> rusqlite::Result<()> {
+/// Writes the fields of one Item, moving its version, and its statuses when they
+/// changed: writing a status column marks the Instance's availability as changed even
+/// with the same value.
+fn write(
+    connection: &Connection,
+    item: ItemId,
+    before: &ListedFields,
+    fields: &ListedFields,
+    at: Option<&str>,
+) -> rusqlite::Result<()> {
     connection
         .prepare_cached(
             "UPDATE items SET home_branch = ?2, holding_branch = ?3, policy_id = ?4,
@@ -159,6 +196,42 @@ fn write(connection: &Connection, item: ItemId, fields: &ListedFields) -> rusqli
             fields.price.map(|money| money.0),
             fields.replacement_price.map(|money| money.0),
             fields.acquired_on,
+        ])?;
+    if before.status != fields.status {
+        write_status(connection, item, fields.status, at)?;
+    }
+    Ok(())
+}
+
+/// Writes the statuses of one Item. A status keeps the moment it went from 0 to a
+/// number, and loses it at 0 (Koha: the `*_on` columns of `Koha::Item::store`), as at
+/// the desk; the expressions read the values before the update.
+fn write_status(
+    connection: &Connection,
+    item: ItemId,
+    status: ItemStatus,
+    at: Option<&str>,
+) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached(
+            "UPDATE items SET not_for_loan = ?2, damaged = ?3, lost = ?4, withdrawn = ?5,
+                              restricted = ?6,
+                              damaged_on = CASE WHEN ?3 = 0 THEN NULL
+                                                WHEN damaged = 0 THEN ?7 ELSE damaged_on END,
+                              lost_on = CASE WHEN ?4 = 0 THEN NULL
+                                             WHEN lost = 0 THEN ?7 ELSE lost_on END,
+                              withdrawn_on = CASE WHEN ?5 = 0 THEN NULL
+                                                  WHEN withdrawn = 0 THEN ?7 ELSE withdrawn_on END
+             WHERE id = ?1",
+        )?
+        .execute(params![
+            item.0,
+            status.not_for_loan,
+            status.damaged,
+            status.lost,
+            status.withdrawn,
+            status.restricted,
+            at,
         ])?;
     Ok(())
 }
