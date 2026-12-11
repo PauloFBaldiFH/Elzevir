@@ -74,6 +74,14 @@ fn only_the_displayed_revision_in_the_same_session_can_dispatch_or_retry() {
         s.prepare_capture(&id, &csrf, [2; 16], Some(old), build)
             .is_err()
     );
+    let unavailable = s.prepare_capture(&id, &csrf, [1; 16], Some(old), |_| {
+        Err(elzevir_app::catalog::CatalogReadError("read failed".into()).into())
+    });
+    assert!(matches!(
+        unavailable,
+        Err(CaptureApprovalError::Unavailable)
+    ));
+    assert!(s.capture_preview(&id, &csrf, old).is_ok());
     let current = s
         .prepare_capture(&id, &csrf, [1; 16], Some(old), build)
         .unwrap();

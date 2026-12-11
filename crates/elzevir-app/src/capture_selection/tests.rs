@@ -210,3 +210,44 @@ fn duplicate_review_uses_the_replacement_identifiers_of_the_final_preview() {
             .is_empty()
     );
 }
+
+#[test]
+fn unreadable_incomplete_or_unrelated_matches_cannot_prepare_a_revision() {
+    use crate::capture_confirmation::PrepareError;
+    use crate::capture_matches::{CaptureMatches, FinalIsbns, MatchSnapshot};
+    use crate::catalog::CatalogReadError;
+
+    enum Lookup {
+        Failed,
+        Truncated,
+        OtherKeys,
+    }
+    impl CaptureMatches for Lookup {
+        fn capture_matches(&self, keys: &FinalIsbns) -> Result<MatchSnapshot, CatalogReadError> {
+            match self {
+                Self::Failed => Err(CatalogReadError("read unavailable".into())),
+                Self::Truncated | Self::OtherKeys => Ok(MatchSnapshot {
+                    isbns: if matches!(self, Self::OtherKeys) {
+                        FinalIsbns::from_values([]).unwrap()
+                    } else {
+                        keys.clone()
+                    },
+                    candidates: vec![],
+                    truncated: matches!(self, Self::Truncated),
+                }),
+            }
+        }
+    }
+
+    let review = review(Some("Photo"), Some("Edition"));
+    assert!(matches!(
+        review.match_selection(choices(), None, &Lookup::Failed),
+        Err(PrepareError::Catalog(_))
+    ));
+    for lookup in [Lookup::Truncated, Lookup::OtherKeys] {
+        assert!(matches!(
+            review.match_selection(choices(), None, &lookup),
+            Err(PrepareError::Matches)
+        ));
+    }
+}
