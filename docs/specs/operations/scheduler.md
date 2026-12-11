@@ -25,3 +25,7 @@ SQLite copying, verification, packaging, and cloud processes cooperate with
 cancellation. A partial artifact is never published as complete. Subprocesses
 are stopped and reaped before the database is released. An interrupted job
 is distinct from a configuration failure and from a completed copy.
+
+For a failed or interrupted cloud plan, the latest attempt also indicates when
+the local archive for that exact request is still present. This observation
+uses the managed file listing and makes no claim about remote delivery.
