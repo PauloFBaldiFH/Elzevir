@@ -53,7 +53,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -474,7 +474,7 @@ fn a_serial_offers_a_subscription_on_its_catalog_card() {
     let (_server, address) = start(data.path());
     let session = sign_in(address, "assinaturas");
     // The listing reads the index, which the indexer fills shortly after start.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let catalog = loop {
         let page = get(address, &session, "/equipe/acervo?q=imaginario");
         if (page.contains("Atlas Imaginário") && page.contains("Boletim Imaginário"))

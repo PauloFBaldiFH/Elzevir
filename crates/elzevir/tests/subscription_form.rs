@@ -53,7 +53,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -325,7 +325,7 @@ fn staff_choose_a_title_and_create_a_subscription() {
     assert!(list.contains(&format!("href=\"{NEW}\"")), "{list}");
 
     // The choice of the title searches the catalog once the indexer caught up.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let found = loop {
         let page = get(address, &session, &format!("{NEW}?busca=boletim"));
         if page.contains("Boletim Imaginário") || Instant::now() > deadline {

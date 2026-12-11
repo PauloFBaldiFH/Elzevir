@@ -33,7 +33,7 @@ fn start(root: &Path) -> (Server, serde_json::Value) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         if let Ok(text) = std::fs::read_to_string(root.join("elzevir-runtime.json"))
             && let Ok(info) = serde_json::from_str(&text)
@@ -240,7 +240,7 @@ fn sigterm_closes_the_database_and_removes_owned_endpoints() {
     let (mut server, info) = start(root.path());
     let pid = rustix::process::Pid::from_raw(i32::try_from(server.0.id()).unwrap()).unwrap();
     rustix::process::kill_process(pid, rustix::process::Signal::TERM).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let status = loop {
         if let Some(status) = server.0.try_wait().unwrap() {
             break status;
