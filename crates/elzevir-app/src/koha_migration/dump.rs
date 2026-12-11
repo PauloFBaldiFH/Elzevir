@@ -176,6 +176,35 @@ const SERIAL_FREQUENCIES: &[&str] = &[
     "issuesperunit",
 ];
 
+/// The columns of `serial` read (receiving.md, item 24).
+const SERIALS: &[&str] = &[
+    "serialid",
+    "subscriptionid",
+    "serialseq",
+    "serialseq_x",
+    "serialseq_y",
+    "serialseq_z",
+    "status",
+    "planneddate",
+    "publisheddate",
+    "publisheddatetext",
+    "notes",
+    "claimdate",
+    "claims_count",
+    "routingnotes",
+];
+
+/// The columns of `subscriptionhistory` read (receiving.md, item 24).
+const SUBSCRIPTION_HISTORIES: &[&str] = &[
+    "subscriptionid",
+    "histstartdate",
+    "histenddate",
+    "missinglist",
+    "recievedlist",
+    "opacnote",
+    "librariannote",
+];
+
 /// The columns kept of `search_filters` (advanced-search.md, item 57).
 /// The columns of `subscription` read (subscriptions.md, items 25 and 26).
 const SUBSCRIPTIONS: &[&str] = &[
@@ -299,6 +328,12 @@ pub(super) enum Table {
     SerialPatterns,
     /// `subscription`, the serial subscriptions (subscriptions.md, item 25).
     Subscriptions,
+    /// `serial`, the issues of the subscriptions (receiving.md, item 24).
+    Serials,
+    /// `serialitems`, the Items of the issues.
+    SerialItems,
+    /// `subscriptionhistory`, the received and missing lists.
+    SubscriptionHistories,
     /// `suggestions`, the purchase suggestions (suggestions.md, item 29).
     Suggestions,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
@@ -628,6 +663,9 @@ impl Table {
             Self::SerialFrequencies => SERIAL_FREQUENCIES,
             Self::SerialPatterns => SERIAL_PATTERNS,
             Self::Subscriptions => SUBSCRIPTIONS,
+            Self::Serials => SERIALS,
+            Self::SerialItems => &["itemnumber", "serialid"],
+            Self::SubscriptionHistories => SUBSCRIPTION_HISTORIES,
             Self::Suggestions => SUGGESTIONS,
             Self::SearchFilters => SEARCH_FILTERS,
             Self::Budgets => BUDGETS,
@@ -686,7 +724,7 @@ impl Table {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
             Self::Borrowers | Self::Debarments | Self::UserPermissions => "borrowernumber",
-            Self::Items => "itemnumber",
+            Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
             Self::Statistics => "type",
@@ -700,7 +738,8 @@ impl Table {
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
             Self::Suggestions => "suggestionid",
-            Self::Subscriptions => "subscriptionid",
+            Self::Subscriptions | Self::SubscriptionHistories => "subscriptionid",
+            Self::Serials => "serialid",
             Self::SearchFilters => "search_filter_id",
             Self::Budgets => "budget_period_id",
             Self::Funds | Self::FundUsers => "budget_id",
@@ -853,6 +892,9 @@ impl Target for KohaTables {
             "subscription_frequencies" => Some(Table::SerialFrequencies),
             "subscription_numberpatterns" => Some(Table::SerialPatterns),
             "subscription" => Some(Table::Subscriptions),
+            "serial" => Some(Table::Serials),
+            "serialitems" => Some(Table::SerialItems),
+            "subscriptionhistory" => Some(Table::SubscriptionHistories),
             "suggestions" => Some(Table::Suggestions),
             "search_filters" => Some(Table::SearchFilters),
             "aqbudgetperiods" => Some(Table::Budgets),
