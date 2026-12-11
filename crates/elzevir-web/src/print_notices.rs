@@ -189,6 +189,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::Suggestion(decision) => {
             return built_in_suggestion_text(t, decision);
         }
+        NoticeTextKind::Claim => return built_in_claim_text(t),
     };
     let placeholders =
         ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));
@@ -199,6 +200,20 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
     NoticeText {
         subject: t.get_with(subject_key, "library", "{library}"),
         body: t.get_texts(body_key, &values),
+    }
+}
+
+/// The built-in text of a claim of serial issues, which Koha does not ship
+/// (docs/specs/serials/late-issues.md, item 19).
+fn built_in_claim_text(t: &I18n) -> NoticeText {
+    let values = [
+        ("vendor", "{vendor}"),
+        ("contact", "{contact}"),
+        ("issues", "{issues}"),
+    ];
+    NoticeText {
+        subject: t.get_texts("notice-claim-subject", &values),
+        body: t.get_texts("notice-claim-body", &values),
     }
 }
 

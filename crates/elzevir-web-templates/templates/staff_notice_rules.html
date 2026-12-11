@@ -87,14 +87,14 @@
   <p class="form-hint">{{ text.placeholders }}</p>
   <p><button type="submit">{{ t.get("rules-save") }}</button>{% if text.own %} <button type="submit" name="default" value="1">{{ t.get("notices-text-default") }}</button>{% endif %}</p>
 </form>
-{% if phone %}
+{% if phone %}{% if let Some(short) = text.short %}
 <form method="post" action="/equipe/admin/avisos/textos-curtos" class="notice-text">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="kind" value="{{ text.kind }}">
-  <p><label>{{ t.get("notices-short-text") }} <span class="form-hint">{% if text.short_own %}{{ t.get("notices-text-own") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span><br><input type="text" name="text" value="{{ text.short }}" maxlength="480" size="70"></label></p>
+  <p><label>{{ t.get("notices-short-text") }} <span class="form-hint">{% if text.short_own %}{{ t.get("notices-text-own") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span><br><input type="text" name="text" value="{{ short }}" maxlength="480" size="70"></label></p>
   <p><button type="submit">{{ t.get("rules-save") }}</button>{% if text.short_own %} <button type="submit" name="default" value="1">{{ t.get("notices-text-default") }}</button>{% endif %}</p>
 </form>
-{% endif %}
+{% endif %}{% endif %}
 {% endfor %}
 {% if phone %}
 <h2 id="notice-test">{{ t.get("notices-test") }}</h2>

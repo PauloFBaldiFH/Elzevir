@@ -372,12 +372,14 @@ async fn page(
             })
             .collect(),
         // The decisions on purchase suggestions only while the library takes them
-        // (suggestions.md, item 24).
+        // (suggestions.md, item 24), and the claim only while it can send one
+        // (late-issues.md, item 19).
         texts: NoticeTextKind::ALL
             .iter()
-            .filter(|kind| {
-                state.suggestion_settings.is_some()
-                    || !matches!(kind, NoticeTextKind::Suggestion(_))
+            .filter(|kind| match kind {
+                NoticeTextKind::Suggestion(_) => state.suggestion_settings.is_some(),
+                NoticeTextKind::Claim => state.claim_mail.is_some(),
+                _ => true,
             })
             .map(|kind| {
                 let typed = (shown.typed_text.as_ref(), shown.typed_short.as_ref());
@@ -454,7 +456,7 @@ fn text_form(
         body: text.body,
         placeholders: t.get_with("notices-text-placeholders", "list", &placeholders),
         own: own.is_some(),
-        short,
+        short: kind.has_short_text().then_some(short),
         short_own: short_own.is_some(),
     }
 }
@@ -549,7 +551,8 @@ pub(crate) async fn set_short_text(
     if !tokens_match(&session.csrf, &fields.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some(kind) = NoticeTextKind::from_name(&fields.kind) else {
+    let Some(kind) = NoticeTextKind::from_name(&fields.kind).filter(|kind| kind.has_short_text())
+    else {
         return (StatusCode::BAD_REQUEST, "unknown notice").into_response();
     };
     let t = &state.inner.i18n;
