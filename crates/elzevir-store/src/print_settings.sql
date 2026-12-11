@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 155: sheets and printer adjustments for labels and patron cards
+-- 156: sheets and printer adjustments for labels and patron cards
 -- (docs/specs/catalog/labels.md, items 8 to 21). Lengths are whole micrometres; the unit
 -- only says how forms show them. A factory sheet keeps its name in Fluent while `name` is
 -- empty. The geometry rules that need arithmetic (a column or row that starts off the page,

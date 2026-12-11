@@ -168,6 +168,7 @@ fn dispatch(
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
+        WriteCommand::LibraryLists(command) => crate::record_lists::apply(tx, command),
         WriteCommand::PrintSettings(command) => crate::print_settings::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),

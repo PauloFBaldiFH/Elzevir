@@ -482,7 +482,7 @@ fn migration_152_gives_vendors_to_whoever_administers_and_keeps_claims_reachable
 }
 
 #[test]
-fn migration_155_gives_labels_and_cards_to_whoever_catalogues_and_adds_the_factory_sheets() {
+fn migration_155_gives_library_lists_to_whoever_catalogues() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
     migrate_range(&mut connection, 60, 154, false).unwrap();
@@ -499,6 +499,57 @@ fn migration_155_gives_labels_and_cards_to_whoever_catalogues_and_adds_the_facto
         )
         .unwrap();
     migrate_range(&mut connection, 154, 155, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'public_lists'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'public_lists'"
+        ),
+        [1]
+    );
+    let list = |name: &str, sort: &str| {
+        connection.execute(
+            "INSERT INTO record_lists (name, sort, created_at, changed_at) VALUES (?1, ?2, 0, 0)",
+            [name, sort],
+        )
+    };
+    list("Novidades", "added").unwrap();
+    assert!(list("", "title").is_err(), "a list without a name");
+    assert!(list(&"a".repeat(101), "title").is_err(), "a name too long");
+    assert!(
+        list("Outra", "copyrightdate").is_err(),
+        "a sort it does not know"
+    );
+}
+
+#[test]
+fn migration_156_gives_labels_and_cards_to_whoever_catalogues_and_adds_the_factory_sheets() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 155, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'catalogo', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'cataloguing'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Catalogação'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'cataloguing'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 155, 156, false).unwrap();
     let rows = |sql: &str| -> Vec<String> {
         let mut statement = connection.prepare(sql).unwrap();
         statement

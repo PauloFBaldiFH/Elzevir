@@ -80,6 +80,9 @@ pub enum WriteCommand {
     Currencies(crate::currencies::CurrencyCommand),
     /// Adds, edits or deletes a vendor (docs/specs/acquisitions/vendors.md).
     Vendors(crate::vendors::VendorCommand),
+    /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
+    /// item 13).
+    LibraryLists(crate::record_lists::LibraryListCommand),
     /// Adds, edits, retires or deletes a sheet or a printer adjustment
     /// (docs/specs/catalog/labels.md, section 2).
     PrintSettings(crate::print_settings::PrintSettingsCommand),
@@ -211,6 +214,8 @@ pub enum WriteOutput {
     Currencies(crate::currencies::CurrencyOutput),
     /// A vendor command succeeded.
     Vendors(crate::vendors::VendorOutput),
+    /// A library list command succeeded.
+    LibraryLists(crate::record_lists::LibraryListOutput),
     /// A sheet or printer adjustment command succeeded.
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A budget or fund command succeeded.
@@ -294,6 +299,9 @@ pub enum WriteRefusal {
     /// A vendor command was refused.
     #[error(transparent)]
     Vendors(#[from] crate::vendors::VendorChangeRefusal),
+    /// A library list command was refused.
+    #[error(transparent)]
+    LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
     /// A sheet or printer adjustment command was refused.
     #[error(transparent)]
     PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
@@ -367,6 +375,16 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
+    }
+}
+
+/// The audit name of a staff account command.
+const fn staff_kind(command: &StaffCommand) -> &'static str {
+    match command {
+        StaffCommand::SetReportBranch { .. } => "staff.report_branch",
+        StaffCommand::Create { .. } => "staff.create",
+        StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
+        StaffCommand::Profile(command) => command.kind(),
     }
 }
 
@@ -530,10 +548,7 @@ impl WriteCommand {
             Self::ImportPatrons(_) => "patrons.import",
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
-            Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
-            Self::Staff(StaffCommand::Create { .. }) => "staff.create",
-            Self::Staff(StaffCommand::MigrateKoha(_)) => "staff.migrate_koha",
-            Self::Staff(StaffCommand::Profile(command)) => command.kind(),
+            Self::Staff(command) => staff_kind(command),
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
             Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
@@ -580,6 +595,7 @@ impl WriteCommand {
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
+            Self::LibraryLists(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
@@ -636,6 +652,8 @@ impl WriteCommand {
             Self::Currencies(_) => Permission::Currencies,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
+            Self::LibraryLists(_) => Permission::PublicLists,
             // Koha: `tools.label_creator` (labels.md, item 21).
             Self::PrintSettings(_) => Permission::LabelsAndCards,
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).

@@ -22,6 +22,7 @@ use elzevir_app::holds::HoldCancellation;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::print_settings::{AdjustmentId, PrintSettingsCommand};
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
+use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, ListId};
 use elzevir_app::serial_issues::IssueCommand;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
@@ -91,12 +92,11 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
         }),
-        Permission::LabelsAndCards => {
-            WriteCommand::PrintSettings(PrintSettingsCommand::DeleteAdjustment {
-                id: AdjustmentId(1),
-                row_version: 1,
-            })
-        }
+        Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
+            change: LibraryListChange::Delete { list: ListId(1) },
+            at: at.timestamp(),
+        }),
+        Permission::LabelsAndCards => labels_command(),
         Permission::Circulation => {
             WriteCommand::Circulation(CirculationCommand::CancelTransfer(TransferId(1)))
         }
@@ -173,6 +173,14 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             panic!("these permissions guard reads, tested with the report studio")
         }
     }
+}
+
+/// A command of the labels and cards permission, on a row that does not exist.
+const fn labels_command() -> WriteCommand {
+    WriteCommand::PrintSettings(PrintSettingsCommand::DeleteAdjustment {
+        id: AdjustmentId(1),
+        row_version: 1,
+    })
 }
 
 /// A command of the acquisitions permissions, on rows that do not exist.
@@ -274,6 +282,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Currencies,
         Permission::Vendors,
         Permission::Budgets,
+        Permission::PublicLists,
         Permission::LabelsAndCards,
     ];
     for permission in commanded {
