@@ -257,3 +257,12 @@ command and renders a retry form. A definitive writer conflict closes the
 revision and asks for a fresh preview. Discard before dispatch returns to the
 catalog without calling the writer. These routes are enabled by installing
 the institution's capture writer on the web state.
+
+Inside the authorized preparation callback, the producer calls
+`CaptureReview::match_selection` to resolve the operator's field choices and
+query the institution catalog once using the normalized final ISBNs.
+A replacement or omission therefore changes the lookup keys. A catalog read
+failure leaves the previous revision available and reports temporary
+unavailability. Incomplete results cannot become a confirmation. The producer
+can inspect the returned matches and bind the decision to that same observation
+with `MatchedSelection::confirm`. The writer rechecks it at commit.
