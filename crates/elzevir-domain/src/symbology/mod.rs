@@ -16,7 +16,7 @@ use crate::labels::{code39, code39_value};
 pub const QUIET_ZONE: u32 = 10;
 
 /// A symbology a label design prints its barcode in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Symbology {
     /// Code 39 (Koha `CODE39`).
     Code39,
