@@ -9,7 +9,7 @@ A library spends its acquisitions money from **budgets** (a period with a total,
   - **11.3b1**: budgets and funds with their rules, pages and permissions (items 8 to 15 and 23), in three steps: the rules as pure functions (b1a), their storage, commands and permissions (b1b), and the pages (b1c: the budget list in c1, the fund tree in c2a, and who may use each fund, with the desk the staff member works at, in c2b);
   - **11.3b2**: the totals of a fund and of its subtree and its warnings (items 16 to 20) as one pure function (b2a), proven against Koha's sums on recorded order lines (b2b); the budget page shows them, and `[acquisitions]` takes the two settings of item 19, once order lines exist (task 11.4), since before it every total is zero;
   - **11.3b3**: the switch of budgets, funds and their users, and the suggestion's fund, price and currency (items 21 and 22), in four steps: reading the dump into a plan (b3a), the writer with `koha_keys` and the report (b3b), `verify-koha` and the proof on the oracle (b3c), and the suggestion's fund, price and currency with their switch (b3d: the rules and storage in d1, the suggestion's page in d2a, the staff form for a new suggestion in d2b1, the worklist's filter and columns in d2b2, the switch and its proof in d3).
-- **11.3c**: closing the year: copying a budget with its funds and moving unreceived lines (items 24 to 27), with the ADR on prices and the cent.
+- **11.3c**: closing the year: copying a budget with its funds and moving unreceived lines (items 24 to 27), with the ADR on prices and the cent, in four steps: the copy's amounts as one pure function, proven against Koha's copies (c1); the copy command (c2); the copy form on the budget page (c3); and the ADR (c4). Moving lines (item 25) needs order lines, which task 11.4 brings.
 
 Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; until then every fund's ordered and spent amounts are zero, and items 17 to 20 are written and proven with recorded lines.
 
@@ -82,8 +82,16 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
 
 ### Closing the year (11.3c)
 
-24. **Copy a budget.** A budget is copied with new days and description, with all its funds in the same tree, their owners and users (Koha: `CloneBudgetPeriod`, `CloneBudgetHierarchy`). The copy is active. Options: mark the original inactive; set every fund's amount to zero; or change every amount and the total by a percentage, cut down to a multiple of a step (Koha: `amount_change_percentage`, `amount_change_round_increment`, `_round`).
-25. **Move unreceived lines.** The order lines of a budget that are not cancelled and not fully received move to the fund with the same code in another active budget (Koha: `MoveOrders`). A fund with no match is listed and its lines stay. On request, each fund's unspent amount (allocated minus ordered minus spent, when positive) is added to its match (Koha: `move_remaining_unspent`).
+24. **Copy a budget.** Staff with `budgets` copy a budget with new days and a new description, with all its funds in the same tree (Koha: `CloneBudgetPeriod`, `CloneBudgetHierarchy`):
+    - the copy is active and keeps the original's lock, as Koha copies the whole row (a copy of a locked budget is locked until unlocked); a total of zero means none (item 8);
+    - each fund keeps its code, name, branch, notes, warning thresholds, owner, access rule and users; the thresholds do not change with the amounts;
+    - on request, the total and every fund's amount change by a percentage, from -100% to 1,000% with up to two decimal places: the amount times (100 + percentage) / 100, to the millionth, half away from zero; with a step, the result is cut down to a multiple of the step instead (Koha: `amount_change_percentage`, `amount_change_round_increment`, `_round`, "amounts will be rounded down"). Koha computes in floating point; the Elzevir computes exactly, and the recording below shows the same figures. Koha ignores a step without a percentage; the Elzevir refuses it;
+    - on request, every fund's amount becomes zero, while the total still changes by the percentage (Koha: `reset_all_budgets`);
+    - on request, the original becomes inactive in the same write (Koha: `mark_original_budget_as_inactive`);
+    - the copy does not check item 10 again: with a step, the amounts cut one by one never add up to more than their parent or the total cut, so a tree within its limits stays within them; without a step, rounding each amount to the millionth may leave the children a few millionths above their parent, as in Koha; a budget the switch brought over-given (item 22) is copied as it is;
+    - a total or amount that would pass the largest amount (item 8) refuses the copy.
+    - Proof: `tools/koha-parity/budget_copy.pl` copied a fictional budget with a three-level fund tree and a locked budget without a total on the oracle with Koha's own `CloneBudgetPeriod`, with each option of the form, inside a transaction undone afterward, and recorded every copy in `crates/elzevir-domain/tests/data/koha-budget-copy-oracle.tsv`. The domain test computes each total and fund amount of the twelve copies from the original's and equals Koha's to the millionth.
+25. **Move unreceived lines.** The order lines of a budget that are not cancelled and not fully received move to the fund with the same code in another active budget (Koha: `MoveOrders`). A fund with no match is listed and its lines stay. On request, each fund's unspent amount (its allocated amount minus what it and its subtree spent, when positive; Koha does not subtract the ordered amount) is added to its match (Koha: `move_remaining_unspent`, `GetBudgetHierarchySpent`). Moving lines arrives with the order lines of task 11.4.
 26. **One write.** A copy or a move is one command in one transaction, refused on a locked target budget, and its report names the funds and counts the lines moved.
 27. **Prices and the cent.** An ADR records why order-line amounts are integer millionths and totals are shown in cents (doc 03, Phase 11).
 
@@ -97,7 +105,7 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
 6. A Koha currency `REAL` with empty `isocode` and no `--currency`: listed; with `--currency REAL=BRL`: brought as BRL.
 7. A fund with permission "owner only" and no owner: anyone with the permissions uses it, as Koha.
 8. A line of 3 copies at 33.33 with 10% discount: ordered 89.991 without rounding, 90.00 with `nearest_cent` (29.997 rounded to 30.00, times 3).
-9. Copying a budget of 1,000.00 with +10% and a step of 50: 1,100.00; a fund of 333.33 becomes 366.66, cut to 350.00.
+9. Copying a budget of 1,000.00 with +10% and a step of 50: 1,100.00; a fund of 333.33 becomes 366.663, cut to 350.00; with a step of 0.05, 366.65; without a step, 366.663.
 10. Moving lines to a budget that lacks one of the codes: the other funds' lines move; that fund is listed and its lines stay.
 11. Deleting a fund that has a child: refused; a fund with an order line: refused.
 
@@ -110,7 +118,7 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
 
 ## 4. Parity
 
-Budgets are not one of CLAUDE.md's parity areas, but doc 03 asks that each fund's and subtree's ordered and spent amounts equal Koha's cent for cent for the same lines, with tax included and excluded and with rounding off and to the cent, so a library sees the same figures after the switch. The intentional differences are refusals where Koha only warns or deletes too much (items 5, 10 and 13), the ISO 4217 code in place of a free name (item 1), and the rate of the active currency set to 1 on activation (item 3).
+Budgets are not one of CLAUDE.md's parity areas, but doc 03 asks that each fund's and subtree's ordered and spent amounts equal Koha's cent for cent for the same lines, with tax included and excluded and with rounding off and to the cent, so a library sees the same figures after the switch. The intentional differences are refusals where Koha only warns, ignores what was typed or deletes too much (items 5, 10, 13 and 24), the ISO 4217 code in place of a free name (item 1), and the rate of the active currency set to 1 on activation (item 3).
 
 ## 5. Out of this version
 
