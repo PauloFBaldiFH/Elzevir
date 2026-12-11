@@ -1,0 +1,518 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Sheets and printer adjustments, as commands and a read port
+//! (docs/specs/catalog/labels.md, items 10 to 20).
+//!
+//! The geometry rules are pure, in [`elzevir_domain::print_sheet`]; names and lengths of
+//! text are checked here, and the writer checks what needs the store: names already taken,
+//! the version read, and rows in use.
+
+use elzevir_domain::length::{Length, LengthUnit};
+use elzevir_domain::print_sheet::{
+    Adjustment, AdjustmentRefusal, Sheet, SheetDraft, SheetKind, SheetRefusal,
+};
+use serde::{Deserialize, Serialize};
+
+/// The longest name of a sheet or adjustment (items 10 and 15).
+pub const MAX_NAME: usize = 100;
+
+/// The longest description of a sheet (item 10).
+pub const MAX_DESCRIPTION: usize = 500;
+
+/// The longest tray note of an adjustment (item 15).
+pub const MAX_TRAY: usize = 40;
+
+/// Internal identifier of a sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct SheetId(pub i64);
+
+/// Internal identifier of a printer adjustment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct AdjustmentId(pub i64);
+
+/// The sheets every new database has (item 13).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum FactorySheet {
+    /// A4, 65 spine labels of 38.1 × 21.2 mm.
+    A4Labels65,
+    /// A4, 10 ID-1 cards.
+    A4Cards10,
+}
+
+impl FactorySheet {
+    /// Every factory sheet.
+    pub const ALL: [Self; 2] = [Self::A4Labels65, Self::A4Cards10];
+
+    /// The code kept in the store.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::A4Labels65 => "a4_labels_65",
+            Self::A4Cards10 => "a4_cards_10",
+        }
+    }
+
+    /// The factory sheet a stored code names.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|sheet| sheet.code() == code)
+    }
+
+    /// The Fluent key of its name, shown while the library keeps the factory name.
+    #[must_use]
+    pub const fn name_key(self) -> &'static str {
+        match self {
+            Self::A4Labels65 => "print-sheet-factory-a4_labels_65",
+            Self::A4Cards10 => "print-sheet-factory-a4_cards_10",
+        }
+    }
+}
+
+/// Whether a row is offered for new choices (item 18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum RowState {
+    /// Offered.
+    InUse,
+    /// Kept working where chosen, not offered.
+    Retired,
+}
+
+impl RowState {
+    /// The code kept in the store.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::InUse => "in_use",
+            Self::Retired => "retired",
+        }
+    }
+
+    /// The state a stored code names.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "in_use" => Some(Self::InUse),
+            "retired" => Some(Self::Retired),
+            _ => None,
+        }
+    }
+}
+
+/// What a form sends for a sheet (item 10). The kind is chosen when the sheet is added.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetFields {
+    /// The library's name; `None` keeps a factory sheet's name, and is refused otherwise.
+    pub name: Option<String>,
+    /// An optional description.
+    pub description: Option<String>,
+    /// The unit forms show lengths in.
+    pub unit: LengthUnit,
+    /// The geometry.
+    pub geometry: SheetDraft,
+    /// The printer adjustment applied by default.
+    pub adjustment: Option<AdjustmentId>,
+}
+
+/// What a form sends for a printer adjustment (item 15).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdjustmentFields {
+    /// Its name.
+    pub name: String,
+    /// An optional note of the tray to use.
+    pub tray: Option<String>,
+    /// The unit forms show lengths in.
+    pub unit: LengthUnit,
+    /// Moves the grid right.
+    pub offset_across: Length,
+    /// Moves the grid down.
+    pub offset_down: Length,
+    /// Widens each label.
+    pub creep_across: Length,
+    /// Heightens each label.
+    pub creep_down: Length,
+}
+
+impl AdjustmentFields {
+    /// The adjustment its lengths describe.
+    ///
+    /// # Errors
+    ///
+    /// Each length beyond ±50 mm.
+    pub fn adjustment(&self) -> Result<Adjustment, Vec<AdjustmentRefusal>> {
+        Adjustment::new(
+            self.offset_across,
+            self.offset_down,
+            self.creep_across,
+            self.creep_down,
+        )
+    }
+}
+
+/// A change to the sheets or printer adjustments.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PrintSettingsCommand {
+    /// Adds a sheet of `kind`.
+    AddSheet {
+        /// Labels or cards, fixed from now on.
+        kind: SheetKind,
+        /// Its fields.
+        fields: SheetFields,
+    },
+    /// Saves a sheet.
+    EditSheet {
+        /// The sheet.
+        id: SheetId,
+        /// The version the person read.
+        row_version: i64,
+        /// What it becomes.
+        fields: SheetFields,
+    },
+    /// Retires a sheet or brings it back (item 18).
+    SetSheetState {
+        /// The sheet.
+        id: SheetId,
+        /// The version the person read.
+        row_version: i64,
+        /// Its state from now on.
+        state: RowState,
+    },
+    /// Deletes a sheet nothing names (item 19).
+    DeleteSheet {
+        /// The sheet.
+        id: SheetId,
+        /// The version the person read.
+        row_version: i64,
+    },
+    /// Adds a printer adjustment.
+    AddAdjustment(AdjustmentFields),
+    /// Saves a printer adjustment.
+    EditAdjustment {
+        /// The adjustment.
+        id: AdjustmentId,
+        /// The version the person read.
+        row_version: i64,
+        /// What it becomes.
+        fields: AdjustmentFields,
+    },
+    /// Retires an adjustment or brings it back (item 18).
+    SetAdjustmentState {
+        /// The adjustment.
+        id: AdjustmentId,
+        /// The version the person read.
+        row_version: i64,
+        /// Its state from now on.
+        state: RowState,
+    },
+    /// Deletes an adjustment no sheet names (item 19).
+    DeleteAdjustment {
+        /// The adjustment.
+        id: AdjustmentId,
+        /// The version the person read.
+        row_version: i64,
+    },
+}
+
+impl PrintSettingsCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::AddSheet { .. } => "labels.add_sheet",
+            Self::EditSheet { .. } => "labels.edit_sheet",
+            Self::SetSheetState { .. } => "labels.set_sheet_state",
+            Self::DeleteSheet { .. } => "labels.delete_sheet",
+            Self::AddAdjustment(_) => "labels.add_adjustment",
+            Self::EditAdjustment { .. } => "labels.edit_adjustment",
+            Self::SetAdjustmentState { .. } => "labels.set_adjustment_state",
+            Self::DeleteAdjustment { .. } => "labels.delete_adjustment",
+        }
+    }
+}
+
+/// What a sheet or adjustment write did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrintSettingsOutput {
+    /// The sheet is saved, at this version.
+    SheetSaved {
+        /// The sheet.
+        id: SheetId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The sheet is gone.
+    SheetDeleted(SheetId),
+    /// The adjustment is saved, at this version.
+    AdjustmentSaved {
+        /// The adjustment.
+        id: AdjustmentId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The adjustment is gone.
+    AdjustmentDeleted(AdjustmentId),
+}
+
+/// A problem with one field of a sheet or adjustment form (items 10, 12 and 15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum FieldProblem {
+    /// A library row needs a name.
+    #[error("the name is missing")]
+    NameMissing,
+    /// The name is longer than [`MAX_NAME`].
+    #[error("the name is too long")]
+    NameTooLong,
+    /// The description is longer than [`MAX_DESCRIPTION`].
+    #[error("the description is too long")]
+    DescriptionTooLong,
+    /// The tray note is longer than [`MAX_TRAY`].
+    #[error("the tray note is too long")]
+    TrayTooLong,
+    /// The sheet's geometry breaks a rule of item 12.
+    #[error(transparent)]
+    Geometry(#[from] SheetRefusal),
+    /// An offset or creep is beyond ±50 mm.
+    #[error(transparent)]
+    Adjustment(#[from] AdjustmentRefusal),
+}
+
+impl FieldProblem {
+    /// The Fluent key that explains it; geometry keys take `axis` and `overflow` arguments.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::NameMissing => "print-settings-error-name-missing",
+            Self::NameTooLong => "print-settings-error-name-too-long",
+            Self::DescriptionTooLong => "print-settings-error-description-too-long",
+            Self::TrayTooLong => "print-settings-error-tray-too-long",
+            Self::Geometry(SheetRefusal::Zero(_)) => "print-sheet-error-zero",
+            Self::Geometry(SheetRefusal::TooLong(_)) => "print-sheet-error-too-long",
+            Self::Geometry(SheetRefusal::Negative(_)) => "print-sheet-error-negative",
+            Self::Geometry(SheetRefusal::BadCount(_)) => "print-sheet-error-count",
+            Self::Geometry(SheetRefusal::StartsOffPage { .. }) => "print-sheet-error-off-page",
+            Self::Geometry(SheetRefusal::PaddingTooLarge(_)) => "print-sheet-error-padding",
+            Self::Adjustment(AdjustmentRefusal(_)) => "print-adjustment-error-range",
+        }
+    }
+}
+
+/// Why a sheet or adjustment write was refused.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PrintSettingsRefusal {
+    /// Fields break the rules; every problem is listed.
+    #[error("the form has {} problems", .0.len())]
+    Invalid(Vec<FieldProblem>),
+    /// Another sheet of the kind, or another adjustment, has the name, ignoring case.
+    #[error("the name is taken")]
+    NameTaken,
+    /// No sheet has this number.
+    #[error("there is no sheet {}", .0.0)]
+    UnknownSheet(SheetId),
+    /// No adjustment has this number.
+    #[error("there is no printer adjustment {}", .0.0)]
+    UnknownAdjustment(AdjustmentId),
+    /// The adjustment is retired and was not the sheet's already (item 18).
+    #[error("the printer adjustment {} is retired", .0.0)]
+    RetiredAdjustment(AdjustmentId),
+    /// Someone changed the row since it was read.
+    #[error("the row changed since it was read")]
+    Stale,
+    /// Sheets name the adjustment as their default, so it cannot be deleted (item 19).
+    #[error("{sheets} sheets name the printer adjustment")]
+    AdjustmentInUse {
+        /// How many sheets name it.
+        sheets: usize,
+    },
+}
+
+impl PrintSettingsRefusal {
+    /// The Fluent key that explains it; for [`Self::Invalid`], each problem has its own.
+    #[must_use]
+    pub const fn message_key(&self) -> &'static str {
+        match self {
+            Self::Invalid(_) => "print-settings-error-invalid",
+            Self::NameTaken => "print-settings-error-name-taken",
+            Self::UnknownSheet(_) => "print-sheet-error-unknown",
+            Self::UnknownAdjustment(_) => "print-adjustment-error-unknown",
+            Self::RetiredAdjustment(_) => "print-adjustment-error-retired",
+            Self::Stale => "print-settings-error-stale",
+            Self::AdjustmentInUse { .. } => "print-adjustment-error-in-use",
+        }
+    }
+}
+
+/// The problems of a row's name and other texts: a library row needs a name, and each
+/// text has its longest.
+fn text_problems(
+    name: Option<&str>,
+    factory: bool,
+    longer: &[(Option<&str>, usize, FieldProblem)],
+) -> Vec<FieldProblem> {
+    let mut problems = Vec::new();
+    match name.map(str::trim) {
+        None | Some("") if !factory => problems.push(FieldProblem::NameMissing),
+        Some(name) if name.chars().count() > MAX_NAME => problems.push(FieldProblem::NameTooLong),
+        _ => {}
+    }
+    for (text, max, problem) in longer {
+        if text.is_some_and(|text| text.trim().chars().count() > *max) {
+            problems.push(*problem);
+        }
+    }
+    problems
+}
+
+/// Trims a text, and empty text is none.
+fn trimmed(text: Option<&str>) -> Option<String> {
+    text.map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
+}
+
+impl SheetFields {
+    /// The fields with names trimmed and empty text dropped, and the sheet their geometry
+    /// describes. `factory` says whether the row keeps a factory name when it has none.
+    ///
+    /// # Errors
+    ///
+    /// [`PrintSettingsRefusal::Invalid`] with every problem of the form.
+    pub fn checked(&self, factory: bool) -> Result<(Self, Sheet), PrintSettingsRefusal> {
+        let mut problems = text_problems(
+            self.name.as_deref(),
+            factory,
+            &[(
+                self.description.as_deref(),
+                MAX_DESCRIPTION,
+                FieldProblem::DescriptionTooLong,
+            )],
+        );
+        let sheet = Sheet::new(self.geometry).map_err(|refusals| {
+            problems.extend(refusals.into_iter().map(FieldProblem::Geometry));
+        });
+        match sheet {
+            Ok(sheet) if problems.is_empty() => Ok((
+                Self {
+                    name: trimmed(self.name.as_deref()),
+                    description: trimmed(self.description.as_deref()),
+                    ..self.clone()
+                },
+                sheet,
+            )),
+            _ => Err(PrintSettingsRefusal::Invalid(problems)),
+        }
+    }
+}
+
+impl AdjustmentFields {
+    /// The fields with texts trimmed and an empty tray dropped.
+    ///
+    /// # Errors
+    ///
+    /// [`PrintSettingsRefusal::Invalid`] with every problem of the form.
+    pub fn checked(&self) -> Result<Self, PrintSettingsRefusal> {
+        let mut problems = text_problems(
+            Some(&self.name),
+            false,
+            &[(self.tray.as_deref(), MAX_TRAY, FieldProblem::TrayTooLong)],
+        );
+        if let Err(refusals) = self.adjustment() {
+            problems.extend(refusals.into_iter().map(FieldProblem::Adjustment));
+        }
+        if problems.is_empty() {
+            Ok(Self {
+                name: self.name.trim().to_owned(),
+                tray: trimmed(self.tray.as_deref()),
+                ..self.clone()
+            })
+        } else {
+            Err(PrintSettingsRefusal::Invalid(problems))
+        }
+    }
+}
+
+/// A storage failure, or a refusal, while reading or changing sheets and adjustments.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PrintSettingsError {
+    /// The writer refused the change.
+    #[error(transparent)]
+    Refused(#[from] PrintSettingsRefusal),
+    /// The writer's queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("sheets and printer adjustments unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// A sheet as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredSheet {
+    /// The sheet.
+    pub id: SheetId,
+    /// Its version, sent back with a change.
+    pub row_version: i64,
+    /// Labels or cards.
+    pub kind: SheetKind,
+    /// The factory sheet it started as, if any.
+    pub factory: Option<FactorySheet>,
+    /// Whether it is offered.
+    pub state: RowState,
+    /// Its fields; a `None` name means the factory name.
+    pub fields: SheetFields,
+    /// How many records name it: none until label designs and batches (parts b to e).
+    pub uses: u32,
+}
+
+/// A printer adjustment as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredAdjustment {
+    /// The adjustment.
+    pub id: AdjustmentId,
+    /// Its version, sent back with a change.
+    pub row_version: i64,
+    /// Whether it is offered.
+    pub state: RowState,
+    /// Its fields.
+    pub fields: AdjustmentFields,
+    /// How many sheets name it as their default.
+    pub sheets: u32,
+}
+
+/// The sheets and printer adjustments, read and changed.
+pub trait PrintSettings: Send + Sync {
+    /// Every sheet, labels first, then by name without regard to case (a factory name sorts
+    /// by its code), then by number.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn sheets(&self) -> Result<Vec<StoredSheet>, PrintSettingsError>;
+
+    /// One sheet, or `None` when there is no such sheet.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn sheet(&self, id: SheetId) -> Result<Option<StoredSheet>, PrintSettingsError>;
+
+    /// Every printer adjustment, by name without regard to case, then by number.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn adjustments(&self) -> Result<Vec<StoredAdjustment>, PrintSettingsError>;
+
+    /// One printer adjustment, or `None` when there is no such adjustment.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn adjustment(&self, id: AdjustmentId) -> Result<Option<StoredAdjustment>, PrintSettingsError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError`] when it is refused or storage fails.
+    fn change(
+        &self,
+        actor: crate::staff::StaffId,
+        command: PrintSettingsCommand,
+    ) -> Result<PrintSettingsOutput, PrintSettingsError>;
+}
+
+#[cfg(test)]
+mod tests;

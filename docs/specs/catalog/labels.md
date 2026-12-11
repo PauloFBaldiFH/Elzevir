@@ -32,7 +32,7 @@ A **sheet** describes the paper: its size and the grid of labels or cards on it.
 
 ### Sheets
 
-10. A sheet has a **kind** (labels or cards), a **name** (1 to 100 characters, unique among sheets of its kind, ignoring case), an optional **description** (at most 500 characters), the display unit, a state (item 18) and its geometry:
+10. A sheet has a **kind** (labels or cards, chosen when the sheet is added and fixed from then on), a **name** (1 to 100 characters, unique among sheets of its kind, ignoring case), an optional **description** (at most 500 characters), the display unit, a state (item 18) and its geometry:
     1. page width and height;
     2. label width and height (for a card sheet, the card's);
     3. top and left page margin: from the page's top-left corner to the first label;
@@ -65,7 +65,7 @@ A **sheet** describes the paper: its size and the grid of labels or cards on it.
 
 18. A sheet or adjustment is **in use** or **retired**. A retired row keeps working wherever it is already chosen, shows a "retired" mark, and is not offered for new choices. Retiring and bringing back are always allowed.
 19. Deleting an adjustment that is some sheet's default is refused with the number of sheets that name it and a hint to retire it. Deleting a sheet is refused the same way once label designs, card designs or batches name it (parts b to e); in part a nothing names a sheet yet.
-20. Every change goes through the writer thread and the audit log, with the staff member and the row before and after.
+20. Every change goes through the writer thread and the audit log, which keeps the command as sent, the staff member and the time.
 
 ### Screens and permission
 

@@ -808,6 +808,32 @@ slip-title = Recibo de empréstimo
 slip-quick-title = Recibo rápido
 patron-cards-print = Imprimir as carteirinhas destes leitores (PDF)
 patron-card-print = Imprimir carteirinha (PDF)
+print-sheet-factory-a4_labels_65 = A4, 65 etiquetas
+print-sheet-factory-a4_cards_10 = A4, 10 carteirinhas ID-1
+print-settings-error-invalid = Alguns campos precisam de correção; cada um diz o motivo.
+print-settings-error-name-missing = Dê um nome.
+print-settings-error-name-too-long = O nome tem no máximo 100 caracteres.
+print-settings-error-description-too-long = A descrição tem no máximo 500 caracteres.
+print-settings-error-tray-too-long = A observação da bandeja tem no máximo 40 caracteres.
+print-settings-error-name-taken = Já existe outro com este nome.
+print-settings-error-stale = Alguém alterou isto enquanto você editava. Abra de novo para ver as mudanças.
+print-sheet-error-zero = Esta medida precisa ser maior que zero.
+print-sheet-error-too-long = Esta medida tem no máximo um metro.
+print-sheet-error-negative = Esta medida não pode ser negativa.
+print-sheet-error-count = Colunas e linhas vão de 1 a 99.
+print-sheet-error-off-page = { $axis ->
+    [across] A última coluna começaria fora da página, { $overflow } além da borda direita.
+   *[down] A última linha começaria fora da página, { $overflow } além da borda de baixo.
+}
+print-sheet-error-padding = O recuo precisa ser menor que a etiqueta.
+print-sheet-error-unknown = Esta folha não está mais na lista.
+print-adjustment-error-range = Um deslocamento ou ajuste de tamanho vai até 50 mm para cada lado.
+print-adjustment-error-unknown = Este ajuste de impressora não está mais na lista.
+print-adjustment-error-retired = Este ajuste de impressora foi aposentado e não pode ser escolhido de novo.
+print-adjustment-error-in-use = { $sheets ->
+    [one] Uma folha usa este ajuste, então ele não pode ser excluído. Aposente-o.
+   *[other] { $sheets } folhas usam este ajuste, então ele não pode ser excluído. Aposente-o.
+}
 patron-cards-cardnumber = Nº
 patron-cards-expires = Validade
 slip-out = Emprestados
@@ -1994,6 +2020,53 @@ list-error-too-many-entries = Uma lista comporta até 5.000 títulos.
 list-error-too-many-lists = Cada leitor mantém até 100 listas.
 list-error-unknown = Esta lista não existe mais.
 list-error-unknown-instance = Um desses registros não está mais no acervo.
+tool-library-lists = Listas da biblioteca
+library-lists-title = Listas da biblioteca
+library-lists-hint = Listas de títulos que a biblioteca publica no OPAC, como novidades ou sugestões de leitura. Uma lista nova fica fora do OPAC até você publicá-la.
+library-lists-new = Nova lista
+library-lists-create = Criar lista
+library-lists-empty = A biblioteca ainda não tem listas.
+library-lists-back = Todas as listas da biblioteca
+library-list-name = Nome
+library-list-sort = Ordem
+library-list-state = No OPAC
+library-list-titles = Títulos
+library-list-published = Publicada
+library-list-unpublished = Não publicada
+library-list-is-published = Os leitores veem esta lista em
+library-list-is-unpublished = Só a equipe vê esta lista. Publique quando estiver pronta.
+library-list-publish = Publicar no OPAC
+library-list-withdraw = Retirar do OPAC
+library-list-details = Nome e ordem
+library-list-add = Adicionar por código de barras
+library-list-barcodes = Códigos de barras
+library-list-barcodes-hint = Um ou mais códigos de barras, um por linha ou separados por espaços, até 500. O registro de cada exemplar entra uma vez só.
+library-list-add-button = Adicionar à lista
+library-list-select = Selecionar
+library-list-record = Registro
+library-list-added = Adicionado em
+library-list-hidden = Oculto no OPAC
+library-list-remove = Tirar os títulos selecionados
+library-list-pages = Páginas da lista
+library-list-previous = Página anterior
+library-list-next = Próxima página
+library-list-delete = Apagar esta lista
+library-list-delete-warning = A lista some de vez. Os registros continuam no acervo.
+library-list-delete-confirm = Apagar a lista
+library-list-deleted = A lista "{ $name }" foi apagada.
+library-list-saved = A lista foi salva.
+library-list-too-many-barcodes = Envie no máximo 500 códigos de barras de cada vez.
+library-list-unknown-barcodes = Nenhum exemplar tem estes códigos: { $barcodes }. Os outros foram adicionados.
+library-list-title-count = { $count ->
+    [0] Nenhum título
+    [one] { $count } título
+   *[other] { $count } títulos
+}
+list-sort-title = Título
+list-sort-author = Autor
+list-sort-date = Data de publicação
+list-sort-call-number = Número de chamada
+list-sort-added = Data de inclusão, mais recentes primeiro
 saved-list-part = Listas
 saved-search-part = Buscas
 saved-search-none = Ainda não há buscas salvas.
@@ -2975,6 +3048,7 @@ staff-permission-receive_issues = Receber fascículos de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-permission-currencies = Moedas e taxas de câmbio
 staff-permission-vendors = Fornecedores e seus contatos
+staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável

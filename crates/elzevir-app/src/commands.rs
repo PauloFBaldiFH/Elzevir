@@ -83,6 +83,9 @@ pub enum WriteCommand {
     /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
     /// item 13).
     LibraryLists(crate::record_lists::LibraryListCommand),
+    /// Adds, edits, retires or deletes a sheet or a printer adjustment
+    /// (docs/specs/catalog/labels.md, section 2).
+    PrintSettings(crate::print_settings::PrintSettingsCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
 }
@@ -217,6 +220,8 @@ pub enum WriteOutput {
     Vendors(crate::vendors::VendorOutput),
     /// A library list command succeeded.
     LibraryLists(crate::record_lists::LibraryListOutput),
+    /// A sheet or printer adjustment command succeeded.
+    PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A budget or fund command succeeded.
     Budgets(crate::budgets::BudgetOutput),
     /// A subscription command succeeded.
@@ -301,6 +306,9 @@ pub enum WriteRefusal {
     /// A library list command was refused.
     #[error(transparent)]
     LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
+    /// A sheet or printer adjustment command was refused.
+    #[error(transparent)]
+    PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
     /// A budget or fund command was refused.
     #[error(transparent)]
     Budgets(#[from] crate::budgets::BudgetChangeRefusal),
@@ -334,6 +342,43 @@ const fn field_kind(change: &crate::patron_fields::FieldChange) -> &'static str 
         crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
         crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
         crate::patron_fields::FieldChange::Delete(_) => "patrons.delete_field",
+    }
+}
+
+/// The audit name of a patron command.
+const fn patron_kind(command: &PatronCommand) -> &'static str {
+    match command {
+        PatronCommand::ChangeCategory(change) => category_kind(change),
+        PatronCommand::ChangeField(change) => field_kind(change),
+        PatronCommand::Add(_) => "patrons.add",
+        PatronCommand::Update(_) => "patrons.update",
+        PatronCommand::View(_) => "patrons.view",
+        PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
+        PatronCommand::SetPassword { .. } => "patrons.set_password",
+        PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
+        PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
+        PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
+        PatronCommand::SetGuarantors { .. } => "patrons.set_guarantors",
+        PatronCommand::SetRelationships(_) => "patrons.set_relationships",
+        PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",
+        PatronCommand::Anonymize(_) => "patrons.anonymize",
+        PatronCommand::Export(_) => "patrons.export",
+        PatronCommand::ApplyRetention { .. } => "patrons.apply_retention",
+        PatronCommand::MigrateKoha(_) => "patrons.migrate_koha",
+        PatronCommand::MigrateKohaCirculation(_) => "patrons.migrate_koha_circulation",
+        PatronCommand::MigrateKohaAccounts(_) => "patrons.migrate_koha_accounts",
+        PatronCommand::MigrateKohaHistory(_) => "patrons.migrate_koha_history",
+        PatronCommand::MigrateKohaRules(_) => "patrons.migrate_koha_rules",
+        PatronCommand::MigrateKohaCalendar(_) => "patrons.migrate_koha_calendar",
+        PatronCommand::MigrateKohaAttributes(_) => "patrons.migrate_koha_attributes",
+        PatronCommand::MigrateKohaStatuses(_) => "patrons.migrate_koha_statuses",
+        PatronCommand::MigrateKohaGuarantors(_) => "patrons.migrate_koha_guarantors",
+        PatronCommand::ImportSheet(_) => "patrons.import_sheet",
+        PatronCommand::Recovery(command) => command.kind(),
+        PatronCommand::SelfRegister(_) => "patrons.self_register",
+        PatronCommand::RegistrationRequest(request) => request.kind(),
+        PatronCommand::Enrolment(command) => command.kind(),
+        PatronCommand::Details(command) => command.kind(),
     }
 }
 
@@ -548,43 +593,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
-            Self::Patrons(PatronCommand::ChangeCategory(change)) => category_kind(change),
-            Self::Patrons(PatronCommand::ChangeField(change)) => field_kind(change),
-            Self::Patrons(PatronCommand::Add(_)) => "patrons.add",
-            Self::Patrons(PatronCommand::Update(_)) => "patrons.update",
-            Self::Patrons(PatronCommand::View(_)) => "patrons.view",
-            Self::Patrons(PatronCommand::RevealCpf(_)) => "patrons.reveal_cpf",
-            Self::Patrons(PatronCommand::SetPassword { .. }) => "patrons.set_password",
-            Self::Patrons(PatronCommand::SetReadingHistory { .. }) => "patrons.set_reading_history",
-            Self::Patrons(PatronCommand::SetDueNotices { .. }) => "patrons.set_due_notices",
-            Self::Patrons(PatronCommand::SetAutoRenew { .. }) => "patrons.set_auto_renew",
-            Self::Patrons(PatronCommand::SetGuarantors { .. }) => "patrons.set_guarantors",
-            Self::Patrons(PatronCommand::SetRelationships(_)) => "patrons.set_relationships",
-            Self::Patrons(PatronCommand::SetGuarantorView { .. }) => "patrons.set_guarantor_view",
-            Self::Patrons(PatronCommand::Anonymize(_)) => "patrons.anonymize",
-            Self::Patrons(PatronCommand::Export(_)) => "patrons.export",
-            Self::Patrons(PatronCommand::ApplyRetention { .. }) => "patrons.apply_retention",
-            Self::Patrons(PatronCommand::MigrateKoha(_)) => "patrons.migrate_koha",
-            Self::Patrons(PatronCommand::MigrateKohaCirculation(_)) => {
-                "patrons.migrate_koha_circulation"
-            }
-            Self::Patrons(PatronCommand::MigrateKohaAccounts(_)) => "patrons.migrate_koha_accounts",
-            Self::Patrons(PatronCommand::MigrateKohaHistory(_)) => "patrons.migrate_koha_history",
-            Self::Patrons(PatronCommand::MigrateKohaRules(_)) => "patrons.migrate_koha_rules",
-            Self::Patrons(PatronCommand::MigrateKohaCalendar(_)) => "patrons.migrate_koha_calendar",
-            Self::Patrons(PatronCommand::MigrateKohaAttributes(_)) => {
-                "patrons.migrate_koha_attributes"
-            }
-            Self::Patrons(PatronCommand::MigrateKohaStatuses(_)) => "patrons.migrate_koha_statuses",
-            Self::Patrons(PatronCommand::MigrateKohaGuarantors(_)) => {
-                "patrons.migrate_koha_guarantors"
-            }
-            Self::Patrons(PatronCommand::ImportSheet(_)) => "patrons.import_sheet",
-            Self::Patrons(PatronCommand::Recovery(command)) => command.kind(),
-            Self::Patrons(PatronCommand::SelfRegister(_)) => "patrons.self_register",
-            Self::Patrons(PatronCommand::RegistrationRequest(request)) => request.kind(),
-            Self::Patrons(PatronCommand::Enrolment(command)) => command.kind(),
-            Self::Patrons(PatronCommand::Details(command)) => command.kind(),
+            Self::Patrons(command) => patron_kind(command),
             Self::Circulation(command) => command.kind(),
             Self::Board(command) => board_kind(command),
             Self::Content(command) => command.kind(),
@@ -594,6 +603,7 @@ impl WriteCommand {
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
+            Self::PrintSettings(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
@@ -651,6 +661,8 @@ impl WriteCommand {
             Self::Vendors(_) => Permission::Vendors,
             // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
             Self::LibraryLists(_) => Permission::PublicLists,
+            // Koha: `tools.label_creator` (labels.md, item 21).
+            Self::PrintSettings(_) => Permission::LabelsAndCards,
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).

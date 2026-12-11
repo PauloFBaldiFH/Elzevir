@@ -248,6 +248,53 @@ list-error-too-many-entries = A list holds at most 5,000 titles.
 list-error-too-many-lists = A reader keeps at most 100 lists.
 list-error-unknown = This list no longer exists.
 list-error-unknown-instance = One of these records is no longer in the catalog.
+tool-library-lists = Library lists
+library-lists-title = Library lists
+library-lists-hint = Lists of titles the library publishes in the OPAC, such as new arrivals or reading suggestions. A new list stays out of the OPAC until you publish it.
+library-lists-new = New list
+library-lists-create = Create list
+library-lists-empty = The library has no lists yet.
+library-lists-back = All library lists
+library-list-name = Name
+library-list-sort = Order
+library-list-state = In the OPAC
+library-list-titles = Titles
+library-list-published = Published
+library-list-unpublished = Not published
+library-list-is-published = Readers see this list at
+library-list-is-unpublished = Only staff see this list. Publish it when it is ready.
+library-list-publish = Publish in the OPAC
+library-list-withdraw = Withdraw from the OPAC
+library-list-details = Name and order
+library-list-add = Add by barcode
+library-list-barcodes = Barcodes
+library-list-barcodes-hint = One or more barcodes, one per line or separated by spaces, up to 500. The record of each copy is added once.
+library-list-add-button = Add to the list
+library-list-select = Select
+library-list-record = Record
+library-list-added = Added on
+library-list-hidden = Hidden from the OPAC
+library-list-remove = Remove the selected titles
+library-list-pages = Pages of the list
+library-list-previous = Previous page
+library-list-next = Next page
+library-list-delete = Delete this list
+library-list-delete-warning = The list goes away for good. The records stay in the catalog.
+library-list-delete-confirm = Delete the list
+library-list-deleted = The list "{ $name }" was deleted.
+library-list-saved = The list was saved.
+library-list-too-many-barcodes = Send at most 500 barcodes at a time.
+library-list-unknown-barcodes = No copy has these barcodes: { $barcodes }. The others were added.
+library-list-title-count = { $count ->
+    [0] No titles
+    [one] { $count } title
+   *[other] { $count } titles
+}
+list-sort-title = Title
+list-sort-author = Author
+list-sort-date = Publication date
+list-sort-call-number = Call number
+list-sort-added = Date added, newest first
 saved-list-part = Lists
 saved-search-part = Searches
 saved-search-none = No saved search yet.
@@ -1534,6 +1581,32 @@ slip-title = Checkout slip
 slip-quick-title = Quick slip
 patron-cards-print = Print these patrons' cards (PDF)
 patron-card-print = Print card (PDF)
+print-sheet-factory-a4_labels_65 = A4, 65 labels
+print-sheet-factory-a4_cards_10 = A4, 10 ID-1 cards
+print-settings-error-invalid = Some fields need fixing; each one says why.
+print-settings-error-name-missing = Give it a name.
+print-settings-error-name-too-long = The name takes at most 100 characters.
+print-settings-error-description-too-long = The description takes at most 500 characters.
+print-settings-error-tray-too-long = The tray note takes at most 40 characters.
+print-settings-error-name-taken = Another one already has this name.
+print-settings-error-stale = Someone changed this while you were editing it. Open it again to see the changes.
+print-sheet-error-zero = This size must be more than zero.
+print-sheet-error-too-long = This length takes at most one metre.
+print-sheet-error-negative = This length cannot be negative.
+print-sheet-error-count = Columns and rows go from 1 to 99.
+print-sheet-error-off-page = { $axis ->
+    [across] The last column would start off the page, { $overflow } past its right edge.
+   *[down] The last row would start off the page, { $overflow } past its bottom edge.
+}
+print-sheet-error-padding = The padding must be smaller than the label.
+print-sheet-error-unknown = This sheet is no longer on the list.
+print-adjustment-error-range = An offset or creep goes up to 50 mm either way.
+print-adjustment-error-unknown = This printer adjustment is no longer on the list.
+print-adjustment-error-retired = This printer adjustment is retired, so it cannot be chosen again.
+print-adjustment-error-in-use = { $sheets ->
+    [one] A sheet uses this adjustment, so it cannot be deleted. Retire it instead.
+   *[other] { $sheets } sheets use this adjustment, so it cannot be deleted. Retire it instead.
+}
 patron-cards-cardnumber = No.
 patron-cards-expires = Valid until
 slip-out = Checked out
@@ -2989,6 +3062,7 @@ staff-permission-receive_issues = Receive serial issues
 staff-permission-purchase_suggestions = Purchase suggestions
 staff-permission-currencies = Currencies and exchange rates
 staff-permission-vendors = Vendors and their contacts
+staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
