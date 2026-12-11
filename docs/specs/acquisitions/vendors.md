@@ -1,0 +1,48 @@
+# Vendors (v0)
+
+> Status: v0, task 10.4a of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 10, approved by Paulo on 2026-12-06 with PR #536). Phase 11 (task 11.2) extends this registry with the acquisitions fields and does not create a second one. Base: [subscriptions](../serials/subscriptions.md), [staff profiles](../operations/staff-profiles.md), [Koha cutover](../migration/koha-cutover.md). Koha 26.05.05: `aqbooksellers`, `aqcontacts`, `Koha::Acquisition::Bookseller` (`contacts`, `subscriptions`, `baskets`, `invoices`), `Koha::REST::V1::Acquisitions::Vendors` (`add`, `update`, `delete`), the vendor screens (`VendorResource.vue`, `VendorContacts.vue`) and the permission `vendors_manage`.
+
+A **vendor** is the company a library buys from or subscribes through: a periodical agency, a bookshop, a publisher. Serials need it to claim late issues (task 10.4c): each claim goes by e-mail to the vendor's contacts that receive serial claims. Acquisitions (Phase 11) order from the same vendors. Vendors are entities of their own, since the LC ontology has none, and the registry holds no institutional codes. Task 10.4a is delivered in four parts:
+
+- **10.4a1**: the vendor and its contacts, their rules, storage, commands and permission (items 1 to 8).
+- **10.4a2**: the staff pages (items 9 and 10).
+- **10.4a3**: the subscription's vendor, and subscriptions found by vendor (items 11 and 12).
+- **10.4a4**: the switch of `aqbooksellers` and `aqcontacts`, with the proof on the oracle (item 13).
+
+The late run (10.4b) and the claims (10.4c) have their own sections when they start.
+
+## 1. Behavior
+
+### The vendor and its contacts (10.4a1)
+
+1. **The vendor.** A vendor has a name (1 to 200 characters, required, as Koha's form requires it), whether it is active, and notes (up to 2,000 characters). A new vendor is active, as Koha's form starts. Two vendors may share a name, as in Koha: a chain can have two offices. Task 11.2 adds the addresses, phone, website, account number, the currencies and taxes of its prices, discount, delivery time, payment method, other names and online interfaces.
+2. **Contacts.** A vendor has an ordered list of at most 50 contacts. Each contact has a name, a position, a phone, another phone (each up to 100 characters, as Koha's columns), an e-mail address (up to 254 characters, with text before and after one `@`, as a patron's), notes (up to 2,000 characters), and two flags: **receives serial claims** (Koha: `claimissues`) and **primary for serials** (Koha: `serialsprimary`). Text is trimmed. Task 11.2 adds the acquisitions flags (orders, acquisitions claims and primary for acquisitions).
+3. **Empty rows.** A contact row with no text and no flag is dropped when saved, as Koha's form drops a row with no field filled (`checkContactOrInterface`). A row that has only flags is kept, as in Koha, unless rule 4 refuses it.
+4. **Contacts that receive claims.** A contact that receives serial claims needs an e-mail address, since a claim is sent by e-mail and could not reach it. Koha accepts such a contact and sends nothing to it; the Elzevir refuses it and names the row. At most one contact is primary for serials: Koha's form unticks the others when one is ticked; the command refuses a second one and names its row, so a hand-made request cannot store two.
+5. **Saving.** Saving a vendor writes its fields and replaces its contacts with the list sent, in one transaction, as Koha's `Bookseller::contacts` deletes them and stores the new ones. A vendor changed by someone else since it was read is refused, and staff are asked to read it again (its version).
+6. **Inactive vendors.** An inactive vendor stays on what already names it and keeps its contacts; it is not offered for new subscriptions (item 11). Deactivating one is always allowed.
+7. **Deleting.** A vendor named by a subscription cannot be deleted; it can be made inactive. The refusal says how many subscriptions name it. Subscriptions name vendors from part 10.4a3 on, which adds this check. Koha refuses with the counts of baskets, subscriptions and invoices (`Vendors.pm`, `delete`, status 409); task 11.2 adds baskets and invoices to this rule. Deleting a vendor deletes its contacts, as Koha's foreign key does.
+8. **Permission.** Vendors are managed with the new permission **vendors** (Koha: `vendors_manage`), split out of administration, so every account and profile that had administration keeps the work, as for currencies. Every command goes to `audit_log`.
+
+## 2. Out of scope
+
+- The acquisitions fields of task 11.2 (item 1) and the acquisitions flags of contacts (item 2).
+- Koha's contracts (`aqcontract`), vendor issues (`aqbookseller_issues`) and extended attributes; they arrive with task 11.2 if Phase 11 needs them.
+- A search index of vendors: the registry is short and the list filters it on the page, like currencies and funds; staff search subscriptions by vendor through the subscriptions index (item 12).
+
+## 3. Tests
+
+1. A vendor with two contacts is stored and read back, contacts in the order given; saving it again with one contact leaves one.
+2. A contact row with nothing typed is dropped; one with only "primary for serials" ticked is kept.
+3. A contact that receives serial claims without an e-mail address is refused, naming its row; so are an address without `@` and a second primary contact for serials.
+4. A name of 201 characters, an empty name, a 51st contact and notes of 2,001 characters are refused.
+5. Saving with an old version is refused; reading again and saving works.
+6. Deleting a vendor deletes its contacts; deleting an unknown vendor is refused.
+7. Staff without the vendors permission are refused every vendor command; accounts with administration before the migration have it after.
+
+## 4. Sources
+
+- `installer/data/mysql/kohastructure.sql`: `aqbooksellers`, `aqcontacts`.
+- `Koha/Acquisition/Bookseller.pm`: `contacts` (replaces the list in one transaction), `subscriptions`, `baskets`, `invoices`.
+- `Koha/REST/V1/Acquisitions/Vendors.pm`: `delete` refuses a vendor with baskets, subscriptions or invoices.
+- `koha-tmpl/intranet-tmpl/prog/js/vue/components/Vendors/VendorResource.vue` (name required, active by default, `checkContactOrInterface`) and `VendorContacts.vue` (one primary contact of each kind).

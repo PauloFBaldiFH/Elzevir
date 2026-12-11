@@ -78,6 +78,8 @@ pub enum WriteCommand {
     Issues(IssueCommand),
     /// Adds, edits or deletes a currency (docs/specs/acquisitions/budgets.md).
     Currencies(crate::currencies::CurrencyCommand),
+    /// Adds, edits or deletes a vendor (docs/specs/acquisitions/vendors.md).
+    Vendors(crate::vendors::VendorCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
 }
@@ -204,6 +206,8 @@ pub enum WriteOutput {
     Serials(SerialOutput),
     /// A currency command succeeded.
     Currencies(crate::currencies::CurrencyOutput),
+    /// A vendor command succeeded.
+    Vendors(crate::vendors::VendorOutput),
     /// A budget or fund command succeeded.
     Budgets(crate::budgets::BudgetOutput),
     /// A subscription command succeeded.
@@ -282,6 +286,9 @@ pub enum WriteRefusal {
     /// A currency command was refused.
     #[error(transparent)]
     Currencies(#[from] crate::currencies::CurrencyChangeRefusal),
+    /// A vendor command was refused.
+    #[error(transparent)]
+    Vendors(#[from] crate::vendors::VendorChangeRefusal),
     /// A budget or fund command was refused.
     #[error(transparent)]
     Budgets(#[from] crate::budgets::BudgetChangeRefusal),
@@ -563,6 +570,7 @@ impl WriteCommand {
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
+            Self::Vendors(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
@@ -616,6 +624,8 @@ impl WriteCommand {
             Self::Serials(_) => Permission::SerialSettings,
             // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
             Self::Currencies(_) => Permission::Currencies,
+            // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
+            Self::Vendors(_) => Permission::Vendors,
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).

@@ -50,6 +50,7 @@ Task 8.1 is delivered in four parts:
     | news and pages | `tools.edit_additional_contents` | `tools/additional-contents.pl` |
     | purchase suggestions | `suggestions.suggestions_manage` | `suggestion/suggestion.pl` |
     | currencies | `acquisition.currencies_manage` | `admin/currency.pl` |
+    | vendors | `acquisition.vendors_manage` | `acquisition/vendors` |
     | budgets | `acquisition.period_manage` | `admin/aqbudgetperiods.pl` |
     | funds | `acquisition.budget_manage` | `admin/aqbudgets.pl` |
     | all funds | `acquisition.budget_manage_all` | `admin/aqbudgets.pl` |
