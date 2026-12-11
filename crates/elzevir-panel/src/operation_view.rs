@@ -294,7 +294,7 @@ pub(crate) fn form(
     };
     let area = frame.area();
     let header = form_header(panel, form, messages);
-    let field_count = u16::try_from(form.labels.len()).unwrap_or(8);
+    let field_count = u16::try_from(form.field_count()).unwrap_or(8);
     let header_rows = u16::try_from(header.len())
         .unwrap_or(4)
         .min(area.height.saturating_sub(8));
@@ -553,8 +553,12 @@ fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Li
     institution_header(panel, form, messages, &mut header);
     destination_header(panel, form, messages, &mut header);
     if matches!(form.operation, crate::Operation::Restore { .. }) {
-        header.push(Line::from(messages.get("restore-keys")));
-        for (i, check) in form.checks.iter().enumerate() {
+        header.push(Line::from(messages.get(if form.field_count() == 1 {
+            "bc-keyless"
+        } else {
+            "restore-keys"
+        })));
+        for (i, check) in form.checks.iter().take(form.field_count()).enumerate() {
             if let (Some(value), Some(label)) = (form.values.get(i), form.labels.get(i)) {
                 header.push(row(
                     messages,
@@ -641,9 +645,16 @@ fn fields(
 ) {
     let mut y = area.y;
     let visible = usize::from(area.height / 2);
-    let focus = form.field.min(form.labels.len().saturating_sub(1));
+    let focus = form.field.min(form.field_count().saturating_sub(1));
     let first = (focus + 1).saturating_sub(visible);
-    for (index, (key, value)) in form.labels.iter().zip(&form.values).enumerate().skip(first) {
+    for (index, (key, value)) in form
+        .labels
+        .iter()
+        .zip(&form.values)
+        .take(form.field_count())
+        .enumerate()
+        .skip(first)
+    {
         if y + 1 >= area.bottom() {
             break;
         }
