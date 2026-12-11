@@ -2596,6 +2596,16 @@ main:has(.currencies) { max-width: 60rem; }
 .currency-form .form-hint { margin: 10px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .currency-buttons { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .currency-buttons button { padding: 8px 16px; border: 0; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font: inherit; font-weight: 700; cursor: pointer; }
+.print-lengths { margin-top: 12px; align-items: start; }
+.print-hint { font-size: 0.82rem; font-weight: 400; color: var(--elzevir-color-muted); }
+.print-error { font-size: 0.85rem; font-weight: 600; color: var(--elzevir-color-error); }
+.print-form [aria-invalid="true"] { border-color: var(--elzevir-color-error); }
+.print-new { margin: 12px 0 0; }
+.print-summary { font-variant-numeric: tabular-nums; }
+.print-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--elzevir-color-border); }
+.print-row-actions button { padding: 6px 12px; border-radius: 9px; font: inherit; font-size: 0.9rem; cursor: pointer; background: transparent; border: 1px solid var(--elzevir-color-border-strong); color: var(--elzevir-color-text); }
+.print-row-actions button.danger { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.print-confirm { font-weight: 600; color: var(--elzevir-color-error); }
 .budget-name { display: block; font-weight: 600; }
 .budget-table .budget-days { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .budget-table tr.budget-inactive .budget-name { color: var(--elzevir-color-muted); }

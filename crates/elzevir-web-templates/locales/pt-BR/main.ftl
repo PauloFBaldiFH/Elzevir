@@ -831,9 +831,50 @@ print-adjustment-error-range = Um deslocamento ou ajuste de tamanho vai até 50 
 print-adjustment-error-unknown = Este ajuste de impressora não está mais na lista.
 print-adjustment-error-retired = Este ajuste de impressora foi aposentado e não pode ser escolhido de novo.
 print-adjustment-error-in-use = { $sheets ->
-    [one] Uma folha usa este ajuste, então ele não pode ser excluído. Aposente-o.
-   *[other] { $sheets } folhas usam este ajuste, então ele não pode ser excluído. Aposente-o.
+    [one] Uma folha usa este ajuste, então ele não pode ser apagado. Aposente-o.
+   *[other] { $sheets } folhas usam este ajuste, então ele não pode ser apagado. Aposente-o.
 }
+print-settings-title = Etiquetas e carteirinhas
+print-settings-tabs = Páginas de etiquetas e carteirinhas
+print-settings-name = Nome
+print-settings-state = Situação
+print-settings-unit = Unidade
+print-settings-in-use = Em uso
+print-settings-retired = Aposentado
+print-settings-back = Voltar à lista
+print-settings-saved = Salvo.
+print-settings-deleted = { $name } apagado.
+print-settings-retire = Aposentar
+print-settings-restore = Reativar
+print-settings-delete = Apagar
+print-settings-delete-confirm = Apagar de vez? Não dá para desfazer.
+print-settings-delete-yes = Sim, apagar
+print-settings-error-number = Escreva um número, com no máximo seis casas decimais.
+print-unit-mm = Milímetros (mm)
+print-unit-cm = Centímetros (cm)
+print-unit-in = Polegadas (in)
+print-unit-pt = Pontos (pt, 1/72 de polegada)
+print-adjustments-title = Ajustes de impressora
+print-adjustments-hint = Um ajuste de impressora corrige uma impressora que imprime um pouco fora do lugar. Uma folha pode indicá-lo como padrão, e o mesmo ajuste serve para etiquetas e carteirinhas.
+print-adjustments-new = Novo ajuste de impressora
+print-adjustments-empty = Nenhum ajuste de impressora ainda. Crie um quando uma impressora deslocar as etiquetas.
+print-adjustments-values = Deslocamento e desvio
+print-adjustments-sheets = Folhas
+print-adjustments-tray = Bandeja (opcional)
+print-adjustments-summary = Deslocamento { $across } → { $down } ↓ · desvio { $creep_across } → { $creep_down } ↓ ({ $unit })
+print-adjustments-used-by = { $sheets ->
+    [0] Nenhuma folha o usa.
+    [one] Uma folha o usa.
+   *[other] { $sheets } folhas o usam.
+}
+print-adjustments-offset_across = Deslocamento horizontal
+print-adjustments-offset_across-hint = Um valor positivo move todas as etiquetas para a direita.
+print-adjustments-offset_down = Deslocamento vertical
+print-adjustments-offset_down-hint = Um valor positivo move todas as etiquetas para baixo.
+print-adjustments-creep_across = Desvio horizontal
+print-adjustments-creep_across-hint = Um valor positivo alarga cada etiqueta, e o desvio para a direita cresce a cada coluna.
+print-adjustments-creep_down = Desvio vertical
+print-adjustments-creep_down-hint = Um valor positivo aumenta a altura de cada etiqueta, e o desvio para baixo cresce a cada linha.
 patron-cards-cardnumber = Nº
 patron-cards-expires = Validade
 slip-out = Emprestados
@@ -4362,6 +4403,7 @@ host-dialog-find = Busque o registro por título, autor, ISBN, código de barras
 host-dialog-confirm = Escolher
 edit-error-host-row = Linha { $row }:
 tool-item-batches = Lotes de exemplares
+tool-labels-cards = Etiquetas e carteirinhas
 item-batches-title = Lotes de exemplares
 item-batches-intro = Cole ou leia com o leitor os códigos de barras, ou envie um arquivo de texto, e depois leia a lista. Nada muda até você aplicar uma alteração.
 item-batches-list-title = A lista
