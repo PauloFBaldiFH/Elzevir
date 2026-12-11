@@ -231,10 +231,14 @@ fn cloud_plans(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Option
             continue;
         };
         let current = plan.is_some_and(|p| p.id == candidate.id);
-        let cadence = candidate
-            .daily
-            .as_deref()
-            .map_or_else(|| m.get("home-unscheduled"), text);
+        let cadence = if candidate.previous_daily.is_some() {
+            m.get("schedule-paused-zst")
+        } else {
+            candidate
+                .daily
+                .as_deref()
+                .map_or_else(|| m.get("home-unscheduled"), text)
+        };
         let label = format!(
             "{}{}  ·  {}",
             if current { "> " } else { "" },
@@ -310,7 +314,9 @@ fn plan_details(
                     writable,
                 ),
                 (
-                    if paused {
+                    if plan.previous_daily.is_some() {
+                        "schedule-review-zst"
+                    } else if paused {
                         "schedule-enable"
                     } else {
                         "schedule-edit-plan"
@@ -414,6 +420,7 @@ mod tests {
             name: "Library".into(),
             keep: 7,
             daily: None,
+            previous_daily: None,
             retention_pending: false,
         }
     }
