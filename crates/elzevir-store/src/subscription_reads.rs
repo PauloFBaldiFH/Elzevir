@@ -246,7 +246,10 @@ fn document(
 }
 
 /// The ISSNs of `instance`, as written, in their order.
-fn issns_of(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<String>> {
+pub(crate) fn issns_of(
+    connection: &Connection,
+    instance: InstanceId,
+) -> rusqlite::Result<Vec<String>> {
     let mut issns = connection.prepare_cached(
         "SELECT value FROM instance_identifiers WHERE instance_id = ?1 AND kind = ?2
          ORDER BY position",

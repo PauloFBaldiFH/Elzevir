@@ -144,6 +144,13 @@ enum AuditPayload<'a> {
     LateRun {
         today: jiff::civil::Date,
     },
+    /// A claim's vendor, issues and day, without the language packs (late-issues.md,
+    /// item 21).
+    Claim {
+        vendor: crate::vendors::VendorId,
+        issues: &'a [crate::serial_issues::IssueId],
+        today: jiff::civil::Date,
+    },
     Guarantors {
         guarantee: PatronId,
         guarantors: usize,
@@ -436,6 +443,11 @@ impl WriteCommand {
         if let Some(rows) = self.switch_rows() {
             return AuditPayload::Registration { rows };
         }
+        if let Self::Issues(command) = self
+            && let Some(payload) = issue_audit(command)
+        {
+            return payload;
+        }
         match self {
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
@@ -496,9 +508,6 @@ impl WriteCommand {
                 bytes: image.image().bytes().len(),
             },
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
-            Self::Issues(IssueCommand::MarkLate { today, .. }) => {
-                AuditPayload::LateRun { today: *today }
-            }
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -677,6 +686,8 @@ impl WriteCommand {
             Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
                 Permission::DeleteSubscriptions
             }
+            // Koha: `serials.claim_serials` (late-issues.md, item 15).
+            Self::Issues(IssueCommand::Claim(_)) => Permission::ClaimIssues,
             // Koha: `serials.receive_serials` (receiving.md, item 21).
             Self::Issues(_) => Permission::ReceiveIssues,
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
@@ -727,6 +738,20 @@ impl WriteCommand {
             }
             _ => granted.contains(&self.permission()),
         }
+    }
+}
+
+/// The audit payload of the serial issue commands that carry language packs: the late
+/// run's day, and a claim's vendor, issues and day (late-issues.md, items 7 and 21).
+fn issue_audit(command: &IssueCommand) -> Option<AuditPayload<'_>> {
+    match command {
+        IssueCommand::MarkLate { today, .. } => Some(AuditPayload::LateRun { today: *today }),
+        IssueCommand::Claim(record) => Some(AuditPayload::Claim {
+            vendor: record.vendor,
+            issues: &record.issues,
+            today: record.today,
+        }),
+        _ => None,
     }
 }
 

@@ -27,7 +27,7 @@ pub(super) struct GenerateRun<'a> {
 
 impl Receiving<'_> {
     /// Issue `id` of the subscription, if it exists.
-    fn stored(&self, id: IssueId) -> Result<Issue, Failed> {
+    pub(super) fn stored(&self, id: IssueId) -> Result<Issue, Failed> {
         self.connection
             .query_row(
                 &format!("{ISSUE_COLUMNS} WHERE id = ?1 AND subscription_id = ?2"),

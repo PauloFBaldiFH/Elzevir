@@ -158,6 +158,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             })
         }
         Permission::ReceiveIssues => issue_command(),
+        Permission::ClaimIssues => claim_command(),
         Permission::PurchaseSuggestions => {
             WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
                 id: SuggestionId(1),
@@ -219,6 +220,41 @@ fn issue_command() -> WriteCommand {
     })
 }
 
+struct Blank;
+
+impl elzevir_domain::serial::numbering::CalendarNames for Blank {
+    fn weekday(&self, _index: u8, _short: bool) -> String {
+        String::new()
+    }
+
+    fn month(&self, _index: u8, _short: bool) -> String {
+        String::new()
+    }
+
+    fn season(&self, _index: u8, _short: bool) -> String {
+        String::new()
+    }
+}
+
+/// A claim that the store refuses for its unknown vendor, after the permission.
+fn claim_command() -> WriteCommand {
+    use elzevir_app::serial_claims::ClaimRecord;
+    use elzevir_app::serial_issues::{IssueId, LanguageNumbering, LateNumbering};
+    WriteCommand::Issues(IssueCommand::Claim(Box::new(ClaimRecord {
+        vendor: VendorId(1),
+        issues: vec![IssueId(1)],
+        today: jiff::civil::date(2026, 1, 1),
+        carry_notes: false,
+        numbering: LateNumbering {
+            library: LanguageNumbering {
+                names: elzevir_domain::serial::names::NameTable::from_names(&Blank),
+                formulas: Vec::new(),
+            },
+            languages: Vec::new(),
+        },
+    })))
+}
+
 /// A subscription that the store refuses for its unknown title, after the permission.
 fn subscription_draft() -> SubscriptionDraft {
     let day = jiff::civil::date(2026, 1, 1);
@@ -278,6 +314,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::EditSubscriptions,
         Permission::DeleteSubscriptions,
         Permission::ReceiveIssues,
+        Permission::ClaimIssues,
         Permission::PurchaseSuggestions,
         Permission::Currencies,
         Permission::Vendors,

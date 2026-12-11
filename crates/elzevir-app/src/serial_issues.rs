@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Receiving a subscription's issues (docs/specs/serials/receiving.md, items 4 to 17),
-//! and the daily run that marks late issues (docs/specs/serials/late-issues.md).
+//! the daily run that marks late issues and the record of claims
+//! (docs/specs/serials/late-issues.md).
 
 use elzevir_domain::serial::frequency::Count;
 use elzevir_domain::serial::names::{NameTable, Numbering};
@@ -9,6 +10,7 @@ use elzevir_domain::serial::receiving::{ChangeRefusal, HistoryLists, IssueEdit, 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::serial_claims::{ClaimRecord, ClaimRecorded, ClaimRefusal};
 use crate::serial_items::{ItemsReasons, MadeItems, ReceivedItems};
 use crate::subscriptions::{SubscriptionId, SubscriptionLanguage};
 
@@ -154,6 +156,9 @@ pub enum IssueCommand {
         /// How numbers staff did not type read, in each language (item 8).
         numbering: Box<LateNumbering>,
     },
+    /// Records a claim whose e-mail went: each issue still claimable is counted, dated and
+    /// made claimed (late-issues.md, items 13 and 14).
+    Claim(Box<ClaimRecord>),
 }
 
 /// How numbers staff did not type read in one language: the calendar names and the
@@ -226,6 +231,7 @@ impl IssueCommand {
             Self::Delete { .. } => "serial_issues.delete",
             Self::Generate { .. } => "serial_issues.generate",
             Self::MarkLate { .. } => "serial_issues.mark_late",
+            Self::Claim(_) => "serial_issues.claim",
         }
     }
 }
@@ -259,6 +265,8 @@ pub enum IssueOutput {
     },
     /// The late run ran (late-issues.md).
     MarkedLate(LateRun),
+    /// A claim was recorded (late-issues.md, item 14).
+    Claimed(ClaimRecorded),
 }
 
 /// Every reason to refuse one issue's edit (item 5); `issue` is none for a new one.
@@ -308,6 +316,9 @@ pub enum IssueRefusal {
     /// Item blocks that cannot make Items, every reason of every block (item 22.3).
     #[error("the Items of the issues need changes")]
     Items(Vec<ItemsReasons>),
+    /// A claim that cannot be sent or recorded (late-issues.md, items 12 and 16).
+    #[error(transparent)]
+    Claim(ClaimRefusal),
 }
 
 impl IssueRefusal {
@@ -326,6 +337,7 @@ impl IssueRefusal {
             Self::AnotherExpected(_) => "issue-another-expected",
             Self::Invalid(_) => "issue-invalid",
             Self::Items(_) => "issue-items-invalid",
+            Self::Claim(refusal) => refusal.message_key(),
         }
     }
 }

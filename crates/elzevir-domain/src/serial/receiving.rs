@@ -454,6 +454,26 @@ pub fn is_late(planned: Date, grace_days: u16, today: Date) -> bool {
         .is_ok_and(|due| due <= today)
 }
 
+/// Whether staff may claim an issue in `state`, planned on `planned`, from the vendor
+/// `today`: late, claimed or missing in any kind, or expected with a planned date of today
+/// or earlier (docs/specs/serials/late-issues.md, item 10).
+///
+/// Koha: `C4::Serials::GetLateOrMissingIssues` (statuses 3, 7, 4 and 41 to 44, or 1 with
+/// `planneddate < now()`)
+#[must_use]
+pub fn is_claimable(state: IssueState, planned: Option<Date>, today: Date) -> bool {
+    match state {
+        IssueState::Late | IssueState::Claimed | IssueState::Missing(_) => true,
+        IssueState::Expected => planned.is_some_and(|planned| planned <= today),
+        IssueState::Arrived
+        | IssueState::Circulating
+        | IssueState::OutForBinding
+        | IssueState::Bound
+        | IssueState::NotIssued
+        | IssueState::Stopped => false,
+    }
+}
+
 #[cfg(test)]
 #[path = "receiving_tests.rs"]
 mod tests;
