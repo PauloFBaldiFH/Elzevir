@@ -24,6 +24,7 @@ impl CatalogEditor for ElzevirStore {
             Edit::MoveInstance(movement) => CatalogCommand::MoveInstance(movement),
             Edit::BatchItems(change) => CatalogCommand::ChangeItems(change),
             Edit::ItemList(change) => CatalogCommand::ChangeItemList(change),
+            Edit::DeleteItems(deletion) => CatalogCommand::DeleteItems(deletion),
             Edit::SavedList(change) => CatalogCommand::ChangeSavedList(change),
             Edit::SavedSearch(change) => CatalogCommand::ChangeSavedSearch(change),
             Edit::Registry(change) => CatalogCommand::ChangeRegistry(change),

@@ -636,9 +636,10 @@ fn delete(
         subscription: id,
         issues,
         numbering: numbering(),
+        with_items: false,
     };
     match send(library, command)? {
-        IssueOutput::Deleted { next } => Ok(next),
+        IssueOutput::Deleted { next, .. } => Ok(next),
         other => panic!("expected deleted issues, got {other:?}"),
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The item batches screen: a list of barcodes or Item numbers and its report
-//! (docs/specs/catalog/item-batches.md, items 1 to 6).
+//! (docs/specs/catalog/item-batches.md, items 1 to 6), with the change and the deletion
+//! of the Items it found.
 
 use askama::Template;
 
@@ -24,8 +25,26 @@ pub struct StaffItemBatches<'a> {
     pub report: Option<ItemBatchReport>,
     /// The change form under the report, when the list found Items.
     pub change: Option<ItemBatchChange>,
-    /// What the change did.
+    /// What the change or the deletion did.
     pub result: Option<ItemBatchResult>,
+    /// The deletion form under the report, for staff who may delete Items (item 22).
+    pub deletion: Option<ItemBatchDelete>,
+}
+
+/// The deletion of the Items found (items 22 and 26): a first click asks, a second one,
+/// which names the count, deletes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ItemBatchDelete {
+    /// The Item numbers the report read, sent back with the deletion.
+    pub items: Vec<i64>,
+    /// How many lines the report did not find, for the result's counts.
+    pub missing: usize,
+    /// Whether this is the second click: the question is asked and the button deletes.
+    pub confirming: bool,
+    /// The question of the second click, naming the count.
+    pub question: String,
+    /// The button's words, naming the count.
+    pub button: String,
 }
 
 /// The change form (items 7 and 8).

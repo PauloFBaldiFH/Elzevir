@@ -3186,12 +3186,12 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "SpineLabelAutoPrint": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fora-v1",
+      "nota": "Printing a spine label at check-in or receipt is outside task 9.14 (labels-and-cards-study.md, section 9)."
     },
     "SpineLabelFormat": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "Fixed: the quick spine label prints with the library's default label design, whose elements replace this format (labels.md, item 66)."
     },
     "staffClientBaseURL": {
       "destino": "interface",

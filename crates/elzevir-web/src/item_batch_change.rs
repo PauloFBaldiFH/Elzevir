@@ -201,7 +201,10 @@ pub(crate) async fn change(
         Ok(session) => session,
         Err(response) => return *response,
     };
-    if !tokens_match(&session.csrf, value(&pairs, "csrf").unwrap_or_default()) {
+    // Staff who may only delete Items open the screen but change nothing (item 22).
+    if !session.identity.can(Permission::Cataloguing)
+        || !tokens_match(&session.csrf, value(&pairs, "csrf").unwrap_or_default())
+    {
         return StatusCode::FORBIDDEN.into_response();
     }
     // A request made by hand that carries a status without the desk's permission is
@@ -293,6 +296,7 @@ async fn again(
                 let (read, found) = report(t, &lines, repeated, &codes);
                 let statuses = status_names_for(state, session).await;
                 shown.change = form_of(t, &codes, &found, statuses.as_deref(), pairs);
+                shown.deletion = crate::item_batch_delete::form_of(t, session, &found, false);
                 shown.report = Some(read);
             }
             Err(response) => return *response,

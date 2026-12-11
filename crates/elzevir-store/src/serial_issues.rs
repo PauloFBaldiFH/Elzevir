@@ -11,7 +11,7 @@ use elzevir_app::serial_issues::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
-use elzevir_domain::catalog::{InstanceId, PolicyId};
+use elzevir_domain::catalog::{InstanceId, ItemId, PolicyId};
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
 use elzevir_domain::serial::numbering::NumberingPattern;
 use elzevir_domain::serial::prediction::Schedule;
@@ -25,6 +25,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::catalog::record_changed;
+use crate::item_deletion;
 use crate::serial_item_making;
 use crate::serial_settings::numbering_pattern;
 use crate::subscription_reads::{frequency_rule, read_subscription};
@@ -46,6 +47,31 @@ fn storage_error(error: StoreError) -> Failed {
 
 fn invalid(column: usize) -> rusqlite::Error {
     rusqlite::Error::InvalidColumnType(column, "serial_issues".to_owned(), Type::Text)
+}
+
+/// The Items of `issues` of `subscription`, issue by issue in the order listed, each
+/// issue's in the order they were made.
+fn issue_items(
+    connection: &Connection,
+    subscription: SubscriptionId,
+    issues: &[IssueRead],
+) -> rusqlite::Result<Vec<ItemId>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT l.item_id FROM serial_items l
+         JOIN serial_issues i ON i.id = l.issue_id
+         WHERE l.issue_id = ?1 AND i.subscription_id = ?2
+         ORDER BY l.item_id",
+    )?;
+    let mut items = Vec::new();
+    for read in issues {
+        let rows = statement.query_map(params![read.issue.0, subscription.0], |row| {
+            row.get(0).map(ItemId)
+        })?;
+        for item in rows {
+            items.push(item?);
+        }
+    }
+    Ok(items)
 }
 
 /// Applies an issue command.
@@ -96,10 +122,20 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             subscription,
             issues,
             numbering,
+            with_items,
         } => {
             let receiving = Receiving::open(connection, *subscription)?;
+            // Koha deletes the Items before the issues (`serials-collection.pl`); an
+            // Item kept loses its link when its issue goes (item 14).
+            let items = if *with_items {
+                let listed = issue_items(connection, *subscription, issues).map_err(storage)?;
+                item_deletion::delete_each(tx, &listed)?
+            } else {
+                Vec::new()
+            };
             IssueOutput::Deleted {
                 next: receiving.delete(issues, numbering)?,
+                items,
             }
         }
         IssueCommand::Generate {

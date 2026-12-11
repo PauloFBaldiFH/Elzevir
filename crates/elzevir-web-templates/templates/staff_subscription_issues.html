@@ -27,6 +27,8 @@
     {% if let Some(confirm) = confirm %}<div class="issue-delete-confirm" role="alert">
       <p>{{ confirm.text }}</p>
       <p class="muted">{{ t.get("issues-delete-warning") }}</p>
+      {% if let Some(label) = confirm.items_box %}<p><label><input type="checkbox" name="exemplares" value="apagar"> {{ label }}</label></p>{% endif %}
+      {% if let Some(note) = confirm.items_note %}<p class="muted">{{ note }}</p>{% endif %}
       {% for tick in confirm.ticks %}<input type="hidden" name="confirmado" value="{{ tick }}">{% endfor %}
       <p class="subscription-actions"><button type="submit" name="intent" value="apagar-confirmado" class="danger">{{ t.get("issues-delete-confirm") }}</button> <a class="tool-btn" href="{{ list_url }}">{{ t.get("issues-delete-cancel") }}</a></p>
     </div>{% endif %}

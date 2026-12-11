@@ -362,6 +362,11 @@ pub struct DeleteConfirm {
     pub text: String,
     /// The tick values of the issues, sent again with the answer.
     pub ticks: Vec<String>,
+    /// The label of the tick box that deletes the issues' Items too, when they have
+    /// some and staff may delete Items (receiving.md, item 14).
+    pub items_box: Option<String>,
+    /// What happens to the issues' Items when staff may not delete them.
+    pub items_note: Option<String>,
 }
 
 /// The fields of "generate next" (receiving.md, items 15 and 28).

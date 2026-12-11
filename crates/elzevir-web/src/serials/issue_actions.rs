@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the list of issues does with its tick boxes and "generate next": receive or
 //! change the ticked issues, delete them after a question, and generate the next issue
-//! (docs/specs/serials/receiving.md, items 13, 15, 16, 28 and 30).
+//! (docs/specs/serials/receiving.md, items 13 to 16, 28 and 30).
 
 use std::sync::Arc;
 
@@ -9,6 +9,7 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::item_deletion::{DeletedOutcome, DeletedResult};
 use elzevir_app::serial_issues::{
     Generate, Issue, IssueCommand, IssueId, IssueOutput, IssueRead, IssueRefusal, IssuesError,
     SerialIssues,
@@ -20,7 +21,9 @@ use elzevir_domain::serial::names::{NameTable, Numbering};
 use elzevir_domain::serial::receiving::{HistoryLists, MAX_SKIPPED};
 use elzevir_web_templates::{DeleteConfirm, GenerateFields, I18n};
 
-use super::issues::{Extras, issue_number, issues_url, list_page, read_issues};
+use super::issues::{
+    Extras, ITEMS_DELETED, KEPT, issue_number, issues_url, list_page, read_issues,
+};
 use super::patterns::{FluentCalendar, factory_formula, today};
 use super::receive::receive_url;
 use super::subscription_page::{Read, read};
@@ -49,6 +52,8 @@ struct Posted {
     intent: String,
     ticked: Vec<IssueRead>,
     confirmed: Vec<IssueRead>,
+    /// Whether the issues' Items go too (item 14).
+    with_items: bool,
     generate: GenerateFields,
 }
 
@@ -75,6 +80,7 @@ impl Posted {
                 "intent" => posted.intent = value,
                 "fasciculo" => posted.ticked.extend(read_of(&value)),
                 "confirmado" => posted.confirmed.extend(read_of(&value)),
+                "exemplares" => posted.with_items = value == "apagar",
                 "gerar" => posted.generate.late = value == "atrasado",
                 "quantos" => posted.generate.count = value,
                 "skipped" => posted.generate.skipped = value,
@@ -173,9 +179,23 @@ impl Opened {
             ("count", count),
             &[("numbers", &numbers.join("; "))],
         );
+        let items: u32 = ticked.iter().map(|issue| issue.items).sum();
+        let (items_box, items_note) = match items {
+            0 => (None, None),
+            count if self.session.identity.can(Permission::DeleteItems) => (
+                Some(t.get_numbers("issues-delete-items", &[("count", count.into())])),
+                None,
+            ),
+            count => (
+                None,
+                Some(t.get_numbers("issues-delete-items-stay", &[("count", count.into())])),
+            ),
+        };
         let extras = Extras {
             confirm: Some(DeleteConfirm {
                 text,
+                items_box,
+                items_note,
                 // The versions read now, so that a change made since the boxes were
                 // ticked is refused rather than deleted.
                 ticks: posted
@@ -311,16 +331,50 @@ fn receive(state: &AppState, opened: &Opened, posted: Posted) -> Response {
     Redirect::to(&format!("{}?{}", receive_url(opened.id), query.join("&"))).into_response()
 }
 
-/// Deletes the issues the question named (item 13); the list's query on success.
+/// Deletes the issues the question named, with their Items when asked (items 13 and
+/// 14); the list's query on success.
 async fn delete(state: &AppState, opened: &Opened, posted: Posted) -> Result<String, Response> {
+    // The tick box is offered only to staff who may delete Items.
+    if posted.with_items && !opened.session.identity.can(Permission::DeleteItems) {
+        return Err(StatusCode::FORBIDDEN.into_response());
+    }
     let count = posted.confirmed.len();
     let command = IssueCommand::Delete {
         subscription: opened.id,
         issues: posted.confirmed.clone(),
         numbering: numbering_of(state, opened).ok_or_else(no_pattern)?,
+        with_items: posted.with_items,
     };
-    send(state, opened, posted, command).await?;
-    Ok(format!("apagados={count}"))
+    let items = match send(state, opened, posted, command).await? {
+        IssueOutput::Deleted { items, .. } => items,
+        _ => Vec::new(),
+    };
+    Ok(deleted_query(count, &items))
+}
+
+/// The list's query after a deletion: how many issues and Items went, and each Item
+/// kept with its reason (item 14), one per line as `reason<TAB>barcode`.
+fn deleted_query(issues: usize, items: &[DeletedOutcome]) -> String {
+    let mut query = vec![("apagados", issues.to_string())];
+    let gone = items
+        .iter()
+        .filter(|outcome| outcome.result == DeletedResult::Deleted)
+        .count();
+    if gone > 0 {
+        query.push((ITEMS_DELETED, gone.to_string()));
+    }
+    let kept: Vec<String> = items
+        .iter()
+        .filter_map(|outcome| match outcome.result {
+            DeletedResult::Refused(reason) => Some(format!("{}\t{}", reason.name(), outcome.label)),
+            DeletedResult::Deleted | DeletedResult::Gone => None,
+        })
+        .collect();
+    if !kept.is_empty() {
+        query.push((KEPT, kept.join("\n")));
+    }
+    // Encoding pairs of text never fails.
+    serde_urlencoded::to_string(query).unwrap_or_default()
 }
 
 /// "Generate next" (items 15 and 16); the list's query on success, with how many issues

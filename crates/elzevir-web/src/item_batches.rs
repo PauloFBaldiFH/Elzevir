@@ -19,7 +19,8 @@ use elzevir_app::item_list::{
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{
-    I18n, ItemBatchChange, ItemBatchReport, ItemBatchResult, ItemBatchRow, StaffItemBatches,
+    I18n, ItemBatchChange, ItemBatchDelete, ItemBatchReport, ItemBatchResult, ItemBatchRow,
+    StaffItemBatches,
 };
 
 use crate::content_media::{MAX_TOKEN_FIELD, bytes};
@@ -45,9 +46,14 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo/exemplares/lote/alteracao",
             post(crate::item_batch_change::change).layer(DefaultBodyLimit::max(MAX_READING_BODY)),
         )
+        .route(
+            "/equipe/acervo/exemplares/lote/exclusao",
+            post(crate::item_batch_delete::delete).layer(DefaultBodyLimit::max(MAX_READING_BODY)),
+        )
 }
 
-/// A staff member with the cataloguing permission (item 1), or the answer to give.
+/// A staff member who may change Items (cataloguing, item 1) or delete them (item 22),
+/// or the answer to give.
 pub(crate) fn session_of(
     state: &AppState,
     headers: &HeaderMap,
@@ -55,7 +61,9 @@ pub(crate) fn session_of(
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    if !session.identity.can(Permission::Cataloguing) {
+    if !session.identity.can(Permission::Cataloguing)
+        && !session.identity.can(Permission::DeleteItems)
+    {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
     }
     Ok(session)
@@ -206,11 +214,16 @@ async fn shown_list(state: &AppState, session: &ActiveSession, posted: &Posted) 
         Err(response) => return *response,
     };
     let (report, found) = report(t, &lines, repeated, &codes);
-    let statuses = crate::item_batch_change::status_names_for(state, session).await;
-    let change = crate::item_batch_change::form_of(t, &codes, &found, statuses.as_deref(), &[]);
+    let change = if session.identity.can(Permission::Cataloguing) {
+        let statuses = crate::item_batch_change::status_names_for(state, session).await;
+        crate::item_batch_change::form_of(t, &codes, &found, statuses.as_deref(), &[])
+    } else {
+        None
+    };
     let shown = Shown {
         report: Some(report),
         change,
+        deletion: crate::item_batch_delete::form_of(t, session, &found, false),
         ..Shown::default()
     };
     page(state, session, posted, shown, StatusCode::OK)
@@ -225,8 +238,10 @@ pub(crate) struct Shown {
     pub(crate) report: Option<ItemBatchReport>,
     /// The change form.
     pub(crate) change: Option<ItemBatchChange>,
-    /// What the change did.
+    /// What the change or the deletion did.
     pub(crate) result: Option<ItemBatchResult>,
+    /// The deletion form (item 22).
+    pub(crate) deletion: Option<ItemBatchDelete>,
 }
 
 /// The lines of `list` and the catalog's codes, or the answer when the catalog fails.
@@ -380,6 +395,7 @@ pub(crate) fn page(
         report: shown.report,
         change: shown.change,
         result: shown.result,
+        deletion: shown.deletion,
     });
     *response.status_mut() = status;
     response
