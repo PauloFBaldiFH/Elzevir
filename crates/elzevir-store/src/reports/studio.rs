@@ -42,6 +42,8 @@ pub(super) fn sample_after(
         InventorySource::Instances => "SELECT e.id, e.work_id, w.hub_id,
             EXISTS(SELECT 1 FROM items i WHERE i.instance_id=e.id)
             FROM instances e JOIN works w ON w.id=e.work_id",
+        InventorySource::Hubs => "SELECT e.id,
+            EXISTS(SELECT 1 FROM works w WHERE w.hub_id=e.id) FROM hubs e",
         InventorySource::Agents => "SELECT e.id, e.kind,
             EXISTS(SELECT 1 FROM contributions c WHERE c.agent_id=e.id) FROM agents e",
         InventorySource::Contributions => "SELECT e.work_id, e.position, e.agent_id, e.role, e.is_primary FROM contributions e",
@@ -279,7 +281,11 @@ fn isolate(
         .iter()
         .copied()
         .map(|field| {
-            let constraint = if field.nullable() { "" } else { "NOT NULL" };
+            let constraint = if source.nullable(field) {
+                ""
+            } else {
+                "NOT NULL"
+            };
             format!("{} {} {constraint}", field.name(), Field::SQL_TYPE)
         })
         .collect::<Vec<_>>()

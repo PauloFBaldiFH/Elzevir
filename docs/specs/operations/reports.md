@@ -122,6 +122,14 @@ Use `count(DISTINCT instance_id)` and `count(DISTINCT work_id)` for the number
 of represented Instances and Works in the preview sample. Entities with no
 sampled Item do not contribute. Existing v1 reports keep their five fields.
 
+**Hubs without Works** opens a version 7 block report over `hubs_v1`. Its
+required `hub_id` identifies one catalog Hub. `has_works` is 1 when any
+Work refers to that Hub through the catalog's expression relationship, and 0
+otherwise. The template starts with `has_works = :value` and value 0. Clearing
+the filter includes every Hub, once per ID, regardless of the number of Works
+or Items. Full block JSON uses the scope `full_hubs`; the full-count chart
+groups matching Hubs by the presence of Works.
+
 **Works without Items** and **Instances without Items** open editable block reports
 with `has_items = :value` and a starting value of zero. The `works_v1` source
 exposes `work_id, hub_id, has_items`, including Works with no Instances. The
