@@ -134,6 +134,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             numbering,
         )?),
         IssueCommand::Claim(record) => IssueOutput::Claimed(claims::record(connection, record)?),
+        IssueCommand::MigrateKoha(issues) => {
+            IssueOutput::Switched(koha::migrate(connection, issues)?)
+        }
     };
     Ok(WriteOutput::Issues(output))
 }
@@ -560,6 +563,8 @@ impl<'c> Receiving<'c> {
 
 #[path = "serial_claim_store.rs"]
 mod claims;
+#[path = "koha_serial_issues.rs"]
+mod koha;
 #[path = "serial_late_run.rs"]
 mod late;
 #[path = "serial_issue_runs.rs"]

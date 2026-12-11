@@ -159,6 +159,9 @@ pub enum IssueCommand {
     /// Records a claim whose e-mail went: each issue still claimable is counted, dated and
     /// made claimed (late-issues.md, items 13 and 14).
     Claim(Box<ClaimRecord>),
+    /// The issues, Item links and lists of one Koha subscription from the switch
+    /// (receiving.md, item 24).
+    MigrateKoha(Box<crate::koha_migration::KohaIssues>),
 }
 
 /// How numbers staff did not type read in one language: the calendar names and the
@@ -232,6 +235,7 @@ impl IssueCommand {
             Self::Generate { .. } => "serial_issues.generate",
             Self::MarkLate { .. } => "serial_issues.mark_late",
             Self::Claim(_) => "serial_issues.claim",
+            Self::MigrateKoha(_) => "serial_issues.migrate_koha",
         }
     }
 }
@@ -267,6 +271,23 @@ pub enum IssueOutput {
     MarkedLate(LateRun),
     /// A claim was recorded (late-issues.md, item 14).
     Claimed(ClaimRecorded),
+    /// A Koha subscription's issues came, or were found again (receiving.md, item 24).
+    Switched(IssuesSwitched),
+}
+
+/// What the switch did with one Koha subscription's issues (receiving.md, items 24.3 and
+/// 24.5).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct IssuesSwitched {
+    /// Whether an earlier switch already gave the subscription its issues, left as they
+    /// are.
+    pub again: bool,
+    /// The issues written.
+    pub written: usize,
+    /// The Items linked to their issue.
+    pub linked: usize,
+    /// The `itemnumber`s of Items the switch did not bring, so left unlinked.
+    pub unlinked: Vec<u64>,
 }
 
 /// Every reason to refuse one issue's edit (item 5); `issue` is none for a new one.

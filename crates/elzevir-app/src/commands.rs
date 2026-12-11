@@ -439,6 +439,8 @@ impl WriteCommand {
             }
             // Koha's numbers stay at the edge (subscriptions.md, item 25).
             Self::Subscriptions(SubscriptionCommand::MigrateKoha { .. }) => Some(1),
+            // Koha's numbers and the issues' texts stay at the edge (receiving.md, item 24.5).
+            Self::Issues(IssueCommand::MigrateKoha(issues)) => Some(issues.issues.len()),
             // Headings stay at the edge, as the authority import keeps them (item 43 of
             // authority-merge.md).
             Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
