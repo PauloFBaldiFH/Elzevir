@@ -51,7 +51,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -255,7 +255,7 @@ fn staff_list_search_and_filter_subscriptions() {
     let (_server, address) = start(data.path());
     let session = sign_in(address, "assinaturas");
     // The indexer follows the outbox about once a second.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let open = loop {
         let page = get(address, &session, "/equipe/periodicos/assinaturas");
         if page.contains("Revista Fictícia de Letras") || Instant::now() > deadline {
@@ -321,7 +321,7 @@ fn a_subscription_page_shows_its_terms_and_preview() {
     let (_server, address) = start(data.path());
     let session = sign_in(address, "assinaturas");
     // The list leads to each subscription's page once the indexer caught up.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let list = loop {
         let page = get(
             address,

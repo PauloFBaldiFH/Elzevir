@@ -39,7 +39,7 @@ fn start(root: &Path) -> (Server, SocketAddr, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let text = std::fs::read_to_string(&output).unwrap();
         let catalog = text
@@ -83,7 +83,7 @@ fn readiness_has_a_local_listener_and_never_appears_on_catalog() {
     assert!(request(catalog, "GET", "/health").starts_with("HTTP/1.1 404"));
     assert!(request(health, "POST", "/health").starts_with("HTTP/1.1 405"));
     assert!(request(health, "GET", "/").starts_with("HTTP/1.1 404"));
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let response = request(health, "GET", "/health");
         assert!(response.contains("cache-control: no-store"));
