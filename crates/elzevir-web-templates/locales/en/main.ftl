@@ -290,6 +290,22 @@ library-list-title-count = { $count ->
     [one] { $count } title
    *[other] { $count } titles
 }
+library-list-join-selection = Add to library list
+library-list-join-instance = Library list
+library-list-join-instance-label = Add this record to one of the library's lists
+library-list-join-title = Add to a library list
+library-list-join-what-selection = Every record of the selected families, in the order you selected them.
+library-list-join-what-instance = This record only.
+library-list-join-list = List
+library-list-join-new = New list…
+library-list-join-close = Close
+library-list-join-apply = Add
+library-list-join-failed = The list could not be saved. Try again.
+library-list-join-open = Open the list
+library-list-join-done = { $count ->
+    [one] The list "{ $name }" now has one title.
+   *[other] The list "{ $name }" now has { $count } titles.
+}
 list-sort-title = Title
 list-sort-author = Author
 list-sort-date = Publication date
@@ -1607,6 +1623,110 @@ print-adjustment-error-in-use = { $sheets ->
     [one] A sheet uses this adjustment, so it cannot be deleted. Retire it instead.
    *[other] { $sheets } sheets use this adjustment, so it cannot be deleted. Retire it instead.
 }
+print-settings-title = Labels and cards
+print-settings-tabs = Labels and cards pages
+print-settings-name = Name
+print-settings-state = State
+print-settings-unit = Unit
+print-settings-in-use = In use
+print-settings-retired = Retired
+print-settings-back = Back to the list
+print-settings-saved = Saved.
+print-settings-deleted = { $name } deleted.
+print-settings-retire = Retire
+print-settings-restore = Bring back
+print-settings-delete = Delete
+print-settings-delete-confirm = Delete for good? This cannot be undone.
+print-settings-delete-yes = Yes, delete
+print-settings-error-number = Write a number, with at most six decimals.
+print-unit-mm = Millimetres (mm)
+print-unit-cm = Centimetres (cm)
+print-unit-in = Inches (in)
+print-unit-pt = Points (pt, 1/72 inch)
+print-sheets-title = Sheets
+print-sheets-hint = A sheet describes the paper: its size and the grid of labels or cards on it. Label and card designs choose a sheet.
+print-sheets-new = New sheet
+print-sheets-empty = No sheets yet.
+print-sheets-kind = Kind
+print-sheet-kind-labels = Labels
+print-sheet-kind-cards = Patron cards
+print-sheets-geometry = Page, grid and label
+print-sheets-uses = Used by
+print-sheets-used-by = { $uses ->
+    [0] Nothing uses it yet.
+    [one] One record uses it.
+   *[other] { $uses } records use it.
+}
+print-sheets-retired = Retired
+print-sheets-deleted = { $name } deleted.
+print-sheets-factory-hint = Leave it empty to keep the factory name.
+print-sheets-description = Description (optional)
+print-sheets-page-size = Page size
+print-page-a4 = A4
+print-page-a4-sideways = A4, sideways
+print-page-a5 = A5
+print-page-a5-sideways = A5, sideways
+print-page-letter = US Letter
+print-page-letter-sideways = US Letter, sideways
+print-page-legal = US Legal
+print-page-legal-sideways = US Legal, sideways
+print-page-other = Other size
+print-sheets-page = Page
+print-sheets-labels = Labels
+print-sheets-spacing = Spacing
+print-sheets-page_width = Page width
+print-sheets-page_height = Page height
+print-sheets-label_width = Label width
+print-sheets-label_height = Label height
+print-sheets-columns = Columns
+print-sheets-rows = Rows
+print-sheets-top_padding = Top padding
+print-sheets-top_padding-hint = From a label's top edge to where its content starts.
+print-sheets-left_padding = Left padding
+print-sheets-left_padding-hint = From a label's left edge to where its content starts.
+print-sheets-top_margin = Top margin
+print-sheets-top_margin-hint = From the page's top edge to the first row.
+print-sheets-left_margin = Left margin
+print-sheets-left_margin-hint = From the page's left edge to the first column.
+print-sheets-column_gap = Column gap
+print-sheets-column_gap-hint = The space between two labels side by side.
+print-sheets-row_gap = Row gap
+print-sheets-row_gap-hint = The space between two labels one above the other.
+print-sheets-adjustment = Default printer adjustment
+print-sheets-adjustment-none = None
+print-sheets-preview = Preview
+print-sheets-preview-adjustment = Preview with
+print-sheets-preview-update = Update preview
+print-sheets-preview-invalid = Fix the fields marked in the form to see the preview.
+print-sheets-preview-label = { $positions ->
+    [one] A page with one label
+   *[other] A page with { $positions } labels, { $columns } across and { $rows } down
+}
+print-sheet-overflow = { $axis ->
+    [across] The last column ends { $overflow } past the page's right edge. Labels print as long as their content lies on the page.
+   *[down] The last row ends { $overflow } past the page's bottom edge. Labels print as long as their content lies on the page.
+}
+print-adjustments-title = Printer adjustments
+print-adjustments-hint = A printer adjustment corrects a printer that prints a little off its place. A sheet can name one as its default, and one adjustment serves both labels and cards.
+print-adjustments-new = New printer adjustment
+print-adjustments-empty = No printer adjustments yet. Add one when a printer puts labels a little off their place.
+print-adjustments-values = Offset and creep
+print-adjustments-sheets = Sheets
+print-adjustments-tray = Tray (optional)
+print-adjustments-summary = Offset { $across } → { $down } ↓ · creep { $creep_across } → { $creep_down } ↓ ({ $unit })
+print-adjustments-used-by = { $sheets ->
+    [0] No sheet uses it.
+    [one] One sheet uses it.
+   *[other] { $sheets } sheets use it.
+}
+print-adjustments-offset_across = Horizontal offset
+print-adjustments-offset_across-hint = A positive value moves every label to the right.
+print-adjustments-offset_down = Vertical offset
+print-adjustments-offset_down-hint = A positive value moves every label down.
+print-adjustments-creep_across = Horizontal creep
+print-adjustments-creep_across-hint = A positive value widens each label, so the labels drift further right with each column.
+print-adjustments-creep_down = Vertical creep
+print-adjustments-creep_down-hint = A positive value makes each label taller, so the labels drift further down with each row.
 patron-cards-cardnumber = No.
 patron-cards-expires = Valid until
 slip-out = Checked out
@@ -4423,6 +4543,7 @@ host-dialog-find = Find the record by title, author, ISBN, barcode or record num
 host-dialog-confirm = Choose
 edit-error-host-row = Row { $row }:
 tool-item-batches = Item batches
+tool-labels-cards = Labels and cards
 item-batches-title = Item batches
 item-batches-intro = Paste or scan barcodes, or send a text file, then read the list. Nothing changes until you apply a change.
 item-batches-list-title = The list

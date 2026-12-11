@@ -2414,6 +2414,12 @@ function storedSelection() {
 
 const selected = new Set(storedSelection().slice(0, MAX_SELECTION));
 
+// The selected families' heads, in the order they were picked, for the other modules of
+// the page.
+export function selectedHeads() {
+  return [...selected];
+}
+
 function saveSelection() {
   try {
     sessionStorage.setItem(SELECTION_KEY, JSON.stringify([...selected]));

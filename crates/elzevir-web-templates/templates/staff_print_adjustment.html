@@ -1,0 +1,66 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="print-settings">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<section class="currency-form print-form" aria-labelledby="print-form-title">
+  <h2 id="print-form-title">{{ title }}{% if form.retired == Some(true) %} <span class="currency-state state-archived">{{ t.get("print-settings-retired") }}</span>{% endif %}</h2>
+  <form method="post" action="{{ form.action }}" data-print-units>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some(version) = form.row_version %}<input type="hidden" name="row_version" value="{{ version }}">{% endif %}
+    <input type="hidden" name="typed_in" value="{{ form.typed_in }}">
+    <div class="currency-fields">
+      <label class="currency-field">
+        <span>{{ t.get("print-settings-name") }}</span>
+        <input type="text" name="name" value="{{ form.name }}" maxlength="100" required{% if form.name_error.is_some() %} aria-invalid="true" aria-describedby="print-name-error"{% endif %}>
+        {% if let Some(error) = form.name_error %}<span class="print-error" id="print-name-error">{{ error }}</span>{% endif %}
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("print-adjustments-tray") }}</span>
+        <input type="text" name="tray" value="{{ form.tray }}" maxlength="40"{% if form.tray_error.is_some() %} aria-invalid="true" aria-describedby="print-tray-error"{% endif %}>
+        {% if let Some(error) = form.tray_error %}<span class="print-error" id="print-tray-error">{{ error }}</span>{% endif %}
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("print-settings-unit") }}</span>
+        <select name="unit">
+          {% for choice in form.units %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="currency-fields print-lengths">
+    {% for length in form.lengths %}
+      <label class="currency-field">
+        <span>{{ length.label }}</span>
+        <input type="text" name="{{ length.name }}" value="{{ length.value }}" inputmode="{{ length.inputmode }}" maxlength="24" data-length aria-describedby="print-{{ length.name }}-hint{% if length.error.is_some() %} print-{{ length.name }}-error{% endif %}"{% if length.error.is_some() %} aria-invalid="true"{% endif %}>
+        <span class="print-hint" id="print-{{ length.name }}-hint">{{ length.hint }}</span>
+        {% if let Some(error) = length.error %}<span class="print-error" id="print-{{ length.name }}-error">{{ error }}</span>{% endif %}
+      </label>
+    {% endfor %}
+    </div>
+    <div class="currency-buttons">
+      <button type="submit" name="action" value="save">{{ t.get("registries-save") }}</button>
+      <a class="currency-link" href="/equipe/etiquetas/ajustes">{{ t.get("print-settings-back") }}</a>
+    </div>
+    {% if let Some(retired) = form.retired %}
+    <div class="print-row-actions">
+      {% if retired %}
+      <button type="submit" class="quiet" name="action" value="restore" formnovalidate>{{ t.get("print-settings-restore") }}</button>
+      {% else %}
+      <button type="submit" class="quiet" name="action" value="retire" formnovalidate>{{ t.get("print-settings-retire") }}</button>
+      {% endif %}
+      {% if form.confirm_delete %}
+      <span class="print-confirm" role="alert">{{ t.get("print-settings-delete-confirm") }}</span>
+      <button type="submit" class="quiet danger" name="action" value="delete-confirmed" formnovalidate>{{ t.get("print-settings-delete-yes") }}</button>
+      {% else %}
+      <button type="submit" class="quiet danger" name="action" value="delete" formnovalidate>{{ t.get("print-settings-delete") }}</button>
+      {% endif %}
+      {% if let Some(uses) = form.uses %}<span class="currency-name">{{ uses }}</span>{% endif %}
+    </div>
+    {% endif %}
+  </form>
+</section>
+</div>
+{% endblock %}

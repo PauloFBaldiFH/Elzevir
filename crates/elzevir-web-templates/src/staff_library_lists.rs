@@ -99,3 +99,23 @@ pub struct StaffLibraryList<'a> {
     /// The next page, if any.
     pub next: Option<String>,
 }
+
+/// One library list the adding dialog offers (item 10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryListOption {
+    /// The list's number.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+}
+
+/// The dialog that adds an Instance, or the families selected in the listing, to a
+/// library list (item 10).
+#[derive(Template)]
+#[template(path = "staff_library_list_choice.html")]
+pub struct LibraryListChoice<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The library's lists, in name order.
+    pub lists: Vec<LibraryListOption>,
+}

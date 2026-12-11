@@ -73,6 +73,7 @@ mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod library_list_adding;
 mod library_lists;
 mod move_search;
 mod new_record;
@@ -102,7 +103,10 @@ mod patron_registration;
 mod patron_sheet;
 mod patrons;
 mod pill_loans;
+mod print_adjustments;
 mod print_notices;
+mod print_preview;
+mod print_sheets;
 mod purchase_suggestions;
 mod record_fields;
 mod record_form;
@@ -268,6 +272,9 @@ pub struct AppState {
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
     library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
+    /// Sheets and printer adjustments for labels and patron cards
+    /// (docs/specs/catalog/labels.md, section 2).
+    print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -356,6 +363,7 @@ impl AppState {
             budgets: None,
             vendors: None,
             library_lists: None,
+            print_settings: None,
             suggestion_settings: None,
             acquisitions: None,
             pages: None,
@@ -568,6 +576,17 @@ impl AppState {
         currencies: Arc<dyn elzevir_app::currencies::Currencies>,
     ) -> Self {
         self.currencies = Some(currencies);
+        self
+    }
+
+    /// Connects the sheets and printer adjustments of labels and patron cards
+    /// (docs/specs/catalog/labels.md, section 2). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_print_settings(
+        mut self,
+        settings: Arc<dyn elzevir_app::print_settings::PrintSettings>,
+    ) -> Self {
+        self.print_settings = Some(settings);
         self
     }
 
@@ -1256,9 +1275,10 @@ fn content_routes() -> Router<AppState> {
 }
 
 /// The records as files: MARC, BIBFRAME and the citation formats, for the staff and the
-/// OPAC.
+/// OPAC, and the settings of printed labels and cards.
 fn export_routes() -> Router<AppState> {
     Router::new()
+        .merge(print_adjustments::routes())
         .route("/record/{id}/export", get(citation::opac))
         .route("/equipe/acervo/lote/marc", get(batch::export_marc))
         .route("/equipe/acervo/lote/etiquetas", get(batch::spine_labels))
@@ -1342,6 +1362,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
+        .route(
+            "/static/elzevir-library-lists.js",
+            get(assets::library_lists_script),
+        )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
         .route(

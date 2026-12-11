@@ -831,9 +831,113 @@ print-adjustment-error-range = Um deslocamento ou ajuste de tamanho vai até 50 
 print-adjustment-error-unknown = Este ajuste de impressora não está mais na lista.
 print-adjustment-error-retired = Este ajuste de impressora foi aposentado e não pode ser escolhido de novo.
 print-adjustment-error-in-use = { $sheets ->
-    [one] Uma folha usa este ajuste, então ele não pode ser excluído. Aposente-o.
-   *[other] { $sheets } folhas usam este ajuste, então ele não pode ser excluído. Aposente-o.
+    [one] Uma folha usa este ajuste, então ele não pode ser apagado. Aposente-o.
+   *[other] { $sheets } folhas usam este ajuste, então ele não pode ser apagado. Aposente-o.
 }
+print-settings-title = Etiquetas e carteirinhas
+print-settings-tabs = Páginas de etiquetas e carteirinhas
+print-settings-name = Nome
+print-settings-state = Situação
+print-settings-unit = Unidade
+print-settings-in-use = Em uso
+print-settings-retired = Aposentado
+print-settings-back = Voltar à lista
+print-settings-saved = Salvo.
+print-settings-deleted = { $name } apagado.
+print-settings-retire = Aposentar
+print-settings-restore = Reativar
+print-settings-delete = Apagar
+print-settings-delete-confirm = Apagar de vez? Não dá para desfazer.
+print-settings-delete-yes = Sim, apagar
+print-settings-error-number = Escreva um número, com no máximo seis casas decimais.
+print-unit-mm = Milímetros (mm)
+print-unit-cm = Centímetros (cm)
+print-unit-in = Polegadas (in)
+print-unit-pt = Pontos (pt, 1/72 de polegada)
+print-sheets-title = Folhas
+print-sheets-hint = Uma folha descreve o papel: o tamanho e a grade de etiquetas ou carteirinhas. Os modelos de etiqueta e de carteirinha escolhem uma folha.
+print-sheets-new = Nova folha
+print-sheets-empty = Nenhuma folha ainda.
+print-sheets-kind = Tipo
+print-sheet-kind-labels = Etiquetas
+print-sheet-kind-cards = Carteirinhas
+print-sheets-geometry = Página, grade e etiqueta
+print-sheets-uses = Em uso por
+print-sheets-used-by = { $uses ->
+    [0] Nada a usa ainda.
+    [one] Um registro a usa.
+   *[other] { $uses } registros a usam.
+}
+print-sheets-retired = Aposentada
+print-sheets-deleted = { $name } apagada.
+print-sheets-factory-hint = Deixe em branco para manter o nome de fábrica.
+print-sheets-description = Descrição (opcional)
+print-sheets-page-size = Tamanho da página
+print-page-a4 = A4
+print-page-a4-sideways = A4, deitada
+print-page-a5 = A5
+print-page-a5-sideways = A5, deitada
+print-page-letter = Carta (US Letter)
+print-page-letter-sideways = Carta (US Letter), deitada
+print-page-legal = Ofício (US Legal)
+print-page-legal-sideways = Ofício (US Legal), deitada
+print-page-other = Outro tamanho
+print-sheets-page = Página
+print-sheets-labels = Etiquetas
+print-sheets-spacing = Espaçamento
+print-sheets-page_width = Largura da página
+print-sheets-page_height = Altura da página
+print-sheets-label_width = Largura da etiqueta
+print-sheets-label_height = Altura da etiqueta
+print-sheets-columns = Colunas
+print-sheets-rows = Linhas
+print-sheets-top_padding = Recuo superior
+print-sheets-top_padding-hint = Da borda de cima da etiqueta até onde começa o conteúdo.
+print-sheets-left_padding = Recuo esquerdo
+print-sheets-left_padding-hint = Da borda esquerda da etiqueta até onde começa o conteúdo.
+print-sheets-top_margin = Margem superior
+print-sheets-top_margin-hint = Da borda de cima da página até a primeira linha.
+print-sheets-left_margin = Margem esquerda
+print-sheets-left_margin-hint = Da borda esquerda da página até a primeira coluna.
+print-sheets-column_gap = Espaço entre colunas
+print-sheets-column_gap-hint = O espaço entre duas etiquetas lado a lado.
+print-sheets-row_gap = Espaço entre linhas
+print-sheets-row_gap-hint = O espaço entre duas etiquetas uma acima da outra.
+print-sheets-adjustment = Ajuste de impressora padrão
+print-sheets-adjustment-none = Nenhum
+print-sheets-preview = Pré-visualização
+print-sheets-preview-adjustment = Pré-visualizar com
+print-sheets-preview-update = Atualizar pré-visualização
+print-sheets-preview-invalid = Corrija os campos marcados no formulário para ver a pré-visualização.
+print-sheets-preview-label = { $positions ->
+    [one] Uma página com uma etiqueta
+   *[other] Uma página com { $positions } etiquetas, { $columns } por linha e { $rows } por coluna
+}
+print-sheet-overflow = { $axis ->
+    [across] A última coluna termina { $overflow } além da borda direita da página. As etiquetas saem se o conteúdo couber na página.
+   *[down] A última linha termina { $overflow } além da borda de baixo da página. As etiquetas saem se o conteúdo couber na página.
+}
+print-adjustments-title = Ajustes de impressora
+print-adjustments-hint = Um ajuste de impressora corrige uma impressora que imprime um pouco fora do lugar. Uma folha pode indicá-lo como padrão, e o mesmo ajuste serve para etiquetas e carteirinhas.
+print-adjustments-new = Novo ajuste de impressora
+print-adjustments-empty = Nenhum ajuste de impressora ainda. Crie um quando uma impressora deslocar as etiquetas.
+print-adjustments-values = Deslocamento e desvio
+print-adjustments-sheets = Folhas
+print-adjustments-tray = Bandeja (opcional)
+print-adjustments-summary = Deslocamento { $across } → { $down } ↓ · desvio { $creep_across } → { $creep_down } ↓ ({ $unit })
+print-adjustments-used-by = { $sheets ->
+    [0] Nenhuma folha o usa.
+    [one] Uma folha o usa.
+   *[other] { $sheets } folhas o usam.
+}
+print-adjustments-offset_across = Deslocamento horizontal
+print-adjustments-offset_across-hint = Um valor positivo move todas as etiquetas para a direita.
+print-adjustments-offset_down = Deslocamento vertical
+print-adjustments-offset_down-hint = Um valor positivo move todas as etiquetas para baixo.
+print-adjustments-creep_across = Desvio horizontal
+print-adjustments-creep_across-hint = Um valor positivo alarga cada etiqueta, e o desvio para a direita cresce a cada coluna.
+print-adjustments-creep_down = Desvio vertical
+print-adjustments-creep_down-hint = Um valor positivo aumenta a altura de cada etiqueta, e o desvio para baixo cresce a cada linha.
 patron-cards-cardnumber = Nº
 patron-cards-expires = Validade
 slip-out = Emprestados
@@ -2061,6 +2165,23 @@ library-list-title-count = { $count ->
     [0] Nenhum título
     [one] { $count } título
    *[other] { $count } títulos
+}
+library-list-join-selection = Adicionar à lista da biblioteca
+library-list-join-instance = Lista da biblioteca
+library-list-join-instance-label = Adicionar este registro a uma das listas da biblioteca
+library-list-join-title = Adicionar a uma lista da biblioteca
+library-list-join-what-selection = Todos os registros das famílias selecionadas, na ordem em que foram selecionadas.
+library-list-join-what-instance = Somente este registro.
+library-list-join-list = Lista
+library-list-join-new = Nova lista…
+library-list-join-close = Fechar
+library-list-join-apply = Adicionar
+library-list-join-failed = Não foi possível salvar a lista. Tente de novo.
+library-list-join-open = Abrir a lista
+library-list-join-done = { $count ->
+    [0] A lista "{ $name }" está vazia.
+    [one] A lista "{ $name }" agora tem um título.
+   *[other] A lista "{ $name }" agora tem { $count } títulos.
 }
 list-sort-title = Título
 list-sort-author = Autor
@@ -4409,6 +4530,7 @@ host-dialog-find = Busque o registro por título, autor, ISBN, código de barras
 host-dialog-confirm = Escolher
 edit-error-host-row = Linha { $row }:
 tool-item-batches = Lotes de exemplares
+tool-labels-cards = Etiquetas e carteirinhas
 item-batches-title = Lotes de exemplares
 item-batches-intro = Cole ou leia com o leitor os códigos de barras, ou envie um arquivo de texto, e depois leia a lista. Nada muda até você aplicar uma alteração.
 item-batches-list-title = A lista

@@ -57,6 +57,7 @@ mod staff_item_status;
 mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_patrons;
+mod staff_print_settings;
 mod staff_profiles;
 mod staff_record_fields;
 mod staff_record_form;
@@ -109,9 +110,9 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
-    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, PillInstance,
-    PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog,
-    StaffItemPill, WorkLine, WorkListLink,
+    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, ListAdding,
+    PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
+    StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -147,7 +148,8 @@ pub use staff_item_status::{
     StatusKindNames,
 };
 pub use staff_library_lists::{
-    LibraryListEntryRow, LibraryListRow, ListSortChoice, StaffLibraryList, StaffLibraryLists,
+    LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
+    StaffLibraryList, StaffLibraryLists,
 };
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
@@ -160,6 +162,10 @@ pub use staff_patrons::{
     SheetLineView, SheetResult, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
     StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
     StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StatusChip,
+};
+pub use staff_print_settings::{
+    AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
+    SheetRow, StaffPrintAdjustment, StaffPrintAdjustments, StaffPrintSheet, StaffPrintSheets,
 };
 pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
