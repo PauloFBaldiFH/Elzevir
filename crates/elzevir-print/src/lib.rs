@@ -7,17 +7,26 @@
 
 #![forbid(unsafe_code)]
 
+mod fonts;
+mod label_plan;
+
+pub use label_plan::LABEL_PLAN;
+
 use std::sync::Arc;
 
 use elzevir_app::citation::CatalogCard;
 use elzevir_app::printing::{
-    CardTexts, MAX_CARDS, MAX_LABELS, PatronCard, PrintError, Printer, Receipt, SpineLabel,
+    CardTexts, LabelPrinter, MAX_CARDS, MAX_LABELS, PatronCard, PrintError, Printer, Receipt,
+    SpineLabel,
 };
+use elzevir_domain::label_design::{Measure, Plan};
 use serde_json::json;
 use typst::diag::{FileError, FileResult};
 use typst::foundations::{Bytes, Datetime, Dict, Duration, IntoValue};
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 use typst::text::{Font, FontBook};
+
+use crate::fonts::Fonts;
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 use typst_layout::PagedDocument;
@@ -75,11 +84,20 @@ impl TypstPrinter {
 
     /// The PDF of `template` with `data`.
     fn render(&self, template: &str, data: &serde_json::Value) -> Result<Vec<u8>, PrintError> {
-        let world = Document::new(template, data, Arc::clone(&self.fonts))?;
-        let document: PagedDocument = typst::compile(&world)
-            .output
-            .map_err(|errors| PrintError::Template(messages(&errors)))?;
+        let document = self.compile(template, data)?;
         typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default())
+            .map_err(|errors| PrintError::Template(messages(&errors)))
+    }
+
+    /// The pages of `template` with `data`.
+    fn compile(
+        &self,
+        template: &str,
+        data: &serde_json::Value,
+    ) -> Result<PagedDocument, PrintError> {
+        let world = Document::new(template, data, Arc::clone(&self.fonts))?;
+        typst::compile(&world)
+            .output
             .map_err(|errors| PrintError::Template(messages(&errors)))
     }
 }
@@ -117,6 +135,26 @@ impl Printer for TypstPrinter {
     }
 }
 
+impl LabelPrinter for TypstPrinter {
+    fn measure(&self) -> &dyn Measure {
+        &*self.fonts
+    }
+
+    fn label_pdf(&self, plan: &Plan) -> Result<Vec<u8>, PrintError> {
+        self.render(LABEL_PLAN, &label_plan::data(plan, plan.outlines))
+    }
+
+    fn label_svg(&self, plan: &Plan) -> Result<String, PrintError> {
+        // The preview always shows each label's edge (labels.md, item 32.7).
+        let document = self.compile(LABEL_PLAN, &label_plan::data(plan, true))?;
+        let page = document
+            .pages()
+            .first()
+            .ok_or_else(|| PrintError::Template("the plan has no page".to_owned()))?;
+        Ok(typst_svg::svg(page, &typst_svg::SvgOptions::default()))
+    }
+}
+
 impl Default for TypstPrinter {
     /// The printer with the built-in templates.
     fn default() -> Self {
@@ -131,24 +169,6 @@ fn messages(errors: &[typst::diag::SourceDiagnostic]) -> String {
         .map(|error| error.message.as_str())
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-/// The fonts built into Typst, read once.
-struct Fonts {
-    book: LazyHash<FontBook>,
-    fonts: Vec<Font>,
-}
-
-impl Fonts {
-    fn embedded() -> Self {
-        let fonts: Vec<Font> = typst_assets::fonts()
-            .flat_map(|data| Font::iter(Bytes::new(data)))
-            .collect();
-        Self {
-            book: LazyHash::new(FontBook::from_fonts(&fonts)),
-            fonts,
-        }
-    }
 }
 
 /// One document to typeset: its template, its data and the fonts.

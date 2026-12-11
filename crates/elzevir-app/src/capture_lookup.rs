@@ -5,7 +5,8 @@ use elzevir_domain::capture::{CaptureFields, capture_isbn};
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use thiserror::Error;
 
-use crate::catalog::CatalogReadError;
+use crate::capture_review::{CaptureReview, ReviewError};
+use crate::catalog::{CatalogReadError, CatalogReader};
 use crate::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult,
 };
@@ -72,6 +73,65 @@ pub struct CaptureLookup {
     pub local: LocalCandidates,
     /// Per-source first pages or failures in configured order.
     pub sources: Vec<SourceResult<SourceCandidate>>,
+}
+
+/// First-page candidates paired with the transcription that supplied the selected ISBN.
+pub struct PhotographicLookup {
+    photograph: CaptureFields,
+    lookup: CaptureLookup,
+}
+
+impl PhotographicLookup {
+    /// The results to display while the cataloger chooses an edition.
+    #[must_use]
+    pub fn candidates(&self) -> &CaptureLookup {
+        &self.lookup
+    }
+
+    /// Compare a configured source result with the original transcription.
+    ///
+    /// # Errors
+    /// Refuses unavailable positions or unrelated editions.
+    pub fn review_source(
+        &self,
+        source: usize,
+        position: usize,
+    ) -> Result<CaptureReview, ReviewError> {
+        self.lookup
+            .review_source(self.photograph.clone(), source, position)
+    }
+
+    /// Compare a current local edition with the original transcription.
+    ///
+    /// # Errors
+    /// Refuses an unlisted or changed match and propagates catalog read failures.
+    pub fn review_local(
+        &self,
+        id: InstanceId,
+        reader: &dyn CatalogReader,
+    ) -> Result<CaptureReview, ReviewError> {
+        self.lookup
+            .review_local(self.photograph.clone(), id, reader)
+    }
+}
+
+/// Search by position in the server-held photographic reading after staff authorization.
+/// Call in a blocking context with institution-scoped ports.
+///
+/// # Errors
+/// An absent position or invalid selected ISBN fails before any catalog or source read.
+pub fn lookup_photograph(
+    photograph: CaptureFields,
+    position: usize,
+    catalog: &dyn CaptureCatalog,
+    sources: Option<&dyn DraftSource>,
+) -> Result<PhotographicLookup, LookupError> {
+    let selected = photograph
+        .isbns
+        .get(position)
+        .ok_or(LookupError::InvalidIsbn)?;
+    let lookup = lookup_isbn(selected, catalog, sources)?;
+    Ok(PhotographicLookup { photograph, lookup })
 }
 
 /// Failures before an external lookup. Remote failures remain per-source outcomes.

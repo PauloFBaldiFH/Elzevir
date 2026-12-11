@@ -266,3 +266,14 @@ failure leaves the previous revision available and reports temporary
 unavailability. Incomplete results cannot become a confirmation. The producer
 can inspect the returned matches and bind the decision to that same observation
 with `MatchedSelection::confirm`. The writer rechecks it at commit.
+
+### Selecting an ISBN from photographic evidence
+
+After authorization, the capture producer resolves the operator's zero-based
+choice against the ISBN list in the server-held transcription. Preserve the
+printed order. An empty list, an absent position, or an invalid ISBN at that
+position stops the operation before either read port is called. Search once
+for the canonical selected key. Keep the transcription together with the
+result page so selecting a local or external edition compares it with the
+same photographic evidence. A browser action must identify the current staff
+review as well as the position when the intake screen is connected.

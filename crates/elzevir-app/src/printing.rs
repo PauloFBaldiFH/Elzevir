@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/patron-cards.md) and receipts
 //! (docs/specs/circulation/receipts.md).
 
+use elzevir_domain::label_design::{Measure, Plan};
 use elzevir_domain::labels::{code39, split_dewey_call_number};
 use serde::Serialize;
 
@@ -184,6 +185,26 @@ pub enum PrintError {
     /// The template did not typeset.
     #[error("the template failed: {0}")]
     Template(String),
+}
+
+/// Port: drawing label plans (labels.md, item 47). The print crate implements it.
+pub trait LabelPrinter: Send + Sync {
+    /// Measures text with the fonts the PDF embeds, for planning lines.
+    fn measure(&self) -> &dyn Measure;
+
+    /// The PDF of every page of `plan`.
+    ///
+    /// # Errors
+    ///
+    /// When the program that draws plans fails.
+    fn label_pdf(&self, plan: &Plan) -> Result<Vec<u8>, PrintError>;
+
+    /// The first page of `plan` as SVG, for the preview.
+    ///
+    /// # Errors
+    ///
+    /// When the program that draws plans fails.
+    fn label_svg(&self, plan: &Plan) -> Result<String, PrintError>;
 }
 
 /// Port: typesetting printed documents as PDF. The print crate implements it.

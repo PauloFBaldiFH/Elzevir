@@ -42,7 +42,7 @@ pub fn element_lines(
     face: Face,
     size: u8,
     width: Length,
-    measure: &impl Measure,
+    measure: &(impl Measure + ?Sized),
 ) -> Vec<String> {
     let text = joined(element, value);
     if text.is_empty() {
