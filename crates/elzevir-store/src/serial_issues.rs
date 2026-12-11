@@ -133,6 +133,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             (*today, *carry_notes),
             numbering,
         )?),
+        IssueCommand::Claim(record) => IssueOutput::Claimed(claims::record(connection, record)?),
     };
     Ok(WriteOutput::Issues(output))
 }
@@ -557,6 +558,8 @@ impl<'c> Receiving<'c> {
     }
 }
 
+#[path = "serial_claim_store.rs"]
+mod claims;
 #[path = "serial_late_run.rs"]
 mod late;
 #[path = "serial_issue_runs.rs"]

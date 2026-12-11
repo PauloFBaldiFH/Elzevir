@@ -472,7 +472,8 @@ fn the_parts_migration_rebuilds_the_host_index_of_the_step_before() {
     rusqlite::Connection::open(dir.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
-            "DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
+            "ALTER TABLE serial_issues DROP COLUMN claims; ALTER TABLE serial_issues DROP COLUMN claimed_on; DELETE FROM staff_permissions WHERE permission = 'claim_issues'; DELETE FROM staff_profile_permissions WHERE permission = 'claim_issues';
+             DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DELETE FROM instance_hosts;
              DROP TABLE instance_parts; DROP TABLE part_keys;
              DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 145;",

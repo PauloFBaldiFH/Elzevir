@@ -103,6 +103,28 @@ impl Contact {
 }
 
 impl Vendor {
+    /// Who a claim of serial issues goes to: the primary contact for serials among those
+    /// that receive claims, or else the first of them, and the others in copy; `None`
+    /// when no contact receives claims with an address
+    /// (docs/specs/serials/late-issues.md, item 12).
+    ///
+    /// Koha: `C4::Letters::SendAlerts` (`claimissues`: contacts with `claimissues`,
+    /// ordered `serialsprimary DESC`, the first in `To` and the rest in `Cc`)
+    #[must_use]
+    pub fn claim_recipients(&self) -> Option<(&Contact, Vec<&Contact>)> {
+        let mut claims: Vec<&Contact> = self
+            .contacts
+            .iter()
+            .filter(|contact| contact.serial_claims && !contact.email.is_empty())
+            .collect();
+        // A stable sort keeps the staff's order among the others, as MySQL's order of
+        // equal rows usually does.
+        claims.sort_by_key(|contact| !contact.serials_primary);
+        let mut claims = claims.into_iter();
+        let to = claims.next()?;
+        Some((to, claims.collect()))
+    }
+
     /// The vendor as stored: texts trimmed and empty contact rows dropped (items 1 to 4).
     ///
     /// # Errors
@@ -397,5 +419,50 @@ mod tests {
                 .checked()
                 .is_ok()
         );
+    }
+
+    #[test]
+    fn a_claim_goes_to_the_primary_claims_contact_with_the_others_in_copy() {
+        let primary = Contact {
+            serials_primary: true,
+            ..claims("primario@example.org")
+        };
+        let other = Contact {
+            name: "Outro".into(),
+            ..claims("outro@example.org")
+        };
+        let no_claims = Contact {
+            email: "vendas@example.org".into(),
+            serials_primary: false,
+            ..Contact::default()
+        };
+        let sent = vendor(vec![
+            no_claims.clone(),
+            claims("primeiro@example.org"),
+            other.clone(),
+            primary.clone(),
+        ]);
+        let (to, copies) = sent.claim_recipients().unwrap();
+        assert_eq!(to.email, "primario@example.org");
+        let copies: Vec<&str> = copies.iter().map(|c| c.email.as_str()).collect();
+        assert_eq!(copies, ["primeiro@example.org", "outro@example.org"]);
+
+        // Without a primary one, the first claims contact in the staff's order.
+        let plain = vendor(vec![other.clone(), claims("segundo@example.org")]);
+        let (to, copies) = plain.claim_recipients().unwrap();
+        assert_eq!(to.email, "outro@example.org");
+        assert_eq!(copies.len(), 1);
+
+        // A primary contact for serials that does not receive claims is not one.
+        let primary_only = Contact {
+            serial_claims: false,
+            ..primary
+        };
+        assert!(
+            vendor(vec![primary_only, no_claims])
+                .claim_recipients()
+                .is_none()
+        );
+        assert!(vendor(Vec::new()).claim_recipients().is_none());
     }
 }

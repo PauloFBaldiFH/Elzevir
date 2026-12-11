@@ -112,6 +112,7 @@ pub mod saved_searches;
 pub mod search;
 pub mod self_check;
 pub mod self_registration;
+pub mod serial_claims;
 pub mod serial_issues;
 pub mod serial_items;
 pub mod serials;

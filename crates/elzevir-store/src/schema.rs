@@ -945,6 +945,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("print_settings.sql"),
     // 157: the Item notes of the source records (item-batches.md, item 20); data only.
     "SELECT 1;",
+    include_str!("serial_claims.sql"),
 ];
 
 /// The migration that creates `match_keys`.
