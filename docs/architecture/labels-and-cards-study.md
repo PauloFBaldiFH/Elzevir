@@ -1,6 +1,6 @@
 # Labels and patron cards: study and proposal
 
-> Status: proposal for Paulo's approval (2026-12-11). Nothing here is built yet. On approval, the plan becomes task 9.14 in [doc 03](03-reconstruction-strategy.md), replacing "advanced label designer" in the list after Phase 12, and each part starts with its specification in [labels](../specs/catalog/labels.md) and [patron cards](../specs/circulation/patron-cards.md). Labels and cards are outside the required parity areas (CLAUDE.md, "Koha parity"), so Koha is the reference for scope and the oracle for what the switch must bring and for where things land on the sheet, not for the screens.
+> Status: approved by Paulo on 2026-12-11 (PR #728), with the six recommendations of §7. The work is task 9.14 in [doc 03](03-reconstruction-strategy.md); each part starts with its specification, in [labels](../specs/catalog/labels.md) for sheets, label designs and batches and in [patron cards](../specs/circulation/patron-cards.md) for card designs. Labels and cards are outside the required parity areas (CLAUDE.md, "Koha parity"), so Koha is the reference for scope and the oracle for what the switch must bring and for where things land on the sheet, not for the screens.
 
 ## 1. Goal
 
