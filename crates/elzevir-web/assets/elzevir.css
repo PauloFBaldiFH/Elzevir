@@ -2681,6 +2681,12 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .label-element-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .label-element-actions button, .label-element-add { padding: 5px 11px; border-radius: 9px; font: inherit; font-size: 0.88rem; cursor: pointer; background: transparent; border: 1px solid var(--elzevir-color-border-strong); color: var(--elzevir-color-text); }
 .label-element-add { margin-top: 10px; }
+.is-scripted .label-element { display: flex; align-items: flex-start; gap: 6px; }
+.is-scripted .label-element > fieldset { flex: 1 1 auto; min-width: 0; }
+.label-handle { flex: 0 0 auto; margin-top: 12px; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--elzevir-color-muted); font-size: 1.1rem; line-height: 1; cursor: grab; touch-action: none; }
+.label-handle:hover, .label-handle:focus-visible { border-color: var(--elzevir-color-border-strong); color: var(--elzevir-color-text); }
+.label-element.is-dragging { opacity: 0.55; }
+.label-drop-line { height: 3px; border-radius: 2px; background: var(--elzevir-color-primary); list-style: none; }
 @media (max-width: 860px) { .print-sheet-layout { grid-template-columns: minmax(0, 1fr); } .print-preview { position: static; } }
 .budget-name { display: block; font-weight: 600; }
 .budget-table .budget-days { font-variant-numeric: tabular-nums; white-space: nowrap; }
