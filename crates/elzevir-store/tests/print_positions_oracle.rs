@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's label positions against the sheets and adjustments the switch brings
-//! (docs/specs/catalog/labels.md, items 27 to 31 and section 4). The recording holds
+//! (docs/specs/catalog/labels.md, items 27 to 31 and section 5). The recording holds
 //! fictional templates and printer profiles stored by Koha's own code on the oracle, in
 //! every unit, and where Koha puts each label (`tools/koha-parity/print_positions.pl`).
 #![expect(
