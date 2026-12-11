@@ -125,6 +125,17 @@ pub(crate) async fn library_lists_script() -> impl IntoResponse {
     )
 }
 
+/// The sheet form's live preview (docs/specs/catalog/labels.md, item 23).
+pub(crate) async fn print_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-print.js"),
+    )
+}
+
 pub(crate) async fn import_script() -> impl IntoResponse {
     (
         [

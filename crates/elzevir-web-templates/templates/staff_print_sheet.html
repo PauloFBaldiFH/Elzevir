@@ -1,6 +1,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ title }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-print.js"></script>{% endblock %}
 {% block content %}
 <div class="print-settings">
 <h1>{{ t.get("print-settings-title") }}</h1>
