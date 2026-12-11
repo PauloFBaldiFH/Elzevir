@@ -138,7 +138,11 @@ fn backup_rows(
                 rows.push(row(
                     m,
                     "op-daily",
-                    Some(plan.daily.clone().unwrap_or_else(|| m.get("op-disabled"))),
+                    Some(if plan.previous_daily.is_some() {
+                        m.get("schedule-paused-zst")
+                    } else {
+                        plan.daily.clone().unwrap_or_else(|| m.get("op-disabled"))
+                    }),
                 ));
                 if plan.retention_pending {
                     rows.push(Line::from(m.get("cloud-retention-pending")));

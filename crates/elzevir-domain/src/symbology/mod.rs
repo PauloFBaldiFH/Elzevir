@@ -110,7 +110,7 @@ impl Symbol {
 }
 
 /// Why a barcode cannot be printed in a symbology (labels.md, items 40 to 43).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum SymbolRefusal {
     /// The Item has no barcode to print.
     #[error("the barcode is empty")]

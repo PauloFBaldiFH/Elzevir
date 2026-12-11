@@ -239,3 +239,21 @@ returns the same command until expiry. Discard applies before dispatch.
 After a definitive writer result the server may release the frozen command;
 an ambiguous result keeps it available for retry. Login sessions and
 uncommitted previews are transient across a server restart.
+
+### Staff revision page
+
+A configured capture producer hands the trusted selection to
+`AppState::prepare_capture_page` using the staff request cookie and anti-forgery
+token. It receives the review URL after the session installs the exact revision.
+A GET on that URL shows the normalized Work title, typed and ordered contributions,
+ISBNs, origins and matching editions. The page and its actions use private,
+non-cacheable responses. The browser submits the revision URL and token.
+With local matches the operator must also tick the distinct-edition decision.
+
+Approval and discard are POST actions. A successful approval redirects to the
+created family. The committed command remains replayable if that response is
+lost, until another review replaces it or it expires. A 503 preserves the frozen
+command and renders a retry form. A definitive writer conflict closes the
+revision and asks for a fresh preview. Discard before dispatch returns to the
+catalog without calling the writer. These routes are enabled by installing
+the institution's capture writer on the web state.

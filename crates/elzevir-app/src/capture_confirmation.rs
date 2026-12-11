@@ -161,3 +161,27 @@ pub struct CreatedFamily {
     /// Its first Instance.
     pub instance: InstanceId,
 }
+
+/// Institution writer used by the staff capture station.
+pub trait CaptureWriter: Send + Sync {
+    /// Dispatch the immutable server-held command under the current operator.
+    ///
+    /// # Errors
+    /// A stale review needs replacement. An unavailable writer permits an identical retry.
+    fn dispatch(
+        &self,
+        actor: StaffId,
+        command: &Confirmation,
+    ) -> Result<CreatedFamily, DispatchError>;
+}
+
+/// Outcome of an unsuccessful staff confirmation.
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum DispatchError {
+    /// The operator no longer has permission.
+    Denied,
+    /// The reviewed state or ticket is stale.
+    Stale,
+    /// The writer could not confirm the outcome.
+    Unavailable,
+}

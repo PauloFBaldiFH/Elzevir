@@ -3,11 +3,16 @@
 //! 37), and the lines each element takes on a label (items 33 and 46).
 
 mod lines;
+mod plan;
 
 #[cfg(test)]
 mod tests;
 
 pub use lines::{Face, Measure, element_lines};
+pub use plan::{
+    BARCODE_TEXT, LabelValues, NARROWEST_BAR, NoSuchPosition, Plan, PlanWarning, PlannedBarcode,
+    PlannedLabel, PlannedLine, plan,
+};
 
 use serde::{Deserialize, Serialize};
 

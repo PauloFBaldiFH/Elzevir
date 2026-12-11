@@ -13,6 +13,7 @@ use elzevir_app::record_lists::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::record_list::{ListName, ListRefusal, ListSort, entries_fit};
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -78,7 +79,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LibraryListCommand) -> Result<Wr
         }
         LibraryListChange::Remove { list, instances } => {
             known(connection, *list)?;
-            remove(connection, *list, instances, at)?;
+            remove_entries(connection, *list, instances, at).map_err(storage)?;
             LibraryListOutput::Saved(*list)
         }
         LibraryListChange::Delete { list } => {
@@ -130,7 +131,7 @@ fn name_free(
 }
 
 /// Runs one of the `SET_*` updates on `list`, moving its version on.
-fn touch(
+pub(crate) fn touch(
     connection: &Connection,
     list: ListId,
     update: &'static str,
@@ -143,92 +144,134 @@ fn touch(
     Ok(())
 }
 
-const SET_NAME: &str =
+pub(crate) const SET_NAME: &str =
     "UPDATE record_lists SET name = ?2, row_version = row_version + 1 WHERE id = ?1";
-const SET_SORT: &str =
+pub(crate) const SET_SORT: &str =
     "UPDATE record_lists SET sort = ?2, row_version = row_version + 1 WHERE id = ?1";
 const SET_PUBLISHED: &str =
     "UPDATE record_lists SET published = ?2, row_version = row_version + 1 WHERE id = ?1";
 
 /// The list's entries changed at `at`.
-fn changed(connection: &Connection, list: ListId, at: i64) -> Result<(), Failed> {
+fn changed(connection: &Connection, list: ListId, at: i64) -> rusqlite::Result<()> {
     connection
-        .execute(
+        .prepare_cached(
             "UPDATE record_lists SET changed_at = ?2, row_version = row_version + 1 WHERE id = ?1",
-            params![list.0, at],
-        )
-        .map_err(storage)?;
+        )?
+        .execute(params![list.0, at])?;
     Ok(())
 }
 
-/// `instances` added after what `list` holds, each once, refused whole when one does not
-/// exist or the list would pass its limit (items 1 and 4).
-fn add(
+/// Why entries could not be added (item 1 and 4).
+pub(crate) enum EntriesFailed {
+    /// Storage failed.
+    Storage(rusqlite::Error),
+    /// No Instance that may be added has this number.
+    UnknownInstance(InstanceId),
+    /// The list would pass its limit.
+    Full(ListRefusal),
+}
+
+impl From<rusqlite::Error> for EntriesFailed {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Storage(error)
+    }
+}
+
+/// Who adds entries to a list, and when.
+pub(crate) struct Adding {
+    /// The list.
+    pub(crate) list: ListId,
+    /// When.
+    pub(crate) at: i64,
+    /// The patron who adds them, on a patron list (item 1).
+    pub(crate) added_by: Option<PatronId>,
+    /// Whether only Instances the OPAC shows may be added, as for a patron (item 19).
+    pub(crate) shown_only: bool,
+}
+
+/// `instances` added after what the list holds, each once, refused whole when one does
+/// not exist (or, for a patron, is hidden from the OPAC) or the list would pass its limit
+/// (items 1, 4 and 19).
+pub(crate) fn add_entries(
     connection: &Connection,
-    list: ListId,
+    adding: &Adding,
     instances: &[InstanceId],
-    at: i64,
-) -> Result<(), Failed> {
-    let held = |instance: InstanceId| -> Result<bool, Failed> {
-        connection
-            .prepare_cached(
-                "SELECT 1 FROM record_list_entries WHERE list_id = ?1 AND instance_id = ?2",
-            )
-            .and_then(|mut statement| statement.exists(params![list.0, instance.0]))
-            .map_err(storage)
-    };
+) -> Result<(), EntriesFailed> {
+    let list = adding.list;
     let mut new: Vec<InstanceId> = Vec::new();
     for &instance in instances {
         let exists = connection
-            .prepare_cached("SELECT 1 FROM instances WHERE id = ?1")
-            .and_then(|mut statement| statement.exists([instance.0]))
-            .map_err(storage)?;
+            .prepare_cached(
+                "SELECT 1 FROM instances WHERE id = ?1 AND (?2 = 0 OR opac_hidden = 0)",
+            )?
+            .exists(params![instance.0, adding.shown_only])?;
         if !exists {
-            return Err(refused(LibraryListRefusal::UnknownInstance(instance)));
+            return Err(EntriesFailed::UnknownInstance(instance));
         }
-        if !new.contains(&instance) && !held(instance)? {
+        let held = connection
+            .prepare_cached(
+                "SELECT 1 FROM record_list_entries WHERE list_id = ?1 AND instance_id = ?2",
+            )?
+            .exists(params![list.0, instance.0])?;
+        if !new.contains(&instance) && !held {
             new.push(instance);
         }
     }
     if new.is_empty() {
         return Ok(());
     }
-    let count: i64 = connection
-        .query_row(
-            "SELECT count(*) FROM record_list_entries WHERE list_id = ?1",
-            [list.0],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
-    entries_fit(usize::try_from(count).unwrap_or(usize::MAX), new.len()).map_err(invalid)?;
-    let mut insert = connection
-        .prepare_cached(
-            "INSERT INTO record_list_entries (list_id, instance_id, added_at) VALUES (?1, ?2, ?3)",
-        )
-        .map_err(storage)?;
+    let count: i64 = connection.query_row(
+        "SELECT count(*) FROM record_list_entries WHERE list_id = ?1",
+        [list.0],
+        |row| row.get(0),
+    )?;
+    entries_fit(usize::try_from(count).unwrap_or(usize::MAX), new.len())
+        .map_err(EntriesFailed::Full)?;
+    let mut insert = connection.prepare_cached(
+        "INSERT INTO record_list_entries (list_id, instance_id, added_at, added_by)
+         VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    let added_by = adding.added_by.map(|patron| patron.0);
     for instance in new {
-        insert
-            .execute(params![list.0, instance.0, at])
-            .map_err(storage)?;
+        insert.execute(params![list.0, instance.0, adding.at, added_by])?;
     }
-    changed(connection, list, at)
+    Ok(changed(connection, list, adding.at)?)
 }
 
-/// `instances` taken out of `list`; those it does not hold are passed over.
-fn remove(
+fn add(
     connection: &Connection,
     list: ListId,
     instances: &[InstanceId],
     at: i64,
 ) -> Result<(), Failed> {
+    let adding = Adding {
+        list,
+        at,
+        added_by: None,
+        shown_only: false,
+    };
+    add_entries(connection, &adding, instances).map_err(|failed| match failed {
+        EntriesFailed::Storage(error) => storage(error),
+        EntriesFailed::UnknownInstance(instance) => {
+            refused(LibraryListRefusal::UnknownInstance(instance))
+        }
+        EntriesFailed::Full(refusal) => invalid(refusal),
+    })
+}
+
+/// `instances` taken out of `list`; those it does not hold are passed over.
+pub(crate) fn remove_entries(
+    connection: &Connection,
+    list: ListId,
+    instances: &[InstanceId],
+    at: i64,
+) -> rusqlite::Result<()> {
     let mut removed = 0;
-    let mut delete = connection
-        .prepare_cached("DELETE FROM record_list_entries WHERE list_id = ?1 AND instance_id = ?2")
-        .map_err(storage)?;
+    let mut delete = connection.prepare_cached(
+        "DELETE FROM record_list_entries WHERE list_id = ?1 AND instance_id = ?2",
+    )?;
     for instance in instances {
-        removed += delete
-            .execute(params![list.0, instance.0])
-            .map_err(storage)?;
+        removed += delete.execute(params![list.0, instance.0])?;
     }
     if removed == 0 {
         return Ok(());
@@ -236,7 +279,7 @@ fn remove(
     changed(connection, list, at)
 }
 
-fn moment(seconds: i64) -> rusqlite::Result<Timestamp> {
+pub(crate) fn moment(seconds: i64) -> rusqlite::Result<Timestamp> {
     Timestamp::from_second(seconds).map_err(|error| {
         rusqlite::Error::FromSqlConversionFailure(
             0,
@@ -246,7 +289,7 @@ fn moment(seconds: i64) -> rusqlite::Result<Timestamp> {
     })
 }
 
-fn sort(code: &str) -> rusqlite::Result<ListSort> {
+pub(crate) fn sort(code: &str) -> rusqlite::Result<ListSort> {
     // The column's CHECK keeps the five codes; anything else is a damaged database.
     ListSort::from_code(code).ok_or_else(|| {
         rusqlite::Error::FromSqlConversionFailure(
@@ -297,18 +340,7 @@ fn read_list(connection: &Connection, id: ListId) -> rusqlite::Result<Option<Lib
     else {
         return Ok(None);
     };
-    let mut statement = connection.prepare(
-        "SELECT instance_id, added_at FROM record_list_entries WHERE list_id = ?1
-         ORDER BY added_at DESC, id DESC",
-    )?;
-    let entries = statement
-        .query_map([id.0], |row| {
-            Ok(ListEntry {
-                instance: InstanceId(row.get(0)?),
-                added_at: moment(row.get(1)?)?,
-            })
-        })?
-        .collect::<rusqlite::Result<_>>()?;
+    let entries = entries(connection, id)?;
     Ok(Some(LibraryList {
         id,
         name,
@@ -318,6 +350,22 @@ fn read_list(connection: &Connection, id: ListId) -> rusqlite::Result<Option<Lib
         changed_at: moment(changed_at)?,
         entries,
     }))
+}
+
+/// The entries of list `id`, the one added last first.
+pub(crate) fn entries(connection: &Connection, id: ListId) -> rusqlite::Result<Vec<ListEntry>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT instance_id, added_at FROM record_list_entries WHERE list_id = ?1
+         ORDER BY added_at DESC, id DESC",
+    )?;
+    statement
+        .query_map([id.0], |row| {
+            Ok(ListEntry {
+                instance: InstanceId(row.get(0)?),
+                added_at: moment(row.get(1)?)?,
+            })
+        })?
+        .collect()
 }
 
 fn unavailable(error: &impl std::fmt::Display) -> LibraryListsError {
