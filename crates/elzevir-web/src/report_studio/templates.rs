@@ -24,6 +24,7 @@ enum InventoryTemplate {
     WorksBySubject,
     ItemsBySubject,
     Contributions,
+    WorkSubjects,
     Agents,
     OwningBranch,
     HoldingBranch,
@@ -139,17 +140,16 @@ pub(super) async fn open(
         InventoryTemplate::WorksWithoutItems => {
             without_children_template(t.get("studio-template-works"), InventorySource::Works)
         }
-        InventoryTemplate::Agents => block_template(
-            t.get("studio-template-agents"),
-            InventorySource::Agents,
-            InventorySource::Agents.fields().to_vec(),
-            None,
+        InventoryTemplate::WorkSubjects => unfiltered_template(
+            t.get("studio-template-assignments"),
+            InventorySource::WorkSubjects,
         ),
-        InventoryTemplate::Contributions => block_template(
+        InventoryTemplate::Agents => {
+            unfiltered_template(t.get("studio-template-agents"), InventorySource::Agents)
+        }
+        InventoryTemplate::Contributions => unfiltered_template(
             t.get("studio-template-contributions"),
             InventorySource::Contributions,
-            InventorySource::Contributions.fields().to_vec(),
-            None,
         ),
         InventoryTemplate::InstancesWithoutItems => without_children_template(
             t.get("studio-template-instances"),
@@ -173,6 +173,10 @@ pub(super) async fn open(
     };
     let page = screen(&state, &session, &account, &input);
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+fn unfiltered_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
+    block_template(name, source, source.fields().to_vec(), None)
 }
 
 fn without_children_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {

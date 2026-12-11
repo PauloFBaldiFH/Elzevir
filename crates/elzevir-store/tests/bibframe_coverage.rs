@@ -680,6 +680,22 @@ fn two_native_subject_assignments_match_the_same_report_work_once() {
         .unwrap()
         .collect::<rusqlite::Result<_>>()
         .unwrap();
+    let assignments = catalog
+        .store
+        .inventory_preview(
+            "SELECT count(*),count(DISTINCT work_id),count(DISTINCT subject_id)
+        FROM work_subjects_v1 WHERE work_id=:value",
+            work.0,
+        )
+        .unwrap();
+    assert_eq!(
+        assignments.rows,
+        [vec![
+            Some(Cell::Integer(2)),
+            Some(Cell::Integer(1)),
+            Some(Cell::Integer(2))
+        ]]
+    );
     let [first, second] = ids.as_slice() else {
         panic!("expected two subjects")
     };

@@ -142,6 +142,17 @@ full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
 
+**Subject assignments by Work** opens a version 8 block report on
+`work_subjects_v1`. One row is one stored `bf:subject` assignment, keyed by
+`work_id, subject_position`. Repeated assignments of the same subject retain
+their positions. In a preview grouped by `subject_id`, `count(*)` counts
+assignments and `count(DISTINCT work_id)` counts represented Works. A Work
+with no assigned subjects contributes zero rows. `thesaurus_id` is the optional
+local vocabulary term ID. `is_uncontrolled` is the catalog flag for an
+uncontrolled index term. An ordinary heading can also have no thesaurus.
+The full-count chart groups assignments by this flag. Full JSON uses
+`full_work_subjects`. The source contains only integer identifiers and the flag.
+
 **Works by subject** and **Items by Work subject** start with a membership filter.
 Enter a local catalog subject ID (`subjects.id`) in the integer parameter, or edit the filter to
 list IDs separated by commas. A list can also include `:value`. Literal IDs
