@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The printer adjustments pages through the running server (docs/specs/catalog/labels.md,
-//! items 15 to 25).
+//! The sheets and printer adjustments pages through the running server
+//! (docs/specs/catalog/labels.md, items 10 to 25).
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -175,6 +175,7 @@ fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)])
 }
 
 const LIST: &str = "/equipe/etiquetas/ajustes";
+const SHEETS: &str = "/equipe/etiquetas/folhas";
 
 fn location(response: &str) -> String {
     response
@@ -222,7 +223,7 @@ fn printer_adjustments_are_added_changed_retired_and_deleted() {
 
     let home = request(address, "GET", "/equipe/etiquetas", &labels, "");
     assert_status(&home, 303);
-    assert_eq!(location(&home), LIST);
+    assert_eq!(location(&home), SHEETS);
     let empty = request(address, "GET", LIST, &labels, "");
     assert_status(&empty, 200);
     assert!(empty.contains("No printer adjustments yet"), "{empty}");
@@ -398,6 +399,7 @@ fn forged_forms_and_other_permissions_are_refused() {
     );
     assert_status(&forged, 403);
     assert_status(&request(address, "GET", LIST, &desk, ""), 403);
+    assert_status(&request(address, "GET", SHEETS, &desk, ""), 403);
     assert_status(
         &request(address, "GET", "/equipe/etiquetas", &desk, ""),
         403,
@@ -416,4 +418,289 @@ fn forged_forms_and_other_permissions_are_refused() {
     let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
     assert!(bar(&labels).contains("/equipe/etiquetas"));
     assert!(!bar(&desk).contains("/equipe/etiquetas"));
+}
+
+/// The sheet form's fields: an A4 page of `columns` × 2 labels of 38.1 × 21.2 mm, the
+/// first column `left` mm from the left edge.
+fn grid<'a>(name: &'a str, columns: &'a str, left: &'a str) -> Vec<(&'a str, &'a str)> {
+    vec![
+        ("kind", "labels"),
+        ("name", name),
+        ("description", ""),
+        ("unit", "mm"),
+        ("typed_in", "mm"),
+        ("page_size", "a4"),
+        ("page_width", ""),
+        ("page_height", ""),
+        ("label_width", "38.1"),
+        ("label_height", "21.2"),
+        ("columns", columns),
+        ("rows", "2"),
+        ("top_padding", "1"),
+        ("left_padding", "1"),
+        ("top_margin", "10.7"),
+        ("left_margin", left),
+        ("column_gap", "2.5"),
+        ("row_gap", "0"),
+        ("adjustment", ""),
+    ]
+}
+
+fn with<'a>(
+    mut fields: Vec<(&'a str, &'a str)>,
+    extra: &[(&'a str, &'a str)],
+) -> Vec<(&'a str, &'a str)> {
+    for (name, value) in extra {
+        fields.retain(|(each, _)| each != name);
+        fields.push((name, value));
+    }
+    fields
+}
+
+#[test]
+fn sheets_are_listed_previewed_added_and_changed() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let labels = sign_in(address, "labels");
+    let new_sheet = format!("{SHEETS}/nova");
+
+    // The factory sheets, named in the reader's language.
+    let listed = request(address, "GET", SHEETS, &labels, "");
+    assert_status(&listed, 200);
+    assert!(
+        listed.contains("A4, 65 labels") && listed.contains("A4, 10 ID-1 cards"),
+        "{listed}"
+    );
+    assert!(listed.contains("A4 · 5 × 13 · 38.1 × 21.2 mm"), "{listed}");
+    let blank = request(address, "GET", &new_sheet, &labels, "");
+    assert_eq!(
+        blank.matches("class=\"preview-label\"").count(),
+        65,
+        "{blank}"
+    );
+    let token = csrf(&blank);
+
+    // "Update preview" draws the posted grid without saving.
+    let preview = send(
+        address,
+        &labels,
+        &token,
+        &new_sheet,
+        &with(grid("Pimaco", "3", "4.7"), &[("action", "preview")]),
+    );
+    assert_status(&preview, 200);
+    assert_eq!(
+        preview.matches("class=\"preview-label\"").count(),
+        6,
+        "{preview}"
+    );
+    assert!(preview.contains("class=\"preview-padding\""), "{preview}");
+    // After a change of unit, the preview shows the values converted.
+    let in_inches = send(
+        address,
+        &labels,
+        &token,
+        &new_sheet,
+        &with(
+            grid("Pimaco", "3", "25.4"),
+            &[("unit", "in"), ("action", "preview")],
+        ),
+    );
+    assert!(
+        in_inches.contains("name=\"left_margin\" value=\"1\""),
+        "{in_inches}"
+    );
+    assert!(
+        in_inches.contains("name=\"typed_in\" value=\"in\""),
+        "{in_inches}"
+    );
+
+    // A column that starts off the page is refused on its field, by how much.
+    let off = send(
+        address,
+        &labels,
+        &token,
+        &new_sheet,
+        &grid("Pimaco", "5", "50"),
+    );
+    assert_status(&off, 422);
+    assert!(
+        off.contains("The last column would start off the page, 2.4 mm past its right edge."),
+        "{off}"
+    );
+    assert!(off.contains("value=\"50\""), "{off}");
+    assert!(
+        !off.contains("sheet-preview\""),
+        "no preview of a refused grid"
+    );
+
+    // One that ends past the edge is saved, with a warning.
+    let saved = send(
+        address,
+        &labels,
+        &token,
+        &new_sheet,
+        &grid("Pimaco", "5", "10"),
+    );
+    assert_status(&saved, 303);
+    let page = location(&saved);
+    let shown = request(address, "GET", &page, &labels, "");
+    assert!(
+        shown.contains("The last column ends 0.5 mm past the page"),
+        "{shown}"
+    );
+    assert!(shown.contains("<option value=\"a4\" selected>"), "{shown}");
+    assert!(
+        shown.contains("class=\"preview-label preview-off\""),
+        "{shown}"
+    );
+    let name_taken = send(
+        address,
+        &labels,
+        &token,
+        &new_sheet,
+        &grid("PIMACO", "5", "4.7"),
+    );
+    assert_status(&name_taken, 422);
+    assert!(
+        name_taken.contains("Another one already has this name."),
+        "{name_taken}"
+    );
+}
+
+#[test]
+fn a_sheet_keeps_its_kind_and_is_retired_and_deleted() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let labels = sign_in(address, "labels");
+    let new_sheet = format!("{SHEETS}/nova");
+    let token = csrf(&request(address, "GET", &new_sheet, &labels, ""));
+    let saved = send(
+        address,
+        &labels,
+        &token,
+        &new_sheet,
+        &grid("Pimaco", "5", "10"),
+    );
+    assert_status(&saved, 303);
+    let path = location(&saved).trim_end_matches("?salvo=1").to_owned();
+
+    // The kind stays; another unit keeps the sizes typed.
+    let edited = send(
+        address,
+        &labels,
+        &token,
+        &path,
+        &with(
+            grid("Pimaco", "5", "10"),
+            &[("kind", "cards"), ("unit", "cm"), ("row_version", "1")],
+        ),
+    );
+    assert_status(&edited, 303);
+    let shown = request(address, "GET", &path, &labels, "");
+    assert!(
+        shown.contains("name=\"label_width\" value=\"3.81\""),
+        "{shown}"
+    );
+    let listed = request(address, "GET", SHEETS, &labels, "");
+    assert!(listed.contains("A4 · 5 × 2 · 3.81 × 2.12 cm"), "{listed}");
+    assert!(
+        !listed.contains("Patron cards</td>\n    <td class=\"print-summary\">A4 · 5 × 2"),
+        "{listed}"
+    );
+
+    // Retired, then deleted with a second click.
+    let retired = send(
+        address,
+        &labels,
+        &token,
+        &path,
+        &[("row_version", "2"), ("action", "retire")],
+    );
+    assert_status(&retired, 303);
+    let ask = send(
+        address,
+        &labels,
+        &token,
+        &path,
+        &[("row_version", "3"), ("action", "delete")],
+    );
+    assert!(ask.contains("Delete for good?"), "{ask}");
+    let deleted = send(
+        address,
+        &labels,
+        &token,
+        &path,
+        &[("row_version", "3"), ("action", "delete-confirmed")],
+    );
+    assert_status(&deleted, 303);
+    let after = request(address, "GET", &location(&deleted), &labels, "");
+    assert!(after.contains("Pimaco deleted."), "{after}");
+}
+
+#[test]
+fn a_factory_sheet_keeps_its_name_until_renamed_and_takes_an_adjustment() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let labels = sign_in(address, "labels");
+    let token = csrf(&request(
+        address,
+        "GET",
+        &format!("{LIST}/nova"),
+        &labels,
+        "",
+    ));
+    let added = send(
+        address,
+        &labels,
+        &token,
+        &format!("{LIST}/nova"),
+        &laser("Laser", "5"),
+    );
+    assert_status(&added, 303);
+
+    let factory = format!("{SHEETS}/1");
+    let form = request(address, "GET", &factory, &labels, "");
+    assert!(form.contains("placeholder=\"A4, 65 labels\""), "{form}");
+    assert!(
+        form.contains("<option value=\"1\">Laser</option>"),
+        "{form}"
+    );
+    let fields = with(
+        grid("", "5", "4.7"),
+        &[("row_version", "1"), ("adjustment", "1")],
+    );
+    let saved = send(address, &labels, &token, &factory, &fields);
+    assert_status(&saved, 303);
+    let form = request(address, "GET", &factory, &labels, "");
+    assert!(
+        form.contains("<option value=\"1\" selected>Laser</option>"),
+        "{form}"
+    );
+    let listed = request(address, "GET", SHEETS, &labels, "");
+    assert!(listed.contains("A4, 65 labels"), "{listed}");
+    let adjustment = request(address, "GET", &format!("{LIST}/1"), &labels, "");
+    assert!(adjustment.contains("One sheet uses it."), "{adjustment}");
+
+    // The preview applies the default adjustment: the first box moves 5 mm right, 0.3 up.
+    assert!(form.contains("x=\"9700\" y=\"10400\""), "{form}");
+    let renamed = send(
+        address,
+        &labels,
+        &token,
+        &factory,
+        &with(
+            fields,
+            &[("name", "Etiqueta lombada"), ("row_version", "2")],
+        ),
+    );
+    assert_status(&renamed, 303);
+    let listed = request(address, "GET", SHEETS, &labels, "");
+    assert!(
+        listed.contains("Etiqueta lombada") && !listed.contains("A4, 65 labels"),
+        "{listed}"
+    );
 }

@@ -34,7 +34,7 @@
     {% for length in form.lengths %}
       <label class="currency-field">
         <span>{{ length.label }}</span>
-        <input type="text" name="{{ length.name }}" value="{{ length.value }}" inputmode="decimal" maxlength="24" data-length aria-describedby="print-{{ length.name }}-hint{% if length.error.is_some() %} print-{{ length.name }}-error{% endif %}"{% if length.error.is_some() %} aria-invalid="true"{% endif %}>
+        <input type="text" name="{{ length.name }}" value="{{ length.value }}" inputmode="{{ length.inputmode }}" maxlength="24" data-length aria-describedby="print-{{ length.name }}-hint{% if length.error.is_some() %} print-{{ length.name }}-error{% endif %}"{% if length.error.is_some() %} aria-invalid="true"{% endif %}>
         <span class="print-hint" id="print-{{ length.name }}-hint">{{ length.hint }}</span>
         {% if let Some(error) = length.error %}<span class="print-error" id="print-{{ length.name }}-error">{{ error }}</span>{% endif %}
       </label>
