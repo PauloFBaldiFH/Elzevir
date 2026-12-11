@@ -56,6 +56,7 @@ mod koha_staff_cli;
 mod koha_statuses_cli;
 mod koha_suggestions_cli;
 mod koha_uploads_cli;
+mod koha_vendors_cli;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;

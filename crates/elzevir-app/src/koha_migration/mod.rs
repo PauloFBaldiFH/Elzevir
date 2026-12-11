@@ -46,6 +46,7 @@ mod suggestions;
 mod transfer_limits;
 mod transfers;
 mod uploads;
+mod vendors;
 
 pub use accounts::{
     ACCOUNT_LINES_PER_COMMAND, AccountsRead, KohaAccount, KohaAccountBatch, KohaAccountLine,
@@ -122,6 +123,7 @@ pub use uploads::{
     KohaUpload, PlannedDeposit, PlannedUpload, UploadLeftover, UploadsPlan, media_type,
     upload_addresses, upload_hash, without_addresses,
 };
+pub use vendors::{KohaContactRow, KohaVendor, KohaVendorRow, KohaVendorsBatch, VendorsRead};
 
 /// Most patrons in one write command (item 16).
 pub const PATRONS_PER_COMMAND: usize = 500;
@@ -496,6 +498,10 @@ pub struct KohaPlan {
     pub funds: Vec<KohaFundRow>,
     /// The rows of `aqbudgets_planning`, only counted.
     pub fund_planning: usize,
+    /// The rows of `aqbooksellers`, by Koha number (vendors.md, item 13).
+    pub vendors: Vec<KohaVendorRow>,
+    /// The rows of `aqcontacts`, by Koha number.
+    pub vendor_contacts: Vec<KohaContactRow>,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -609,6 +615,7 @@ pub fn plan_with(
     suggestions::read(&tables.rows, &mut plan);
     currencies::read(&tables.rows, &mut plan);
     budgets::read(&tables.rows, &mut plan);
+    vendors::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);

@@ -64,6 +64,12 @@ impl Contact {
             && !self.serials_primary
     }
 
+    /// Whether item 2 accepts the address: text before and after one `@`, with no space.
+    #[must_use]
+    pub fn accepts_email(text: &str) -> bool {
+        is_email(text)
+    }
+
     fn texts(&self) -> [&str; 6] {
         [
             &self.name,

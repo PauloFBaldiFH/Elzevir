@@ -311,6 +311,10 @@ pub(super) enum Table {
     FundUsers,
     /// `aqbudgets_planning`, only counted.
     FundPlanning,
+    /// `aqbooksellers`, the vendors (vendors.md, item 13).
+    Vendors,
+    /// `aqcontacts`, their contacts.
+    VendorContacts,
 }
 
 /// The columns of `aqbudgetperiods` kept: all of them (budgets.md, item 22).
@@ -342,6 +346,53 @@ const FUNDS: &[&str] = &[
     "sort2_authcat",
     "budget_owner_id",
     "budget_permission",
+];
+
+/// The columns of `aqbooksellers` read: what the registry holds, and what it holds from
+/// task 11.2 on, to count (vendors.md, item 13).
+const VENDORS: &[&str] = &[
+    "id",
+    "name",
+    "notes",
+    "active",
+    "address1",
+    "address2",
+    "address3",
+    "address4",
+    "phone",
+    "accountnumber",
+    "type",
+    "postal",
+    "url",
+    "listprice",
+    "invoiceprice",
+    "gstreg",
+    "listincgst",
+    "invoiceincgst",
+    "tax_rate",
+    "discount",
+    "fax",
+    "deliverytime",
+    "external_id",
+    "payment_method",
+];
+
+/// The columns of `aqcontacts` read: all of them (vendors.md, item 13).
+const VENDOR_CONTACTS: &[&str] = &[
+    "id",
+    "name",
+    "position",
+    "phone",
+    "altphone",
+    "fax",
+    "email",
+    "notes",
+    "orderacquisition",
+    "claimacquisition",
+    "claimissues",
+    "acqprimary",
+    "serialsprimary",
+    "booksellerid",
 ];
 
 /// The columns of `currency` kept: all but `timestamp` (budgets.md, item 7).
@@ -451,6 +502,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
 
 impl Table {
     /// The columns kept, lowercase as the grammar reads them.
+    #[expect(clippy::too_many_lines, reason = "one arm for each Koha table read")]
     const fn columns(self) -> &'static [&'static str] {
         match self {
             Self::Branches => BRANCHES,
@@ -542,6 +594,8 @@ impl Table {
             Self::Funds => FUNDS,
             Self::FundUsers => &["budget_id", "borrowernumber"],
             Self::FundPlanning => &["plan_id"],
+            Self::Vendors => VENDORS,
+            Self::VendorContacts => VENDOR_CONTACTS,
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -577,6 +631,8 @@ impl Table {
                 | Self::SearchFilters
                 | Self::Budgets
                 | Self::Funds
+                | Self::Vendors
+                | Self::VendorContacts
         )
     }
 
@@ -617,7 +673,9 @@ impl Table {
             | Self::SpecialHolidays
             | Self::SerialFrequencies
             | Self::SerialPatterns
-            | Self::UploadedFiles => "id",
+            | Self::UploadedFiles
+            | Self::Vendors
+            | Self::VendorContacts => "id",
         }
     }
 }
@@ -755,6 +813,8 @@ impl Target for KohaTables {
             "aqbudgets" => Some(Table::Funds),
             "aqbudgetborrowers" => Some(Table::FundUsers),
             "aqbudgets_planning" => Some(Table::FundPlanning),
+            "aqbooksellers" => Some(Table::Vendors),
+            "aqcontacts" => Some(Table::VendorContacts),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
