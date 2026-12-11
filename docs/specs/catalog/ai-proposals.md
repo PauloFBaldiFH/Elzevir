@@ -219,3 +219,23 @@ ISBN matches. Use the ordinary catalog insertion, audit entity links and
 reindex effect. Store the field origins in the command audit and commit the
 receipt in that same savepoint. A failed receipt insert rolls back the
 catalog creation. An authorized replay discards its redundant audit entry.
+
+### Session-bound approval
+
+The staff session holds one immutable prepared command for native capture.
+A new review starts at revision one with a random 128-bit review ID. An edit
+names the previous ID and revision and issues a new confirmation ID. All
+revisions share the original ten-minute deadline. Idle session expiry,
+logout and loss of the cataloguing grant invalidate access. Each operation
+checks both staff permissions and the session's anti-forgery token.
+
+Preparation runs outside the session lock. Before installing the result,
+check the session and revision again, including whether a grant was revoked
+and restored during preparation. Render the catalog values, origins and
+ISBN matches from that installed revision. Approval freezes it under the
+same lock and returns the exact command to dispatch. A concurrent edit
+must win before the freeze or request fresh review. Retrying the approval
+returns the same command until expiry. Discard applies before dispatch.
+After a definitive writer result the server may release the frozen command;
+an ambiguous result keeps it available for retry. Login sessions and
+uncommitted previews are transient across a server restart.

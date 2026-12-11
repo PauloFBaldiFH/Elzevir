@@ -292,3 +292,70 @@ fn agents_remain_distinct_across_roles_and_works_and_include_unused_agents() {
         assert!(!studio::accepts_sql(denied), "{denied}");
     }
 }
+
+#[test]
+fn subject_detail_keeps_repeated_assignments_and_optional_vocabularies() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE subjects(id INTEGER PRIMARY KEY, thesaurus, uncontrolled);
+         CREATE TABLE work_subjects(work_id,position,subject_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO subjects VALUES (15,9,0),(18,NULL,1),(20,NULL,0);
+         INSERT INTO work_subjects VALUES (6,0,15),(6,2,15),(6,7,18),(8,0,15),(8,1,20);",
+    ).unwrap();
+    let rows = studio::sample_after(&db, InventorySource::WorkSubjects, None).unwrap();
+    let aggregate = studio::preview(&rows,
+        "SELECT subject_id,count(*),count(DISTINCT work_id) FROM work_subjects_v1 GROUP BY subject_id ORDER BY subject_id",0).unwrap();
+    let cell = |n| Some(Cell::Integer(n));
+    assert_eq!(
+        aggregate.rows,
+        [[15, 3, 2], [18, 1, 1], [20, 1, 1]].map(|r| r.map(cell).to_vec())
+    );
+    let sql = "SELECT thesaurus_id,is_uncontrolled FROM work_subjects_v1 ORDER BY work_id,subject_position";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    let reference = db.prepare(
+        "SELECT s.thesaurus,s.uncontrolled FROM subjects s JOIN work_subjects w ON w.subject_id=s.id
+         ORDER BY w.work_id,w.position"
+    ).unwrap().query_map([], |r| Ok(vec![r.get::<_,Option<i64>>(0)?.map(Cell::Integer),cell(r.get(1)?)]))
+        .unwrap().collect::<rusqlite::Result<Vec<_>>>().unwrap();
+    assert_eq!(studio::preview(&rows, sql, 0).unwrap().rows, reference);
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+        assert!(last);
+        assert_eq!(page.rows, reference);
+        Ok(())
+    })
+    .unwrap();
+    for denied in [
+        "SELECT heading FROM work_subjects_v1",
+        "SELECT subject_id FROM works_v1",
+        "SELECT agent_id FROM work_subjects_v1",
+        "SELECT work_id FROM work_subjects_v1,works_v1",
+    ] {
+        assert!(!studio::accepts_sql(denied), "{denied}");
+    }
+}
+
+#[test]
+fn subject_detail_resumes_inside_a_work_after_an_empty_sample() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE subjects(id INTEGER PRIMARY KEY, thesaurus, uncontrolled);
+         CREATE TABLE work_subjects(work_id,position,subject_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO subjects VALUES(1,12,0),(2,NULL,1),(3,NULL,1);
+         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1101)
+         INSERT INTO work_subjects SELECT 7,n*2,1+(n>1000) FROM seq;
+         INSERT INTO work_subjects VALUES (9,0,3);"
+    ).unwrap();
+    let blocks = Definition::try_from_sql("SELECT subject_id FROM work_subjects_v1 WHERE is_uncontrolled=:value ORDER BY work_id,subject_position").unwrap();
+    let mut counts = Vec::new();
+    let mut subjects = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 1, &mut |page, last| {
+        assert_eq!(page.columns, ["subject_id"]);
+        counts.push((page.rows.len(), last));
+        subjects.extend_from_slice(&page.rows);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(counts, [(0, false), (100, false), (2, true)]);
+    assert_eq!(subjects[..101], vec![vec![Some(Cell::Integer(2))]; 101]);
+    assert_eq!(subjects[101], [Some(Cell::Integer(3))]);
+}
