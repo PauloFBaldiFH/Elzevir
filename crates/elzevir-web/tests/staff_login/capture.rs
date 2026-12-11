@@ -98,7 +98,7 @@ async fn login(app: &Router) -> (String, String) {
 #[tokio::test]
 async fn capture_requires_the_displayed_revision_and_retries_the_same_command() {
     let writer = Arc::new(Writer::default());
-    let s = state().with_capture_writer(writer.clone());
+    let s = state().with_capture_writer(Arc::clone(&writer) as _);
     let app = router(s.clone());
     let (cookie, csrf) = login(&app).await;
     let headers = get("/", Some(&cookie)).headers().clone();
