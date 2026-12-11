@@ -276,9 +276,12 @@ async fn put(op: &Operator, data: Vec<u8>, digest: &str) -> Result<(), String> {
     match op.stat(digest).await {
         Ok(_) => {}
         Err(e) if e.kind() == ErrorKind::NotFound => {
-            op.write(digest, data)
-                .await
-                .map_err(|e| message(e.kind()))?;
+            // A lost PUT response can hide a committed write. Read it back once.
+            if let Err(error) = op.write(digest, data).await
+                && error.kind() != ErrorKind::Unexpected
+            {
+                return Err(message(error.kind()));
+            }
         }
         Err(e) => return Err(message(e.kind())),
     }
@@ -554,3 +557,6 @@ mod tests {
 
 #[cfg(test)]
 mod interrupted_download;
+
+#[cfg(test)]
+mod interrupted_upload;
