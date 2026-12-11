@@ -2647,6 +2647,42 @@ main:has(.currencies) { max-width: 60rem; }
 .item-batch-state-changed { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 600; }
 .item-batch-state-refused { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); font-weight: 600; }
 .item-batch-state-unchanged, .item-batch-state-gone { color: var(--elzevir-color-muted); border-style: dashed; }
+/* Vendors (docs/specs/acquisitions/vendors.md, items 9 and 10). */
+.vendors-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.vendors-head h1 { margin: 0; }
+.vendors-add { padding: 8px 16px; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font-weight: 700; text-decoration: none; }
+.vendors-add:hover, .vendors-add:focus-visible { filter: brightness(1.08); }
+.vendors .form-hint { margin-top: 8px; }
+.vendors-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.vendors-filter .currency-field { flex: 1 1 16rem; }
+.vendors-filter .currency-check { padding-bottom: 8px; }
+.vendors-count { margin: 12px 0 0; font-size: 0.88rem; color: var(--elzevir-color-muted); }
+.vendor-table { margin-top: 8px; }
+.vendor-name { font-weight: 600; font-size: 1rem; }
+.vendor-inactive .vendor-name { color: var(--elzevir-color-muted); }
+.vendor-contact-count { color: var(--elzevir-color-muted); white-space: nowrap; }
+.vendors-back { margin: 0 0 6px; }
+.vendor-form .currency-form + .currency-form { margin-top: 16px; }
+.vendor-name-field { grid-column: span 2; }
+.vendor-notes-field { grid-column: 1 / -1; }
+.vendor-contacts { display: grid; gap: 12px; margin-top: 12px; }
+.vendor-contact { margin: 0; padding: 12px 14px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-bg, transparent); min-width: 0; }
+.vendor-contact legend { padding: 0 6px; font-weight: 700; font-size: 0.92rem; }
+.vendor-contact-refused { border-color: var(--elzevir-color-error); box-shadow: 0 0 0 1px var(--elzevir-color-error); }
+.vendor-contact-error { margin: 0 0 8px; color: var(--elzevir-color-error); font-weight: 600; font-size: 0.9rem; }
+.vendor-contact-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vendor-contact-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; }
+.vendor-contact-flags .currency-check { padding-bottom: 0; }
+.vendor-remove-contact { margin-left: auto; padding: 5px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: transparent; color: var(--elzevir-color-muted); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.vendor-remove-contact:hover, .vendor-remove-contact:focus-visible { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.vendor-add-contact { margin-top: 12px; }
+.vendor-add-contact[hidden], .vendor-remove-contact[hidden] { display: none; }
+.vendor-remove { margin-top: 20px; }
+@media (max-width: 40rem) {
+  .vendor-name-field { grid-column: 1 / -1; }
+  .vendor-contact-fields { grid-template-columns: minmax(0, 1fr); }
+  .vendor-remove-contact { margin-left: 0; }
+}
 @media (max-width: 36rem) {
   .currency-table thead { display: none; }
   .currency-table, .currency-table tbody, .currency-table tr { display: block; }

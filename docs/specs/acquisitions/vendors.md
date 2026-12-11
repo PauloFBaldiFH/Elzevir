@@ -24,6 +24,11 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 7. **Deleting.** A vendor named by a subscription cannot be deleted; it can be made inactive. The refusal says how many subscriptions name it. Subscriptions name vendors from part 10.4a3 on, which adds this check. Koha refuses with the counts of baskets, subscriptions and invoices (`Vendors.pm`, `delete`, status 409); task 11.2 adds baskets and invoices to this rule. Deleting a vendor deletes its contacts, as Koha's foreign key does.
 8. **Permission.** Vendors are managed with the new permission **vendors** (Koha: `vendors_manage`), split out of administration, so every account and profile that had administration keeps the work, as for currencies. Every command goes to `audit_log`.
 
+### The pages (10.4a2)
+
+9. **The list.** `/equipe/aquisicao/fornecedores` lists the vendors by name, with whether each is active and how many contacts it has, and links to each one. Inactive vendors are hidden until "Show inactive vendors" is ticked. A box filters the list by any part of the name, without regard to case or accents, so a library with many vendors finds one quickly. A link adds a vendor. A library without vendors sees a note that says what they are for. The page and the drawer entry need the vendors permission (403 without it).
+10. **The vendor's page.** `/equipe/aquisicao/fornecedores/novo` adds a vendor and `/equipe/aquisicao/fornecedores/{id}` shows and changes one (404 for an unknown number), in one form: the name, "Active", the notes, and the contacts as cards in their order. Each card has the six fields and the two flags, and a button that removes it. "Add contact" adds an empty card. Without scripts, the form always ends with one empty card, which is dropped when left empty (item 3). Saving returns to the vendor's page with a line that says it was saved. A refused save keeps everything typed and says the reason, naming the contact by its position ("Contact 2: …"), with that card marked. A vendor changed meanwhile (item 5) asks staff to open it again. Deleting is behind "Delete this vendor", which opens a short warning with a second button; it returns to the list with a line naming the deleted vendor.
+
 ## 2. Out of scope
 
 - The acquisitions fields of task 11.2 (item 1) and the acquisitions flags of contacts (item 2).
@@ -39,6 +44,7 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 5. Saving with an old version is refused; reading again and saving works.
 6. Deleting a vendor deletes its contacts; deleting an unknown vendor is refused.
 7. Staff without the vendors permission are refused every vendor command; accounts with administration before the migration have it after.
+8. Through the server: the list hides inactive vendors until asked and filters by name without accents; a staff member without the permission gets 403 on the list, the form and a post; a new vendor with two contacts is saved and shown; a claims contact without an e-mail is refused, the typed values kept and the contact named; a stale save is refused; deleting asks a second click and returns to the list; an unknown vendor is 404.
 
 ## 4. Sources
 

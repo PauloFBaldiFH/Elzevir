@@ -63,6 +63,7 @@ mod staff_reports;
 mod staff_serials;
 mod staff_subscription_form;
 mod staff_transfers;
+mod staff_vendors;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
@@ -179,6 +180,7 @@ pub use staff_subscription_form::{
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_vendors::{ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow};
 
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
