@@ -50,6 +50,7 @@ mod koha_currencies_cli;
 mod koha_guarantors_cli;
 mod koha_migration_cli;
 mod koha_prefs_cli;
+mod koha_print_settings_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
 mod koha_staff_cli;

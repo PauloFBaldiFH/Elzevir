@@ -57,6 +57,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
             connection
                 .execute("DELETE FROM print_sheets WHERE id = ?1", [id.0])
                 .map_err(storage)?;
+            crate::koha_print_settings::forget(connection, true, id.0).map_err(storage)?;
             PrintSettingsOutput::SheetDeleted(*id)
         }
         PrintSettingsCommand::AddAdjustment(fields) => add_adjustment(connection, fields)?,
@@ -79,6 +80,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
         }
         PrintSettingsCommand::DeleteAdjustment { id, row_version } => {
             delete_adjustment(connection, *id, *row_version)?
+        }
+        PrintSettingsCommand::MigrateKoha(batch) => {
+            crate::koha_print_settings::migrate(connection, batch)?
         }
     };
     Ok(WriteOutput::PrintSettings(output))
@@ -127,7 +131,7 @@ fn set_state(connection: &Connection, table: Table, id: i64, state: RowState) ->
     Ok(())
 }
 
-fn kind_code(kind: SheetKind) -> &'static str {
+pub(crate) fn kind_code(kind: SheetKind) -> &'static str {
     match kind {
         SheetKind::Labels => "labels",
         SheetKind::Cards => "cards",
@@ -382,6 +386,7 @@ fn delete_adjustment(
     connection
         .execute("DELETE FROM printer_adjustments WHERE id = ?1", [id.0])
         .map_err(storage)?;
+    crate::koha_print_settings::forget(connection, false, id.0).map_err(storage)?;
     Ok(PrintSettingsOutput::AdjustmentDeleted(id))
 }
 

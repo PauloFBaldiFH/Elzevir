@@ -209,6 +209,8 @@ pub enum PrintSettingsCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Brings Koha's printer profiles and templates, in one transaction (items 27 to 30).
+    MigrateKoha(Box<crate::koha_migration::KohaPrintBatch>),
 }
 
 impl PrintSettingsCommand {
@@ -224,12 +226,46 @@ impl PrintSettingsCommand {
             Self::EditAdjustment { .. } => "labels.edit_adjustment",
             Self::SetAdjustmentState { .. } => "labels.set_adjustment_state",
             Self::DeleteAdjustment { .. } => "labels.delete_adjustment",
+            Self::MigrateKoha(_) => "labels.migrate_koha",
         }
     }
 }
 
+/// What the switch did with one table's rows (item 30).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SwitchCounts {
+    /// Rows brought for the first time, or again after the library deleted them.
+    pub added: usize,
+    /// Rows an earlier switch brought that Koha changed since, updated in place.
+    pub updated: usize,
+    /// Rows an earlier switch brought already as Koha has them, left untouched.
+    pub unchanged: usize,
+}
+
+/// A row the switch brought under another name, since another row had Koha's (item 29).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SwitchRenamed {
+    /// A sheet (Koha template) or an adjustment (Koha profile).
+    pub sheet: bool,
+    /// Koha's number.
+    pub koha_id: u64,
+    /// The name it has now.
+    pub name: String,
+}
+
+/// What one switch of Koha's templates and profiles did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PrintSwitched {
+    /// Profiles, as adjustments.
+    pub adjustments: SwitchCounts,
+    /// Templates, as sheets.
+    pub sheets: SwitchCounts,
+    /// Rows renamed, adjustments first, by Koha number.
+    pub renamed: Vec<SwitchRenamed>,
+}
+
 /// What a sheet or adjustment write did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PrintSettingsOutput {
     /// The sheet is saved, at this version.
     SheetSaved {
@@ -249,6 +285,8 @@ pub enum PrintSettingsOutput {
     },
     /// The adjustment is gone.
     AdjustmentDeleted(AdjustmentId),
+    /// Koha's templates and profiles are here.
+    Switched(PrintSwitched),
 }
 
 /// A problem with one field of a sheet or adjustment form (items 10, 12 and 15).
