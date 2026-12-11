@@ -839,6 +839,7 @@ fn plan_attempts(
             latest.insert(
                 plan.clone(),
                 elzevir_panel::PlanAttempt {
+                    id: job.id.clone(),
                     at: job_time(&job.at),
                     state: job_state(job.state),
                     target: target.clone(),
@@ -1011,6 +1012,7 @@ mod tests {
         };
         let attempts = plan_attempts(&[first, second, legacy, discovery]);
         assert_eq!(attempts.len(), 2);
+        assert_eq!(attempts["p"].id, "second");
         assert_eq!(attempts["p"].state, "op-failed");
         assert_eq!(attempts["p"].at, "2026-01-01 12:01 UTC");
         assert_eq!(attempts["p"].target.as_ref(), Some(&target));
