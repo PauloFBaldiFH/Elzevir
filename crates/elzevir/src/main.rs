@@ -49,6 +49,7 @@ mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_guarantors_cli;
 mod koha_issues_cli;
+mod koha_lists_cli;
 mod koha_migration_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;

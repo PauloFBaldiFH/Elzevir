@@ -85,7 +85,7 @@ fn names(
 
 /// `stored`, or the first of `stored (2)`, `stored (3)` and so on that no name in `taken`
 /// matches, case aside.
-fn free_name(stored: &str, taken: &[String]) -> String {
+pub(crate) fn free_name(stored: &str, taken: &[String]) -> String {
     let Ok(name) = ListName::parse(stored) else {
         // The table's CHECK keeps a stored name between 1 and 100 characters.
         return stored.to_owned();

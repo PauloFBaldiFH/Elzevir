@@ -41,6 +41,9 @@ pub enum WriteCommand {
     /// Koha's standalone authorities, written by the switch (authority-merge.md, item 43).
     #[serde(skip)]
     MigrateKohaAuthorities(Box<crate::import::authority::koha::KohaAuthorityBatch>),
+    /// `catalog.migrate_koha_list`: one Koha list, the library's or a patron's, with its
+    /// titles and shares (docs/specs/opac/lists.md, items 30 to 35).
+    MigrateKohaList(Box<crate::koha_migration::KohaList>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -205,6 +208,8 @@ pub enum WriteOutput {
     AuthoritiesImported(crate::import::independent::Review),
     /// How many Koha authority records or see-also links a switch batch wrote.
     KohaAuthoritiesMigrated(usize),
+    /// What the switch did with one Koha list.
+    KohaListMigrated(crate::koha_migration::KohaListWritten),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// Reviewed circulation events committed.
@@ -438,7 +443,9 @@ impl WriteCommand {
                 Some(batch.frequencies.len() + batch.patterns.len())
             }
             // Koha's numbers stay at the edge (subscriptions.md, item 25).
-            Self::Subscriptions(SubscriptionCommand::MigrateKoha { .. }) => Some(1),
+            // A list's name and titles say something about its owner (lists.md, item 20).
+            Self::Subscriptions(SubscriptionCommand::MigrateKoha { .. })
+            | Self::MigrateKohaList(_) => Some(1),
             // Koha's numbers and the issues' texts stay at the edge (receiving.md, item 24.5).
             Self::Issues(IssueCommand::MigrateKoha(issues)) => Some(issues.issues.len()),
             // Headings stay at the edge, as the authority import keeps them (item 43 of
@@ -555,6 +562,7 @@ impl WriteCommand {
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
+            Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::ImportPatrons(_) => "patrons.import",
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
@@ -667,7 +675,8 @@ impl WriteCommand {
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
             // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
-            Self::LibraryLists(_) => Permission::PublicLists,
+            // The switch runs with no staff member, as the rest of the switch does.
+            Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
             // Koha: `tools.label_creator` (labels.md, item 21).
             Self::PrintSettings(_) => Permission::LabelsAndCards,
             // Koha: `tools.items_batchdel` (item-batches.md, item 22).
@@ -725,8 +734,9 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
             }
-            // No staff page changes a patron's lists (lists.md, item 26).
-            Self::PatronLists(_) => false,
+            // No staff page changes a patron's lists (lists.md, item 26), and only the
+            // switch brings Koha's.
+            Self::PatronLists(_) | Self::MigrateKohaList(_) => false,
             // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
             // item 15); the writer then checks the fund itself.
             Self::Budgets(command) if command.changes_a_fund() => {

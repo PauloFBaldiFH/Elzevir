@@ -102,7 +102,10 @@ pub use item_statuses::{
     STATUS_DATES_PER_COMMAND, numbered_label,
 };
 pub use label_layouts::{KohaDesign, KohaLayoutRow, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead};
-pub use lists::{KohaList, KohaListEntry, KohaListOwner, KohaListShare, ListsRead};
+pub use lists::{
+    KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
+    ListsRead,
+};
 pub use local_uses::KohaLocalUse;
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,

@@ -70,6 +70,38 @@ pub struct KohaList {
     pub shares: Vec<KohaListShare>,
 }
 
+/// What the writer did with one Koha list (items 30 and 32 to 35).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KohaListWritten {
+    /// An earlier switch brought it; it stays as it is.
+    Again,
+    /// Its owner did not come or was anonymized, so it did not come either.
+    OwnerMissing,
+    /// It came.
+    Brought(KohaListBrought),
+}
+
+/// A Koha list the switch brought, and what of it could not come.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaListBrought {
+    /// Its name was taken in its account and got a number.
+    pub renamed: bool,
+    /// Titles brought.
+    pub entries: usize,
+    /// Titles whose record did not come.
+    pub records_missing: usize,
+    /// Titles whose patron who added them did not come, brought without them.
+    pub adders_missing: usize,
+    /// Patrons it is shared with.
+    pub shares: usize,
+    /// Shares whose patron did not come.
+    pub sharees_missing: usize,
+    /// It holds more than 5,000 titles.
+    pub over_entries: bool,
+    /// Its owner now has more than 100 lists.
+    pub over_lists: bool,
+}
+
 /// What reading the lists fitted or left out, by count (item 36).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ListsRead {
