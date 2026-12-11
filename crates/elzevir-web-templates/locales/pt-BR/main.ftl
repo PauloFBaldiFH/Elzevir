@@ -828,6 +828,10 @@ print-sheet-error-off-page = { $axis ->
 }
 print-sheet-error-padding = O recuo precisa ser menor que a etiqueta.
 print-sheet-error-unknown = Esta folha não está mais na lista.
+print-sheet-error-in-use = { $designs ->
+    [one] Um desenho de etiqueta usa esta folha, então ela não pode ser apagada. Aposente-a.
+   *[other] { $designs } desenhos de etiqueta usam esta folha, então ela não pode ser apagada. Aposente-a.
+}
 print-adjustment-error-range = Um deslocamento ou ajuste de tamanho vai até 50 mm para cada lado.
 print-adjustment-error-unknown = Este ajuste de impressora não está mais na lista.
 print-adjustment-error-retired = Este ajuste de impressora foi aposentado e não pode ser escolhido de novo.

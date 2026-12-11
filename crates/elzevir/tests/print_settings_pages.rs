@@ -704,3 +704,27 @@ fn a_factory_sheet_keeps_its_name_until_renamed_and_takes_an_adjustment() {
         "{listed}"
     );
 }
+
+#[test]
+fn a_sheet_a_label_design_names_cannot_be_deleted() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let labels = sign_in(address, "labels");
+    let factory = format!("{SHEETS}/1");
+    let token = csrf(&request(address, "GET", &factory, &labels, ""));
+    // The factory spine design names the factory labels sheet (labels.md, item 38).
+    let refused = send(
+        address,
+        &labels,
+        &token,
+        &factory,
+        &[("row_version", "1"), ("action", "delete-confirmed")],
+    );
+    assert!(
+        refused.contains("A label design uses this sheet, so it cannot be deleted."),
+        "{refused}"
+    );
+    let listed = request(address, "GET", SHEETS, &labels, "");
+    assert!(listed.contains("A4, 65 labels"), "{listed}");
+}

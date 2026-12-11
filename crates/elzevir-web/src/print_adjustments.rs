@@ -313,8 +313,10 @@ impl Marks {
                 FieldProblem::Adjustment(AdjustmentRefusal(which)) => {
                     marks.lengths.push((*which, text));
                 }
-                // A sheet's problems never come from this form.
-                FieldProblem::DescriptionTooLong | FieldProblem::Geometry(_) => {
+                // A sheet's or a design's problems never come from this form.
+                FieldProblem::DescriptionTooLong
+                | FieldProblem::Geometry(_)
+                | FieldProblem::Design(_) => {
                     marks.notice = Some(text);
                 }
             }
