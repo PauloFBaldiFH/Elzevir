@@ -2133,6 +2133,7 @@ list-error-name-taken = Já existe outra lista com esse nome.
 list-error-too-many-entries = Uma lista comporta até 5.000 títulos.
 list-error-too-many-lists = Cada leitor mantém até 100 listas.
 list-error-unknown = Esta lista não existe mais.
+list-error-owner-only = Só quem criou esta lista pode fazer isso.
 list-error-unknown-instance = Um desses registros não está mais no acervo.
 tool-library-lists = Listas da biblioteca
 library-lists-title = Listas da biblioteca

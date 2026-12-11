@@ -247,6 +247,7 @@ list-error-name-taken = Another list already has this name.
 list-error-too-many-entries = A list holds at most 5,000 titles.
 list-error-too-many-lists = A reader keeps at most 100 lists.
 list-error-unknown = This list no longer exists.
+list-error-owner-only = Only the owner of this list may do this.
 list-error-unknown-instance = One of these records is no longer in the catalog.
 tool-library-lists = Library lists
 library-lists-title = Library lists
