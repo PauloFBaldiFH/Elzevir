@@ -111,34 +111,42 @@ try {
   assert.equal(withCredits + withoutCredits, agentCount);
   await newReport.click();
   await templates.click();
-  const contributions = page.getByRole("link", {name:"Contributions by Work"});
-  await contributions.focus();
-  await page.keyboard.press("Enter");
-  const contributionBlocks = JSON.parse(await definition.inputValue());
-  await page.locator('button[value="to_sql"]').click();
-  assert.match(await page.locator("#studio-sql").inputValue(), /ORDER BY work_id, contribution_position$/);
-  await page.locator('button[value="to_blocks"]').click();
-  assert.deepEqual(JSON.parse(await definition.inputValue()), contributionBlocks);
-  await page.locator('button[value="count"]').click();
-  const primary = Number(await page.getByRole("meter", {name:"Primary contributions",exact:true}).getAttribute("value"));
-  const others = Number(await page.getByRole("meter", {name:"Other contributions",exact:true}).getAttribute("value"));
-  const contributionDownload = page.waitForEvent("download");
-  await page.locator('button[value="full_json"]').click();
-  const detail = JSON.parse(await readFile(await (await contributionDownload).path(), "utf8"));
-  assert.equal(detail.scope, "full_contributions");
-  assert.deepEqual(detail.columns, ["work_id","contribution_position","agent_id","role_id","is_primary"]);
-  assert.equal(detail.rows.filter(row => row[4] === 1).length, primary);
-  assert.equal(detail.rows.length, primary + others);
-  assert.equal(new Set(detail.rows.map(row => row.slice(0,2).join(","))).size, detail.rows.length);
-  await page.locator('button[value="browse"]').click();
-  if (detail.rows.length > 100) {
-    assert.equal(Number(await page.locator('input[name="after_position"]').inputValue()), detail.rows[99][1]);
-    await page.locator('form:has(input[name="after_position"]) button').click();
-    assert.deepEqual(await page.locator(".studio-table tbody tr").first().locator("td").allTextContents(),
-      detail.rows[100].map(value => value === null ? "NULL" : String(value)));
+  for (const {name,scope,columns,one,zero} of [
+    {name:"Contributions by Work", scope:"full_contributions",
+      columns:["work_id","contribution_position","agent_id","role_id","is_primary"],
+      one:"Primary contributions", zero:"Other contributions"},
+    {name:"Subject assignments by Work", scope:"full_work_subjects",
+      columns:["work_id","subject_position","subject_id","thesaurus_id","is_uncontrolled"],
+      one:"Uncontrolled index terms", zero:"Subject headings"},
+  ]) {
+    await page.getByRole("link", {name,exact:true}).focus();
+    await page.keyboard.press("Enter");
+    const blocks = JSON.parse(await definition.inputValue());
+    await page.locator('button[value="to_sql"]').click();
+    assert.ok((await page.locator("#studio-sql").inputValue()).endsWith("ORDER BY work_id, " + columns[1]));
+    await page.locator('button[value="to_blocks"]').click();
+    assert.deepEqual(JSON.parse(await definition.inputValue()), blocks);
+    await page.locator('button[value="count"]').click();
+    const flagged = Number(await page.getByRole("meter", {name:one,exact:true}).getAttribute("value"));
+    const others = Number(await page.getByRole("meter", {name:zero,exact:true}).getAttribute("value"));
+    const download = page.waitForEvent("download");
+    await page.locator('button[value="full_json"]').click();
+    const detail = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    assert.equal(detail.scope, scope);
+    assert.deepEqual(detail.columns, columns);
+    assert.equal(detail.rows.filter(row => row[4] === 1).length, flagged);
+    assert.equal(detail.rows.length, flagged + others);
+    assert.equal(new Set(detail.rows.map(row => row.slice(0,2).join(","))).size, detail.rows.length);
+    await page.locator('button[value="browse"]').click();
+    if (detail.rows.length > 100) {
+      assert.equal(Number(await page.locator('input[name="after_position"]').inputValue()), detail.rows[99][1]);
+      await page.locator('form:has(input[name="after_position"]) button').click();
+      assert.deepEqual(await page.locator(".studio-table tbody tr").first().locator("td").allTextContents(),
+        detail.rows[100].map(value => value === null ? "NULL" : String(value)));
+    }
+    await newReport.click();
+    await templates.click();
   }
-  await newReport.click();
-  await templates.click();
   await page.getByRole("link", {name:"Item bibliographic relationships"}).click();
   const bibliographic = JSON.parse(await definition.inputValue());
   assert.equal(bibliographic.version, 2);

@@ -116,6 +116,7 @@ fn screen<'a>(
             InventorySource::Bibliographic => "studio-bibliographic-grain",
             InventorySource::Agents => "studio-agent-grain",
             InventorySource::Hubs => "studio-hub-grain",
+            InventorySource::WorkSubjects => "studio-assignment-grain",
             InventorySource::Works => "studio-work-grain",
             InventorySource::Instances => "studio-instance-grain",
             InventorySource::Contributions => "studio-contribution-grain",
