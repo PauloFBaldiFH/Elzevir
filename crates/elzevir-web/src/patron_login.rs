@@ -7,7 +7,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::Form;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused, log_in};
@@ -33,6 +33,32 @@ const MAX_FAILURES: u8 = 5;
 const WINDOW: Duration = Duration::from_mins(15);
 /// Most cards followed at once, so that random card numbers cannot fill memory.
 const MAX_FOLLOWED: usize = 10_000;
+
+/// The longest address the sign-in leads back to.
+const MAX_RETURN: usize = 2_048;
+
+/// `path` when the sign-in may lead back to it: a page of the patron's account, written
+/// only with the characters our own addresses use, so that the parameter cannot send the
+/// patron to another site (docs/specs/opac/lists.md, item 19).
+pub(crate) fn return_path(path: &str) -> Option<&str> {
+    let ours = path.starts_with("/conta/")
+        && path.len() <= MAX_RETURN
+        && path
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"/?=&%._-".contains(&byte));
+    ours.then_some(path)
+}
+
+/// The sign-in page, which leads back to `path` afterwards when it may (item 19).
+pub(crate) fn sign_in_then(path: &str) -> Response {
+    match return_path(path) {
+        Some(path) => {
+            let query = serde_urlencoded::to_string([("voltar", path)]).unwrap_or_default();
+            Redirect::to(&format!("/conta/entrar?{query}")).into_response()
+        }
+        None => Redirect::to("/conta/entrar").into_response(),
+    }
+}
 
 /// Refused sign-ins by card number, in memory (spec, item 7).
 #[derive(Default)]
@@ -104,13 +130,14 @@ pub(crate) fn panel(state: &AppState, headers: &HeaderMap) -> (PatronPanel, Opti
         };
         return (panel, None);
     }
-    sign_in_panel(state, String::new(), None)
+    sign_in_panel(state, String::new(), None, None)
 }
 
 fn sign_in_panel(
     state: &AppState,
     card: String,
     error: Option<&'static str>,
+    back: Option<String>,
 ) -> (PatronPanel, Option<String>) {
     match random_token() {
         Ok(csrf) => (
@@ -118,6 +145,7 @@ fn sign_in_panel(
                 csrf: csrf.clone(),
                 card,
                 error,
+                back,
                 recovery: state.recovery.is_some(),
                 registration: state.registration.is_some(),
             },
@@ -156,11 +184,11 @@ pub(crate) fn with_panel_cookie(
 
 fn login_page(
     state: &AppState,
-    card: String,
+    (card, back): (String, Option<String>),
     error: Option<&'static str>,
     status: StatusCode,
 ) -> Response {
-    let (panel, csrf) = sign_in_panel(state, card, error);
+    let (panel, csrf) = sign_in_panel(state, card, error, back);
     let mut response = render(&OpacLogin {
         t: &state.inner.i18n,
         panel,
@@ -169,15 +197,28 @@ fn login_page(
     with_panel_cookie(state, response, csrf.as_deref())
 }
 
+/// Query string of the sign-in page.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct LoginParams {
+    /// The page of the account to come back to (item 19).
+    #[serde(default)]
+    voltar: String,
+}
+
 /// `GET /conta/entrar`.
-pub(crate) async fn login_form(State(state): State<AppState>, headers: HeaderMap) -> Response {
+pub(crate) async fn login_form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<LoginParams>,
+) -> Response {
     if state.accounts.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
+    let back = return_path(&params.voltar).map(str::to_owned);
     if current_patron(&state, &headers).is_some() {
-        return Redirect::to("/conta").into_response();
+        return Redirect::to(back.as_deref().unwrap_or("/conta")).into_response();
     }
-    login_page(&state, String::new(), None, StatusCode::OK)
+    login_page(&state, (String::new(), back), None, StatusCode::OK)
 }
 
 /// Fields of the sign-in form.
@@ -186,6 +227,9 @@ pub(crate) struct LoginFields {
     csrf: String,
     card: String,
     password: String,
+    /// The page of the account to come back to (item 19).
+    #[serde(default)]
+    voltar: String,
 }
 
 /// `POST /conta/entrar`.
@@ -201,10 +245,11 @@ pub(crate) async fn log_in_patron(
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
     let card = form.card.trim().to_owned();
+    let back = return_path(&form.voltar).map(str::to_owned);
     if state.inner.attempts.locked(&card, Instant::now()) {
         return login_page(
             &state,
-            card,
+            (card, back),
             Some("opac-login-locked"),
             StatusCode::TOO_MANY_REQUESTS,
         );
@@ -219,7 +264,7 @@ pub(crate) async fn log_in_patron(
             state.inner.attempts.failed(&card, Instant::now());
             return login_page(
                 &state,
-                card,
+                (card, back),
                 Some("opac-login-invalid"),
                 StatusCode::UNAUTHORIZED,
             );
@@ -227,7 +272,7 @@ pub(crate) async fn log_in_patron(
         Ok(Err(PatronLoginRefused::Unavailable(_))) | Err(_) => {
             return login_page(
                 &state,
-                card,
+                (card, back),
                 Some("opac-login-unavailable"),
                 StatusCode::SERVICE_UNAVAILABLE,
             );
@@ -237,7 +282,7 @@ pub(crate) async fn log_in_patron(
     let Ok(id) = state.inner.patron_sessions.start(identity) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };
-    let mut response = Redirect::to("/conta").into_response();
+    let mut response = Redirect::to(back.as_deref().unwrap_or("/conta")).into_response();
     set_cookie(
         &mut response,
         &session_cookie(SESSION_COOKIE, &id, state.inner.config.secure_cookies),
@@ -297,5 +342,28 @@ mod tests {
         }
         attempts.failed("0044", start + WINDOW);
         assert!(!attempts.locked("0044", start + WINDOW));
+    }
+
+    #[test]
+    fn the_sign_in_leads_back_only_to_pages_of_the_account() {
+        let adding = "/conta/listas/adicionar?registro=12&registro=7";
+        assert_eq!(return_path(adding), Some(adding));
+        assert_eq!(return_path("/conta/listas/3"), Some("/conta/listas/3"));
+        for elsewhere in [
+            "",
+            "/conta",
+            "https://example.org/conta/",
+            "//example.org/conta/",
+            "/search?q=x",
+            "/conta/\\example.org",
+            "/conta/x y",
+            "/conta/\"\u{e9}",
+        ] {
+            assert_eq!(return_path(elsewhere), None, "{elsewhere}");
+        }
+        assert_eq!(
+            return_path(&format!("/conta/{}", "a".repeat(MAX_RETURN))),
+            None
+        );
     }
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A reader's own lists in their account through the running server
-//! (docs/specs/opac/lists.md, items 15, 17 and 18).
+//! (docs/specs/opac/lists.md, items 15, 17, 18 and 19).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -442,4 +442,174 @@ fn a_sharee_sees_without_changing(address: SocketAddr, page: &str) -> (String, S
         403,
     );
     (bia, bia_token)
+}
+
+/// The sign-in page that leads back to `back`, then the reader signing in on it: the
+/// session's `Cookie:` line and where the sign-in led.
+fn reader_back(address: SocketAddr, card: &str, back: &str) -> (String, String) {
+    let page = get(address, back, "");
+    let form = csrf(&page).to_owned();
+    let voltar = page
+        .split_once("name=\"voltar\" value=\"")
+        .map_or("", |(_, rest)| rest.split_once('"').unwrap().0)
+        .replace("&#38;", "%26")
+        .replace('?', "%3F");
+    let signed = post(
+        address,
+        "/conta/entrar",
+        &cookie(&page, "elzevir_patron_csrf"),
+        &format!("csrf={form}&card={card}&password=leitura-segura&voltar={voltar}"),
+    );
+    assert_status(&signed, 303);
+    (
+        cookie(&signed, "elzevir_patron"),
+        location(&signed).to_owned(),
+    )
+}
+
+#[test]
+fn a_reader_saves_titles_to_a_list_after_signing_in() {
+    let data = tempfile::tempdir().unwrap();
+    let club = library(data.path());
+    let (_server, address) = start(data.path());
+    indexed(address, "atlas");
+    let adding = "/conta/listas/adicionar?registro=1&registro=2";
+
+    // Each result and the record page lead to "Save to a list" (item 19).
+    let results = get(address, "/search?q=fictional", "");
+    assert!(results.contains("form=\"opac-save-selected\""), "{results}");
+    assert!(results.contains("action=\"/conta/listas/adicionar\""));
+    assert!(results.contains("href=\"/conta/listas/adicionar?registro=1\""));
+    assert!(get(address, "/record/2", "").contains("href=\"/conta/listas/adicionar?registro=2\""));
+
+    // A visitor signs in first and comes back to the page; only pages of the account are
+    // places to come back to.
+    let visitor = get(address, adding, "");
+    let sign_in = location(&visitor).to_owned();
+    assert_eq!(
+        sign_in,
+        "/conta/entrar?voltar=%2Fconta%2Flistas%2Fadicionar%3Fregistro%3D1%26registro%3D2"
+    );
+    let (caio, back) = reader_back(address, "000789", &sign_in);
+    assert_eq!(back, adding);
+    let (_, elsewhere) = reader_back(
+        address,
+        "000789",
+        "/conta/entrar?voltar=https%3A%2F%2Fexample.org%2Fconta%2F",
+    );
+    assert_eq!(elsewhere, "/conta");
+
+    // Caio has no list yet: "New list…" is chosen, and saving makes it.
+    let page = get(address, adding, &caio);
+    assert_status(&page, 200);
+    assert!(page.contains("A fictional novel") && page.contains("A fictional atlas"));
+    assert!(page.contains("value=\"nova\" checked"), "{page}");
+    assert!(!page.contains("Reading club"));
+    let token = csrf(&page).to_owned();
+    let records = "registro=1&registro=2";
+    let unnamed = post(
+        address,
+        "/conta/listas/adicionar",
+        &caio,
+        &format!("csrf={token}&{records}&lista=nova&nome=+"),
+    );
+    assert_status(&unnamed, 422);
+    assert!(unnamed.contains("The list needs a name."), "{unnamed}");
+    let saved = post(
+        address,
+        "/conta/listas/adicionar",
+        &caio,
+        &format!("csrf={token}&{records}&lista=nova&nome=Ferias"),
+    );
+    let list = location(&saved).to_owned();
+    assert!(list.ends_with("?aviso=adicionados"), "{list}");
+    let shown_list = get(address, &list, &caio);
+    assert!(shown_list.contains("The titles were saved to this list."));
+    assert_eq!(shown(&shown_list), vec![2, 1]);
+
+    refusals_of_saving(address, &caio, &token, club);
+    saving_to_owned_and_shared_lists(address, club);
+}
+
+/// What "Save to a list" refuses: no title, a malformed request, a hidden record, a
+/// forged form and a list the reader neither owns nor shares (item 19).
+fn refusals_of_saving(address: SocketAddr, caio: &str, token: &str, club: ListId) {
+    let nothing = get(address, "/conta/listas/adicionar", caio);
+    assert_status(&nothing, 400);
+    assert!(
+        nothing.contains("Check at least one title first."),
+        "{nothing}"
+    );
+    assert_status(
+        &get(address, "/conta/listas/adicionar?registro=x", caio),
+        400,
+    );
+    assert_status(
+        &get(address, "/conta/listas/adicionar?registro=3", caio),
+        404,
+    );
+    let path = "/conta/listas/adicionar";
+    assert_status(
+        &post(
+            address,
+            path,
+            caio,
+            "csrf=x&registro=1&lista=nova&nome=Outra",
+        ),
+        403,
+    );
+    assert_status(
+        &post(
+            address,
+            path,
+            caio,
+            &format!("csrf={token}&registro=3&lista=nova&nome=Outra"),
+        ),
+        404,
+    );
+    assert_status(
+        &post(
+            address,
+            path,
+            caio,
+            &format!("csrf={token}&registro=1&lista={}", club.0),
+        ),
+        404,
+    );
+}
+
+/// Ana's own list is offered and chosen; Bia, whom Ana shares it with, may not add to it
+/// while only its owner changes titles (items 18 and 19).
+fn saving_to_owned_and_shared_lists(address: SocketAddr, club: ListId) {
+    let ana = reader(address, "000123");
+    let page = get(address, "/conta/listas/adicionar?registro=1", &ana);
+    assert!(
+        page.contains(&format!("value=\"{}\" checked> Reading club", club.0)),
+        "{page}"
+    );
+    let token = csrf(&page).to_owned();
+    let saved = post(
+        address,
+        "/conta/listas/adicionar",
+        &ana,
+        &format!("csrf={token}&registro=1&lista={}", club.0),
+    );
+    assert_eq!(
+        location(&saved),
+        format!("/conta/listas/{}?aviso=adicionados", club.0)
+    );
+
+    let bia = reader(address, "000456");
+    let hers = get(address, "/conta/listas/adicionar?registro=1", &bia);
+    assert!(!hers.contains("Reading club") && hers.contains("value=\"nova\" checked"));
+    let bia_token = csrf(&hers).to_owned();
+    assert_status(
+        &post(
+            address,
+            "/conta/listas/adicionar",
+            &bia,
+            &format!("csrf={bia_token}&registro=1&lista={}", club.0),
+        ),
+        403,
+    );
 }

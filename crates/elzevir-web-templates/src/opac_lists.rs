@@ -134,3 +134,35 @@ pub struct OpacOwnList<'a> {
     /// The titles of this page the patron may take out; empty when they may not.
     pub removable: Vec<RemovableTitle>,
 }
+
+/// A list "Save to a list" may add to (item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddingChoice {
+    /// The value of its radio button: the list's number.
+    pub value: String,
+    /// Its name.
+    pub name: String,
+    /// For a list shared with the patron, who shares it, in words.
+    pub owner: Option<String>,
+}
+
+/// `GET` and `POST /conta/listas/adicionar`: saving records to one of the patron's lists
+/// or to a new one (item 19).
+#[derive(Template)]
+#[template(path = "opac_list_adding.html")]
+pub struct OpacListAdding<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The account's form token.
+    pub csrf: &'a str,
+    /// Why nothing can be saved yet, or why saving was refused.
+    pub notice: Option<Notice>,
+    /// The records to save, each with its title; empty when none could be taken.
+    pub records: Vec<RemovableTitle>,
+    /// The lists the patron may add to.
+    pub lists: Vec<AddingChoice>,
+    /// The radio button chosen: a list's number, or `nova` for a new list.
+    pub chosen: String,
+    /// The new list's name, as typed.
+    pub name: String,
+}
