@@ -252,6 +252,8 @@ pub struct BackupArtifact {
 /// Latest cloud-backup request accepted for one plan in the retained worker history.
 #[derive(Debug, Clone)]
 pub struct PlanAttempt {
+    /// Job ID shared with its managed local archive.
+    pub id: String,
     /// Acceptance time displayed in UTC.
     pub at: String,
     /// Known translation key for the durable job state.

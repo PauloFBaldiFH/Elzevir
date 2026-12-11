@@ -720,6 +720,7 @@ cc-connection-changed = The connection is unavailable. Choose it again under New
 cc-back-plans = Back to plans
 schedule-no-attempt = No attempt for this plan in the available history.
 schedule-attempt = Latest attempt · { $value }
+schedule-attempt-local = Latest attempt · { $value } · local copy available
 schedule-request-current = Requested at { $value }
 schedule-request-unspecified = Destination unrecorded · { $value }
 schedule-request-moved = Previous destination · { $value }

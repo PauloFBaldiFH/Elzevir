@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise local policy editing against a live service and capture its terminal UI."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -163,6 +164,8 @@ def exercise_existing_connection(program, root, data, config, cli, term, output)
     capture(term, output, "plano-ultima-tentativa")
     term.size(80, 24)
     term.wait_for("Solicitada em")
+    if attempt["state"] == "failed":
+        term.wait_for("cópia local disponível")
     term.wait_for("Revisar execução")
     capture(term, output, "plano-ultima-tentativa-80x24")
     term.size(80, 18)
@@ -174,7 +177,16 @@ def exercise_existing_connection(program, root, data, config, cli, term, output)
     term.size(80, 24)
     archive = data / "backups" / f"elzevir-{attempt['id']}.elzevir.zst"
     cli("backup", "verify", "--input", archive)
-    print("Worker receipt for selected plan:", attempt["state"], "— retained archive verified")
+    ledger = json.loads((data / "cloud-artifacts.json").read_bytes())
+    entry, = [e for e in ledger["artifacts"] if e["id"] == attempt["id"] and e["plan"] == plan_id]
+    assert entry["digest"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    if attempt["state"] == "completed":
+        assert entry["state"] == "verified"
+        assert (remote / "Horizonte" / archive.name).read_bytes() == archive.read_bytes()
+    else:
+        assert entry["state"] == "unprobed", entry["state"]
+        assert not (remote / "Horizonte" / archive.name).exists()
+    print("Worker:", attempt["state"], "— remote:", entry["state"], "— local archive verified")
     assert (remote / "preservar.txt").read_bytes() == b"existing file"
     print("Cloud plan OK: cancel, pause, resume, destination preserved and stale edit refused.")
 
