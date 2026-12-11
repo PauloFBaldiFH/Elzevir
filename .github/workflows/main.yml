@@ -1,0 +1,51 @@
+name: Main
+
+# After the merge: the full pull request gate again (ci.yml, which also saves the
+# caches pull requests restore) and the tests on the platforms pull requests skip.
+# Release builds and packages are in release.yml (tags) and desktop-bundle.yml.
+# A failure here does not block merges; it shows on the commit in main.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  test:
+    name: test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: windows-x86_64, os: windows-2025 }
+          - { name: windows-arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@nextest
+      - name: Publish Rust compiler errors as check annotations
+        run: echo "::add-matcher::.github/rustc-problem-matcher.json"
+      - run: cargo nextest run --workspace --all-targets --locked --no-fail-fast
+        env:
+          CARGO_TERM_COLOR: never
+      - name: Native PowerShell bootstrap checks
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/test-installers.ps1
