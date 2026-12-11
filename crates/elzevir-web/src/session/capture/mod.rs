@@ -37,9 +37,14 @@ pub enum CaptureApprovalError {
 }
 
 /// Read-only values for rendering. The server releases a dispatchable command only on approval.
-pub struct CapturePreview(Arc<Confirmation>);
+pub struct CapturePreview(Arc<Confirmation>, bool);
 
 impl CapturePreview {
+    /// Whether dispatch has frozen this revision.
+    #[must_use]
+    pub fn dispatched(&self) -> bool {
+        self.1
+    }
     /// Exact normalized family shown for approval.
     #[must_use]
     pub fn record(&self) -> &elzevir_app::catalog::NewRecord {
@@ -62,6 +67,7 @@ pub(super) struct Held {
     deadline: Instant,
     command: Arc<Confirmation>,
     dispatched: bool,
+    committed: bool,
 }
 
 impl Sessions {
@@ -169,6 +175,7 @@ impl Sessions {
                 deadline,
                 command: Arc::new(command),
                 dispatched: false,
+                committed: false,
             }));
             Ok(key)
         })
@@ -190,7 +197,7 @@ impl Sessions {
                 .as_ref()
                 .filter(|h| h.key == key)
                 .ok_or(CaptureApprovalError::Stale)?;
-            Ok(CapturePreview(Arc::clone(&held.command)))
+            Ok(CapturePreview(Arc::clone(&held.command), held.dispatched))
         })
     }
 
@@ -232,6 +239,23 @@ impl Sessions {
         })
     }
 
+    pub(crate) fn capture_committed(
+        &self,
+        session: &str,
+        csrf: &str,
+        key: CaptureRevision,
+    ) -> Result<(), CaptureApprovalError> {
+        self.with_capture(session, csrf, |entry| {
+            let held = entry
+                .capture
+                .as_mut()
+                .filter(|h| h.key == key && h.dispatched)
+                .ok_or(CaptureApprovalError::Stale)?;
+            held.committed = true;
+            Ok(())
+        })
+    }
+
     /// Release a frozen revision after the server receives a definitive writer outcome.
     /// An ambiguous outcome must keep the same command for retry.
     ///
@@ -261,7 +285,10 @@ fn editable(
     entry: &Session<StaffIdentity>,
     expected: Option<CaptureRevision>,
 ) -> Result<Option<&Held>, CaptureApprovalError> {
-    let held = entry.capture.as_deref();
+    let held = entry
+        .capture
+        .as_deref()
+        .filter(|h| !(expected.is_none() && h.committed));
     if held.map(|h| h.key) != expected || held.is_some_and(|h| h.dispatched) {
         return Err(CaptureApprovalError::Stale);
     }
