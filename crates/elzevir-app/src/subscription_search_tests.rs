@@ -112,6 +112,7 @@ fn document(id: i64, instance: i64) -> SubscriptionDocument {
         issns: Vec::new(),
         call_number: None,
         branch: BranchId(1),
+        vendor: None,
         closed: false,
         end_date: None,
     }

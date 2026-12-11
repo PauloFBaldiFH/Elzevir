@@ -244,6 +244,8 @@ pub struct StaffSubscriptions<'a> {
     pub search: String,
     /// The branches of the filter, the chosen one selected.
     pub branches: Vec<ContentChoice>,
+    /// The vendors of the filter, the chosen one selected; empty hides the filter.
+    pub vendors: Vec<ContentChoice>,
     /// The address without the search.
     pub clear_url: String,
     /// The rows of the page.
