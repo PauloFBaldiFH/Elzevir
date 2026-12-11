@@ -1,0 +1,321 @@
+today	2026-12-11
+vendor	agency	Agencia Ficticia	1
+contact	agency	Ana	ana@example.org	1	0
+contact	agency	Bia	bia@example.org	1	1
+contact	agency	Caio	caio@example.org	0	0
+contact	agency	Duda	duda@example.org	1	0
+vendor	bookshop	Livraria Imaginaria	0
+contact	bookshop		livraria@example.org	1	0
+vendor	no-contact	Distribuidora Sem Contato	1
+contact	no-contact	Edu	edu@example.org	0	1
+vendor	closed-only	Editora Fechada	1
+contact	closed-only	Fabi	fabi@example.org	1	0
+vendor	on-time	Editora Em Dia	1
+contact	on-time	Gil	gil@example.org	1	0
+subscription	01-expected-yesterday	agency	Revista ficticia 01-expected-yesterday	1234-5679	2026-12-10	1	0	Nota ficticia
+subscription	02-expected-today	agency	Revista ficticia 02-expected-today		2026-12-11	1	0	
+subscription	03-expected-tomorrow	agency	Revista ficticia 03-expected-tomorrow		2026-12-12	1	0	
+subscription	04-late	agency	Revista ficticia 04-late		2026-12-06	3	0	
+subscription	05-claimed	agency	Revista ficticia 05-claimed		2026-12-06	7	0	
+subscription	06-missing	agency	Revista ficticia 06-missing		2026-12-06	4	0	
+subscription	07-missing-never-received	agency	Revista ficticia 07-missing-never-received		2026-12-06	41	0	
+subscription	08-missing-sold-out	agency	Revista ficticia 08-missing-sold-out		2026-12-06	42	0	
+subscription	09-missing-damaged	agency	Revista ficticia 09-missing-damaged		2026-12-06	43	0	
+subscription	10-missing-lost	agency	Revista ficticia 10-missing-lost		2026-12-06	44	0	
+subscription	11-arrived	agency	Revista ficticia 11-arrived		2026-12-06	2	0	
+subscription	12-not-issued	agency	Revista ficticia 12-not-issued		2026-12-06	5	0	
+subscription	13-closed-late	agency	Revista ficticia 13-closed-late		2026-12-06	3	1	
+subscription	14-inactive-vendor	bookshop	Revista ficticia 14-inactive-vendor		2026-12-06	3	0	
+subscription	15-no-claims-contact	no-contact	Revista ficticia 15-no-claims-contact		2026-12-06	3	0	
+subscription	16-closed-only	closed-only	Revista ficticia 16-closed-only		2026-12-06	3	1	
+subscription	17-arrived-only	on-time	Revista ficticia 17-arrived-only		2026-12-06	2	0	
+issue	before	01-expected-yesterday	No. 1	1	2026-12-10	2026-12-10	0		Nota ficticia
+missing	before	01-expected-yesterday	
+issue	before	02-expected-today	No. 1	1	2026-12-11	2026-12-11	0		
+missing	before	02-expected-today	
+issue	before	03-expected-tomorrow	No. 1	1	2026-12-12	2026-12-12	0		
+missing	before	03-expected-tomorrow	
+issue	before	04-late	No. 1	3	2026-12-06	2026-12-06	0		
+issue	before	04-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	04-late	
+issue	before	05-claimed	No. 1	7	2026-12-06	2026-12-06	0		
+issue	before	05-claimed	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	05-claimed	
+issue	before	06-missing	No. 1	4	2026-12-06	2026-12-06	0		
+issue	before	06-missing	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	06-missing	No. 1
+issue	before	07-missing-never-received	No. 1	41	2026-12-06	2026-12-06	0		
+issue	before	07-missing-never-received	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	07-missing-never-received	No. 1
+issue	before	08-missing-sold-out	No. 1	42	2026-12-06	2026-12-06	0		
+issue	before	08-missing-sold-out	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	08-missing-sold-out	No. 1
+issue	before	09-missing-damaged	No. 1	43	2026-12-06	2026-12-06	0		
+issue	before	09-missing-damaged	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	09-missing-damaged	No. 1
+issue	before	10-missing-lost	No. 1	44	2026-12-06	2026-12-06	0		
+issue	before	10-missing-lost	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	10-missing-lost	No. 1
+issue	before	11-arrived	No. 1	2	2026-12-06	2026-12-06	0		
+issue	before	11-arrived	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	11-arrived	
+issue	before	12-not-issued	No. 1	5	2026-12-06	2026-12-06	0		
+issue	before	12-not-issued	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	12-not-issued	not issued No. 1
+issue	before	13-closed-late	No. 1	3	2026-12-06	2026-12-06	0		
+issue	before	13-closed-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	13-closed-late	
+issue	before	14-inactive-vendor	No. 1	3	2026-12-06	2026-12-06	0		
+issue	before	14-inactive-vendor	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	14-inactive-vendor	
+issue	before	15-no-claims-contact	No. 1	3	2026-12-06	2026-12-06	0		
+issue	before	15-no-claims-contact	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	15-no-claims-contact	
+issue	before	16-closed-only	No. 1	3	2026-12-06	2026-12-06	0		
+issue	before	16-closed-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	16-closed-only	
+issue	before	17-arrived-only	No. 1	2	2026-12-06	2026-12-06	0		
+issue	before	17-arrived-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	before	17-arrived-only	
+offered	before	Agencia Ficticia	10
+offered	before	Distribuidora Sem Contato	1
+offered	before	Livraria Imaginaria	1
+listed	before	agency	01-expected-yesterday	Revista ficticia 01-expected-yesterday	1234-5679	FIC	No. 1	1	2026-12-10	2026-12-10	0		Nota ficticia
+listed	before	agency	02-expected-today	Revista ficticia 02-expected-today		FIC	No. 1	1	2026-12-11	2026-12-11	0		
+listed	before	agency	04-late	Revista ficticia 04-late		FIC	No. 1	3	2026-12-06	2026-12-06	0		
+listed	before	agency	05-claimed	Revista ficticia 05-claimed		FIC	No. 1	7	2026-12-06	2026-12-06	0		
+listed	before	agency	06-missing	Revista ficticia 06-missing		FIC	No. 1	4	2026-12-06	2026-12-06	0		
+listed	before	agency	07-missing-never-received	Revista ficticia 07-missing-never-received		FIC	No. 1	41	2026-12-06	2026-12-06	0		
+listed	before	agency	08-missing-sold-out	Revista ficticia 08-missing-sold-out		FIC	No. 1	42	2026-12-06	2026-12-06	0		
+listed	before	agency	09-missing-damaged	Revista ficticia 09-missing-damaged		FIC	No. 1	43	2026-12-06	2026-12-06	0		
+listed	before	agency	10-missing-lost	Revista ficticia 10-missing-lost		FIC	No. 1	44	2026-12-06	2026-12-06	0		
+listed	before	agency	13-closed-late	Revista ficticia 13-closed-late		FIC	No. 1	3	2026-12-06	2026-12-06	0		
+listed	before	bookshop	14-inactive-vendor	Revista ficticia 14-inactive-vendor		FIC	No. 1	3	2026-12-06	2026-12-06	0		
+listed	before	no-contact	15-no-claims-contact	Revista ficticia 15-no-claims-contact		FIC	No. 1	3	2026-12-06	2026-12-06	0		
+listed	before	closed-only	16-closed-only	Revista ficticia 16-closed-only		FIC	No. 1	3	2026-12-06	2026-12-06	0		
+mail	claim-1	periodicos@example.org	bia@example.org	ana@example.org, duda@example.org	respostas@example.org	Reclamacao ficticia
+mail-recipients	claim-1	ana@example.org duda@example.org bia@example.org
+claimed	claim-1	agency	01-expected-yesterday 02-expected-today 04-late 05-claimed 06-missing 07-missing-never-received
+issue	claim-1	01-expected-yesterday	No. 1	7	2026-12-10	2026-12-10	1	2026-12-11	Nota ficticia
+issue	claim-1	01-expected-yesterday	No. 2	1	2027-01-10	2027-01-10	0		Nota ficticia
+missing	claim-1	01-expected-yesterday	
+issue	claim-1	02-expected-today	No. 1	7	2026-12-11	2026-12-11	1	2026-12-11	
+issue	claim-1	02-expected-today	No. 2	1	2027-01-11	2027-01-11	0		
+missing	claim-1	02-expected-today	
+issue	claim-1	03-expected-tomorrow	No. 1	1	2026-12-12	2026-12-12	0		
+missing	claim-1	03-expected-tomorrow	
+issue	claim-1	04-late	No. 1	7	2026-12-06	2026-12-06	1	2026-12-11	
+issue	claim-1	04-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	04-late	
+issue	claim-1	05-claimed	No. 1	7	2026-12-06	2026-12-06	1	2026-12-11	
+issue	claim-1	05-claimed	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	05-claimed	
+issue	claim-1	06-missing	No. 1	7	2026-12-06	2026-12-06	1	2026-12-11	
+issue	claim-1	06-missing	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	06-missing	
+issue	claim-1	07-missing-never-received	No. 1	7	2026-12-06	2026-12-06	1	2026-12-11	
+issue	claim-1	07-missing-never-received	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	07-missing-never-received	
+issue	claim-1	08-missing-sold-out	No. 1	42	2026-12-06	2026-12-06	0		
+issue	claim-1	08-missing-sold-out	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	08-missing-sold-out	No. 1
+issue	claim-1	09-missing-damaged	No. 1	43	2026-12-06	2026-12-06	0		
+issue	claim-1	09-missing-damaged	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	09-missing-damaged	No. 1
+issue	claim-1	10-missing-lost	No. 1	44	2026-12-06	2026-12-06	0		
+issue	claim-1	10-missing-lost	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	10-missing-lost	No. 1
+issue	claim-1	11-arrived	No. 1	2	2026-12-06	2026-12-06	0		
+issue	claim-1	11-arrived	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	11-arrived	
+issue	claim-1	12-not-issued	No. 1	5	2026-12-06	2026-12-06	0		
+issue	claim-1	12-not-issued	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	12-not-issued	not issued No. 1
+issue	claim-1	13-closed-late	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-1	13-closed-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	13-closed-late	
+issue	claim-1	14-inactive-vendor	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-1	14-inactive-vendor	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	14-inactive-vendor	
+issue	claim-1	15-no-claims-contact	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-1	15-no-claims-contact	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	15-no-claims-contact	
+issue	claim-1	16-closed-only	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-1	16-closed-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	16-closed-only	
+issue	claim-1	17-arrived-only	No. 1	2	2026-12-06	2026-12-06	0		
+issue	claim-1	17-arrived-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-1	17-arrived-only	
+mail	claim-2	periodicos@example.org	bia@example.org	ana@example.org, duda@example.org	respostas@example.org	Reclamacao ficticia
+mail-recipients	claim-2	ana@example.org duda@example.org bia@example.org
+claimed	claim-2	agency	01-expected-yesterday 02-expected-today 04-late 05-claimed 06-missing 07-missing-never-received
+issue	claim-2	01-expected-yesterday	No. 1	7	2026-12-10	2026-12-10	2	2026-12-11	Nota ficticia
+issue	claim-2	01-expected-yesterday	No. 2	1	2027-01-10	2027-01-10	0		Nota ficticia
+missing	claim-2	01-expected-yesterday	
+issue	claim-2	02-expected-today	No. 1	7	2026-12-11	2026-12-11	2	2026-12-11	
+issue	claim-2	02-expected-today	No. 2	1	2027-01-11	2027-01-11	0		
+missing	claim-2	02-expected-today	
+issue	claim-2	03-expected-tomorrow	No. 1	1	2026-12-12	2026-12-12	0		
+missing	claim-2	03-expected-tomorrow	
+issue	claim-2	04-late	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-2	04-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	04-late	
+issue	claim-2	05-claimed	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-2	05-claimed	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	05-claimed	
+issue	claim-2	06-missing	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-2	06-missing	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	06-missing	
+issue	claim-2	07-missing-never-received	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-2	07-missing-never-received	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	07-missing-never-received	
+issue	claim-2	08-missing-sold-out	No. 1	42	2026-12-06	2026-12-06	0		
+issue	claim-2	08-missing-sold-out	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	08-missing-sold-out	No. 1
+issue	claim-2	09-missing-damaged	No. 1	43	2026-12-06	2026-12-06	0		
+issue	claim-2	09-missing-damaged	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	09-missing-damaged	No. 1
+issue	claim-2	10-missing-lost	No. 1	44	2026-12-06	2026-12-06	0		
+issue	claim-2	10-missing-lost	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	10-missing-lost	No. 1
+issue	claim-2	11-arrived	No. 1	2	2026-12-06	2026-12-06	0		
+issue	claim-2	11-arrived	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	11-arrived	
+issue	claim-2	12-not-issued	No. 1	5	2026-12-06	2026-12-06	0		
+issue	claim-2	12-not-issued	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	12-not-issued	not issued No. 1
+issue	claim-2	13-closed-late	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-2	13-closed-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	13-closed-late	
+issue	claim-2	14-inactive-vendor	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-2	14-inactive-vendor	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	14-inactive-vendor	
+issue	claim-2	15-no-claims-contact	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-2	15-no-claims-contact	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	15-no-claims-contact	
+issue	claim-2	16-closed-only	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-2	16-closed-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	16-closed-only	
+issue	claim-2	17-arrived-only	No. 1	2	2026-12-06	2026-12-06	0		
+issue	claim-2	17-arrived-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-2	17-arrived-only	
+mail	claim-3	biblioteca@example.org	livraria@example.org			Reclamacao ficticia
+mail-recipients	claim-3	livraria@example.org
+claimed	claim-3	bookshop	14-inactive-vendor
+issue	claim-3	01-expected-yesterday	No. 1	7	2026-12-10	2026-12-10	2	2026-12-11	Nota ficticia
+issue	claim-3	01-expected-yesterday	No. 2	1	2027-01-10	2027-01-10	0		Nota ficticia
+missing	claim-3	01-expected-yesterday	
+issue	claim-3	02-expected-today	No. 1	7	2026-12-11	2026-12-11	2	2026-12-11	
+issue	claim-3	02-expected-today	No. 2	1	2027-01-11	2027-01-11	0		
+missing	claim-3	02-expected-today	
+issue	claim-3	03-expected-tomorrow	No. 1	1	2026-12-12	2026-12-12	0		
+missing	claim-3	03-expected-tomorrow	
+issue	claim-3	04-late	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-3	04-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	04-late	
+issue	claim-3	05-claimed	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-3	05-claimed	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	05-claimed	
+issue	claim-3	06-missing	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-3	06-missing	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	06-missing	
+issue	claim-3	07-missing-never-received	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-3	07-missing-never-received	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	07-missing-never-received	
+issue	claim-3	08-missing-sold-out	No. 1	42	2026-12-06	2026-12-06	0		
+issue	claim-3	08-missing-sold-out	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	08-missing-sold-out	No. 1
+issue	claim-3	09-missing-damaged	No. 1	43	2026-12-06	2026-12-06	0		
+issue	claim-3	09-missing-damaged	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	09-missing-damaged	No. 1
+issue	claim-3	10-missing-lost	No. 1	44	2026-12-06	2026-12-06	0		
+issue	claim-3	10-missing-lost	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	10-missing-lost	No. 1
+issue	claim-3	11-arrived	No. 1	2	2026-12-06	2026-12-06	0		
+issue	claim-3	11-arrived	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	11-arrived	
+issue	claim-3	12-not-issued	No. 1	5	2026-12-06	2026-12-06	0		
+issue	claim-3	12-not-issued	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	12-not-issued	not issued No. 1
+issue	claim-3	13-closed-late	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-3	13-closed-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	13-closed-late	
+issue	claim-3	14-inactive-vendor	No. 1	7	2026-12-06	2026-12-06	1	2026-12-11	
+issue	claim-3	14-inactive-vendor	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	14-inactive-vendor	
+issue	claim-3	15-no-claims-contact	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-3	15-no-claims-contact	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	15-no-claims-contact	
+issue	claim-3	16-closed-only	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-3	16-closed-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	16-closed-only	
+issue	claim-3	17-arrived-only	No. 1	2	2026-12-06	2026-12-06	0		
+issue	claim-3	17-arrived-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-3	17-arrived-only	
+refused	claim-4	no-contact	15-no-claims-contact	no_email
+issue	claim-4	01-expected-yesterday	No. 1	7	2026-12-10	2026-12-10	2	2026-12-11	Nota ficticia
+issue	claim-4	01-expected-yesterday	No. 2	1	2027-01-10	2027-01-10	0		Nota ficticia
+missing	claim-4	01-expected-yesterday	
+issue	claim-4	02-expected-today	No. 1	7	2026-12-11	2026-12-11	2	2026-12-11	
+issue	claim-4	02-expected-today	No. 2	1	2027-01-11	2027-01-11	0		
+missing	claim-4	02-expected-today	
+issue	claim-4	03-expected-tomorrow	No. 1	1	2026-12-12	2026-12-12	0		
+missing	claim-4	03-expected-tomorrow	
+issue	claim-4	04-late	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-4	04-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	04-late	
+issue	claim-4	05-claimed	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-4	05-claimed	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	05-claimed	
+issue	claim-4	06-missing	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-4	06-missing	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	06-missing	
+issue	claim-4	07-missing-never-received	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+issue	claim-4	07-missing-never-received	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	07-missing-never-received	
+issue	claim-4	08-missing-sold-out	No. 1	42	2026-12-06	2026-12-06	0		
+issue	claim-4	08-missing-sold-out	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	08-missing-sold-out	No. 1
+issue	claim-4	09-missing-damaged	No. 1	43	2026-12-06	2026-12-06	0		
+issue	claim-4	09-missing-damaged	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	09-missing-damaged	No. 1
+issue	claim-4	10-missing-lost	No. 1	44	2026-12-06	2026-12-06	0		
+issue	claim-4	10-missing-lost	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	10-missing-lost	No. 1
+issue	claim-4	11-arrived	No. 1	2	2026-12-06	2026-12-06	0		
+issue	claim-4	11-arrived	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	11-arrived	
+issue	claim-4	12-not-issued	No. 1	5	2026-12-06	2026-12-06	0		
+issue	claim-4	12-not-issued	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	12-not-issued	not issued No. 1
+issue	claim-4	13-closed-late	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-4	13-closed-late	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	13-closed-late	
+issue	claim-4	14-inactive-vendor	No. 1	7	2026-12-06	2026-12-06	1	2026-12-11	
+issue	claim-4	14-inactive-vendor	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	14-inactive-vendor	
+issue	claim-4	15-no-claims-contact	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-4	15-no-claims-contact	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	15-no-claims-contact	
+issue	claim-4	16-closed-only	No. 1	3	2026-12-06	2026-12-06	0		
+issue	claim-4	16-closed-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	16-closed-only	
+issue	claim-4	17-arrived-only	No. 1	2	2026-12-06	2026-12-06	0		
+issue	claim-4	17-arrived-only	No. 2	1	2027-01-06	2027-01-06	0		
+missing	claim-4	17-arrived-only	
+offered	after	Agencia Ficticia	10
+offered	after	Distribuidora Sem Contato	1
+offered	after	Livraria Imaginaria	1
+listed	after	agency	01-expected-yesterday	Revista ficticia 01-expected-yesterday	1234-5679	FIC	No. 1	7	2026-12-10	2026-12-10	2	2026-12-11	Nota ficticia
+listed	after	agency	02-expected-today	Revista ficticia 02-expected-today		FIC	No. 1	7	2026-12-11	2026-12-11	2	2026-12-11	
+listed	after	agency	04-late	Revista ficticia 04-late		FIC	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+listed	after	agency	05-claimed	Revista ficticia 05-claimed		FIC	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+listed	after	agency	06-missing	Revista ficticia 06-missing		FIC	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+listed	after	agency	07-missing-never-received	Revista ficticia 07-missing-never-received		FIC	No. 1	7	2026-12-06	2026-12-06	2	2026-12-11	
+listed	after	agency	08-missing-sold-out	Revista ficticia 08-missing-sold-out		FIC	No. 1	42	2026-12-06	2026-12-06	0		
+listed	after	agency	09-missing-damaged	Revista ficticia 09-missing-damaged		FIC	No. 1	43	2026-12-06	2026-12-06	0		
+listed	after	agency	10-missing-lost	Revista ficticia 10-missing-lost		FIC	No. 1	44	2026-12-06	2026-12-06	0		
+listed	after	agency	13-closed-late	Revista ficticia 13-closed-late		FIC	No. 1	3	2026-12-06	2026-12-06	0		
+listed	after	bookshop	14-inactive-vendor	Revista ficticia 14-inactive-vendor		FIC	No. 1	7	2026-12-06	2026-12-06	1	2026-12-11	
+listed	after	no-contact	15-no-claims-contact	Revista ficticia 15-no-claims-contact		FIC	No. 1	3	2026-12-06	2026-12-06	0		
+listed	after	closed-only	16-closed-only	Revista ficticia 16-closed-only		FIC	No. 1	3	2026-12-06	2026-12-06	0		

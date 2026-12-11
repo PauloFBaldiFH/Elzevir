@@ -133,4 +133,72 @@ pub struct OpacOwnList<'a> {
     pub forms: Option<OwnListForms>,
     /// The titles of this page the patron may take out; empty when they may not.
     pub removable: Vec<RemovableTitle>,
+    /// "Share", for the owner while the library lets patrons share lists (item 22).
+    pub sharing: Option<OwnListSharing>,
+}
+
+/// The owner's "Share" on a list's page (item 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnListSharing {
+    /// The link just made, shown once: the server keeps only its key's hash.
+    pub link: Option<String>,
+    /// How many links wait, in words; `None` when none does.
+    pub waiting: Option<String>,
+}
+
+/// A list "Save to a list" may add to (item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddingChoice {
+    /// The value of its radio button: the list's number.
+    pub value: String,
+    /// Its name.
+    pub name: String,
+    /// For a list shared with the patron, who shares it, in words.
+    pub owner: Option<String>,
+}
+
+/// `GET` and `POST /conta/listas/adicionar`: saving records to one of the patron's lists
+/// or to a new one (item 19).
+#[derive(Template)]
+#[template(path = "opac_list_adding.html")]
+pub struct OpacListAdding<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The account's form token.
+    pub csrf: &'a str,
+    /// Why nothing can be saved yet, or why saving was refused.
+    pub notice: Option<Notice>,
+    /// The records to save, each with its title; empty when none could be taken.
+    pub records: Vec<RemovableTitle>,
+    /// The lists the patron may add to.
+    pub lists: Vec<AddingChoice>,
+    /// The radio button chosen: a list's number, or `nova` for a new list.
+    pub chosen: String,
+    /// The new list's name, as typed.
+    pub name: String,
+}
+
+/// A list as an invitation link shows it (item 23).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvitedList {
+    /// What the page says about it: who shares it, or only its name.
+    pub text: String,
+    /// The link's key, which "Accept" sends.
+    pub key: String,
+}
+
+/// `GET` and `POST /conta/listas/convite`: accepting an invitation link (item 23).
+#[derive(Template)]
+#[template(path = "opac_list_invitation.html")]
+pub struct OpacListInvitation<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The account's form token.
+    pub csrf: &'a str,
+    /// Why the link cannot be accepted.
+    pub notice: Option<Notice>,
+    /// The list, while the link can be accepted.
+    pub invited: Option<InvitedList>,
+    /// The list's page, when the patron owns or shares it already.
+    pub href: Option<String>,
 }

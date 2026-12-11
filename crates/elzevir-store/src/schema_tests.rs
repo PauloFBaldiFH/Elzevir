@@ -698,10 +698,10 @@ fn migration_160_takes_the_claim_text_and_keeps_the_librarys_texts() {
 }
 
 #[test]
-fn migration_162_brings_the_factory_spine_design_on_the_factory_sheet() {
+fn migration_163_brings_the_factory_spine_design_on_the_factory_sheet() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 162, false).unwrap();
+    migrate_range(&mut connection, 60, 163, false).unwrap();
     let (factory, name, sheet, design): (String, Option<String>, String, String) = connection
         .query_row(
             "SELECT d.factory, d.name, s.factory, d.design

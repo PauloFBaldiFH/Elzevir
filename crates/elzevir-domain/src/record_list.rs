@@ -16,6 +16,17 @@ pub const MAX_ENTRIES: usize = 5_000;
 /// The most lists one patron owns (item 4). Koha has no limit.
 pub const MAX_PATRON_LISTS: usize = 100;
 
+/// The most invitation links one list has waiting (item 22). Koha has no limit.
+pub const MAX_WAITING_LINKS: usize = 20;
+
+/// The most patrons one list is shared with (item 23). Koha has no limit.
+pub const MAX_SHAREES: usize = 50;
+
+/// How long an invitation link works, in seconds: 14 days (item 22).
+///
+/// Koha: `Koha::Virtualshelfshare::SHARE_INVITATION_EXPIRY_DAYS`, 14.
+pub const LINK_SECONDS: i64 = 14 * 24 * 60 * 60;
+
 /// Who a list belongs to: the library, whose lists staff publish in the OPAC (items 8 to
 /// 14), or one patron, whose lists are private (items 15 to 20).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -213,6 +224,12 @@ pub enum ListRefusal {
     /// The patron would own more than [`MAX_PATRON_LISTS`].
     #[error("a patron owns at most {MAX_PATRON_LISTS} lists")]
     TooManyLists,
+    /// The list would have more than [`MAX_WAITING_LINKS`] links waiting.
+    #[error("a list has at most {MAX_WAITING_LINKS} links waiting")]
+    TooManyLinks,
+    /// The list would be shared with more than [`MAX_SHAREES`] patrons.
+    #[error("a list is shared with at most {MAX_SHAREES} patrons")]
+    TooManySharees,
 }
 
 impl ListRefusal {
@@ -225,6 +242,8 @@ impl ListRefusal {
             Self::NameTaken => "list-error-name-taken",
             Self::TooManyEntries => "list-error-too-many-entries",
             Self::TooManyLists => "list-error-too-many-lists",
+            Self::TooManyLinks => "list-error-too-many-links",
+            Self::TooManySharees => "list-error-too-many-sharees",
         }
     }
 }
@@ -254,6 +273,38 @@ pub const fn one_more_list(owned: usize) -> Result<(), ListRefusal> {
     } else {
         Ok(())
     }
+}
+
+/// Whether a list with `waiting` links that still work may have one more (item 22).
+///
+/// # Errors
+///
+/// [`ListRefusal::TooManyLinks`] when [`MAX_WAITING_LINKS`] wait already.
+pub const fn one_more_link(waiting: usize) -> Result<(), ListRefusal> {
+    if waiting >= MAX_WAITING_LINKS {
+        Err(ListRefusal::TooManyLinks)
+    } else {
+        Ok(())
+    }
+}
+
+/// Whether a list shared with `sharees` patrons may be shared with one more (item 23).
+///
+/// # Errors
+///
+/// [`ListRefusal::TooManySharees`] when it is shared with [`MAX_SHAREES`] already.
+pub const fn one_more_sharee(sharees: usize) -> Result<(), ListRefusal> {
+    if sharees >= MAX_SHAREES {
+        Err(ListRefusal::TooManySharees)
+    } else {
+        Ok(())
+    }
+}
+
+/// The moment a link made at `made` (in seconds) stops working (item 22).
+#[must_use]
+pub const fn link_expires(made: i64) -> i64 {
+    made.saturating_add(LINK_SECONDS)
 }
 
 #[cfg(test)]
@@ -365,5 +416,15 @@ mod tests {
                 prop_assert!(name.same_as(&text));
             }
         }
+    }
+
+    #[test]
+    fn a_list_has_up_to_twenty_links_and_fifty_sharees_and_a_link_works_fourteen_days() {
+        assert_eq!(one_more_link(19), Ok(()));
+        assert_eq!(one_more_link(20), Err(ListRefusal::TooManyLinks));
+        assert_eq!(one_more_sharee(49), Ok(()));
+        assert_eq!(one_more_sharee(50), Err(ListRefusal::TooManySharees));
+        assert_eq!(link_expires(1_000), 1_000 + 1_209_600);
+        assert_eq!(link_expires(i64::MAX), i64::MAX);
     }
 }

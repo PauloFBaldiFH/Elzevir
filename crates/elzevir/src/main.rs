@@ -779,6 +779,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         record_local_use: loaded.record_local_use,
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
+        list_sharing: loaded.list_sharing.clone(),
         numbers: loaded.numbers.clone(),
         cover_hosts: loaded
             .covers

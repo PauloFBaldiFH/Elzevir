@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's own lists, as commands and a read port (docs/specs/opac/lists.md, items 15
-//! to 18 and 20). A patron list is private: its owner and the patrons it is shared with
+//! to 18, 20 and, for sharing by link, 22 and 23). A patron list is private: its owner and the patrons it is shared with
 //! see it, and no one else learns it exists.
 //!
 //! Who may do what is pure, in [`elzevir_domain::record_list::may`]; the writer finds how
@@ -79,15 +79,36 @@ pub enum PatronListChange {
         /// The list.
         list: ListId,
     },
+    /// A new invitation link to the list, working for 14 days from the command's moment;
+    /// the owner's only (item 22). The server keeps only the key's hash.
+    Invite {
+        /// The list.
+        list: ListId,
+        /// SHA-256 of the link's key, in lowercase hexadecimal.
+        key_hash: String,
+    },
+    /// Every link of the list that waits stops working; the owner's only (item 22).
+    CancelInvitations {
+        /// The list.
+        list: ListId,
+    },
+    /// The patron accepts the link whose key has this hash and shares its list (item 23).
+    Accept {
+        /// SHA-256 of the link's key, in lowercase hexadecimal.
+        key_hash: String,
+    },
 }
 
 impl PatronListChange {
-    /// The list changed, `None` for a new one.
+    /// The list changed, `None` for a new one and for a link accepted, which names only
+    /// its key's hash.
     #[must_use]
     pub const fn list(&self) -> Option<ListId> {
         match self {
-            Self::Create { .. } => None,
+            Self::Create { .. } | Self::Accept { .. } => None,
             Self::Rename { list, .. }
+            | Self::Invite { list, .. }
+            | Self::CancelInvitations { list }
             | Self::SetSort { list, .. }
             | Self::SetWhoMayChange { list, .. }
             | Self::Add { list, .. }
@@ -107,6 +128,9 @@ impl PatronListChange {
             Self::Add { .. } => "add",
             Self::Remove { .. } => "remove",
             Self::Delete { .. } => "delete",
+            Self::Invite { .. } => "invite",
+            Self::CancelInvitations { .. } => "cancel_invitations",
+            Self::Accept { .. } => "accept",
         }
     }
 }
@@ -152,6 +176,15 @@ pub enum PatronListRefusal {
     /// No Instance the OPAC shows has this number (item 19).
     #[error("there is no Instance {}", .0.0)]
     UnknownInstance(InstanceId),
+    /// No link has this key, or it was used or is past its time (item 23).
+    #[error("the link no longer works")]
+    LinkGone,
+    /// The patron accepting a link owns its list (item 23).
+    #[error("list {} is the patron's own", .0.0)]
+    OwnList(ListId),
+    /// The patron accepting a link shares its list already (item 23).
+    #[error("list {} is shared with the patron already", .0.0)]
+    AlreadyShared(ListId),
 }
 
 impl PatronListRefusal {
@@ -163,6 +196,9 @@ impl PatronListRefusal {
             Self::Unknown(_) => "list-error-unknown",
             Self::OwnerOnly(_) => "list-error-owner-only",
             Self::UnknownInstance(_) => "list-error-unknown-instance",
+            Self::LinkGone => "list-error-link-gone",
+            Self::OwnList(_) => "list-error-own-list",
+            Self::AlreadyShared(_) => "list-error-already-shared",
         }
     }
 }
@@ -192,6 +228,8 @@ pub struct PatronListLine {
     pub sort: ListSort,
     /// Whether the patron owns it or it is shared with them.
     pub standing: ListStanding,
+    /// Who may add and remove titles.
+    pub who_may_change: WhoMayChange,
     /// The owner's given name, for a list shared with the patron.
     pub owner_name: Option<String>,
     /// Its entries, those hidden from the OPAC included; the pages count what readers see.
@@ -221,6 +259,17 @@ pub struct PatronList {
     pub entries: Vec<ListEntry>,
 }
 
+/// A list as an invitation link shows it to the patron who opens it (item 23).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invitation {
+    /// The list.
+    pub list: ListId,
+    /// Its name.
+    pub name: String,
+    /// Its owner's given name.
+    pub owner_name: Option<String>,
+}
+
 /// Patrons' own lists, read and changed.
 pub trait PatronLists: Send + Sync {
     /// The lists `patron` owns, then those shared with them, each by name without regard
@@ -240,6 +289,29 @@ pub trait PatronLists: Send + Sync {
         patron: PatronId,
         id: ListId,
     ) -> Result<Option<PatronList>, PatronListsError>;
+
+    /// How many links of list `id` wait at `at`, when `patron` owns it; 0 otherwise
+    /// (item 22).
+    ///
+    /// # Errors
+    /// [`PatronListsError::Unavailable`] when storage fails.
+    fn waiting_links(
+        &self,
+        patron: PatronId,
+        id: ListId,
+        at: Timestamp,
+    ) -> Result<usize, PatronListsError>;
+
+    /// The list of the link whose key has hash `key_hash`, when the link still works at
+    /// `at` (item 23).
+    ///
+    /// # Errors
+    /// [`PatronListsError::Unavailable`] when storage fails.
+    fn invitation(
+        &self,
+        key_hash: &str,
+        at: Timestamp,
+    ) -> Result<Option<Invitation>, PatronListsError>;
 
     /// Applies `command` for its patron, waiting for the writer.
     ///
@@ -277,6 +349,13 @@ mod tests {
             ..command
         };
         assert_eq!(created.audited(), (PatronId(7), None, "create"));
+        let accepted = PatronListCommand {
+            change: PatronListChange::Accept {
+                key_hash: "ab".repeat(32),
+            },
+            ..created
+        };
+        assert_eq!(accepted.audited(), (PatronId(7), None, "accept"));
     }
 
     #[test]
@@ -286,6 +365,9 @@ mod tests {
             PatronListRefusal::Unknown(ListId(1)),
             PatronListRefusal::OwnerOnly(ListId(1)),
             PatronListRefusal::UnknownInstance(InstanceId(1)),
+            PatronListRefusal::LinkGone,
+            PatronListRefusal::OwnList(ListId(1)),
+            PatronListRefusal::AlreadyShared(ListId(1)),
         ];
         let keys: std::collections::BTreeSet<_> = refusals
             .iter()

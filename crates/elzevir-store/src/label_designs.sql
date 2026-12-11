@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 162: label designs (docs/specs/catalog/labels.md, items 32 to 38). The design itself is
+-- 163: label designs (docs/specs/catalog/labels.md, items 32 to 38). The design itself is
 -- one JSON document the domain checks before it is written (`Design::refusals`), as page
 -- blocks are; the columns keep what the store compares: the name, the preferred sheet
 -- and the state. A factory design keeps its name in Fluent while `name` is empty.
