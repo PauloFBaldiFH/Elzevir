@@ -13,3 +13,6 @@ crates/elzevir-marc/tests/data/** -text
 
 # Acceptance inputs preserve the original bytes, including legacy line endings.
 samples-import-tool/** -text
+
+# Fonts are binary.
+*.ttf binary
