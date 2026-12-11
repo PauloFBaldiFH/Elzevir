@@ -102,7 +102,9 @@ fn refusal_page(state: &AppState, csrf: &str, refusal: PatronListRefusal) -> Res
         PatronListRefusal::LinkGone
         | PatronListRefusal::Unknown(_)
         | PatronListRefusal::OwnerOnly(_)
-        | PatronListRefusal::UnknownInstance(_) => {
+        | PatronListRefusal::UnknownInstance(_)
+        | PatronListRefusal::NotSharee(_)
+        | PatronListRefusal::OwnerStays(_) => {
             page(state, csrf, (notice, None, None), StatusCode::GONE)
         }
     }

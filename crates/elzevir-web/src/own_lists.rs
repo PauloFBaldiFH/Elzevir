@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's own lists in their account (docs/specs/opac/lists.md, items 15, 17, 18 and
-//! 22): "My lists", one list's page, the owner's forms and their invitation links. A list the patron neither owns nor
-//! shares answers 404, so its existence is not told to strangers.
+//! 22 to 25): "My lists", one list's page, the owner's forms, their invitation links and
+//! the people they share with. A list the patron neither owns nor shares answers 404, so
+//! its existence is not told to strangers.
 
 use std::sync::Arc;
 
@@ -14,15 +15,18 @@ use elzevir_app::opac_lists::{OwnListPage, own_list, own_lists};
 use elzevir_app::password_recovery::key_hash;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patron_lists::{
-    PatronListChange, PatronListCommand, PatronListOutput, PatronListRefusal, PatronLists,
-    PatronListsError,
+    ListSharee, PatronListChange, PatronListCommand, PatronListOutput, PatronListRefusal,
+    PatronLists, PatronListsError,
 };
 use elzevir_app::record_lists::ListId;
 use elzevir_domain::catalog::InstanceId;
-use elzevir_domain::record_list::{ListAct, ListName, ListSort, ListStanding, WhoMayChange, may};
+use elzevir_domain::patron::PatronId;
+use elzevir_domain::record_list::{
+    ListAct, ListName, ListRefusal, ListSort, ListStanding, WhoMayChange, may,
+};
 use elzevir_web_templates::{
     I18n, Notice, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing,
-    RemovableTitle,
+    RemovableTitle, SharedWith,
 };
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -107,6 +111,9 @@ pub(crate) struct ListsParams {
     /// The name of the list just deleted.
     #[serde(default)]
     apagada: Option<String>,
+    /// The name of the shared list just left.
+    #[serde(default)]
+    saiu: Option<String>,
 }
 
 /// `GET /conta/listas`: the patron's lists, then those shared with them (item 15).
@@ -120,9 +127,11 @@ pub(crate) async fn lists(
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
-    let notice = params
-        .apagada
-        .map(|name| ok(t.get_with("opac-own-list-deleted", "name", &name)));
+    let notice = match (params.apagada, params.saiu) {
+        (Some(name), _) => Some(ok(t.get_with("opac-own-list-deleted", "name", &name))),
+        (None, Some(name)) => Some(ok(t.get_with("opac-own-list-left", "name", &name))),
+        (None, None) => None,
+    };
     lists_page(
         &state,
         &session,
@@ -321,6 +330,8 @@ pub(crate) async fn show(
         Some("adicionados") => Some(ok(t.get("opac-own-list-added"))),
         Some("aceita") => Some(ok(t.get("opac-own-list-accepted"))),
         Some("convites_cancelados") => Some(ok(t.get("opac-own-list-links-cancelled"))),
+        Some("pessoa_removida") => Some(ok(t.get("opac-own-list-sharee-removed"))),
+        Some("passada") => Some(ok(t.get("opac-own-list-passed"))),
         _ => None,
     };
     list_page(&state, &session, &shown, (notice, None), None)
@@ -348,7 +359,9 @@ fn list_page(
                 &[("count", u64::try_from(waiting).unwrap_or(u64::MAX))],
             )
         }),
+        sharees: shared_with(state, &shown.sharees),
     });
+    let leave = state.inner.config.list_sharing.is_some() && shown.standing == ListStanding::Sharee;
     let href = page_of(shown.page.id);
     let (previous, next) = page_links(&href, &shown.page);
     let rows: Vec<_> = shown
@@ -389,8 +402,32 @@ fn list_page(
         removable,
         href,
         sharing,
+        leave,
     });
     answered(page, refusal)
+}
+
+/// The people a list is shared with, as its owner sees them (item 24).
+fn shared_with(state: &AppState, sharees: &[ListSharee]) -> Vec<SharedWith> {
+    let t = &state.inner.i18n;
+    let zone = &state.inner.config.time_zone;
+    sharees
+        .iter()
+        .map(|sharee| {
+            let name = sharee
+                .name
+                .clone()
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or_else(|| t.get("opac-own-list-sharee-unnamed"));
+            let day = crate::patrons::shown(t, sharee.accepted_at.to_zoned(zone.clone()).date());
+            SharedWith {
+                patron: sharee.patron.0,
+                since: t.get_with("opac-own-list-sharee-since", "date", &day),
+                passing: t.get_with("opac-own-list-pass-warning", "name", &name),
+                name,
+            }
+        })
+        .collect()
 }
 
 /// What a posted form of a list's page asks, once read.
@@ -407,6 +444,31 @@ enum Asked {
     Invite,
     /// The links waiting stop working (item 22).
     CancelInvitations,
+    /// The list is no longer shared with this patron (item 24).
+    RemoveSharee(PatronId),
+    /// The patron stops sharing the list (item 24).
+    Leave,
+    /// The list passes to this sharee (item 25).
+    Transfer(PatronId),
+}
+
+impl Asked {
+    /// Whether it belongs to sharing, which answers 404 while the library keeps it off
+    /// (item 21).
+    fn shares(&self) -> bool {
+        !matches!(self, Self::Details { .. } | Self::Remove(_))
+    }
+
+    /// The notice after it is done, in the page's query.
+    fn notice(&self) -> &'static str {
+        match self {
+            Self::Remove(_) => "removidos",
+            Self::CancelInvitations => "convites_cancelados",
+            Self::RemoveSharee(_) => "pessoa_removida",
+            Self::Transfer(_) => "passada",
+            Self::Details { .. } | Self::Invite | Self::Leave => "salva",
+        }
+    }
 }
 
 /// Reads the posted pairs; `None` for a form no page sends.
@@ -435,6 +497,11 @@ fn asked(pairs: &[(String, String)]) -> Option<Asked> {
             .map(Asked::Remove),
         "compartilhar" => Some(Asked::Invite),
         "cancelar_convites" => Some(Asked::CancelInvitations),
+        "remover_pessoa" => Some(Asked::RemoveSharee(PatronId(
+            value("leitor")?.parse().ok()?,
+        ))),
+        "passar" => Some(Asked::Transfer(PatronId(value("leitor")?.parse().ok()?))),
+        "sair" => Some(Asked::Leave),
         _ => None,
     }
 }
@@ -464,12 +531,18 @@ fn planned(shown: &OwnListPage, asked: Asked) -> Result<Vec<PatronListChange>, P
         // `share` makes the key of a link and answers with it.
         Asked::Invite => {}
         Asked::CancelInvitations => changes.push(PatronListChange::CancelInvitations { list }),
+        Asked::RemoveSharee(sharee) => {
+            changes.push(PatronListChange::RemoveSharee { list, sharee });
+        }
+        Asked::Leave => changes.push(PatronListChange::Leave { list }),
+        Asked::Transfer(to) => changes.push(PatronListChange::Transfer { list, to }),
     }
     Ok(changes)
 }
 
-/// `POST /conta/listas/{id}`: the owner's changes and taking titles out (item 18); 404
-/// for a list the patron neither owns nor shares, 403 for a change only its owner makes.
+/// `POST /conta/listas/{id}`: the owner's changes, taking titles out (item 18) and, while
+/// the library lets patrons share lists, sharing (items 22 to 25); 404 for a list the
+/// patron neither owns nor shares, 403 for a change only its owner makes.
 pub(crate) async fn change(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -490,57 +563,49 @@ pub(crate) async fn change(
     let Some(asked) = asked(&pairs) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let sharing = matches!(asked, Asked::Invite | Asked::CancelInvitations);
-    if sharing && state.inner.config.list_sharing.is_none() {
+    if asked.shares() && state.inner.config.list_sharing.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
     if matches!(asked, Asked::Invite) {
         return share(&state, &session, lists, ListId(id)).await;
     }
-    let notice = match asked {
-        Asked::Remove(_) => "removidos",
-        Asked::CancelInvitations => "convites_cancelados",
-        Asked::Details { .. } | Asked::Invite => "salva",
-    };
-    let typed = match &asked {
-        Asked::Details { name, .. } => Some(name.clone()),
-        Asked::Remove(_) | Asked::Invite | Asked::CancelInvitations => None,
+    let notice = asked.notice();
+    let (typed, leaving, passing) = match &asked {
+        Asked::Details { name, .. } => (Some(name.clone()), false, false),
+        Asked::Leave => (None, true, false),
+        Asked::Transfer(_) => (None, false, true),
+        _ => (None, false, false),
     };
     let shown = match read_page(&state, Arc::clone(&lists), &session, ListId(id), (None, 1)).await {
         Ok(Some(shown)) => shown,
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(response) => return response,
     };
-    let (changes, mut refusal) = match planned(&shown.list, asked) {
-        Ok(changes) => (changes, None),
-        Err(refusal) => (Vec::new(), Some(refusal)),
+    let refusal = match planned(&shown.list, asked) {
+        Ok(changes) => match apply(&lists, &session, changes).await {
+            Ok(refusal) => refusal,
+            Err(response) => return *response,
+        },
+        Err(refusal) => Some(refusal),
     };
-    for change in changes {
-        match send(Arc::clone(&lists), &session, change).await {
-            Ok(_) => {}
-            Err(PatronListsError::Refused(
-                PatronListRefusal::Unknown(_)
-                | PatronListRefusal::UnknownInstance(_)
-                | PatronListRefusal::LinkGone
-                | PatronListRefusal::OwnList(_)
-                | PatronListRefusal::AlreadyShared(_),
-            )) => return StatusCode::NOT_FOUND.into_response(),
-            Err(PatronListsError::Refused(PatronListRefusal::OwnerOnly(_))) => {
-                return StatusCode::FORBIDDEN.into_response();
-            }
-            Err(PatronListsError::Refused(invalid @ PatronListRefusal::Invalid(_))) => {
-                refusal = Some(invalid);
-                break;
-            }
-            Err(PatronListsError::Busy | PatronListsError::Unavailable(_)) => {
-                return StatusCode::SERVICE_UNAVAILABLE.into_response();
-            }
-        }
-    }
     let Some(refusal) = refusal else {
+        if leaving {
+            let query = serde_urlencoded::to_string([("saiu", shown.list.page.name.as_str())])
+                .unwrap_or_default();
+            return Redirect::to(&format!("{LISTS}?{query}")).into_response();
+        }
         return Redirect::to(&format!("{}?aviso={notice}", page_of(ListId(id)))).into_response();
     };
     let t = &state.inner.i18n;
+    let key = match refusal {
+        PatronListRefusal::Invalid(ListRefusal::NameTaken) if passing => {
+            "opac-own-list-pass-name-taken"
+        }
+        PatronListRefusal::Invalid(ListRefusal::TooManyLists) if passing => {
+            "opac-own-list-pass-too-many"
+        }
+        _ => refusal.message_key(),
+    };
     let shown = match read_page(&state, lists, &session, ListId(id), (None, 1)).await {
         Ok(Some(shown)) => shown,
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
@@ -550,9 +615,42 @@ pub(crate) async fn change(
         &state,
         &session,
         &shown,
-        (Some(refused(t.get(refusal.message_key()))), None),
+        (Some(refused(t.get(key))), None),
         typed,
     )
+}
+
+/// Sends `changes` in turn until one is refused; the refusal the page shows, or the answer
+/// that ends the request: 404 as for an unknown list, 403 for an owner's change.
+async fn apply(
+    lists: &Arc<dyn PatronLists>,
+    session: &Live<PatronIdentity>,
+    changes: Vec<PatronListChange>,
+) -> Result<Option<PatronListRefusal>, Box<Response>> {
+    for change in changes {
+        match send(Arc::clone(lists), session, change).await {
+            Ok(_) => {}
+            Err(PatronListsError::Refused(
+                PatronListRefusal::Unknown(_)
+                | PatronListRefusal::UnknownInstance(_)
+                | PatronListRefusal::LinkGone
+                | PatronListRefusal::OwnList(_)
+                | PatronListRefusal::AlreadyShared(_),
+            )) => return Err(Box::new(StatusCode::NOT_FOUND.into_response())),
+            Err(PatronListsError::Refused(PatronListRefusal::OwnerOnly(_))) => {
+                return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+            }
+            Err(PatronListsError::Refused(
+                shown @ (PatronListRefusal::Invalid(_)
+                | PatronListRefusal::NotSharee(_)
+                | PatronListRefusal::OwnerStays(_)),
+            )) => return Ok(Some(shown)),
+            Err(PatronListsError::Busy | PatronListsError::Unavailable(_)) => {
+                return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response()));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// The owner makes an invitation link to list `id` and sees it once on the list's page,

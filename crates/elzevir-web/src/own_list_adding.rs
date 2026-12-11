@@ -279,7 +279,9 @@ async fn saved(
             | PatronListRefusal::UnknownInstance(_)
             | PatronListRefusal::LinkGone
             | PatronListRefusal::OwnList(_)
-            | PatronListRefusal::AlreadyShared(_),
+            | PatronListRefusal::AlreadyShared(_)
+            | PatronListRefusal::NotSharee(_)
+            | PatronListRefusal::OwnerStays(_),
         )) => StatusCode::NOT_FOUND.into_response(),
         Err(PatronListsError::Refused(PatronListRefusal::OwnerOnly(_))) => {
             StatusCode::FORBIDDEN.into_response()

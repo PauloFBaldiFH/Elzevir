@@ -1,4 +1,4 @@
-{# One of a patron's lists: its owner's or a sharee's view (docs/specs/opac/lists.md, items 17, 18 and 22). #}
+{# One of a patron's lists: its owner's or a sharee's view (docs/specs/opac/lists.md, items 17, 18 and 22 to 25). #}
 {% extends "base.html" %}
 {% block title %}{{ name }}{% endblock %}
 {% block content %}
@@ -66,6 +66,30 @@
     <span class="muted">{{ waiting }}</span>
     <button type="submit" class="quiet">{{ t.get("opac-own-list-links-cancel") }}</button>
   </form>{% endif %}
+  {% if !sharing.sharees.is_empty() %}
+  <h3 id="own-list-sharees-title">{{ t.get("opac-own-list-sharees") }}</h3>
+  <ul class="opac-list-sharees" aria-labelledby="own-list-sharees-title">{% for sharee in sharing.sharees %}
+    <li>
+      <span class="opac-list-sharee"><strong>{{ sharee.name }}</strong> <span class="muted">{{ sharee.since }}</span></span>
+      <form method="post" action="{{ href }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="acao" value="remover_pessoa">
+        <input type="hidden" name="leitor" value="{{ sharee.patron }}">
+        <button type="submit" class="quiet">{{ t.get("opac-own-list-sharee-remove") }}</button>
+      </form>
+      <details class="opac-list-pass">
+        <summary>{{ t.get("opac-own-list-pass") }}</summary>
+        <form method="post" action="{{ href }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="acao" value="passar">
+          <input type="hidden" name="leitor" value="{{ sharee.patron }}">
+          <p>{{ sharee.passing }}</p>
+          <button type="submit">{{ t.get("opac-own-list-pass-confirm") }}</button>
+        </form>
+      </details>
+    </li>{% endfor %}
+  </ul>
+  {% endif %}
 </section>
 {% endif %}
 <details class="content-remove">
@@ -74,6 +98,17 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <p>{{ t.get("opac-own-list-delete-warning") }}</p>
     <button type="submit" class="danger">{{ t.get("opac-own-list-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+{% if leave %}
+<details class="content-remove">
+  <summary>{{ t.get("opac-own-list-leave") }}</summary>
+  <form method="post" action="{{ href }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="acao" value="sair">
+    <p>{{ t.get("opac-own-list-leave-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("opac-own-list-leave-confirm") }}</button>
   </form>
 </details>
 {% endif %}

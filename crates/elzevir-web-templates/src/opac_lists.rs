@@ -133,17 +133,36 @@ pub struct OpacOwnList<'a> {
     pub forms: Option<OwnListForms>,
     /// The titles of this page the patron may take out; empty when they may not.
     pub removable: Vec<RemovableTitle>,
-    /// "Share", for the owner while the library lets patrons share lists (item 22).
+    /// "Share", for the owner while the library lets patrons share lists (items 22, 24
+    /// and 25).
     pub sharing: Option<OwnListSharing>,
+    /// "Leave this list", for a sharee while the library lets patrons share lists
+    /// (item 24).
+    pub leave: bool,
 }
 
-/// The owner's "Share" on a list's page (item 22).
+/// The owner's "Share" on a list's page (items 22, 24 and 25).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnListSharing {
     /// The link just made, shown once: the server keeps only its key's hash.
     pub link: Option<String>,
     /// How many links wait, in words; `None` when none does.
     pub waiting: Option<String>,
+    /// The people the list is shared with.
+    pub sharees: Vec<SharedWith>,
+}
+
+/// A person a list is shared with, as its owner sees them (item 24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedWith {
+    /// The patron's number, sent back by the forms.
+    pub patron: i64,
+    /// Their given name, or a word for a patron without one.
+    pub name: String,
+    /// "Since …", the day they accepted, in words.
+    pub since: String,
+    /// What passing the list to them does, in words.
+    pub passing: String,
 }
 
 /// A list "Save to a list" may add to (item 19).
