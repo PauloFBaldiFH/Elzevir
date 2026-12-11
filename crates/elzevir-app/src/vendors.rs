@@ -73,6 +73,12 @@ pub enum VendorChangeRefusal {
     /// Someone changed the vendor since it was read (item 5).
     #[error("the vendor changed since it was read")]
     Stale,
+    /// Subscriptions name the vendor, so it cannot be deleted (items 7 and 11).
+    #[error("{subscriptions} subscriptions name the vendor")]
+    InUse {
+        /// How many subscriptions name it.
+        subscriptions: usize,
+    },
 }
 
 impl VendorChangeRefusal {
@@ -83,6 +89,7 @@ impl VendorChangeRefusal {
             Self::Invalid(refusal) => refusal.message_key(),
             Self::Unknown(_) => "vendor-error-unknown",
             Self::Stale => "vendor-error-stale",
+            Self::InUse { .. } => "vendor-error-in-use",
         }
     }
 }

@@ -57,7 +57,8 @@ pub(crate) fn keeps_vendors(state: &AppState, session: &ActiveSession) -> bool {
     state.vendors.is_some() && session.identity.can(Permission::Vendors)
 }
 
-fn page_of(id: VendorId) -> String {
+/// The page of vendor `id`.
+pub(crate) fn page_of(id: VendorId) -> String {
     format!("{LIST}/{}", id.0)
 }
 
@@ -389,6 +390,13 @@ fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Option<usize
                 &[("number", &row.to_string()), ("reason", &reason)],
             ),
             Some(row),
+        ),
+        VendorChangeRefusal::InUse { subscriptions } => (
+            t.get_numbers(
+                "vendor-error-in-use",
+                &[("count", u64::try_from(subscriptions).unwrap_or(u64::MAX))],
+            ),
+            None,
         ),
         _ => (reason, None),
     }

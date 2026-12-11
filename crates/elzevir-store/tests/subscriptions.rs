@@ -91,6 +91,7 @@ fn draft() -> SubscriptionDraft {
         adds_items: true,
         item_policy: None,
         previous_policy: None,
+        vendor: None,
         frequency: MONTHLY,
         pattern: NUMBER,
         language: Some(SubscriptionLanguage::Portuguese),

@@ -236,6 +236,7 @@ fn subscribe(store: &ElzevirStore, actor: StaffId) -> SubscriptionId {
         adds_items: false,
         item_policy: None,
         previous_policy: None,
+        vendor: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,

@@ -53,6 +53,14 @@
         {% if let Some(message) = errors.get("previous_policy") %}<p class="field-error" id="sub-previous-policy-error">{{ message }}</p>{% endif %}
       </div>
     </div>
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-vendor">{{ t.get("subscription-page-vendor") }}</label>
+        <select id="sub-vendor" name="vendor" aria-describedby="sub-vendor-hint{% if errors.contains_key("vendor") %} sub-vendor-error{% endif %}"{% if errors.contains_key("vendor") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("subscription-form-no-vendor") }}</option>{% for vendor in vendors %}<option value="{{ vendor.value }}"{% if vendor.selected %} selected{% endif %}>{{ vendor.label }}</option>{% endfor %}</select>
+        <p class="form-hint" id="sub-vendor-hint">{{ t.get("subscription-form-vendor-hint") }}</p>
+        {% if let Some(message) = errors.get("vendor") %}<p class="field-error" id="sub-vendor-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
     <div class="subscription-fields subscription-notes-fields">
       <div class="subscription-field">
         <label for="sub-note">{{ t.get("subscription-page-note") }}</label>
