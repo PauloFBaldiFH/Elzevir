@@ -2871,6 +2871,7 @@ history-items = { $count ->
 }
 history-batch-items = Exemplares alterados em lote
 history-list-items = Exemplares alterados em lote (lista)
+history-items-deleted = Exemplares apagados: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter

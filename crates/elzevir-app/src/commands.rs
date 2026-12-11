@@ -577,6 +577,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::MoveInstance(_)) => "catalog.move_instance",
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
             Self::Catalog(CatalogCommand::ChangeItemList(_)) => "catalog.change_item_list",
+            Self::Catalog(CatalogCommand::DeleteItems(_)) => "catalog.delete_items",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
             Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
             Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
@@ -669,6 +670,8 @@ impl WriteCommand {
             Self::LibraryLists(_) => Permission::PublicLists,
             // Koha: `tools.label_creator` (labels.md, item 21).
             Self::PrintSettings(_) => Permission::LabelsAndCards,
+            // Koha: `tools.items_batchdel` (item-batches.md, item 22).
+            Self::Catalog(CatalogCommand::DeleteItems(_)) => Permission::DeleteItems,
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).

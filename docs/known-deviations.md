@@ -98,3 +98,16 @@ date: 2026-11-26
 ```
 
 Koha reports the item type's rental fee in `12` and `30` (`BV`, `BH`, `BT`). Elzevir has no item types or checkout fees, so `BV` is omitted from those responses ([SIP2](specs/circulation/sip2.md), item 30).
+
+## DEV-0006: Deleting an Item in transit is refused
+
+```deviation
+id: DEV-0006
+area: circulacao
+koha: Koha::Item::safe_to_delete, Koha::BackgroundJob::BatchDeleteItem
+scenarios: crates/elzevir-store/tests/item_deletion.rs
+decided_by: Paulo
+date: 2026-12-10
+```
+
+Koha's `safe_to_delete` does not look at transfers, so a batch deletes an Item on its way between branches, and its transfer goes with it. The receiving branch then waits for an Item that no longer exists. Elzevir refuses that Item as "in transit", after Koha's own reasons, so an Item that Koha would refuse is refused for Koha's reason ([item batches](specs/catalog/item-batches.md), item 24).

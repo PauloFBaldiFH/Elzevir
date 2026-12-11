@@ -94,6 +94,9 @@ pub enum CatalogCommand {
     /// Changes the catalog fields of the Items of a list, each Item checked alone
     /// (docs/specs/catalog/item-batches.md, part a1).
     ChangeItemList(Box<crate::item_list::ItemListChange>),
+    /// Deletes the Items of a list, each Item checked alone, keeping each in
+    /// `deleted_items` (docs/specs/catalog/item-batches.md, part b1).
+    DeleteItems(crate::item_deletion::ItemDeletion),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1145,6 +1148,9 @@ pub enum CatalogOutput {
     /// The Items of a list were changed, refused or found gone, each in the list's order
     /// (docs/specs/catalog/item-batches.md, item 9).
     ItemListChanged(Vec<crate::item_list::ListedOutcome>),
+    /// The Items of a list were deleted, refused or found gone, each in the list's order
+    /// (docs/specs/catalog/item-batches.md, item 26).
+    ItemsDeleted(Vec<crate::item_deletion::DeletedOutcome>),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).

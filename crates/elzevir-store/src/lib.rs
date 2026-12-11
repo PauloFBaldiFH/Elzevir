@@ -83,6 +83,7 @@ mod hub_series;
 mod import;
 mod instance_move;
 mod inventory;
+mod item_deletion;
 mod item_list;
 mod item_move;
 mod item_status;
