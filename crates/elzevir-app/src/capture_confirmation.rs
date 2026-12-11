@@ -5,10 +5,10 @@ use elzevir_domain::capture::CaptureFields;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use sha2::{Digest, Sha256};
 
-use crate::capture_matches::{FinalIsbns, MatchSnapshot};
+use crate::capture_matches::{CaptureMatches, FinalIsbns, MatchSnapshot};
 use crate::capture_review::{CaptureReview, EditionOrigin};
-use crate::capture_selection::{FieldChoices, SelectionError};
-use crate::catalog::NewRecord;
+use crate::capture_selection::{FieldChoices, Preview, SelectionError};
+use crate::catalog::{CatalogReadError, NewRecord};
 use crate::staff::StaffId;
 
 /// Issued by the server for a particular authenticated review revision.
@@ -48,12 +48,77 @@ pub enum PrepareError {
     /// Duplicate review was incomplete or did not cover the final identifiers.
     #[error("review the final ISBN matches")]
     Matches,
+    /// The local duplicate lookup failed.
+    #[error(transparent)]
+    Catalog(#[from] CatalogReadError),
     /// Could not encode the approval identity.
     #[error(transparent)]
     Encoding(#[from] serde_json::Error),
 }
 
+/// Validated selection and the local editions observed for its exact identifiers.
+pub struct MatchedSelection<'a> {
+    review: &'a CaptureReview,
+    preview: Preview<'a>,
+    matches: MatchSnapshot,
+}
+
+impl MatchedSelection<'_> {
+    /// The local candidates to present for the distinct-edition decision.
+    #[must_use]
+    pub fn matches(&self) -> &MatchSnapshot {
+        &self.matches
+    }
+
+    /// Bind the decision to this observation without querying the catalog again.
+    ///
+    /// # Errors
+    /// Refuses an unacknowledged duplicate or inconsistent source evidence.
+    pub fn confirm(
+        self,
+        ticket: ApprovalTicket,
+        distinct_edition: bool,
+    ) -> Result<Confirmation, PrepareError> {
+        self.review
+            .confirm_preview(ticket, self.preview, self.matches, distinct_edition)
+    }
+}
+
 impl CaptureReview {
+    /// Resolve the operator's choices before querying the institution catalog.
+    ///
+    /// # Errors
+    /// Refuses invalid selections, failed reads, incomplete results and mismatched keys.
+    pub fn match_selection(
+        &self,
+        choices: FieldChoices,
+        suggestion: Option<&CaptureFields>,
+        catalog: &dyn CaptureMatches,
+    ) -> Result<MatchedSelection<'_>, PrepareError> {
+        self.resolve_selection(choices, suggestion, |keys| {
+            Ok(catalog.capture_matches(keys)?)
+        })
+    }
+
+    fn resolve_selection(
+        &self,
+        choices: FieldChoices,
+        suggestion: Option<&CaptureFields>,
+        lookup: impl FnOnce(&FinalIsbns) -> Result<MatchSnapshot, PrepareError>,
+    ) -> Result<MatchedSelection<'_>, PrepareError> {
+        let preview = self.select_fields(suggestion, choices)?;
+        let keys = FinalIsbns::from_preview(&preview).map_err(|_| PrepareError::Matches)?;
+        let matches = lookup(&keys)?;
+        if matches.truncated || matches.isbns != keys {
+            return Err(PrepareError::Matches);
+        }
+        Ok(MatchedSelection {
+            review: self,
+            preview,
+            matches,
+        })
+    }
+
     /// Prepare a command from the server-side review after checking session and revision.
     ///
     /// # Errors
@@ -66,12 +131,18 @@ impl CaptureReview {
         matches: MatchSnapshot,
         distinct_edition: bool,
     ) -> Result<Confirmation, PrepareError> {
-        let preview = self.select_fields(suggestion, choices)?;
-        if matches.truncated
-            || (!matches.candidates.is_empty() && !distinct_edition)
-            || FinalIsbns::from_preview(&preview).map_err(|_| PrepareError::Matches)?
-                != matches.isbns
-        {
+        self.resolve_selection(choices, suggestion, |_| Ok(matches))?
+            .confirm(ticket, distinct_edition)
+    }
+
+    fn confirm_preview(
+        &self,
+        ticket: ApprovalTicket,
+        preview: Preview<'_>,
+        matches: MatchSnapshot,
+        distinct_edition: bool,
+    ) -> Result<Confirmation, PrepareError> {
+        if !matches.candidates.is_empty() && !distinct_edition {
             return Err(PrepareError::Matches);
         }
         let origins = serde_json::json!({"title": preview.title, "contributions": preview.contributions,
