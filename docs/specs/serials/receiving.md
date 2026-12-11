@@ -124,5 +124,5 @@ A subscription's issues are the numbers it expects, receives or misses. Each sub
 
 ## 12. Out of scope
 
-- Late marking, claims and the vendor (task 10.4, [late issues and claims](late-issues.md)); the history screen, the manual history (Koha: `manualhistory`) and the issues shown in the OPAC (task 10.5); renewal, closing and stopping (task 10.6); routing lists and routing notes (task 10.7).
+- Late marking, claims and the vendor (task 10.4, [late issues and claims](late-issues.md)); the history screen, the manual history (Koha: `manualhistory`) and the issues shown in the OPAC (task 10.5, [history and alerts](history-and-alerts.md)); renewal, closing and stopping (task 10.6); routing lists and routing notes (task 10.7).
 - Koha's alert to subscribed patrons when an issue arrives (`letter`), which the 10.0 count found unused.
