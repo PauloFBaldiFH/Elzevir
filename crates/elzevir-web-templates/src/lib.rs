@@ -57,6 +57,7 @@ mod staff_item_batches;
 mod staff_item_grid;
 mod staff_item_move;
 mod staff_item_status;
+mod staff_label_designs;
 mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_patrons;
@@ -153,6 +154,9 @@ pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
+};
+pub use staff_label_designs::{
+    DesignForm, DesignRow, ElementRow, NumberInput, PartSlot, StaffLabelDesign, StaffLabelDesigns,
 };
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,

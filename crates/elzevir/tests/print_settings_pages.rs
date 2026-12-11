@@ -223,7 +223,7 @@ fn printer_adjustments_are_added_changed_retired_and_deleted() {
 
     let home = request(address, "GET", "/equipe/etiquetas", &labels, "");
     assert_status(&home, 303);
-    assert_eq!(location(&home), SHEETS);
+    assert_eq!(location(&home), "/equipe/etiquetas/desenhos");
     let empty = request(address, "GET", LIST, &labels, "");
     assert_status(&empty, 200);
     assert!(empty.contains("No printer adjustments yet"), "{empty}");

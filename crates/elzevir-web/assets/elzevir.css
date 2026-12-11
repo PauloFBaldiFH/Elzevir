@@ -2660,6 +2660,22 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .sheet-preview .preview-off { fill: color-mix(in srgb, var(--elzevir-color-error) 15%, #fff); stroke: var(--elzevir-color-error); }
 .sheet-preview .preview-padding { fill: none; stroke: var(--elzevir-color-muted); }
 .sheet-preview .preview-number { fill: #333; font-family: inherit; }
+.print-check { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; }
+.label-element-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.label-element > fieldset { margin: 0; padding: 8px 12px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); }
+.label-element[aria-invalid="true"] > fieldset { border-color: var(--elzevir-color-error); }
+.label-element legend { padding: 0 6px; font-weight: 600; font-size: 0.9rem; }
+.label-element-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); align-items: start; gap: 8px 12px; }
+.label-part { display: grid; gap: 4px; }
+.label-design-layout > .currency-form { margin-top: 20px; }
+/* The fixed text box shows only while its slot reads "Fixed text", without script. */
+.label-part-text { display: none; }
+.label-part:has(option[value="fixed"]:checked) .label-part-text { display: grid; }
+.label-element-options { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; margin-top: 8px; }
+.label-element-lines input { width: 4.5rem; }
+.label-element-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.label-element-actions button, .label-element-add { padding: 5px 11px; border-radius: 9px; font: inherit; font-size: 0.88rem; cursor: pointer; background: transparent; border: 1px solid var(--elzevir-color-border-strong); color: var(--elzevir-color-text); }
+.label-element-add { margin-top: 10px; }
 @media (max-width: 860px) { .print-sheet-layout { grid-template-columns: minmax(0, 1fr); } .print-preview { position: static; } }
 .budget-name { display: block; font-weight: 600; }
 .budget-table .budget-days { font-variant-numeric: tabular-nums; white-space: nowrap; }

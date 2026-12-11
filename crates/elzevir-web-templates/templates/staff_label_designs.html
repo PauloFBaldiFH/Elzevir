@@ -1,0 +1,38 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("label-designs-title") }}{% endblock %}
+{% block content %}
+<div class="print-settings">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+<p class="form-hint">{{ t.get("label-designs-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<p class="print-new"><a class="currency-link" href="/equipe/etiquetas/desenhos/novo">{{ t.get("label-designs-new") }}</a></p>
+{% if rows.is_empty() %}
+<p class="currency-empty">{{ t.get("label-designs-empty") }}</p>
+{% else %}
+<table class="currency-table print-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("print-settings-name") }}</th>
+    <th scope="col">{{ t.get("label-design-arrangement") }}</th>
+    <th scope="col">{{ t.get("label-design-symbology") }}</th>
+    <th scope="col">{{ t.get("label-design-font") }}</th>
+    <th scope="col">{{ t.get("print-settings-state") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("print-sheets-uses") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a href="{{ row.url }}">{{ row.name }}</a></th>
+    <td>{{ row.arrangement }}</td>
+    <td>{{ row.symbology }}</td>
+    <td>{{ row.font }}</td>
+    <td>{% if row.retired %}<span class="currency-state state-archived">{{ t.get("label-designs-retired") }}</span>{% else %}<span class="currency-state">{{ t.get("print-settings-in-use") }}</span>{% endif %}</td>
+    <td class="currency-rate">{{ row.uses }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}
