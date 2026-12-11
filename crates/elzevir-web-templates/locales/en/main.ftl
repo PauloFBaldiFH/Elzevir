@@ -4057,6 +4057,7 @@ suggestion-edit-changed = Last edited on { $day } by { $login }.
 
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Currencies
+tool-vendors = Vendors
 currencies-title = Currencies
 currencies-hint = The active currency is the library's own: budgets, funds and prices are kept in it, and its rate is always 1. A foreign price times its currency's rate is the price in the library's currency.
 currencies-empty = No currency yet. Add the library's own first: it becomes the active one.
@@ -4103,6 +4104,53 @@ vendor-error-contact-claims-email = A contact that receives serial claims needs 
 vendor-error-contact-second-primary = Only one contact can be the primary contact for serials.
 vendor-error-unknown = This vendor is no longer on the list.
 vendor-error-stale = Someone changed this vendor while you were editing it. Open it again to see the changes.
+vendor-error-in-contact = Contact { $number }: { $reason }
+vendors-title = Vendors
+vendors-add = New vendor
+vendors-hint = The agencies, bookshops and publishers the library subscribes through or buys from. Claims for late serial issues go by e-mail to the contacts marked to receive them.
+vendors-empty = No vendors yet. Add the agencies and publishers the library subscribes through, with the contacts that receive claims.
+vendors-filter = Find by name
+vendors-show-inactive = Show inactive vendors
+vendors-filter-apply = Filter
+vendors-count = { $total ->
+    [one] { $shown } of { $total } vendor
+   *[other] { $shown } of { $total } vendors
+}
+vendors-name = Name
+vendors-state = State
+vendors-contacts = Contacts
+vendors-active = Active
+vendors-inactive = Inactive
+vendors-contact-count = { $count ->
+    [0] None
+    [one] { $count } contact
+   *[other] { $count } contacts
+}
+vendors-back = All vendors
+vendors-new = New vendor
+vendors-saved = The vendor was saved.
+vendors-deleted = The vendor { $name } was deleted.
+vendor-details = Vendor
+vendor-active = Active
+vendor-active-hint = An inactive vendor stays on the subscriptions that name it, but is not offered for new ones.
+vendor-notes = Notes for staff
+vendor-contacts = Contacts
+vendor-contacts-hint = A contact that receives serial claims needs an e-mail address. Mark one contact as the primary contact for serials.
+vendor-contact = Contact
+vendor-contact-name = Name
+vendor-contact-position = Position
+vendor-contact-email = E-mail
+vendor-contact-phone = Phone
+vendor-contact-other-phone = Other phone
+vendor-contact-notes = Notes
+vendor-contact-claims = Receives serial claims
+vendor-contact-primary = Primary contact for serials
+vendor-add-contact = Add contact
+vendor-remove-contact = Remove contact
+vendor-cancel = Cancel
+vendor-delete = Delete this vendor
+vendor-delete-warning = The vendor and its contacts will be deleted. To keep it on record without offering it, untick "Active" instead.
+vendor-delete-confirm = Delete the vendor
 tool-budgets = Budgets
 budgets-title = Budgets
 budgets-hint = A budget is the money of one period, usually a year, split into funds. Funds of active budgets are offered for new orders; a locked budget's funds cannot be changed.

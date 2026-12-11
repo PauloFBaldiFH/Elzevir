@@ -1,0 +1,47 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("vendors-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors">
+<div class="vendors-head">
+  <h1>{{ t.get("vendors-title") }}</h1>
+  <a class="vendors-add" href="/equipe/aquisicao/fornecedores/novo">{{ t.get("vendors-add") }}</a>
+</div>
+<p class="form-hint">{{ t.get("vendors-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if none %}
+<p class="currency-empty">{{ t.get("vendors-empty") }}</p>
+{% else %}
+<form class="vendors-filter" method="get" action="/equipe/aquisicao/fornecedores" role="search">
+  <label class="currency-field">
+    <span>{{ t.get("vendors-filter") }}</span>
+    <input type="search" name="nome" value="{{ filter }}" maxlength="200" autocomplete="off">
+  </label>
+  <label class="currency-check">
+    <input type="checkbox" name="inativos" value="1"{% if inactive %} checked{% endif %}>
+    <span>{{ t.get("vendors-show-inactive") }}</span>
+  </label>
+  <button type="submit" class="tool-btn">{{ t.get("vendors-filter-apply") }}</button>
+</form>
+<p class="vendors-count" role="status">{{ count }}</p>
+{% if !rows.is_empty() %}
+<table class="currency-table vendor-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("vendors-name") }}</th>
+    <th scope="col">{{ t.get("vendors-state") }}</th>
+    <th scope="col">{{ t.get("vendors-contacts") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr{% if !row.active %} class="vendor-inactive"{% endif %}>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.href }}">{{ row.name }}</a></th>
+    <td>{% if row.active %}<span class="currency-state state-active">{{ t.get("vendors-active") }}</span>{% else %}<span class="currency-state state-archived">{{ t.get("vendors-inactive") }}</span>{% endif %}</td>
+    <td class="vendor-contact-count">{{ row.contacts }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}
