@@ -158,7 +158,7 @@ fn wrong_scope_expiry_and_failed_receipt_leave_no_catalog_effects() {
 
 #[test]
 fn reopened_writer_replays_receipt_and_rechecks_the_local_source_after_isbn_omission() {
-    use elzevir_app::capture_lookup::lookup_isbn;
+    use elzevir_app::capture_lookup::lookup_photograph;
     use elzevir_app::catalog::{CatalogCommand, WorkChange, WorkUpdate};
     use elzevir_app::commands::WriteCommand;
     let (dir, store, db) = institution();
@@ -177,9 +177,9 @@ fn reopened_writer_replays_receipt_and_rechecks_the_local_source_after_isbn_omis
         isbns: vec![ISBN.into()],
         ..Default::default()
     };
-    let review = lookup_isbn(ISBN, &store, None)
+    let review = lookup_photograph(photo, 0, &store, None)
         .unwrap()
-        .review_local(photo, ids.instance, &store)
+        .review_local(ids.instance, &store)
         .unwrap();
     let replaced = review
         .match_selection(
