@@ -6,6 +6,7 @@
 //! text are checked here, and the writer checks what needs the store: names already taken,
 //! the version read, and rows in use.
 
+use elzevir_domain::label_design::DesignRefusal;
 use elzevir_domain::length::{Length, LengthUnit};
 use elzevir_domain::print_sheet::{
     Adjustment, AdjustmentRefusal, Sheet, SheetDraft, SheetKind, SheetRefusal,
@@ -211,6 +212,33 @@ pub enum PrintSettingsCommand {
     },
     /// Brings Koha's printer profiles and templates, in one transaction (items 27 to 30).
     MigrateKoha(Box<crate::koha_migration::KohaPrintBatch>),
+    /// Adds a label design (item 32).
+    AddDesign(Box<DesignFields>),
+    /// Saves a label design.
+    EditDesign {
+        /// The design.
+        id: DesignId,
+        /// The version the person read.
+        row_version: i64,
+        /// What it becomes.
+        fields: Box<DesignFields>,
+    },
+    /// Retires a label design or brings it back (item 38).
+    SetDesignState {
+        /// The design.
+        id: DesignId,
+        /// The version the person read.
+        row_version: i64,
+        /// Its state from now on.
+        state: RowState,
+    },
+    /// Deletes a label design (item 38).
+    DeleteDesign {
+        /// The design.
+        id: DesignId,
+        /// The version the person read.
+        row_version: i64,
+    },
 }
 
 impl PrintSettingsCommand {
@@ -227,6 +255,10 @@ impl PrintSettingsCommand {
             Self::SetAdjustmentState { .. } => "labels.set_adjustment_state",
             Self::DeleteAdjustment { .. } => "labels.delete_adjustment",
             Self::MigrateKoha(_) => "labels.migrate_koha",
+            Self::AddDesign(_) => "labels.add_design",
+            Self::EditDesign { .. } => "labels.edit_design",
+            Self::SetDesignState { .. } => "labels.set_design_state",
+            Self::DeleteDesign { .. } => "labels.delete_design",
         }
     }
 }
@@ -287,6 +319,15 @@ pub enum PrintSettingsOutput {
     AdjustmentDeleted(AdjustmentId),
     /// Koha's templates and profiles are here.
     Switched(PrintSwitched),
+    /// The label design is saved, at this version.
+    DesignSaved {
+        /// The design.
+        id: DesignId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The label design is gone.
+    DesignDeleted(DesignId),
 }
 
 /// A problem with one field of a sheet or adjustment form (items 10, 12 and 15).
@@ -310,6 +351,9 @@ pub enum FieldProblem {
     /// An offset or creep is beyond ±50 mm.
     #[error(transparent)]
     Adjustment(#[from] AdjustmentRefusal),
+    /// A label design breaks a rule of item 35.
+    #[error("the design breaks a rule: {0:?}")]
+    Design(DesignRefusal),
 }
 
 impl FieldProblem {
@@ -328,6 +372,7 @@ impl FieldProblem {
             Self::Geometry(SheetRefusal::StartsOffPage { .. }) => "print-sheet-error-off-page",
             Self::Geometry(SheetRefusal::PaddingTooLarge(_)) => "print-sheet-error-padding",
             Self::Adjustment(AdjustmentRefusal(_)) => "print-adjustment-error-range",
+            Self::Design(refusal) => designs::refusal_key(refusal),
         }
     }
 }
@@ -359,6 +404,21 @@ pub enum PrintSettingsRefusal {
         /// How many sheets name it.
         sheets: usize,
     },
+    /// No label design has this number.
+    #[error("there is no label design {}", .0.0)]
+    UnknownDesign(DesignId),
+    /// A design's preferred sheet must be a labels sheet (item 35).
+    #[error("the sheet {} is not a labels sheet", .0.0)]
+    NotLabelsSheet(SheetId),
+    /// The sheet is retired and was not the design's already (item 18).
+    #[error("the sheet {} is retired", .0.0)]
+    RetiredSheet(SheetId),
+    /// Label designs name the sheet, so it cannot be deleted (items 19 and 38).
+    #[error("{designs} label designs name the sheet")]
+    SheetInUse {
+        /// How many designs name it.
+        designs: usize,
+    },
 }
 
 impl PrintSettingsRefusal {
@@ -373,6 +433,10 @@ impl PrintSettingsRefusal {
             Self::RetiredAdjustment(_) => "print-adjustment-error-retired",
             Self::Stale => "print-settings-error-stale",
             Self::AdjustmentInUse { .. } => "print-adjustment-error-in-use",
+            Self::UnknownDesign(_) => "label-design-error-unknown",
+            Self::NotLabelsSheet(_) => "label-design-error-sheet-kind",
+            Self::RetiredSheet(_) => "label-design-error-sheet-retired",
+            Self::SheetInUse { .. } => "print-sheet-error-in-use",
         }
     }
 }
@@ -495,7 +559,7 @@ pub struct StoredSheet {
     pub state: RowState,
     /// Its fields; a `None` name means the factory name.
     pub fields: SheetFields,
-    /// How many records name it: none until label designs and batches (parts b to e).
+    /// How many label designs name it as their preferred sheet (batches come in part c).
     pub uses: u32,
 }
 
@@ -541,6 +605,19 @@ pub trait PrintSettings: Send + Sync {
     /// [`PrintSettingsError::Unavailable`] when storage fails.
     fn adjustment(&self, id: AdjustmentId) -> Result<Option<StoredAdjustment>, PrintSettingsError>;
 
+    /// Every label design, by name without regard to case (a factory name sorts by its
+    /// code), then by number.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn designs(&self) -> Result<Vec<StoredDesign>, PrintSettingsError>;
+
+    /// One label design, or `None` when there is no such design.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn design(&self, id: DesignId) -> Result<Option<StoredDesign>, PrintSettingsError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors
@@ -551,6 +628,10 @@ pub trait PrintSettings: Send + Sync {
         command: PrintSettingsCommand,
     ) -> Result<PrintSettingsOutput, PrintSettingsError>;
 }
+
+mod designs;
+
+pub use designs::{DesignFields, DesignId, FactoryDesign, StoredDesign};
 
 #[cfg(test)]
 mod tests;

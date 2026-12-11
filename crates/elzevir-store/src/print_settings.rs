@@ -7,9 +7,9 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::print_settings::{
-    AdjustmentFields, AdjustmentId, FactorySheet, PrintSettings, PrintSettingsCommand,
+    AdjustmentFields, AdjustmentId, DesignId, FactorySheet, PrintSettings, PrintSettingsCommand,
     PrintSettingsError, PrintSettingsOutput, PrintSettingsRefusal, RowState, SheetFields, SheetId,
-    StoredAdjustment, StoredSheet,
+    StoredAdjustment, StoredDesign, StoredSheet,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::length::{Length, LengthUnit};
@@ -53,7 +53,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
         }
         PrintSettingsCommand::DeleteSheet { id, row_version } => {
             current(connection, Table::Sheets, id.0, *row_version)?;
-            // Nothing names a sheet until label designs and batches (item 19).
+            // Label designs name a sheet; batches will from part c (items 19 and 38).
+            let designs = crate::label_designs::naming_sheet(connection, *id).map_err(storage)?;
+            if designs > 0 {
+                return Err(refused(PrintSettingsRefusal::SheetInUse { designs }));
+            }
             connection
                 .execute("DELETE FROM print_sheets WHERE id = ?1", [id.0])
                 .map_err(storage)?;
@@ -83,6 +87,20 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
         }
         PrintSettingsCommand::MigrateKoha(batch) => {
             crate::koha_print_settings::migrate(connection, batch)?
+        }
+        PrintSettingsCommand::AddDesign(fields) => crate::label_designs::add(connection, fields)?,
+        PrintSettingsCommand::EditDesign {
+            id,
+            row_version,
+            fields,
+        } => crate::label_designs::edit(connection, *id, *row_version, fields)?,
+        PrintSettingsCommand::SetDesignState {
+            id,
+            row_version,
+            state,
+        } => crate::label_designs::set_state(connection, *id, *row_version, *state)?,
+        PrintSettingsCommand::DeleteDesign { id, row_version } => {
+            crate::label_designs::delete(connection, *id, *row_version)?
         }
     };
     Ok(WriteOutput::PrintSettings(output))
@@ -392,7 +410,8 @@ fn delete_adjustment(
 
 const SHEET_COLUMNS: &str = "id, row_version, kind, factory, state, name, description, unit,
     page_width, page_height, label_width, label_height, top_margin, left_margin, top_padding,
-    left_padding, columns, rows, column_gap, row_gap, adjustment_id";
+    left_padding, columns, rows, column_gap, row_gap, adjustment_id,
+    (SELECT count(*) FROM label_designs WHERE sheet_id = print_sheets.id)";
 
 /// A stored code the schema's checks allow but this build does not know.
 fn unknown_code(column: usize, code: &str) -> rusqlite::Error {
@@ -448,7 +467,7 @@ fn sheet_row(row: &Row<'_>) -> Result<StoredSheet, rusqlite::Error> {
             },
             adjustment: row.get::<_, Option<i64>>(20)?.map(AdjustmentId),
         },
-        uses: 0,
+        uses: row.get(21)?,
     })
 }
 
@@ -535,6 +554,18 @@ impl PrintSettings for ElzevirStore {
     fn adjustments(&self) -> Result<Vec<StoredAdjustment>, PrintSettingsError> {
         self.readers()
             .read(read_adjustments)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn designs(&self) -> Result<Vec<StoredDesign>, PrintSettingsError> {
+        self.readers()
+            .read(crate::label_designs::read_all)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn design(&self, id: DesignId) -> Result<Option<StoredDesign>, PrintSettingsError> {
+        self.readers()
+            .read(|connection| crate::label_designs::read_one(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

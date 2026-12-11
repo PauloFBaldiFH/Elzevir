@@ -122,7 +122,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
                             'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors',
                             'record_lists', 'record_list_entries', 'record_list_sharees',
-                            'print_sheets', 'printer_adjustments',
+                            'print_sheets', 'printer_adjustments', 'label_designs',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'import_catalog_cursors')

@@ -696,3 +696,45 @@ fn migration_160_takes_the_claim_text_and_keeps_the_librarys_texts() {
             .is_err()
     );
 }
+
+#[test]
+fn migration_162_brings_the_factory_spine_design_on_the_factory_sheet() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 162, false).unwrap();
+    let (factory, name, sheet, design): (String, Option<String>, String, String) = connection
+        .query_row(
+            "SELECT d.factory, d.name, s.factory, d.design
+             FROM label_designs d JOIN print_sheets s ON s.id = d.sheet_id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (factory.as_str(), name, sheet.as_str()),
+        ("spine", None, "a4_labels_65")
+    );
+    let design: elzevir_domain::label_design::Design = serde_json::from_str(&design).unwrap();
+    assert_eq!(
+        design,
+        elzevir_domain::label_design::Design::factory_spine()
+    );
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO label_designs (name, design) VALUES ('X', 'not json')",
+                []
+            )
+            .is_err(),
+        "the design is a JSON document"
+    );
+    // The switch keeps each Koha layout's number as kind 18 (item 51).
+    connection
+        .execute_batch("INSERT INTO koha_keys VALUES (18, '7', 1);")
+        .unwrap();
+    assert!(
+        connection
+            .execute_batch("INSERT INTO koha_keys VALUES (19, '7', 1);")
+            .is_err()
+    );
+}
