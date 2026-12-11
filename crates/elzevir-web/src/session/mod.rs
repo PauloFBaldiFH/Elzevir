@@ -2,6 +2,8 @@
 //! Staff and patron sessions, held in memory. A restart signs everyone out; persisting
 //! sessions comes with the institution lifecycle work (open on demand, close when idle).
 
+pub(crate) mod capture;
+
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -25,6 +27,8 @@ struct Session<T> {
     identity: T,
     csrf: String,
     last_seen: Instant,
+    capture: Option<Box<capture::Held>>,
+    capture_generation: u64,
 }
 
 /// A live session as seen by a request.
@@ -60,6 +64,8 @@ impl<T: Clone> SessionStore<T> {
                 identity,
                 csrf,
                 last_seen: now,
+                capture: None,
+                capture_generation: 0,
             },
         );
         Ok(id)
@@ -129,6 +135,10 @@ impl Sessions {
             else {
                 return true;
             };
+            if !permissions.contains(&Permission::Cataloguing) {
+                session.capture = None;
+                session.capture_generation += 1;
+            }
             session.identity.permissions.clone_from(permissions);
             permissions.contains(&Permission::StaffInterface)
         });
@@ -152,6 +162,8 @@ mod operational_tests {
                 },
                 csrf: "fictional-csrf".to_owned(),
                 last_seen: now,
+                capture: None,
+                capture_generation: 0,
             },
         );
         assert_eq!(sessions.count_at(now + Duration::from_secs(59)), 1);
