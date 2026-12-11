@@ -50,3 +50,8 @@ when listed by the rclone binary. A name is at most 64 bytes and each word
 contains only lowercase ASCII letters, numbers, and underscores. One space
 separates each word. Configuration sends the name as a single executable
 argument. Option names still use stricter validation.
+
+When a manual WebDAV upload loses its acknowledgement, the worker can still
+confirm delivery by reading the object from the same destination and matching
+its SHA-256. During that check it sends no second upload. A missing, unreadable
+or mismatched object leaves the copy unconfirmed.
