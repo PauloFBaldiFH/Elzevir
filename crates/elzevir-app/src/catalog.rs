@@ -1639,6 +1639,21 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError>;
 
+    /// The public and the staff note of each Item of an Instance that has either
+    /// (docs/specs/catalog/item-batches.md, item 19). The public pages show the public note
+    /// only. A catalog without Item notes has none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn item_notes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<BTreeMap<ItemId, ItemNotes>, CatalogReadError> {
+        let _ = instance;
+        Ok(BTreeMap::new())
+    }
+
     /// The version of an Instance's record: it grows whenever the Instance, its Work or its
     /// Items change, so a page rendered for one version is valid until the next. `None` if
     /// the Instance does not exist.

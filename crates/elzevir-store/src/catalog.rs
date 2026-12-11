@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Catalog commands and reads on SQLite (docs/specs/catalog/bibliographic-model.md).
 
+use std::collections::BTreeMap;
+
 use crate::authority_linking::link_to_records;
 use crate::authority_merge::merge_authorities;
 use crate::authority_unlink::unlink_authority;
@@ -1089,7 +1091,7 @@ pub(crate) fn backfill_item_issues(c: &Connection) -> Result<(), StoreError> {
         let instance: i64 = row.get(0)?;
         let bytes: Vec<u8> = row.get(1)?;
         let items = elzevir_app::marc_mapping::source_items(&bytes);
-        let mut counts = std::collections::BTreeMap::new();
+        let mut counts = BTreeMap::new();
         for barcode in items.iter().filter_map(|i| i.barcode.as_ref()) {
             *counts.entry(barcode).or_insert(0) += 1;
         }
@@ -1121,7 +1123,7 @@ pub(crate) fn backfill_item_notes(c: &Connection) -> Result<(), StoreError> {
         let instance: i64 = row.get(0)?;
         let bytes: Vec<u8> = row.get(1)?;
         let items = elzevir_app::marc_mapping::source_items(&bytes);
-        let mut counts = std::collections::BTreeMap::new();
+        let mut counts = BTreeMap::new();
         for barcode in items.iter().filter_map(|i| i.barcode.as_ref()) {
             *counts.entry(barcode).or_insert(0) += 1;
         }
@@ -1181,6 +1183,36 @@ pub(crate) fn store_notes(
         .filter(|statement| statement.property == "note")
         .collect();
     crate::statements::replace_property(connection, subject, "note", &notes)
+}
+
+/// The notes of the Items of `instance` that have a note statement (item-batches.md,
+/// item 19), read by the same rule that writes them.
+fn item_notes(
+    c: &Connection,
+    instance: InstanceId,
+) -> Result<BTreeMap<ItemId, ItemNotes>, StoreError> {
+    let mut with_notes = c.prepare_cached(
+        "SELECT DISTINCT s.subject_id FROM statements s
+         JOIN items i ON i.id = s.subject_id
+         JOIN ontology_names p ON p.id = s.property AND p.name = 'note'
+         WHERE s.subject_kind = 4 AND s.parent IS NULL AND i.instance_id = ?1
+         ORDER BY s.subject_id",
+    )?;
+    let ids = with_notes
+        .query_map(params![instance.0], |row| row.get::<_, i64>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut notes = BTreeMap::new();
+    for id in ids {
+        let subject = EntityRef {
+            entity: EntityKind::Item,
+            id,
+        };
+        let read = ItemNotes::of(&crate::statements::read_statements(c, subject)?);
+        if !read.is_empty() {
+            notes.insert(ItemId(id), read);
+        }
+    }
+    Ok(notes)
 }
 
 /// Stores an imported Item.
@@ -1356,6 +1388,15 @@ impl CatalogReader for ElzevirStore {
                     .collect::<Result<Vec<_>, _>>()
             })
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
+    fn item_notes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<BTreeMap<ItemId, ItemNotes>, CatalogReadError> {
+        self.readers()
+            .read(|c| item_notes(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
     }
 
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError> {

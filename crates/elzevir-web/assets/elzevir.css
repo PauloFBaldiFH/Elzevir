@@ -425,6 +425,9 @@ main:has(.opac-cards) { max-width: 64rem; }
 .opac-canvas .card .chip:not(.authority-chip) { border-color: var(--hub-border); background: var(--hub-bg); color: var(--text-main); }
 .card .field-row + .field-row { margin-top: 2px; }
 .item-pill .pill-status { flex: none; margin-left: auto; padding-left: 8px; font-weight: 600; }
+/* An Item's public note goes on its own line under the pill's text (item-batches.md, item 19). */
+.item-pill.has-note { flex-wrap: wrap; }
+.item-pill-note { flex-basis: 100%; font-weight: 400; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 46rem) {
   .opac-hit { grid-template-columns: 48px minmax(0, 1fr); }
   .opac-hit-copies { grid-column: 1 / -1; }
