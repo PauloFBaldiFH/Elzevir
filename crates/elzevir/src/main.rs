@@ -653,7 +653,7 @@ fn language_bundle(language: &str) -> Result<I18n, String> {
 }
 
 /// What the OPAC adds when the library turns it on (docs/specs/opac/patron-account.md,
-/// items 28 and 35).
+/// items 28 and 35), and the mail of claims to vendors (late-issues.md, item 18).
 struct OpacExtras {
     recovery: Option<notice_mail::RecoveryMail>,
     /// Purchase suggestions, when readers make them.
@@ -665,6 +665,8 @@ struct OpacExtras {
     )>,
     /// The staff's "Look for covers", when Open Library or the Archive is a source.
     cover_finder: Option<cover_finder::NetworkFinder>,
+    /// The mail server of claims of serial issues, when the library has one.
+    claims: Option<notice_mail::ClaimMailer>,
 }
 
 impl OpacExtras {
@@ -686,6 +688,7 @@ impl OpacExtras {
             suggestions: loaded.suggestions.clone(),
             registration,
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
+            claims: notice_mail::ClaimMailer::of(loaded, instance),
         }
     }
 
@@ -706,6 +709,10 @@ impl OpacExtras {
         };
         let state = match self.cover_finder {
             Some(finder) => state.with_cover_finder(Arc::new(finder)),
+            None => state,
+        };
+        let state = match self.claims {
+            Some(mail) => state.with_claim_mail(Arc::new(mail)),
             None => state,
         };
         let Some((names, mail)) = self.registration else {

@@ -596,6 +596,7 @@ notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
+notices-text-claim = Reclamação de fascículos ao fornecedor
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-subject = Assunto
@@ -1308,6 +1309,15 @@ notice-suggestion-available-subject = Sua sugestão de aquisição está dispon�
 notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo.
 notice-suggestion-no-author = não informado
 notice-suggestion-no-reason = não informado
+notice-claim-subject = Reclamação de fascículos não recebidos
+notice-claim-body =
+    À { $vendor },
+
+    Não recebemos os fascículos abaixo. Pedimos que os enviem ou nos informem quando serão enviados.
+
+    { $issues }
+
+    Obrigado.
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.

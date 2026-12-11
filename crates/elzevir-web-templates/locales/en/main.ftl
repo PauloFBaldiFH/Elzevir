@@ -1392,6 +1392,7 @@ notices-text-suggestion-accepted = Purchase suggestion accepted
 notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
+notices-text-claim = Claim of serial issues to a vendor
 notices-text-own = library text
 notices-text-built-in = built-in text
 notices-text-subject = Subject
@@ -2101,6 +2102,15 @@ notice-suggestion-available-subject = Your purchase suggestion is available
 notice-suggestion-available-body = It is now part of the collection and ready for loan.
 notice-suggestion-no-author = not given
 notice-suggestion-no-reason = not given
+notice-claim-subject = Claim of serial issues not received
+notice-claim-body =
+    To { $vendor },
+
+    We have not received the issues below. Please send them, or tell us when they will be sent.
+
+    { $issues }
+
+    Thank you.
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.

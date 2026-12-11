@@ -11,6 +11,7 @@ use std::time::Duration;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::notices::{MailNow, MailNowError, NoticeOutcome, NoticeQueue, PendingNotice};
+use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_store::ElzevirStore;
 use elzevir_web::notice_text;
 use elzevir_web_templates::I18n;
@@ -139,6 +140,83 @@ impl RecoveryMail {
                 instance: instance.to_owned(),
                 failed: Event::RecoveryMailFailed,
             },
+        })
+    }
+}
+
+/// The mail server for claims of serial issues: at once, from the claims sender, with
+/// the claims reply address (docs/specs/serials/late-issues.md, item 18).
+pub(crate) struct ClaimMailer {
+    /// The mail server, its sender already the claims one.
+    pub(crate) settings: MailSettings,
+    /// Where vendors' replies go.
+    pub(crate) reply_to: Option<Mailbox>,
+    /// The instance named in the log.
+    pub(crate) instance: String,
+}
+
+impl ClaimMailer {
+    /// The claims' mail server when the library has one: `[notices.email]`, with
+    /// `[serials] claims_from` as the sender when set (Koha: `SerialsDefaultEmailAddress`,
+    /// else the library's address).
+    pub(crate) fn of(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
+        let mut settings = loaded.mail.clone()?;
+        if let Some(from) = &loaded.claim_addresses.from {
+            settings.from = from.clone();
+        }
+        Some(Self {
+            settings,
+            reply_to: loaded.claim_addresses.reply_to.clone(),
+            instance: instance.to_owned(),
+        })
+    }
+}
+
+/// The e-mail of a claim: to the first claims contact, the others in copy, each with
+/// their name when they have one.
+///
+/// Koha: `C4::Letters::SendAlerts` (`claimissues`)
+fn claim_message(
+    from: &Mailbox,
+    reply_to: Option<&Mailbox>,
+    claim: &ClaimMessage,
+) -> Result<Message, String> {
+    let mailbox = |recipient: &Recipient| {
+        let address = recipient
+            .email
+            .parse()
+            .map_err(|e: lettre::address::AddressError| e.to_string())?;
+        let name = recipient.name.trim();
+        Ok::<_, String>(Mailbox::new(
+            (!name.is_empty()).then(|| name.to_owned()),
+            address,
+        ))
+    };
+    let mut builder = Message::builder()
+        .from(from.clone())
+        .to(mailbox(&claim.to)?)
+        .subject(claim.subject.as_str())
+        .header(ContentType::TEXT_PLAIN);
+    for copy in &claim.copies {
+        builder = builder.cc(mailbox(copy)?);
+    }
+    if let Some(reply_to) = reply_to {
+        builder = builder.reply_to(reply_to.clone());
+    }
+    builder.body(claim.body.clone()).map_err(|e| e.to_string())
+}
+
+impl ClaimMail for ClaimMailer {
+    fn send_claim(&self, claim: &ClaimMessage) -> Result<(), MailNowError> {
+        let sent = (|| {
+            let message = claim_message(&self.settings.from, self.reply_to.as_ref(), claim)?;
+            let transport = self.settings.transport().map_err(|e| e.to_string())?;
+            transport.send(&message).map_err(|e| e.to_string())?;
+            Ok(())
+        })();
+        sent.map_err(|reason: String| {
+            logging::emit(&self.instance, Event::ClaimMailFailed);
+            MailNowError(reason)
         })
     }
 }
@@ -524,6 +602,47 @@ mod tests {
             deliver(&transport, &settings, text(), &notice()),
             Delivery::Later
         );
+    }
+
+    #[test]
+    fn a_claim_goes_to_its_contacts_from_the_claims_sender() {
+        let (port, server) = mail_server(false);
+        let mailer = ClaimMailer {
+            settings: MailSettings {
+                from: "Periódicos <periodicos@example.org>".parse().unwrap(),
+                ..settings(port)
+            },
+            reply_to: Some("aquisicao@example.org".parse().unwrap()),
+            instance: "test".to_owned(),
+        };
+        let recipient = |name: &str, email: &str| Recipient {
+            name: name.to_owned(),
+            email: email.to_owned(),
+        };
+        let claim = ClaimMessage {
+            to: recipient("Rita Assinaturas", "rita@editora.example"),
+            copies: vec![
+                recipient("", "pedidos@editora.example"),
+                recipient("Caio", "caio@editora.example"),
+            ],
+            subject: "Reclamação de fascículos".to_owned(),
+            body: "Não recebemos:\nRevista X, nº 3".to_owned(),
+        };
+        mailer.send_claim(&claim).unwrap();
+        let seen = server.join().unwrap();
+        for header in [
+            "To: \"Rita Assinaturas\" <rita@editora.example>",
+            "Cc: pedidos@editora.example, Caio <caio@editora.example>",
+            "Reply-To: aquisicao@example.org",
+            "periodicos@example.org>",
+        ] {
+            assert!(seen.contains(header), "{header} in {seen}");
+        }
+        let refused = ClaimMessage {
+            to: recipient("", "not an address"),
+            ..claim
+        };
+        assert!(mailer.send_claim(&refused).is_err());
     }
 
     #[test]

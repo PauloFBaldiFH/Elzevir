@@ -728,6 +728,45 @@ struct Serials {
     /// Whether receiving an issue makes the issue before it loanable; off when absent
     /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
     previous_issue_loanable: Option<bool>,
+    /// The sender of claims to vendors; `[notices.email] from` when absent
+    /// (docs/specs/serials/late-issues.md, item 18; Koha: `SerialsDefaultEmailAddress`).
+    claims_from: Option<String>,
+    /// Where vendors' replies to claims go; nowhere else when absent (Koha:
+    /// `SerialsDefaultReplyTo`).
+    claims_reply_to: Option<String>,
+}
+
+impl Serials {
+    /// The sender and the reply address of claims, or why one in `path` is not an e-mail
+    /// address.
+    fn claim_addresses(&self, path: &Path) -> Result<ClaimAddresses, String> {
+        let read = |value: &Option<String>, name: &str| {
+            value
+                .as_deref()
+                .map(|text| {
+                    text.parse().map_err(|_| {
+                        format!(
+                            "{}: serials: {name} is not an e-mail address: {text}",
+                            path.display()
+                        )
+                    })
+                })
+                .transpose()
+        };
+        Ok(ClaimAddresses {
+            from: read(&self.claims_from, "claims_from")?,
+            reply_to: read(&self.claims_reply_to, "claims_reply_to")?,
+        })
+    }
+}
+
+/// The addresses of claims to vendors, from `[serials]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct ClaimAddresses {
+    /// The sender in place of the notices' one.
+    pub(crate) from: Option<lettre::message::Mailbox>,
+    /// The reply address.
+    pub(crate) reply_to: Option<lettre::message::Mailbox>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -799,6 +838,8 @@ pub(crate) struct Loaded {
     pub(crate) carry_notes: bool,
     /// Whether receiving an issue makes the issue before it loanable.
     pub(crate) previous_issue_loanable: bool,
+    /// The sender and the reply address of claims to vendors.
+    pub(crate) claim_addresses: ClaimAddresses,
     /// Whether an Item made without a barcode is numbered automatically.
     pub(crate) auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// How long history and expired patrons are kept.
@@ -960,6 +1001,7 @@ pub(crate) fn from_text(
         complete_words: config.search.complete_words.unwrap_or(true),
         carry_notes: config.serials.carry_notes.unwrap_or(true),
         previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
+        claim_addresses: config.serials.claim_addresses(path)?,
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
         mail,
@@ -1314,6 +1356,36 @@ mod tests {
         )
         .unwrap();
         assert!(!load(dir.path()).unwrap().carry_notes);
+    }
+
+    #[test]
+    fn claims_go_from_and_reply_to_their_own_addresses_when_set() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().claim_addresses,
+            ClaimAddresses::default()
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nclaims_from = \"Periódicos <periodicos@example.org>\"\nclaims_reply_to = \"aquisicao@example.org\"\n",
+        )
+        .unwrap();
+        let addresses = load(dir.path()).unwrap().claim_addresses;
+        assert_eq!(
+            addresses.from.unwrap().to_string(),
+            "Periódicos <periodicos@example.org>"
+        );
+        assert_eq!(
+            addresses.reply_to.unwrap().to_string(),
+            "aquisicao@example.org"
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nclaims_reply_to = \"no address\"\n",
+        )
+        .unwrap();
+        let refused = load(dir.path()).unwrap_err();
+        assert!(refused.contains("claims_reply_to"), "{refused}");
     }
 
     #[test]
