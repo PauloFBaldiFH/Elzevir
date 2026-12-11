@@ -986,7 +986,9 @@ fn check_downloaded_restore(suffix: &str) {
             .cloud
             .as_mut()
             .unwrap()
-            .plans[0]
+            .plans
+            .first_mut()
+            .unwrap()
             .folder = "another".into();
     }
     assert!(!screen(&panel, "en").contains("Validate downloaded copy"));
