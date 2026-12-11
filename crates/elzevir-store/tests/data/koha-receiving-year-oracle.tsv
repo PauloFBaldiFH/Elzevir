@@ -1,0 +1,75 @@
+preserve-notes	1
+previous-available	0
+biblionumber	22580
+sql	before	CREATE TABLE `subscription_frequencies` (`id` text, `description` text, `displayorder` text, `unit` text, `unitsperissue` text, `issuesperunit` text);
+sql	before	INSERT INTO `subscription_frequencies` VALUES ('1','1/month','2','month','1','1'),('2','1/week','1','week','1','1'),('3','Every ten days','2','day','10','1'),('4','Twice a month',NULL,'month','1','2'),('5','Irregular','3',NULL,'1','1'),('6','Two every two weeks','4','week','2','2'),('7','Monthly','5','month','1','1');
+sql	before	CREATE TABLE `subscription_numberpatterns` (`id` text, `label` text, `displayorder` text, `description` text, `numberingmethod` text, `label1` text, `add1` text, `every1` text, `whenmorethan1` text, `setto1` text, `numbering1` text, `label2` text, `add2` text, `every2` text, `whenmorethan2` text, `setto2` text, `numbering2` text, `label3` text, `add3` text, `every3` text, `whenmorethan3` text, `setto3` text, `numbering3` text);
+sql	before	INSERT INTO `subscription_numberpatterns` VALUES ('10','Volume, Number, Issue','2','Volume Number Issue 1','Vol. {X}, Number {Y}, Issue {Z}','Volume','1','48','99999','1',NULL,'Number','1','4','12','1',NULL,'Issue','1','1','4','1',NULL),('11','Number','1','Simple Numbering method','No. {X}','Number','1','1','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('12','Year, volume and number',NULL,NULL,'Year {Year}, vol. {X}, no. {Y}','Volume','1','6','99999','1',NULL,'Number','1','1','6','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL),('13','Counting down','2','Fewer each time','Issue {X}','Left','-1','1','10','10',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('14','Odd numbers','3',NULL,'No. {X}','Number','2','0','9','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('15','Weekly word','4',NULL,'No. {X} {Week}','Number','1','1','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'Unused','5','1','99999','1',NULL),('16','Blank counter','5',NULL,'Issue {X} of {Month}/{Day}',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('17','Seasonal','4','Season Year','{X} {Y}','Season','1','1','3','0','season','Year','1','4','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+sql	before	CREATE TABLE `subscription` (`subscriptionid` text, `biblionumber` text, `librarian` text, `branchcode` text, `location` text, `ccode` text, `serialsadditems` text, `callnumber` text, `notes` text, `internalnotes` text, `periodicity` text, `numberpattern` text, `locale` text, `lastvalue1` text, `lastvalue2` text, `lastvalue3` text, `innerloop1` text, `innerloop2` text, `innerloop3` text, `countissuesperunit` text, `firstacquidate` text, `startdate` text, `numberlength` text, `weeklength` text, `monthlength` text, `enddate` text, `graceperiod` text, `irregularity` text, `skip_serialseq` text, `closed` text, `aqbooksellerid` text, `cost` text, `aqbudgetid` text, `letter` text);
+sql	before	INSERT INTO `subscription` VALUES ('1','22580',NULL,'FIC',NULL,NULL,'1',NULL,NULL,NULL,'7','11','en','1',NULL,NULL,'0','0','0','1','2025-01-15','2025-01-15','12','0','0','2026-01-15','0','','0','0',NULL,NULL,NULL,NULL);
+sql	before	CREATE TABLE `serial` (`serialid` text, `biblionumber` text, `subscriptionid` text, `serialseq` text, `serialseq_x` text, `serialseq_y` text, `serialseq_z` text, `status` text, `planneddate` text, `publisheddate` text, `publisheddatetext` text, `notes` text, `claimdate` text, `claims_count` text, `routingnotes` text);
+sql	before	INSERT INTO `serial` VALUES ('1','22580','1','No. 1','1',NULL,NULL,'1','2025-01-15','2025-01-15',NULL,NULL,NULL,'0',NULL);
+sql	before	CREATE TABLE `subscriptionhistory` (`subscriptionid` text, `histstartdate` text, `histenddate` text, `missinglist` text, `recievedlist` text, `opacnote` text, `librariannote` text);
+sql	before	INSERT INTO `subscriptionhistory` VALUES ('1','2025-01-15',NULL,'','',NULL,NULL);
+sql	before	CREATE TABLE `serialitems` (`itemnumber` text, `serialid` text);
+step	1	1	2	No. 1	2025-01-15	2025-01-15			0	2	FICS0001
+lists	1	No. 1	
+step	2	1	3	No. 2	2025-02-15	2025-02-15			0	0	
+lists	2	No. 1	
+step	3	1	2	No. 3	2025-03-15	2025-03-15		Chegou com atraso	0	1	FICS0010
+lists	3	No. 1; No. 3	
+step	4	3	2	No. 2	2025-02-15	2025-02-15			0	0	
+lists	4	No. 1; No. 3; No. 2	
+step	5	1	4	No. 4	2025-04-15	2025-04-15		Chegou com atraso	0	0	
+lists	5	No. 1; No. 3; No. 2	No. 4
+step	6	1	41	No. 5	2025-05-15	2025-05-15		Chegou com atraso	1	0	
+lists	6	No. 1; No. 3; No. 2	No. 4; No. 5
+step	7	1	42	No. 7	2025-06-15	2025-06-15		Chegou com atraso	0	0	
+lists	7	No. 1; No. 3; No. 2	No. 4; No. 5; No. 7
+step	8	1	43	No. 8	2025-07-15	2025-07-15		Chegou com atraso	0	0	
+lists	8	No. 1; No. 3; No. 2	No. 4; No. 5; No. 7; No. 8
+step	9	1	44	No. 9	2025-08-15	2025-08-15		Chegou com atraso	0	0	
+lists	9	No. 1; No. 3; No. 2	No. 4; No. 5; No. 7; No. 8; No. 9
+step	10	1	5	No. 10	2025-09-15	2025-09-15		Chegou com atraso	0	0	
+lists	10	No. 1; No. 3; No. 2	No. 4; No. 5; No. 7; No. 8; No. 9; not issued No. 10
+step	11	new	2	Suplemento 1	2025-08-01	2025-08-01	Edicao especial		0	1	FICS0020
+lists	11	No. 1; No. 3; No. 2; Suplemento 1	No. 4; No. 5; No. 7; No. 8; No. 9; not issued No. 10
+step	12	1	2	No. 11	2025-10-15	2025-11-20	Novembro	Chegou com atraso	0	0	
+lists	12	No. 1; No. 3; No. 2; Suplemento 1; No. 11	No. 4; No. 5; No. 7; No. 8; No. 9; not issued No. 10
+step	13	5	6	No. 10	2025-09-15	2025-09-15		Chegou com atraso	0	0	
+lists	13	No. 1; No. 3; No. 2; Suplemento 1; No. 11	No. 4; No. 5; No. 7; No. 8; No. 9; not issued 
+step	14	1	6	No. 12	2025-12-20	2025-12-20		Chegou com atraso	0	0	
+lists	14	No. 1; No. 3; No. 2; Suplemento 1; No. 11	No. 4; No. 5; No. 7; No. 8; No. 9; not issued 
+step	15	4	2	No. 4	2025-04-15	2025-04-15		Chegou com atraso	0	0	
+lists	15	No. 1; No. 3; No. 2; Suplemento 1; No. 11; No. 4	No. 5; No. 7; No. 8; No. 9; not issued 
+issue	1	No. 1	1			2	2025-01-15	2025-01-15		
+issue	2	No. 2	2	0	0	2	2025-02-15	2025-02-15		
+issue	3	No. 3	3	0	0	2	2025-03-15	2025-03-15		Chegou com atraso
+issue	4	No. 4	4	0	0	2	2025-04-15	2025-04-15		Chegou com atraso
+issue	5	No. 5	5	0	0	41	2025-05-15	2025-05-15		Chegou com atraso
+issue	6	No. 7	7	0	0	42	2025-06-15	2025-06-15		Chegou com atraso
+issue	7	No. 8	8	0	0	43	2025-07-15	2025-07-15		Chegou com atraso
+issue	8	No. 9	9	0	0	44	2025-08-15	2025-08-15		Chegou com atraso
+issue	10	No. 11	11	0	0	2	2025-10-15	2025-11-20	Novembro	Chegou com atraso
+issue	11	Suplemento 1	11	0	0	2	2025-08-01	2025-08-01	Edicao especial	
+issue	13	No. 13	13	0	0	1	2026-01-20	2026-01-20		Chegou com atraso
+item	1	31961	FICS0001	No. 1
+item	1	31962	FICS0002	No. 1
+item	3	31963	FICS0010	No. 3
+item	11	31964	FICS0020	Suplemento 1
+export	FICS0001	No. 1
+export	FICS0002	No. 1
+export	FICS0010	No. 3
+export	FICS0020	Suplemento 1
+sql	after	CREATE TABLE `subscription_frequencies` (`id` text, `description` text, `displayorder` text, `unit` text, `unitsperissue` text, `issuesperunit` text);
+sql	after	INSERT INTO `subscription_frequencies` VALUES ('1','1/month','2','month','1','1'),('2','1/week','1','week','1','1'),('3','Every ten days','2','day','10','1'),('4','Twice a month',NULL,'month','1','2'),('5','Irregular','3',NULL,'1','1'),('6','Two every two weeks','4','week','2','2'),('7','Monthly','5','month','1','1');
+sql	after	CREATE TABLE `subscription_numberpatterns` (`id` text, `label` text, `displayorder` text, `description` text, `numberingmethod` text, `label1` text, `add1` text, `every1` text, `whenmorethan1` text, `setto1` text, `numbering1` text, `label2` text, `add2` text, `every2` text, `whenmorethan2` text, `setto2` text, `numbering2` text, `label3` text, `add3` text, `every3` text, `whenmorethan3` text, `setto3` text, `numbering3` text);
+sql	after	INSERT INTO `subscription_numberpatterns` VALUES ('10','Volume, Number, Issue','2','Volume Number Issue 1','Vol. {X}, Number {Y}, Issue {Z}','Volume','1','48','99999','1',NULL,'Number','1','4','12','1',NULL,'Issue','1','1','4','1',NULL),('11','Number','1','Simple Numbering method','No. {X}','Number','1','1','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('12','Year, volume and number',NULL,NULL,'Year {Year}, vol. {X}, no. {Y}','Volume','1','6','99999','1',NULL,'Number','1','1','6','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL),('13','Counting down','2','Fewer each time','Issue {X}','Left','-1','1','10','10',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('14','Odd numbers','3',NULL,'No. {X}','Number','2','0','9','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('15','Weekly word','4',NULL,'No. {X} {Week}','Number','1','1','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'Unused','5','1','99999','1',NULL),('16','Blank counter','5',NULL,'Issue {X} of {Month}/{Day}',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('17','Seasonal','4','Season Year','{X} {Y}','Season','1','1','3','0','season','Year','1','4','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+sql	after	CREATE TABLE `subscription` (`subscriptionid` text, `biblionumber` text, `librarian` text, `branchcode` text, `location` text, `ccode` text, `serialsadditems` text, `callnumber` text, `notes` text, `internalnotes` text, `periodicity` text, `numberpattern` text, `locale` text, `lastvalue1` text, `lastvalue2` text, `lastvalue3` text, `innerloop1` text, `innerloop2` text, `innerloop3` text, `countissuesperunit` text, `firstacquidate` text, `startdate` text, `numberlength` text, `weeklength` text, `monthlength` text, `enddate` text, `graceperiod` text, `irregularity` text, `skip_serialseq` text, `closed` text, `aqbooksellerid` text, `cost` text, `aqbudgetid` text, `letter` text);
+sql	after	INSERT INTO `subscription` VALUES ('1','22580',NULL,'FIC',NULL,NULL,'1',NULL,NULL,NULL,'7','11','en','13','0','0','0','0','0','1','2025-01-15','2025-01-15','12','0','0','2026-01-15','0','','0','0',NULL,NULL,NULL,NULL);
+sql	after	CREATE TABLE `serial` (`serialid` text, `biblionumber` text, `subscriptionid` text, `serialseq` text, `serialseq_x` text, `serialseq_y` text, `serialseq_z` text, `status` text, `planneddate` text, `publisheddate` text, `publisheddatetext` text, `notes` text, `claimdate` text, `claims_count` text, `routingnotes` text);
+sql	after	INSERT INTO `serial` VALUES ('1','22580','1','No. 1','1',NULL,NULL,'2','2025-01-15','2025-01-15',NULL,NULL,NULL,'0',NULL),('2','22580','1','No. 2','2','0','0','2','2025-02-15','2025-02-15',NULL,NULL,NULL,'0',NULL),('3','22580','1','No. 3','3','0','0','2','2025-03-15','2025-03-15',NULL,'Chegou com atraso',NULL,'0',NULL),('4','22580','1','No. 4','4','0','0','2','2025-04-15','2025-04-15',NULL,'Chegou com atraso',NULL,'0',NULL),('5','22580','1','No. 5','5','0','0','41','2025-05-15','2025-05-15',NULL,'Chegou com atraso',NULL,'0',NULL),('6','22580','1','No. 7','7','0','0','42','2025-06-15','2025-06-15',NULL,'Chegou com atraso',NULL,'0',NULL),('7','22580','1','No. 8','8','0','0','43','2025-07-15','2025-07-15',NULL,'Chegou com atraso',NULL,'0',NULL),('8','22580','1','No. 9','9','0','0','44','2025-08-15','2025-08-15',NULL,'Chegou com atraso',NULL,'0',NULL),('10','22580','1','No. 11','11','0','0','2','2025-10-15','2025-11-20','Novembro','Chegou com atraso',NULL,'0',NULL),('11','22580','1','Suplemento 1','11','0','0','2','2025-08-01','2025-08-01','Edicao especial',NULL,NULL,'0',NULL),('13','22580','1','No. 13','13','0','0','1','2026-01-20','2026-01-20',NULL,'Chegou com atraso',NULL,'0',NULL);
+sql	after	CREATE TABLE `subscriptionhistory` (`subscriptionid` text, `histstartdate` text, `histenddate` text, `missinglist` text, `recievedlist` text, `opacnote` text, `librariannote` text);
+sql	after	INSERT INTO `subscriptionhistory` VALUES ('1','2025-01-15',NULL,'No. 5; No. 7; No. 8; No. 9; not issued ','No. 1; No. 3; No. 2; Suplemento 1; No. 11; No. 4',NULL,NULL);
+sql	after	CREATE TABLE `serialitems` (`itemnumber` text, `serialid` text);
+sql	after	INSERT INTO `serialitems` VALUES ('31961','1'),('31962','1'),('31963','3'),('31964','11');

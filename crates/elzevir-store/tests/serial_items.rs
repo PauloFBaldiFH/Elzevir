@@ -197,7 +197,7 @@ fn items_of(library: &Library, issue: IssueId) -> Vec<Row> {
     let mut statement = library
         .db
         .prepare(
-            "SELECT items.barcode, item_issues.enumeration, items.policy_id,
+            "SELECT items.barcode, item_issues.statement, items.policy_id,
                     items.sublocation_id, items.call_number, items.acquired_on
              FROM serial_items JOIN items ON items.id = serial_items.item_id
              LEFT JOIN item_issues ON item_issues.item_id = items.id

@@ -139,17 +139,18 @@ fn code_39_modulo_43_appends_the_sum_of_values() {
 
 #[test]
 fn code_39_modulo_10_keeps_koha_s_digit() {
-    // Koha's digit (Algorithm::CheckDigits siret, run with Perl), then Luhn's where it
-    // differs, which Koha does not give.
+    // Koha's digit (Algorithm::CheckDigits siret on the oracle), which is Luhn's.
     let cases = [
         ("12345", '5'),
         ("55555", '7'),
         ("0000123", '0'),
-        ("4444", '5'),     // Luhn: 6
-        ("999", '2'),      // Luhn: 3
-        ("1234567", '3'),  // Luhn: 4
-        ("7777777", '8'),  // Luhn: 9
-        ("00123456", '5'), // Luhn: 6
+        ("4444", '6'),
+        ("999", '3'),
+        ("1234567", '4'),
+        ("7777777", '9'),
+        ("00123456", '6'),
+        // The module's own example, a SIRET number.
+        ("7328293200007", '4'),
     ];
     for (data, check) in cases {
         assert_eq!(koha_mod10_check(data), check, "{data}");
@@ -159,7 +160,7 @@ fn code_39_modulo_10_keeps_koha_s_digit() {
     // Spaces are kept in the data and skipped in the sum.
     assert_eq!(
         Symbology::Code39Mod10.encode("44 44").unwrap().text,
-        "44 445"
+        "44 446"
     );
     assert_eq!(
         Symbology::Code39Mod10.encode("LV01"),
@@ -173,38 +174,6 @@ fn codes_read_back() {
         assert_eq!(Symbology::from_code(symbology.code()), Some(symbology));
     }
     assert_eq!(Symbology::from_code("COOP2OF5"), None);
-}
-
-/// Luhn's sum with whole division, to show Koha's digit differs from it.
-fn luhn(data: &str) -> char {
-    let sum: u32 = data
-        .chars()
-        .filter_map(|c| c.to_digit(10))
-        .collect::<Vec<_>>()
-        .iter()
-        .rev()
-        .enumerate()
-        .map(|(index, digit)| {
-            if index % 2 == 0 {
-                (2 * digit) / 10 + (2 * digit) % 10
-            } else {
-                *digit
-            }
-        })
-        .sum();
-    char::from_digit((10 - sum % 10) % 10, 10).unwrap()
-}
-
-#[test]
-fn koha_s_modulo_10_is_not_luhn_for_most_numbers() {
-    let differ = (1..100_000u32)
-        .filter(|number| {
-            let data = number.to_string();
-            koha_mod10_check(&data) != luhn(&data)
-        })
-        .count();
-    // The same count as running Koha's sub over 1 to 99,999 in Perl.
-    assert_eq!(differ, 71_656);
 }
 
 proptest! {

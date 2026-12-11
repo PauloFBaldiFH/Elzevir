@@ -244,3 +244,64 @@ fn koha_font_codes_name_a_family_and_a_style() {
     assert_eq!(font("CBO"), Some((FontFamily::Mono, Style::BoldItalic)));
     assert_eq!(font("ZZ"), None);
 }
+
+/// The recording of `tools/koha-parity/label_symbols.pl` (labels.md, item 53).
+const ORACLE: &str =
+    include_str!("../../../../elzevir-domain/tests/data/koha-label-symbols-oracle.tsv");
+
+fn oracle_lines(kind: &str) -> impl Iterator<Item = Vec<&'static str>> + '_ {
+    ORACLE
+        .lines()
+        .map(|line| line.split('\t').collect::<Vec<_>>())
+        .filter(move |fields| fields.first() == Some(&kind))
+}
+
+#[test]
+fn format_strings_split_into_koha_s_fields() {
+    let mut cases = 0;
+    for fields in oracle_lines("fields") {
+        let [_, format, koha] = fields[..] else {
+            panic!("bad line {fields:?}");
+        };
+        // Koha names `callnumber` alone `itemcallnumber`; Elzevir reads both as the call
+        // number, and an unread format string as no field.
+        let ours: Vec<String> = csv_fields(format)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|field| match field.as_str() {
+                "callnumber" => "itemcallnumber".to_owned(),
+                _ => field,
+            })
+            .collect();
+        let koha: Vec<&str> = if koha.is_empty() {
+            Vec::new()
+        } else {
+            koha.split('|').collect()
+        };
+        assert_eq!(ours, koha, "{format:?}");
+        cases += 1;
+    }
+    assert_eq!(cases, 10);
+}
+
+#[test]
+fn fixed_texts_are_koha_s() {
+    let mut cases = 0;
+    for fields in oracle_lines("static") {
+        let [_, field, koha] = fields[..] else {
+            panic!("bad line {fields:?}");
+        };
+        // The Item and the record are empty, so only fixed texts print.
+        let ours: String = field_parts(field)
+            .parts
+            .into_iter()
+            .filter_map(|part| match part {
+                Part::FixedText(text) => Some(text),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ours, koha, "{field:?}");
+        cases += 1;
+    }
+    assert_eq!(cases, 6);
+}
