@@ -74,6 +74,8 @@ mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod label_design_form;
+mod label_designs;
 mod library_list_adding;
 mod library_lists;
 mod move_search;

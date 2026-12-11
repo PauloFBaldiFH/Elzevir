@@ -39,6 +39,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/etiquetas/ajustes/nova", get(new).post(add))
         .route("/equipe/etiquetas/ajustes/{id}", get(show).post(change))
         .merge(crate::print_sheets::routes())
+        .merge(crate::label_designs::routes())
 }
 
 /// Whether the operator may keep sheets and adjustments, for the drawer (item 25).
@@ -67,6 +68,7 @@ pub(crate) fn open(
 /// The tabs of the labels and cards pages, `current` marked.
 pub(crate) fn tabs(t: &I18n, current: &str) -> Vec<PrintTab> {
     [
+        (crate::label_designs::LIST, "label-designs-title"),
         (crate::print_sheets::LIST, "print-sheets-title"),
         (LIST, "print-adjustments-title"),
     ]
@@ -100,10 +102,10 @@ pub(crate) fn unit_choices(t: &I18n, chosen: LengthUnit) -> Vec<PrintChoice> {
         .collect()
 }
 
-/// `GET /equipe/etiquetas`: the first tab, the sheets.
+/// `GET /equipe/etiquetas`: the first tab, the label designs (item 48).
 async fn home(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match open(&state, &headers) {
-        Ok(_) => Redirect::to(crate::print_sheets::LIST).into_response(),
+        Ok(_) => Redirect::to(crate::label_designs::LIST).into_response(),
         Err(response) => *response,
     }
 }
