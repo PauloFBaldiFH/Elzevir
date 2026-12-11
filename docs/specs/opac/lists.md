@@ -116,7 +116,7 @@ Library and patron lists hold **Instances**, the unit of OPAC results and record
 Each part is finished before the next, and each is a pull request of about 500 lines or a short chain.
 
 - **a1** domain rules for lists (items 1 to 5), store and migration for both owners, permission of item 8 with its grant, command of item 13.
-- **a2** staff pages and adding from the catalog (items 9 and 10).
+- **a2** staff pages and adding from the catalog, in two pull requests: a2a the pages and adding by barcode (item 9), a2b adding from the Instance card and the listing's selection (item 10).
 - **a3** OPAC pages of library lists, sorts, export (items 6, 7, 11 and 12).
 - **b1** patron list command and rules (items 15 to 18 and 20).
 - **b2** "My lists" pages and saving from results and the record page (items 15, 17 and 19).

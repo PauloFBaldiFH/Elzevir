@@ -1,0 +1,47 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("library-lists-title") }}{% endblock %}
+{% block content %}
+<div class="currencies library-lists">
+<h1>{{ t.get("library-lists-title") }}</h1>
+<p class="form-hint">{{ t.get("library-lists-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form class="currency-form library-list-new" method="post" action="/equipe/listas">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t.get("library-lists-new") }}</h2>
+  <div class="currency-fields">
+    <label class="currency-field">
+      <span>{{ t.get("library-list-name") }}</span>
+      <input type="text" name="name" value="{{ name }}" maxlength="100" required>
+    </label>
+    <label class="currency-field">
+      <span>{{ t.get("library-list-sort") }}</span>
+      <select name="sort">{% for sort in sorts %}<option value="{{ sort.code }}"{% if sort.chosen %} selected{% endif %}>{{ sort.label }}</option>{% endfor %}</select>
+    </label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("library-lists-create") }}</button></div>
+</form>
+{% if rows.is_empty() %}
+<p class="currency-empty">{{ t.get("library-lists-empty") }}</p>
+{% else %}
+<table class="currency-table library-list-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("library-list-name") }}</th>
+    <th scope="col">{{ t.get("library-list-state") }}</th>
+    <th scope="col">{{ t.get("library-list-sort") }}</th>
+    <th scope="col">{{ t.get("library-list-titles") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.name }}</a></th>
+    <td>{% if row.published %}<span class="currency-state state-active">{{ t.get("library-list-published") }}</span>{% else %}<span class="currency-state state-archived">{{ t.get("library-list-unpublished") }}</span>{% endif %}</td>
+    <td>{{ row.sort }}</td>
+    <td>{{ row.entries }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}
