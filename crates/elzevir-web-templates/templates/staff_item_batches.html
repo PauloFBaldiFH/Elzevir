@@ -152,5 +152,31 @@
   </form>
 </section>
 {% endif %}
+{% if let Some(form) = deletion %}
+<section class="currency-form item-batch-delete{% if form.confirming %} item-batch-delete-confirm{% endif %}" id="item-batch-delete" aria-labelledby="item-batch-delete-title">
+  <h2 id="item-batch-delete-title">{{ t.get("item-batches-delete") }}</h2>
+  <p class="form-hint">{{ t.get("item-batches-delete-hint") }}</p>
+  {% if form.confirming %}<p class="codes-alert codes-refused" role="alert">{{ form.question }}</p>{% endif %}
+  <div class="item-batch-delete-actions">
+  <form method="post" action="/equipe/acervo/exemplares/lote/exclusao">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+    <input type="hidden" name="list" value="{{ list }}">
+    <input type="hidden" name="missing" value="{{ form.missing }}">
+    {% for item in form.items %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}
+    {% if form.confirming %}<input type="hidden" name="confirm" value="1">{% endif %}
+    <button type="submit" class="danger">{{ form.button }}</button>
+  </form>
+  {% if form.confirming %}
+  <form method="post" action="/equipe/acervo/exemplares/lote/leitura" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+    <input type="hidden" name="list" value="{{ list }}">
+    <button type="submit" class="secondary">{{ t.get("item-batches-delete-cancel") }}</button>
+  </form>
+  {% endif %}
+  </div>
+</section>
+{% endif %}
 </div>
 {% endblock %}

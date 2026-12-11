@@ -146,7 +146,7 @@ pub use staff_inventory::{
 };
 pub use staff_item_batches::{
     BatchNote, BatchOption, BatchOutcomeRow, BatchSelect, BatchText, ItemBatchChange,
-    ItemBatchReport, ItemBatchResult, ItemBatchRow, StaffItemBatches,
+    ItemBatchDelete, ItemBatchReport, ItemBatchResult, ItemBatchRow, StaffItemBatches,
 };
 pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,

@@ -522,3 +522,82 @@ async fn a_selection_with_an_item_without_barcode_opens_as_item_numbers() {
         StatusCode::SEE_OTHER
     );
 }
+
+const DELETE: &str = "/equipe/acervo/exemplares/lote/exclusao";
+
+#[tokio::test]
+async fn deleting_needs_its_permission_and_a_second_click_that_names_the_count() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    // Item 22: a cataloguer alone is not offered the deletion, and cannot send one.
+    let ana = signed_in(&app).await;
+    let report = report_page(&app, &ana).await;
+    assert!(!report.contains(DELETE));
+    let token = form_token(&report);
+    let form = format!("csrf={token}&kind=barcodes&list=000123&item=3&confirm=1");
+    assert_eq!(
+        send(&app, post_form(DELETE, Some(&ana), &form))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    // Staff who may only delete read the list and get the deletion, not the change.
+    let duda = signed_in_as(&app, "duda").await;
+    let report = report_page(&app, &duda).await;
+    assert!(report.contains("Delete these Items"));
+    assert!(report.contains(&format!(r#"action="{DELETE}""#)));
+    assert!(report.contains("Delete 1 Item…"));
+    assert!(!report.contains(CHANGE));
+    let token = form_token(&report);
+    let change = format!("csrf={token}&kind=barcodes&list=000123&item=3&price=1");
+    assert_eq!(
+        send(&app, post_form(CHANGE, Some(&duda), &change))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    let wrong = "csrf=wrong&kind=barcodes&list=000123&item=3&confirm=1";
+    assert_eq!(
+        send(&app, post_form(DELETE, Some(&duda), wrong))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    // Item 26: the first click reads the list again and asks, naming the count.
+    let first = format!("csrf={token}&kind=barcodes&list=000123+NOPE&missing=1&item=3");
+    let response = send(&app, post_form(DELETE, Some(&duda), &first)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let asked = body(response).await;
+    assert!(asked.contains("Delete 1 Item? This cannot be undone."));
+    assert!(asked.contains("Yes, delete 1 Item"));
+    assert!(asked.contains(r#"<input type="hidden" name="confirm" value="1">"#));
+    assert!(asked.contains(r#"<input type="hidden" name="item" value="3">"#));
+    // Cancel reads the list again, deleting nothing.
+    assert!(asked.contains(r#"action="/equipe/acervo/exemplares/lote/leitura""#));
+    assert!(editor.0.lock().unwrap().is_empty(), "nothing was deleted");
+    // The second click deletes and reports each Item.
+    let second = format!(
+        "csrf={token}&kind=barcodes&list=000123+NOPE&missing=1&item=3&item=4&item=9&confirm=1"
+    );
+    let response = send(&app, post_form(DELETE, Some(&duda), &second)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let done = body(response).await;
+    assert!(done.contains("1 deleted, 1 refused (1 on loan), 2 not found"));
+    assert!(done.contains("On loan"));
+    assert!(done.contains("item-batch-state-deleted"));
+    let Some((actor, Edit::DeleteItems(deletion))) = editor.0.lock().unwrap().last().cloned()
+    else {
+        panic!("no deletion");
+    };
+    assert_eq!(actor, StaffId(4));
+    assert_eq!(deletion.items, [ItemId(3), ItemId(4), ItemId(9)]);
+    // A second click with no Item comes back with the reason.
+    let empty = format!("csrf={token}&kind=barcodes&list=000123&confirm=1");
+    let response = send(&app, post_form(DELETE, Some(&duda), &empty)).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        body(response)
+            .await
+            .contains("The list names no barcode or Item number.")
+    );
+}
