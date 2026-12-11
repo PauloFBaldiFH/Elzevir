@@ -1527,6 +1527,32 @@ slip-title = Checkout slip
 slip-quick-title = Quick slip
 patron-cards-print = Print these patrons' cards (PDF)
 patron-card-print = Print card (PDF)
+print-sheet-factory-a4_labels_65 = A4, 65 labels
+print-sheet-factory-a4_cards_10 = A4, 10 ID-1 cards
+print-settings-error-invalid = Some fields need fixing; each one says why.
+print-settings-error-name-missing = Give it a name.
+print-settings-error-name-too-long = The name takes at most 100 characters.
+print-settings-error-description-too-long = The description takes at most 500 characters.
+print-settings-error-tray-too-long = The tray note takes at most 40 characters.
+print-settings-error-name-taken = Another one already has this name.
+print-settings-error-stale = Someone changed this while you were editing it. Open it again to see the changes.
+print-sheet-error-zero = This size must be more than zero.
+print-sheet-error-too-long = This length takes at most one metre.
+print-sheet-error-negative = This length cannot be negative.
+print-sheet-error-count = Columns and rows go from 1 to 99.
+print-sheet-error-off-page = { $axis ->
+    [across] The last column would start off the page, { $overflow } past its right edge.
+   *[down] The last row would start off the page, { $overflow } past its bottom edge.
+}
+print-sheet-error-padding = The padding must be smaller than the label.
+print-sheet-error-unknown = This sheet is no longer on the list.
+print-adjustment-error-range = An offset or creep goes up to 50 mm either way.
+print-adjustment-error-unknown = This printer adjustment is no longer on the list.
+print-adjustment-error-retired = This printer adjustment is retired, so it cannot be chosen again.
+print-adjustment-error-in-use = { $sheets ->
+    [one] A sheet uses this adjustment, so it cannot be deleted. Retire it instead.
+   *[other] { $sheets } sheets use this adjustment, so it cannot be deleted. Retire it instead.
+}
 patron-cards-cardnumber = No.
 patron-cards-expires = Valid until
 slip-out = Checked out
@@ -2981,6 +3007,7 @@ staff-permission-receive_issues = Receive serial issues
 staff-permission-purchase_suggestions = Purchase suggestions
 staff-permission-currencies = Currencies and exchange rates
 staff-permission-vendors = Vendors and their contacts
+staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names

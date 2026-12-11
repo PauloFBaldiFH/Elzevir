@@ -130,6 +130,7 @@ mod patron_fields;
 mod patron_import;
 mod patron_merge;
 mod patron_sheet;
+mod print_settings;
 mod purchase_suggestions;
 mod self_registration;
 mod serial_issues;

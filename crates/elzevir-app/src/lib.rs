@@ -98,6 +98,7 @@ pub mod patron_fields;
 pub mod patron_sheet;
 pub mod patrons;
 pub mod pending;
+pub mod print_settings;
 pub mod printing;
 pub mod profiles;
 pub mod purchase_suggestions;

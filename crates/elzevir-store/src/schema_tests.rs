@@ -480,3 +480,90 @@ fn migration_152_gives_vendors_to_whoever_administers_and_keeps_claims_reachable
     connection.execute("DELETE FROM vendors", []).unwrap();
     assert!(granted("SELECT vendor_id FROM vendor_contacts").is_empty());
 }
+
+#[test]
+fn migration_155_gives_labels_and_cards_to_whoever_catalogues_and_adds_the_factory_sheets() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 154, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'catalogo', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'cataloguing'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Catalogação'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'cataloguing'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 154, 155, false).unwrap();
+    let rows = |sql: &str| -> Vec<String> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        rows(
+            "SELECT CAST(staff_id AS TEXT) FROM staff_permissions
+              WHERE permission = 'labels_and_cards'"
+        ),
+        ["1"]
+    );
+    assert_eq!(
+        rows(
+            "SELECT CAST(profile_id AS TEXT) FROM staff_profile_permissions
+              WHERE permission = 'labels_and_cards'"
+        ),
+        ["1"]
+    );
+    assert_eq!(
+        rows("SELECT kind || ' ' || factory FROM print_sheets ORDER BY id"),
+        ["labels a4_labels_65", "cards a4_cards_10"]
+    );
+    // The checks keep each value in range, whatever the domain was told.
+    for (what, sql) in [
+        (
+            "a sheet without a name",
+            "INSERT INTO print_sheets (kind, unit, page_width, page_height, label_width,
+                 label_height, top_margin, left_margin, top_padding, left_padding, columns,
+                 rows, column_gap, row_gap)
+             VALUES ('labels', 'mm', 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0)",
+        ),
+        ("a hundred columns", "UPDATE print_sheets SET columns = 100"),
+        ("a negative gap", "UPDATE print_sheets SET row_gap = -1"),
+        ("an unknown unit", "UPDATE print_sheets SET unit = 'agate'"),
+        (
+            "an offset past 50 mm",
+            "INSERT INTO printer_adjustments (name, unit, offset_across, offset_down,
+                 creep_across, creep_down)
+             VALUES ('Laser', 'mm', 50001, 0, 0, 0)",
+        ),
+    ] {
+        assert!(connection.execute(sql, []).is_err(), "{what}");
+    }
+    connection
+        .execute_batch(
+            "INSERT INTO print_sheets (kind, name, unit, page_width, page_height, label_width,
+                 label_height, top_margin, left_margin, top_padding, left_padding, columns,
+                 rows, column_gap, row_gap)
+             VALUES ('labels', 'Lombada', 'cm', 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0)",
+        )
+        .unwrap();
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO print_sheets (kind, name, unit, page_width, page_height,
+                     label_width, label_height, top_margin, left_margin, top_padding,
+                     left_padding, columns, rows, column_gap, row_gap)
+                 VALUES ('labels', 'LOMBADA', 'cm', 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0)",
+                [],
+            )
+            .is_err(),
+        "a name taken by a sheet of the same kind, ignoring case"
+    );
+}
