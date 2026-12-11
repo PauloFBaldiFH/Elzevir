@@ -1,0 +1,12 @@
+components	0	1	6,5,3,2	0
+components	0	7		0
+components	1	1	4,3,2	0
+components	1	7		0
+host	1	0	
+host	2	1	v. 1, p. 1-9
+host	3	1	v. 1, p. 10-19
+host	4	1	v. 2, p. 1-8
+host	5	0	v. 7
+host	6	1	
+host	7	0	
+host	8	0	
