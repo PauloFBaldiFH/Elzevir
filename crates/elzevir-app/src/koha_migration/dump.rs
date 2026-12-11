@@ -356,6 +356,12 @@ pub(super) enum Table {
     PrintProfiles,
     /// `creator_layouts`, the label and card layouts (labels.md, item 50).
     LabelLayouts,
+    /// `virtualshelves`, the lists (lists.md, item 30).
+    Lists,
+    /// `virtualshelfcontents`, their titles.
+    ListEntries,
+    /// `virtualshelfshares`, the patrons a private list is shared with.
+    ListShares,
 }
 
 /// The columns of `creator_templates` kept: all of them (labels.md, item 27).
@@ -446,6 +452,20 @@ const FUNDS: &[&str] = &[
 
 /// The columns of `aqbooksellers` read: what the registry holds, and what it holds from
 /// task 11.2 on, to count (vendors.md, item 13).
+/// The columns of `virtualshelves` kept (lists.md, items 31 to 34). The
+/// `allow_change_from_*` flags other than `others` say what staff may do, which the
+/// permission of item 8 decides here.
+const LISTS: &[&str] = &[
+    "shelfnumber",
+    "shelfname",
+    "owner",
+    "public",
+    "sortfield",
+    "lastmodified",
+    "created_on",
+    "allow_change_from_others",
+];
+
 const VENDORS: &[&str] = &[
     "id",
     "name",
@@ -698,6 +718,15 @@ impl Table {
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
+            Self::Lists => LISTS,
+            Self::ListEntries => &["shelfnumber", "biblionumber", "dateadded", "borrowernumber"],
+            Self::ListShares => &[
+                "id",
+                "shelfnumber",
+                "borrowernumber",
+                "invitekey",
+                "sharedate",
+            ],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -770,6 +799,7 @@ impl Table {
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
+            Self::Lists | Self::ListEntries => "shelfnumber",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
@@ -784,7 +814,8 @@ impl Table {
             | Self::SerialPatterns
             | Self::UploadedFiles
             | Self::Vendors
-            | Self::VendorContacts => "id",
+            | Self::VendorContacts
+            | Self::ListShares => "id",
         }
     }
 }
@@ -930,6 +961,9 @@ impl Target for KohaTables {
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
+            "virtualshelves" => Some(Table::Lists),
+            "virtualshelfcontents" => Some(Table::ListEntries),
+            "virtualshelfshares" => Some(Table::ListShares),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
