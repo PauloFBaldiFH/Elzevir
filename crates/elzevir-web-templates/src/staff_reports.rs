@@ -215,6 +215,11 @@ impl SourceCounts {
                 "studio-other-contributions",
                 "studio-primary-contributions",
             ),
+            "has_works" => (
+                "studio-hub-chart",
+                "studio-without-works",
+                "studio-with-works",
+            ),
             "has_items" => (
                 "studio-holdings-chart",
                 "studio-without-items",

@@ -19,6 +19,7 @@ use crate::{AppState, render};
 enum InventoryTemplate {
     Bibliographic,
     WorksWithoutItems,
+    HubsWithoutWorks,
     InstancesWithoutItems,
     WorksBySubject,
     ItemsBySubject,
@@ -132,12 +133,12 @@ pub(super) async fn open(
             t.get("studio-template-subject-items"),
             InventorySource::Bibliographic,
         ),
-        InventoryTemplate::WorksWithoutItems => block_template(
-            t.get("studio-template-works"),
-            InventorySource::Works,
-            InventorySource::Works.fields().to_vec(),
-            Some(Predicate::Equal(Field::HasItems)),
-        ),
+        InventoryTemplate::HubsWithoutWorks => {
+            without_children_template(t.get("studio-template-hubs"), InventorySource::Hubs)
+        }
+        InventoryTemplate::WorksWithoutItems => {
+            without_children_template(t.get("studio-template-works"), InventorySource::Works)
+        }
         InventoryTemplate::Agents => block_template(
             t.get("studio-template-agents"),
             InventorySource::Agents,
@@ -150,11 +151,9 @@ pub(super) async fn open(
             InventorySource::Contributions.fields().to_vec(),
             None,
         ),
-        InventoryTemplate::InstancesWithoutItems => block_template(
+        InventoryTemplate::InstancesWithoutItems => without_children_template(
             t.get("studio-template-instances"),
             InventorySource::Instances,
-            InventorySource::Instances.fields().to_vec(),
-            Some(Predicate::Equal(Field::HasItems)),
         ),
         InventoryTemplate::Withdrawn => {
             if !account.permissions.contains(&Permission::ReportSql) {
@@ -174,6 +173,15 @@ pub(super) async fn open(
     };
     let page = screen(&state, &session, &account, &input);
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+fn without_children_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
+    block_template(
+        name,
+        source,
+        source.fields().to_vec(),
+        Some(Predicate::Equal(source.count_dimension())),
+    )
 }
 
 fn subject_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
