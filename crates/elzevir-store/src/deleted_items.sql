@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 163: deleted Items (docs/specs/catalog/item-batches.md, items 22 and 27). A deleted
+-- 164: deleted Items (docs/specs/catalog/item-batches.md, items 22 and 27). A deleted
 -- Item moves to `deleted_items` with its columns, its statements, the title of its
 -- Instance, and when and by whom (Koha: `deleteditems`). The history that names an Item
 -- keeps its number once the Item is gone, so the ended loans, transfers and holds, the
