@@ -620,10 +620,10 @@ fn migration_156_gives_labels_and_cards_to_whoever_catalogues_and_adds_the_facto
 }
 
 #[test]
-fn migration_158_lets_whoever_receives_issues_claim_them_and_counts_from_zero() {
+fn migration_159_lets_whoever_receives_issues_claim_them_and_counts_from_zero() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 157, false).unwrap();
+    migrate_range(&mut connection, 60, 158, false).unwrap();
     connection
         .execute_batch(
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES
@@ -636,7 +636,7 @@ fn migration_158_lets_whoever_receives_issues_claim_them_and_counts_from_zero() 
                  (1, 'receive_issues'), (2, 'circulation');",
         )
         .unwrap();
-    migrate_range(&mut connection, 157, 158, false).unwrap();
+    migrate_range(&mut connection, 158, 159, false).unwrap();
     let granted = |sql: &str| -> Vec<i64> {
         let mut statement = connection.prepare(sql).unwrap();
         statement

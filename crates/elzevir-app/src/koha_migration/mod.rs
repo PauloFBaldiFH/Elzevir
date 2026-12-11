@@ -102,7 +102,7 @@ pub use item_statuses::{
 pub use local_uses::KohaLocalUse;
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
-    LeftOutRow, PrintSettingsRead,
+    LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,

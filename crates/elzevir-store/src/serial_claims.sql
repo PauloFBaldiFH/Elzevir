@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 158: claims of serial issues (docs/specs/serials/late-issues.md, items 13 and 15). Each
+-- 159: claims of serial issues (docs/specs/serials/late-issues.md, items 13 and 15). Each
 -- issue keeps how many times it was claimed and the day of its last claim (Koha:
 -- `serial.claims_count`, `claimdate`), and staff who receive issues may claim them.
 ALTER TABLE serial_issues ADD COLUMN claims INTEGER NOT NULL DEFAULT 0 CHECK (claims >= 0);
