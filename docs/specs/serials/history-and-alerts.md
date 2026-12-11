@@ -10,7 +10,7 @@
 > - **10.5b, alerts** (items 18 to 31):
 >   - b1: the requests, the OPAC and staff screens and privacy (items 18 to 25);
 >   - b2: sending on arrival, the switch of `alert`, and the proof (items 26 to 31).
-> - **10.5c, the boundary** (section 3): `866` and RDF. Its mapping waits for Paulo's choice (item 32) and gets its own amendment here before any code.
+> - **10.5c, the boundary** (section 3, item 32): `852`/`866` and RDF, exported and imported back (Paulo's choice, 2026-12-11).
 
 A subscription keeps a **history**: when it started and ended for the library, which issues came and which are missing, and a note for staff and one for the public. Koha keeps it in `subscriptionhistory`, one row per subscription. Receiving already writes the received and missing lists ([receiving](receiving.md), items 9 to 11). This task adds the rest of the history, shows it to staff and on the OPAC, and lets a patron ask to be told when a new issue arrives.
 
@@ -158,16 +158,15 @@ A subscription keeps a **history**: when it started and ended for the library, w
 30. **The switch** brings `alert` rows of type `issue` whose patron and subscription came. Others are counted and listed by Koha number. A subscription with a letter gets the box of item 18 on. The report lists the letter's code when it is not `SERIAL_ALERT`, so the library can copy its text by hand.
 31. **The proof on the oracle.** The recorder subscribes fictional patrons on a fictional subscription. It runs the cases of item 26, with `Koha::Email` overridden to record instead of send. It records who would get a notice at each step, and the replay compares them with Elzevir's queued notices. The rollback and the `AUTO_INCREMENT` restore are the same as in item 16.
 
-## 3. The boundary (10.5c), waiting for a decision
+## 3. The boundary (10.5c)
 
-32. **Open decision for Paulo.** Koha exports no holdings summary, so this part is an addition, not parity (doc 03). The proposal, to confirm before any code:
+32. **The mapping.** Koha exports no holdings summary, so this part is an addition, not parity (doc 03). Paulo chose on 2026-12-11 to export and import it, with a round-trip test, over exporting only:
     - **MARC.** One `852` and one `866` per subscription with a non-empty received list, linked by `$8` (`852 $8 1`, `866 $8 1.1`, then 2, 3 …).
       - `852`: `$b` branch name, `$c` shelving place, `$h` call number.
       - `866`, first indicator blank, second `0` (no standard notation): `$a` the received list, `$z` the history's public note, `$x` the history's staff note.
       - The missing list is not exported. `866` states what the library holds, and MARC holdings have no subfield for gaps.
     - **RDF.** One `bf:Item` per subscription on the Instance (`bf:itemOf`), with `bf:heldBy` (the branch), `bf:shelfMark` (the call number), `bf:enumerationAndChronology` (a `bf:EnumerationAndChronology` whose `rdfs:label` is the received list) and `bf:note` for the two notes, the staff one with `noteType` `internal`, as Item notes ([item batches](../catalog/item-batches.md), part a3). This is LC's `marc2bibframe2` reading of `852`/`866`.
     - **Import.** An imported `852`/`866` pair attaches to an existing subscription of the same branch and Instance (its history start, received list and notes, when manual history is on). Without one, the pair is kept as the record's summary holdings, read-only, and exported again unchanged. The round-trip test is: export, import into an empty library, export again, with identical fields.
-    - **Alternative.** Export only, with no import (simpler, but no round trip).
 
 ## 4. Deviations from Koha
 
