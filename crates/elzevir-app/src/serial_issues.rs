@@ -10,6 +10,7 @@ use elzevir_domain::serial::receiving::{ChangeRefusal, HistoryLists, IssueEdit, 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::item_deletion::DeletedOutcome;
 use crate::serial_claims::{ClaimRecord, ClaimRecorded, ClaimRefusal};
 use crate::serial_items::{ItemsReasons, MadeItems, ReceivedItems};
 use crate::subscriptions::{SubscriptionId, SubscriptionLanguage};
@@ -126,6 +127,10 @@ pub enum IssueCommand {
         issues: Vec<IssueRead>,
         /// How numbers staff did not type read, for the lists.
         numbering: Box<Numbering>,
+        /// Whether the issues' Items go too, each one the catalog lets go (item 14;
+        /// Koha: `delitems`).
+        #[serde(default)]
+        with_items: bool,
     },
     /// "Generate next" from the list of issues (items 15 and 16).
     Generate {
@@ -238,6 +243,19 @@ impl IssueCommand {
             Self::MigrateKoha(_) => "serial_issues.migrate_koha",
         }
     }
+
+    /// Whether the command deletes Items, which needs the catalog's permission too
+    /// (item 14).
+    #[must_use]
+    pub const fn deletes_items(&self) -> bool {
+        matches!(
+            self,
+            Self::Delete {
+                with_items: true,
+                ..
+            }
+        )
+    }
 }
 
 /// What a successful issue command returns.
@@ -261,6 +279,8 @@ pub enum IssueOutput {
     Deleted {
         /// The new expected issue.
         next: Option<IssueId>,
+        /// What happened to each of their Items, when they went too (item 14).
+        items: Vec<DeletedOutcome>,
     },
     /// "Generate next" ran; `next` is the expected issue now.
     Generated {
