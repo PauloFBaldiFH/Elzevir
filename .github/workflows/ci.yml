@@ -1,16 +1,23 @@
 name: CI
 
+# The fast pull request gate: Ubuntu only, mold as the linker, dependencies from
+# the cache that runs on main save. The other platforms, release builds and
+# packages run after the merge, in main.yml, desktop-bundle.yml and release.yml.
+# main.yml also calls this file on each push to main, so the caches that pull
+# requests restore are built from main (a pull request's own cache is never saved:
+# other pull requests cannot read it, and it would evict main's).
 on:
-  push:
-    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A new push to a pull request cancels its older run. Called from main.yml, each
+  # run gets a group of its own, so a merge never cancels the run of the one before.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -22,14 +29,15 @@ jobs:
   checks:
     name: fmt, clippy, layers, file size, deny
     runs-on: ubuntu-24.04
-    env:
-      # Keep doctest builds within the same disk budget as the test matrix.
-      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
+      - uses: rui314/setup-mold@v1
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-checks
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: bash -n install.sh
       - run: python3 -m unittest discover -s tools/tests -p 'test_*.py'
       - run: cargo fmt --all --check
@@ -83,7 +91,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
+      - uses: rui314/setup-mold@v1
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-e2e
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build --locked -p elzevir
       - name: Check WebDAV backup recovery over loopback HTTPS
         run: python3 e2e/webdav-upload-restart.py target/debug/elzevir
@@ -115,33 +127,21 @@ jobs:
           npm run page-editor
 
   test:
-    name: test (${{ matrix.name }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: linux-x86_64, os: ubuntu-24.04 }
-          - { name: linux-arm64, os: ubuntu-24.04-arm }
-          - { name: windows-x86_64, os: windows-2025 }
-          - { name: windows-arm64, os: windows-11-arm }
-    runs-on: ${{ matrix.os }}
-    env:
-      # Debug symbols in every integration-test executable can fill the runner disk.
-      CARGO_PROFILE_TEST_DEBUG: "0"
+    # The name the ruleset requires; the other platforms are in main.yml.
+    name: test (linux-x86_64)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
+      - uses: rui314/setup-mold@v1
       - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-nextest
+          shared-key: ci-test
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@nextest
       - name: Publish Rust compiler errors as check annotations
         run: echo "::add-matcher::.github/rustc-problem-matcher.json"
       - run: cargo nextest run --workspace --all-targets --locked --no-fail-fast
         env:
           CARGO_TERM_COLOR: never
-      - name: Native PowerShell bootstrap checks
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: ./tools/test-installers.ps1

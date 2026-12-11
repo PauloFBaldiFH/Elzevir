@@ -113,6 +113,11 @@ rc_mutex = "deny"
 clone_on_ref_ptr = "deny"
 self_named_module_files = "deny"
 
+[profile.test]
+# No debug info in test executables: smaller CI caches and faster linking. Debug
+# a test locally with CARGO_PROFILE_TEST_DEBUG=1 (or "full").
+debug = 0
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
