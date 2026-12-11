@@ -1,0 +1,26 @@
+{# "Save to a list": records from the results or a record page go to one of the patron's lists or to a new one (docs/specs/opac/lists.md, item 19). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-list-adding-title") }}{% endblock %}
+{% block content %}
+<div class="content-reading opac-lists opac-list-adding">
+<p class="eyebrow"><a href="/conta/listas">{{ t.get("opac-own-lists-title") }}</a></p>
+<h1>{{ t.get("opac-list-adding-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if !records.is_empty() %}
+<form class="panel opac-own-form" method="post" action="/conta/listas/adicionar" aria-labelledby="list-adding-records">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 id="list-adding-records">{{ t.get("opac-list-adding-records") }}</h2>
+  <ul class="opac-list-adding-titles">{% for record in records %}
+    <li><input type="hidden" name="registro" value="{{ record.instance }}"><a href="/record/{{ record.instance }}">{{ record.title }}</a></li>{% endfor %}
+  </ul>
+  <fieldset>
+    <legend>{{ t.get("opac-list-adding-choose") }}</legend>
+    {% for list in lists %}<label><input type="radio" name="lista" value="{{ list.value }}"{% if chosen == list.value %} checked{% endif %}> {{ list.name }}{% if let Some(owner) = list.owner %} <span class="muted">· {{ owner }}</span>{% endif %}</label>
+    {% endfor %}<label><input type="radio" name="lista" value="nova"{% if chosen == "nova" %} checked{% endif %}> {{ t.get("opac-list-adding-new") }}</label>
+    <label class="opac-list-field" for="list-adding-name"><span>{{ t.get("opac-own-list-name") }}</span><input id="list-adding-name" type="text" name="nome" value="{{ name }}" maxlength="100"></label>
+  </fieldset>
+  <button type="submit">{{ t.get("opac-list-adding-save") }}</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

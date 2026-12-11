@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Lists as readers see them in the OPAC (docs/specs/opac/lists.md, items 3, 5, 6, 12, 15
-//! and 17): the library's published lists, and a patron's own and shared lists, only the
+//! Lists as readers see them in the OPAC (docs/specs/opac/lists.md, items 3, 5, 6, 12, 15,
+//! 17 and 19): the library's published lists, and a patron's own and shared lists, only the
 //! Instances the OPAC shows, in the list's sort or the one the reader chose, a page at a
-//! time.
+//! time, and what "Save to a list" offers.
 
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::record_list::{ListSort, ListStanding, WhoMayChange};
+use elzevir_domain::record_list::{ListAct, ListSort, ListStanding, WhoMayChange, may};
 
 use elzevir_marc::Limits;
 
@@ -14,7 +14,7 @@ use crate::catalog::CatalogReader;
 use crate::citation::{CitationFormat, cite, cite_all};
 use crate::export::{RecordExportError, RecordSource, marc_record};
 use crate::opac::{OpacError, ResultRow, with_availability};
-use crate::patron_lists::{PatronLists, PatronListsError};
+use crate::patron_lists::{PatronListLine, PatronLists, PatronListsError};
 use crate::record_lists::{LibraryLists, LibraryListsError, ListEntry, ListId};
 use crate::search::{SearchError, SearchIndex, SearchScope, Sort};
 
@@ -323,4 +323,48 @@ pub fn own_list<C: CatalogReader + ?Sized>(
         who_may_change: list.who_may_change,
         owner_name: list.owner_name,
     }))
+}
+
+/// The most records one "Save to a list" takes (item 19).
+pub const MAX_ADDING: usize = 100;
+
+/// What "Save to a list" offers: the records asked and the lists the patron may add to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListAdding {
+    /// The records asked, each with its title.
+    pub records: Vec<(InstanceId, String)>,
+    /// The lists the patron owns, then those shared with them that let them add titles
+    /// (item 18).
+    pub lists: Vec<PatronListLine>,
+}
+
+/// What "Save to a list" offers `patron` for `instances` (at most [`MAX_ADDING`], without
+/// repeats); `None` when one of them is unknown or hidden from the OPAC (item 19).
+///
+/// # Errors
+///
+/// When the lists or the index cannot be read.
+pub fn list_adding(
+    lists: &dyn PatronLists,
+    index: &dyn SearchIndex,
+    patron: PatronId,
+    instances: &[InstanceId],
+) -> Result<Option<ListAdding>, OpacListError> {
+    let found = index.among(instances, SearchScope::Public, None, 0, instances.len())?;
+    if found.total != instances.len() {
+        return Ok(None);
+    }
+    let records = instances
+        .iter()
+        .filter_map(|&instance| {
+            let hit = found.hits.iter().find(|hit| hit.instance == instance)?;
+            Some((instance, hit.title.clone()))
+        })
+        .collect();
+    let lists = lists
+        .patron_lists(patron)?
+        .into_iter()
+        .filter(|line| may(line.standing, line.who_may_change, ListAct::ChangeEntries))
+        .collect();
+    Ok(Some(ListAdding { records, lists }))
 }

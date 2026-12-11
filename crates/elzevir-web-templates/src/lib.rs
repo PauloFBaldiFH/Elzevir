@@ -90,8 +90,8 @@ pub use opac_account::{
     PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
-    OpacList, OpacListLink, OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow,
-    RemovableTitle,
+    AddingChoice, OpacList, OpacListAdding, OpacListLink, OpacLists, OpacOwnList, OpacOwnLists,
+    OwnListForms, OwnListRow, RemovableTitle,
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
@@ -571,6 +571,9 @@ pub struct ResultLine {
     pub cover: Option<String>,
     /// The sketch of its main cover, when the server kept one (covers.md, item 29).
     pub sketch: Option<String>,
+    /// Whether the row has "Save to a list" and a checkbox for "Save selected to a list"
+    /// (docs/specs/opac/lists.md, item 19).
+    pub saving: bool,
 }
 
 impl ResultLine {
@@ -670,6 +673,9 @@ pub struct OpacResults<'a> {
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
+    /// Whether the rows can be saved to a patron's lists (docs/specs/opac/lists.md,
+    /// item 19).
+    pub saving: bool,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).
@@ -787,6 +793,9 @@ pub struct OpacRecord<'a> {
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+    /// Where a reader saves the record to one of their lists, while patron lists are kept
+    /// (docs/specs/opac/lists.md, item 19).
+    pub list_url: Option<String>,
     /// Where a reader suggests buying this title, while suggestions are on
     /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
     pub suggest_url: Option<String>,
@@ -978,6 +987,8 @@ mod tests {
             include_str!("../templates/opac_results.html"),
             include_str!("../templates/opac_results_list.html"),
             include_str!("../templates/opac_record.html"),
+            include_str!("../templates/opac_hit.html"),
+            include_str!("../templates/opac_list_adding.html"),
             include_str!("../templates/opac_record_body.html"),
             include_str!("../templates/opac_canvas.html"),
             include_str!("../templates/opac_canvas_alone.html"),

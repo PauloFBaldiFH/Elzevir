@@ -224,6 +224,7 @@ fn standing_of(owner: i64, patron: PatronId) -> ListStanding {
 /// The lists that `patron` owns or shares; the owner's name only on shared ones.
 const PATRON_LISTS: &str = "
     SELECT l.id, l.name, l.sort, l.patron_id, o.first_name,
+           l.sharees_change,
            (SELECT count(*) FROM record_list_entries e WHERE e.list_id = l.id)
     FROM record_lists l JOIN patrons o ON o.id = l.patron_id
     WHERE l.patron_id = ?1
@@ -240,11 +241,12 @@ fn read_lines(connection: &Connection, patron: PatronId) -> rusqlite::Result<Vec
                 name: row.get(1)?,
                 sort: sort(&row.get::<_, String>(2)?)?,
                 standing,
+                who_may_change: WhoMayChange::from_sharees_change(row.get(5)?),
                 owner_name: match standing {
                     ListStanding::Owner => None,
                     _ => row.get(4)?,
                 },
-                entries: row.get(5)?,
+                entries: row.get(6)?,
             })
         })?
         .collect()
