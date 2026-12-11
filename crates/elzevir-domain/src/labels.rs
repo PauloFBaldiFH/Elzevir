@@ -149,6 +149,28 @@ const CODE39: [(char, [u8; 9]); 44] = [
     ('*', *b"nwnnwnwnn"),
 ];
 
+/// The Code 39 value of `character` (0 to 42: digits, capital letters, then `-. $/+%`),
+/// which the modulo 43 check character sums; `None` for `*` and characters Code 39 does
+/// not carry.
+#[must_use]
+pub fn code39_value(character: char) -> Option<u8> {
+    CODE39
+        .iter()
+        .take(43)
+        .position(|(key, _)| *key == character)
+        .and_then(|index| u8::try_from(index).ok())
+}
+
+/// The Code 39 character whose value is `value` (0 to 42).
+#[must_use]
+pub fn code39_character(value: u8) -> Option<char> {
+    CODE39
+        .iter()
+        .take(43)
+        .nth(usize::from(value))
+        .map(|(key, _)| *key)
+}
+
 /// Width of a wide element of [`code39`], in narrow elements.
 pub const CODE39_WIDE: u8 = 3;
 
