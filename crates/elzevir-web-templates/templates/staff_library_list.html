@@ -1,0 +1,94 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies library-lists">
+<p class="vendors-back"><a class="currency-link" href="/equipe/listas">{{ t.get("library-lists-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<section class="currency-form library-list-publish" aria-labelledby="library-list-publish-title">
+  <h2 id="library-list-publish-title">{{ t.get("library-list-state") }}</h2>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="acao" value="publicar">
+    {% if published %}
+    <p>{{ t.get("library-list-is-published") }} <a href="{{ opac_href }}">{{ opac_href }}</a></p>
+    <input type="hidden" name="published" value="0">
+    <button type="submit" class="tool-btn">{{ t.get("library-list-withdraw") }}</button>
+    {% else %}
+    <p>{{ t.get("library-list-is-unpublished") }}</p>
+    <input type="hidden" name="published" value="1">
+    <button type="submit">{{ t.get("library-list-publish") }}</button>
+    {% endif %}
+  </form>
+</section>
+<form class="currency-form" method="post" action="{{ action }}" aria-labelledby="library-list-details-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="dados">
+  <h2 id="library-list-details-title">{{ t.get("library-list-details") }}</h2>
+  <div class="currency-fields">
+    <label class="currency-field">
+      <span>{{ t.get("library-list-name") }}</span>
+      <input type="text" name="name" value="{{ name }}" maxlength="100" required>
+    </label>
+    <label class="currency-field">
+      <span>{{ t.get("library-list-sort") }}</span>
+      <select name="sort">{% for sort in sorts %}<option value="{{ sort.code }}"{% if sort.chosen %} selected{% endif %}>{{ sort.label }}</option>{% endfor %}</select>
+    </label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
+</form>
+<form class="currency-form" method="post" action="{{ action }}" aria-labelledby="library-list-add-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="adicionar">
+  <h2 id="library-list-add-title">{{ t.get("library-list-add") }}</h2>
+  <label class="currency-field">
+    <span>{{ t.get("library-list-barcodes") }}</span>
+    <textarea name="codigos" rows="4">{{ barcodes }}</textarea>
+  </label>
+  <p class="form-hint">{{ t.get("library-list-barcodes-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("library-list-add-button") }}</button></div>
+</form>
+<section aria-labelledby="library-list-entries-title">
+<h2 id="library-list-entries-title">{{ t.get("library-list-titles") }}</h2>
+<p class="vendors-count" role="status">{{ count }}</p>
+{% if !entries.is_empty() %}
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="remover">
+  <table class="currency-table library-list-entries">
+    <thead><tr>
+      <th scope="col"><span class="visually-hidden">{{ t.get("library-list-select") }}</span></th>
+      <th scope="col">{{ t.get("library-list-record") }}</th>
+      <th scope="col">{{ t.get("library-list-added") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for entry in entries %}
+    <tr>
+      <td><input type="checkbox" name="registro" value="{{ entry.instance }}" aria-label="{{ t.get("library-list-select") }}: {{ entry.title }}"></td>
+      <td><a class="currency-link" href="{{ entry.href }}">{% if entry.title.is_empty() %}{{ entry.instance }}{% else %}{{ entry.title }}{% endif %}</a>{% if !entry.byline.is_empty() %}<br><span class="muted">{{ entry.byline }}</span>{% endif %}{% if entry.hidden %} <span class="currency-state state-archived">{{ t.get("library-list-hidden") }}</span>{% endif %}</td>
+      <td>{{ entry.added }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="currency-buttons"><button type="submit" class="tool-btn">{{ t.get("library-list-remove") }}</button></div>
+</form>
+{% if previous.is_some() || next.is_some() %}
+<nav class="library-list-pages" aria-label="{{ t.get("library-list-pages") }}">
+  {% if let Some(url) = previous %}<a class="currency-link" href="{{ url }}" rel="prev">{{ t.get("library-list-previous") }}</a>{% endif %}
+  {% if let Some(url) = next %}<a class="currency-link" href="{{ url }}" rel="next">{{ t.get("library-list-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+</section>
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("library-list-delete") }}</summary>
+  <form method="post" action="{{ action }}/apagar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>{{ t.get("library-list-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("library-list-delete-confirm") }}</button>
+  </form>
+</details>
+</div>
+{% endblock %}

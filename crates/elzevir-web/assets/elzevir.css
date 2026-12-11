@@ -2696,6 +2696,9 @@ main:has(.currencies) { max-width: 60rem; }
   .currency-table .currency-rate { text-align: left; }
   .currency-actions { grid-column: 1 / -1; }
   .currency-actions > div { justify-content: flex-start; }
+  /* A list entry keeps its box on the left, the record and the day it was added beside it. */
+  .library-list-entries tr { grid-template-columns: auto minmax(0, 1fr); }
+  .library-list-entries td:last-child { grid-column: 2; }
   /* A long detail (the rules' sentences) takes its own line under the outcome. */
   .item-batch-result .item-batch-table td:last-child:not(:empty) { grid-column: 1 / -1; }
   .currency-form { padding: 14px 12px; }
