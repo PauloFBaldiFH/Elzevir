@@ -253,7 +253,10 @@ fn values_elzevir_does_not_keep_and_other_locales_are_listed() {
             ("closed", "1"),
         ]),
     ]);
-    assert_eq!(read.left_out, [(1, vec!["aqbooksellerid", "letter"])]);
+    // The vendor comes with the subscription (vendors.md, item 13); the alert does not.
+    assert_eq!(read.left_out, [(1, vec!["letter"])]);
+    assert_eq!(batch[0].vendor, Some(3));
+    assert_eq!(batch[1].vendor, None);
     assert_eq!(read.other_locales, [(1, "fr-FR".to_owned())]);
     assert_eq!(read.shortened, 1);
     assert_eq!(batch[0].language, None);

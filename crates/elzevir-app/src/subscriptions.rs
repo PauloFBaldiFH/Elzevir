@@ -193,6 +193,9 @@ pub enum SubscriptionOutput {
         again: bool,
         /// Koha's item types that name no switched circulation policy (item 25).
         unmapped: UnmappedTypes,
+        /// Whether Koha named a vendor the switch did not bring, so the subscription has
+        /// none (docs/specs/acquisitions/vendors.md, item 13).
+        vendor_missing: bool,
     },
 }
 

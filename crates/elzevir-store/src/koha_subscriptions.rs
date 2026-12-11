@@ -10,9 +10,11 @@ use elzevir_app::subscriptions::{
     SubscriptionDraft, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, SwitchMissing,
     UnmappedTypes,
 };
+use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::koha_vendors::VENDOR_KEY;
 use crate::places::{COLLECTIONS, Coded, SUBLOCATIONS, by_code, place};
 use crate::subscriptions::{Kept, check, mark_serial, reindex, write_columns};
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -94,9 +96,14 @@ fn draft(connection: &Connection, koha: &KohaSubscription) -> Written<Subscripti
         adds_items: koha.adds_items,
         item_policy: policy(connection, koha.item_type.as_deref())?,
         previous_policy: policy(connection, koha.previous_type.as_deref())?,
-        // Koha's vendor comes with the vendors' switch (docs/specs/acquisitions/vendors.md,
-        // item 13); until then the report lists it (item 26).
-        vendor: None,
+        // The vendors come before the subscriptions; one that did not come is reported
+        // (docs/specs/acquisitions/vendors.md, item 13).
+        vendor: koha
+            .vendor
+            .map(|vendor| switched(connection, VENDOR_KEY, vendor))
+            .transpose()?
+            .flatten()
+            .map(VendorId),
         frequency: FrequencyId(frequency),
         pattern: PatternId(pattern),
         language: koha.language,
@@ -120,6 +127,7 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
             id: SubscriptionId(id),
             again: true,
             unmapped: UnmappedTypes::default(),
+            vendor_missing: false,
         });
     }
     let draft = draft(connection, koha)?;
@@ -161,5 +169,6 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
             new_items: koha.item_type.is_some() && draft.item_policy.is_none(),
             previous_issues: koha.previous_type.is_some() && draft.previous_policy.is_none(),
         },
+        vendor_missing: koha.vendor.is_some() && draft.vendor.is_none(),
     })
 }

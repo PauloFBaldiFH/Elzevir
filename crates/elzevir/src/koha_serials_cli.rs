@@ -161,6 +161,8 @@ pub(crate) struct SubscriptionsMigrated {
     refused: Vec<(u64, String)>,
     /// Koha item types that name no switched circulation policy, by Koha number.
     unmapped: Vec<(u64, Vec<String>)>,
+    /// Koha vendors that did not come, by Koha subscription number.
+    vendors_missing: Vec<(u64, u64)>,
 }
 
 /// The subscriptions, one command each, after the frequencies and patterns they use.
@@ -176,6 +178,7 @@ pub(crate) fn migrate_subscriptions(
             subscription.item_type.clone(),
             subscription.previous_type.clone(),
         ];
+        let vendor = subscription.vendor;
         let answer = store
             .submit(WriteCommand::Subscriptions(
                 SubscriptionCommand::MigrateKoha {
@@ -188,8 +191,12 @@ pub(crate) fn migrate_subscriptions(
             Ok(WriteOutput::Subscriptions(SubscriptionOutput::Switched {
                 again,
                 unmapped,
+                vendor_missing,
                 ..
             })) => {
+                if let Some(vendor) = vendor.filter(|_| vendor_missing) {
+                    done.vendors_missing.push((koha_id, vendor));
+                }
                 let [new_items, previous] = types;
                 let codes: Vec<String> = [
                     new_items.filter(|_| unmapped.new_items),
@@ -268,6 +275,13 @@ pub(crate) fn subscriptions_report(
         )
         .unwrap_or_default();
     }
+    for (koha_id, vendor) in &done.vendors_missing {
+        writeln!(
+            text,
+            "serial subscription {koha_id}: vendor {vendor} did not come, left empty"
+        )
+        .unwrap_or_default();
+    }
     for (koha_id, columns) in &read.left_out {
         writeln!(
             text,
@@ -308,4 +322,25 @@ pub(crate) fn subscriptions_report(
         .unwrap_or_default();
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_report_names_a_vendor_that_did_not_come_by_number() {
+        let done = SubscriptionsMigrated {
+            written: 2,
+            vendors_missing: vec![(5, 41)],
+            ..SubscriptionsMigrated::default()
+        };
+        let report = subscriptions_report(&done, &SubscriptionsRead::default());
+        assert!(
+            report
+                .lines()
+                .any(|line| line == "serial subscription 5: vendor 41 did not come, left empty"),
+            "{report}"
+        );
+    }
 }

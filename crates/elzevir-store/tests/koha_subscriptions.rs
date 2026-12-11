@@ -18,6 +18,7 @@ use elzevir_app::subscriptions::{
     SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionOutput,
     SubscriptionRefusal, Subscriptions, SwitchMissing, UnmappedTypes,
 };
+use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput};
 use elzevir_domain::catalog::{MatchRule, PolicyId};
 use elzevir_domain::serial::numbering::CalendarNames;
 use elzevir_domain::serial::prediction::Length;
@@ -248,6 +249,7 @@ fn koha_item_types_become_the_policies_of_new_items_and_previous_issues() {
                 id,
                 again: false,
                 unmapped,
+                vendor_missing: false,
             }),
         ),
         ..,
@@ -266,6 +268,96 @@ fn koha_item_types_become_the_policies_of_new_items_and_previous_issues() {
         },
         "the report lists ANTIGO"
     );
+}
+
+/// The plan with subscription 1 naming Koha vendor `vendor`; the dump has vendor 7,
+/// inactive (docs/specs/acquisitions/vendors.md, item 13).
+fn plan_naming_vendor(vendor: u64) -> KohaPlan {
+    let serials = SERIALS
+        .replace(
+            "`previousitemtype` varchar(10));",
+            "`previousitemtype` varchar(10), `aqbooksellerid` int);",
+        )
+        .replace(
+            "'PERIOD','ANTIGO')",
+            &format!("'PERIOD','ANTIGO',{vendor})"),
+        )
+        .replace("0,0,NULL,NULL)", "0,0,NULL,NULL,NULL)");
+    let vendors = "CREATE TABLE `aqbooksellers` (`id` int, `name` longtext, `active` tinyint(4));
+INSERT INTO `aqbooksellers` VALUES (7,'Agência Fictícia',0);";
+    plan(
+        format!("{PATRONS}\n{serials}\n{vendors}").as_bytes(),
+        date(2026, 12, 11),
+        &TimeZone::UTC,
+    )
+    .unwrap()
+}
+
+/// Switches the plan's vendors, answering the Elzevir number of each.
+fn switch_vendors(store: &ElzevirStore, plan: &KohaPlan) -> Vec<VendorId> {
+    plan.vendors_batch()
+        .0
+        .vendors
+        .into_iter()
+        .map(|vendor| {
+            match submit(
+                store,
+                WriteCommand::Vendors(VendorCommand::MigrateKoha(Box::new(vendor))),
+            ) {
+                WriteOutput::Vendors(VendorOutput::Switched { id, .. }) => id,
+                other => panic!("expected a switched vendor, got {other:?}"),
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_koha_subscription_keeps_its_switched_vendor_even_inactive() {
+    let plan = plan_naming_vendor(7);
+    let (_dir, store, _db) = institution(&plan);
+    let [vendor] = switch_vendors(&store, &plan)[..] else {
+        panic!("one vendor comes");
+    };
+    let outcomes = switch(&store, &plan);
+    let Some((
+        1,
+        Ok(SubscriptionOutput::Switched {
+            id,
+            vendor_missing: false,
+            ..
+        }),
+    )) = outcomes.first()
+    else {
+        panic!("subscription 1 comes with its vendor, got {outcomes:?}");
+    };
+    let draft = store.subscription(*id).unwrap().unwrap().draft;
+    assert_eq!(draft.vendor, Some(vendor));
+    let (_, read) = plan.subscriptions_batch();
+    assert!(
+        read.left_out.is_empty(),
+        "the vendor is no longer listed as not kept: {:?}",
+        read.left_out
+    );
+}
+
+#[test]
+fn a_vendor_that_did_not_come_leaves_the_subscription_without_one() {
+    let plan = plan_naming_vendor(8);
+    let (_dir, store, _db) = institution(&plan);
+    switch_vendors(&store, &plan);
+    let outcomes = switch(&store, &plan);
+    let Some((
+        1,
+        Ok(SubscriptionOutput::Switched {
+            id,
+            vendor_missing: true,
+            ..
+        }),
+    )) = outcomes.first()
+    else {
+        panic!("subscription 1 comes without its vendor, got {outcomes:?}");
+    };
+    assert_eq!(store.subscription(*id).unwrap().unwrap().draft.vendor, None);
 }
 
 #[test]
