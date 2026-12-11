@@ -192,6 +192,12 @@ WHERE work_id = :value
 ```
 
 
+**Value is missing** and **Value is present** test an optional field of the selected
+source with `IS NULL` and `IS NOT NULL`. Both work without a parameter and
+compose with other conditions. For example, a Work can have a missing Hub,
+while the identifier of a row in the Hub source is always required. Zero
+counts as a present value. The same predicates round-trip through the SQL editor.
+
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition

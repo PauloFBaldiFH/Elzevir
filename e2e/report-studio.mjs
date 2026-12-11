@@ -29,6 +29,7 @@ try {
   const definition = page.locator('input[name="definition"]');
   const v1Fields = ["item_id", "instance_id", "home_branch_id", "holding_branch_id", "withdrawn"];
   assert.deepEqual(await page.locator("[data-field]").evaluateAll(nodes => nodes.map(el => el.dataset.field)), v1Fields);
+  assert.equal(await page.locator("[data-presence]").count(), 0);
   const newReport = page.getByRole("link", {name:"New report / My reports"});
   const templates = page.getByText("Report templates", {exact:true});
   for (const [name, source, key, scope, flag, category] of [
@@ -168,6 +169,24 @@ try {
   await page.waitForURL(/\?id=\d+$/);
   assert.deepEqual(JSON.parse(await definition.inputValue()), bibliographic);
   assert.equal(await page.locator("[data-field=hub_id]").count(), 1);
+  for (const [block, symbol] of [["is_null", "IS NULL"], ["is_not_null", "IS NOT NULL"]]) {
+    const search = page.locator("#studio-operator-search");
+    await search.fill(symbol.toLowerCase());
+    await search.press("Enter");
+    assert.equal(await page.locator(":focus").getAttribute("data-op"), block);
+    await page.keyboard.press("Enter");
+    await page.locator("#socket-1").press("Enter");
+    assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {[block]:"hub_id"});
+    assert.deepEqual(await page.locator("#field-1 option").evaluateAll(nodes => nodes.map(el => el.value)), ["hub_id"]);
+    assert.ok(!(await page.locator("#studio-tree").innerText()).includes(":value"));
+    await page.locator('button[value="to_sql"]').click();
+    assert.ok((await page.locator("#studio-sql").inputValue()).includes("WHERE hub_id " + symbol));
+    await page.locator('button[value="to_blocks"]').click();
+    const download = page.waitForEvent("download");
+    await page.locator('button[value="full_json"]').click();
+    const filtered = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    assert.deepEqual(filtered.rows, exportedBibliography.rows.filter(row => (row[3] === null) === (block === "is_null")));
+  }
   await newReport.click();
   await templates.click();
   await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");

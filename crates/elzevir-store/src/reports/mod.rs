@@ -312,6 +312,38 @@ mod studio_tests {
     use elzevir_app::reports::studio::Cell;
 
     #[test]
+    fn presence_filters_partition_works_and_round_trip_without_a_parameter() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id INTEGER);
+            CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id INTEGER);
+            CREATE TABLE items(instance_id INTEGER);
+            INSERT INTO works VALUES (1,NULL),(2,0),(3,7);",
+        )
+        .unwrap();
+        let sample = studio::sample_after(&db, InventorySource::Works, None).unwrap();
+        for (condition, expected) in [
+            ("hub_id IS NULL", vec![1]),
+            ("hub_id IS NOT NULL", vec![2, 3]),
+            ("(hub_id IS NULL) OR (NOT (hub_id > :value))", vec![1, 2]),
+        ] {
+            let sql = format!("SELECT work_id FROM works_v1 WHERE {condition} ORDER BY work_id");
+            let blocks = Definition::try_from_sql(&sql).unwrap();
+            let saved = serde_json::to_string(&blocks).unwrap();
+            let restored: Definition = serde_json::from_str(&saved).unwrap();
+            let rows: Vec<_> = expected
+                .into_iter()
+                .map(|id| vec![Some(Cell::Integer(id))])
+                .collect();
+            assert_eq!(studio::preview(&sample, &sql, 1).unwrap().rows, rows);
+            assert_eq!(
+                studio::block_page(&sample, restored, 1).unwrap().0.rows,
+                rows
+            );
+        }
+    }
+
+    #[test]
     fn bibliographic_inventory_counts_entities_and_preserves_optional_hubs() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch("CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id INTEGER);

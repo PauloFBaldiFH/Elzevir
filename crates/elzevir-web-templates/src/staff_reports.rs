@@ -97,11 +97,11 @@ pub struct ReportStudio<'a> {
     /// Description of the source population.
     pub grain_label: &'static str,
     /// Stable field identifiers and their Fluent description keys.
-    pub fields: Vec<(&'static str, &'static str)>,
+    pub fields: Vec<(&'static str, &'static str, bool)>,
     /// Optional relationship operator and its Fluent label.
     pub subject_filter: Option<(&'static str, &'static str)>,
     /// Block identifiers, Fluent labels and SQL symbols for integer comparisons.
-    pub comparisons: Vec<(&'static str, &'static str, &'static str)>,
+    pub comparisons: Vec<(&'static str, &'static str, &'static str, bool)>,
     /// Open definition or zero for a new draft.
     pub id: i64,
     /// Revision against which the next save compares.

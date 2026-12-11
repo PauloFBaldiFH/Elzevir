@@ -125,14 +125,24 @@ fn screen<'a>(
             .fields()
             .iter()
             .copied()
-            .map(|field| source.dictionary_entry(field))
+            .map(|field| {
+                let (name, label) = source.dictionary_entry(field);
+                (name, label, source.nullable(field))
+            })
             .collect(),
         subject_filter: source
             .supports_subject_filter()
             .then_some(("has_any_subject", "studio-has-any-subject")),
         comparisons: IntegerComparison::ALL
-            .map(|op| (op.block, op.label, op.symbol))
-            .to_vec(),
+            .into_iter()
+            .filter(|op| {
+                source
+                    .fields()
+                    .iter()
+                    .any(|&field| op.accepts(source, field))
+            })
+            .map(|op| (op.block, op.label, op.symbol, op.presence))
+            .collect(),
         library: Vec::new(),
         show_library: false,
         copy_source: None,
