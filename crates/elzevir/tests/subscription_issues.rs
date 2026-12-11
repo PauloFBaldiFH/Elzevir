@@ -905,3 +905,117 @@ fn receiving_makes_the_items_and_the_list_names_a_taken_barcode() {
         ]
     );
 }
+
+/// The `location` header of `response`.
+fn location(response: &str) -> String {
+    response
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("location: ")
+                .or_else(|| line.strip_prefix("Location: "))
+        })
+        .unwrap()
+        .trim()
+        .to_owned()
+}
+
+#[test]
+fn deleting_ticked_issues_deletes_their_items_only_when_asked_and_allowed() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    adds_items(data.path(), id, &["R0201", "R0202"]);
+    let ninth = issue_id(data.path(), "No. 9");
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO serial_items (item_id, issue_id) SELECT id, ?1 FROM items",
+        [ninth],
+    )
+    .unwrap();
+    // R0202 is on loan to a fictional patron, so the catalog keeps it.
+    db.execute_batch(
+        "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+         INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+             VALUES (5, 'L-5', 'Fictícia', 1, 1, '2026-01-01', '2027-01-01');
+         INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+             SELECT id, 5, 1, '2026-12-01', '2026-12-15', 0 FROM items WHERE barcode = 'R0202';",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let path = format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0);
+    let ask = |session: &str| {
+        let list = get(address, session, &path);
+        let token = csrf(&list);
+        let tick = tick(&list, "No. 9");
+        let question = post(
+            address,
+            session,
+            &path,
+            &[("csrf", &token), ("intent", "apagar"), ("fasciculo", &tick)],
+        );
+        (token, tick, question)
+    };
+    // Without the permission to delete Items, the question says they stay.
+    let receiver = sign_in(address, "recebe");
+    let (token, ticked, question) = ask(&receiver);
+    assert!(
+        question.contains("Their 2 Items stay in the catalog, without their issue."),
+        "{question}"
+    );
+    assert!(!question.contains("name=\"exemplares\""), "{question}");
+    let forged = post(
+        address,
+        &receiver,
+        &path,
+        &[
+            ("csrf", &token),
+            ("intent", "apagar-confirmado"),
+            ("confirmado", &ticked),
+            ("exemplares", "apagar"),
+        ],
+    );
+    assert_status(&forged, 403);
+    db.execute(
+        "INSERT INTO staff_permissions SELECT id, 'delete_items' FROM staff_accounts
+         WHERE login = 'recebe'",
+        [],
+    )
+    .unwrap();
+    let receiver = sign_in(address, "recebe");
+    let (token, ticked, question) = ask(&receiver);
+    assert!(question.contains("name=\"exemplares\""), "{question}");
+    assert!(
+        question.contains("Also delete their 2 Items."),
+        "{question}"
+    );
+    let deleted = post(
+        address,
+        &receiver,
+        &path,
+        &[
+            ("csrf", &token),
+            ("intent", "apagar-confirmado"),
+            ("confirmado", &ticked),
+            ("exemplares", "apagar"),
+        ],
+    );
+    assert_status(&deleted, 303);
+    let list = get(address, &receiver, &location(&deleted));
+    assert!(list.contains("1 issue deleted."), "{list}");
+    assert!(list.contains("1 Item deleted with them."), "{list}");
+    assert!(
+        list.contains("Item R0202 was kept, without its issue: it is on loan."),
+        "{list}"
+    );
+    let left: Vec<String> = db
+        .prepare("SELECT barcode FROM items ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(left, ["R0202"]);
+    let gone: String = db
+        .query_row("SELECT barcode FROM deleted_items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(gone, "R0201");
+}

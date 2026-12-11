@@ -4037,6 +4037,18 @@ subscription-issues-done-items = { $count ->
    *[other] { $count } exemplares criados.
 }
 subscription-issues-done-taken = O código de barras { $barcode } de { $issue } já está em uso: esse exemplar não foi criado.
+subscription-issues-done-items-deleted = { $count ->
+    [one] { $count } exemplar apagado junto.
+   *[other] { $count } exemplares apagados junto.
+}
+subscription-issues-done-kept = O exemplar { $barcode } ficou, sem o fascículo: { $reason ->
+    [on-loan] está emprestado.
+    [fills-hold] está separado para uma reserva.
+    [has-holds] uma reserva pede este exemplar.
+    [linked] outro registro aponta para ele.
+    [last-item-for-hold] é o último exemplar de um registro com reservas.
+   *[in-transit] está em trânsito.
+}
 subscription-issues-done-deleted = { $count ->
     [one] { $count } fascículo apagado.
    *[other] { $count } fascículos apagados.
@@ -4058,6 +4070,14 @@ issues-delete-question = { $count ->
 issues-delete-warning = Não dá para desfazer. A numeração sai das listas de recebidos e faltando, e apagar o fascículo esperado prevê o próximo.
 issues-delete-confirm = Apagar
 issues-delete-cancel = Manter
+issues-delete-items = { $count ->
+    [one] Apagar também o { $count } exemplar deles. Se estiver emprestado, pedido numa reserva, ligado a outro registro ou em trânsito, ele fica.
+   *[other] Apagar também os { $count } exemplares deles. Os emprestados, pedidos numa reserva, ligados a outro registro ou em trânsito ficam.
+}
+issues-delete-items-stay = { $count ->
+    [one] O { $count } exemplar deles fica no acervo, sem o fascículo.
+   *[other] Os { $count } exemplares deles ficam no acervo, sem o fascículo.
+}
 issues-generate-title = Gerar o próximo fascículo
 issues-generate-intro = Sem abrir o formulário: para passar de um fascículo que não chegou ou receber vários seguidos.
 issues-generate-late = Marcar o esperado como atrasado e prever o próximo

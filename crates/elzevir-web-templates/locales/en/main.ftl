@@ -4050,6 +4050,18 @@ subscription-issues-done-items = { $count ->
    *[other] { $count } Items made.
 }
 subscription-issues-done-taken = Barcode { $barcode } of { $issue } is already in use: that copy was not made.
+subscription-issues-done-items-deleted = { $count ->
+    [one] { $count } Item deleted with them.
+   *[other] { $count } Items deleted with them.
+}
+subscription-issues-done-kept = Item { $barcode } was kept, without its issue: { $reason ->
+    [on-loan] it is on loan.
+    [fills-hold] it is set aside for a hold.
+    [has-holds] a hold asks for it.
+    [linked] another record links to it.
+    [last-item-for-hold] it is the last Item of a record with holds.
+   *[in-transit] it is in transit.
+}
 subscription-issues-done-deleted = { $count ->
     [one] { $count } issue deleted.
    *[other] { $count } issues deleted.
@@ -4071,6 +4083,14 @@ issues-delete-question = { $count ->
 issues-delete-warning = This cannot be undone. Their numbers leave the received and missing lists, and deleting the expected issue predicts the next one.
 issues-delete-confirm = Delete
 issues-delete-cancel = Keep them
+issues-delete-items = { $count ->
+    [one] Also delete their { $count } Item, unless it is on loan, asked for by a hold, linked to another record or in transit.
+   *[other] Also delete their { $count } Items. Those on loan, asked for by a hold, linked to another record or in transit stay.
+}
+issues-delete-items-stay = { $count ->
+    [one] Their { $count } Item stays in the catalog, without its issue.
+   *[other] Their { $count } Items stay in the catalog, without their issue.
+}
 issues-generate-title = Generate the next issue
 issues-generate-intro = Without opening the form: to move past an issue that has not come, or to receive several in a row.
 issues-generate-late = Mark the expected issue late and predict the next

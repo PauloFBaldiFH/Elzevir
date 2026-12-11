@@ -734,6 +734,10 @@ impl WriteCommand {
             }
             // A batch that changes a status needs the desk's permission too
             // (item-batches.md, item 17).
+            Self::Issues(command) if command.deletes_items() => {
+                granted.contains(&Permission::ReceiveIssues)
+                    && granted.contains(&Permission::DeleteItems)
+            }
             Self::Catalog(CatalogCommand::ChangeItemList(change)) if change.needs_circulation() => {
                 granted.contains(&Permission::Cataloguing)
                     && granted.contains(&Permission::Circulation)

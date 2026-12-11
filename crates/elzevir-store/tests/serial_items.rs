@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Items of arrived issues in the store (docs/specs/serials/receiving.md, items 22 and
-//! 23).
+//! Items of arrived issues in the store, made when receiving and deleted with their
+//! issue (docs/specs/serials/receiving.md, items 14, 22 and 23).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -10,10 +10,11 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
+use elzevir_app::item_deletion::{DeleteRefusal, DeletedResult};
 use elzevir_app::items::{ItemColumn, ItemFields, RowProblem};
 use elzevir_app::serial_issues::{
-    Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRefusal, IssuesError,
-    SerialIssues,
+    Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRead, IssueRefusal,
+    IssuesError, SerialIssues,
 };
 use elzevir_app::serial_items::{
     IssueItems, ItemsFor, ItemsProblem, ItemsReasons, MadeItems, ReceivedItems, TakenBarcode,
@@ -25,6 +26,8 @@ use elzevir_app::subscriptions::{
 };
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, PolicyId, SublocationId};
+use elzevir_domain::serial::names::{NameTable, Numbering};
+use elzevir_domain::serial::numbering::CalendarNames;
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
 use elzevir_domain::serial::subscription::Terms;
@@ -534,4 +537,209 @@ fn the_previous_issue_is_found_after_each_listed_issue_before_any_item_is_made()
             ("30".to_owned(), 0, NEW_ISSUES.0)
         ]
     );
+}
+
+struct Plain;
+
+impl CalendarNames for Plain {
+    fn weekday(&self, index: u8, _short: bool) -> String {
+        format!("d{index}")
+    }
+
+    fn month(&self, index: u8, _short: bool) -> String {
+        format!("m{index}")
+    }
+
+    fn season(&self, index: u8, _short: bool) -> String {
+        format!("s{index}")
+    }
+}
+
+/// An arrived issue with three copies, `ab0001` to `ab0003`, and the expected one after
+/// it.
+fn arrived_with_three_copies(library: &Library, id: SubscriptionId) -> IssueId {
+    let current = expected(library, id);
+    let items = received(vec![block(ItemsFor::Listed(current.id), Some("ab0001"), 3)]);
+    let (issue, _, made) = receive(library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(made.items.len(), 3);
+    issue
+}
+
+/// Deletes `issue` from the list of issues, with its Items when `with_items`.
+fn delete_issue(
+    library: &Library,
+    id: SubscriptionId,
+    issue: IssueId,
+    with_items: bool,
+) -> Result<IssueOutput, IssuesError> {
+    let row_version = library
+        .store
+        .issues(id)
+        .unwrap()
+        .into_iter()
+        .find(|found| found.id == issue)
+        .unwrap()
+        .row_version;
+    let command = IssueCommand::Delete {
+        subscription: id,
+        issues: vec![IssueRead { issue, row_version }],
+        numbering: Box::new(Numbering {
+            names: NameTable::from_names(&Plain),
+            factory_formula: None,
+        }),
+        with_items,
+    };
+    SerialIssues::change(&library.store, LIBRARIAN, command)
+}
+
+/// The barcodes of `table` (`items` or `deleted_items`), in order.
+fn barcodes_in(library: &Library, table: &str) -> Vec<String> {
+    let sql = match table {
+        "items" => "SELECT barcode FROM items ORDER BY id",
+        _ => "SELECT barcode FROM deleted_items ORDER BY id",
+    };
+    let mut statement = library.db.prepare(sql).unwrap();
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+fn grant_item_deletion(library: &Library) {
+    library
+        .db
+        .execute(
+            "INSERT INTO staff_permissions VALUES (1, 'delete_items')",
+            [],
+        )
+        .unwrap();
+}
+
+#[test]
+fn deleting_an_issue_with_its_items_keeps_those_the_catalog_refuses() {
+    let library = library();
+    grant_item_deletion(&library);
+    let id = subscribe(&library);
+    let issue = arrived_with_three_copies(&library, id);
+    // The second copy is on loan, so it stays (Koha: `safe_delete`, `book_on_loan`).
+    library
+        .db
+        .execute_batch(
+            "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+             INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+                 VALUES (5, 'L-5', 'Fictícia', 1, 1, '2026-01-01', '2027-01-01');
+             INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+                 SELECT id, 5, 1, '2026-12-01', '2026-12-15', 0 FROM items WHERE barcode = 'ab0002';",
+        )
+        .unwrap();
+    let version = instance_version(&library);
+    let Ok(IssueOutput::Deleted { items, .. }) = delete_issue(&library, id, issue, true) else {
+        panic!("expected deleted issues");
+    };
+    let results: Vec<(&str, DeletedResult)> = items
+        .iter()
+        .map(|outcome| (outcome.label.as_str(), outcome.result))
+        .collect();
+    assert_eq!(
+        results,
+        vec![
+            ("ab0001", DeletedResult::Deleted),
+            ("ab0002", DeletedResult::Refused(DeleteRefusal::OnLoan)),
+            ("ab0003", DeletedResult::Deleted),
+        ]
+    );
+    assert_eq!(barcodes_in(&library, "items"), ["ab0002"]);
+    assert_eq!(barcodes_in(&library, "deleted_items"), ["ab0001", "ab0003"]);
+    // The issue is gone, and the Item kept lost its link with it.
+    assert!(
+        library
+            .store
+            .issues(id)
+            .unwrap()
+            .iter()
+            .all(|found| found.id != issue)
+    );
+    let links: i64 = library
+        .db
+        .query_row("SELECT count(*) FROM serial_items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(links, 0);
+    // The record's version moves, so the OPAC drops the deleted Items.
+    assert!(instance_version(&library) > version);
+}
+
+#[test]
+fn without_the_tick_box_the_items_stay_unlinked() {
+    let library = library();
+    grant_item_deletion(&library);
+    let id = subscribe(&library);
+    let issue = arrived_with_three_copies(&library, id);
+    let Ok(IssueOutput::Deleted { items, .. }) = delete_issue(&library, id, issue, false) else {
+        panic!("expected deleted issues");
+    };
+    assert!(items.is_empty());
+    assert_eq!(
+        barcodes_in(&library, "items"),
+        ["ab0001", "ab0002", "ab0003"]
+    );
+    assert!(barcodes_in(&library, "deleted_items").is_empty());
+    assert!(barcodes_of(&library, issue).is_empty());
+}
+
+#[test]
+fn deleting_items_needs_the_permission_to_delete_items() {
+    let library = library();
+    let id = subscribe(&library);
+    let issue = arrived_with_three_copies(&library, id);
+    assert!(matches!(
+        delete_issue(&library, id, issue, true),
+        Err(IssuesError::Unavailable(_))
+    ));
+    // Nothing went: the issue keeps its Items.
+    assert_eq!(barcodes_of(&library, issue).len(), 3);
+    assert!(barcodes_in(&library, "deleted_items").is_empty());
+}
+
+#[test]
+fn a_refused_issue_deletion_keeps_its_items_too() {
+    let library = library();
+    grant_item_deletion(&library);
+    let id = subscribe(&library);
+    let issue = arrived_with_three_copies(&library, id);
+    // Changed since the box was ticked.
+    library
+        .db
+        .execute(
+            "UPDATE serial_issues SET row_version = row_version + 1 WHERE id = ?1",
+            [issue.0],
+        )
+        .unwrap();
+    let ticked = library
+        .store
+        .issues(id)
+        .unwrap()
+        .into_iter()
+        .find(|found| found.id == issue)
+        .unwrap()
+        .row_version
+        - 1;
+    let command = IssueCommand::Delete {
+        subscription: id,
+        issues: vec![IssueRead {
+            issue,
+            row_version: ticked,
+        }],
+        numbering: Box::new(Numbering {
+            names: NameTable::from_names(&Plain),
+            factory_formula: None,
+        }),
+        with_items: true,
+    };
+    assert_eq!(
+        SerialIssues::change(&library.store, LIBRARIAN, command),
+        Err(IssuesError::Refused(IssueRefusal::Stale(issue)))
+    );
+    assert_eq!(barcodes_of(&library, issue).len(), 3);
+    assert!(barcodes_in(&library, "deleted_items").is_empty());
 }

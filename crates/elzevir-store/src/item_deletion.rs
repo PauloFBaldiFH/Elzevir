@@ -25,10 +25,23 @@ pub(crate) fn delete_items(
     let deletion = deletion
         .rechecked()
         .map_err(|refusal| refused(CatalogRefusal::ItemList(refusal)))?;
+    Ok(CatalogOutput::ItemsDeleted(delete_each(
+        tx,
+        &deletion.items,
+    )?))
+}
+
+/// Deletes each of `items` that Koha's reasons let go, in order, and says what happened
+/// to each; a serial issue's deletion uses it for the issue's Items (receiving.md,
+/// item 14). Koha: `Koha::Item::safe_delete`.
+pub(crate) fn delete_each(
+    tx: &WriteTx<'_>,
+    items: &[ItemId],
+) -> Result<Vec<DeletedOutcome>, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    let mut outcomes = Vec::with_capacity(deletion.items.len());
+    let mut outcomes = Vec::with_capacity(items.len());
     let mut emptied: Vec<InstanceId> = Vec::new();
-    for &item in &deletion.items {
+    for &item in items {
         let Some((instance, label)) = found(connection, item).map_err(StoreError::from)? else {
             outcomes.push(DeletedOutcome {
                 item,
@@ -61,7 +74,7 @@ pub(crate) fn delete_items(
     for &instance in &emptied {
         record_changed(tx, instance)?;
     }
-    Ok(CatalogOutput::ItemsDeleted(outcomes))
+    Ok(outcomes)
 }
 
 /// The Instance of `item` and how a person finds it, or `None` when it is gone.
