@@ -10,7 +10,9 @@ use super::studio;
 fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(
-        "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
+        "CREATE TABLE hubs(id INTEGER PRIMARY KEY);
+         INSERT INTO hubs VALUES (10),(23);
+         CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
          CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, withdrawn);
          INSERT INTO works VALUES (5,NULL), (7,10), (9,NULL);
@@ -20,6 +22,9 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
     .unwrap();
 
     let cases = [
+        (InventorySource::Hubs,
+         "SELECT h.id,count(w.id)>0 FROM hubs h LEFT JOIN works w ON w.hub_id=h.id GROUP BY h.id ORDER BY h.id",
+         vec![23]),
         (InventorySource::Works,
          "SELECT w.id,w.hub_id,count(i.id)>0 FROM works w
           LEFT JOIN instances n ON n.work_id=w.id LEFT JOIN items i ON i.instance_id=n.id GROUP BY w.id ORDER BY w.id",
@@ -51,7 +56,8 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
         drop(stmt);
         assert_eq!(projected.rows, truth);
         let sql = format!(
-            "SELECT {key} FROM {name} WHERE has_items=:value ORDER BY {key}",
+            "SELECT {key} FROM {name} WHERE {flag}=:value ORDER BY {key}",
+            flag = source.count_dimension().name(),
             key = source.key_sql(),
             name = source.name()
         );
@@ -71,6 +77,8 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
         assert!(studio::preview(&rows, &sql, 2).unwrap().rows.is_empty());
     }
     for denied in [
+        "SELECT work_id FROM hubs_v1",
+        "SELECT has_works FROM works_v1",
         "SELECT item_id FROM works_v1",
         "SELECT withdrawn FROM instances_v1",
         "SELECT instance_id FROM works_v1",
@@ -94,6 +102,10 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
         INSERT INTO works SELECT n*2,NULL FROM seq;
         INSERT INTO instances SELECT id*10,id FROM works;
         INSERT INTO items SELECT id,id FROM instances WHERE work_id<=2000;
+        CREATE TABLE hubs(id INTEGER PRIMARY KEY);
+        INSERT INTO hubs SELECT id FROM works;
+        UPDATE works SET hub_id=id WHERE id<=2000;
+        CREATE INDEX works_by_hub ON works(hub_id);
         CREATE TABLE agents(id INTEGER PRIMARY KEY, kind INTEGER);
         CREATE TABLE contributions(agent_id INTEGER);
         CREATE INDEX contributions_by_agent ON contributions(agent_id);
@@ -102,6 +114,13 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
     )
     .unwrap();
     for (name, key, column, flag, expected) in [
+        (
+            "hubs_v1",
+            "hub_id",
+            "has_works",
+            "has_works",
+            Some(Cell::Integer(0)),
+        ),
         ("works_v1", "work_id", "hub_id", "has_items", None),
         ("instances_v1", "instance_id", "hub_id", "has_items", None),
         (
