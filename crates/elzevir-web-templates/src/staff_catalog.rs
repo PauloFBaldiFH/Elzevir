@@ -21,6 +21,9 @@ pub struct StaffCatalog<'a> {
     /// Whether the person may create subscriptions (docs/specs/serials/subscriptions.md,
     /// item 22.4).
     pub can_subscribe: bool,
+    /// Whether the person keeps the library's lists, and so may add to them from an
+    /// Instance's card or the selection (docs/specs/opac/lists.md, item 10).
+    pub list_adding: ListAdding,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.
@@ -53,6 +56,25 @@ pub struct StaffCatalog<'a> {
     /// A corrected search, when this one found nothing
     /// (docs/specs/catalog/advanced-search.md, item 60).
     pub suggestion: Option<Suggestion>,
+}
+
+/// Whether the listing offers adding to the library's lists (docs/specs/opac/lists.md,
+/// item 10), only to staff who keep them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ListAdding {
+    /// The Instance cards and the selection bar offer it.
+    Offered,
+    /// Nothing about the library's lists shows.
+    #[default]
+    Hidden,
+}
+
+impl ListAdding {
+    /// Whether the controls show.
+    #[must_use]
+    pub const fn offered(self) -> bool {
+        matches!(self, Self::Offered)
+    }
 }
 
 /// The rows the batch change of Items chooses from, each list in name order.

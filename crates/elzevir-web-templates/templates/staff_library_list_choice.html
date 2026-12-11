@@ -1,0 +1,13 @@
+<form method="dialog" class="library-list-join">
+  <h2 id="library-list-dialog-title">{{ t.get("library-list-join-title") }}</h2>
+  <p class="muted library-list-join-what"></p>
+  <label>{{ t.get("library-list-join-list") }}
+    <select name="list">{% for list in lists %}<option value="{{ list.id }}">{{ list.name }}</option>{% endfor %}<option value="new">{{ t.get("library-list-join-new") }}</option></select></label>
+  <label class="library-list-join-name"{% if !lists.is_empty() %} hidden{% endif %}>{{ t.get("library-list-name") }}
+    <input type="text" name="name" maxlength="100" autocomplete="off"></label>
+  <p class="batch-items-status library-list-join-status" role="status"></p>
+  <div class="batch-items-actions">
+    <button type="submit" value="cancel" formnovalidate>{{ t.get("library-list-join-close") }}</button>
+    <button type="button" class="library-list-join-apply" autofocus>{{ t.get("library-list-join-apply") }}</button>
+  </div>
+</form>

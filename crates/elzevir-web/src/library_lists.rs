@@ -63,6 +63,14 @@ fn open(
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(LISTS, get(lists).post(create))
+        .route(
+            "/equipe/listas/escolha",
+            get(crate::library_list_adding::choice),
+        )
+        .route(
+            "/equipe/listas/juntar",
+            post(crate::library_list_adding::join),
+        )
         .route("/equipe/listas/{id}", get(show).post(change))
         .route("/equipe/listas/{id}/apagar", post(delete))
 }
@@ -73,7 +81,7 @@ pub(crate) fn keeps_library_lists(state: &AppState, session: &ActiveSession) -> 
 }
 
 /// The staff page of list `id`.
-fn page_of(id: ListId) -> String {
+pub(crate) fn page_of(id: ListId) -> String {
     format!("{LISTS}/{}", id.0)
 }
 
@@ -109,7 +117,7 @@ fn titles(t: &I18n, count: usize) -> String {
 }
 
 /// Sends `change` as the operator, at the server's clock.
-async fn send(
+pub(crate) async fn send(
     lists: Arc<dyn LibraryLists>,
     session: &ActiveSession,
     change: LibraryListChange,

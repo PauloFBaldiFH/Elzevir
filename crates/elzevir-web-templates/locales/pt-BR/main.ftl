@@ -2062,6 +2062,23 @@ library-list-title-count = { $count ->
     [one] { $count } título
    *[other] { $count } títulos
 }
+library-list-join-selection = Adicionar à lista da biblioteca
+library-list-join-instance = Lista da biblioteca
+library-list-join-instance-label = Adicionar este registro a uma das listas da biblioteca
+library-list-join-title = Adicionar a uma lista da biblioteca
+library-list-join-what-selection = Todos os registros das famílias selecionadas, na ordem em que foram selecionadas.
+library-list-join-what-instance = Somente este registro.
+library-list-join-list = Lista
+library-list-join-new = Nova lista…
+library-list-join-close = Fechar
+library-list-join-apply = Adicionar
+library-list-join-failed = Não foi possível salvar a lista. Tente de novo.
+library-list-join-open = Abrir a lista
+library-list-join-done = { $count ->
+    [0] A lista "{ $name }" está vazia.
+    [one] A lista "{ $name }" agora tem um título.
+   *[other] A lista "{ $name }" agora tem { $count } títulos.
+}
 list-sort-title = Título
 list-sort-author = Autor
 list-sort-date = Data de publicação

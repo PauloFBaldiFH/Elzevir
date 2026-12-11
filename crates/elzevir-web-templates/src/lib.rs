@@ -109,9 +109,9 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
-    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, PillInstance,
-    PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog,
-    StaffItemPill, WorkLine, WorkListLink,
+    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, ListAdding,
+    PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
+    StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -147,7 +147,8 @@ pub use staff_item_status::{
     StatusKindNames,
 };
 pub use staff_library_lists::{
-    LibraryListEntryRow, LibraryListRow, ListSortChoice, StaffLibraryList, StaffLibraryLists,
+    LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
+    StaffLibraryList, StaffLibraryLists,
 };
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
