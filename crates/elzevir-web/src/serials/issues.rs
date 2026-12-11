@@ -69,7 +69,7 @@ pub(super) fn issue_number(
 }
 
 /// A date, or the words for none.
-fn day(t: &I18n, date: Option<jiff::civil::Date>) -> String {
+pub(super) fn day(t: &I18n, date: Option<jiff::civil::Date>) -> String {
     date.map_or_else(|| t.get("subscriptions-no-date"), |date| shown(t, date))
 }
 

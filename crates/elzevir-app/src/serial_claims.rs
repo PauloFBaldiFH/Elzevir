@@ -3,6 +3,7 @@
 //! items 10 to 21): which vendors and issues can be claimed, who the claim goes to, and
 //! what the writer records once the e-mail went.
 
+use elzevir_domain::notice_text::{NoticeText, fill};
 use elzevir_domain::serial::receiving::is_claimable;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -38,6 +39,9 @@ pub struct ClaimLine {
     pub pattern: PatternId,
     /// The subscription's language, for the same.
     pub language: Option<SubscriptionLanguage>,
+    /// The subscription's first issue date, which numbers an issue with neither a
+    /// published nor a planned date (receiving.md, item 16).
+    pub first_issue: Date,
     /// The title of the subscription's Instance.
     pub title: String,
     /// Its ISSNs, as written.
@@ -200,6 +204,12 @@ pub trait SerialClaims: Send + Sync {
     /// # Errors
     /// [`IssuesError::Unavailable`] when storage fails.
     fn claimable(&self, vendor: VendorId, today: Date) -> Result<Vec<ClaimLine>, IssuesError>;
+
+    /// The library's text of the claim, if it wrote one (item 19).
+    ///
+    /// # Errors
+    /// [`IssuesError::Unavailable`] when storage fails.
+    fn claim_text(&self) -> Result<Option<NoticeText>, IssuesError>;
 }
 
 /// A claim's e-mail as the page wrote it (items 12, 18 and 19).
@@ -213,6 +223,27 @@ pub struct ClaimMessage {
     pub subject: String,
     /// The plain text.
     pub body: String,
+}
+
+impl PreparedClaim {
+    /// The claim's e-mail: `text` with the vendor's name, the recipient's name and
+    /// `issues`, one line per issue as the page wrote them (item 19). Names and lines are
+    /// put in as they are, so a brace in them is not read as a placeholder.
+    #[must_use]
+    pub fn message(&self, text: &NoticeText, issues: &[String]) -> ClaimMessage {
+        let issues = issues.join("\n");
+        let values = [
+            ("vendor", self.vendor_name.as_str()),
+            ("contact", self.to.name.as_str()),
+            ("issues", issues.as_str()),
+        ];
+        ClaimMessage {
+            to: self.to.clone(),
+            copies: self.copies.clone(),
+            subject: fill(&text.subject, &values),
+            body: fill(&text.body, &values),
+        }
+    }
 }
 
 /// The library's mail server for claims, which go at once and not through the notice

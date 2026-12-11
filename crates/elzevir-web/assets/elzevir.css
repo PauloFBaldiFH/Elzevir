@@ -2969,6 +2969,24 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 
 .issue-list > .subscription-actions { margin: 4px 0 14px; }
 
+/* The claims page (docs/specs/serials/late-issues.md, item 17). */
+.claim-vendors h2 { margin: 18px 0 8px; font-size: 1rem; }
+.claim-vendors ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.claim-vendors a { display: inline-flex; align-items: baseline; gap: 8px; padding: 8px 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 999px; color: var(--elzevir-color-text); text-decoration: none; }
+.claim-vendors a:hover, .claim-vendors a:focus-visible { border-color: var(--elzevir-color-primary); }
+.claim-vendors a[aria-current="page"] { border-color: var(--elzevir-color-primary); background: var(--elzevir-color-soft); box-shadow: inset 0 0 0 1px var(--elzevir-color-primary); }
+.claim-vendor-name { font-weight: 600; }
+.claim-vendor-count { color: var(--elzevir-color-muted); font-size: 0.88rem; white-space: nowrap; }
+.claim-issues h2 { margin: 22px 0 6px; }
+.claim-recipients { margin: 0 0 12px; overflow-wrap: anywhere; }
+.claim-table .claim-title { display: block; }
+.claim-table .claim-count { text-align: right; font-variant-numeric: tabular-nums; }
+.claim-actions .tool-btn { cursor: pointer; }
+@media (max-width: 40rem) {
+  .claim-table .claim-count { text-align: left; }
+  .claim-vendors a { width: 100%; justify-content: space-between; box-sizing: border-box; }
+}
+
 /* The receiving form (docs/specs/serials/receiving.md, item 29). */
 .receive-form { display: grid; gap: 14px; max-width: 64rem; }
 .receive-form > .muted { margin: 0; }

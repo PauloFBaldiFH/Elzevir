@@ -2,6 +2,7 @@
 //! The staff pages of the serial frequencies and numbering patterns
 //! (docs/specs/serials/frequencies-and-patterns.md, items 13 to 19): what both lists share.
 
+pub(crate) mod claims;
 pub(crate) mod frequencies;
 pub(crate) mod issue_actions;
 pub(crate) mod issues;
