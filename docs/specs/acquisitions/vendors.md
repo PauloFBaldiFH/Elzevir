@@ -6,7 +6,7 @@ A **vendor** is the company a library buys from or subscribes through: a periodi
 
 - **10.4a1**: the vendor and its contacts, their rules, storage, commands and permission (items 1 to 8).
 - **10.4a2**: the staff pages (items 9 and 10).
-- **10.4a3**: the subscription's vendor, and subscriptions found by vendor (items 11 and 12).
+- **10.4a3**: the subscription's vendor (item 11, part a3a), and subscriptions found by vendor (item 12, part a3b).
 - **10.4a4**: the switch of `aqbooksellers` and `aqcontacts`, with the proof on the oracle (item 13).
 
 The late run (10.4b) and the claims (10.4c) have their own sections when they start.
@@ -29,6 +29,11 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 9. **The list.** `/equipe/aquisicao/fornecedores` lists the vendors by name, with whether each is active and how many contacts it has, and links to each one. Inactive vendors are hidden until "Show inactive vendors" is ticked. A box filters the list by any part of the name, without regard to case or accents, so a library with many vendors finds one quickly. A link adds a vendor. A library without vendors sees a note that says what they are for. The page and the drawer entry need the vendors permission (403 without it).
 10. **The vendor's page.** `/equipe/aquisicao/fornecedores/novo` adds a vendor and `/equipe/aquisicao/fornecedores/{id}` shows and changes one (404 for an unknown number), in one form: the name, "Active", the notes, and the contacts as cards in their order. Each card has the six fields and the two flags, and a button that removes it. "Add contact" adds an empty card. Without scripts, the form always ends with one empty card, which is dropped when left empty (item 3). Saving returns to the vendor's page with a line that says it was saved. A refused save keeps everything typed and says the reason, naming the contact by its position ("Contact 2: …"), with that card marked. A vendor changed meanwhile (item 5) asks staff to open it again. Deleting is behind "Delete this vendor", which opens a short warning with a second button; it returns to the list with a line naming the deleted vendor.
 
+### Subscriptions (10.4a3)
+
+11. **The subscription's vendor.** A subscription may name the vendor it is bought through (Koha: `subscription.aqbooksellerid`), optional as in Koha's form. The subscription form offers the active vendors by name, after "No vendor"; an inactive vendor is offered, marked inactive, only to the subscription that already names it, as a retired frequency is ([subscriptions](../serials/subscriptions.md), item 4). The command refuses a vendor that does not exist, and an inactive one that the subscription did not already name, so a hand-made request cannot choose it either. The subscription's page shows the vendor's name, with a link to the vendor's page for staff with the vendors permission. A vendor named by subscriptions cannot be deleted (item 7): the refusal on the vendor's page says how many subscriptions name it and that the vendor can be made inactive instead.
+12. **Subscriptions by vendor.** (Part a3b.) The subscriptions list filters by vendor, and the vendor's page links to its subscriptions.
+
 ## 2. Out of scope
 
 - The acquisitions fields of task 11.2 (item 1) and the acquisitions flags of contacts (item 2).
@@ -46,9 +51,14 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 7. Staff without the vendors permission are refused every vendor command; accounts with administration before the migration have it after.
 8. Through the server: the list hides inactive vendors until asked and filters by name without accents; a staff member without the permission gets 403 on the list, the form and a post; a new vendor with two contacts is saved and shown; a claims contact without an e-mail is refused, the typed values kept and the contact named; a stale save is refused; deleting asks a second click and returns to the list; an unknown vendor is 404.
 
+9. A subscription saved with a vendor reads back with it, and without one when the form leaves it out; an unknown vendor is refused; an inactive vendor is refused for a new subscription, and for one that named another vendor, but kept by the subscription that already named it; deleting a subscription leaves its vendor.
+10. Deleting a vendor that two subscriptions name is refused with the count 2; once the subscriptions name no vendor, it is deleted.
+11. Through the server: the subscription form lists the active vendors and not the inactive ones, except the one the subscription names, marked inactive; a subscription saved with a vendor shows its name on its page, linked for staff with the vendors permission; deleting a vendor in use shows the refusal with the count on the vendor's page.
+
 ## 4. Sources
 
 - `installer/data/mysql/kohastructure.sql`: `aqbooksellers`, `aqcontacts`.
 - `Koha/Acquisition/Bookseller.pm`: `contacts` (replaces the list in one transaction), `subscriptions`, `baskets`, `invoices`.
+- `installer/data/mysql/kohastructure.sql`: `subscription.aqbooksellerid` (nullable; its foreign key sets it to NULL if the vendor goes, which `Vendors.pm` prevents for subscriptions), and `serials/subscription-add.pl` with `subscription-add.tt` (the vendor is optional; Koha searches it in a pop-up).
 - `Koha/REST/V1/Acquisitions/Vendors.pm`: `delete` refuses a vendor with baskets, subscriptions or invoices.
 - `koha-tmpl/intranet-tmpl/prog/js/vue/components/Vendors/VendorResource.vue` (name required, active by default, `checkContactOrInterface`) and `VendorContacts.vue` (one primary contact of each kind).

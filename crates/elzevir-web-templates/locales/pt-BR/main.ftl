@@ -3429,6 +3429,8 @@ subscription-form-adds-items = Criar um exemplar para cada fascículo recebido
 subscription-form-item-policy-hint = Os exemplares dos fascículos recebidos começam com esta política; dá para mudar ao receber.
 subscription-form-previous-policy-same = Manter a política que ele tem
 subscription-form-previous-policy-hint = Quando chega um fascículo novo e a biblioteca libera o anterior para empréstimo, o exemplar dele passa a ter esta política.
+subscription-form-no-vendor = Nenhum fornecedor
+subscription-form-vendor-hint = A empresa por meio da qual a biblioteca assina. As reclamações de fascículos atrasados vão para os contatos dela.
 subscription-form-pattern-hint = Como os fascículos são numerados. Os números abaixo seguem a numeração salva na assinatura.
 subscription-form-counters = Os números do primeiro fascículo
 subscription-form-counter = Número { $position }
@@ -3464,6 +3466,8 @@ subscription-page-sublocation = Localização
 subscription-page-collection = Coleção
 subscription-page-item-policy = Política de circulação dos exemplares novos
 subscription-page-previous-policy = Política de circulação do fascículo anterior
+subscription-page-vendor = Fornecedor
+subscription-page-vendor-inactive = { $name } (inativo)
 subscription-page-none = Nenhuma
 subscription-page-adds-items = Ao receber
 subscription-page-adds-items-yes = Cria um exemplar para o fascículo
@@ -3741,6 +3745,8 @@ subscription-unknown-branch = Escolha uma biblioteca.
 subscription-sublocation-of-another-branch = Escolha uma localização da biblioteca escolhida.
 subscription-collection-of-another-branch = Escolha uma coleção da biblioteca escolhida.
 subscription-unknown-policy = Escolha uma política de circulação da lista.
+subscription-unknown-vendor = Escolha um fornecedor da lista.
+subscription-inactive-vendor = Este fornecedor está inativo. Escolha outro ou torne-o ativo de novo.
 subscription-unknown-frequency = Escolha uma frequência.
 subscription-unknown-pattern = Escolha uma numeração.
 subscription-retired-frequency = Esta frequência foi aposentada. Escolha outra.
@@ -4090,6 +4096,10 @@ vendor-error-contact-claims-email = Um contato que recebe reclamações de peri�
 vendor-error-contact-second-primary = Só um contato pode ser o principal para periódicos.
 vendor-error-unknown = Este fornecedor não está mais na lista.
 vendor-error-stale = Alguém alterou este fornecedor enquanto você editava. Abra-o de novo para ver as mudanças.
+vendor-error-in-use = { $count ->
+    [one] { $count } assinatura usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+   *[other] { $count } assinaturas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+}
 vendor-error-in-contact = Contato { $number }: { $reason }
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor

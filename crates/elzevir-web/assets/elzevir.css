@@ -2817,6 +2817,8 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .subscription-page .subscription-expected h2 { margin: 0 0 4px; font-size: 0.85rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--elzevir-color-muted); }
 .subscription-expected p { margin: 0; }
 .subscription-expected-number { font-size: 1.5rem; font-weight: 700; }
+/* Long labels (the circulation policies) wrap at under half the width, so values keep room on a phone. */
+.subscription-facts { grid-template-columns: fit-content(45%) minmax(0, 1fr); }
 .subscription-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 8px 32px; }
 .subscription-page section h2 { font-size: 1.1rem; margin: 18px 0 10px; }
 .subscription-preview tr.subscription-skipped th, .subscription-preview tr.subscription-skipped td { color: var(--elzevir-color-muted); }

@@ -11,6 +11,7 @@ use elzevir_app::subscriptions::{
     ExpectedIssueRow, InstanceHeading, Subscription, SubscriptionDraft, SubscriptionId,
     SubscriptionLanguage, SubscriptionLine, SubscriptionsError,
 };
+use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, IdentifierKind, InstanceId, PolicyId, SublocationId,
 };
@@ -122,6 +123,7 @@ fn subscription(row: &Row<'_>) -> rusqlite::Result<Subscription> {
             adds_items: row.get(6)?,
             item_policy: None,
             previous_policy: None,
+            vendor: None,
             frequency: FrequencyId(row.get(7)?),
             pattern: PatternId(row.get(8)?),
             language,
@@ -169,6 +171,14 @@ fn complete(connection: &Connection, subscription: &mut Subscription) -> rusqlit
         subscription.draft.item_policy = new_items.map(PolicyId);
         subscription.draft.previous_policy = previous.map(PolicyId);
     }
+    subscription.draft.vendor = connection
+        .query_row(
+            "SELECT vendor_id FROM subscription_vendors WHERE subscription_id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .map(VendorId);
     Ok(())
 }
 

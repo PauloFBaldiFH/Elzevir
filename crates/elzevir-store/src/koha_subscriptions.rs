@@ -14,7 +14,7 @@ use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, Subl
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::places::{COLLECTIONS, Coded, SUBLOCATIONS, by_code, place};
-use crate::subscriptions::{check, mark_serial, reindex, write_columns};
+use crate::subscriptions::{Kept, check, mark_serial, reindex, write_columns};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// `koha_keys.kind` of a subscription.
@@ -94,6 +94,9 @@ fn draft(connection: &Connection, koha: &KohaSubscription) -> Written<Subscripti
         adds_items: koha.adds_items,
         item_policy: policy(connection, koha.item_type.as_deref())?,
         previous_policy: policy(connection, koha.previous_type.as_deref())?,
+        // Koha's vendor comes with the vendors' switch (docs/specs/acquisitions/vendors.md,
+        // item 13); until then the report lists it (item 26).
+        vendor: None,
         frequency: FrequencyId(frequency),
         pattern: PatternId(pattern),
         language: koha.language,
@@ -122,7 +125,7 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
     let draft = draft(connection, koha)?;
     // Koha has no retired rows: a frequency or pattern the library retired here before
     // the switch still serves the subscriptions Koha had on it.
-    let checked = check(connection, &draft, Some((draft.frequency, draft.pattern)))?;
+    let checked = check(connection, &draft, Some(Kept::all_of(&draft)))?;
     // The row starts with placeholders that `write_columns` replaces at once.
     let id: i64 = connection
         .query_row(

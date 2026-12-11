@@ -17,6 +17,7 @@ use elzevir_app::subscriptions::{
     SubscriptionLanguage, SubscriptionOutput, SubscriptionRefusal, Subscriptions,
     SubscriptionsError,
 };
+use elzevir_app::vendors::{VendorId, VendorLine};
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use elzevir_domain::serial::RowState;
 use elzevir_domain::serial::frequency::{Count, FrequencyRule, TimeUnit};
@@ -105,6 +106,7 @@ struct Fields {
     adds_items: bool,
     item_policy: String,
     previous_policy: String,
+    vendor: String,
     call_number: String,
     note: String,
     staff_note: String,
@@ -183,6 +185,7 @@ impl Fields {
                 "adds_items" => fields.adds_items = true,
                 "item_policy" => fields.item_policy = value,
                 "previous_policy" => fields.previous_policy = value,
+                "vendor" => fields.vendor = value,
                 "call_number" => fields.call_number = value,
                 "note" => fields.note = value,
                 "staff_note" => fields.staff_note = value,
@@ -251,6 +254,7 @@ impl Fields {
                 .previous_policy
                 .map(|id| id.0.to_string())
                 .unwrap_or_default(),
+            vendor: draft.vendor.map(|id| id.0.to_string()).unwrap_or_default(),
             call_number: terms.call_number.clone().unwrap_or_default(),
             note: terms.note.clone().unwrap_or_default(),
             staff_note: terms.staff_note.clone().unwrap_or_default(),
@@ -381,6 +385,7 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         SubscriptionRefusal::CollectionOfAnotherBranch => "collection",
         SubscriptionRefusal::UnknownPolicy => "item_policy",
         SubscriptionRefusal::UnknownPreviousPolicy => "previous_policy",
+        SubscriptionRefusal::UnknownVendor | SubscriptionRefusal::InactiveVendor => "vendor",
         SubscriptionRefusal::UnknownFrequency | SubscriptionRefusal::RetiredFrequency => {
             "frequency"
         }
@@ -409,6 +414,7 @@ struct Settings {
     frequencies: Vec<Frequency>,
     patterns: Vec<Pattern>,
     codes: CodeLists,
+    vendors: Vec<VendorLine>,
 }
 
 /// The frequency chosen, among those the lists hold.
@@ -503,6 +509,7 @@ fn draft(t: &I18n, fields: &Fields, settings: &Settings) -> Result<SubscriptionD
                 adds_items: fields.adds_items,
                 item_policy: id_of(&fields.item_policy).map(PolicyId),
                 previous_policy: id_of(&fields.previous_policy).map(PolicyId),
+                vendor: id_of(&fields.vendor).map(VendorId),
                 frequency: frequency.id,
                 pattern: pattern.id,
                 language: SubscriptionLanguage::from_tag(fields.language.trim()),
@@ -579,6 +586,29 @@ fn choice(value: String, label: String, selected: bool) -> ContentChoice {
         label,
         selected,
     }
+}
+
+/// The vendors offered: the active ones, and the one chosen, marked when inactive
+/// (docs/specs/acquisitions/vendors.md, item 11).
+fn vendors(t: &I18n, vendors: &[VendorLine], chosen: &str) -> Vec<ContentChoice> {
+    vendors
+        .iter()
+        .filter_map(|vendor| {
+            let value = vendor.id.0.to_string();
+            let selected = value == chosen.trim();
+            if vendor.active {
+                Some(choice(value, vendor.name.clone(), selected))
+            } else if selected {
+                let label = t.get_texts(
+                    "subscription-page-vendor-inactive",
+                    &[("name", &vendor.name)],
+                );
+                Some(choice(value, label, true))
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// The rows offered: in use, or the one already chosen (item 23.4).
@@ -748,6 +778,7 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
         adds_items: fields.adds_items,
         item_policies: policies(&settings.codes, &fields.item_policy),
         previous_policies: policies(&settings.codes, &fields.previous_policy),
+        vendors: vendors(t, &settings.vendors, &fields.vendor),
         call_number: fields.call_number.clone(),
         note: fields.note.clone(),
         staff_note: fields.staff_note.clone(),
@@ -787,11 +818,17 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
 async fn settings(state: &AppState, ports: &Ports) -> Result<Settings, Box<Response>> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let serials = Arc::clone(&ports.settings);
+    let vendor_port = state.vendors.clone();
     let read = tokio::task::spawn_blocking(move || {
         Some(Settings {
             frequencies: serials.frequencies().ok()?,
             patterns: serials.patterns().ok()?,
             codes: catalog.codes().ok()?,
+            // A server without the vendor registry offers no vendor.
+            vendors: match vendor_port {
+                Some(port) => port.vendors().ok()?,
+                None => Vec::new(),
+            },
         })
     });
     read.await
