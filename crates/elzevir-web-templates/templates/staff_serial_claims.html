@@ -1,0 +1,57 @@
+{# Claims of late and missing issues to vendors (docs/specs/serials/late-issues.md, items 17 to 20). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("claims-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-page claim-page">
+<header class="subscription-head">
+  <h1>{{ t.get("claims-title") }}</h1>
+</header>
+<p class="muted">{{ t.get("claims-intro") }}</p>
+{% if !can_send %}<p class="codes-alert codes-refused" role="alert">{{ t.get("claims-no-mail") }}</p>{% endif %}
+{% for line in done %}<p class="codes-alert" role="status">{{ line }}</p>{% endfor %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% if vendors.is_empty() %}<p class="muted claim-none">{{ t.get("claims-none") }}</p>{% else %}
+<nav class="claim-vendors" aria-label="{{ t.get("claims-vendors") }}">
+  <h2>{{ t.get("claims-vendors") }}</h2>
+  <ul>{% for vendor in vendors %}
+    <li><a href="{{ vendor.url }}"{% if vendor.current %} aria-current="page"{% endif %}><span class="claim-vendor-name">{{ vendor.name }}</span> <span class="claim-vendor-count">{{ vendor.count }}</span></a></li>{% endfor %}
+  </ul>
+</nav>
+{% if let Some(vendor) = vendor %}<section class="claim-issues" aria-labelledby="claim-vendor-title">
+  <h2 id="claim-vendor-title">{% if let Some(url) = vendor.url %}<a href="{{ url }}">{{ vendor.name }}</a>{% else %}{{ vendor.name }}{% endif %}</h2>
+  {% if let Some(recipients) = vendor.recipients %}<p class="claim-recipients">{{ recipients }}</p>{% else %}<p class="codes-alert codes-refused" role="alert">{{ t.get("claims-no-contact") }}</p>{% endif %}
+  {% if vendor.rows.is_empty() %}<p class="muted">{{ t.get("claims-vendor-none") }}</p>{% else %}
+  <form method="post" action="{{ action }}" class="issue-tick-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="fornecedor" value="{{ vendor.id }}">
+    <div class="contents-scroll"><table class="issue-table claim-table">
+      <thead><tr>
+        <th scope="col" class="issue-tick"><span class="visually-hidden">{{ t.get("issues-tick-column") }}</span></th>
+        <th scope="col">{{ t.get("claims-column-title") }}</th>
+        <th scope="col">{{ t.get("subscription-issues-number") }}</th>
+        <th scope="col">{{ t.get("subscription-issues-state") }}</th>
+        <th scope="col">{{ t.get("claims-column-since") }}</th>
+        <th scope="col">{{ t.get("subscription-issues-published") }}</th>
+        <th scope="col">{{ t.get("claims-column-claims") }}</th>
+        <th scope="col">{{ t.get("claims-column-claimed") }}</th>
+        <th scope="col">{{ t.get("subscription-issues-note") }}</th>
+      </tr></thead>
+      <tbody>{% for row in vendor.rows %}<tr class="{{ row.state_class }}">
+        <td class="issue-tick"><input type="checkbox" name="fasciculo" value="{{ row.id }}" id="claim-{{ row.id }}"{% if row.ticked %} checked{% endif %}{% if !can_send || vendor.recipients.is_none() %} disabled{% endif %} aria-label="{{ row.tick_label }}"></td>
+        <th scope="row"><span class="claim-title">{{ row.title }}</span>{% if !row.issn.is_empty() %}<span class="issue-printed">ISSN {{ row.issn }}</span>{% endif %}<span class="issue-printed">{{ row.branch }}</span></th>
+        <td data-label="{{ t.get("subscription-issues-number") }}">{{ row.number }}</td>
+        <td data-label="{{ t.get("subscription-issues-state") }}"><span class="contents-status issue-state {{ row.state_class }}">{{ row.state }}</span></td>
+        <td class="subscription-day" data-label="{{ t.get("claims-column-since") }}">{{ row.since }}</td>
+        <td class="subscription-day" data-label="{{ t.get("subscription-issues-published") }}">{{ row.published }}</td>
+        <td class="claim-count" data-label="{{ t.get("claims-column-claims") }}">{{ row.claims }}</td>
+        <td class="subscription-day" data-label="{{ t.get("claims-column-claimed") }}">{{ row.claimed_on }}</td>
+        <td class="issue-note" data-label="{{ t.get("subscription-issues-note") }}">{{ row.note }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if can_send && vendor.recipients.is_some() %}<p class="subscription-actions claim-actions"><button type="submit" class="tool-btn tool-primary">{{ t.get("claims-send") }}</button></p>{% endif %}
+  </form>{% endif %}
+</section>{% else %}<p class="muted">{{ t.get("claims-choose") }}</p>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

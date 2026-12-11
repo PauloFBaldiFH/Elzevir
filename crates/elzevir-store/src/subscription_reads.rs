@@ -61,7 +61,7 @@ pub(crate) fn frequency_rule(
         .optional()
 }
 
-fn date(row: &Row<'_>, column: usize) -> rusqlite::Result<Date> {
+pub(crate) fn date(row: &Row<'_>, column: usize) -> rusqlite::Result<Date> {
     row.get::<_, String>(column)?
         .parse()
         .map_err(|_| invalid(column))

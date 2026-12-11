@@ -2059,6 +2059,9 @@ notice-checkin-body =
     { $items }
 
     Thank you.
+notice-claim-issue = { $title } (ISSN { $issn }): { $number }, expected on { $date }
+notice-claim-issue-no-issn = { $title }: { $number }, expected on { $date }
+notice-claim-no-date = no date
 
     { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renewed until { $date }
@@ -3893,6 +3896,39 @@ claim-error-no-contact = This vendor has no contact that receives serial claims 
 claim-error-other-vendor = An issue of the claim belongs to a subscription of another vendor.
 claim-error-not-claimable = An issue of the claim can no longer be claimed: it arrived or changed meanwhile. Open the list again.
 claim-error-too-many = One claim can name at most 1,000 issues.
+claim-error-no-mail = The claim was not sent: the server has no e-mail set up.
+claim-error-mail = The mail server did not take the e-mail, so nothing was recorded. Try again later.
+claims-title = Claims to vendors
+claims-intro = Late and missing issues of open subscriptions, by vendor. Tick the issues to claim and send one e-mail to the vendor's contacts for serial claims.
+claims-no-mail = Claims cannot be sent: the server has no e-mail set up. Ask whoever runs the server to set up the notices' e-mail.
+claims-none = No issue is late or missing.
+claims-vendors = Vendors
+claims-vendor-count = { $count ->
+    [one] { $count } issue
+   *[other] { $count } issues
+}
+claims-choose = Choose a vendor to see its issues.
+claims-vendor-none = This vendor has no issue to claim today.
+claims-no-contact = No contact of this vendor receives serial claims. Give a contact an e-mail and tick "Receives serial claims" on the vendor's page.
+claims-recipient = { $name } ({ $email })
+claims-to = The claim goes to { $to }.
+claims-to-copies = The claim goes to { $to }, with a copy to { $copies }.
+claims-column-title = Title
+claims-column-since = Since
+claims-column-claims = Claims
+claims-column-claimed = Last claim
+claims-never = Never
+claims-tick-label = Claim { $number } of { $title }
+claims-send = Claim the ticked issues
+claims-done = { $count ->
+    [one] The claim of { $count } issue went by e-mail.
+   *[other] The claim of { $count } issues went by e-mail.
+}
+claims-kept = { $count ->
+    [one] { $count } issue changed after the list was read, so it was kept as it was and not counted.
+   *[other] { $count } issues changed after the list was read, so they were kept as they were and not counted.
+}
+claims-sent-not-recorded = The e-mail went, but the claim was not recorded: { $reason }
 issue-items-too-long = Too long: at most 250 characters.
 issue-items-copies = Make 1 to 1,000 copies.
 issue-items-copies-need-digits = To make several copies, the barcode must end in digits, so that each copy counts on from it.
@@ -4035,6 +4071,7 @@ serial-frequency-unknown-unit = Choose a day, week, month or year.
 
 ## Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md).
 tool-serial-patterns = Serial numbering patterns
+tool-serial-claims = Serial claims
 serial-patterns-title = Numbering patterns
 serial-patterns-intro = How each issue of a serial is numbered: texts, numbers that move from issue to issue, and parts of the publication date. A subscription picks one. A retired pattern keeps working for the subscriptions that use it and is not offered for new ones.
 serial-patterns-none = No pattern yet.

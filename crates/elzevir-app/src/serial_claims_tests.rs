@@ -48,6 +48,7 @@ fn line(id: i64, state: IssueState, planned: Option<Date>) -> ClaimLine {
         subscription: SubscriptionId(1),
         pattern: PatternId(1),
         language: None,
+        first_issue: date(2027, 1, 10),
         title: "Revista Fictícia".into(),
         issns: vec!["0000-0019".into()],
         branch: "Central".into(),
@@ -156,4 +157,27 @@ fn every_claim_refusal_has_a_message() {
             refusal.message_key()
         );
     }
+}
+
+#[test]
+fn the_message_fills_the_text_and_takes_names_as_they_are() {
+    let today = date(2027, 3, 10);
+    let lines = [line(1, IssueState::Late, Some(date(2027, 1, 10)))];
+    let stored = vendor(vec![contact("Rita {vendor}", "rita@example.org", true)]);
+    let claim = prepare_claim(Some(&stored), &lines, &[IssueId(1)], today).unwrap();
+    let text = NoticeText {
+        subject: "Reclamação: {vendor}".into(),
+        body: "Prezada {contact},\n{issues}\nFim".into(),
+    };
+    let message = claim.message(&text, &["Revista, nº 1".into(), "Revista, nº 2".into()]);
+    assert_eq!(
+        message.subject,
+        "Reclamação: Agência Fictícia de Periódicos"
+    );
+    assert_eq!(
+        message.body,
+        "Prezada Rita {vendor},\nRevista, nº 1\nRevista, nº 2\nFim"
+    );
+    assert_eq!(message.to.email, "rita@example.org");
+    assert!(message.copies.is_empty());
 }
