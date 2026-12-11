@@ -575,10 +575,11 @@ fn open_picker(
         if matches!(form.operation, crate::Operation::Restore { .. }) {
             match key.code {
                 event::KeyCode::F(3) => form.field = 0,
-                event::KeyCode::F(4) => form.field = 1,
+                event::KeyCode::F(4) if form.field_count() > 1 => form.field = 1,
+                event::KeyCode::F(4) => return true,
                 _ => {}
             }
-            if form.field < 2
+            if form.field < form.field_count()
                 && let Some(s) = &state.snapshot
             {
                 *picker = Some(crate::folder_picker::Picker::files(
