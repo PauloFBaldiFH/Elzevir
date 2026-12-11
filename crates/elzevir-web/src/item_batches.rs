@@ -263,6 +263,10 @@ pub(crate) fn refusal_text(t: &I18n, refusal: ListRefusal) -> String {
             "item-batches-error-field",
             &[("field", &t.get(&field_key(column.name())))],
         ),
+        ListRefusal::NothingToAdd(column) => t.get_texts(
+            "item-batches-error-no-text",
+            &[("field", &t.get(&field_key(column.name())))],
+        ),
         ListRefusal::Empty => t.get("item-batches-error-empty"),
         ListRefusal::NoMoment => t.get("item-batches-error-no-moment"),
     }

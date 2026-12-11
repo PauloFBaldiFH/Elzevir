@@ -17,10 +17,13 @@ use elzevir_app::items::ItemFields;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
+use elzevir_domain::item_note::ItemNotes;
+use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{record_changed, refused, status_at};
 use crate::items::check_places;
+use crate::statements::{read_statements, replace_property};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// One Item of the list as the change reads it.
@@ -44,7 +47,7 @@ pub(crate) fn change_item_list(
     let mut outcomes = Vec::with_capacity(change.items.len());
     let mut changed_instances: Vec<InstanceId> = Vec::new();
     for &item in &change.items {
-        let Some(listed) = listed(connection, item).map_err(StoreError::from)? else {
+        let Some(mut listed) = listed(connection, item).map_err(StoreError::from)? else {
             outcomes.push(ListedOutcome {
                 item,
                 instance: None,
@@ -53,6 +56,7 @@ pub(crate) fn change_item_list(
             });
             continue;
         };
+        listed.fields.notes = ItemNotes::of(&read_statements(connection, subject(item))?);
         let mut after = listed.fields.clone();
         for set in &change.set {
             set.apply(&mut after);
@@ -63,6 +67,9 @@ pub(crate) fn change_item_list(
         })?;
         let columns = listed.fields.changed(&after);
         let result = if problems.is_empty() {
+            if listed.fields.notes != after.notes {
+                write_notes(connection, item, &after.notes)?;
+            }
             let (columns, circulation, returned) =
                 apply(connection, &change, item, &listed.fields, &after, columns)
                     .map_err(StoreError::from)?;
@@ -93,6 +100,31 @@ pub(crate) fn change_item_list(
         record_changed(tx, instance)?;
     }
     Ok(CatalogOutput::ItemListChanged(outcomes))
+}
+
+/// The statements' subject that is `item`.
+const fn subject(item: ItemId) -> EntityRef {
+    EntityRef {
+        entity: EntityKind::Item,
+        id: item.0,
+    }
+}
+
+/// Writes the notes of one Item (item 21): the first note of each kind takes the new
+/// text, and a note that goes takes every note of its kind with it; notes of other types
+/// stay.
+fn write_notes(
+    connection: &Connection,
+    item: ItemId,
+    notes: &ItemNotes,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let current = read_statements(connection, subject(item))?;
+    let notes: Vec<Statement> = notes
+        .replace_on(&current)
+        .into_iter()
+        .filter(|statement| statement.property == "note")
+        .collect();
+    replace_property(connection, subject(item), "note", &notes)
 }
 
 /// Writes one Item that passed its checks: the fields that differ, what a change of the
@@ -208,6 +240,8 @@ fn listed(connection: &Connection, item: ItemId) -> Result<Option<Listed>, rusql
                         withdrawn: row.get(16)?,
                         restricted: row.get(17)?,
                     },
+                    // Read from the statements by the caller.
+                    notes: ItemNotes::default(),
                 },
             })
         })

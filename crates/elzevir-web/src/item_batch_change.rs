@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The change of the Items a list found, and its result per Item
-//! (docs/specs/catalog/item-batches.md, items 7 to 10, 15 to 18).
+//! (docs/specs/catalog/item-batches.md, items 7 to 10, 15 to 18, 21).
 
 use std::sync::Arc;
 
@@ -19,7 +19,8 @@ use elzevir_app::items::ItemColumn;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{
-    BatchOption, BatchOutcomeRow, BatchSelect, BatchText, I18n, ItemBatchChange, ItemBatchResult,
+    BatchNote, BatchOption, BatchOutcomeRow, BatchSelect, BatchText, I18n, ItemBatchChange,
+    ItemBatchResult,
 };
 
 use crate::AppState;
@@ -63,6 +64,31 @@ enum FormProblem {
     Field(ListColumn),
     /// A value and "Clear" at once.
     Both(ListColumn),
+    /// A note's text with "No change" (item 21).
+    NoMode(ListColumn),
+    /// "Replace" or "Add to the end" of a note with no text.
+    NoText(ListColumn),
+}
+
+/// The name of a note's choice.
+fn mode_name(column: ListColumn) -> String {
+    format!("{}-mode", column.name())
+}
+
+/// What the form asks of a note (item 21): its choice and its text.
+fn note_choice(pairs: &Pairs, column: ListColumn) -> Result<FormChoice<'_>, FormProblem> {
+    let text = value(pairs, column.name()).unwrap_or_default();
+    let blank = text.trim().is_empty();
+    match (value(pairs, &mode_name(column)).unwrap_or_default(), blank) {
+        ("", true) => Ok(FormChoice::Keep),
+        ("", false) => Err(FormProblem::NoMode(column)),
+        ("set" | "append", true) => Err(FormProblem::NoText(column)),
+        ("set", false) => Ok(FormChoice::Set(text)),
+        ("append", false) => Ok(FormChoice::Append(text)),
+        ("clear", true) => Ok(FormChoice::Clear),
+        ("clear", false) => Err(FormProblem::Both(column)),
+        _ => Err(FormProblem::Field(column)),
+    }
 }
 
 /// The changes the form asks for (items 7 and 15), in the form's order.
@@ -88,6 +114,14 @@ fn sets_of(pairs: &Pairs) -> Result<Vec<ListSet>, FormProblem> {
             }
         };
         if let Some(set) = column.posted(choice).map_err(FormProblem::Field)? {
+            sets.push(set);
+        }
+    }
+    for column in ListColumn::NOTES {
+        if let Some(set) = column
+            .posted(note_choice(pairs, column)?)
+            .map_err(FormProblem::Field)?
+        {
             sets.push(set);
         }
     }
@@ -203,6 +237,8 @@ pub(crate) async fn change(
             let (key, column) = match problem {
                 FormProblem::Field(column) => ("item-batches-error-field", column),
                 FormProblem::Both(column) => ("item-batches-error-both", column),
+                FormProblem::NoMode(column) => ("item-batches-error-no-mode", column),
+                FormProblem::NoText(column) => ("item-batches-error-no-text", column),
             };
             let field = t.get(&field_key(column.name()));
             return refused(t.get_texts(key, &[("field", &field)])).await;
@@ -340,6 +376,21 @@ pub(crate) fn form_of(
             cleared: value(pairs, &clear_name(column)).is_some(),
         })
         .collect();
+    let notes = ListColumn::NOTES
+        .into_iter()
+        .map(|column| {
+            let label = t.get(&field_key(column.name()));
+            BatchNote {
+                name: column.name(),
+                text_label: t.get_texts("item-batches-note-text", &[("field", &label)]),
+                label,
+                mode: value(pairs, &mode_name(column))
+                    .unwrap_or_default()
+                    .to_owned(),
+                value: value(pairs, column.name()).unwrap_or_default().to_owned(),
+            }
+        })
+        .collect();
     let status_selects = statuses.map_or_else(Vec::new, |names| {
         ListColumn::STATUSES
             .into_iter()
@@ -351,6 +402,7 @@ pub(crate) fn form_of(
         missing: found.missing,
         selects,
         texts,
+        notes,
         statuses: status_selects,
         offers_returns: statuses.is_some(),
         returned: value(pairs, "returned").is_some(),

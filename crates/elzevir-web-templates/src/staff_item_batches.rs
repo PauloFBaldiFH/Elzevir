@@ -39,6 +39,8 @@ pub struct ItemBatchChange {
     pub selects: Vec<BatchSelect>,
     /// The fields typed.
     pub texts: Vec<BatchText>,
+    /// The public and the staff note (item 21).
+    pub notes: Vec<BatchNote>,
     /// The statuses, offered only to staff with the circulation permission (item 17);
     /// they never offer "Clear", since 0 is a number like the others.
     pub statuses: Vec<BatchSelect>,
@@ -88,6 +90,21 @@ pub struct BatchText {
     pub value: String,
     /// Whether "Clear" is ticked.
     pub cleared: bool,
+}
+
+/// A note: what to do with it, and the text (item 21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchNote {
+    /// The field's name in the form; its choice is `{name}-mode`.
+    pub name: &'static str,
+    /// Its label.
+    pub label: String,
+    /// The label of its text box, for screen readers.
+    pub text_label: String,
+    /// The choice: empty for "No change", `set`, `append` or `clear`.
+    pub mode: String,
+    /// The text typed.
+    pub value: String,
 }
 
 /// The result of a change (item 9).

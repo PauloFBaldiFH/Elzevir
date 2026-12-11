@@ -285,6 +285,88 @@ async fn a_change_the_form_cannot_read_comes_back_with_the_report_and_its_values
 }
 
 #[tokio::test]
+async fn each_note_is_replaced_cleared_or_added_to() {
+    use elzevir_app::item_list::ListSet;
+    use elzevir_domain::item_note::NoteEdit;
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let report = report_page(&app, &ana).await;
+    assert!(
+        report.contains(r#"<select id="item-batch-public_note-mode" name="public_note-mode">"#)
+    );
+    assert!(report.contains(r#"<option value="append">Add to the end</option>"#));
+    assert!(report.contains(r#"aria-label="Text for Staff note""#));
+    let token = form_token(&report);
+    let base = format!("csrf={token}&kind=barcodes&list=000123+NOPE&missing=1&item=3");
+    let form = format!(
+        "{base}&public_note-mode=append&public_note=+pelo+autor+&staff_note-mode=clear&staff_note="
+    );
+    let page = body(send(&app, post_form(CHANGE, Some(&ana), &form)).await).await;
+    assert!(page.contains("Public note, Staff note"), "{page}");
+    {
+        let edits = editor.0.lock().unwrap();
+        let Some((_, Edit::ItemList(change))) = edits.last() else {
+            panic!("no list change");
+        };
+        assert_eq!(
+            change.set,
+            [
+                ListSet::PublicNote(NoteEdit::Append("pelo autor".to_owned())),
+                ListSet::StaffNote(NoteEdit::Clear),
+            ]
+        );
+    }
+    for (fields, message) in [
+        (
+            "&public_note=Autografado",
+            "The field \"Public note\" has a text; choose Replace with the text or Add to the end.",
+        ),
+        (
+            "&staff_note-mode=set&staff_note=+",
+            "The field \"Staff note\" needs a text to replace or add.",
+        ),
+        (
+            "&staff_note-mode=clear&staff_note=Conferir",
+            "The field \"Staff note\" has a value and Clear at once; choose one.",
+        ),
+        ("&public_note-mode=other", "Check the field \"Public note\""),
+    ] {
+        let response = send(
+            &app,
+            post_form(CHANGE, Some(&ana), &format!("{base}{fields}")),
+        )
+        .await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{fields}"
+        );
+        let page = body(response).await;
+        assert!(
+            page.contains(&message.replace('"', "&#34;")),
+            "{fields}: {page}"
+        );
+    }
+    // A refused change keeps the choice and the text.
+    let page = body(
+        send(
+            &app,
+            post_form(
+                CHANGE,
+                Some(&ana),
+                &format!("{base}&staff_note-mode=append&staff_note=&public_note=x"),
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains(r#"<option value="append" selected>"#));
+    assert!(page.contains(">x</textarea>"));
+    assert_eq!(editor.0.lock().unwrap().len(), 1, "only the first was sent");
+}
+
+#[tokio::test]
 async fn a_change_needs_its_token_and_the_cataloguing_permission() {
     let app = app();
     let bia = signed_in_as(&app, "bia").await;
