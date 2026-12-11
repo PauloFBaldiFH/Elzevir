@@ -11,11 +11,13 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, post, put};
-use elzevir_app::catalog::{CodeLists, ItemView, Movement};
+use std::collections::BTreeMap;
+
+use elzevir_app::catalog::{CodeLists, ItemNotes, ItemView, Movement};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::opac::{self, RecordPage, ResultsPage};
 use elzevir_domain::catalog::{
-    AgentKind, IdentifierKind, InstanceId, NoteKind, SubjectKind, WorkRelationKind,
+    AgentKind, IdentifierKind, InstanceId, ItemId, NoteKind, SubjectKind, WorkRelationKind,
 };
 use serde::Serialize;
 
@@ -277,10 +279,13 @@ struct ItemJson {
     status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     due: Option<String>,
+    /// The public note; the staff note is never public (item-batches.md, item 19).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
 }
 
 impl InstanceJson {
-    fn new(page: RecordPage, codes: &CodeLists) -> Self {
+    fn new(page: RecordPage, codes: &CodeLists, notes: &BTreeMap<ItemId, ItemNotes>) -> Self {
         let RecordPage { instance, items } = page;
         let (content, carrier) = material(instance.material);
         Self {
@@ -308,7 +313,13 @@ impl InstanceJson {
                 .into_iter()
                 .map(|(kind, work)| Relation { kind, work: work.0 })
                 .collect(),
-            items: items.iter().map(|item| item_json(item, codes)).collect(),
+            items: items
+                .iter()
+                .map(|item| {
+                    let note = notes.get(&item.id).and_then(|notes| notes.public.clone());
+                    item_json(item, codes, note)
+                })
+                .collect(),
             hosts: Vec::new(),
             parts: 0,
         }
@@ -329,7 +340,7 @@ fn valued<K>(pairs: Vec<(K, String)>) -> Vec<Valued<K>> {
         .collect()
 }
 
-fn item_json(item: &ItemView, codes: &CodeLists) -> ItemJson {
+fn item_json(item: &ItemView, codes: &CodeLists, note: Option<String>) -> ItemJson {
     ItemJson {
         branch: codes.branch(item.home_branch).to_owned(),
         location: item.location.map(|id| codes.location(id).to_owned()),
@@ -337,6 +348,7 @@ fn item_json(item: &ItemView, codes: &CodeLists) -> ItemJson {
         available: item.state().is_available(),
         status: item_status(item),
         due: item.due.map(|due| due.to_string()),
+        note,
     }
 }
 
@@ -381,12 +393,13 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
             return Ok(None);
         };
         let codes = ports.catalog.codes().map_err(drop)?;
+        let notes = ports.catalog.item_notes(id).map_err(drop)?;
         let (in_hosts, part_count) =
             hosts::record_hosts(host_reader.as_deref(), id).map_err(drop)?;
         Ok::<_, ()>(Some(InstanceJson {
             hosts: in_hosts,
             parts: part_count,
-            ..InstanceJson::new(page, &codes)
+            ..InstanceJson::new(page, &codes, &notes)
         }))
     })
     .await;
