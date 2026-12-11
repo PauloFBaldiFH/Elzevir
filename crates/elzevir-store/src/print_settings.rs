@@ -61,7 +61,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
             connection
                 .execute("DELETE FROM print_sheets WHERE id = ?1", [id.0])
                 .map_err(storage)?;
-            crate::koha_print_settings::forget(connection, true, id.0).map_err(storage)?;
+            crate::koha_print_settings::forget(
+                connection,
+                crate::koha_print_settings::SHEET_KEY,
+                id.0,
+            )
+            .map_err(storage)?;
             PrintSettingsOutput::SheetDeleted(*id)
         }
         PrintSettingsCommand::AddAdjustment(fields) => add_adjustment(connection, fields)?,
@@ -404,7 +409,12 @@ fn delete_adjustment(
     connection
         .execute("DELETE FROM printer_adjustments WHERE id = ?1", [id.0])
         .map_err(storage)?;
-    crate::koha_print_settings::forget(connection, false, id.0).map_err(storage)?;
+    crate::koha_print_settings::forget(
+        connection,
+        crate::koha_print_settings::ADJUSTMENT_KEY,
+        id.0,
+    )
+    .map_err(storage)?;
     Ok(PrintSettingsOutput::AdjustmentDeleted(id))
 }
 

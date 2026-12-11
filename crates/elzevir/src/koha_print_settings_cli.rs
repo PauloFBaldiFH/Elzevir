@@ -1,26 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The label and card templates and printer profiles of `migrate-koha` and
-//! `switch-from-koha` (docs/specs/catalog/labels.md, items 27 to 31).
+//! The label and card templates, printer profiles and label layouts of `migrate-koha` and
+//! `switch-from-koha` (docs/specs/catalog/labels.md, items 27 to 31 and 50 to 52).
 
 use std::fmt::Write as _;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{
-    KohaPlan, LeftOut, LeftOutRow, PrintSettingsRead, profile_column, template_column,
+    KohaPlan, LayoutLeftOut, LayoutsRead, LeftOut, LeftOutRow, PrintSettingsRead, profile_column,
+    template_column,
 };
 use elzevir_app::print_settings::{
-    PrintSettingsCommand, PrintSettingsOutput, PrintSwitched, SwitchCounts,
+    PrintSettingsCommand, PrintSettingsOutput, PrintSwitched, SwitchCounts, SwitchedRow,
 };
+use elzevir_domain::label_design::{DesignNumber, DesignRefusal};
 use elzevir_domain::length::{Length, LengthUnit};
 use elzevir_domain::print_sheet::{Axis, SheetRefusal};
 use elzevir_store::ElzevirStore;
 
-/// The profiles and templates, in one command.
+/// What the plan fitted, changed or left out of the templates, profiles and layouts.
+#[derive(Debug, Default)]
+pub(crate) struct PrintRead {
+    /// Templates and profiles.
+    pub(crate) settings: PrintSettingsRead,
+    /// Label layouts.
+    pub(crate) layouts: LayoutsRead,
+}
+
+/// The profiles, templates and label layouts, in one command.
 pub(crate) fn migrate(
     store: &ElzevirStore,
     plan: &KohaPlan,
-) -> Result<(PrintSwitched, PrintSettingsRead), String> {
-    let (batch, read) = plan.print_batch();
+) -> Result<(PrintSwitched, PrintRead), String> {
+    let (mut batch, settings) = plan.print_batch();
+    let (designs, layouts) = plan.label_designs();
+    batch.designs = designs;
+    let read = PrintRead { settings, layouts };
     let answer = store
         .submit(WriteCommand::PrintSettings(
             PrintSettingsCommand::MigrateKoha(Box::new(batch)),
@@ -121,11 +135,116 @@ fn left_out(text: &mut String, what: &str, rows: &[LeftOutRow]) {
     }
 }
 
+/// Why a layout was left out, in Koha's column names.
+fn layout_reason(left: &LayoutLeftOut) -> String {
+    let code = |code: &Option<String>| code.clone().unwrap_or_else(|| "(empty)".to_owned());
+    match left {
+        LayoutLeftOut::Arrangement(found) => {
+            format!("printing_type {} is not one Koha knows", code(found))
+        }
+        LayoutLeftOut::Symbology(found) => {
+            format!("barcode_type {} is not one Koha knows", code(found))
+        }
+        LayoutLeftOut::Font(found) => format!("font {} is not one Koha knows", code(found)),
+        LayoutLeftOut::Number(column) => format!("{column} is not a number"),
+        LayoutLeftOut::Design(refusals) => refusals
+            .iter()
+            .map(design_reason)
+            .collect::<Vec<_>>()
+            .join("; "),
+    }
+}
+
+/// A design refusal in Koha's terms; elements are counted from 1, as staff read them.
+fn design_reason(refusal: &DesignRefusal) -> String {
+    match refusal {
+        DesignRefusal::OutOfRange { number } => match number {
+            DesignNumber::BarcodeWidth => "scale_width is not 0.1 to 1".to_owned(),
+            DesignNumber::BarHeight => "scale_height is not 0.0025 to 0.05".to_owned(),
+            DesignNumber::Size => "font_size is not 2 to 72".to_owned(),
+            DesignNumber::LineSpacing => "the line spacing is out of range".to_owned(),
+        },
+        DesignRefusal::NoElements => "format_string prints nothing Elzevir reads".to_owned(),
+        DesignRefusal::TooManyElements => "format_string has more than 20 fields".to_owned(),
+        DesignRefusal::NoParts { element } => format!("field {} is empty", element + 1),
+        DesignRefusal::TooManyParts { element } => {
+            format!("field {} has more than 4 tokens", element + 1)
+        }
+        DesignRefusal::MostLines { element } => {
+            format!("field {} has too many lines", element + 1)
+        }
+        DesignRefusal::FixedText { element } => {
+            format!(
+                "field {} has a text longer than 200 characters",
+                element + 1
+            )
+        }
+        DesignRefusal::SplitNotCallNumber { element } => {
+            format!("field {} splits what is not the call number", element + 1)
+        }
+    }
+}
+
+/// The lines of the label layouts (items 50 to 52): left out, nameless, 2 of 5, tokens
+/// with no part and format strings Koha cannot read. Layouts hold no personal data.
+fn layouts_report(text: &mut String, read: &LayoutsRead) {
+    let name = |name: &Option<String>| name.clone().unwrap_or_default();
+    // Writing to a String cannot fail.
+    for row in &read.left {
+        writeln!(
+            text,
+            "layout {} \"{}\" left out: {}",
+            row.koha_id,
+            name(&row.name),
+            layout_reason(&row.reason)
+        )
+        .unwrap_or_default();
+    }
+    for id in &read.named {
+        writeln!(text, "layout {id} has no name: named \"Koha layout {id}\"").unwrap_or_default();
+    }
+    for (id, code) in &read.two_of_five {
+        writeln!(
+            text,
+            "layout {id}: barcode_type {code} arrives as Code 39 (2 of 5 comes later)"
+        )
+        .unwrap_or_default();
+    }
+    for (id, layout, token) in &read.tokens {
+        writeln!(
+            text,
+            "layout {id} \"{}\": token {token} prints nothing in Elzevir, left out",
+            name(layout)
+        )
+        .unwrap_or_default();
+    }
+    for (id, layout, format) in &read.unparsed {
+        writeln!(
+            text,
+            "layout {id} \"{}\": Koha cannot read format_string {format}",
+            name(layout)
+        )
+        .unwrap_or_default();
+    }
+    if read.card_layouts > 0 {
+        writeln!(
+            text,
+            "patron card layouts: {} (they come with patron card designs)",
+            read.card_layouts
+        )
+        .unwrap_or_default();
+    }
+}
+
 /// The report: counts, then each row left out, renamed or past the page's edge, by Koha
-/// number and name (item 29). Templates and profiles hold no personal data.
-pub(crate) fn report(done: &PrintSwitched, read: &PrintSettingsRead) -> String {
+/// number and name (items 29 and 51). Templates, profiles and layouts hold no personal
+/// data.
+pub(crate) fn report(done: &PrintSwitched, read: &PrintRead) -> String {
+    let layouts = &read.layouts;
+    let read = &read.settings;
     let mut text = counts("printer profiles", done.adjustments);
     text.push_str(&counts("label and card templates", done.sheets));
+    text.push_str(&counts("label layouts", done.designs));
     left_out(&mut text, "profile", &read.profiles_left);
     left_out(&mut text, "template", &read.templates_left);
     // Writing to a String cannot fail.
@@ -152,7 +271,11 @@ pub(crate) fn report(done: &PrintSwitched, read: &PrintSettingsRead) -> String {
         .unwrap_or_default();
     }
     for renamed in &done.renamed {
-        let what = if renamed.sheet { "template" } else { "profile" };
+        let what = match renamed.row {
+            SwitchedRow::Adjustment => "profile",
+            SwitchedRow::Sheet => "template",
+            SwitchedRow::Design => "layout",
+        };
         writeln!(
             text,
             "{what} {}: name taken, brought as \"{}\"",
@@ -173,15 +296,45 @@ pub(crate) fn report(done: &PrintSwitched, read: &PrintSettingsRead) -> String {
         )
         .unwrap_or_default();
     }
+    layouts_report(&mut text, layouts);
     text
 }
 
 #[cfg(test)]
 mod tests {
+    use elzevir_app::koha_migration::LayoutLeftOutRow;
     use elzevir_app::print_settings::SwitchRenamed;
     use elzevir_domain::print_sheet::{AdjustmentLength, AdjustmentRefusal, SheetLength};
 
     use super::*;
+
+    /// Layouts left out, nameless, 2 of 5, unknown tokens, unread and card layouts.
+    fn layouts() -> LayoutsRead {
+        LayoutsRead {
+            left: vec![
+                LayoutLeftOutRow {
+                    koha_id: 4,
+                    name: Some("Grande".to_owned()),
+                    reason: LayoutLeftOut::Design(vec![
+                        DesignRefusal::OutOfRange {
+                            number: DesignNumber::Size,
+                        },
+                        DesignRefusal::TooManyParts { element: 0 },
+                    ]),
+                },
+                LayoutLeftOutRow {
+                    koha_id: 7,
+                    name: None,
+                    reason: LayoutLeftOut::Symbology(Some("UPCE".to_owned())),
+                },
+            ],
+            named: vec![3],
+            two_of_five: vec![(3, "COOP2OF5".to_owned())],
+            tokens: vec![(6, Some("Lombada".to_owned()), "booksellerid".to_owned())],
+            unparsed: vec![(8, None, "\"title".to_owned())],
+            card_layouts: 1,
+        }
+    }
 
     #[test]
     fn the_report_names_rows_by_number_name_and_reason() {
@@ -196,11 +349,23 @@ mod tests {
                 updated: 1,
                 unchanged: 0,
             },
-            renamed: vec![SwitchRenamed {
-                sheet: true,
-                koha_id: 4,
-                name: "Lombada (2)".to_owned(),
-            }],
+            designs: SwitchCounts {
+                added: 5,
+                updated: 0,
+                unchanged: 0,
+            },
+            renamed: vec![
+                SwitchRenamed {
+                    row: SwitchedRow::Sheet,
+                    koha_id: 4,
+                    name: "Lombada (2)".to_owned(),
+                },
+                SwitchRenamed {
+                    row: SwitchedRow::Design,
+                    koha_id: 6,
+                    name: "Lombada (2)".to_owned(),
+                },
+            ],
         };
         let read = PrintSettingsRead {
             templates_left: vec![
@@ -233,17 +398,30 @@ mod tests {
             texts_cut: 1,
             overflows: vec![(10, Axis::Down, Length::from_micrometres(1_200))],
         };
+        let read = PrintRead {
+            settings: read,
+            layouts: layouts(),
+        };
         assert_eq!(
             report(&done, &read),
             "printer profiles: 1 brought, 0 updated, 2 already here\n\
              label and card templates: 6 brought, 1 updated, 0 already here\n\
+             label layouts: 5 brought, 0 updated, 0 already here\n\
              profile 5 \"\" left out: offset_horz is beyond 50 mm either way\n\
              template 8 \"Furlongs\" left out: unit FURLONG is not one Koha knows\n\
              template 9 \"Fora\" left out: the last column starts 10.5 mm past the page's right edge; label_height is zero\n\
              template 7 has no name: named \"Koha template 7\"\n\
              names, descriptions and trays cut to fit: 1\n\
              template 4: name taken, brought as \"Lombada (2)\"\n\
-             template 10: the last row ends 1.2 mm past the page's bottom edge (kept, with a warning)\n"
+             layout 6: name taken, brought as \"Lombada (2)\"\n\
+             template 10: the last row ends 1.2 mm past the page's bottom edge (kept, with a warning)\n\
+             layout 4 \"Grande\" left out: font_size is not 2 to 72; field 1 has more than 4 tokens\n\
+             layout 7 \"\" left out: barcode_type UPCE is not one Koha knows\n\
+             layout 3 has no name: named \"Koha layout 3\"\n\
+             layout 3: barcode_type COOP2OF5 arrives as Code 39 (2 of 5 comes later)\n\
+             layout 6 \"Lombada\": token booksellerid prints nothing in Elzevir, left out\n\
+             layout 8 \"\": Koha cannot read format_string \"title\n\
+             patron card layouts: 1 (they come with patron card designs)\n"
         );
     }
 }

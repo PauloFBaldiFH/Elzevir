@@ -210,7 +210,8 @@ pub enum PrintSettingsCommand {
         /// The version the person read.
         row_version: i64,
     },
-    /// Brings Koha's printer profiles and templates, in one transaction (items 27 to 30).
+    /// Brings Koha's printer profiles, templates and label layouts, in one transaction
+    /// (items 27 to 30 and 50).
     MigrateKoha(Box<crate::koha_migration::KohaPrintBatch>),
     /// Adds a label design (item 32).
     AddDesign(Box<DesignFields>),
@@ -274,25 +275,38 @@ pub struct SwitchCounts {
     pub unchanged: usize,
 }
 
+/// The kind of row the switch brings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwitchedRow {
+    /// An adjustment, from a Koha printer profile.
+    Adjustment,
+    /// A sheet, from a Koha template.
+    Sheet,
+    /// A label design, from a Koha label layout (item 50).
+    Design,
+}
+
 /// A row the switch brought under another name, since another row had Koha's (item 29).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SwitchRenamed {
-    /// A sheet (Koha template) or an adjustment (Koha profile).
-    pub sheet: bool,
+    /// Which kind of row.
+    pub row: SwitchedRow,
     /// Koha's number.
     pub koha_id: u64,
     /// The name it has now.
     pub name: String,
 }
 
-/// What one switch of Koha's templates and profiles did.
+/// What one switch of Koha's templates, profiles and label layouts did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PrintSwitched {
     /// Profiles, as adjustments.
     pub adjustments: SwitchCounts,
     /// Templates, as sheets.
     pub sheets: SwitchCounts,
-    /// Rows renamed, adjustments first, by Koha number.
+    /// Label layouts, as designs.
+    pub designs: SwitchCounts,
+    /// Rows renamed, adjustments first, then sheets and designs, by Koha number.
     pub renamed: Vec<SwitchRenamed>,
 }
 
