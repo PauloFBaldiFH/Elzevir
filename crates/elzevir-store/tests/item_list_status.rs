@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The statuses of the Items of a list, changed by the circulation rules
-//! (docs/specs/catalog/item-batches.md, items 15 to 17).
+//! The statuses of the Items of a list, changed by the circulation rules, and their
+//! loans marked returned (docs/specs/catalog/item-batches.md, items 15 to 18).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -14,7 +14,7 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::item_list::{ItemListChange, ItemResult, ListColumn, ListSet};
+use elzevir_app::item_list::{ItemListChange, ItemResult, ListColumn, ListLoans, ListSet};
 use elzevir_app::item_status::{ItemStatusChanged, LostFound};
 use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::patrons::{
@@ -197,7 +197,18 @@ impl Library {
 
     /// The outcome of each Item of a list change made at `at`.
     fn batch(&self, items: &[ItemId], set: Vec<ListSet>, at: &str) -> Vec<ItemResult> {
-        let change = ItemListChange::new(items.to_vec(), set, moment(at)).unwrap();
+        self.run(ItemListChange::new(items.to_vec(), set, moment(at)).unwrap())
+    }
+
+    /// The outcome of each Item of a list change that also marks the loans returned.
+    fn returns(&self, items: &[ItemId], set: Vec<ListSet>, at: &str) -> Vec<ItemResult> {
+        let change =
+            ItemListChange::with_loans(items.to_vec(), set, ListLoans::MarkedReturned, moment(at))
+                .unwrap();
+        self.run(change)
+    }
+
+    fn run(&self, change: ItemListChange) -> Vec<ItemResult> {
         let Ok(WriteOutput::Catalog(CatalogOutput::ItemListChanged(outcomes))) = submit(
             &self.store,
             WriteCommand::Catalog(CatalogCommand::ChangeItemList(Box::new(change))),
@@ -219,6 +230,7 @@ fn changed(columns: &[ListColumn], circulation: ItemStatusChanged) -> ItemResult
     ItemResult::Changed {
         columns: columns.to_vec(),
         circulation,
+        returned: false,
     }
 }
 
@@ -345,4 +357,83 @@ fn the_other_statuses_keep_their_moment_and_lose_it_at_0() {
     );
     assert_eq!(library.read::<String>(&row), "2026-11-30 none");
     assert_eq!(library.read::<i64>(&version), before + 1);
+}
+
+fn charge_overdues(library: &Library, at: &str) {
+    let Ok(WriteOutput::Circulation(CirculationOutput::OverduesCharged(_))) = submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::ChargeOverdues { at: moment(at) }),
+    ) else {
+        panic!("overdues not charged");
+    };
+}
+
+#[test]
+fn marking_items_returned_ends_their_loans_with_no_checkin() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let late = library.item("0001", Some(Money(4500)));
+    let other = library.item("0002", Some(Money(3000)));
+    let shelved = library.item("0003", None);
+    library.rules(&[
+        ("maxissueqty", "5"),
+        ("issuelength", "7"),
+        ("fine", "0.50"),
+        ("chargeperiod", "1"),
+    ]);
+    library.lend("0001", "2026-11-19T10:00:00-03:00");
+    library.lend("0002", "2026-11-19T10:00:00-03:00");
+    charge_overdues(&library, "2026-11-28T10:00:00-03:00");
+    let fine = format!(
+        "SELECT status || ' ' || amount FROM account_lines WHERE item_id = {}",
+        late.0
+    );
+    assert_eq!(library.read::<String>(&fine), "UNRETURNED 100");
+
+    // Item 18: only the loan changes; the Item on the shelf has nothing to return.
+    let returned = library.returns(&[late, shelved], vec![], "2026-11-30T10:00:00-03:00");
+    assert_eq!(
+        returned,
+        [
+            ItemResult::Changed {
+                columns: Vec::new(),
+                circulation: ItemStatusChanged::default(),
+                returned: true,
+            },
+            ItemResult::Unchanged,
+        ]
+    );
+    let loans = "SELECT group_concat(item_id) FROM loans";
+    assert_eq!(library.read::<String>(loans), other.0.to_string());
+    let row = format!(
+        "SELECT substr(returned_at, 1, 16) || ' ' || (return_branch_id = {})
+         FROM returned_loans WHERE item_id = {}",
+        library.branch.0, late.0
+    );
+    assert_eq!(library.read::<String>(&row), "2026-11-30T10:00 1");
+    // Koha's `MarkIssueReturned` neither calculates nor closes the fine, and the daily
+    // run no longer sees a loan to grow it from.
+    charge_overdues(&library, "2026-12-02T10:00:00-03:00");
+    assert_eq!(library.read::<String>(&fine), "UNRETURNED 100");
+
+    // A loss in the same change ends the loan first, so there is nothing left to return.
+    let lost = library.returns(
+        &[other],
+        vec![ListSet::Lost(1)],
+        "2026-12-03T10:00:00-03:00",
+    );
+    let [
+        ItemResult::Changed {
+            columns,
+            circulation,
+            returned,
+        },
+    ] = lost.as_slice()
+    else {
+        panic!("not changed: {lost:?}");
+    };
+    assert_eq!(columns, &[ListColumn::Lost]);
+    assert!(circulation.loan_ended);
+    assert!(!returned);
+    assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);
 }
