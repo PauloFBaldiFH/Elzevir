@@ -115,7 +115,7 @@ jobs:
           ./target/debug/elzevir staff add --data-dir "$RUNNER_TEMP/elzevir" --login admin --admin --cataloguing --patrons --circulation
           ./target/debug/elzevir serve --data-dir "$RUNNER_TEMP/elzevir" --listen 127.0.0.1:8080 --insecure-cookies &
           for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.2; done
-      - name: Check staff sign-in, relation recipe replay and the page editor in Chromium
+      - name: Check staff sign-in, relation recipe replay, the page editor and the sheet preview in Chromium
         working-directory: e2e
         env:
           ELZEVIR_URL: http://127.0.0.1:8080
@@ -125,6 +125,7 @@ jobs:
           node prefetch.mjs
           npm run import-relations
           npm run page-editor
+          npm run print-sheets
 
   test:
     # The name the ruleset requires; the other platforms are in main.yml.
