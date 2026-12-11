@@ -87,6 +87,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
+mod own_list_adding;
 mod own_lists;
 mod page_contact;
 mod patron_account;
@@ -655,6 +656,12 @@ impl AppState {
     ) -> Self {
         self.patron_lists = Some(lists);
         self
+    }
+
+    /// Whether readers can sign in and keep their own lists, so that the OPAC offers
+    /// "Save to a list" (docs/specs/opac/lists.md, item 19).
+    pub(crate) fn keeps_patron_lists(&self) -> bool {
+        self.accounts.is_some() && self.patron_lists.is_some()
     }
 
     /// Connects the pages' search index (docs/specs/interface/page-builder.md, item 34).
@@ -1258,6 +1265,7 @@ fn content_routes() -> Router<AppState> {
     Router::new()
         .merge(library_lists::routes())
         .merge(own_lists::routes())
+        .merge(own_list_adding::routes())
         .merge(opac_lists::routes())
         .route(
             "/equipe/conteudo",

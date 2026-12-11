@@ -16,6 +16,7 @@
         </ul>
       </details>
       {% if let Some(url) = hold_url %}<a class="tool-btn tool-hold" href="{{ url }}">{{ t.get("opac-hold-place") }}</a>{% endif %}
+      {% if let Some(url) = list_url %}<a class="tool-btn tool-list" href="{{ url }}">{{ t.get("opac-list-save-to") }}</a>{% endif %}
       {% if let Some(url) = suggest_url %}<a class="tool-btn tool-suggest" href="{{ url }}">{{ t.get("opac-suggestion-new") }}</a>{% endif %}
     </span>
   </div>

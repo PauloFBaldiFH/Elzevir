@@ -489,6 +489,7 @@ pub(crate) fn result_line(
             .get(&row.hit.instance)
             .and_then(ShownCover::sketch)
             .map(|sketch| sketch.as_str().to_owned()),
+        saving: false,
     }
 }
 
@@ -499,13 +500,18 @@ fn results_page<'a>(
     refinement: Option<Refinement>,
     headings: Option<HeadingsView>,
 ) -> OpacResults<'a> {
+    let scope = results.scope;
+    // Patron lists hold catalog records (docs/specs/opac/lists.md, item 19).
+    let saving = state.keeps_patron_lists() && scope == OpacScope::Catalog;
     let rows = results
         .rows
         .iter()
-        .map(|row| result_line(row, covers))
+        .map(|row| ResultLine {
+            saving,
+            ..result_line(row, covers)
+        })
         .collect();
     let t = &state.inner.i18n;
-    let scope = results.scope;
     let chosen = results.collection.as_ref().map(|value| value.id);
     let link = |value: &CollectionValue, url: String| FacetLink {
         // A collection deleted since it was chosen has no name left.
@@ -553,6 +559,7 @@ fn results_page<'a>(
         library_pages: Vec::new(),
         headings,
         suggestion: None,
+        saving,
     }
 }
 
@@ -607,6 +614,9 @@ pub(crate) async fn record_page(
                 // The same link for everyone too: the form asks who is signed in.
                 suggest_url: (state.accounts.is_some() && state.suggestion_settings.is_some())
                     .then(|| format!("/conta/sugestoes/nova?registro={}", id.0)),
+                list_url: state
+                    .keeps_patron_lists()
+                    .then(|| format!("/conta/listas/adicionar?registro={}", id.0)),
                 items,
                 more_works: family.as_ref().map_or(0, |(_, more)| *more),
                 family: family.map(|(line, _)| line),

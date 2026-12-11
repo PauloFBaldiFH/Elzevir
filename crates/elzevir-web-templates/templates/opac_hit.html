@@ -1,5 +1,6 @@
 {# One OPAC result: the results page and a list page (docs/specs/opac/lists.md, item 6). #}
-<li class="result opac-hit">
+<li class="result opac-hit{% if row.saving %} has-pick{% endif %}">
+  {% if row.saving %}<input class="opac-hit-pick" type="checkbox" name="registro" value="{{ row.instance }}" form="opac-save-selected" aria-label="{{ t.get_with("opac-list-pick", "title", row.title) }}">{% endif %}
   <span class="cover-stack opac-hit-cover result-cover{% if row.sketched() %} has-sketch{% endif %}"><span class="book-cover" aria-hidden="true">{{ row.drawn()|safe }}<span>{{ row.title }}</span></span>{% if let Some(src) = row.cover %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</span>
   <div class="opac-hit-body">
     <a class="result-title" href="/record/{{ row.instance }}">{{ row.title }}</a>
@@ -13,5 +14,6 @@
   <div class="opac-hit-copies">
     <span class="availability {{ row.availability_class() }}">{{ row.availability_text(t) }}</span>
     {% if let Some(call_number) = row.call_number %}<span class="opac-call-pill {{ row.signal_class() }}">{{ call_number }}</span>{% endif %}
+    {% if row.saving %}<a class="opac-hit-save" href="/conta/listas/adicionar?registro={{ row.instance }}">{{ t.get("opac-list-save-to") }}</a>{% endif %}
   </div>
 </li>
