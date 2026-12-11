@@ -100,7 +100,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 ### Proof on the oracle (each part)
 
 39. Each part proves itself against Koha with **fictional** Items made in a rolled-back transaction on the oracle, never Paulo's data, as the earlier oracle proofs did:
-    - **a1:** one barcode file run through Koha's batch modification (`Koha::Items::batch_update`), recording each Item's changed fields and the unchanged ones;
+    - **a1:** one barcode file run through Koha's batch modification (`Koha::Items::batch_update`), recording each Item's changed fields and the unchanged ones. Recorded on 2026-12-11 by `tools/koha-parity/item_batch.pl` into `koha-item-batch-oracle.tsv`: four scenarios (set seven columns, clear six, prices as stored, prices written otherwise) over twelve fictional Items, with the list read as `batchMod.pl` reads it (a stored lower-case barcode found from upper case, and `FICT-C1` not finding `FICT-Ç1`, which the database's collation matches but `lc` does not). Locations and collections are left out: Koha's are authorised values and Elzevir's belong to a branch, so they have no shared fictional setup yet;
     - **a2:** one marking lost of an Item on loan, recording the charge and the return;
     - **b1:** `safe_to_delete` for one fictional Item in each of the four refusals and one that passes;
     - **c:** `C4::Barcodes::next_value` for a set of barcodes (`ABC0099`, `99`, `X-1`, `ABC`, `2026-0009`).
@@ -139,6 +139,7 @@ Parity is required for which Items a batch changes, the reasons a deletion is re
 ## 5. Deviations and choices
 
 - Koha runs a batch as a background job, one transaction per Item. Elzevir writes the accepted Items in one transaction and answers in the request, since a list holds at most 1,000 Items.
+- Koha counts a column as modified when the text it reads back differs from the text typed, so a price of `45.9` over a stored `45.90` (or `60` over `60.00`) changes the Item, its timestamp and its record's index, with the same amount. Elzevir compares amounts and dates, so that Item is listed as unchanged and its Instance keeps its version (edge case 6). The oracle recording shows it (`price written otherwise`, item 39); every other Item of the recording changes or stays as in Koha.
 - Koha deletes an Item in transit; Elzevir refuses it (item 24).
 - Koha deletes a record with subscriptions in a batch when asked; Elzevir keeps it, as Koha's record page does (item 31).
 - `BarcodeSeparators`, `MaxItemsToProcessForBatchMod`, `MaxItemsToDisplayForBatchMod` and `MaxItemsToDisplayForBatchDel` are fixed at their Koha defaults (`\s\r\n`, 1,000, all of them shown).
