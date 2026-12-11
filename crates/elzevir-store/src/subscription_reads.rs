@@ -217,8 +217,10 @@ fn document(
     id: SubscriptionId,
 ) -> rusqlite::Result<Option<SubscriptionDocument>> {
     let mut statement = connection.prepare_cached(
-        "SELECT s.id, s.instance_id, i.title, s.call_number, s.branch_id, s.closed, s.end_date
+        "SELECT s.id, s.instance_id, i.title, s.call_number, s.branch_id, s.closed, s.end_date,
+                v.vendor_id
          FROM subscriptions s JOIN instances i ON i.id = s.instance_id
+         LEFT JOIN subscription_vendors v ON v.subscription_id = s.id
          WHERE s.id = ?1",
     )?;
     let Some(mut found) = statement
@@ -230,6 +232,7 @@ fn document(
                 issns: Vec::new(),
                 call_number: row.get(3)?,
                 branch: BranchId(row.get(4)?),
+                vendor: row.get::<_, Option<i64>>(7)?.map(VendorId),
                 closed: row.get(5)?,
                 end_date: optional_date(row, 6)?,
             })

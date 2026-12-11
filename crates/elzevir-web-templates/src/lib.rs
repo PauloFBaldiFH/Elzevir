@@ -180,7 +180,9 @@ pub use staff_subscription_form::{
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
-pub use staff_vendors::{ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow};
+pub use staff_vendors::{
+    ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow, VendorSubscriptions,
+};
 
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
