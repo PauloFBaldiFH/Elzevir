@@ -1,0 +1,445 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A reader's own lists in their account through the running server
+//! (docs/specs/opac/lists.md, items 15, 17 and 18).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, WorkChange,
+};
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::creating::new_record;
+use elzevir_app::patron_lists::{
+    PatronListChange, PatronListCommand, PatronListOutput, PatronLists,
+};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::record_lists::ListId;
+use elzevir_app::staff::hash_password;
+use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::record_list::{ListName, ListSort};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::Timestamp;
+use jiff::civil::date;
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+/// A branch, one category, three readers with an OPAC password: Ana (card 000123), Bia
+/// (000456) and Caio (000789), and three fictional records: 1 "A fictional novel", 2 "A
+/// fictional atlas" and 3 "A hidden almanac", hidden from the OPAC. Ana keeps "Reading
+/// club" with records 1 and 2, then 3 after it was hidden, shared with Bia; the share is
+/// written here until sharing arrives (part b3).
+fn library(data: &Path) -> ListId {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let WriteOutput::Catalog(CatalogOutput::Branch(branch)) = submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: "Biblioteca Central".to_owned(),
+        }),
+    ) else {
+        panic!("no branch");
+    };
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Leitores".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let mut patrons = Vec::new();
+    for (card, first_name) in [("000123", "Ana"), ("000456", "Bia"), ("000789", "Caio")] {
+        let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: card.to_owned(),
+                surname: "Souza".to_owned(),
+                first_name: Some(first_name.to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: None,
+                phone: None,
+                mobile_number: None,
+                address: None,
+                branch,
+                category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::SetPassword {
+                patron,
+                password_hash: Some(hash_password("leitura-segura").unwrap()),
+            }),
+        );
+        patrons.push(patron);
+    }
+    for title in ["A fictional novel", "A fictional atlas", "A hidden almanac"] {
+        let record = new_record(vec![WorkChange::Title(title.into())], vec![]).unwrap();
+        submit(
+            &store,
+            WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(record))),
+        );
+    }
+    let PatronListOutput::Saved(club) = store
+        .change_patron_list(PatronListCommand {
+            patron: PatronId(patrons[0].0),
+            change: PatronListChange::Create {
+                name: ListName::parse("Reading club").unwrap(),
+                sort: ListSort::Title,
+                instances: vec![InstanceId(1), InstanceId(2), InstanceId(3)],
+            },
+            at: Timestamp::from_second(1_796_000_000).unwrap(),
+        })
+        .unwrap()
+    else {
+        panic!("no list");
+    };
+    let hidden = InstanceId(3);
+    let version = store.instance(hidden).unwrap().unwrap().version;
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+            instance: hidden,
+            row_version: version,
+            changes: vec![InstanceChange::OpacHidden(true)],
+        }))),
+    );
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO record_list_sharees (list_id, patron_id, accepted_at) VALUES (?1, ?2, 0)",
+            [club.0, patrons[1].0],
+        )
+        .unwrap();
+    club
+}
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+fn csrf(page: &str) -> &str {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+fn cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    let pair = line.split_once(": ").unwrap().1.split_once(';').unwrap().0;
+    format!("Cookie: {pair}\r\n")
+}
+
+fn location(response: &str) -> &str {
+    response
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(": ")?;
+            name.eq_ignore_ascii_case("location").then_some(value)
+        })
+        .unwrap()
+}
+
+const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\n";
+
+fn post(address: SocketAddr, path: &str, cookie: &str, body: &str) -> String {
+    request(address, "POST", path, &format!("{cookie}{FORM}"), body)
+}
+
+fn get(address: SocketAddr, path: &str, cookie: &str) -> String {
+    request(address, "GET", path, cookie, "")
+}
+
+/// Signs a reader in on the OPAC; the `Cookie:` line of the session.
+fn reader(address: SocketAddr, card: &str) -> String {
+    let page = get(address, "/conta/entrar", "");
+    let signed = post(
+        address,
+        "/conta/entrar",
+        &cookie(&page, "elzevir_patron_csrf"),
+        &format!("csrf={}&card={card}&password=leitura-segura", csrf(&page)),
+    );
+    assert_status(&signed, 303);
+    cookie(&signed, "elzevir_patron")
+}
+
+/// Waits until the index answers `query` with a hit, since the server indexes after it
+/// starts listening.
+fn indexed(address: SocketAddr, query: &str) {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    while !get(address, &format!("/search?q={query}"), "").contains("href=\"/record/") {
+        assert!(Instant::now() < deadline, "{query} was never indexed");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The records a page shows, in order.
+fn shown(page: &str) -> Vec<i64> {
+    page.split("class=\"result-title\" href=\"/record/")
+        .skip(1)
+        .map(|rest| rest.split_once('"').unwrap().0.parse().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_reader_makes_a_list_and_only_its_owner_and_sharees_see_it() {
+    let data = tempfile::tempdir().unwrap();
+    let club = library(data.path());
+    let (_server, address) = start(data.path());
+    indexed(address, "atlas");
+    let page = format!("/conta/listas/{}", club.0);
+    assert_eq!(
+        location(&get(address, "/conta/listas", "")),
+        "/conta/entrar"
+    );
+    assert_eq!(location(&get(address, &page, "")), "/conta/entrar");
+
+    let ana = reader(address, "000123");
+    assert!(get(address, "/conta", &ana).contains("href=\"/conta/listas\""));
+    let mine = get(address, "/conta/listas", &ana);
+    assert_status(&mine, 200);
+    assert!(
+        mine.contains("Reading club") && mine.contains("2 titles"),
+        "{mine}"
+    );
+    let token = csrf(&mine).to_owned();
+    creates_a_list_named_once(address, &ana, &token);
+
+    // The owner sees what the OPAC shows, in the list's sort, and the forms.
+    let owned = get(address, &page, &ana);
+    assert_status(&owned, 200);
+    assert_eq!(shown(&owned), vec![2, 1], "the hidden record is left out");
+    assert!(owned.contains("value=\"dados\"") && owned.contains("value=\"remover\""));
+    assert!(owned.contains(&format!("action=\"{page}/apagar\"")));
+
+    a_stranger_finds_nothing(address, &page);
+    let (bia, bia_token) = a_sharee_sees_without_changing(address, &page);
+
+    // Ana lets the people she shares it with change titles; Bia takes one out.
+    let saved = post(
+        address,
+        &page,
+        &ana,
+        &format!("csrf={token}&acao=dados&nome=Reading+club&ordem=title&quem=todos"),
+    );
+    assert_eq!(location(&saved), format!("{page}?aviso=salva"));
+    assert!(get(address, &page, &bia).contains("value=\"remover\""));
+    let removed = post(
+        address,
+        &page,
+        &bia,
+        &format!("csrf={bia_token}&acao=remover&registro=1"),
+    );
+    assert_eq!(location(&removed), format!("{page}?aviso=removidos"));
+    assert_eq!(shown(&get(address, &page, &ana)), vec![2]);
+
+    // A name the owner cannot take shows the form again with the reason.
+    let renamed = post(
+        address,
+        &page,
+        &ana,
+        &format!("csrf={token}&acao=dados&nome=para+ler&ordem=title&quem=todos"),
+    );
+    assert_status(&renamed, 422);
+    assert!(
+        renamed.contains("Another list already has this name."),
+        "{renamed}"
+    );
+
+    let deleted = post(
+        address,
+        &format!("{page}/apagar"),
+        &ana,
+        &format!("csrf={token}"),
+    );
+    assert_eq!(location(&deleted), "/conta/listas?apagada=Reading+club");
+    let after = get(address, "/conta/listas?apagada=Reading+club", &ana);
+    assert!(
+        after.contains("The list “Reading club” was deleted."),
+        "{after}"
+    );
+    assert_status(&get(address, &page, &ana), 404);
+    assert_status(&get(address, &page, &bia), 404);
+}
+
+/// Ana makes "Para ler", and cannot make it twice, case aside (items 2 and 15).
+fn creates_a_list_named_once(address: SocketAddr, ana: &str, token: &str) {
+    assert_status(
+        &post(
+            address,
+            "/conta/listas",
+            ana,
+            "csrf=x&nome=Novas&ordem=title",
+        ),
+        403,
+    );
+    let created = post(
+        address,
+        "/conta/listas",
+        ana,
+        &format!("csrf={token}&nome=Para+ler&ordem=author"),
+    );
+    assert_status(&created, 303);
+    let new_page = location(&created).to_owned();
+    assert!(new_page.ends_with("?aviso=criada"), "{new_page}");
+    let fresh = get(address, &new_page, ana);
+    assert!(fresh.contains("The list is ready."), "{fresh}");
+    let again = post(
+        address,
+        "/conta/listas",
+        ana,
+        &format!("csrf={token}&nome=PARA+LER&ordem=title"),
+    );
+    assert_status(&again, 422);
+    assert!(
+        again.contains("Another list already has this name."),
+        "{again}"
+    );
+    assert!(again.contains("value=\"PARA LER\""), "the name stays");
+}
+
+/// Caio neither owns nor shares the list: it does not exist for him (item 17).
+fn a_stranger_finds_nothing(address: SocketAddr, page: &str) {
+    let caio = reader(address, "000789");
+    let none = get(address, "/conta/listas", &caio);
+    assert!(none.contains("You have no lists yet.") && !none.contains("Reading club"));
+    let caio_token = csrf(&none).to_owned();
+    assert_status(&get(address, page, &caio), 404);
+    for (path, body) in [
+        (
+            page.to_owned(),
+            format!("csrf={caio_token}&acao=remover&registro=1"),
+        ),
+        (format!("{page}/apagar"), format!("csrf={caio_token}")),
+    ] {
+        assert_status(&post(address, &path, &caio, &body), 404);
+    }
+}
+
+/// Bia shares the list: she sees it, by Ana's given name, and cannot change it yet
+/// (item 18). Her session and form token.
+fn a_sharee_sees_without_changing(address: SocketAddr, page: &str) -> (String, String) {
+    let bia = reader(address, "000456");
+    let hers = get(address, "/conta/listas", &bia);
+    assert!(
+        hers.contains("Shared with me") && hers.contains("Shared by Ana"),
+        "{hers}"
+    );
+    let bia_token = csrf(&hers).to_owned();
+    let shared = get(address, page, &bia);
+    assert_status(&shared, 200);
+    assert!(!shared.contains("value=\"dados\"") && !shared.contains("value=\"remover\""));
+    assert!(!shared.contains("/apagar"));
+    assert_status(
+        &post(
+            address,
+            page,
+            &bia,
+            &format!("csrf={bia_token}&acao=remover&registro=1"),
+        ),
+        403,
+    );
+    assert_status(
+        &post(
+            address,
+            &format!("{page}/apagar"),
+            &bia,
+            &format!("csrf={bia_token}"),
+        ),
+        403,
+    );
+    (bia, bia_token)
+}

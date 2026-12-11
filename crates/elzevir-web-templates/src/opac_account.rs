@@ -205,6 +205,8 @@ pub struct OpacAccount<'a> {
     /// The reader's purchase suggestions, when the library takes them from this patron
     /// (docs/specs/acquisitions/suggestions.md, item 6).
     pub suggestions: Option<&'static str>,
+    /// Where the patron's lists are, while the library keeps lists (lists.md, item 15).
+    pub lists: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.

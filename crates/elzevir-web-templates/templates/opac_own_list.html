@@ -1,0 +1,61 @@
+{# One of a patron's lists: its owner's or a sharee's view (docs/specs/opac/lists.md, items 17 and 18). #}
+{% extends "base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<p class="contents-back"><a href="/conta/listas">{{ t.get("opac-own-lists-back") }}</a></p>
+<h1>{{ name }}</h1>
+{% if let Some(owner) = owner %}<p class="muted">{{ owner }}</p>{% endif %}
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<div class="opac-list-bar">
+  <p class="muted">{{ count }}</p>
+  <form class="opac-list-sort" method="get" action="{{ href }}">
+    <label for="list-sort">{{ t.get("opac-list-sort") }}</label>
+    <select id="list-sort" name="ordem">{% for sort in sorts %}<option value="{{ sort.code }}"{% if sort.chosen %} selected{% endif %}>{{ sort.label }}</option>{% endfor %}</select>
+    <button type="submit">{{ t.get("opac-list-sort-apply") }}</button>
+  </form>
+</div>
+<section id="results">
+{% if rows.is_empty() %}<p class="muted">{{ t.get("opac-list-empty") }}</p>{% else %}
+<ol class="results opac-cards">
+  {% for row in rows %}{% include "opac_hit.html" %}{% endfor %}
+</ol>
+<nav class="pages" aria-label="{{ t.get("opac-list-pages") }}">
+  {% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("opac-results-previous") }}</a>{% endif %}
+  {% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("opac-results-next") }}</a>{% endif %}
+</nav>{% endif %}
+</section>
+{% if !removable.is_empty() %}
+<form class="panel opac-own-form opac-list-remove" method="post" action="{{ href }}" aria-labelledby="own-list-remove-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="remover">
+  <h2 id="own-list-remove-title">{{ t.get("opac-own-list-remove-title") }}</h2>
+  <ul class="opac-list-remove-titles">{% for title in removable %}
+    <li><label><input type="checkbox" name="registro" value="{{ title.instance }}"> {{ title.title }}</label></li>{% endfor %}
+  </ul>
+  <button type="submit" class="tool-btn">{{ t.get("opac-own-list-remove") }}</button>
+</form>
+{% endif %}
+{% if let Some(forms) = forms %}
+<form class="panel opac-own-form" method="post" action="{{ href }}" aria-labelledby="own-list-details-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="dados">
+  <h2 id="own-list-details-title">{{ t.get("opac-own-list-details") }}</h2>
+  <label class="opac-list-field" for="own-list-name"><span>{{ t.get("opac-own-list-name") }}</span><input id="own-list-name" type="text" name="nome" value="{{ forms.name }}" maxlength="100" required></label>
+  <label class="opac-list-field" for="own-list-own-sort"><span>{{ t.get("opac-own-list-own-sort") }}</span><select id="own-list-own-sort" name="ordem">{% for sort in forms.sorts %}<option value="{{ sort.code }}"{% if sort.chosen %} selected{% endif %}>{{ sort.label }}</option>{% endfor %}</select></label>
+  <fieldset>
+    <legend>{{ t.get("opac-own-list-who") }}</legend>
+    <label><input type="radio" name="quem" value="dono"{% if !forms.sharees_change %} checked{% endif %}> {{ t.get("opac-own-list-who-owner") }}</label>
+    <label><input type="radio" name="quem" value="todos"{% if forms.sharees_change %} checked{% endif %}> {{ t.get("opac-own-list-who-sharees") }}</label>
+  </fieldset>
+  <button type="submit">{{ t.get("opac-own-list-save") }}</button>
+</form>
+<details class="content-remove">
+  <summary>{{ t.get("opac-own-list-delete") }}</summary>
+  <form method="post" action="{{ href }}/apagar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>{{ t.get("opac-own-list-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("opac-own-list-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}
