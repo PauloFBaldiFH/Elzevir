@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 160: the patrons a patron list is shared with (docs/specs/opac/lists.md, items 2, 16 to
+-- 161: the patrons a patron list is shared with (docs/specs/opac/lists.md, items 2, 16 to
 -- 18 and 24; Koha: `virtualshelfshares` once accepted). Only patron lists are shared, which
 -- the commands keep; deleting the list deletes its shares.
 CREATE TABLE record_list_sharees (

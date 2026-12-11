@@ -7,6 +7,7 @@ use elzevir_domain::serial::receiving::is_claimable;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::notices::MailNowError;
 use crate::serial_issues::{Issue, IssueId, IssueRefusal, IssuesError, LateNumbering};
 use crate::serials::PatternId;
 use crate::subscriptions::{SubscriptionId, SubscriptionLanguage};
@@ -199,6 +200,32 @@ pub trait SerialClaims: Send + Sync {
     /// # Errors
     /// [`IssuesError::Unavailable`] when storage fails.
     fn claimable(&self, vendor: VendorId, today: Date) -> Result<Vec<ClaimLine>, IssuesError>;
+}
+
+/// A claim's e-mail as the page wrote it (items 12, 18 and 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaimMessage {
+    /// The contact it goes to.
+    pub to: Recipient,
+    /// The other claims contacts, in copy.
+    pub copies: Vec<Recipient>,
+    /// The subject, one line.
+    pub subject: String,
+    /// The plain text.
+    pub body: String,
+}
+
+/// The library's mail server for claims, which go at once and not through the notice
+/// queue (item 18).
+pub trait ClaimMail: Send + Sync {
+    /// Sends `message` from the claims sender, with the claims reply address.
+    ///
+    /// Koha: `C4::Letters::SendAlerts` (`claimissues`)
+    ///
+    /// # Errors
+    ///
+    /// When an address does not read, or the server refuses or cannot be reached.
+    fn send_claim(&self, message: &ClaimMessage) -> Result<(), MailNowError>;
 }
 
 #[cfg(test)]

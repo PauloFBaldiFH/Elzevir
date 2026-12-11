@@ -277,6 +277,9 @@ pub struct AppState {
     /// Sheets and printer adjustments for labels and patron cards
     /// (docs/specs/catalog/labels.md, section 2).
     print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
+    /// The mail server of claims of serial issues (docs/specs/serials/late-issues.md,
+    /// item 18).
+    claim_mail: Option<Arc<dyn elzevir_app::serial_claims::ClaimMail>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -366,6 +369,7 @@ impl AppState {
             vendors: None,
             library_lists: None,
             print_settings: None,
+            claim_mail: None,
             suggestion_settings: None,
             acquisitions: None,
             pages: None,
@@ -589,6 +593,15 @@ impl AppState {
         settings: Arc<dyn elzevir_app::print_settings::PrintSettings>,
     ) -> Self {
         self.print_settings = Some(settings);
+        self
+    }
+
+    /// Connects the mail server of claims of serial issues
+    /// (docs/specs/serials/late-issues.md, item 18). Without it the claim's text is not on
+    /// the notices screen.
+    #[must_use]
+    pub fn with_claim_mail(mut self, mail: Arc<dyn elzevir_app::serial_claims::ClaimMail>) -> Self {
+        self.claim_mail = Some(mail);
         self
     }
 
