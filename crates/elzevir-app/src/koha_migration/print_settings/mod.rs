@@ -147,7 +147,7 @@ impl KohaUnit {
 }
 
 /// A decimal number as a whole mantissa and a power of ten: `-1.25e3` is `(-125, 1)`.
-fn decimal(text: &str) -> Option<(i128, i32)> {
+pub(super) fn decimal(text: &str) -> Option<(i128, i32)> {
     let text = text.trim();
     if text.is_empty() || text.len() > MAX_LENGTH_TEXT {
         return None;

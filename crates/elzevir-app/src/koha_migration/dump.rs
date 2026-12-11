@@ -354,6 +354,8 @@ pub(super) enum Table {
     PrintTemplates,
     /// `printers_profile`, the printer profiles.
     PrintProfiles,
+    /// `creator_layouts`, the label and card layouts (labels.md, item 50).
+    LabelLayouts,
 }
 
 /// The columns of `creator_templates` kept: all of them (labels.md, item 27).
@@ -389,6 +391,25 @@ const PRINT_PROFILES: &[&str] = &[
     "creep_horz",
     "creep_vert",
     "units",
+    "creator",
+];
+
+/// The columns of `creator_layouts` the switch reads (labels.md, item 50): `units` and
+/// `start_label` are not brought, and `layout_xml` is the card layouts' (part d).
+const LABEL_LAYOUTS: &[&str] = &[
+    "layout_id",
+    "barcode_type",
+    "printing_type",
+    "layout_name",
+    "guidebox",
+    "oblique_title",
+    "font",
+    "font_size",
+    "scale_width",
+    "scale_height",
+    "callnum_split",
+    "text_justify",
+    "format_string",
     "creator",
 ];
 
@@ -676,6 +697,7 @@ impl Table {
             Self::VendorContacts => VENDOR_CONTACTS,
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
+            Self::LabelLayouts => LABEL_LAYOUTS,
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -715,6 +737,7 @@ impl Table {
                 | Self::VendorContacts
                 | Self::PrintTemplates
                 | Self::PrintProfiles
+                | Self::LabelLayouts
         )
     }
 
@@ -746,6 +769,7 @@ impl Table {
             Self::FundPlanning => "plan_id",
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
+            Self::LabelLayouts => "layout_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
@@ -905,6 +929,7 @@ impl Target for KohaTables {
             "aqcontacts" => Some(Table::VendorContacts),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
+            "creator_layouts" => Some(Table::LabelLayouts),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),

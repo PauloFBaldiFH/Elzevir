@@ -37,6 +37,7 @@ mod ended_holds;
 mod guarantors;
 mod history;
 mod item_statuses;
+mod label_layouts;
 mod local_uses;
 mod print_settings;
 mod rules;
@@ -99,6 +100,7 @@ pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
     STATUS_DATES_PER_COMMAND, numbered_label,
 };
+pub use label_layouts::{KohaDesign, KohaLayoutRow, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead};
 pub use local_uses::KohaLocalUse;
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
@@ -521,6 +523,10 @@ pub struct KohaPlan {
     pub print_templates: Vec<KohaTemplateRow>,
     /// The rows of `printers_profile`, by Koha number.
     pub print_profiles: Vec<KohaProfileRow>,
+    /// The `Labels` rows of `creator_layouts`, by Koha number (labels.md, item 50).
+    pub label_layouts: Vec<KohaLayoutRow>,
+    /// The other rows of `creator_layouts`, the card layouts of part d, only counted.
+    pub card_layouts: usize,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -637,6 +643,7 @@ pub fn plan_with(
     budgets::read(&tables.rows, &mut plan);
     vendors::read(&tables.rows, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
+    label_layouts::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
