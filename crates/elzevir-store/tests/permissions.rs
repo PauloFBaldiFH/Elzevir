@@ -21,6 +21,7 @@ use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
+use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, ListId};
 use elzevir_app::serial_issues::IssueCommand;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
@@ -89,6 +90,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         }
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
+        }),
+        Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
+            change: LibraryListChange::Delete { list: ListId(1) },
+            at: at.timestamp(),
         }),
         Permission::Circulation => {
             WriteCommand::Circulation(CirculationCommand::CancelTransfer(TransferId(1)))
@@ -267,6 +272,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Currencies,
         Permission::Vendors,
         Permission::Budgets,
+        Permission::PublicLists,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL
