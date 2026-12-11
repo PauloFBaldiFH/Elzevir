@@ -8,6 +8,7 @@
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
+use elzevir_domain::item_note::{ItemNotes, NoteEdit};
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,9 @@ pub const MAX_LIST_BYTES: usize = 1 << 20;
 
 /// Longest text a field of the change takes, in characters.
 pub const MAX_FIELD_CHARS: usize = 250;
+
+/// Longest text a change of a note takes, in characters (item 21).
+pub const MAX_NOTE_CHARS: usize = 2_000;
 
 /// What the lines of a list are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +76,9 @@ pub enum ListRefusal {
     /// A text is longer than [`MAX_FIELD_CHARS`].
     #[error("the field {0:?} is longer than the limit")]
     TooLong(ListColumn),
+    /// "Add to the end" with no text (item 21).
+    #[error("the field {0:?} has nothing to add")]
+    NothingToAdd(ListColumn),
     /// A status number below 0 or above the highest one (item 15).
     #[error("the field {0:?} is not a status number")]
     BadNumber(ListColumn),
@@ -200,6 +207,10 @@ pub enum ListColumn {
     NotForLoan,
     /// Restricted status.
     Restricted,
+    /// Public note (part a3).
+    PublicNote,
+    /// Staff note.
+    StaffNote,
 }
 
 /// One field set on every Item of a list; `None` clears it (item 7).
@@ -238,6 +249,10 @@ pub enum ListSet {
     NotForLoan(i64),
     /// The restricted status.
     Restricted(i64),
+    /// The public note (item 21).
+    PublicNote(NoteEdit),
+    /// The staff note.
+    StaffNote(NoteEdit),
 }
 
 impl ListColumn {
@@ -265,6 +280,15 @@ impl ListColumn {
         Self::NotForLoan,
         Self::Restricted,
     ];
+
+    /// The notes, in the form's order (item 21).
+    pub const NOTES: [Self; 2] = [Self::PublicNote, Self::StaffNote];
+
+    /// Whether this is one of [`Self::NOTES`], which take "Add to the end".
+    #[must_use]
+    pub const fn is_note(self) -> bool {
+        matches!(self, Self::PublicNote | Self::StaffNote)
+    }
 
     /// Whether this is one of [`Self::STATUSES`].
     #[must_use]
@@ -295,6 +319,8 @@ impl ListColumn {
             Self::Withdrawn => "withdrawn",
             Self::NotForLoan => "not_for_loan",
             Self::Restricted => "restricted",
+            Self::PublicNote => "public_note",
+            Self::StaffNote => "staff_note",
         }
     }
 
@@ -310,10 +336,15 @@ impl ListColumn {
     /// # Errors
     /// This column, when the value is not one the field takes (a price that is not
     /// money, a date that is not `YYYY-MM-DD`, an id that is not a number) or "Clear"
-    /// is asked of a field that cannot be empty.
+    /// is asked of a field that cannot be empty, or "Add to the end" of a field that is
+    /// not a note or with no text.
     pub fn posted(self, choice: FormChoice<'_>) -> Result<Option<ListSet>, Self> {
+        if self.is_note() {
+            return self.posted_note(choice);
+        }
         let value = match choice {
             FormChoice::Keep => return Ok(None),
+            FormChoice::Append(_) => return Err(self),
             FormChoice::Clear if !self.clears() => return Err(self),
             FormChoice::Clear => None,
             FormChoice::Set(value) => Some(value.trim()),
@@ -350,8 +381,25 @@ impl ListColumn {
             Self::Withdrawn => ListSet::Withdrawn(id(value)?.ok_or(self)?),
             Self::NotForLoan => ListSet::NotForLoan(id(value)?.ok_or(self)?),
             Self::Restricted => ListSet::Restricted(id(value)?.ok_or(self)?),
+            Self::PublicNote | Self::StaffNote => return self.posted_note(choice),
         };
         Ok(Some(set))
+    }
+
+    /// The change a form asks of a note: a blank text clears it, as for the other texts.
+    fn posted_note(self, choice: FormChoice<'_>) -> Result<Option<ListSet>, Self> {
+        let edit = match choice {
+            FormChoice::Keep => return Ok(None),
+            FormChoice::Set(text) if text.trim().is_empty() => NoteEdit::Clear,
+            FormChoice::Set(text) => NoteEdit::Set(text.trim().to_owned()),
+            FormChoice::Clear => NoteEdit::Clear,
+            FormChoice::Append(text) if text.trim().is_empty() => return Err(self),
+            FormChoice::Append(text) => NoteEdit::Append(text.trim().to_owned()),
+        };
+        Ok(Some(match self {
+            Self::StaffNote => ListSet::StaffNote(edit),
+            _ => ListSet::PublicNote(edit),
+        }))
     }
 }
 
@@ -364,6 +412,8 @@ pub enum FormChoice<'a> {
     Set(&'a str),
     /// "Clear".
     Clear,
+    /// "Add to the end", for the notes (item 21).
+    Append(&'a str),
 }
 
 impl ListSet {
@@ -387,6 +437,8 @@ impl ListSet {
             Self::Withdrawn(_) => ListColumn::Withdrawn,
             Self::NotForLoan(_) => ListColumn::NotForLoan,
             Self::Restricted(_) => ListColumn::Restricted,
+            Self::PublicNote(_) => ListColumn::PublicNote,
+            Self::StaffNote(_) => ListColumn::StaffNote,
         }
     }
 
@@ -412,6 +464,15 @@ impl ListSet {
         }
     }
 
+    /// The text this change sets or adds, for the notes.
+    const fn note_text(&self) -> Option<&String> {
+        match self {
+            Self::PublicNote(NoteEdit::Set(text) | NoteEdit::Append(text))
+            | Self::StaffNote(NoteEdit::Set(text) | NoteEdit::Append(text)) => Some(text),
+            _ => None,
+        }
+    }
+
     /// `fields` with this change made.
     pub fn apply(&self, fields: &mut ListedFields) {
         match self {
@@ -431,6 +492,12 @@ impl ListSet {
             Self::Withdrawn(number) => fields.status.withdrawn = *number,
             Self::NotForLoan(number) => fields.status.not_for_loan = *number,
             Self::Restricted(number) => fields.status.restricted = *number,
+            Self::PublicNote(edit) => {
+                fields.notes.public = edit.applied(fields.notes.public.as_deref());
+            }
+            Self::StaffNote(edit) => {
+                fields.notes.staff = edit.applied(fields.notes.staff.as_deref());
+            }
         }
     }
 }
@@ -463,6 +530,8 @@ pub struct ListedFields {
     pub acquired_on: Option<String>,
     /// The status numbers (part a2).
     pub status: ItemStatus,
+    /// The public and the staff note (part a3).
+    pub notes: ItemNotes,
 }
 
 impl ListedFields {
@@ -520,6 +589,11 @@ impl ListedFields {
                 ListColumn::Restricted,
                 self.status.restricted != after.status.restricted,
             ),
+            (
+                ListColumn::PublicNote,
+                self.notes.public != after.notes.public,
+            ),
+            (ListColumn::StaffNote, self.notes.staff != after.notes.staff),
         ];
         pairs
             .into_iter()
@@ -642,6 +716,19 @@ impl ItemListChange {
             {
                 return Err(ListRefusal::TooLong(change.column()));
             }
+            if let Some(text) = change.note_text() {
+                if text.chars().count() > MAX_NOTE_CHARS {
+                    return Err(ListRefusal::TooLong(change.column()));
+                }
+                if matches!(
+                    change,
+                    ListSet::PublicNote(NoteEdit::Append(_))
+                        | ListSet::StaffNote(NoteEdit::Append(_))
+                ) && text.trim().is_empty()
+                {
+                    return Err(ListRefusal::NothingToAdd(change.column()));
+                }
+            }
             if change
                 .status()
                 .is_some_and(|number| !(0..=MAX_STATUS_NUMBER).contains(&number))
@@ -679,7 +766,19 @@ fn cleared_if_blank(change: ListSet) -> ListSet {
         ListSet::InventoryNumber(Some(text)) => {
             ListSet::InventoryNumber(Some(text.trim().to_owned()))
         }
+        ListSet::PublicNote(edit) => ListSet::PublicNote(trimmed(edit)),
+        ListSet::StaffNote(edit) => ListSet::StaffNote(trimmed(edit)),
         other => other,
+    }
+}
+
+/// A note's edit with its text trimmed; a blank text to set clears the note.
+fn trimmed(edit: NoteEdit) -> NoteEdit {
+    match edit {
+        NoteEdit::Set(text) if text.trim().is_empty() => NoteEdit::Clear,
+        NoteEdit::Set(text) => NoteEdit::Set(text.trim().to_owned()),
+        NoteEdit::Append(text) => NoteEdit::Append(text.trim().to_owned()),
+        NoteEdit::Clear => NoteEdit::Clear,
     }
 }
 
@@ -1014,6 +1113,10 @@ mod tests {
             replacement_price: None,
             acquired_on: None,
             status: ItemStatus::default(),
+            notes: ItemNotes {
+                public: Some("Autografado".to_owned()),
+                staff: None,
+            },
         };
         let mut after = before.clone();
         for change in [
@@ -1023,6 +1126,8 @@ mod tests {
             ListSet::HoldingBranch(BranchId(2)),
             ListSet::Damaged(0),
             ListSet::Lost(2),
+            ListSet::PublicNote(NoteEdit::Set("Autografado".to_owned())),
+            ListSet::StaffNote(NoteEdit::Append("conferir".to_owned())),
         ] {
             change.apply(&mut after);
         }
@@ -1035,5 +1140,90 @@ mod tests {
             ]
         );
         assert!(before.changed(&before).is_empty());
+    }
+
+    #[test]
+    fn a_note_is_set_cleared_or_added_to() {
+        let mut fields = ListedFields {
+            home_branch: BranchId(1),
+            holding_branch: BranchId(1),
+            policy: PolicyId(1),
+            location: None,
+            collection: None,
+            call_number: None,
+            copy_number: None,
+            inventory_number: None,
+            price: None,
+            replacement_price: None,
+            acquired_on: None,
+            status: ItemStatus::default(),
+            notes: ItemNotes {
+                public: Some("Autografado".to_owned()),
+                staff: Some("Doação".to_owned()),
+            },
+        };
+        let before = fields.clone();
+        ListSet::PublicNote(NoteEdit::Append("pelo autor".to_owned())).apply(&mut fields);
+        ListSet::StaffNote(NoteEdit::Clear).apply(&mut fields);
+        assert_eq!(
+            fields.notes.public.as_deref(),
+            Some("Autografado pelo autor")
+        );
+        assert_eq!(fields.notes.staff, None);
+        assert_eq!(
+            before.changed(&fields),
+            [ListColumn::PublicNote, ListColumn::StaffNote]
+        );
+    }
+
+    #[test]
+    fn a_note_change_is_read_from_the_form_and_checked() {
+        assert_eq!(
+            ListColumn::PublicNote.posted(FormChoice::Append(" revisado ")),
+            Ok(Some(ListSet::PublicNote(NoteEdit::Append(
+                "revisado".to_owned()
+            ))))
+        );
+        assert_eq!(
+            ListColumn::StaffNote.posted(FormChoice::Set("  ")),
+            Ok(Some(ListSet::StaffNote(NoteEdit::Clear)))
+        );
+        assert_eq!(
+            ListColumn::StaffNote.posted(FormChoice::Append(" ")),
+            Err(ListColumn::StaffNote)
+        );
+        assert_eq!(
+            ListColumn::CallNumber.posted(FormChoice::Append("x")),
+            Err(ListColumn::CallNumber)
+        );
+        let note = |text: String| ListSet::PublicNote(NoteEdit::Set(text));
+        assert!(
+            ItemListChange::new(
+                vec![ItemId(1)],
+                vec![note("é".repeat(MAX_NOTE_CHARS))],
+                now()
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            ItemListChange::new(
+                vec![ItemId(1)],
+                vec![note("é".repeat(MAX_NOTE_CHARS + 1))],
+                now()
+            ),
+            Err(ListRefusal::TooLong(ListColumn::PublicNote))
+        );
+        assert_eq!(
+            ItemListChange::new(
+                vec![ItemId(1)],
+                vec![ListSet::StaffNote(NoteEdit::Append("  ".to_owned()))],
+                now()
+            ),
+            Err(ListRefusal::NothingToAdd(ListColumn::StaffNote))
+        );
+        let change =
+            ItemListChange::new(vec![ItemId(1)], vec![note("  ".to_owned())], now()).unwrap();
+        assert_eq!(change.set, [ListSet::PublicNote(NoteEdit::Clear)]);
+        assert!(!change.needs_circulation());
     }
 }

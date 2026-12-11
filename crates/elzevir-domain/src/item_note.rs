@@ -78,6 +78,63 @@ impl ItemNotes {
         }
         statements
     }
+
+    /// `statements` with exactly these notes: each note given replaces the text of the
+    /// first note of its kind, or is added after the others; a note not given removes
+    /// every note of its kind (a batch's "Clear", item 21). Notes of other types stay.
+    #[must_use]
+    pub fn replace_on(&self, statements: &[Statement]) -> Vec<Statement> {
+        let given = Self {
+            public: self.public.as_deref().and_then(fitted),
+            staff: self.staff.as_deref().and_then(fitted),
+        };
+        let mut kept: Vec<Statement> = statements.to_vec();
+        for (wanted, text) in [(Kind::Public, &given.public), (Kind::Staff, &given.staff)] {
+            if text.is_none() {
+                kept.retain(|statement| kind(statement) != Some(wanted));
+            }
+        }
+        given.set_on(&kept)
+    }
+}
+
+/// What a batch change does to one note (item 21).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoteEdit {
+    /// The note becomes this text.
+    Set(String),
+    /// The note goes.
+    Clear,
+    /// This text goes at the end of the note, after a space.
+    Append(String),
+}
+
+impl NoteEdit {
+    /// The note after this edit, trimmed and cut to [`MAX_LITERAL`] characters.
+    ///
+    /// "Add to the end" is the regular expression `s/$/ text/` that libraries use in
+    /// Koha's batch change: a note that is empty or "0" is left as it is (`next unless
+    /// $old_value`), and the text goes before a final line break, where `$` matches.
+    ///
+    /// Koha: `Koha::Items::batch_update` with `regex_mod`.
+    #[must_use]
+    pub fn applied(&self, note: Option<&str>) -> Option<String> {
+        match self {
+            Self::Set(text) => fitted(text),
+            Self::Clear => None,
+            Self::Append(text) => match note {
+                None => None,
+                Some(note) if note.is_empty() || note == "0" => fitted(note),
+                Some(note) => {
+                    let (head, tail) = note
+                        .strip_suffix('\n')
+                        .map_or((note, ""), |head| (head, "\n"));
+                    fitted(&format!("{head} {}{tail}", text.trim()))
+                }
+            },
+        }
+    }
 }
 
 /// `text` trimmed and cut to [`MAX_LITERAL`] characters; `None` when nothing is left.
@@ -235,5 +292,62 @@ mod tests {
             read.staff.map(|text| text.chars().count()),
             Some(MAX_LITERAL)
         );
+    }
+
+    #[test]
+    fn replacing_removes_the_notes_not_given() {
+        let stored = vec![
+            typed("Encadernado em couro", "binding"),
+            public("Primeira"),
+            typed("Conferir", "internal"),
+            public("Segunda"),
+        ];
+        let only_public = ItemNotes {
+            public: Some("Nova".to_owned()),
+            staff: None,
+        };
+        assert_eq!(
+            only_public.replace_on(&stored),
+            vec![
+                typed("Encadernado em couro", "binding"),
+                public("Nova"),
+                public("Segunda"),
+            ]
+        );
+        let none = ItemNotes {
+            public: Some("  ".to_owned()),
+            staff: None,
+        };
+        assert_eq!(
+            none.replace_on(&stored),
+            vec![typed("Encadernado em couro", "binding")]
+        );
+    }
+
+    #[test]
+    fn adding_to_the_end_follows_kohas_regular_expression() {
+        let append = NoteEdit::Append(" revisado ".to_owned());
+        assert_eq!(
+            append.applied(Some("Velho")),
+            Some("Velho revisado".to_owned())
+        );
+        assert_eq!(append.applied(None), None);
+        assert_eq!(append.applied(Some("")), None);
+        assert_eq!(append.applied(Some("0")), Some("0".to_owned()));
+        assert_eq!(
+            append.applied(Some("linha 1\nlinha 2\n")),
+            Some("linha 1\nlinha 2 revisado".to_owned())
+        );
+        let long = "é".repeat(MAX_LITERAL);
+        assert_eq!(
+            append.applied(Some(&long)).map(|note| note.chars().count()),
+            Some(MAX_LITERAL)
+        );
+        assert_eq!(
+            NoteEdit::Set(" Nova ".to_owned()).applied(Some("Velho")),
+            Some("Nova".to_owned())
+        );
+        assert_eq!(NoteEdit::Set("  ".to_owned()).applied(Some("Velho")), None);
+        assert_eq!(NoteEdit::Clear.applied(Some("Velho")), None);
     }
 }

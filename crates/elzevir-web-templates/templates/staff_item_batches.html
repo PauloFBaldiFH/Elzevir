@@ -112,6 +112,24 @@
       </div>
     {% endfor %}
     </div>
+    <fieldset class="item-batch-notes">
+      <legend>{{ t.get("item-batches-notes") }}</legend>
+      <p class="form-hint">{{ t.get("item-batches-notes-hint") }}</p>
+      <div class="currency-fields">
+      {% for note in form.notes %}
+        <div class="currency-field item-batch-note">
+          <label for="item-batch-{{ note.name }}-mode">{{ note.label }}</label>
+          <select id="item-batch-{{ note.name }}-mode" name="{{ note.name }}-mode">
+            <option value="">{{ t.get("item-batches-keep") }}</option>
+            <option value="set"{% if note.mode == "set" %} selected{% endif %}>{{ t.get("item-batches-note-set") }}</option>
+            <option value="append"{% if note.mode == "append" %} selected{% endif %}>{{ t.get("item-batches-note-append") }}</option>
+            <option value="clear"{% if note.mode == "clear" %} selected{% endif %}>{{ t.get("item-batches-clear") }}</option>
+          </select>
+          <textarea name="{{ note.name }}" rows="2" maxlength="2000" aria-label="{{ note.text_label }}">{{ note.value }}</textarea>
+        </div>
+      {% endfor %}
+      </div>
+    </fieldset>
     {% if form.offers_returns %}
     <fieldset class="item-batch-statuses">
       <legend>{{ t.get("item-batches-statuses") }}</legend>
