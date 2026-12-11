@@ -4252,13 +4252,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "SerialsDefaultEmailAddress",
         default: "",
-        field: None,
+        field: Some("[serials] claims_from"),
         secret: false,
     },
     KohaSyspref {
         name: "SerialsDefaultReplyTo",
         default: "",
-        field: None,
+        field: Some("[serials] claims_reply_to"),
         secret: false,
     },
     KohaSyspref {
