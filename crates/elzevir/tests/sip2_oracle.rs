@@ -23,8 +23,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, ItemData, ItemStatus, NewInstance, NewItem, NewRecord,
-    RecordItems,
+    CatalogCommand, CatalogOutput, ItemData, ItemNotes, ItemStatus, NewInstance, NewItem,
+    NewRecord, RecordItems,
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
@@ -74,6 +74,29 @@ impl Write for Wire {
 /// What the oracle held: the branch, a patron with the recording's card and an Item with
 /// its barcode, title and call number. The oracle has no `renewalperiod`, so a renewal
 /// keeps the due date (docs/specs/circulation/renewal.md, item 5).
+/// The one Item of the recording, at `branch`.
+fn item(branch: &str) -> ItemData {
+    ItemData {
+        issue_statement: None,
+        enumeration: None,
+        chronology: None,
+        barcode: Some("ITEM".to_owned()),
+        inventory_number: None,
+        home_branch: branch.to_owned(),
+        holding_branch: branch.to_owned(),
+        item_type: "BK".to_owned(),
+        call_number: Some("B869.3 R28".to_owned()),
+        location: None,
+        collection: None,
+        price: None,
+        replacement_price: None,
+        copy_number: None,
+        status: ItemStatus::default(),
+        acquired_on: None,
+        notes: ItemNotes::default(),
+    }
+}
+
 fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
     let codes: BTreeSet<(bool, String)> =
         [(true, branch.to_owned()), (false, "BK".to_owned())].into();
@@ -114,24 +137,7 @@ fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
         &library.store,
         WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
             instance,
-            item: ItemData {
-                issue_statement: None,
-                enumeration: None,
-                chronology: None,
-                barcode: Some("ITEM".to_owned()),
-                inventory_number: None,
-                home_branch: branch.to_owned(),
-                holding_branch: branch.to_owned(),
-                item_type: "BK".to_owned(),
-                call_number: Some("B869.3 R28".to_owned()),
-                location: None,
-                collection: None,
-                price: None,
-                replacement_price: None,
-                copy_number: None,
-                status: ItemStatus::default(),
-                acquired_on: None,
-            },
+            item: item(branch),
         }))),
     )
     .unwrap();

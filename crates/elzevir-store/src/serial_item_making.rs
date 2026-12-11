@@ -3,7 +3,7 @@
 //! checking a change's Item blocks, making their copies and making the previous issue's
 //! Item loanable.
 
-use elzevir_app::catalog::{ItemData, ItemStatus};
+use elzevir_app::catalog::{ItemData, ItemNotes, ItemStatus};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::serial_issues::{IssueAction, IssueChange, IssueId, IssueRefusal};
 use elzevir_app::serial_items::{
@@ -189,6 +189,7 @@ fn make_copy(
         status: ItemStatus::default(),
         // Koha's `AddItem` dates the Item's accession today.
         acquired_on: Some(block.acquired_on.to_string()),
+        notes: ItemNotes::default(),
     };
     insert_item(connection, instance, &item, &places)
 }

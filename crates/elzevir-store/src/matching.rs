@@ -528,6 +528,7 @@ fn replace_item(
         )
         .map_err(StoreError::from)?;
     crate::catalog::store_issue(connection, id, item)?;
+    crate::catalog::store_notes(connection, id, &item.notes)?;
     Ok(())
 }
 

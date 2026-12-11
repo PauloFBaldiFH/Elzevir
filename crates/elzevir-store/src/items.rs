@@ -5,7 +5,8 @@
 use std::collections::HashMap;
 
 use elzevir_app::catalog::{
-    CatalogOutput, CatalogReadError, CatalogRefusal, CodeLists, ItemData, ItemStatus, Named, Place,
+    CatalogOutput, CatalogReadError, CatalogRefusal, CodeLists, ItemData, ItemNotes, ItemStatus,
+    Named, Place,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteRefusal;
@@ -305,6 +306,7 @@ pub(crate) fn add_grid_item(
         copy_number: fields.copy_number.clone(),
         status: ItemStatus::default(),
         acquired_on: None,
+        notes: ItemNotes::default(),
     };
     insert_item(connection, instance, &item, &places)
 }

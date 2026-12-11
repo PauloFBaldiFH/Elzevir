@@ -12,8 +12,8 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use std::collections::BTreeSet;
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogRefusal, ItemData, ItemStatus, NewInstance, NewItem,
-    NewRecord, StatementReader, StatementsUpdate,
+    CatalogCommand, CatalogOutput, CatalogRefusal, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, StatementReader, StatementsUpdate,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::description::{concept, printed_book};
@@ -195,6 +195,7 @@ fn catalog() -> Catalog {
             copy_number: None,
             status: ItemStatus::default(),
             acquired_on: None,
+            notes: ItemNotes::default(),
         },
     };
     let CatalogOutput::Item(item) = run(&store, CatalogCommand::AddItem(Box::new(item))).unwrap()

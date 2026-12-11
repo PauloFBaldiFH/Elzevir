@@ -15,7 +15,8 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate, ItemData, ItemStatus, NewItem,
+    CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate, ItemData, ItemNotes, ItemStatus,
+    NewItem,
 };
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::export::{RecordFormat, export_record};
@@ -157,6 +158,7 @@ fn search_then_record_then_a_new_item_shows_up() {
                         ..ItemStatus::default()
                     },
                     acquired_on: None,
+                    notes: ItemNotes::default(),
                 },
             },
         ))))

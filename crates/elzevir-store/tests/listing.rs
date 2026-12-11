@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewContribution,
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewContribution,
     NewIdentifier, NewInstance, NewRecord, ShelfSignal, WorkChange, WorkUpdate,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput};
@@ -178,6 +178,7 @@ fn item(inventory: &str, status: ItemStatus) -> ItemData {
         copy_number: None,
         status,
         acquired_on: None,
+        notes: ItemNotes::default(),
     }
 }
 

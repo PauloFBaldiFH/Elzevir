@@ -4,7 +4,7 @@
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{
-    AuthorityLink, CatalogReadError, HubLink, ItemData, NewContribution, NewIdentifier,
+    AuthorityLink, CatalogReadError, HubLink, ItemData, ItemNotes, NewContribution, NewIdentifier,
     NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation,
 };
 use elzevir_app::export::{
@@ -22,7 +22,7 @@ use crate::ElzevirStore;
 use crate::catalog::{
     ReadFailure, name_parts_of_column, status_at, subdivisions_of_column, work_relations,
 };
-use crate::statements::read_description;
+use crate::statements::{read_description, read_statements};
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 
 use elzevir_app::covers::CoverId;
@@ -515,7 +515,8 @@ fn items(c: &Connection, instance: i64) -> Result<Vec<ItemData>, ReadFailure> {
                 COALESCE(location_code.code, location.name),
                 COALESCE(collection_code.code, collection.name), price_cents,
                 replacement_price_cents, copy_number, acquired_on,
-                not_for_loan, damaged, lost, withdrawn, restricted, issue.enumeration, issue.chronology, issue.statement
+                not_for_loan, damaged, lost, withdrawn, restricted, issue.enumeration, issue.chronology, issue.statement,
+                items.id
          FROM items LEFT JOIN item_issues issue ON issue.item_id=items.id
          JOIN branches AS home ON home.id = items.home_branch
          JOIN branches AS holding ON holding.id = items.holding_branch
@@ -534,9 +535,9 @@ fn items(c: &Connection, instance: i64) -> Result<Vec<ItemData>, ReadFailure> {
               ON collection_code.kind = 3 AND collection_code.local_id = collection.id
          WHERE instance_id = ?1 ORDER BY items.id",
     )?;
-    Ok(statement
+    let items = statement
         .query_map(params![instance], |row| {
-            Ok(ItemData {
+            let item = ItemData {
                 issue_statement: row.get(19)?,
                 enumeration: row.get(17)?,
                 chronology: row.get(18)?,
@@ -553,7 +554,17 @@ fn items(c: &Connection, instance: i64) -> Result<Vec<ItemData>, ReadFailure> {
                 copy_number: row.get(10)?,
                 acquired_on: row.get(11)?,
                 status: status_at(row, 12)?,
-            })
+                notes: ItemNotes::default(),
+            };
+            Ok((row.get::<_, i64>(20)?, item))
         })?
-        .collect::<Result<_, _>>()?)
+        .collect::<Result<Vec<_>, _>>()?;
+    // The notes are statements of the Item (item-batches.md, item 20).
+    items
+        .into_iter()
+        .map(|(id, mut item)| {
+            item.notes = ItemNotes::of(&read_statements(c, subject(EntityKind::Item, id))?);
+            Ok(item)
+        })
+        .collect()
 }

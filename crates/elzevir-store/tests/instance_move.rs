@@ -7,7 +7,7 @@
 )]
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, ItemData, ItemStatus,
+    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, ItemData, ItemNotes, ItemStatus,
     NewContribution, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -137,6 +137,7 @@ fn item(store: &ElzevirStore, instance: InstanceId) {
         copy_number: None,
         status: ItemStatus::default(),
         acquired_on: None,
+        notes: ItemNotes::default(),
     };
     catalog(
         store,
