@@ -5,6 +5,7 @@
 
 pub mod amount;
 pub mod budget;
+pub mod budget_copy;
 pub mod currency;
 pub mod fund;
 pub mod totals;
