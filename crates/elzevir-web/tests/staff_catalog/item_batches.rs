@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The item batches screen: a list read into a report
-//! (docs/specs/catalog/item-batches.md, items 1 to 6).
+//! The item batches screen: a list read into a report and changed
+//! (docs/specs/catalog/item-batches.md, items 1 to 10, 15 to 18).
 
 use super::*;
 
@@ -304,6 +304,75 @@ async fn a_change_needs_its_token_and_the_cataloguing_permission() {
         .status(),
         StatusCode::FORBIDDEN
     );
+}
+
+#[tokio::test]
+async fn the_statuses_and_returns_are_offered_only_with_the_desk_permission() {
+    use elzevir_app::item_list::{ListLoans, ListSet};
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    // Item 17: a cataloguer alone sees no status field, and a request made by hand that
+    // carries one, or the returns, is refused whole.
+    let ana = signed_in(&app).await;
+    let report = report_page(&app, &ana).await;
+    assert!(!report.contains(r#"name="lost""#));
+    assert!(!report.contains(r#"name="returned""#));
+    let token = form_token(&report);
+    for asked in ["&lost=1", "&restricted=0", "&returned=1"] {
+        let form = format!("csrf={token}&item=3&price=1{asked}");
+        assert_eq!(
+            send(&app, post_form(CHANGE, Some(&ana), &form))
+                .await
+                .status(),
+            StatusCode::FORBIDDEN,
+            "{asked}"
+        );
+    }
+    assert!(editor.0.lock().unwrap().is_empty(), "nothing was sent");
+
+    // Items 15 and 18: with the desk's permission each status offers None, the generic
+    // first number, and the box to mark the loans returned.
+    let caio = signed_in_as(&app, "caio").await;
+    let report = report_page(&app, &caio).await;
+    assert!(report.contains("Statuses and loans"));
+    assert!(report.contains(r#"<select name="lost">"#));
+    assert!(
+        report.contains(r#"<option value="0">None</option><option value="1">Lost (1)</option>"#)
+    );
+    assert!(report.contains(r#"<option value="1">Restricted (1)</option>"#));
+    assert!(report.contains(r#"<input type="checkbox" name="returned" value="1">"#));
+    let token = form_token(&report);
+    let form = format!(
+        "csrf={token}&kind=barcodes&list=000123+NOPE&missing=1&item=3\
+         &lost=1&damaged=&not_for_loan=0&returned=1"
+    );
+    let response = send(&app, post_form(CHANGE, Some(&caio), &form)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let page = body(response).await;
+    assert!(page.contains("Lost, Not for loan. The loan was marked returned."));
+    let Some((_, Edit::ItemList(change))) = editor.0.lock().unwrap().last().cloned() else {
+        panic!("no list change");
+    };
+    assert_eq!(change.set, [ListSet::Lost(1), ListSet::NotForLoan(0)]);
+    assert_eq!(change.loans, ListLoans::MarkedReturned);
+    assert!(change.at.is_some(), "the server gives the moment");
+
+    // Marking returned alone is a change; a status that is not a number comes back.
+    let alone = format!("csrf={token}&kind=barcodes&list=000123&item=3&returned=1");
+    let response = send(&app, post_form(CHANGE, Some(&caio), &alone)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(
+        body(response)
+            .await
+            .contains("The loan was marked returned.")
+    );
+    let wrong = format!("csrf={token}&kind=barcodes&list=000123&item=3&withdrawn=x&returned=1");
+    let response = send(&app, post_form(CHANGE, Some(&caio), &wrong)).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let page = body(response).await;
+    assert!(page.contains("Check the field &#34;Withdrawn&#34;"));
+    // The box stays ticked for the correction.
+    assert!(page.contains(r#"<input type="checkbox" name="returned" value="1" checked>"#));
 }
 
 #[tokio::test]

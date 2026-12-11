@@ -1412,7 +1412,7 @@ fn item_list_output(
                 result: ItemResult::Changed {
                     columns: columns.clone(),
                     circulation: elzevir_app::item_status::ItemStatusChanged::default(),
-                    returned: false,
+                    returned: change.loans == elzevir_app::item_list::ListLoans::MarkedReturned,
                 },
             })
             .collect(),

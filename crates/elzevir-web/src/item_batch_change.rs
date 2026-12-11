@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The change of the Items a list found, and its result per Item
-//! (docs/specs/catalog/item-batches.md, items 7 to 10).
+//! (docs/specs/catalog/item-batches.md, items 7 to 10, 15 to 18).
 
 use std::sync::Arc;
 
@@ -11,9 +11,12 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, CodeLists, Place};
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::item_list::{
-    FormChoice, ItemList, ItemListChange, ItemResult, ListColumn, ListKind, ListSet, ListedOutcome,
+    FormChoice, ItemList, ItemListChange, ItemResult, ListColumn, ListKind, ListLoans, ListSet,
+    ListedOutcome,
 };
+use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::items::ItemColumn;
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{
     BatchOption, BatchOutcomeRow, BatchSelect, BatchText, I18n, ItemBatchChange, ItemBatchResult,
@@ -62,7 +65,7 @@ enum FormProblem {
     Both(ListColumn),
 }
 
-/// The changes the form asks for (item 7), in the form's order.
+/// The changes the form asks for (items 7 and 15), in the form's order.
 fn sets_of(pairs: &Pairs) -> Result<Vec<ListSet>, FormProblem> {
     let mut sets = Vec::new();
     for column in ListColumn::ALL {
@@ -88,7 +91,69 @@ fn sets_of(pairs: &Pairs) -> Result<Vec<ListSet>, FormProblem> {
             sets.push(set);
         }
     }
+    for column in ListColumn::STATUSES {
+        let choice = match value(pairs, column.name()).unwrap_or_default().trim() {
+            "" => FormChoice::Keep,
+            typed => FormChoice::Set(typed),
+        };
+        if let Some(set) = column.posted(choice).map_err(FormProblem::Field)? {
+            sets.push(set);
+        }
+    }
     Ok(sets)
+}
+
+/// What the form asks of the loans (item 18).
+fn loans_of(pairs: &Pairs) -> ListLoans {
+    if value(pairs, "returned").is_some() {
+        ListLoans::MarkedReturned
+    } else {
+        ListLoans::Kept
+    }
+}
+
+/// Whether the form asks for anything only the desk may do: a status or the loans
+/// marked returned (items 17 and 18).
+fn asks_the_desk(pairs: &Pairs) -> bool {
+    loans_of(pairs) == ListLoans::MarkedReturned
+        || ListColumn::STATUSES.iter().any(|column| {
+            !value(pairs, column.name())
+                .unwrap_or_default()
+                .trim()
+                .is_empty()
+        })
+}
+
+/// The kind of status a column changes; restricted has no names in Elzevir yet.
+const fn status_kind(column: ListColumn) -> Option<StatusKind> {
+    match column {
+        ListColumn::Lost => Some(StatusKind::Lost),
+        ListColumn::Damaged => Some(StatusKind::Damaged),
+        ListColumn::Withdrawn => Some(StatusKind::Withdrawn),
+        ListColumn::NotForLoan => Some(StatusKind::NotForLoan),
+        _ => None,
+    }
+}
+
+/// The names of the status numbers when `session` may change statuses (item 17), or
+/// `None` when the status fields are not offered. A library that names nothing, or a
+/// server without the desk's reads, offers the generic names.
+pub(crate) async fn status_names_for(
+    state: &AppState,
+    session: &crate::session::ActiveSession,
+) -> Option<Vec<StatusName>> {
+    if !session.identity.can(Permission::Circulation) {
+        return None;
+    }
+    let Some(desk) = state.item_statuses.clone() else {
+        return Some(Vec::new());
+    };
+    let read = tokio::task::spawn_blocking(move || desk.status_names()).await;
+    // A failed read still offers the generic names: the numbers are what is sent.
+    Some(match read {
+        Ok(Ok(names)) => names,
+        _ => Vec::new(),
+    })
 }
 
 /// `POST /equipe/acervo/exemplares/lote/alteracao`: the change of the Items found, and
@@ -103,6 +168,11 @@ pub(crate) async fn change(
         Err(response) => return *response,
     };
     if !tokens_match(&session.csrf, value(&pairs, "csrf").unwrap_or_default()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    // A request made by hand that carries a status without the desk's permission is
+    // refused whole (item 17).
+    if asks_the_desk(&pairs) && !session.identity.can(Permission::Circulation) {
         return StatusCode::FORBIDDEN.into_response();
     }
     let posted = Posted {
@@ -138,7 +208,8 @@ pub(crate) async fn change(
             return refused(t.get_texts(key, &[("field", &field)])).await;
         }
     };
-    let change = match ItemListChange::new(items, sets, crate::circulation::now(&state)) {
+    let at = crate::circulation::now(&state);
+    let change = match ItemListChange::with_loans(items, sets, loans_of(&pairs), at) {
         Ok(change) => change,
         Err(refusal) => return refused(refusal_text(t, refusal)).await,
     };
@@ -184,7 +255,8 @@ async fn again(
             Ok((lines, repeated, codes)) => {
                 let t = &state.inner.i18n;
                 let (read, found) = report(t, &lines, repeated, &codes);
-                shown.change = form_of(t, &codes, &found, pairs);
+                let statuses = status_names_for(state, session).await;
+                shown.change = form_of(t, &codes, &found, statuses.as_deref(), pairs);
                 shown.report = Some(read);
             }
             Err(response) => return *response,
@@ -200,11 +272,13 @@ async fn again(
 }
 
 /// The change form for the Items found, with the values of `pairs` (empty for a blank
-/// form); `None` when the list found no Item.
+/// form), and the status fields when `statuses` names the numbers; `None` when the list
+/// found no Item.
 pub(crate) fn form_of(
     t: &I18n,
     codes: &CodeLists,
     found: &Found,
+    statuses: Option<&[StatusName]>,
     pairs: &Pairs,
 ) -> Option<ItemBatchChange> {
     if found.items.is_empty() {
@@ -266,12 +340,47 @@ pub(crate) fn form_of(
             cleared: value(pairs, &clear_name(column)).is_some(),
         })
         .collect();
+    let status_selects = statuses.map_or_else(Vec::new, |names| {
+        ListColumn::STATUSES
+            .into_iter()
+            .map(|column| select(column, status_options(t, names, column)))
+            .collect()
+    });
     Some(ItemBatchChange {
         items: found.items.iter().map(|item| item.0).collect(),
         missing: found.missing,
         selects,
         texts,
+        statuses: status_selects,
+        offers_returns: statuses.is_some(),
+        returned: value(pairs, "returned").is_some(),
     })
+}
+
+/// The numbers a status offers (item 15): None (0), each number the library named, and
+/// the generic first number; restricted offers 0 and 1 with its generic name.
+fn status_options(t: &I18n, names: &[StatusName], column: ListColumn) -> Vec<(i64, String)> {
+    let Some(kind) = status_kind(column) else {
+        return vec![
+            (0, t.get("item-status-none")),
+            (1, format!("{} (1)", t.get("item-status-restricted"))),
+        ];
+    };
+    let mut numbers: Vec<i64> = std::iter::once(0)
+        .chain(
+            names
+                .iter()
+                .filter(|name| name.kind == kind)
+                .map(|name| name.number),
+        )
+        .chain(std::iter::once(1))
+        .collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    numbers
+        .into_iter()
+        .map(|number| (number, crate::item_status::label(t, names, kind, number)))
+        .collect()
 }
 
 /// Shelving places or collections, each named with its branch.
@@ -307,15 +416,39 @@ fn result(t: &I18n, outcomes: &[ListedOutcome], missing: usize) -> ItemBatchResu
         .iter()
         .map(|outcome| {
             let (index, kind, detail) = match &outcome.result {
-                ItemResult::Changed { columns, .. } => (
-                    0,
-                    "changed",
-                    columns
-                        .iter()
-                        .map(|column| t.get(&field_key(column.name())))
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                ),
+                ItemResult::Changed {
+                    columns,
+                    circulation,
+                    returned,
+                } => {
+                    let mut parts = Vec::new();
+                    if !columns.is_empty() {
+                        parts.push(
+                            columns
+                                .iter()
+                                .map(|column| t.get(&field_key(column.name())))
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                        );
+                    }
+                    // What the desk's rules did, told as the desk tells it (item 16).
+                    parts.extend(
+                        crate::item_status::rule_notices(t, circulation)
+                            .into_iter()
+                            .map(|notice| notice.text),
+                    );
+                    if *returned {
+                        parts.push(t.get("item-batches-returned"));
+                    }
+                    // The fields read as a list; what the rules did, as sentences.
+                    let detail = match parts.split_first() {
+                        Some((fields, rest)) if !columns.is_empty() && !rest.is_empty() => {
+                            format!("{fields}. {}", rest.join(" "))
+                        }
+                        _ => parts.join(" "),
+                    };
+                    (0, "changed", detail)
+                }
                 ItemResult::Unchanged => (1, "unchanged", String::new()),
                 ItemResult::Refused { problems } => (
                     2,
@@ -411,5 +544,56 @@ mod tests {
         );
         assert_eq!(shown.rows[2].outcome, "Refused");
         assert_eq!(shown.rows[3].label, "LV0004");
+    }
+
+    #[test]
+    fn the_result_tells_what_the_desks_rules_did() {
+        use elzevir_app::item_status::{ItemStatusChanged, LostFound};
+        use elzevir_domain::account::DebitType;
+        use elzevir_domain::catalog::Money;
+        let t = I18n::english().unwrap();
+        let lost = ItemResult::Changed {
+            columns: vec![ListColumn::Lost],
+            circulation: ItemStatusChanged {
+                charged: vec![
+                    (DebitType::Processing, Money(300)),
+                    (DebitType::Lost, Money(4500)),
+                ],
+                loan_ended: true,
+                ..ItemStatusChanged::default()
+            },
+            returned: false,
+        };
+        let found = ItemResult::Changed {
+            columns: vec![ListColumn::Lost],
+            circulation: ItemStatusChanged {
+                found: LostFound {
+                    lost_refunded: Some(Money(4500)),
+                    ..LostFound::default()
+                },
+                ..ItemStatusChanged::default()
+            },
+            returned: false,
+        };
+        let returned = ItemResult::Changed {
+            columns: Vec::new(),
+            circulation: ItemStatusChanged::default(),
+            returned: true,
+        };
+        let shown = result(
+            &t,
+            &[outcome(1, lost), outcome(2, found), outcome(3, returned)],
+            0,
+        );
+        let details: Vec<&str> = shown.rows.iter().map(|row| row.detail.as_str()).collect();
+        assert_eq!(details[0].split(". ").next(), Some("Lost"));
+        assert!(details[0].contains(t.get("item-status-loan-ended").as_str()));
+        assert_eq!(details[0].matches("The patron was charged").count(), 2);
+        assert!(details[1].starts_with("Lost. "), "{}", details[1]);
+        assert_eq!(details[2], "The loan was marked returned.");
+        assert_eq!(
+            shown.summary,
+            "3 changed, 0 unchanged, 0 refused, 0 not found"
+        );
     }
 }
