@@ -88,6 +88,23 @@ def exercise_existing_connection(program, root, data, config, cli, term, output)
     term.size(80, 24)
     term.wait_for("Editar plano")
     capture(term, output, "plano-selecionado-80x24")
+    # Reproduce an installation upgraded from the old archive format.
+    catalog = data / "cloud-plans.json"
+    legacy = json.loads(catalog.read_bytes())
+    legacy["plans"][0].pop("format")
+    staged = data / "legacy-plans-fixture.json"
+    staged.write_text(json.dumps(legacy))
+    staged.replace(catalog)
+    term.wait_for("Revisar agenda")
+    term.click("Revisar agenda")
+    term.wait_for("23:58")
+    term.click("Cancelar", last=True)
+    assert plans()[0]["daily"] is None
+    assert plans()[0]["previous_daily"] == "23:58 Pacific/Honolulu"
+    term.click("Revisar agenda")
+    term.click("Confirmar", last=True)
+    wait_for(lambda: plans()[0]["daily"] == "23:58 Pacific/Honolulu", "original schedule explicitly approved")
+    term.wait_for("Editar plano")
     term.click("Pausar")
     term.wait_for("só haverá execução manual")
     term.wait_for("Nome do plano")
