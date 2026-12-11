@@ -410,3 +410,73 @@ fn migration_142_gives_budgets_and_funds_to_whoever_administers() {
         "a budget with funds"
     );
 }
+
+#[test]
+fn migration_152_gives_vendors_to_whoever_administers_and_keeps_claims_reachable() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 151, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 151, 152, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'vendors'"),
+        [1]
+    );
+    assert_eq!(
+        granted("SELECT profile_id FROM staff_profile_permissions WHERE permission = 'vendors'"),
+        [1]
+    );
+    connection
+        .execute(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Agência', 1, '')",
+            [],
+        )
+        .unwrap();
+    let contact = |place: i64, email: &str, claims: bool, primary: bool| {
+        connection.execute(
+            "INSERT INTO vendor_contacts (vendor_id, place, name, position, phone, other_phone,
+                 email, notes, serial_claims, serials_primary)
+             VALUES (1, ?1, '', '', '', '', ?2, '', ?3, ?4)",
+            rusqlite::params![place, email, claims, primary],
+        )
+    };
+    contact(0, "a@example.org", true, true).unwrap();
+    assert!(
+        contact(1, "", true, false).is_err(),
+        "claims without an address"
+    );
+    assert!(
+        contact(1, "b@example.org", false, true).is_err(),
+        "a second primary contact for serials"
+    );
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO vendors (name, active, notes) VALUES ('', 1, '')",
+                []
+            )
+            .is_err(),
+        "a vendor without a name"
+    );
+    connection.execute("DELETE FROM vendors", []).unwrap();
+    assert!(granted("SELECT vendor_id FROM vendor_contacts").is_empty());
+}
