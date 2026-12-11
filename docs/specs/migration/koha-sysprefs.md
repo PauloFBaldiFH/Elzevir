@@ -199,8 +199,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SeparateHoldings` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `SeparateHoldingsBranch` | `homebranch` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `ShowComponentRecords` | `nowhere` | To be decided: Decide in the cataloging spec (Phase 1). |
-| `SpineLabelAutoPrint` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
-| `SpineLabelFormat` | `<itemcallnumber><copynumber>` | To be decided: Decide in the cataloging spec (Phase 1). |
+| `SpineLabelAutoPrint` | `0` | Outside v1: Printing a spine label at check-in or receipt is outside task 9.14 (labels-and-cards-study.md, section 9). |
+| `SpineLabelFormat` | `<itemcallnumber><copynumber>` | Fixed behavior: Fixed: the quick spine label prints with the library's default label design, whose elements replace this format (labels.md, item 66). |
 | `StripWhitespaceChars` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `SubfieldsToAllowForRestrictedBatchmod` | (empty) | To be decided: Decide in the cataloging spec (Phase 1). |
 | `SubfieldsToAllowForRestrictedEditing` | (empty) | To be decided: Decide in the cataloging spec (Phase 1). |
