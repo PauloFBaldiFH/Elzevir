@@ -3,6 +3,7 @@
 //! `subscription_frequencies` and `subscription_numberpatterns`
 //! (docs/specs/serials/frequencies-and-patterns.md, items 21 to 25).
 
+pub(super) mod issues;
 pub(super) mod subscriptions;
 
 use std::collections::{BTreeMap, BTreeSet};
