@@ -122,6 +122,14 @@ Use `count(DISTINCT instance_id)` and `count(DISTINCT work_id)` for the number
 of represented Instances and Works in the preview sample. Entities with no
 sampled Item do not contribute. Existing v1 reports keep their five fields.
 
+**Hubs without Works** opens a version 7 block report over `hubs_v1`. Its
+required `hub_id` identifies one catalog Hub. `has_works` is 1 when any
+Work refers to that Hub through the catalog's expression relationship, and 0
+otherwise. The template starts with `has_works = :value` and value 0. Clearing
+the filter includes every Hub, once per ID, regardless of the number of Works
+or Items. Full block JSON uses the scope `full_hubs`; the full-count chart
+groups matching Hubs by the presence of Works.
+
 **Works without Items** and **Instances without Items** open editable block reports
 with `has_items = :value` and a starting value of zero. The `works_v1` source
 exposes `work_id, hub_id, has_items`, including Works with no Instances. The
@@ -133,6 +141,17 @@ from the output. The preview samples the first 1,000 source entities. Browsing,
 full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
+
+**Subject assignments by Work** opens a version 8 block report on
+`work_subjects_v1`. One row is one stored `bf:subject` assignment, keyed by
+`work_id, subject_position`. Repeated assignments of the same subject retain
+their positions. In a preview grouped by `subject_id`, `count(*)` counts
+assignments and `count(DISTINCT work_id)` counts represented Works. A Work
+with no assigned subjects contributes zero rows. `thesaurus_id` is the optional
+local vocabulary term ID. `is_uncontrolled` is the catalog flag for an
+uncontrolled index term. An ordinary heading can also have no thesaurus.
+The full-count chart groups assignments by this flag. Full JSON uses
+`full_work_subjects`. The source contains only integer identifiers and the flag.
 
 **Works by subject** and **Items by Work subject** start with a membership filter.
 Enter a local catalog subject ID (`subjects.id`) in the integer parameter, or edit the filter to

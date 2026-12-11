@@ -24,17 +24,23 @@ pub enum InventorySource {
     Contributions = 5,
     /// One row per catalog Agent, including those with no Work contributions.
     Agents = 6,
+    /// One row per Hub, including Hubs without Works.
+    Hubs = 7,
+    /// One row per ordered subject assignment on a Work.
+    WorkSubjects = 8,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
         Self::Instances,
         Self::Contributions,
         Self::Agents,
+        Self::Hubs,
+        Self::WorkSubjects,
     ];
 
     /// Source used by a saved block definition.
@@ -47,6 +53,8 @@ impl InventorySource {
             4 => Some(Self::Instances),
             5 => Some(Self::Contributions),
             6 => Some(Self::Agents),
+            7 => Some(Self::Hubs),
+            8 => Some(Self::WorkSubjects),
             _ => None,
         }
     }
@@ -61,6 +69,8 @@ impl InventorySource {
             Self::Instances => "instances_v1",
             Self::Contributions => "contributions_v1",
             Self::Agents => "agents_v1",
+            Self::Hubs => "hubs_v1",
+            Self::WorkSubjects => "work_subjects_v1",
         }
     }
 
@@ -78,6 +88,8 @@ impl InventorySource {
         match self {
             Self::Inventory | Self::Bibliographic => &[Field::ItemId],
             Self::Works => &[Field::WorkId],
+            Self::Hubs => &[Field::HubId],
+            Self::WorkSubjects => &[Field::WorkId, Field::SubjectPosition],
             Self::Agents => &[Field::AgentId],
             Self::Instances => &[Field::InstanceId],
             Self::Contributions => &[Field::WorkId, Field::ContributionPosition],
@@ -102,6 +114,8 @@ impl InventorySource {
             Self::Works | Self::Instances => Field::HasItems,
             Self::Contributions => Field::IsPrimary,
             Self::Agents => Field::HasContributions,
+            Self::Hubs => Field::HasWorks,
+            Self::WorkSubjects => Field::IsUncontrolled,
         }
     }
 
@@ -124,7 +138,15 @@ impl InventorySource {
                 Field::RoleId,
                 Field::IsPrimary,
             ],
+            Self::WorkSubjects => &[
+                Field::WorkId,
+                Field::SubjectPosition,
+                Field::SubjectId,
+                Field::ThesaurusId,
+                Field::IsUncontrolled,
+            ],
             Self::Works => &[Field::WorkId, Field::HubId, Field::HasItems],
+            Self::Hubs => &[Field::HubId, Field::HasWorks],
             Self::Agents => &[Field::AgentId, Field::AgentKind, Field::HasContributions],
             Self::Instances => &[
                 Field::InstanceId,
@@ -132,6 +154,22 @@ impl InventorySource {
                 Field::HubId,
                 Field::HasItems,
             ],
+        }
+    }
+
+    /// Optional relationships become required identifiers at their own grain.
+    #[must_use]
+    pub fn nullable(self, field: Field) -> bool {
+        field.nullable() && !self.row_key().contains(&field)
+    }
+
+    /// SQL name and localized description in this source's dictionary.
+    #[must_use]
+    pub fn dictionary_entry(self, field: Field) -> (&'static str, &'static str) {
+        if field == Field::HubId && !self.nullable(field) {
+            (field.name(), "studio-hub-id")
+        } else {
+            field.dictionary_entry()
         }
     }
 
@@ -164,12 +202,22 @@ pub enum Field {
     Withdrawn,
     /// Work embodied by the Item’s Instance.
     WorkId,
-    /// Optional Hub referenced by the Work.
+    /// Catalog Hub identifier, optional when reached through a Work.
     HubId,
     /// One if any Item belongs to this entity, including withdrawn Items.
     HasItems,
+    /// One when the Hub has at least one Work expression.
+    HasWorks,
     /// Stored ordinal within the Work.
     ContributionPosition,
+    /// Stored ordinal of a subject assignment within the Work.
+    SubjectPosition,
+    /// Local catalog subject ID.
+    SubjectId,
+    /// Optional catalog term identifying the subject vocabulary.
+    ThesaurusId,
+    /// One for an uncontrolled index term.
+    IsUncontrolled,
     /// Bibliographic authority participating in the contribution.
     AgentId,
     /// Stable catalog code for the BIBFRAME Agent class.
@@ -211,7 +259,7 @@ impl Field {
     /// Whether a relationship can be absent while the source Item remains.
     #[must_use]
     pub const fn nullable(self) -> bool {
-        matches!(self, Self::HubId | Self::RoleId)
+        matches!(self, Self::HubId | Self::RoleId | Self::ThesaurusId)
     }
 
     /// Stable SQL identifier and Fluent description key.
@@ -226,12 +274,17 @@ impl Field {
             Self::HubId => ("hub_id", "studio-hub"),
             Self::Withdrawn => ("withdrawn", "studio-withdrawn"),
             Self::HasItems => ("has_items", "studio-has-items"),
+            Self::HasWorks => ("has_works", "studio-has-works"),
             Self::ContributionPosition => ("contribution_position", "studio-contribution-position"),
             Self::AgentId => ("agent_id", "studio-agent-id"),
             Self::RoleId => ("role_id", "studio-role-id"),
             Self::AgentKind => ("agent_kind", "studio-agent-kind"),
             Self::HasContributions => ("has_contributions", "studio-has-contributions"),
             Self::IsPrimary => ("is_primary", "studio-primary-flag"),
+            Self::SubjectPosition => ("subject_position", "studio-subject-position"),
+            Self::SubjectId => ("subject_id", "studio-subject-id"),
+            Self::ThesaurusId => ("thesaurus_id", "studio-thesaurus-id"),
+            Self::IsUncontrolled => ("is_uncontrolled", "studio-uncontrolled-flag"),
         }
     }
 

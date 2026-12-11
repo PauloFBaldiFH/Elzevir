@@ -119,6 +119,7 @@ fn found(index: &TantivySubscriptions, words: &str, state: Option<SubscriptionSt
     let asked = SubscriptionQuery {
         words,
         branch: None,
+        vendor: None,
         state,
         // 12 monthly issues from 15 January 2026 end on 15 January 2027.
         today: date(2027, 2, 1),

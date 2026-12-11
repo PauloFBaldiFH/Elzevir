@@ -85,6 +85,8 @@ impl Export {
                             "full_inventory"
                         }
                         InventorySource::Works => "full_works",
+                        InventorySource::Hubs => "full_hubs",
+                        InventorySource::WorkSubjects => "full_work_subjects",
                         InventorySource::Agents => "full_agents",
                         InventorySource::Instances => "full_instances",
                         InventorySource::Contributions => "full_contributions",

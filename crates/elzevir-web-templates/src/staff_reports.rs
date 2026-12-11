@@ -210,10 +210,20 @@ impl SourceCounts {
 
     fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
         let (caption, zero, one) = match dimension {
+            "is_uncontrolled" => (
+                "studio-assignment-chart",
+                "studio-subject-headings",
+                "studio-uncontrolled-terms",
+            ),
             "is_primary" => (
                 "studio-primary-chart",
                 "studio-other-contributions",
                 "studio-primary-contributions",
+            ),
+            "has_works" => (
+                "studio-hub-chart",
+                "studio-without-works",
+                "studio-with-works",
             ),
             "has_items" => (
                 "studio-holdings-chart",

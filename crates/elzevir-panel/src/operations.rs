@@ -207,6 +207,17 @@ impl BackupFormat {
         }
     }
 
+    /// Read the identity and format from an exact managed filename.
+    #[must_use]
+    pub fn parse_filename(name: &str) -> Option<(&str, Self)> {
+        let stem = name.strip_prefix("elzevir-")?;
+        let (id, format) = stem
+            .strip_suffix(".elzevir.zst")
+            .map(|id| (id, Self::Zstandard))
+            .or_else(|| stem.strip_suffix(".age").map(|id| (id, Self::Age)))?;
+        (id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit())).then_some((id, format))
+    }
+
     /// Format inferred from a managed archive path.
     #[must_use]
     pub fn from_path(path: &std::path::Path) -> Self {

@@ -22,26 +22,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 | "--instances"
                 | "--contributions"
                 | "--subjects"
+                | "--work-subjects"
                 | "--agents"
+                | "--hubs"
         )
     });
-    let query = match mode.as_deref() {
-        Some("--bibliographic") => {
-            "SELECT home_branch_id, count(DISTINCT work_id), count(hub_id) FROM inventory_v2 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id"
-        }
-        Some("--works") => "SELECT has_items, count(*) FROM works_v1 GROUP BY has_items",
-        Some("--instances") => "SELECT has_items, count(*) FROM instances_v1 GROUP BY has_items",
-        Some("--contributions") => {
-            "SELECT is_primary, count(DISTINCT agent_id), count(*) FROM contributions_v1 GROUP BY is_primary"
-        }
-        Some("--agents") => {
-            "SELECT has_contributions, count(*) FROM agents_v1 GROUP BY has_contributions"
-        }
-        Some("--subjects") => {
-            "SELECT has_items, count(*) FROM works_v1 WHERE has_any_subject(work_id,1,2) GROUP BY has_items"
-        }
-        _ => QUERY,
-    };
+    let query = preview_query(mode.as_deref());
     println!("catalog_items,sampled,iterations,p50_us,p95_us");
     for items in [1000, 30_000, 100_000, 1_000_000] {
         let dir = tempfile::tempdir()?;
@@ -73,6 +59,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     INSERT INTO work_subjects SELECT id,0,1 FROM works;
                     INSERT INTO work_subjects SELECT id,1,2 FROM works;",
                 )?;
+            }
+            if mode.as_deref() == Some("--work-subjects") {
+                populate_work_subjects(&db, items)?;
+            }
+            if mode.as_deref() == Some("--hubs") {
+                populate_hubs(&db, items)?;
             }
             if mode.as_deref() == Some("--agents") {
                 populate_agents(&db, items)?;
@@ -115,6 +107,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn preview_query(mode: Option<&str>) -> &'static str {
+    match mode {
+        Some("--bibliographic") => {
+            "SELECT home_branch_id, count(DISTINCT work_id), count(hub_id) FROM inventory_v2 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id"
+        }
+        Some("--hubs") => "SELECT has_works, count(*) FROM hubs_v1 GROUP BY has_works",
+        Some("--works") => "SELECT has_items, count(*) FROM works_v1 GROUP BY has_items",
+        Some("--instances") => "SELECT has_items, count(*) FROM instances_v1 GROUP BY has_items",
+        Some("--contributions") => {
+            "SELECT is_primary, count(DISTINCT agent_id), count(*) FROM contributions_v1 GROUP BY is_primary"
+        }
+        Some("--work-subjects") => {
+            "SELECT is_uncontrolled, count(*) FROM work_subjects_v1 GROUP BY is_uncontrolled"
+        }
+        Some("--agents") => {
+            "SELECT has_contributions, count(*) FROM agents_v1 GROUP BY has_contributions"
+        }
+        Some("--subjects") => {
+            "SELECT has_items, count(*) FROM works_v1 WHERE has_any_subject(work_id,1,2) GROUP BY has_items"
+        }
+        _ => QUERY,
+    }
+}
+
 fn populate_agents(db: &Connection, count: i64) -> rusqlite::Result<()> {
     db.execute(
         "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
@@ -125,6 +141,33 @@ fn populate_agents(db: &Connection, count: i64) -> rusqlite::Result<()> {
         "INSERT INTO contributions(work_id,position,agent_id,is_primary)
         SELECT 1,id,id,0 FROM agents WHERE id%2=0",
         [],
+    )?;
+    Ok(())
+}
+
+fn populate_hubs(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+         INSERT INTO hubs(title) SELECT printf('Hub %d',n) FROM seq",
+        [count],
+    )?;
+    db.execute(
+        "INSERT INTO works(title,hub_id) SELECT 'Expression',id FROM hubs WHERE id%2=0",
+        [],
+    )?;
+    Ok(())
+}
+
+fn populate_work_subjects(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO subjects(kind,heading,uncontrolled)
+        VALUES(1,'Heading',0),(1,'Term',1)",
+        [],
+    )?;
+    db.execute(
+        "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+        INSERT INTO work_subjects(work_id,position,subject_id) SELECT 1,n,1+n%2 FROM seq",
+        [count],
     )?;
     Ok(())
 }

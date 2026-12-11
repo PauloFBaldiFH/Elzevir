@@ -10,7 +10,9 @@ use super::studio;
 fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(
-        "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
+        "CREATE TABLE hubs(id INTEGER PRIMARY KEY);
+         INSERT INTO hubs VALUES (10),(23);
+         CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
          CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, withdrawn);
          INSERT INTO works VALUES (5,NULL), (7,10), (9,NULL);
@@ -20,6 +22,9 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
     .unwrap();
 
     let cases = [
+        (InventorySource::Hubs,
+         "SELECT h.id,count(w.id)>0 FROM hubs h LEFT JOIN works w ON w.hub_id=h.id GROUP BY h.id ORDER BY h.id",
+         vec![23]),
         (InventorySource::Works,
          "SELECT w.id,w.hub_id,count(i.id)>0 FROM works w
           LEFT JOIN instances n ON n.work_id=w.id LEFT JOIN items i ON i.instance_id=n.id GROUP BY w.id ORDER BY w.id",
@@ -51,7 +56,8 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
         drop(stmt);
         assert_eq!(projected.rows, truth);
         let sql = format!(
-            "SELECT {key} FROM {name} WHERE has_items=:value ORDER BY {key}",
+            "SELECT {key} FROM {name} WHERE {flag}=:value ORDER BY {key}",
+            flag = source.count_dimension().name(),
             key = source.key_sql(),
             name = source.name()
         );
@@ -71,6 +77,8 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
         assert!(studio::preview(&rows, &sql, 2).unwrap().rows.is_empty());
     }
     for denied in [
+        "SELECT work_id FROM hubs_v1",
+        "SELECT has_works FROM works_v1",
         "SELECT item_id FROM works_v1",
         "SELECT withdrawn FROM instances_v1",
         "SELECT instance_id FROM works_v1",
@@ -94,6 +102,10 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
         INSERT INTO works SELECT n*2,NULL FROM seq;
         INSERT INTO instances SELECT id*10,id FROM works;
         INSERT INTO items SELECT id,id FROM instances WHERE work_id<=2000;
+        CREATE TABLE hubs(id INTEGER PRIMARY KEY);
+        INSERT INTO hubs SELECT id FROM works;
+        UPDATE works SET hub_id=id WHERE id<=2000;
+        CREATE INDEX works_by_hub ON works(hub_id);
         CREATE TABLE agents(id INTEGER PRIMARY KEY, kind INTEGER);
         CREATE TABLE contributions(agent_id INTEGER);
         CREATE INDEX contributions_by_agent ON contributions(agent_id);
@@ -102,6 +114,13 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
     )
     .unwrap();
     for (name, key, column, flag, expected) in [
+        (
+            "hubs_v1",
+            "hub_id",
+            "has_works",
+            "has_works",
+            Some(Cell::Integer(0)),
+        ),
         ("works_v1", "work_id", "hub_id", "has_items", None),
         ("instances_v1", "instance_id", "hub_id", "has_items", None),
         (
@@ -272,4 +291,71 @@ fn agents_remain_distinct_across_roles_and_works_and_include_unused_agents() {
     ] {
         assert!(!studio::accepts_sql(denied), "{denied}");
     }
+}
+
+#[test]
+fn subject_detail_keeps_repeated_assignments_and_optional_vocabularies() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE subjects(id INTEGER PRIMARY KEY, thesaurus, uncontrolled);
+         CREATE TABLE work_subjects(work_id,position,subject_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO subjects VALUES (15,9,0),(18,NULL,1),(20,NULL,0);
+         INSERT INTO work_subjects VALUES (6,0,15),(6,2,15),(6,7,18),(8,0,15),(8,1,20);",
+    ).unwrap();
+    let rows = studio::sample_after(&db, InventorySource::WorkSubjects, None).unwrap();
+    let aggregate = studio::preview(&rows,
+        "SELECT subject_id,count(*),count(DISTINCT work_id) FROM work_subjects_v1 GROUP BY subject_id ORDER BY subject_id",0).unwrap();
+    let cell = |n| Some(Cell::Integer(n));
+    assert_eq!(
+        aggregate.rows,
+        [[15, 3, 2], [18, 1, 1], [20, 1, 1]].map(|r| r.map(cell).to_vec())
+    );
+    let sql = "SELECT thesaurus_id,is_uncontrolled FROM work_subjects_v1 ORDER BY work_id,subject_position";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    let reference = db.prepare(
+        "SELECT s.thesaurus,s.uncontrolled FROM subjects s JOIN work_subjects w ON w.subject_id=s.id
+         ORDER BY w.work_id,w.position"
+    ).unwrap().query_map([], |r| Ok(vec![r.get::<_,Option<i64>>(0)?.map(Cell::Integer),cell(r.get(1)?)]))
+        .unwrap().collect::<rusqlite::Result<Vec<_>>>().unwrap();
+    assert_eq!(studio::preview(&rows, sql, 0).unwrap().rows, reference);
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+        assert!(last);
+        assert_eq!(page.rows, reference);
+        Ok(())
+    })
+    .unwrap();
+    for denied in [
+        "SELECT heading FROM work_subjects_v1",
+        "SELECT subject_id FROM works_v1",
+        "SELECT agent_id FROM work_subjects_v1",
+        "SELECT work_id FROM work_subjects_v1,works_v1",
+    ] {
+        assert!(!studio::accepts_sql(denied), "{denied}");
+    }
+}
+
+#[test]
+fn subject_detail_resumes_inside_a_work_after_an_empty_sample() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE subjects(id INTEGER PRIMARY KEY, thesaurus, uncontrolled);
+         CREATE TABLE work_subjects(work_id,position,subject_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO subjects VALUES(1,12,0),(2,NULL,1),(3,NULL,1);
+         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1101)
+         INSERT INTO work_subjects SELECT 7,n*2,1+(n>1000) FROM seq;
+         INSERT INTO work_subjects VALUES (9,0,3);"
+    ).unwrap();
+    let blocks = Definition::try_from_sql("SELECT subject_id FROM work_subjects_v1 WHERE is_uncontrolled=:value ORDER BY work_id,subject_position").unwrap();
+    let mut counts = Vec::new();
+    let mut subjects = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 1, &mut |page, last| {
+        assert_eq!(page.columns, ["subject_id"]);
+        counts.push((page.rows.len(), last));
+        subjects.extend_from_slice(&page.rows);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(counts, [(0, false), (100, false), (2, true)]);
+    assert_eq!(subjects[..101], vec![vec![Some(Cell::Integer(2))]; 101]);
+    assert_eq!(subjects[101], [Some(Cell::Integer(3))]);
 }
