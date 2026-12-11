@@ -753,6 +753,16 @@ mod tests {
         assert!(!batch(ListSet::Lost(1)).allowed(&cataloguer));
         assert!(!batch(ListSet::Lost(1)).allowed(&desk));
         assert!(batch(ListSet::Lost(1)).allowed(&both));
+        let returns = ItemListChange::with_loans(
+            vec![elzevir_domain::catalog::ItemId(1)],
+            vec![],
+            crate::item_list::ListLoans::MarkedReturned,
+            at.clone(),
+        )
+        .unwrap();
+        let returns = WriteCommand::Catalog(CatalogCommand::ChangeItemList(Box::new(returns)));
+        assert!(!returns.allowed(&cataloguer));
+        assert!(returns.allowed(&both));
     }
 
     #[test]
