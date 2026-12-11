@@ -505,6 +505,11 @@ impl Collector {
             crate::installation::absolute(Path::new(key))?
         };
         let extracted = crate::backup_archive::extract(&input, &key)?;
+        let format = if extracted.unencrypted {
+            elzevir_panel::BackupFormat::Zstandard
+        } else {
+            elzevir_panel::BackupFormat::Age
+        };
         let m = extracted.manifest.clone();
         if input.parent()
             == self
@@ -530,6 +535,7 @@ impl Collector {
                 .is_ok_and(|owned| owned == input);
         self.restore = Some(PreparedRestore {
             review: elzevir_panel::RestoreReview {
+                format,
                 token: crate::backup_archive::identifier()?,
                 id: m.id,
                 created: m.created_at,

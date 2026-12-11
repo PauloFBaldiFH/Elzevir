@@ -162,6 +162,8 @@ pub struct RestoreReview {
     pub token: String,
     /// Archive identity.
     pub id: String,
+    /// Format verified while opening the archive.
+    pub format: BackupFormat,
     /// Archive basename.
     pub file: String,
     /// Manifest timestamp.
