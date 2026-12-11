@@ -222,7 +222,7 @@ async fn written(
 
 /// The address of the Instance's published deposit, when it has one (item 5). A
 /// repository that cannot answer leaves it out rather than failing the export.
-fn deposit_url(state: &AppState, id: InstanceId, origin: &str) -> Option<String> {
+pub(crate) fn deposit_url(state: &AppState, id: InstanceId, origin: &str) -> Option<String> {
     let deposit = state
         .repository
         .as_ref()?
