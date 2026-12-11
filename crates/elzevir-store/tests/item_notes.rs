@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The public and the staff note of an Item: brought by the import from `952$z` and `$x`,
+//! kept as `bf:note` statements of the Item, written back by the export, replaced by an
+//! import that replaces Items, and read from the source records by the migration for
+//! Items stored before (docs/specs/catalog/item-batches.md, items 19 and 20).
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::path::Path;
+
+use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::WriteCommand;
+use elzevir_app::export::{ExportOptions, export_marc21};
+use elzevir_app::import::{ImportOptions, import_marc21};
+use elzevir_app::matching::{ItemAction, Matching};
+use elzevir_domain::catalog::MatchRule;
+use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+fn data(tag: [u8; 3], subfields: &[(u8, &str)]) -> Field {
+    Field::Data {
+        tag: Tag::new(tag),
+        indicators: *b"  ",
+        subfields: subfields
+            .iter()
+            .map(|(code, value)| Subfield {
+                code: *code,
+                value: value.as_bytes().to_vec(),
+            })
+            .collect(),
+    }
+}
+
+/// One `952`: its barcode, call number and note subfields.
+type ItemField<'a> = (&'a str, &'a str, &'a [(u8, &'a str)]);
+
+/// A fictional record whose `952`s carry the given barcode, call number and notes.
+fn record(items: &[ItemField<'_>]) -> Vec<u8> {
+    let mut fields = vec![
+        Field::Control {
+            tag: Tag::new(*b"001"),
+            value: b"9600301".to_vec(),
+        },
+        data(*b"245", &[(b'a', "Livro fictício das notas")]),
+        data(*b"999", &[(b'c', "9600301")]),
+    ];
+    for (barcode, call_number, notes) in items {
+        let mut subfields = vec![
+            (b'a', "FICB"),
+            (b'b', "FICB"),
+            (b'o', *call_number),
+            (b'p', *barcode),
+            (b'y', "FICL"),
+        ];
+        subfields.extend_from_slice(notes);
+        fields.push(data(*b"952", &subfields));
+    }
+    let mut out = Vec::new();
+    Record {
+        leader: *b"00000nam a2200000 a 4500",
+        fields,
+    }
+    .write_iso2709(&mut out)
+    .unwrap();
+    out
+}
+
+fn open(path: &Path) -> ElzevirStore {
+    ElzevirStore::open(
+        &path.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap()
+}
+
+/// A store with the fictional branch and item type of [`record`].
+fn ready(path: &Path) -> ElzevirStore {
+    let store = open(path);
+    for (table, code) in [(CodeTable::Branch, "FICB"), (CodeTable::ItemType, "FICL")] {
+        store
+            .submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+                NamedCode {
+                    table,
+                    name: code.to_owned(),
+                    code: code.to_owned(),
+                },
+            ])))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    store
+}
+
+fn import(store: &ElzevirStore, file: &[u8], matching: Option<Matching>) {
+    let mut options = ImportOptions {
+        origin: Some("test-koha".into()),
+        matching,
+        ..ImportOptions::default()
+    };
+    if matching.is_some() {
+        options.reviewed = store
+            .readers()
+            .preview_import(file, options.clone())
+            .unwrap()
+            .scopes
+            .into_iter()
+            .map(|(_, scope)| scope)
+            .collect();
+    }
+    let report = import_marc21(file, store, &options).unwrap();
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert!(
+        report.item_failures.is_empty(),
+        "{:?}",
+        report.item_failures
+    );
+}
+
+/// `(barcode, label, note type)` of every Item note statement, in Item and statement order.
+fn stored_notes(store: &ElzevirStore) -> Vec<(String, String, Option<String>)> {
+    store
+        .readers()
+        .read(|c| {
+            let mut query = c.prepare(
+                "SELECT i.barcode, s.label, t.literal FROM statements s
+                 JOIN items i ON i.id = s.subject_id
+                 JOIN ontology_names p ON p.id = s.property AND p.name = 'note'
+                 LEFT JOIN statements t ON t.parent = s.id
+                 WHERE s.subject_kind = 4 ORDER BY i.id, s.position",
+            )?;
+            query
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+                .collect()
+        })
+        .unwrap()
+}
+
+/// `(barcode, $z, $x)` of every `952` of the exported catalog.
+fn exported_notes(store: &ElzevirStore) -> Vec<(String, Option<String>, Option<String>)> {
+    let mut out = Vec::new();
+    export_marc21(store, &mut out, &ExportOptions::default()).unwrap();
+    let raw = RecordRef::parse(&out, &Limits::default()).unwrap();
+    Record::from_ref(&raw)
+        .fields
+        .iter()
+        .filter_map(|field| match field {
+            Field::Data { tag, subfields, .. } if tag.as_bytes() == b"952" => {
+                let value = |code| {
+                    subfields
+                        .iter()
+                        .find(|subfield| subfield.code == code)
+                        .map(|subfield| String::from_utf8(subfield.value.clone()).unwrap())
+                };
+                Some((value(b'p').unwrap(), value(b'z'), value(b'x')))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn text(value: &str) -> String {
+    value.to_owned()
+}
+
+const NOTED: &[(u8, &str)] = &[(b'z', "Autografado"), (b'x', "Doação de 2025")];
+
+#[test]
+fn the_import_keeps_both_notes_as_statements_of_the_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ready(dir.path());
+    import(
+        &store,
+        &record(&[("FICT-N1", "869 F1", NOTED), ("FICT-N2", "869 F2", &[])]),
+        None,
+    );
+    assert_eq!(
+        stored_notes(&store),
+        [
+            (text("FICT-N1"), text("Autografado"), None),
+            (
+                text("FICT-N1"),
+                text("Doação de 2025"),
+                Some(text("internal"))
+            ),
+        ]
+    );
+    assert_eq!(
+        exported_notes(&store),
+        [
+            (
+                text("FICT-N1"),
+                Some(text("Autografado")),
+                Some(text("Doação de 2025"))
+            ),
+            (text("FICT-N2"), None, None),
+        ]
+    );
+}
+
+#[test]
+fn replacing_items_sets_the_notes_brought_and_keeps_the_others() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ready(dir.path());
+    import(
+        &store,
+        &record(&[("FICT-N1", "869 F1", NOTED), ("FICT-N2", "869 F2", &[])]),
+        None,
+    );
+    let matching = Matching {
+        items: ItemAction::Replace,
+        ..Matching::new(MatchRule::KohaBiblionumber)
+    };
+    import(
+        &store,
+        &record(&[
+            ("FICT-N1", "869 F1a", &[(b'z', "Dedicatória do autor")]),
+            ("FICT-N2", "869 F2a", &[(b'x', "Capa solta")]),
+        ]),
+        Some(matching),
+    );
+    // The changed call numbers make the export write each `952` from the store, so the
+    // notes it writes are the stored ones.
+    assert_eq!(
+        exported_notes(&store),
+        [
+            (
+                text("FICT-N1"),
+                Some(text("Dedicatória do autor")),
+                Some(text("Doação de 2025"))
+            ),
+            (text("FICT-N2"), None, Some(text("Capa solta"))),
+        ]
+    );
+}
+
+#[test]
+fn the_migration_reads_the_notes_of_items_stored_before_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ready(dir.path());
+    import(
+        &store,
+        &record(&[
+            ("FICT-N1", "869 F1", NOTED),
+            ("FICT-N2", "869 F2", &[(b'z', "Exemplar de consulta")]),
+        ]),
+        None,
+    );
+    let expected = stored_notes(&store);
+    assert_eq!(expected.len(), 3);
+    drop(store);
+    // The first Item lost its notes; the note changed on the second one stays as it is.
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "DELETE FROM statements WHERE subject_kind = 4
+               AND subject_id = (SELECT id FROM items WHERE barcode = 'FICT-N1');
+             UPDATE statements SET label = 'Só a da equipe'
+               WHERE subject_kind = 4
+                 AND subject_id = (SELECT id FROM items WHERE barcode = 'FICT-N2');
+             PRAGMA user_version = 156;",
+        )
+        .unwrap();
+    let store = open(dir.path());
+    assert_eq!(
+        stored_notes(&store),
+        [
+            (text("FICT-N1"), text("Autografado"), None),
+            (
+                text("FICT-N1"),
+                text("Doação de 2025"),
+                Some(text("internal"))
+            ),
+            (text("FICT-N2"), text("Só a da equipe"), None),
+        ]
+    );
+}

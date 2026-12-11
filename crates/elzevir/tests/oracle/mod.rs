@@ -8,8 +8,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
-    NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -193,6 +193,7 @@ impl Library {
                     copy_number: None,
                     status,
                     acquired_on: None,
+                    notes: ItemNotes::default(),
                 },
             }))),
         )

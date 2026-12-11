@@ -7,7 +7,7 @@
 )]
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, ItemData, ItemStatus,
+    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, ItemData, ItemNotes, ItemStatus,
     NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
@@ -85,6 +85,7 @@ fn item(store: &ElzevirStore, instance: InstanceId, barcode: &str) -> ItemId {
         copy_number: None,
         status: ItemStatus::default(),
         acquired_on: None,
+        notes: ItemNotes::default(),
     };
     match catalog(
         store,

@@ -998,7 +998,7 @@ fn item_field(item: &ItemData, base: Option<&Field>) -> Field {
         m.map(|m| format!("{}.{:02}", m.0 / 100, m.0 % 100))
     };
     let number = |n: i64| (n != 0).then(|| n.to_string());
-    let values: [(u8, Option<String>); 18] = [
+    let values: [(u8, Option<String>); 20] = [
         (b'0', number(item.status.withdrawn)),
         (b'1', number(item.status.lost)),
         (b'4', number(item.status.damaged)),
@@ -1016,7 +1016,9 @@ fn item_field(item: &ItemData, base: Option<&Field>) -> Field {
         (b't', item.copy_number.clone()),
         (b'h', item.issue_statement.clone()),
         (b'v', money(item.replacement_price)),
+        (b'x', item.notes.staff.clone()),
         (b'y', Some(item.item_type.clone())),
+        (b'z', item.notes.public.clone()),
     ];
     let mut record = Record {
         leader: [b' '; 24],

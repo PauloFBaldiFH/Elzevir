@@ -77,6 +77,44 @@ INSERT INTO biblio_metadata VALUES ('marcxml','{XML}',42);
     assert_eq!(value(1, b'9'), Some(b"12".as_slice()));
 }
 
+/// The two Item notes come from `itemnotes` and `itemnotes_nonpublic` into `952$z` and
+/// `$x` (item-batches.md, item 20).
+#[test]
+fn brings_the_public_and_the_staff_note_of_each_item() {
+    let source = format!(
+        "INSERT INTO items (itemnumber,biblionumber,barcode,itemnotes,itemnotes_nonpublic) VALUES \
+         (11,42,'FICT-N1','Autografado','Doação de 2025'),(12,42,'FICT-N2','',NULL);\n{}",
+        metadata(XML)
+    );
+    let records = prepare(source.as_bytes()).unwrap();
+    let (record, _) = records.first().unwrap();
+    let notes: Vec<_> = record
+        .fields
+        .iter()
+        .filter_map(|field| match field {
+            Field::Data { tag, subfields, .. } if tag.as_bytes() == b"952" => {
+                Some(b"zx".map(|code| {
+                    subfields
+                        .iter()
+                        .find(|subfield| subfield.code == code)
+                        .map(|subfield| String::from_utf8(subfield.value.clone()).unwrap())
+                }))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        notes,
+        [
+            [
+                Some("Autografado".to_owned()),
+                Some("Doação de 2025".to_owned())
+            ],
+            [None, None],
+        ]
+    );
+}
+
 #[test]
 fn structural_and_relational_errors_report_offsets_instead_of_source_values() {
     let metadata = metadata(XML);

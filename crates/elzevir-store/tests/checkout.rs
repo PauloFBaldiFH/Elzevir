@@ -176,22 +176,10 @@ impl Library {
             WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
                 instance: self.instance,
                 item: ItemData {
-                    issue_statement: None,
-                    enumeration: None,
-                    chronology: None,
                     barcode: Some(barcode.to_owned()),
-                    inventory_number: None,
-                    home_branch: "B1".to_owned(),
-                    holding_branch: "B1".to_owned(),
-                    item_type: "P1".to_owned(),
-                    call_number: None,
-                    location: None,
-                    collection: None,
-                    price: None,
                     replacement_price,
-                    copy_number: None,
                     status,
-                    acquired_on: None,
+                    ..ItemData::new("B1", "P1")
                 },
             }))),
         )
@@ -2340,22 +2328,9 @@ fn the_reports_match_the_counts_read_from_the_tables() {
             WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
                 instance: library.instance,
                 item: ItemData {
-                    issue_statement: None,
-                    enumeration: None,
-                    chronology: None,
                     barcode: Some(barcode.to_owned()),
-                    inventory_number: None,
-                    home_branch: "B1".to_owned(),
-                    holding_branch: "B1".to_owned(),
-                    item_type: "P1".to_owned(),
                     call_number: call_number.map(str::to_owned),
-                    location: None,
-                    collection: None,
-                    price: None,
-                    replacement_price: None,
-                    copy_number: None,
-                    status: ItemStatus::default(),
-                    acquired_on: None,
+                    ..ItemData::new("B1", "P1")
                 },
             }))),
         )

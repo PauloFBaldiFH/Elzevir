@@ -8,9 +8,9 @@
 )]
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, ItemData, ItemState, ItemStatus,
-    ItemView, NewContribution, NewIdentifier, NewInstance, NewItem, NewRecord, NewSubject,
-    NewWorkRelation,
+    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, ItemData, ItemNotes, ItemState,
+    ItemStatus, ItemView, NewContribution, NewIdentifier, NewInstance, NewItem, NewRecord,
+    NewSubject, NewWorkRelation,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -168,6 +168,7 @@ fn item_data(barcode: &str) -> ItemData {
         copy_number: None,
         status: ItemStatus::default(),
         acquired_on: None,
+        notes: ItemNotes::default(),
     }
 }
 

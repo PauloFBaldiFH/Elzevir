@@ -943,6 +943,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_vendor_keys.sql"),
     include_str!("record_lists.sql"),
     include_str!("print_settings.sql"),
+    // 157: the Item notes of the source records (item-batches.md, item 20); data only.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1032,6 +1034,9 @@ pub(crate) const HOSTS_VERSION: i64 = 143;
 /// The migration that indexes named parts (`774`) and rebuilds the whole index of parts
 /// and hosts.
 pub(crate) const PARTS_VERSION: i64 = 146;
+/// The migration that gives stored Items the notes of their source records
+/// (item-batches.md, item 20).
+const ITEM_NOTES_VERSION: i64 = 157;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1205,6 +1210,9 @@ fn apply_migrations(
             }
             if version == PARTS_VERSION {
                 crate::host_links::backfill(&tx)?;
+            }
+            if version == ITEM_NOTES_VERSION {
+                crate::catalog::backfill_item_notes(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

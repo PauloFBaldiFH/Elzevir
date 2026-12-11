@@ -7,7 +7,9 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::catalog::{CatalogCommand, CatalogOutput, ItemData, ItemStatus, NewItem};
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, ItemData, ItemNotes, ItemStatus, NewItem,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::item_codes;
@@ -101,6 +103,7 @@ fn item(code: &str, barcode: &str, location: &str) -> NewItem {
             copy_number: None,
             status: ItemStatus::default(),
             acquired_on: None,
+            notes: ItemNotes::default(),
         },
     }
 }

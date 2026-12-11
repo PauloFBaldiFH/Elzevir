@@ -78,6 +78,7 @@ New local notes have staff access by default. The recipe can preserve the existi
 | status | `$7`, `$4`, `$1`, `$0`, `$5` (number, 0 = normal) | `notforloan`, `damaged`, `itemlost`, `withdrawn`, `restricted` |
 | price, replacement price | `$g`, `$v` (cents; nonnumeric values are ignored) | `price`, `replacementprice` |
 | acquisition date | `$d` | `dateaccessioned` |
+| public note, staff note | `$z`, `$x` (each a `bf:note` statement of the Item, the staff one with the note type "internal"; [item batches](item-batches.md), items 19 and 20) | `itemnotes`, `itemnotes_nonpublic` |
 
 An unambiguous link between the barcode in `876$p` and an `863` via `$8` provides enumeration (`863$a–h`) and chronology (`863$i–m`) in dedicated fields. With a known installation, `952$9` identifies the item at that source. The other `952` subfields include data Koha calculates or maintains itself (`$6` call number sort key, `$l`, `$m`, `$s`, `$r`, `$w`, `$q` for circulation and control). They do not become columns and remain in the original record.
 

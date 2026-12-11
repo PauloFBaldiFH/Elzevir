@@ -14,8 +14,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, ItemData, ItemStatus, NewInstance, NewItem, NewRecord,
-    RecordItems,
+    CatalogCommand, CatalogOutput, ItemData, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, OverdueNoticeRule, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -660,22 +659,8 @@ fn stock(data: &Path) {
         WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
             instance,
             item: ItemData {
-                issue_statement: None,
-                enumeration: None,
-                chronology: None,
                 barcode: Some("0001".to_owned()),
-                inventory_number: None,
-                home_branch: "B2".to_owned(),
-                holding_branch: "B2".to_owned(),
-                item_type: "P1".to_owned(),
-                call_number: None,
-                location: None,
-                collection: None,
-                price: None,
-                replacement_price: None,
-                copy_number: None,
-                status: ItemStatus::default(),
-                acquired_on: None,
+                ..ItemData::new("B2", "P1")
             },
         }))),
     );

@@ -23,6 +23,7 @@ use crate::matching::Matching;
 use crate::material::Material;
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
 use crate::repository::DigitalCollectionId;
+pub use elzevir_domain::item_note::ItemNotes;
 use elzevir_domain::statement::{Description, EntityRef, Statement, StatementRefusal};
 
 /// Catalog commands.
@@ -1001,6 +1002,35 @@ pub struct ItemData {
     pub status: ItemStatus,
     /// Date of acquisition, ISO 8601 as written.
     pub acquired_on: Option<String>,
+    /// The public and the staff note (Koha `952$z` and `952$x`; item-batches.md, item 19).
+    #[serde(default, skip_serializing_if = "ItemNotes::is_empty")]
+    pub notes: ItemNotes,
+}
+
+impl ItemData {
+    /// An Item of `item_type` at `branch`, its home and current branch, with nothing else.
+    #[must_use]
+    pub fn new(branch: &str, item_type: &str) -> Self {
+        Self {
+            issue_statement: None,
+            enumeration: None,
+            chronology: None,
+            barcode: None,
+            inventory_number: None,
+            home_branch: branch.to_owned(),
+            holding_branch: branch.to_owned(),
+            item_type: item_type.to_owned(),
+            call_number: None,
+            location: None,
+            collection: None,
+            price: None,
+            replacement_price: None,
+            copy_number: None,
+            status: ItemStatus::default(),
+            acquired_on: None,
+            notes: ItemNotes::default(),
+        }
+    }
 }
 
 /// What a catalog command created.

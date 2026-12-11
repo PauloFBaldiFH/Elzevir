@@ -22,6 +22,7 @@ pub mod guarantor;
 pub mod hold;
 pub mod holds_to_pull;
 pub mod inventory;
+pub mod item_note;
 pub mod labels;
 pub mod length;
 pub mod long_overdue;

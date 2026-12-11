@@ -17,8 +17,8 @@ use axum::http::{Request, Response, StatusCode, header};
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::catalog::AuthorityRole;
 use elzevir_app::catalog::{
-    InstanceView, ItemData, ItemStatus, ItemView, NewContribution, NewIdentifier, NewInstance,
-    NewNote, NewRecord,
+    InstanceView, ItemData, ItemNotes, ItemStatus, ItemView, NewContribution, NewIdentifier,
+    NewInstance, NewNote, NewRecord,
 };
 use elzevir_app::drafts::{
     Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult,
@@ -213,6 +213,7 @@ fn stored(instance: i64) -> StoredRecord {
                 copy_number: None,
                 status: ItemStatus::default(),
                 acquired_on: None,
+                notes: ItemNotes::default(),
             }]
             .into(),
             source: None,

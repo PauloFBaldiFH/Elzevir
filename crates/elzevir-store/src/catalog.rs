@@ -7,9 +7,9 @@ use crate::authority_unlink::unlink_authority;
 use crate::authority_unused::delete_authorities;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
-    CodeLists, HubLink, InstanceView, ItemData, ItemState, ItemStatus, ItemView, Movement,
-    NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote, NewRecord,
-    NewSubject, NewWorkRelation, RecentInstance,
+    CodeLists, HubLink, InstanceView, ItemData, ItemNotes, ItemState, ItemStatus, ItemView,
+    Movement, NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote,
+    NewRecord, NewSubject, NewWorkRelation, RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::history::touched;
@@ -28,7 +28,7 @@ use crate::authority_matching::{self, Usage};
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
-use elzevir_domain::statement::{EntityKind, EntityRef};
+use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -1110,6 +1110,47 @@ pub(crate) fn backfill_item_issues(c: &Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Gives the Items stored before they had notes the `952$z` and `$x` of their source
+/// record (item-batches.md, item 20), found by a barcode met once in that record, as
+/// [`backfill_item_issues`] finds them. A kind of note the Item already has stays.
+pub(crate) fn backfill_item_notes(c: &Connection) -> Result<(), StoreError> {
+    let mut sources = c.prepare("SELECT instance_id,record FROM source_records")?;
+    let mut rows = sources.query([])?;
+    let mut holder = c.prepare("SELECT id FROM items WHERE instance_id=?1 AND barcode=?2")?;
+    while let Some(row) = rows.next()? {
+        let instance: i64 = row.get(0)?;
+        let bytes: Vec<u8> = row.get(1)?;
+        let items = elzevir_app::marc_mapping::source_items(&bytes);
+        let mut counts = std::collections::BTreeMap::new();
+        for barcode in items.iter().filter_map(|i| i.barcode.as_ref()) {
+            *counts.entry(barcode).or_insert(0) += 1;
+        }
+        for item in items.iter().filter(|item| !item.notes.is_empty()) {
+            if let Some(barcode) = &item.barcode
+                && counts.get(barcode) == Some(&1)
+                && let Some(id) = holder
+                    .query_row(params![instance, barcode], |r| r.get(0))
+                    .optional()?
+            {
+                let subject = EntityRef {
+                    entity: EntityKind::Item,
+                    id,
+                };
+                let has = ItemNotes::of(&crate::statements::read_statements(c, subject)?);
+                let missing = ItemNotes {
+                    public: item.notes.public.clone().filter(|_| has.public.is_none()),
+                    staff: item.notes.staff.clone().filter(|_| has.staff.is_none()),
+                };
+                store_notes(c, ItemId(id), &missing).map_err(|failed| match failed {
+                    CommandFailed::Storage(error) => error,
+                    other => StoreError::Sqlite(format!("Item {id} notes: {other}")),
+                })?;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn store_issue(c: &Connection, id: ItemId, item: &ItemData) -> Result<(), StoreError> {
     if item.issue_statement.is_some() || item.enumeration.is_some() || item.chronology.is_some() {
         c.execute("INSERT INTO item_issues(item_id,enumeration,chronology,statement) VALUES(?1,?2,?3,?4)
@@ -1117,6 +1158,29 @@ pub(crate) fn store_issue(c: &Connection, id: ItemId, item: &ItemData) -> Result
          statement=coalesce(excluded.statement,statement)",params![id.0,item.enumeration,item.chronology,item.issue_statement])?;
     }
     Ok(())
+}
+
+/// Sets the notes an imported Item brings on its statements (item-batches.md, item 20); a
+/// note it does not bring stays as it was.
+pub(crate) fn store_notes(
+    connection: &Connection,
+    id: ItemId,
+    notes: &ItemNotes,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    if notes.is_empty() {
+        return Ok(());
+    }
+    let subject = EntityRef {
+        entity: EntityKind::Item,
+        id: id.0,
+    };
+    let current = crate::statements::read_statements(connection, subject)?;
+    let notes: Vec<Statement> = notes
+        .set_on(&current)
+        .into_iter()
+        .filter(|statement| statement.property == "note")
+        .collect();
+    crate::statements::replace_property(connection, subject, "note", &notes)
 }
 
 /// Stores an imported Item.
@@ -1167,6 +1231,7 @@ pub(crate) fn insert_item(
         Ok(_) => {
             let id = ItemId(connection.last_insert_rowid());
             store_issue(connection, id, item)?;
+            store_notes(connection, id, &item.notes)?;
             Ok(id)
         }
         Err(e) if is_constraint(&e) => Err(refused(CatalogRefusal::BarcodeTaken(
