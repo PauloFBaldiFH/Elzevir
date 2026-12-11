@@ -1411,6 +1411,7 @@ fn item_list_output(
                 label: item.0.to_string(),
                 result: ItemResult::Changed {
                     columns: columns.clone(),
+                    circulation: elzevir_app::item_status::ItemStatusChanged::default(),
                 },
             })
             .collect(),

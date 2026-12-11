@@ -47,11 +47,15 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
 ### Statuses (part a2)
 
-15. The form offers the five statuses of an Item (not for loan, damaged, lost, withdrawn and restricted), each with "No change", 0 or the named numbers ([lost items](../circulation/lost-items.md), item 2).
+15. The form offers the five statuses of an Item (not for loan, damaged, lost, withdrawn and restricted), each with "No change", 0 or the named numbers ([lost items](../circulation/lost-items.md), item 2). Restricted has no names in Elzevir yet, so it offers 0 and 1 with its generic name. The command takes numbers from 0 to 99, as the desk does.
 16. Statuses change by the rules of [lost items](../circulation/lost-items.md), items 4 to 8, run once per Item, as the desk does. Koha's batch modification calls `LostItem` with `batchmod`, which is in `MarkLostItemsAsReturned` by default:
     - marking lost an Item on loan charges the patron and ends the loan;
     - an open transfer is cancelled;
-    - a lost Item set back to 0 is found ([lost items](../circulation/lost-items.md), items 9 to 15), with the desk's branch taken as no desk (the Item's branch).
+    - a lost Item set back to 0 is found ([lost items](../circulation/lost-items.md), items 9 to 15), with the desk's branch taken as no desk (the Item's branch);
+    - `batch_update` calls `LostItem` only when an Item goes from 0 to lost, after writing the other fields, so a change from one lost number to another changes the number alone (no transfer is cancelled, unlike the desk), and the charge uses the replacement price and branch the same batch sets;
+    - each status keeps the moment it went from 0 to a number and loses it at 0, as at the desk; a status written with the number it had is not written at all, so the Instance's availability is not touched.
+
+    The command carries the moment of the change, given by the server, as the desk's does. The result lists, per Item, what the rules did: the charges, the loan ended, the transfer cancelled, the refunds of a found Item.
 17. A status change needs the circulation permission as well, as the desk does. Without it, the status fields are not offered, and a hand-made request that carries one is refused whole (403).
 18. Koha's batch form also has "Mark items returned" and "Exclude from local holds priority". Elzevir does not have Koha's local holds priority (`LocalHoldsPriority`, off by default), so that box is left out. "Mark items returned" ends the loans of the listed Items at the Item's branch without a checkin, so no fine is calculated and no hold is filled (Koha: `MarkIssueReturned`, not `AddReturn`). It needs the circulation permission and is listed in the result as "returned".
 

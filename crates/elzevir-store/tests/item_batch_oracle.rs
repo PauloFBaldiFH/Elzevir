@@ -96,6 +96,13 @@ fn recording() -> (String, Vec<Scenario>) {
     (records, scenarios)
 }
 
+/// A fixed moment, as the web gives one.
+fn now() -> jiff::Zoned {
+    "2026-12-11T09:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap()
+}
+
 fn run(store: &ElzevirStore, command: CatalogCommand) -> CatalogOutput {
     let output = store
         .submit(WriteCommand::Catalog(command))
@@ -251,7 +258,7 @@ fn a_barcode_list_changes_the_items_koha_changes() {
             })
             .collect();
 
-        let change = ItemListChange::new(items, sets(&store, &scenario.change)).unwrap();
+        let change = ItemListChange::new(items, sets(&store, &scenario.change), now()).unwrap();
         let CatalogOutput::ItemListChanged(outcomes) =
             run(&store, CatalogCommand::ChangeItemList(Box::new(change)))
         else {
@@ -263,7 +270,7 @@ fn a_barcode_list_changes_the_items_koha_changes() {
             assert_eq!(&stored(&store, barcode), after, "{name}: {barcode}");
             let outcome = outcomes.iter().find(|outcome| outcome.label == *barcode);
             let changed = match outcome.map(|outcome| &outcome.result) {
-                Some(ItemResult::Changed { columns }) => {
+                Some(ItemResult::Changed { columns, .. }) => {
                     columns_changed += columns.len();
                     true
                 }
