@@ -1,0 +1,19 @@
+{# Accepting a link to share a patron's list (docs/specs/opac/lists.md, item 23). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-list-invitation-title") }}{% endblock %}
+{% block content %}
+<div class="content-reading opac-lists opac-list-invitation">
+<p class="eyebrow"><a href="/conta/listas">{{ t.get("opac-own-lists-title") }}</a></p>
+<h1>{{ t.get("opac-list-invitation-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(url) = href %}<p><a class="button-link" href="{{ url }}">{{ t.get("opac-list-invitation-open") }}</a></p>{% endif %}
+{% if let Some(invited) = invited %}
+<form class="panel opac-own-form" method="post" action="/conta/listas/convite">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="chave" value="{{ invited.key }}">
+  <p>{{ invited.text }}</p>
+  <button type="submit">{{ t.get("opac-list-invitation-accept") }}</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

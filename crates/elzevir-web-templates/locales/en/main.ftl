@@ -248,6 +248,11 @@ list-error-too-many-entries = A list holds at most 5,000 titles.
 list-error-too-many-lists = A reader keeps at most 100 lists.
 list-error-unknown = This list no longer exists.
 list-error-owner-only = Only the owner of this list may do this.
+list-error-too-many-links = A list has at most 20 links waiting. Cancel the links first.
+list-error-too-many-sharees = A list is shared with at most 50 people.
+list-error-link-gone = This link no longer works; ask for a new one.
+list-error-own-list = This list is already yours.
+list-error-already-shared = This list is already shared with you.
 list-error-unknown-instance = One of these records is no longer in the catalog.
 tool-library-lists = Library lists
 library-lists-title = Library lists
@@ -340,6 +345,23 @@ opac-own-list-delete-warning = The list goes for you and for the people you shar
 opac-own-list-delete-confirm = Delete the list
 opac-account-lists = My lists
 opac-own-list-added = The titles were saved to this list.
+opac-own-list-share-title = Share
+opac-own-list-share-hint = Make a link and send it to one person as you like. It works once, for 14 days; whoever opens it sees the list's name and your given name.
+opac-own-list-share = Make a link
+opac-own-list-link-made = Here is the link. Copy it and send it to the person you want to share the list with.
+opac-own-list-link-label = Invitation link
+opac-own-list-links-waiting = { $count ->
+    [one] One link is waiting.
+   *[other] { $count } links are waiting.
+}
+opac-own-list-links-cancel = Cancel the links
+opac-own-list-links-cancelled = The links that were waiting no longer work.
+opac-own-list-accepted = The list is now shared with you.
+opac-list-invitation-title = Invitation to a list
+opac-list-invitation-from = { $name } shares the list “{ $list }” with you.
+opac-list-invitation-list = You are invited to share the list “{ $list }”.
+opac-list-invitation-accept = Accept
+opac-list-invitation-open = Open the list
 opac-list-save-to = Save to a list
 opac-list-save-selected = Save selected to a list
 opac-list-pick = Select “{ $title }”

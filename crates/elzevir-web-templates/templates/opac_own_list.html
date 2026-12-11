@@ -1,4 +1,4 @@
-{# One of a patron's lists: its owner's or a sharee's view (docs/specs/opac/lists.md, items 17 and 18). #}
+{# One of a patron's lists: its owner's or a sharee's view (docs/specs/opac/lists.md, items 17, 18 and 22). #}
 {% extends "base.html" %}
 {% block title %}{{ name }}{% endblock %}
 {% block content %}
@@ -6,6 +6,8 @@
 <h1>{{ name }}</h1>
 {% if let Some(owner) = owner %}<p class="muted">{{ owner }}</p>{% endif %}
 {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{# The link just made shows once, by the notice: the server keeps only its key's hash (item 22). #}
+{% if let Some(sharing) = sharing %}{% if let Some(link) = sharing.link %}<label class="opac-list-field opac-list-link" for="own-list-link"><span>{{ t.get("opac-own-list-link-label") }}</span><input id="own-list-link" type="text" value="{{ link }}" readonly></label>{% endif %}{% endif %}
 <div class="opac-list-bar">
   <p class="muted">{{ count }}</p>
   <form class="opac-list-sort" method="get" action="{{ href }}">
@@ -49,6 +51,23 @@
   </fieldset>
   <button type="submit">{{ t.get("opac-own-list-save") }}</button>
 </form>
+{% if let Some(sharing) = sharing %}
+<section class="panel opac-own-form opac-list-share" aria-labelledby="own-list-share-title">
+  <h2 id="own-list-share-title">{{ t.get("opac-own-list-share-title") }}</h2>
+  <p class="muted">{{ t.get("opac-own-list-share-hint") }}</p>
+  <form method="post" action="{{ href }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="acao" value="compartilhar">
+    <button type="submit">{{ t.get("opac-own-list-share") }}</button>
+  </form>
+  {% if let Some(waiting) = sharing.waiting %}<form class="opac-list-links" method="post" action="{{ href }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="acao" value="cancelar_convites">
+    <span class="muted">{{ waiting }}</span>
+    <button type="submit" class="quiet">{{ t.get("opac-own-list-links-cancel") }}</button>
+  </form>{% endif %}
+</section>
+{% endif %}
 <details class="content-remove">
   <summary>{{ t.get("opac-own-list-delete") }}</summary>
   <form method="post" action="{{ href }}/apagar">

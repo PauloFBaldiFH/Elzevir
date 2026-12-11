@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A reader's own lists in their account through the running server
-//! (docs/specs/opac/lists.md, items 15, 17, 18 and 19).
+//! (docs/specs/opac/lists.md, items 15, 17 to 19, 22 and 23).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -611,5 +611,177 @@ fn saving_to_owned_and_shared_lists(address: SocketAddr, club: ListId) {
             &format!("csrf={bia_token}&registro=1&lista={}", club.0),
         ),
         403,
+    );
+}
+
+/// The value of the invitation link's box, and its path on the OPAC.
+fn invitation_link(page: &str) -> (String, String) {
+    let link = page
+        .split_once("id=\"own-list-link\" type=\"text\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned();
+    let path = link
+        .strip_prefix("https://opac.example.org")
+        .unwrap()
+        .to_owned();
+    (link, path)
+}
+
+#[test]
+fn an_owner_shares_a_list_by_a_link_that_works_once() {
+    let data = tempfile::tempdir().unwrap();
+    let club = library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[opac]\nlist_sharing = true\naddress = \"https://opac.example.org/\"\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let page = format!("/conta/listas/{}", club.0);
+
+    // Ana makes a link and sees it once; the page then counts it as waiting (item 22).
+    let ana = reader(address, "000123");
+    let owned = get(address, &page, &ana);
+    assert!(owned.contains("value=\"compartilhar\""), "{owned}");
+    assert!(!owned.contains("waiting"));
+    let token = csrf(&owned).to_owned();
+    let made = post(
+        address,
+        &page,
+        &ana,
+        &format!("csrf={token}&acao=compartilhar"),
+    );
+    assert_status(&made, 200);
+    assert!(made.contains("Here is the link."), "{made}");
+    let (link, path) = invitation_link(&made);
+    assert_eq!(link.len(), "https://opac.example.org".len() + path.len());
+    assert!(path.starts_with("/conta/listas/convite?chave="), "{path}");
+    assert_eq!(path.len(), "/conta/listas/convite?chave=".len() + 64);
+    let again = get(address, &page, &ana);
+    assert!(again.contains("One link is waiting."), "{again}");
+    assert!(!again.contains(&path), "the link shows once");
+
+    // Bia shares the list: no "Share", and the link is not hers to accept.
+    let bia = reader(address, "000456");
+    let hers = get(address, &page, &bia);
+    assert!(!hers.contains("value=\"compartilhar\""));
+    let bia_token = csrf(&get(address, "/conta/listas", &bia)).to_owned();
+    assert_status(
+        &post(
+            address,
+            &page,
+            &bia,
+            &format!("csrf={bia_token}&acao=compartilhar"),
+        ),
+        403,
+    );
+    let shared_already = get(address, &path, &bia);
+    assert_status(&shared_already, 409);
+    assert!(shared_already.contains("This list is already shared with you."));
+    let yours = get(address, &path, &ana);
+    assert_status(&yours, 409);
+    assert!(
+        yours.contains("This list is already yours.")
+            && yours.contains(&format!("href=\"{page}\""))
+    );
+
+    caio_accepts_the_link(address, &path, &page);
+
+    // Cancelling makes every waiting link stop working.
+    let second = post(
+        address,
+        &page,
+        &ana,
+        &format!("csrf={token}&acao=compartilhar"),
+    );
+    let (_, second_path) = invitation_link(&second);
+    let cancelled = post(
+        address,
+        &page,
+        &ana,
+        &format!("csrf={token}&acao=cancelar_convites"),
+    );
+    assert_eq!(
+        location(&cancelled),
+        format!("{page}?aviso=convites_cancelados")
+    );
+    let gone = get(address, &second_path, &bia);
+    assert_status(&gone, 410);
+    assert!(gone.contains("This link no longer works; ask for a new one."));
+}
+
+/// Caio signs in from the link, comes back to it, accepts it, and the link stops
+/// working (item 23).
+fn caio_accepts_the_link(address: SocketAddr, path: &str, page: &str) {
+    let visitor = get(address, path, "");
+    let sign_in = location(&visitor).to_owned();
+    assert!(
+        sign_in.starts_with("/conta/entrar?voltar=%2Fconta%2Flistas%2Fconvite%3Fchave%3D"),
+        "{sign_in}"
+    );
+    let (caio, back) = reader_back(address, "000789", &sign_in);
+    assert_eq!(back, path);
+    let invited = get(address, path, &caio);
+    assert_status(&invited, 200);
+    assert!(
+        invited.contains("Ana shares the list “Reading club” with you."),
+        "{invited}"
+    );
+    let token = csrf(&invited).to_owned();
+    let key = path.split_once("chave=").unwrap().1;
+    assert_status(
+        &post(
+            address,
+            "/conta/listas/convite",
+            &caio,
+            &format!("csrf=x&chave={key}"),
+        ),
+        403,
+    );
+    let accepted = post(
+        address,
+        "/conta/listas/convite",
+        &caio,
+        &format!("csrf={token}&chave={key}"),
+    );
+    assert_eq!(location(&accepted), format!("{page}?aviso=aceita"));
+    let shared = get(address, &format!("{page}?aviso=aceita"), &caio);
+    assert!(
+        shared.contains("The list is now shared with you."),
+        "{shared}"
+    );
+    assert!(get(address, "/conta/listas", &caio).contains("Shared by Ana"));
+    let used = get(address, path, &caio);
+    assert_status(&used, 410);
+    assert_status(
+        &get(address, "/conta/listas/convite?chave=nothing", &caio),
+        410,
+    );
+}
+
+#[test]
+fn sharing_is_off_unless_the_library_turns_it_on() {
+    let data = tempfile::tempdir().unwrap();
+    let club = library(data.path());
+    let (_server, address) = start(data.path());
+    let page = format!("/conta/listas/{}", club.0);
+    let ana = reader(address, "000123");
+    let owned = get(address, &page, &ana);
+    assert!(!owned.contains("value=\"compartilhar\""));
+    let token = csrf(&owned).to_owned();
+    for action in ["compartilhar", "cancelar_convites"] {
+        assert_status(
+            &post(address, &page, &ana, &format!("csrf={token}&acao={action}")),
+            404,
+        );
+    }
+    let key = "0".repeat(64);
+    assert_status(
+        &get(address, &format!("/conta/listas/convite?chave={key}"), &ana),
+        404,
     );
 }
