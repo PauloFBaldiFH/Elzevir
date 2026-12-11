@@ -18,8 +18,7 @@ use crate::subscriptions::SubscriptionLanguage;
 
 /// The columns of `subscription` whose values Elzevir does not keep, in the order the
 /// report lists them (item 26); a value counts when it is not empty and not 0.
-const LEFT_OUT: [&str; 12] = [
-    "aqbooksellerid",
+const LEFT_OUT: [&str; 11] = [
     "cost",
     "aqbudgetid",
     "letter",
@@ -86,6 +85,8 @@ pub struct KohaSubscriptionRow {
     pub skip_numbers: bool,
     /// `closed`.
     pub closed: bool,
+    /// `aqbooksellerid`, its vendor.
+    pub vendor: Option<u64>,
     /// The columns of [`LEFT_OUT`] that hold a value.
     pub left_out: Vec<&'static str>,
 }
@@ -121,6 +122,9 @@ pub struct KohaSubscription {
     pub in_unit: Count,
     /// Whether it is closed.
     pub closed: bool,
+    /// Koha's vendor `id`, switched before (docs/specs/acquisitions/vendors.md, item 13).
+    #[serde(default)]
+    pub vendor: Option<u64>,
 }
 
 /// Why a Koha subscription does not come (item 25.3).
@@ -201,6 +205,7 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             irregularity: text(row, "irregularity"),
             skip_numbers: flag("skip_serialseq"),
             closed: flag("closed"),
+            vendor: number(text(row, "aqbooksellerid").as_deref()),
             left_out: LEFT_OUT
                 .into_iter()
                 .filter(|column| is_set(row, column))
@@ -378,6 +383,7 @@ fn subscription(
         terms,
         in_unit,
         closed: row.closed,
+        vendor: row.vendor,
     })
 }
 

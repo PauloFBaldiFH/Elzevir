@@ -1146,7 +1146,7 @@ INSERT INTO `subscription` VALUES
         "serial subscriptions: 0 written, 0 found again from an earlier switch, 2 left out",
         "serial subscription 2 left out: it has no frequency the switch brings",
         "serial subscription 1 left out: its record did not arrive",
-        "serial subscription 1: not kept, bring by hand if needed: aqbooksellerid, cost",
+        "serial subscription 1: not kept, bring by hand if needed: cost",
         "serial subscription 1: irregular issues that are not positions, dropped: x",
         "serial subscription 1: locale \"fr-FR\" became the library's language",
     ] {
