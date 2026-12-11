@@ -110,6 +110,10 @@ pub use rules::{
 pub use search_filters::{
     KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
 };
+pub use serials::issues::{
+    IssueLeftOut, IssuesRead, KohaHistoryRow, KohaIssue, KohaIssues, KohaSerialItemRow,
+    KohaSerialRow,
+};
 pub use serials::subscriptions::{
     KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
 };
@@ -493,6 +497,12 @@ pub struct KohaPlan {
     pub serial_patterns: Vec<KohaPatternRow>,
     /// The serial subscriptions (subscriptions.md, item 25).
     pub subscriptions: Vec<KohaSubscriptionRow>,
+    /// The issues of the subscriptions (receiving.md, item 24).
+    pub serials: Vec<KohaSerialRow>,
+    /// The links of Items to issues (receiving.md, item 24.3).
+    pub serial_items: Vec<KohaSerialItemRow>,
+    /// The received and missing lists (receiving.md, item 24.4).
+    pub subscription_histories: Vec<KohaHistoryRow>,
     /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
     pub suggestions: Vec<KohaSuggestionRow>,
     /// The rows of `currency` (budgets.md, item 7).
@@ -621,6 +631,7 @@ pub fn plan_with(
     uploads::read(&tables.rows, &mut plan);
     serials::read(&tables.rows, &mut plan);
     serials::subscriptions::read(&tables.rows, &mut plan);
+    serials::issues::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
     currencies::read(&tables.rows, &mut plan);
     budgets::read(&tables.rows, &mut plan);
