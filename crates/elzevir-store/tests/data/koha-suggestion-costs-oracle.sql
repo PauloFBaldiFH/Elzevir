@@ -1,0 +1,143 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Fictional purchase suggestions with a fund, a price and a currency, recorded from the
+-- Koha oracle for docs/specs/acquisitions/budgets.md, items 21 and 22, with
+-- tools/koha-parity/suggestion_costs_switch.pl: Koha's own `AddBudgetPeriod`, `AddBudget`
+-- and `Koha::Suggestion->store` stored them, with a fictional branch and an archived
+-- fictional currency, in a transaction undone afterward (Koha 26.05.05, 2026-12-11).
+-- REAL and USD are the copy's own currencies, which the suggestions name.
+CREATE TABLE `branches` (
+  `branchcode` varchar(10) NOT NULL DEFAULT '' COMMENT 'a unique key assigned to each branch',
+  `branchname` longtext NOT NULL COMMENT 'the name of your library or branch',
+  `branchaddress1` longtext DEFAULT NULL COMMENT 'the first address line of for your library or branch',
+  `branchaddress2` longtext DEFAULT NULL COMMENT 'the second address line of for your library or branch',
+  `branchaddress3` longtext DEFAULT NULL COMMENT 'the third address line of for your library or branch',
+  `branchzip` varchar(25) DEFAULT NULL COMMENT 'the zip or postal code for your library or branch',
+  `branchcity` longtext DEFAULT NULL COMMENT 'the city or province for your library or branch',
+  `branchstate` longtext DEFAULT NULL COMMENT 'the state for your library or branch',
+  `branchcountry` mediumtext DEFAULT NULL COMMENT 'the county for your library or branch',
+  `branchphone` longtext DEFAULT NULL COMMENT 'the primary phone for your library or branch',
+  `branchfax` longtext DEFAULT NULL COMMENT 'the fax number for your library or branch',
+  `branchemail` longtext DEFAULT NULL COMMENT 'the primary email address for your library or branch',
+  `branchillemail` longtext DEFAULT NULL COMMENT 'the ILL staff email address for your library or branch',
+  `branchreplyto` longtext DEFAULT NULL COMMENT 'the email to be used as a Reply-To',
+  `branchreturnpath` longtext DEFAULT NULL COMMENT 'the email to be used as Return-Path',
+  `branchurl` longtext DEFAULT NULL COMMENT 'the URL for your library or branch''s website',
+  `issuing` tinyint(4) DEFAULT NULL COMMENT 'unused in Koha',
+  `branchip` varchar(15) DEFAULT NULL COMMENT 'the IP address for your library or branch',
+  `branchnotes` longtext DEFAULT NULL COMMENT 'notes related to your library or branch',
+  `geolocation` varchar(255) DEFAULT NULL COMMENT 'geolocation of your library',
+  `marcorgcode` varchar(16) DEFAULT NULL COMMENT 'MARC Organization Code, see http://www.loc.gov/marc/organizations/orgshome.html, when empty defaults to syspref MARCOrgCode',
+  `pickup_location` tinyint(1) NOT NULL DEFAULT 1 COMMENT 'the ability to act as a pickup location',
+  `public` tinyint(1) NOT NULL DEFAULT 1 COMMENT 'whether this library should show in the opac',
+  `opacuserjs` longtext DEFAULT NULL COMMENT 'branch specific javascript for the OPAC',
+  `opacusercss` longtext DEFAULT NULL COMMENT 'branch specific css for the OPAC',
+  PRIMARY KEY (`branchcode`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `branches` VALUES ('FICT','Biblioteca Ficticia',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,1,1,NULL,NULL);
+CREATE TABLE `currency` (
+  `currency` varchar(10) NOT NULL DEFAULT '',
+  `symbol` varchar(5) DEFAULT NULL,
+  `isocode` varchar(5) DEFAULT NULL,
+  `timestamp` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `rate` float(15,5) DEFAULT NULL,
+  `active` tinyint(1) DEFAULT NULL,
+  `archived` tinyint(1) DEFAULT 0,
+  `p_sep_by_space` tinyint(1) DEFAULT 0,
+  `p_cs_precedes` tinyint(1) DEFAULT 1,
+  PRIMARY KEY (`currency`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `currency` VALUES ('FICEUR','E','EUR','2026-12-11 04:38:50',6.25,0,1,0,1),('REAL','R$','','2026-02-19 20:13:33',1,1,0,NULL,0),('USD','$','','2026-02-19 20:13:08',1,NULL,0,NULL,1);
+CREATE TABLE `aqbudgetperiods` (
+  `budget_period_id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'primary key and unique number assigned by Koha',
+  `budget_period_startdate` date NOT NULL COMMENT 'date when the budget starts',
+  `budget_period_enddate` date NOT NULL COMMENT 'date when the budget ends',
+  `budget_period_active` tinyint(1) DEFAULT 0 COMMENT 'whether this budget is active or not (1 for yes, 0 for no)',
+  `budget_period_description` longtext DEFAULT NULL COMMENT 'description assigned to this budget',
+  `budget_period_total` decimal(28,6) DEFAULT NULL COMMENT 'total amount available in this budget',
+  `budget_period_locked` tinyint(1) DEFAULT NULL COMMENT 'whether this budget is locked or not (1 for yes, 0 for no)',
+  `sort1_authcat` varchar(10) DEFAULT NULL COMMENT 'statistical category for this budget',
+  `sort2_authcat` varchar(10) DEFAULT NULL COMMENT 'second statistical category for this budget',
+  PRIMARY KEY (`budget_period_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `aqbudgetperiods` VALUES (1,'2027-01-01','2027-12-31',1,'Livros 2027 (ficticio)',1000.000000,0,NULL,NULL);
+CREATE TABLE `aqbudgets` (
+  `budget_id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'primary key and unique number assigned to each fund by Koha',
+  `budget_parent_id` int(11) DEFAULT NULL COMMENT 'if this fund is a child of another this will include the parent id (aqbudgets.budget_id)',
+  `budget_code` varchar(30) DEFAULT NULL COMMENT 'code assigned to the fund by the user',
+  `budget_name` varchar(80) DEFAULT NULL COMMENT 'name assigned to the fund by the user',
+  `budget_branchcode` varchar(10) DEFAULT NULL COMMENT 'branch that this fund belongs to (branches.branchcode)',
+  `budget_amount` decimal(28,6) DEFAULT 0.000000 COMMENT 'total amount for this fund',
+  `budget_encumb` decimal(28,6) DEFAULT 0.000000 COMMENT 'budget warning at percentage',
+  `budget_expend` decimal(28,6) DEFAULT 0.000000 COMMENT 'budget warning at amount',
+  `budget_notes` longtext DEFAULT NULL COMMENT 'notes related to this fund',
+  `timestamp` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp() COMMENT 'date and time this fund was last touched (created or modified)',
+  `budget_period_id` int(11) NOT NULL COMMENT 'id of the budget that this fund belongs to (aqbudgetperiods.budget_period_id)',
+  `sort1_authcat` varchar(80) DEFAULT NULL COMMENT 'statistical category for this fund',
+  `sort2_authcat` varchar(80) DEFAULT NULL COMMENT 'second statistical category for this fund',
+  `budget_owner_id` int(11) DEFAULT NULL COMMENT 'borrowernumber of the person who owns this fund (borrowers.borrowernumber)',
+  `budget_permission` int(1) DEFAULT 0 COMMENT 'level of permission for this fund (used only by the owner, only by the library, or anyone)',
+  PRIMARY KEY (`budget_id`),
+  KEY `budget_parent_id` (`budget_parent_id`),
+  KEY `budget_code` (`budget_code`),
+  KEY `budget_branchcode` (`budget_branchcode`),
+  KEY `budget_period_id` (`budget_period_id`),
+  KEY `budget_owner_id` (`budget_owner_id`),
+  CONSTRAINT `aqbudgetperiods_ibfk_1` FOREIGN KEY (`budget_period_id`) REFERENCES `aqbudgetperiods` (`budget_period_id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `aqbudgets` VALUES (1,NULL,'LIV','Livros',NULL,600.000000,0.000000,0.000000,NULL,'2026-12-11 04:38:50',1,NULL,NULL,NULL,0),(2,NULL,'PER','Periodicos',NULL,300.000000,0.000000,0.000000,NULL,'2026-12-11 04:38:50',1,NULL,NULL,NULL,0),(3,NULL,'NEG','Negativo',NULL,-1.000000,0.000000,0.000000,NULL,'2026-12-11 04:38:50',1,NULL,NULL,NULL,0);
+CREATE TABLE `suggestions` (
+  `suggestionid` int(8) NOT NULL AUTO_INCREMENT COMMENT 'unique identifier assigned automatically by Koha',
+  `suggestedby` int(11) DEFAULT NULL COMMENT 'borrowernumber for the person making the suggestion, foreign key linking to the borrowers table',
+  `suggesteddate` date NOT NULL COMMENT 'date the suggestion was submitted',
+  `managedby` int(11) DEFAULT NULL COMMENT 'borrowernumber for the librarian managing the suggestion, foreign key linking to the borrowers table',
+  `manageddate` date DEFAULT NULL COMMENT 'date the suggestion was updated',
+  `acceptedby` int(11) DEFAULT NULL COMMENT 'borrowernumber for the librarian who accepted the suggestion, foreign key linking to the borrowers table',
+  `accepteddate` date DEFAULT NULL COMMENT 'date the suggestion was marked as accepted',
+  `rejectedby` int(11) DEFAULT NULL COMMENT 'borrowernumber for the librarian who rejected the suggestion, foreign key linking to the borrowers table',
+  `rejecteddate` date DEFAULT NULL COMMENT 'date the suggestion was marked as rejected',
+  `lastmodificationby` int(11) DEFAULT NULL COMMENT 'borrowernumber for the librarian who edit the suggestion for the last time',
+  `lastmodificationdate` date DEFAULT NULL COMMENT 'date of the last modification',
+  `STATUS` varchar(10) NOT NULL DEFAULT '' COMMENT 'suggestion status (ASKED, CHECKED, ACCEPTED, REJECTED, ORDERED, AVAILABLE or a value from the SUGGEST_STATUS authorised value category)',
+  `archived` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'is the suggestion archived?',
+  `note` longtext DEFAULT NULL COMMENT 'note entered on the suggestion',
+  `staff_note` longtext DEFAULT NULL COMMENT 'non-public note entered on the suggestion',
+  `author` varchar(80) DEFAULT NULL COMMENT 'author of the suggested item',
+  `title` varchar(255) DEFAULT NULL COMMENT 'title of the suggested item',
+  `copyrightdate` smallint(6) DEFAULT NULL COMMENT 'copyright date of the suggested item',
+  `publishercode` varchar(255) DEFAULT NULL COMMENT 'publisher of the suggested item',
+  `date` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp() COMMENT 'date and time the suggestion was updated',
+  `volumedesc` varchar(255) DEFAULT NULL,
+  `publicationyear` smallint(6) DEFAULT 0,
+  `place` varchar(255) DEFAULT NULL COMMENT 'publication place of the suggested item',
+  `isbn` varchar(30) DEFAULT NULL COMMENT 'isbn of the suggested item',
+  `biblionumber` int(11) DEFAULT NULL COMMENT 'foreign key linking the suggestion to the biblio table after the suggestion has been ordered',
+  `reason` mediumtext DEFAULT NULL COMMENT 'reason for accepting or rejecting the suggestion',
+  `patronreason` mediumtext DEFAULT NULL COMMENT 'reason for making the suggestion',
+  `budgetid` int(11) DEFAULT NULL COMMENT 'foreign key linking the suggested budget to the aqbudgets table',
+  `branchcode` varchar(10) DEFAULT NULL COMMENT 'foreign key linking the suggested branch to the branches table',
+  `collectiontitle` mediumtext DEFAULT NULL COMMENT 'collection name for the suggested item',
+  `itemtype` varchar(30) DEFAULT NULL COMMENT 'suggested item type',
+  `quantity` smallint(6) DEFAULT NULL COMMENT 'suggested quantity to be purchased',
+  `currency` varchar(10) DEFAULT NULL COMMENT 'suggested currency for the suggested price',
+  `price` decimal(28,6) DEFAULT NULL COMMENT 'suggested price',
+  `total` decimal(28,6) DEFAULT NULL COMMENT 'suggested total cost (price*quantity updated for currency)',
+  PRIMARY KEY (`suggestionid`),
+  KEY `suggestedby` (`suggestedby`),
+  KEY `managedby` (`managedby`),
+  KEY `acceptedby` (`acceptedby`),
+  KEY `rejectedby` (`rejectedby`),
+  KEY `biblionumber` (`biblionumber`),
+  KEY `budgetid` (`budgetid`),
+  KEY `branchcode` (`branchcode`),
+  KEY `status` (`STATUS`),
+  KEY `suggestions_ibfk_lastmodificationby` (`lastmodificationby`),
+  CONSTRAINT `suggestions_budget_id_fk` FOREIGN KEY (`budgetid`) REFERENCES `aqbudgets` (`budget_id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `suggestions_ibfk_acceptedby` FOREIGN KEY (`acceptedby`) REFERENCES `borrowers` (`borrowernumber`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `suggestions_ibfk_biblionumber` FOREIGN KEY (`biblionumber`) REFERENCES `biblio` (`biblionumber`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `suggestions_ibfk_branchcode` FOREIGN KEY (`branchcode`) REFERENCES `branches` (`branchcode`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `suggestions_ibfk_lastmodificationby` FOREIGN KEY (`lastmodificationby`) REFERENCES `borrowers` (`borrowernumber`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `suggestions_ibfk_managedby` FOREIGN KEY (`managedby`) REFERENCES `borrowers` (`borrowernumber`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `suggestions_ibfk_rejectedby` FOREIGN KEY (`rejectedby`) REFERENCES `borrowers` (`borrowernumber`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `suggestions_ibfk_suggestedby` FOREIGN KEY (`suggestedby`) REFERENCES `borrowers` (`borrowernumber`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `suggestions` VALUES (1,NULL,'2026-12-01',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'ASKED',0,NULL,NULL,NULL,'Atlas fictício dos rios',NULL,NULL,'2026-12-11 04:38:50',NULL,0,NULL,NULL,NULL,NULL,NULL,1,'FICT',NULL,NULL,3,'USD',12.500000,37.500000),(2,NULL,'2026-12-01',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'ASKED',0,NULL,NULL,NULL,'Contos sem preço',NULL,NULL,'2026-12-11 04:38:50',NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,'FICT',NULL,NULL,NULL,'REAL',NULL,NULL),(3,NULL,'2026-12-01',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'ASKED',0,NULL,NULL,NULL,'Revista doada',NULL,NULL,'2026-12-11 04:38:50',NULL,0,NULL,NULL,NULL,NULL,NULL,2,'FICT',NULL,NULL,1,'REAL',0.000000,0.000000),(4,NULL,'2026-12-01',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'ASKED',0,NULL,NULL,NULL,'Guia em moeda arquivada',NULL,NULL,'2026-12-11 04:38:50',NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,'FICT',NULL,NULL,NULL,'FICEUR',10.000000,0.000000),(5,NULL,'2026-12-01',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'ASKED',0,NULL,NULL,NULL,'Mapa de fundo recusado',NULL,NULL,'2026-12-11 04:38:50',NULL,0,NULL,NULL,NULL,NULL,NULL,3,'FICT',NULL,NULL,1,'REAL',5.000000,5.000000),(6,NULL,'2026-12-01',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'ASKED',0,NULL,NULL,NULL,'Livro em moeda extinta',NULL,NULL,'2026-12-11 04:38:50',NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,'FICT',NULL,NULL,2,'FICXXX',7.250000,0.000000);

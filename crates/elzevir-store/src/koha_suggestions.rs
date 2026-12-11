@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's purchase suggestions and their reasons, written by the switch
-//! (docs/specs/acquisitions/suggestions.md, item 29). Koha's `suggestionid` stays in
-//! `koha_keys`, kind 11, never in the rows.
+//! (docs/specs/acquisitions/suggestions.md, item 29), with their fund, price and
+//! currency (budgets.md, item 22). Koha's `suggestionid` stays in `koha_keys`, kind 11,
+//! never in the rows.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,14 +12,18 @@ use elzevir_app::koha_migration::{
 };
 use elzevir_app::koha_types::TypeTranslations;
 use elzevir_app::material::material_of;
-use elzevir_app::purchase_suggestions::ReasonList;
-use rusqlite::{Connection, params};
+use elzevir_app::purchase_suggestions::{ReasonList, SuggestionId};
+use elzevir_domain::acquisitions::currency::{CurrencyCode, ExchangeRate};
+use elzevir_domain::acquisitions::fund::FundId;
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::places::{Coded, by_code};
 use crate::{CommandFailed, StoreError};
 
 /// `koha_keys.kind` of a suggestion.
 const SUGGESTION_KEY: i64 = 11;
+/// `koha_keys.kind` of a fund (budgets.md, item 22).
+const FUND_KEY: i64 = 14;
 
 type Written<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -203,9 +208,81 @@ pub(crate) fn migrate(
             continue;
         }
         let id = insert(connection, suggestion, &found, &mut done)?;
+        write_cost(connection, SuggestionId(id), suggestion, &mut done)?;
         keep.execute(params![SUGGESTION_KEY, key, id])
             .map_err(storage)?;
         done.suggestions += 1;
     }
     Ok(done)
+}
+
+/// The fund the switch brought for Koha's `budget_id`, if it is still there.
+fn fund_of(connection: &Connection, budget_id: u64) -> Written<Option<FundId>> {
+    connection
+        .query_row(
+            "SELECT f.id FROM koha_keys k JOIN funds f ON f.id = k.local_id
+             WHERE k.kind = ?1 AND k.koha_key = ?2",
+            params![FUND_KEY, budget_id.to_string()],
+            |row| row.get(0).map(FundId),
+        )
+        .optional()
+        .map_err(storage)
+}
+
+/// The currency of a price Koha wrote in the currency named `name`, and its rate: the
+/// code the switch gave that name, kept even when archived since Koha named it, or else
+/// the active currency, counted when Koha named one (budgets.md, item 22).
+fn currency_named(
+    connection: &Connection,
+    name: Option<&str>,
+    done: &mut KohaSuggestionsMigrated,
+) -> Written<(Option<CurrencyCode>, ExchangeRate)> {
+    let code: Option<String> = match name {
+        Some(name) => connection
+            .query_row(
+                "SELECT code FROM koha_currencies WHERE koha_name = ?1",
+                [name],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage)?,
+        None => None,
+    };
+    let code = code.and_then(|code| CurrencyCode::parse(&code).ok());
+    done.currency_missing += usize::from(name.is_some() && code.is_none());
+    // Passing the code as the one the suggestion already names keeps an archived one.
+    crate::suggestion_costs::currency_of(connection, code, code)
+}
+
+/// Writes the fund, price and currency Koha gave the suggestion, the total computed as a
+/// save computes it; what cannot come is counted (budgets.md, item 22).
+fn write_cost(
+    connection: &Connection,
+    id: SuggestionId,
+    suggestion: &KohaSuggestion,
+    done: &mut KohaSuggestionsMigrated,
+) -> Written<()> {
+    let cost = &suggestion.cost;
+    let fund = match cost.fund {
+        Some(budget_id) => fund_of(connection, budget_id)?,
+        None => None,
+    };
+    done.fund_missing += usize::from(cost.fund.is_some() && fund.is_none());
+    let priced = match cost.price {
+        Some(price) => {
+            let (currency, rate) = currency_named(connection, cost.currency.as_deref(), done)?;
+            // A total too large to hold drops the price; the report counts it.
+            if let Ok(total) = rate.total(price, suggestion.quantity.unwrap_or(1)) {
+                Some((price, currency, total))
+            } else {
+                done.total_too_large += 1;
+                None
+            }
+        }
+        None => None,
+    };
+    if fund.is_none() && priced.is_none() {
+        return Ok(());
+    }
+    crate::suggestion_costs::put(connection, id, fund, priced).map_err(storage)
 }
