@@ -124,6 +124,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
                 next: receiving.generate(&run)?,
             }
         }
+        IssueCommand::MarkLate {
+            today,
+            carry_notes,
+            numbering,
+        } => IssueOutput::MarkedLate(late::mark_late(
+            connection,
+            (*today, *carry_notes),
+            numbering,
+        )?),
     };
     Ok(WriteOutput::Issues(output))
 }
@@ -548,6 +557,8 @@ impl<'c> Receiving<'c> {
     }
 }
 
+#[path = "serial_late_run.rs"]
+mod late;
 #[path = "serial_issue_runs.rs"]
 mod runs;
 

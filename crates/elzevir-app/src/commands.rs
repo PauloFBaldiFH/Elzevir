@@ -137,6 +137,10 @@ enum AuditPayload<'a> {
     Registration {
         rows: usize,
     },
+    /// The late run's day, without the language packs it carries (late-issues.md, item 7).
+    LateRun {
+        today: jiff::civil::Date,
+    },
     Guarantors {
         guarantee: PatronId,
         guarantors: usize,
@@ -447,6 +451,9 @@ impl WriteCommand {
                 bytes: image.image().bytes().len(),
             },
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
+            Self::Issues(IssueCommand::MarkLate { today, .. }) => {
+                AuditPayload::LateRun { today: *today }
+            }
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }

@@ -440,6 +440,20 @@ pub fn next_expected(
     }
 }
 
+/// Whether an expected issue planned on `planned` is late `today`, `grace_days` after its
+/// date: the last day of grace counts, as Koha compares that day's midnight with the time
+/// of its run (docs/specs/serials/late-issues.md, item 1.4). A date past the calendar's end
+/// is never late.
+///
+/// Koha: `misc/cronjobs/serialsUpdate.pl` (`DATE_ADD(planneddate, INTERVAL graceperiod
+/// DAY) < NOW()`)
+#[must_use]
+pub fn is_late(planned: Date, grace_days: u16, today: Date) -> bool {
+    planned
+        .checked_add(jiff::Span::new().days(i64::from(grace_days)))
+        .is_ok_and(|due| due <= today)
+}
+
 #[cfg(test)]
 #[path = "receiving_tests.rs"]
 mod tests;
