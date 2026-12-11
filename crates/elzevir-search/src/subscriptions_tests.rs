@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use jiff::civil::{Date, date};
 
@@ -15,6 +16,7 @@ fn subscription(id: i64, title: &str) -> SubscriptionDocument {
         issns: Vec::new(),
         call_number: None,
         branch: BranchId(1),
+        vendor: None,
         closed: false,
         end_date: None,
     }
@@ -56,6 +58,7 @@ fn words(typed: &str) -> SubscriptionQuery<'_> {
     SubscriptionQuery {
         words: typed,
         branch: None,
+        vendor: None,
         state: None,
         today: TODAY,
     }
@@ -100,6 +103,7 @@ fn the_branch_and_the_state_filter() {
     let with = |branch, state| SubscriptionQuery {
         words: "",
         branch,
+        vendor: None,
         state,
         today: TODAY,
     };
@@ -170,4 +174,38 @@ fn an_index_on_disk_keeps_its_documents_and_cursor() {
     let index = TantivySubscriptions::open(dir.path()).unwrap();
     assert_eq!(index.cursor().unwrap(), 3);
     assert_eq!(found(&index, words("guardada")), vec![7]);
+}
+
+#[test]
+fn the_vendor_filters_and_a_subscription_without_one_matches_no_vendor() {
+    let index = TantivySubscriptions::in_memory().unwrap();
+    let mut agency = subscription(1, "Revista da agência");
+    agency.vendor = Some(VendorId(7));
+    let mut other = subscription(2, "Revista de outra agência");
+    other.vendor = Some(VendorId(8));
+    let none = subscription(3, "Revista sem fornecedor");
+    index
+        .apply(SubscriptionBatch {
+            upserts: vec![agency, other, none],
+            removals: Vec::new(),
+            cursor: 3,
+        })
+        .unwrap();
+    let of = |vendor| SubscriptionQuery {
+        vendor: Some(VendorId(vendor)),
+        ..words("")
+    };
+    assert_eq!(found(&index, of(7)), vec![1]);
+    assert_eq!(found(&index, of(9)), Vec::<i64>::new());
+    assert_eq!(
+        found(
+            &index,
+            SubscriptionQuery {
+                vendor: Some(VendorId(8)),
+                ..words("outra")
+            }
+        ),
+        vec![2]
+    );
+    assert_eq!(found(&index, words("")).len(), 3);
 }

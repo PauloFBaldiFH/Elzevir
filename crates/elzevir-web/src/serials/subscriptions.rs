@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff list of serial subscriptions: the search, the branch and the state
-//! (docs/specs/serials/subscriptions.md, items 20 and 22).
+//! The staff list of serial subscriptions: the search, the branch, the vendor and the state
+//! (docs/specs/serials/subscriptions.md, items 20 and 22; docs/specs/acquisitions/vendors.md,
+//! item 12).
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -17,6 +18,7 @@ use elzevir_app::subscription_search::{
 use elzevir_app::subscriptions::{
     ExpectedIssueRow, SubscriptionDraft, SubscriptionLanguage, SubscriptionLine, Subscriptions,
 };
+use elzevir_app::vendors::{VendorId, VendorLine};
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     ContentChoice, I18n, StaffSubscriptions, SubscriptionLink, SubscriptionRow,
@@ -98,6 +100,7 @@ pub(super) fn open(
 pub(crate) struct ListParams {
     busca: Option<String>,
     biblioteca: Option<String>,
+    fornecedor: Option<String>,
     situacao: Option<String>,
     pagina: Option<String>,
     /// What the last change did: `apagada` after a delete.
@@ -112,6 +115,7 @@ pub(super) const DELETED: &str = "apagada";
 struct Filters {
     search: String,
     branch: Option<BranchId>,
+    vendor: Option<VendorId>,
     /// `None` shows every state.
     state: Option<SubscriptionState>,
     /// From 1.
@@ -143,6 +147,11 @@ impl Filters {
                 .as_deref()
                 .and_then(|branch| branch.trim().parse().ok())
                 .map(BranchId),
+            vendor: params
+                .fornecedor
+                .as_deref()
+                .and_then(|vendor| vendor.trim().parse().ok())
+                .map(VendorId),
             state,
             page: params
                 .pagina
@@ -162,6 +171,9 @@ impl Filters {
         let mut pairs: Vec<(&str, String)> = vec![("situacao", Self::state_name(state).to_owned())];
         if let Some(branch) = self.branch {
             pairs.push(("biblioteca", branch.0.to_string()));
+        }
+        if let Some(vendor) = self.vendor {
+            pairs.push(("fornecedor", vendor.0.to_string()));
         }
         if !self.search.is_empty() {
             pairs.push(("busca", self.search.clone()));
@@ -281,14 +293,17 @@ struct Read {
     branches: Vec<(BranchId, String)>,
     frequencies: Vec<Frequency>,
     patterns: Vec<Pattern>,
+    vendors: Vec<VendorLine>,
 }
 
 async fn read(state: &AppState, ports: Ports, filters: Filters, today: Date) -> Option<Read> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let vendor_port = state.vendors.clone();
     let read = tokio::task::spawn_blocking(move || {
         let asked = SubscriptionQuery {
             words: &filters.search,
             branch: filters.branch,
+            vendor: filters.vendor,
             state: filters.state,
             today,
         };
@@ -306,6 +321,11 @@ async fn read(state: &AppState, ports: Ports, filters: Filters, today: Date) -> 
                 .collect(),
             frequencies: ports.settings.frequencies().ok()?,
             patterns: ports.settings.patterns().ok()?,
+            // A server without the vendor registry has no vendor filter.
+            vendors: match vendor_port {
+                Some(port) => port.vendors().ok()?,
+                None => Vec::new(),
+            },
         })
     });
     read.await.ok().flatten()
@@ -375,6 +395,7 @@ pub(crate) async fn list(
                 selected: filters.branch == Some(id),
             })
             .collect(),
+        vendors: vendor_choices(t, &found.vendors, filters.vendor),
         clear_url: Filters {
             search: String::new(),
             ..filters.clone()
@@ -394,6 +415,30 @@ pub(crate) async fn list(
     })
 }
 
+/// The vendors of the filter, inactive ones marked, the chosen one selected (vendors.md,
+/// item 12).
+fn vendor_choices(
+    t: &I18n,
+    vendors: &[VendorLine],
+    chosen: Option<VendorId>,
+) -> Vec<ContentChoice> {
+    vendors
+        .iter()
+        .map(|vendor| ContentChoice {
+            value: vendor.id.0.to_string(),
+            label: if vendor.active {
+                vendor.name.clone()
+            } else {
+                t.get_texts(
+                    "subscription-page-vendor-inactive",
+                    &[("name", &vendor.name)],
+                )
+            },
+            selected: chosen == Some(vendor.id),
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -408,6 +453,7 @@ mod tests {
         ListParams {
             busca: get("busca"),
             biblioteca: get("biblioteca"),
+            fornecedor: get("fornecedor"),
             situacao: get("situacao"),
             pagina: get("pagina"),
             feito: None,
