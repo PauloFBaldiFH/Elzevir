@@ -57,9 +57,7 @@ A **sheet** describes the paper: its size and the grid of labels or cards on it.
 
 15. A printer adjustment has a **name** (1 to 100 characters, unique ignoring case), an optional **tray** note (at most 40 characters, Koha's paper bin, shown only), the display unit, a state (item 18) and four signed lengths, each from −50 mm to 50 mm:
     1. **horizontal and vertical offset**, which move the whole grid: they are added to the left and top margins, so a positive vertical offset moves labels down;
-    2. **horizontal and vertical creep**, which are added to the label width and height when boxes are placed, so the error grows one creep per column or row across the sheet, as Koha's does (`C4::Creators::Template::_apply_profile`).
-
-    Padding and the label's own size for content are not changed by creep: it corrects where boxes start, as in Koha.
+    2. **horizontal and vertical creep**, which are added to the label width and height, so each box is that much larger and the error grows one creep per column or row across the sheet, as Koha's does (`C4::Creators::Template::_apply_profile`, whose changed label size also reaches the label's content in `labels/label-create-pdf.pl`). Padding and gaps are not changed.
 16. An adjustment belongs to no kind: one printer prints both labels and cards. A sheet may name one as its default; printing (part c) applies the sheet's default unless another is chosen. Koha links a profile to one template and applies it whenever that template prints.
 17. An adjustment with all four lengths at zero changes nothing and is allowed (Koha's default profile is all zero).
 
