@@ -2,7 +2,7 @@
 
 > Status: task 5.6, part a (spine labels), in section 1; task 9.14, part a (sheets and printer adjustments), in section 2, from the [study](../../architecture/labels-and-cards-study.md) Paulo approved on 2026-12-11. Patron cards are in [patron-cards.md](../circulation/patron-cards.md). Basis: Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (rows 5.6 and 9.14), and [doc 02](../../architecture/02-implementation-approach.md) (Typst for printed documents).
 >
-> Task 9.14a is delivered in parts: a1 the rules (lengths, sheet geometry, label boxes and adjustments, in `elzevir-domain`), a2 storage, refusals, factory rows and the permission, a3 the two pages and the preview, and a4 the switch with the oracle proof.
+> Task 9.14a is delivered in parts: a1 the rules (lengths, sheet geometry, label boxes and adjustments, in `elzevir-domain`), a2 storage, refusals, factory rows and the permission, a3 the two pages and the preview (a3a the printer adjustments page and the Tools entry, a3b the sheets page with its preview; until a3b, `/equipe/etiquetas` opens the adjustments tab), and a4 the switch with the oracle proof.
 
 ## 1. Spine labels from the selection (task 5.6a)
 
