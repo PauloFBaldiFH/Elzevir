@@ -23,6 +23,12 @@ pub struct Face {
 pub trait Measure {
     /// The width of `text` in `face` at `size` points.
     fn width(&self, face: Face, size: u8, text: &str) -> Length;
+
+    /// How far the font of `face` rises above the baseline at `size` points.
+    fn ascent(&self, face: Face, size: u8) -> Length;
+
+    /// How far it falls below the baseline at `size` points.
+    fn descent(&self, face: Face, size: u8) -> Length;
 }
 
 /// What ends a line cut short when the element asks for it.
