@@ -207,7 +207,8 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         | BudgetChangeRefusal::CodeTaken(_)
         | BudgetChangeRefusal::NotYours
         | BudgetChangeRefusal::UnknownBranch(_)
-        | BudgetChangeRefusal::UnknownStaff(_) => t.get("budgets-error-unknown"),
+        | BudgetChangeRefusal::UnknownStaff(_)
+        | BudgetChangeRefusal::Copy(_) => t.get("budgets-error-unknown"),
     }
 }
 
@@ -333,7 +334,8 @@ async fn submit(
             Ok(
                 BudgetOutput::FundSaved(_)
                 | BudgetOutput::FundDeleted(_)
-                | BudgetOutput::Switched { .. },
+                | BudgetOutput::Switched { .. }
+                | BudgetOutput::Copied { .. },
             )
             | Err(_),
         )
