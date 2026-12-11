@@ -151,6 +151,7 @@ pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::notice_text;
+pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
 pub use short_notices::{cut_to, short_notice_text};
@@ -1366,6 +1367,7 @@ fn static_routes() -> Router<AppState> {
             "/static/elzevir-library-lists.js",
             get(assets::library_lists_script),
         )
+        .route("/static/elzevir-print.js", get(assets::print_script))
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
         .route(

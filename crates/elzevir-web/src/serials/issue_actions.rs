@@ -433,4 +433,41 @@ mod tests {
             }
         }
     }
+
+    /// The late run reads numbers as staff's "generate next" does (late-issues.md, item 8).
+    #[test]
+    fn the_late_run_reads_numbers_as_staff_do() {
+        use elzevir_domain::serial::numbering::FactoryPattern;
+        let t = I18n::portuguese().unwrap();
+        let late = crate::late_numbering(&t);
+        let on = date(2026, 9, 1);
+        for factory in FactoryPattern::ALL {
+            let pattern = Pattern {
+                id: elzevir_app::serials::PatternId(1),
+                factory: Some(factory),
+                name: None,
+                description: None,
+                pattern: factory.pattern(),
+                own_formula: false,
+                state: elzevir_domain::serial::RowState::InUse,
+                row_version: 0,
+            };
+            for language in [
+                None,
+                Some(SubscriptionLanguage::English),
+                Some(SubscriptionLanguage::Portuguese),
+            ] {
+                let staff = numbering(&t, &pattern, language);
+                let run = late.numbering(language, Some(factory));
+                assert_eq!(
+                    run.pattern(&pattern.pattern)
+                        .render([2, 3, 1], on, &run.names),
+                    staff
+                        .pattern(&pattern.pattern)
+                        .render([2, 3, 1], on, &staff.names),
+                    "{factory:?} {language:?}"
+                );
+            }
+        }
+    }
 }

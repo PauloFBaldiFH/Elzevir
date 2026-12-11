@@ -62,6 +62,8 @@ pub(crate) enum Event {
         suggestions: u64,
     },
     RetentionFailed,
+    /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
+    LateIssues(LateEvent),
     /// Images of news and pages no text mentions, removed by the hourly run.
     ImagesForgotten {
         removed: u64,
@@ -155,6 +157,32 @@ fn retention_applied(instance: &str, [history, anonymized, kept, suggestions]: [
     tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, anonymized, kept, suggestions, "retention periods applied");
 }
 
+/// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
+#[derive(Clone, Copy)]
+pub(crate) enum LateEvent {
+    /// The day's first run: issues marked and subscriptions that failed.
+    Marked { marked: u64, failed: u64 },
+    /// A subscription whose late issue could not be marked; tried again the next day.
+    SubscriptionFailed { subscription: i64 },
+    /// The writer could not run it; tried again the next hour.
+    RunFailed,
+}
+
+/// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
+fn late_issues(instance: &str, event: LateEvent) {
+    match event {
+        LateEvent::Marked { marked, failed } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "serials.marked_late", marked, failed, "late serial issues marked");
+        }
+        LateEvent::SubscriptionFailed { subscription } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "serials.late_failed", subscription, "late issue of a subscription not marked; retried tomorrow");
+        }
+        LateEvent::RunFailed => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "serials.late_run_failed", "late serial issues run failed; retried next hour");
+        }
+    }
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted => {
@@ -229,6 +257,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }
+        Event::LateIssues(late) => late_issues(instance, late),
         Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
         Event::ImagesForgetFailed => images_forgotten(instance, None),
         Event::NoticesSent { by, sent, failed } => {

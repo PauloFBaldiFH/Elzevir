@@ -40,7 +40,7 @@ impl Receiving<'_> {
     }
 
     /// The expected issue, if any.
-    fn expected(&self) -> Result<Option<Issue>, Failed> {
+    pub(super) fn expected(&self) -> Result<Option<Issue>, Failed> {
         self.connection
             .query_row(
                 &format!("{ISSUE_COLUMNS} WHERE subscription_id = ?1 AND status = 'expected'"),
@@ -71,7 +71,12 @@ impl Receiving<'_> {
 
     /// The number of `issue` as the list of issues shows it: as typed, or the pattern's
     /// for its values on its date (the first issue's date for an issue without one).
-    fn number_of(&self, issue: &Issue, shown: &NumberingPattern, numbering: &Numbering) -> String {
+    pub(super) fn number_of(
+        &self,
+        issue: &Issue,
+        shown: &NumberingPattern,
+        numbering: &Numbering,
+    ) -> String {
         issue.number.clone().unwrap_or_else(|| {
             let on = issue
                 .published
@@ -156,7 +161,7 @@ impl Receiving<'_> {
     /// with its note when notes are carried (item 15).
     ///
     /// Koha: `C4::Serials::ModSerialStatus`, called by `cud-gennext`
-    fn mark(
+    pub(super) fn mark(
         &self,
         expected: &Issue,
         state: IssueState,
