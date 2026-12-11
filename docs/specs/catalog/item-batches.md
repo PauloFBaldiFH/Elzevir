@@ -57,7 +57,13 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
     The command carries the moment of the change, given by the server, as the desk's does. The result lists, per Item, what the rules did: the charges, the loan ended, the transfer cancelled, the refunds of a found Item.
 17. A status change needs the circulation permission as well, as the desk does. Without it, the status fields are not offered, and a hand-made request that carries one is refused whole (403).
-18. Koha's batch form also has "Mark items returned" and "Exclude from local holds priority". Elzevir does not have Koha's local holds priority (`LocalHoldsPriority`, off by default), so that box is left out. "Mark items returned" ends the loans of the listed Items at the Item's branch without a checkin, so no fine is calculated and no hold is filled (Koha: `MarkIssueReturned`, not `AddReturn`). It needs the circulation permission and is listed in the result as "returned".
+18. Koha's batch form also has "Mark items returned" and "Exclude from local holds priority". Elzevir does not have Koha's local holds priority (`LocalHoldsPriority`, off by default), so that box is left out. "Mark items returned" ends the loans of the listed Items at the Item's branch without a checkin, so no fine is calculated and no hold is filled (Koha: `MarkIssueReturned`, not `AddReturn`). It needs the circulation permission and is listed in the result as "returned". In detail:
+    - it may be the whole change, with no field set; an Item with no loan is then unchanged;
+    - it runs after the fields and the status rules of the same change, as in `batch_update`, so the loan is returned at the holding branch the change sets, and an Item the same change marks lost has no loan left to return;
+    - the overdue fine is neither calculated nor closed: it stays as the last daily run left it, and the daily run no longer grows it, because there is no loan (Koha leaves the fine `UNRETURNED` the same way);
+    - no check-in notice is sent, no transfer is started and the hold queue is not run;
+    - the returned loan keeps its patron only when the patron keeps a reading history, as every returned loan does;
+    - an Item whose loan was returned counts as changed, so its Instance's version moves and it is reindexed once (item 11).
 
 ### Item notes (part a3)
 

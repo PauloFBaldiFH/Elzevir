@@ -75,6 +75,10 @@ pub enum ListRefusal {
     /// A status number below 0 or above the highest one (item 15).
     #[error("the field {0:?} is not a status number")]
     BadNumber(ListColumn),
+    /// The change marks loans returned but carries no moment, which only a command made
+    /// by hand lacks (item 18).
+    #[error("the change marks loans returned with no moment")]
+    NoMoment,
 }
 
 impl ItemList {
@@ -524,13 +528,28 @@ impl ListedFields {
     }
 }
 
+/// What a list change does to the loans of its Items (item 18).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ListLoans {
+    /// The loans stay as they are.
+    #[default]
+    Kept,
+    /// Each loan of a listed Item ends, returned at the Item's branch with no check-in:
+    /// no fine is calculated and no hold is filled. Koha: `mark_items_returned`.
+    MarkedReturned,
+}
+
 /// A change of the catalog fields of the Items of a list (item 8).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemListChange {
     /// The Items, as the report read them, each once.
     pub items: Vec<ItemId>,
-    /// What changes, each field once.
+    /// What changes, each field once; may be empty when the loans are marked returned.
     pub set: Vec<ListSet>,
+    /// What happens to the loans (part a2). Older commands leave them.
+    #[serde(default)]
+    pub loans: ListLoans,
     /// When, in the library's time zone: the moment a status takes, and of any charge
     /// a loss makes (part a2). Older commands have none and change no status.
     #[serde(default)]
@@ -545,7 +564,21 @@ impl ItemListChange {
     /// # Errors
     /// The [`ListRefusal`] that applies.
     pub fn new(items: Vec<ItemId>, set: Vec<ListSet>, at: Zoned) -> Result<Self, ListRefusal> {
-        Self::checked(items, set, Some(at))
+        Self::checked(items, set, ListLoans::Kept, Some(at))
+    }
+
+    /// A change of `items` that also does `loans` to their loans: with
+    /// [`ListLoans::MarkedReturned`], `set` may be empty (item 18).
+    ///
+    /// # Errors
+    /// As [`ItemListChange::new`].
+    pub fn with_loans(
+        items: Vec<ItemId>,
+        set: Vec<ListSet>,
+        loans: ListLoans,
+        at: Zoned,
+    ) -> Result<Self, ListRefusal> {
+        Self::checked(items, set, loans, Some(at))
     }
 
     /// This change with its rules checked again, as the writer does for a command that
@@ -553,19 +586,29 @@ impl ItemListChange {
     ///
     /// # Errors
     /// The [`ListRefusal`] that applies; a status with no moment, which only a command
-    /// made by hand carries, is refused as not a status number.
+    /// made by hand carries, is refused as not a status number, and returns with no
+    /// moment as [`ListRefusal::NoMoment`].
     pub fn rechecked(&self) -> Result<Self, ListRefusal> {
-        if self.at.is_none()
-            && let Some(status) = self.set.iter().find(|change| change.column().is_status())
-        {
-            return Err(ListRefusal::BadNumber(status.column()));
+        if self.at.is_none() {
+            if let Some(status) = self.set.iter().find(|change| change.column().is_status()) {
+                return Err(ListRefusal::BadNumber(status.column()));
+            }
+            if self.loans == ListLoans::MarkedReturned {
+                return Err(ListRefusal::NoMoment);
+            }
         }
-        Self::checked(self.items.clone(), self.set.clone(), self.at.clone())
+        Self::checked(
+            self.items.clone(),
+            self.set.clone(),
+            self.loans,
+            self.at.clone(),
+        )
     }
 
     fn checked(
         items: Vec<ItemId>,
         set: Vec<ListSet>,
+        loans: ListLoans,
         at: Option<Zoned>,
     ) -> Result<Self, ListRefusal> {
         let mut distinct: Vec<ItemId> = Vec::with_capacity(items.len());
@@ -584,7 +627,7 @@ impl ItemListChange {
                 max: MAX_LIST,
             });
         }
-        if set.is_empty() {
+        if set.is_empty() && loans == ListLoans::Kept {
             return Err(ListRefusal::NothingToChange);
         }
         let mut columns = std::collections::HashSet::new();
@@ -610,15 +653,17 @@ impl ItemListChange {
         Ok(Self {
             items: distinct,
             set: checked,
+            loans,
             at,
         })
     }
 
     /// Whether this change needs the circulation permission as well as cataloguing:
-    /// it changes a status (item 17).
+    /// it changes a status (item 17) or marks loans returned (item 18).
     #[must_use]
     pub fn needs_circulation(&self) -> bool {
-        self.set.iter().any(|change| change.column().is_status())
+        self.loans == ListLoans::MarkedReturned
+            || self.set.iter().any(|change| change.column().is_status())
     }
 }
 
@@ -642,13 +687,16 @@ fn cleared_if_blank(change: ListSet) -> ListSet {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "result")]
 pub enum ItemResult {
-    /// These fields changed.
+    /// These fields changed, or the loan was marked returned.
     Changed {
-        /// The fields, in [`ListColumn`] order.
+        /// The fields, in [`ListColumn`] order; empty when only the loan was returned.
         columns: Vec<ListColumn>,
         /// What a change of the lost status did by the circulation rules (item 16).
         #[serde(default)]
         circulation: ItemStatusChanged,
+        /// Whether the Item's loan was marked returned (item 18).
+        #[serde(default)]
+        returned: bool,
     },
     /// The new values were the ones it had.
     Unchanged,
@@ -872,6 +920,29 @@ mod tests {
         );
         assert!(ListColumn::STATUSES.iter().all(|column| column.is_status()));
         assert!(!ListColumn::ALL.iter().any(|column| column.is_status()));
+    }
+
+    #[test]
+    fn marking_loans_returned_is_a_change_of_its_own_for_the_desk() {
+        let returns =
+            ItemListChange::with_loans(vec![ItemId(1)], vec![], ListLoans::MarkedReturned, now())
+                .unwrap();
+        assert!(returns.needs_circulation());
+        assert_eq!(returns.rechecked(), Ok(returns.clone()));
+        assert_eq!(
+            ItemListChange::with_loans(vec![ItemId(1)], vec![], ListLoans::Kept, now()),
+            Err(ListRefusal::NothingToChange)
+        );
+        let by_hand = ItemListChange {
+            at: None,
+            ..returns.clone()
+        };
+        assert_eq!(by_hand.rechecked(), Err(ListRefusal::NoMoment));
+        // A command logged before part a2 reads back with its loans kept.
+        let logged = serde_json::json!({ "items": [1], "set": [{ "price": null }] });
+        let older: ItemListChange = serde_json::from_value(logged).unwrap();
+        assert_eq!(older.loans, ListLoans::Kept);
+        assert!(!older.needs_circulation());
     }
 
     #[test]

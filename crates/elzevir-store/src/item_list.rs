@@ -9,8 +9,8 @@ use elzevir_app::catalog::ItemStatus;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_list::{
-    FoundItem, ItemList, ItemListChange, ItemResult, ListKind, ListLine, ListedFields,
-    ListedOutcome,
+    FoundItem, ItemList, ItemListChange, ItemResult, ListColumn, ListKind, ListLine, ListLoans,
+    ListedFields, ListedOutcome,
 };
 use elzevir_app::item_status::ItemStatusChanged;
 use elzevir_app::items::ItemFields;
@@ -40,7 +40,6 @@ pub(crate) fn change_item_list(
     let change = change
         .rechecked()
         .map_err(|refusal| refused(CatalogRefusal::ItemList(refusal)))?;
-    let at = change.at.as_ref().map(ToString::to_string);
     let connection = tx.connection();
     let mut outcomes = Vec::with_capacity(change.items.len());
     let mut changed_instances: Vec<InstanceId> = Vec::new();
@@ -63,33 +62,24 @@ pub(crate) fn change_item_list(
             problems.push((column, problem));
         })?;
         let columns = listed.fields.changed(&after);
-        let result = if !problems.is_empty() {
-            ItemResult::Refused { problems }
-        } else if columns.is_empty() {
-            ItemResult::Unchanged
-        } else {
-            write(connection, item, &listed.fields, &after, at.as_deref())
-                .map_err(StoreError::from)?;
-            let circulation = match &change.at {
-                Some(moment) if listed.fields.status.lost != after.status.lost => {
-                    crate::item_status::lost_in_batch(
-                        connection,
-                        item,
-                        listed.fields.status.lost,
-                        after.status.lost,
-                        moment,
-                    )
-                    .map_err(StoreError::from)?
+        let result = if problems.is_empty() {
+            let (columns, circulation, returned) =
+                apply(connection, &change, item, &listed.fields, &after, columns)
+                    .map_err(StoreError::from)?;
+            if columns.is_empty() && !returned {
+                ItemResult::Unchanged
+            } else {
+                if !changed_instances.contains(&listed.instance) {
+                    changed_instances.push(listed.instance);
                 }
-                _ => ItemStatusChanged::default(),
-            };
-            if !changed_instances.contains(&listed.instance) {
-                changed_instances.push(listed.instance);
+                ItemResult::Changed {
+                    columns,
+                    circulation,
+                    returned,
+                }
             }
-            ItemResult::Changed {
-                columns,
-                circulation,
-            }
+        } else {
+            ItemResult::Refused { problems }
         };
         outcomes.push(ListedOutcome {
             item,
@@ -103,6 +93,66 @@ pub(crate) fn change_item_list(
         record_changed(tx, instance)?;
     }
     Ok(CatalogOutput::ItemListChanged(outcomes))
+}
+
+/// Writes one Item that passed its checks: the fields that differ, what a change of the
+/// lost status does by the circulation rules (item 16), then its loan marked returned
+/// when the change says so (item 18), as Koha's `batch_update` does in that order.
+fn apply(
+    connection: &Connection,
+    change: &ItemListChange,
+    item: ItemId,
+    before: &ListedFields,
+    after: &ListedFields,
+    columns: Vec<ListColumn>,
+) -> rusqlite::Result<(Vec<ListColumn>, ItemStatusChanged, bool)> {
+    let at = change.at.as_ref().map(ToString::to_string);
+    let mut circulation = ItemStatusChanged::default();
+    if !columns.is_empty() {
+        write(connection, item, before, after, at.as_deref())?;
+        if let Some(moment) = &change.at
+            && before.status.lost != after.status.lost
+        {
+            circulation = crate::item_status::lost_in_batch(
+                connection,
+                item,
+                before.status.lost,
+                after.status.lost,
+                moment,
+            )?;
+        }
+    }
+    let returned = match (change.loans, at) {
+        (ListLoans::MarkedReturned, Some(at)) => {
+            mark_returned(connection, item, &at, after.holding_branch)?
+        }
+        _ => false,
+    };
+    Ok((columns, circulation, returned))
+}
+
+/// Ends the loan of `item`, if it has one, returned at its branch with no check-in: no
+/// fine is calculated or closed, no hold is filled and no notice is sent. A loss the same
+/// change made has already ended it.
+///
+/// Koha: `C4::Circulation::MarkIssueReturned`, as `Koha::Items::batch_update` calls it
+/// for `mark_items_returned`.
+fn mark_returned(
+    connection: &Connection,
+    item: ItemId,
+    at: &str,
+    branch: BranchId,
+) -> rusqlite::Result<bool> {
+    let loan: Option<i64> = connection
+        .query_row("SELECT id FROM loans WHERE item_id = ?1", [item.0], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    let Some(loan) = loan else {
+        return Ok(false);
+    };
+    crate::returns::close_loan(connection, loan, at, branch)?;
+    Ok(true)
 }
 
 /// The places of `fields`, as the grid's rule checks them.
