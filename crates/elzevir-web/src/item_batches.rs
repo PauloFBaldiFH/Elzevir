@@ -256,7 +256,9 @@ pub(crate) fn refusal_text(t: &I18n, refusal: ListRefusal) -> String {
             &[("count", number(count)), ("max", number(max))],
         ),
         ListRefusal::NothingToChange => t.get("item-batches-error-nothing"),
-        ListRefusal::FieldTwice(column) | ListRefusal::TooLong(column) => t.get_texts(
+        ListRefusal::FieldTwice(column)
+        | ListRefusal::TooLong(column)
+        | ListRefusal::BadNumber(column) => t.get_texts(
             "item-batches-error-field",
             &[("field", &t.get(&field_key(column.name())))],
         ),
