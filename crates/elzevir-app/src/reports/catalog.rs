@@ -301,7 +301,7 @@ impl Field {
     }
 }
 
-/// A comparison accepted for every v1 integer field.
+/// A field predicate offered by the block editor.
 #[derive(Clone, Copy)]
 pub struct IntegerComparison {
     /// Stable key in the saved block JSON.
@@ -310,7 +310,9 @@ pub struct IntegerComparison {
     pub label: &'static str,
     /// Canonical SQL spelling.
     pub symbol: &'static str,
-    build: fn(Field) -> Predicate,
+    /// Presence predicates take only a nullable field. Other comparisons also take `:value`.
+    pub presence: bool,
+    pub(super) build: fn(Field) -> Predicate,
 }
 
 impl IntegerComparison {
@@ -324,6 +326,7 @@ impl IntegerComparison {
             block,
             label,
             symbol,
+            presence: false,
             build,
         }
     }
@@ -345,22 +348,50 @@ impl IntegerComparison {
         Predicate::GreaterOrEqual,
     );
 
-    /// Palette order for the v1 editor.
-    pub const ALL: [Self; 6] = [Self::EQ, Self::GT, Self::NE, Self::LT, Self::LE, Self::GE];
+    pub(super) const IS_NULL: Self = Self {
+        presence: true,
+        ..Self::new("is_null", "studio-is-null", "IS NULL", Predicate::IsNull)
+    };
+    pub(super) const IS_NOT_NULL: Self = Self {
+        presence: true,
+        ..Self::new(
+            "is_not_null",
+            "studio-is-not-null",
+            "IS NOT NULL",
+            Predicate::IsNotNull,
+        )
+    };
 
-    pub(super) fn parse(symbol: &str, field: Field) -> Option<Predicate> {
+    /// Palette order for field predicates.
+    pub const ALL: [Self; 8] = [
+        Self::EQ,
+        Self::GT,
+        Self::NE,
+        Self::LT,
+        Self::LE,
+        Self::GE,
+        Self::IS_NULL,
+        Self::IS_NOT_NULL,
+    ];
+
+    /// Checks field membership and the source-specific nullability contract.
+    #[must_use]
+    pub fn accepts(self, source: InventorySource, field: Field) -> bool {
+        source.fields().contains(&field) && (!self.presence || source.nullable(field))
+    }
+
+    pub(super) fn parse(symbol: &str, source: InventorySource, field: Field) -> Option<Predicate> {
         let canonical = if symbol == "!=" { "<>" } else { symbol };
         Self::ALL
             .iter()
-            .find(|op| op.symbol == canonical)
+            .find(|op| op.symbol == canonical && op.accepts(source, field))
             .map(|op| (op.build)(field))
     }
 
     pub(super) fn sql(self, field: Field, source: InventorySource) -> Option<String> {
-        source
-            .fields()
-            .contains(&field)
-            .then(|| format!("{} {} :value", field.name(), self.symbol))
+        let operand = if self.presence { "" } else { " :value" };
+        self.accepts(source, field)
+            .then(|| format!("{} {}{operand}", field.name(), self.symbol))
     }
 }
 
