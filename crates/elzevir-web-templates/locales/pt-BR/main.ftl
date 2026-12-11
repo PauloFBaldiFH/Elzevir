@@ -4364,6 +4364,7 @@ item-batches-field-acquired_on = Data de aquisição
 item-batches-error-field = Confira o campo "{ $field }": o valor não é aceito.
 item-batches-error-both = O campo "{ $field }" tem valor e Limpar ao mesmo tempo; escolha um.
 item-batches-error-nothing = Escolha ao menos um campo para alterar.
+item-batches-error-no-moment = A alteração chegou sem o momento. Envie de novo pelo formulário.
 item-batches-result = Resultado
 item-batches-result-summary = { $changed ->
     [0] 0 alterados

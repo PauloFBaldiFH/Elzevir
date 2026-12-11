@@ -4372,6 +4372,7 @@ item-batches-field-acquired_on = Acquisition date
 item-batches-error-field = Check the field "{ $field }": the value is not one it takes.
 item-batches-error-both = The field "{ $field }" has a value and Clear at once; choose one.
 item-batches-error-nothing = Choose at least one field to change.
+item-batches-error-no-moment = The change came without its moment. Send it again from the form.
 item-batches-result = Result
 item-batches-result-summary = { $changed } changed, { $unchanged } unchanged, { $refused } refused, { $missing } not found
 item-batches-outcome = Result

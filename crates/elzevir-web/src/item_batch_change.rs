@@ -385,6 +385,7 @@ mod tests {
                 ItemResult::Changed {
                     columns: vec![ListColumn::HoldingBranch, ListColumn::Price],
                     circulation: elzevir_app::item_status::ItemStatusChanged::default(),
+                    returned: false,
                 },
             ),
             outcome(2, ItemResult::Unchanged),

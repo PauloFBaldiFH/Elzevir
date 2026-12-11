@@ -13,7 +13,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::item_codes;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::item_list::{
-    ItemListChange, ItemResult, ListColumn, ListRefusal, ListSet, ListedOutcome,
+    ItemListChange, ItemResult, ListColumn, ListLoans, ListRefusal, ListSet, ListedOutcome,
 };
 use elzevir_app::item_status::ItemStatusChanged;
 use elzevir_app::items::{ItemColumn, RowProblem};
@@ -252,6 +252,7 @@ fn each_item_of_the_list_changes_and_each_instance_moves_once() {
                 ListColumn::AcquiredOn
             ],
             circulation: ItemStatusChanged::default(),
+            returned: false,
         }
     );
     let row = format!(
@@ -295,6 +296,7 @@ fn a_refused_item_is_reported_and_the_others_change() {
         ItemResult::Changed {
             columns: vec![ListColumn::Location],
             circulation: ItemStatusChanged::default(),
+            returned: false,
         }
     );
     let not_in_branch = ItemResult::Refused {
@@ -353,6 +355,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
         refused(ItemListChange {
             items: vec![first],
             set: Vec::new(),
+            loans: ListLoans::Kept,
             at: None,
         }),
         ListRefusal::NothingToChange
@@ -361,6 +364,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
         refused(ItemListChange {
             items: vec![first],
             set: vec![ListSet::Price(None), ListSet::Price(Some(Money(1)))],
+            loans: ListLoans::Kept,
             at: None,
         }),
         ListRefusal::FieldTwice(ListColumn::Price)
@@ -369,6 +373,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
         refused(ItemListChange {
             items: (1..=1_001).map(ItemId).collect(),
             set: vec![ListSet::Price(None)],
+            loans: ListLoans::Kept,
             at: None,
         }),
         ListRefusal::TooMany {
@@ -381,9 +386,20 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
         refused(ItemListChange {
             items: vec![first],
             set: vec![ListSet::Lost(1)],
+            loans: ListLoans::Kept,
             at: None,
         }),
         ListRefusal::BadNumber(ListColumn::Lost)
+    );
+    // So does marking loans returned with no moment.
+    assert_eq!(
+        refused(ItemListChange {
+            items: vec![first],
+            set: Vec::new(),
+            loans: ListLoans::MarkedReturned,
+            at: None,
+        }),
+        ListRefusal::NoMoment
     );
     assert_eq!(count(&store, "SELECT sum(row_version) FROM items"), before);
 }
