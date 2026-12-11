@@ -4,7 +4,6 @@
 
 use elzevir_app::capture_confirmation::{ApprovalTicket, Confirmation, PrepareError};
 use elzevir_app::capture_lookup::{CaptureLookup, IsbnEvidence, LocalCandidates, SourceCandidate};
-use elzevir_app::capture_matches::{CaptureMatches, FinalIsbns};
 use elzevir_app::capture_selection::{Choice, FieldChoices};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
 use elzevir_app::staff::{Permission, StaffId};
@@ -65,26 +64,27 @@ fn command(
     }
     .review_source(fields, 0, 0)
     .unwrap();
-    review.confirm_choices(
-        ApprovalTicket {
-            institution: store.capture_institution().unwrap(),
-            id: [id; 16],
-            review: [1; 16],
-            revision: 1,
-            actor: ACTOR,
-            expires,
-        },
-        FieldChoices {
-            title: Choice::Replace(title.into()),
-            contributions: Choice::Omit,
-            isbns: Choice::Edition,
-        },
-        None,
-        store
-            .capture_matches(&FinalIsbns::from_values([ISBN]).unwrap())
-            .unwrap(),
-        distinct,
-    )
+    review
+        .match_selection(
+            FieldChoices {
+                title: Choice::Replace(title.into()),
+                contributions: Choice::Omit,
+                isbns: Choice::Edition,
+            },
+            None,
+            store,
+        )?
+        .confirm(
+            ApprovalTicket {
+                institution: store.capture_institution().unwrap(),
+                id: [id; 16],
+                review: [1; 16],
+                revision: 1,
+                actor: ACTOR,
+                expires,
+            },
+            distinct,
+        )
 }
 
 fn counts(db: &rusqlite::Connection) -> (i64, i64, i64, i64) {
@@ -181,21 +181,35 @@ fn reopened_writer_replays_receipt_and_rechecks_the_local_source_after_isbn_omis
         .unwrap()
         .review_local(photo, ids.instance, &store)
         .unwrap();
-    let without_isbn = review
-        .confirm_choices(
-            ApprovalTicket {
-                id: [2; 16],
-                ..first.ticket().clone()
+    let replaced = review
+        .match_selection(
+            FieldChoices {
+                title: Choice::Edition,
+                contributions: Choice::Omit,
+                isbns: Choice::Replace(vec!["9780131103627".into()]),
             },
+            None,
+            &store,
+        )
+        .unwrap();
+    assert_eq!(replaced.matches().isbns.keys(), &["9780131103627"]);
+    assert!(replaced.matches().candidates.is_empty());
+    let without_isbn = review
+        .match_selection(
             FieldChoices {
                 title: Choice::Edition,
                 contributions: Choice::Omit,
                 isbns: Choice::Omit,
             },
             None,
-            store
-                .capture_matches(&FinalIsbns::from_values([]).unwrap())
-                .unwrap(),
+            &store,
+        )
+        .unwrap()
+        .confirm(
+            ApprovalTicket {
+                id: [2; 16],
+                ..first.ticket().clone()
+            },
             false,
         )
         .unwrap();

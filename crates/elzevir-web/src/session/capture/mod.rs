@@ -30,10 +30,19 @@ pub enum CaptureApprovalError {
     Stale,
     /// The application refused the proposed selection.
     #[error(transparent)]
-    Invalid(#[from] PrepareError),
-    /// A random identifier could not be issued.
+    Invalid(PrepareError),
+    /// Ticket issuance or the institution catalog is temporarily unavailable.
     #[error("capture ticket unavailable")]
     Unavailable,
+}
+
+impl From<PrepareError> for CaptureApprovalError {
+    fn from(error: PrepareError) -> Self {
+        match error {
+            PrepareError::Catalog(_) => Self::Unavailable,
+            other => Self::Invalid(other),
+        }
+    }
 }
 
 /// Read-only values for rendering. The server releases a dispatchable command only on approval.

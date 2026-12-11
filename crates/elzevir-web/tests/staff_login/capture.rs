@@ -4,12 +4,33 @@ use elzevir_app::capture_confirmation::{
     ApprovalTicket, CaptureWriter, Confirmation, CreatedFamily, DispatchError, PrepareError,
 };
 use elzevir_app::capture_lookup::{CaptureLookup, IsbnEvidence, LocalCandidates, SourceCandidate};
-use elzevir_app::capture_matches::{FinalIsbns, MatchSnapshot};
+use elzevir_app::capture_matches::{CaptureMatches, FinalIsbns, MatchSnapshot};
 use elzevir_app::capture_selection::{Choice, FieldChoices};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
 use elzevir_domain::catalog::{InstanceId, WorkId};
 
 use elzevir_domain::capture::CaptureFields;
+
+struct Candidates;
+impl CaptureMatches for Candidates {
+    fn capture_matches(
+        &self,
+        keys: &FinalIsbns,
+    ) -> Result<MatchSnapshot, elzevir_app::catalog::CatalogReadError> {
+        assert_eq!(keys.keys(), &["9780306406157"]);
+        Ok(MatchSnapshot {
+            isbns: keys.clone(),
+            candidates: vec![elzevir_app::capture_matches::ReviewedMatch {
+                instance: InstanceId(5),
+                work: WorkId(4),
+                work_revision: 1,
+                instance_revision: 1,
+                title: "Duplicate".into(),
+            }],
+            truncated: false,
+        })
+    }
+}
 
 fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
     let isbn = "9780306406157";
@@ -37,27 +58,16 @@ fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
     }
     .review_source(fields, 0, 0)
     .unwrap()
-    .confirm_choices(
-        ticket,
+    .match_selection(
         FieldChoices {
             title: Choice::Edition,
             contributions: Choice::Omit,
             isbns: Choice::Photograph,
         },
         None,
-        MatchSnapshot {
-            isbns: FinalIsbns::from_values([isbn]).unwrap(),
-            candidates: vec![elzevir_app::capture_matches::ReviewedMatch {
-                instance: InstanceId(5),
-                work: WorkId(4),
-                work_revision: 1,
-                instance_revision: 1,
-                title: "Duplicate".into(),
-            }],
-            truncated: false,
-        },
-        true,
-    )
+        &Candidates,
+    )?
+    .confirm(ticket, true)
 }
 
 #[derive(Default)]
