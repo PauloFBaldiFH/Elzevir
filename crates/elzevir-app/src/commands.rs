@@ -80,6 +80,9 @@ pub enum WriteCommand {
     Currencies(crate::currencies::CurrencyCommand),
     /// Adds, edits or deletes a vendor (docs/specs/acquisitions/vendors.md).
     Vendors(crate::vendors::VendorCommand),
+    /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
+    /// item 13).
+    LibraryLists(crate::record_lists::LibraryListCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
 }
@@ -208,6 +211,8 @@ pub enum WriteOutput {
     Currencies(crate::currencies::CurrencyOutput),
     /// A vendor command succeeded.
     Vendors(crate::vendors::VendorOutput),
+    /// A library list command succeeded.
+    LibraryLists(crate::record_lists::LibraryListOutput),
     /// A budget or fund command succeeded.
     Budgets(crate::budgets::BudgetOutput),
     /// A subscription command succeeded.
@@ -289,6 +294,9 @@ pub enum WriteRefusal {
     /// A vendor command was refused.
     #[error(transparent)]
     Vendors(#[from] crate::vendors::VendorChangeRefusal),
+    /// A library list command was refused.
+    #[error(transparent)]
+    LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
     /// A budget or fund command was refused.
     #[error(transparent)]
     Budgets(#[from] crate::budgets::BudgetChangeRefusal),
@@ -322,6 +330,16 @@ const fn field_kind(change: &crate::patron_fields::FieldChange) -> &'static str 
         crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
         crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
         crate::patron_fields::FieldChange::Delete(_) => "patrons.delete_field",
+    }
+}
+
+/// The audit name of a staff account command.
+const fn staff_kind(command: &StaffCommand) -> &'static str {
+    match command {
+        StaffCommand::SetReportBranch { .. } => "staff.report_branch",
+        StaffCommand::Create { .. } => "staff.create",
+        StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
+        StaffCommand::Profile(command) => command.kind(),
     }
 }
 
@@ -485,10 +503,7 @@ impl WriteCommand {
             Self::ImportPatrons(_) => "patrons.import",
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
-            Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
-            Self::Staff(StaffCommand::Create { .. }) => "staff.create",
-            Self::Staff(StaffCommand::MigrateKoha(_)) => "staff.migrate_koha",
-            Self::Staff(StaffCommand::Profile(command)) => command.kind(),
+            Self::Staff(command) => staff_kind(command),
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
             Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
@@ -571,6 +586,7 @@ impl WriteCommand {
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
+            Self::LibraryLists(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
@@ -626,6 +642,8 @@ impl WriteCommand {
             Self::Currencies(_) => Permission::Currencies,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
+            Self::LibraryLists(_) => Permission::PublicLists,
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).

@@ -29,6 +29,7 @@ pub mod mobile_number;
 pub mod notice;
 pub mod notice_text;
 pub mod patron;
+pub mod record_list;
 pub mod renewal;
 pub mod serial;
 pub mod statement;
