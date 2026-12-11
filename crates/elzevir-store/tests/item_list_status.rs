@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The statuses of the Items of a list, changed by the circulation rules, and their
-//! loans marked returned (docs/specs/catalog/item-batches.md, items 15 to 18).
+//! loans marked returned (docs/specs/catalog/item-batches.md, items 15 to 18), with the
+//! proof against Koha's recording (item 39, part a2).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -436,4 +437,163 @@ fn marking_items_returned_ends_their_loans_with_no_checkin() {
     assert!(circulation.loan_ended);
     assert!(!returned);
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);
+}
+
+/// One step of the recording of Koha's batch (`tools/koha-parity/item_batch_status.pl`).
+#[derive(Default)]
+struct RecordedStep {
+    name: String,
+    barcodes: Vec<String>,
+    set: Vec<ListSet>,
+    returned: bool,
+    /// Barcode, modified, itemlost, damaged, on loan, ended loans.
+    items: Vec<(String, bool, i64, i64, i64, i64)>,
+    /// Barcode, type, amount, outstanding, status: every account line after the step.
+    lines: Vec<String>,
+    modified_fields: usize,
+}
+
+fn recorded_steps() -> Vec<RecordedStep> {
+    let text = include_str!("data/koha-item-batch-status-oracle.tsv");
+    let mut steps: Vec<RecordedStep> = Vec::new();
+    for line in text.lines() {
+        let fields: Vec<&str> = line.split('\t').collect();
+        match fields.as_slice() {
+            ["step", name, barcodes, change, returned] => steps.push(RecordedStep {
+                name: (*name).to_owned(),
+                barcodes: barcodes.split(' ').map(str::to_owned).collect(),
+                set: change
+                    .split(';')
+                    .filter(|pair| !pair.is_empty())
+                    .map(|pair| match pair.split_once('=').unwrap() {
+                        ("itemlost", number) => ListSet::Lost(number.parse().unwrap()),
+                        ("damaged", number) => ListSet::Damaged(number.parse().unwrap()),
+                        other => panic!("not recorded: {other:?}"),
+                    })
+                    .collect(),
+                returned: *returned == "1",
+                ..RecordedStep::default()
+            }),
+            ["item", _, barcode, modified, lost, damaged, on_loan, ended] => {
+                steps.last_mut().unwrap().items.push((
+                    (*barcode).to_owned(),
+                    *modified == "1",
+                    lost.parse().unwrap(),
+                    damaged.parse().unwrap(),
+                    on_loan.parse().unwrap(),
+                    ended.parse().unwrap(),
+                ));
+            }
+            ["line", _, rest @ ..] => steps.last_mut().unwrap().lines.push(rest.join("\t")),
+            ["done", _, modified, errors] => {
+                assert_eq!(*errors, "0", "Koha's batch had errors");
+                steps.last_mut().unwrap().modified_fields = modified.parse().unwrap();
+            }
+            other => panic!("not a recorded line: {other:?}"),
+        }
+    }
+    steps
+}
+
+/// Item 39, part a2: the steps Koha's `batch_update` took on the oracle's copy, replayed
+/// on the same fictional Items, end with the same statuses, loans and account lines.
+#[test]
+fn the_status_batches_match_the_oracle() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    // As the recorder makes them: barcode, replacement price, lent.
+    let mut items = std::collections::HashMap::new();
+    for (barcode, price, lent) in [
+        ("FICT-L01", 4500, true),
+        ("FICT-L02", 3000, false),
+        ("FICT-R01", 2000, true),
+        ("FICT-R02", 2000, false),
+        ("FICT-R03", 2500, true),
+        ("FICT-R04", 2500, true),
+    ] {
+        items.insert(barcode, (library.item(barcode, Some(Money(price))), lent));
+    }
+    library.rules(&[
+        ("maxissueqty", "10"),
+        ("issuelength", "7"),
+        ("fine", "0.50"),
+        ("chargeperiod", "1"),
+        ("lost_item_processing_fee", "3.00"),
+    ]);
+    // Due on the 26th; two days late at 0.50 a day, as the recorder's fines.
+    for barcode in ["FICT-L01", "FICT-R01", "FICT-R03", "FICT-R04"] {
+        library.lend(barcode, "2026-11-19T10:00:00-03:00");
+    }
+    charge_overdues(&library, "2026-11-28T10:00:00-03:00");
+    let lines_sql = format!(
+        "SELECT coalesce(i.barcode, '') || char(9) || coalesce(a.debit_type, a.credit_type)
+                || char(9) || printf('%.2f', a.amount / 100.0)
+                || char(9) || printf('%.2f', a.outstanding / 100.0)
+                || char(9) || coalesce(a.status, '')
+         FROM account_lines a LEFT JOIN items i ON i.id = a.item_id
+         WHERE a.patron_id = {} ORDER BY a.id",
+        library.patron.0
+    );
+    let steps = recorded_steps();
+    assert_eq!(steps.len(), 7);
+    for (hour, step) in (10..).zip(&steps) {
+        let listed: Vec<ItemId> = step.barcodes.iter().map(|b| items[b.as_str()].0).collect();
+        let loans = if step.returned {
+            ListLoans::MarkedReturned
+        } else {
+            ListLoans::Kept
+        };
+        let at = moment(&format!("2026-11-30T{hour}:00:00-03:00"));
+        let results = library
+            .run(ItemListChange::with_loans(listed.clone(), step.set.clone(), loans, at).unwrap());
+        let mut modified_fields = 0;
+        for ((barcode, modified, lost, damaged, on_loan, ended), (item, result)) in
+            step.items.iter().zip(listed.iter().zip(&results))
+        {
+            let changed = match result {
+                ItemResult::Changed {
+                    columns, returned, ..
+                } => {
+                    modified_fields += columns.len() + usize::from(*returned);
+                    true
+                }
+                ItemResult::Unchanged => false,
+                other => panic!("{}: {barcode} {other:?}", step.name),
+            };
+            assert_eq!(changed, *modified, "{}: {barcode} modified", step.name);
+            let state = format!(
+                "SELECT lost, damaged,
+                        (SELECT count(*) FROM loans WHERE item_id = items.id),
+                        (SELECT count(*) FROM returned_loans WHERE item_id = items.id)
+                 FROM items WHERE id = {}",
+                item.0
+            );
+            let read: (i64, i64, i64, i64) = library
+                .store
+                .readers()
+                .read(|c| {
+                    c.query_row(&state, [], |row| {
+                        Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                    })
+                })
+                .unwrap();
+            assert_eq!(
+                read,
+                (*lost, *damaged, *on_loan, *ended),
+                "{}: {barcode} lost, damaged, on loan, ended loans",
+                step.name
+            );
+        }
+        assert_eq!(modified_fields, step.modified_fields, "{}", step.name);
+        let lines: Vec<String> = library
+            .store
+            .readers()
+            .read(|c| {
+                let mut statement = c.prepare(&lines_sql)?;
+                let rows = statement.query_map([], |row| row.get(0))?;
+                rows.collect()
+            })
+            .unwrap();
+        assert_eq!(lines, step.lines, "{}: account lines", step.name);
+    }
 }
