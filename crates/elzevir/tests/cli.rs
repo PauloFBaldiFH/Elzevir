@@ -1162,8 +1162,8 @@ INSERT INTO `subscription` VALUES
 }
 
 #[test]
-fn the_switch_brings_label_templates_and_printer_profiles_once() {
-    // docs/specs/catalog/labels.md, items 27 to 30, with fictional rows.
+fn the_switch_brings_label_templates_printer_profiles_and_layouts_once() {
+    // docs/specs/catalog/labels.md, items 27 to 30 and 50 to 52, with fictional rows.
     let patrons = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
     let print = "
 CREATE TABLE `creator_templates` (`template_id` int(4), `profile_id` int(4),
@@ -1178,6 +1178,17 @@ CREATE TABLE `printers_profile` (`profile_id` int(4), `printer_name` varchar(40)
   `template_id` int(4), `paper_bin` varchar(20), `offset_horz` float, `offset_vert` float,
   `creep_horz` float, `creep_vert` float, `units` char(20), `creator` char(15));
 INSERT INTO `printers_profile` VALUES (2,'Laser fictícia',1,'Bypass',0.5,0,0,0,'MM','Labels');
+CREATE TABLE `creator_layouts` (`layout_id` int(4), `barcode_type` char(100),
+  `start_label` int(2), `printing_type` char(32), `layout_name` char(25), `guidebox` int(1),
+  `oblique_title` int(1), `font` char(10), `font_size` int(4), `scale_width` decimal(28,6),
+  `scale_height` decimal(28,6), `units` char(20), `callnum_split` int(1),
+  `text_justify` char(1), `format_string` varchar(210), `layout_xml` mediumtext,
+  `creator` char(15));
+INSERT INTO `creator_layouts` VALUES
+  (5,'CODE39',1,'BIBBAR','Lombada fictícia',0,1,'TR',7,0.800000,0.010000,'POINT',1,'L',
+   'title, itemcallnumber, booksellerid','','Labels'),
+  (9,'CODE39',1,'BAR','Cartão',0,1,'TR',10,0.800000,0.010000,'POINT',0,'L','barcode','',
+   'Patroncards');
 ";
     let dir = tempfile::tempdir().unwrap();
     let dump = dir.path().join("print.sql");
@@ -1204,6 +1215,9 @@ INSERT INTO `printers_profile` VALUES (2,'Laser fictícia',1,'Bypass',0.5,0,0,0,
             "template 3 \"Unidade estranha\" left out: unit FURLONG is not one Koha knows",
             "template 1: the last column ends 0.6 mm past the page's right edge (kept, with a warning)",
             "template 1: the last row ends 1.2 mm past the page's bottom edge (kept, with a warning)",
+            "label layouts: 1 brought, 0 updated, 0 already here",
+            "layout 5 \"Lombada fictícia\": token booksellerid prints nothing in Elzevir, left out",
+            "patron card layouts: 1 (they come with patron card designs)",
         ],
     );
     has(
@@ -1211,6 +1225,7 @@ INSERT INTO `printers_profile` VALUES (2,'Laser fictícia',1,'Bypass',0.5,0,0,0,
         &[
             "printer profiles: 0 brought, 0 updated, 1 already here",
             "label and card templates: 0 brought, 0 updated, 1 already here",
+            "label layouts: 0 brought, 0 updated, 1 already here",
         ],
     );
 }

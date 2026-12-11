@@ -26,7 +26,7 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 }
 
 /// The stored document of `design`.
-fn document(design: &Design) -> Checked<String> {
+pub(crate) fn document(design: &Design) -> Checked<String> {
     serde_json::to_string(design)
         .map_err(|error| storage(rusqlite::Error::ToSqlConversionFailure(Box::new(error))))
 }
@@ -181,6 +181,8 @@ pub(crate) fn delete(
     current(connection, id, row_version)?;
     connection
         .execute("DELETE FROM label_designs WHERE id = ?1", [id.0])
+        .map_err(storage)?;
+    crate::koha_print_settings::forget(connection, crate::koha_print_settings::DESIGN_KEY, id.0)
         .map_err(storage)?;
     Ok(PrintSettingsOutput::DesignDeleted(id))
 }

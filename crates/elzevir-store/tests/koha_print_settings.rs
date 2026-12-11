@@ -11,7 +11,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaPlan, plan};
 use elzevir_app::print_settings::{
     PrintSettings, PrintSettingsCommand, PrintSettingsOutput, PrintSwitched, SheetFields,
-    StoredSheet, SwitchCounts, SwitchRenamed,
+    StoredSheet, SwitchCounts, SwitchRenamed, SwitchedRow,
 };
 use elzevir_domain::length::{Length, LengthUnit};
 use elzevir_domain::print_sheet::SheetKind;
@@ -194,7 +194,7 @@ fn a_deleted_row_comes_again_and_a_taken_name_gets_a_number() {
     assert_eq!(
         again.renamed,
         [SwitchRenamed {
-            sheet: true,
+            row: SwitchedRow::Sheet,
             koha_id: 4,
             name: "Lombada fictícia (2)".to_owned(),
         }]

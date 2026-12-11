@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's printer profiles and label and card templates written by the switch
-//! (docs/specs/catalog/labels.md, items 27 to 30). Koha's numbers stay in `koha_keys`, kind
-//! 16 for a sheet and 17 for an adjustment, never in the rows.
+//! Koha's printer profiles, label and card templates and label layouts written by the
+//! switch (docs/specs/catalog/labels.md, items 27 to 30 and 50). Koha's numbers stay in
+//! `koha_keys`, kind 16 for a sheet, 17 for an adjustment and 18 for a label design, never
+//! in the rows.
 //!
 //! The plan already fitted each row to the rules of sheets and adjustments; switching again
 //! leaves a row already as Koha has it untouched (its version stays), updates in place a
@@ -9,9 +10,9 @@
 //! went with it.
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::koha_migration::{KohaAdjustment, KohaPrintBatch, KohaSheet};
+use elzevir_app::koha_migration::{KohaAdjustment, KohaDesign, KohaPrintBatch, KohaSheet};
 use elzevir_app::print_settings::{
-    MAX_NAME, PrintSettingsOutput, PrintSwitched, SwitchCounts, SwitchRenamed,
+    MAX_NAME, PrintSettingsOutput, PrintSwitched, SwitchCounts, SwitchRenamed, SwitchedRow,
 };
 use elzevir_domain::print_sheet::SheetKind;
 use rusqlite::types::ToSql;
@@ -26,6 +27,9 @@ pub(crate) const SHEET_KEY: i64 = 16;
 /// `koha_keys.kind` of an adjustment, by `printers_profile.profile_id`.
 pub(crate) const ADJUSTMENT_KEY: i64 = 17;
 
+/// `koha_keys.kind` of a label design, by `creator_layouts.layout_id`.
+pub(crate) const DESIGN_KEY: i64 = 18;
+
 /// The most " (n)" suffixes tried before a name is given up as taken.
 const MAX_SUFFIX: u32 = 999;
 
@@ -35,11 +39,12 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-/// The two tables, whose names are fixed here and never come from outside.
+/// The three tables, whose names are fixed here and never come from outside.
 #[derive(Clone, Copy)]
 enum Table {
     Sheets,
     Adjustments,
+    Designs,
 }
 
 impl Table {
@@ -47,6 +52,7 @@ impl Table {
         match self {
             Self::Sheets => SHEET_KEY,
             Self::Adjustments => ADJUSTMENT_KEY,
+            Self::Designs => DESIGN_KEY,
         }
     }
 }
@@ -61,6 +67,10 @@ fn earlier(connection: &Connection, table: Table, koha_id: u64) -> Checked<Optio
         }
         Table::Adjustments => {
             "SELECT a.id FROM koha_keys k JOIN printer_adjustments a ON a.id = k.local_id
+             WHERE k.kind = ?1 AND k.koha_key = ?2"
+        }
+        Table::Designs => {
+            "SELECT d.id FROM koha_keys k JOIN label_designs d ON d.id = k.local_id
              WHERE k.kind = ?1 AND k.koha_key = ?2"
         }
     };
@@ -87,6 +97,10 @@ fn taken(
         }
         Table::Adjustments => {
             "SELECT EXISTS (SELECT 1 FROM printer_adjustments
+                 WHERE ?1 IS NOT NULL AND name = ?2 AND id IS NOT ?3)"
+        }
+        Table::Designs => {
+            "SELECT EXISTS (SELECT 1 FROM label_designs
                  WHERE ?1 IS NOT NULL AND name = ?2 AND id IS NOT ?3)"
         }
     };
@@ -245,7 +259,7 @@ fn adjustment(
     )?;
     if !matches!(outcome, Outcome::Unchanged) && name != koha.name {
         done.renamed.push(SwitchRenamed {
-            sheet: false,
+            row: SwitchedRow::Adjustment,
             koha_id: koha.koha_id,
             name,
         });
@@ -294,7 +308,7 @@ fn sheet(
     )?;
     if !matches!(outcome, Outcome::Unchanged) && name != koha.name {
         done.renamed.push(SwitchRenamed {
-            sheet: true,
+            row: SwitchedRow::Sheet,
             koha_id: koha.koha_id,
             name,
         });
@@ -303,7 +317,40 @@ fn sheet(
     remember(connection, Table::Sheets, koha.koha_id, id)
 }
 
-/// Writes Koha's profiles and then its templates, so a sheet finds its adjustment.
+/// The SQL of a label design: the name and the design. A preferred sheet or description the
+/// library gave is kept, since Koha's layouts have neither.
+const DESIGN_SQL: Statements = Statements {
+    same: "SELECT EXISTS (SELECT 1 FROM label_designs WHERE id = ?1
+               AND name IS ?2 COLLATE BINARY AND design IS ?3)",
+    update: "UPDATE label_designs SET name = ?2, design = ?3, row_version = row_version + 1
+             WHERE id = ?1",
+    insert: "INSERT INTO label_designs (name, design) VALUES (?2, ?3)",
+};
+
+fn design(connection: &Connection, koha: &KohaDesign, done: &mut PrintSwitched) -> Checked<()> {
+    let here = earlier(connection, Table::Designs, koha.koha_id)?;
+    let name = free_name(
+        connection,
+        Table::Designs,
+        SheetKind::Labels,
+        &koha.name,
+        here,
+    )?;
+    let document = crate::label_designs::document(&koha.design)?;
+    let (id, outcome) = write(connection, &DESIGN_SQL, here, params![here, name, document])?;
+    if !matches!(outcome, Outcome::Unchanged) && name != koha.name {
+        done.renamed.push(SwitchRenamed {
+            row: SwitchedRow::Design,
+            koha_id: koha.koha_id,
+            name,
+        });
+    }
+    count(&mut done.designs, &outcome);
+    remember(connection, Table::Designs, koha.koha_id, id)
+}
+
+/// Writes Koha's profiles, then its templates, so a sheet finds its adjustment, then its
+/// label layouts.
 pub(crate) fn migrate(
     connection: &Connection,
     batch: &KohaPrintBatch,
@@ -317,13 +364,16 @@ pub(crate) fn migrate(
     for koha in &batch.sheets {
         sheet(connection, koha, &adjustments, &mut done)?;
     }
+    for koha in &batch.designs {
+        design(connection, koha, &mut done)?;
+    }
     Ok(PrintSettingsOutput::Switched(done))
 }
 
 /// Forgets the Koha number of a deleted row, so a row that later takes the same id is not
 /// taken for Koha's, and switching again writes Koha's row anew (item 30).
-pub(crate) fn forget(connection: &Connection, sheet: bool, id: i64) -> Result<(), rusqlite::Error> {
-    let kind = if sheet { SHEET_KEY } else { ADJUSTMENT_KEY };
+/// `kind` is one of [`SHEET_KEY`], [`ADJUSTMENT_KEY`] and [`DESIGN_KEY`].
+pub(crate) fn forget(connection: &Connection, kind: i64, id: i64) -> Result<(), rusqlite::Error> {
     connection.execute(
         "DELETE FROM koha_keys WHERE kind = ?1 AND local_id = ?2",
         params![kind, id],

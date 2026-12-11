@@ -256,14 +256,18 @@ pub struct KohaAdjustment {
     pub adjustment: Adjustment,
 }
 
-/// The templates and profiles of one switch. The writer brings the adjustments first, so a
-/// sheet finds its default adjustment.
+/// The templates, profiles and label layouts of one switch. The writer brings the
+/// adjustments first, so a sheet finds its default adjustment.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaPrintBatch {
     /// The profiles, by Koha number.
     pub adjustments: Vec<KohaAdjustment>,
     /// The templates, by Koha number.
     pub sheets: Vec<KohaSheet>,
+    /// The label layouts, by Koha number (labels.md, item 50); a batch without them, as
+    /// before part b, brings none.
+    #[serde(default)]
+    pub designs: Vec<super::KohaDesign>,
 }
 
 /// Why a template or profile is left out (item 29).
