@@ -1,0 +1,62 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("budget-copy-title") }}: {{ original }}{% endblock %}
+{% block content %}
+<div class="currencies budgets">
+<p><a class="currency-link" href="/equipe/aquisicao/orcamentos">{{ t.get("budget-copy-back") }}</a></p>
+<h1>{{ t.get("budget-copy-title") }}: {{ original }}</h1>
+<p class="form-hint">{{ t.get("budget-copy-hint") }} <span class="currency-name">{{ funds_label }}</span></p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<section class="currency-form" aria-labelledby="budget-copy-form-title">
+  <h2 id="budget-copy-form-title">{{ t.get("budget-copy-new") }}</h2>
+  <form method="post" action="/equipe/aquisicao/orcamentos/{{ id }}/copiar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="currency-fields">
+      <label class="currency-field currency-code-field">
+        <span>{{ t.get("budgets-description") }}</span>
+        <input type="text" name="description" value="{{ form.description }}" maxlength="200" required>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("budgets-first-day") }}</span>
+        <input type="date" name="first_day" value="{{ form.first_day }}" required>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("budgets-last-day") }}</span>
+        <input type="date" name="last_day" value="{{ form.last_day }}" required>
+      </label>
+    </div>
+    <fieldset class="budget-copy-amounts">
+      <legend>{{ t.get("budget-copy-amounts") }}</legend>
+      <div class="currency-fields">
+        <label class="currency-field">
+          <span>{{ t.get("budget-copy-percent") }}</span>
+          <input type="text" name="percent" value="{{ form.percent }}" inputmode="decimal" maxlength="12" aria-describedby="budget-copy-percent-hint">
+        </label>
+        <label class="currency-field">
+          <span>{{ t.get("budget-copy-step") }}</span>
+          <input type="text" name="step" value="{{ form.step }}" inputmode="decimal" maxlength="30" aria-describedby="budget-copy-step-hint">
+        </label>
+      </div>
+      <p class="form-hint" id="budget-copy-percent-hint">{{ t.get("budget-copy-percent-hint") }}</p>
+      <p class="form-hint" id="budget-copy-step-hint">{{ step_hint }}</p>
+    </fieldset>
+    <div class="budget-checks">
+      <label class="currency-check">
+        <input type="checkbox" name="zero_funds" value="1" aria-describedby="budget-copy-zero-hint"{% if form.zero_funds %} checked{% endif %}>
+        <span>{{ t.get("budget-copy-zero") }}</span>
+      </label>
+      <p class="form-hint" id="budget-copy-zero-hint">{{ t.get("budget-copy-zero-hint") }}</p>
+      <label class="currency-check">
+        <input type="checkbox" name="retire_original" value="1" aria-describedby="budget-copy-retire-hint"{% if form.retire_original %} checked{% endif %}>
+        <span>{{ t.get("budget-copy-retire") }}</span>
+      </label>
+      <p class="form-hint" id="budget-copy-retire-hint">{{ t.get("budget-copy-retire-hint") }}</p>
+    </div>
+    <div class="currency-buttons">
+      <button type="submit">{{ t.get("budget-copy-submit") }}</button>
+      <a class="currency-link" href="/equipe/aquisicao/orcamentos">{{ t.get("budgets-cancel") }}</a>
+    </div>
+  </form>
+</section>
+</div>
+{% endblock %}

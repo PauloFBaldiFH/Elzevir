@@ -94,6 +94,10 @@ pub struct SearchDocument {
     /// The series statement and the titles of the Work's series
     /// (docs/specs/catalog/advanced-search.md, item 21).
     pub series: Vec<String>,
+    /// The titles of the Instance's hosts (docs/specs/catalog/parts-and-host.md, item 25).
+    pub host_titles: Vec<String>,
+    /// The Instances its linked hosts are, by either field (item 25).
+    pub host_records: Vec<InstanceId>,
     /// The headings of the contributors and subjects that are persons or families.
     pub persons: Vec<String>,
     /// The headings of the contributors and subjects that are organizations.
@@ -248,6 +252,8 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .cloned()
             .collect(),
         series_headings: series_headings(instance),
+        host_titles: instance.hosts.titles.clone(),
+        host_records: instance.hosts.records.clone(),
         persons: names(instance, &[AgentKind::Person, AgentKind::Family]),
         organizations: names(instance, &[AgentKind::Organization]),
         meetings: names(instance, &[AgentKind::Meeting]),
@@ -1350,6 +1356,7 @@ mod tests {
                 identifiers: Vec::new(),
                 notes: Vec::new(),
                 languages: Vec::new(),
+                hosts: crate::host_view::IndexedHosts::default(),
                 opac_hidden: false,
             }))
         }

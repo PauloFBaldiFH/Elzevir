@@ -235,6 +235,66 @@ fn a_host_stored_after_its_parts_links_them_and_raises_their_version() {
     assert_eq!(version(dir.path(), "Artigo quatro"), 1);
 }
 
+/// The titles of the Instances queued for the index after outbox entry `mark`, sorted.
+fn reindexed_since(path: &Path, mark: i64) -> Vec<String> {
+    let connection = rusqlite::Connection::open(path.join("elzevir.db")).unwrap();
+    let mut query = connection
+        .prepare(
+            "SELECT DISTINCT i.title FROM effect_outbox e
+             JOIN instances i ON i.id = json_extract(e.payload, '$.instance')
+             WHERE e.id > ?1 AND e.kind = 'catalog.reindex_instance' ORDER BY 1",
+        )
+        .unwrap();
+    query
+        .query_map([mark], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn last_effect(path: &Path) -> i64 {
+    rusqlite::Connection::open(path.join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT max(id) FROM effect_outbox", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_late_link_queues_the_parts_it_reaches_for_the_index() {
+    // docs/specs/catalog/parts-and-host.md, item 25: a part's document holds its hosts.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let records = catalog();
+    import(&store, &records[1..]);
+    let mark = last_effect(dir.path());
+    import(&store, &records[..1]);
+    // The three parts the host's number links, and the host; not the parts it misses.
+    assert_eq!(
+        reindexed_since(dir.path(), mark),
+        [
+            "Artigo dois",
+            "Artigo três",
+            "Artigo um",
+            "Revista inventada"
+        ]
+    );
+    // A part a host names in its `774`, stored after the host, links and is queued too;
+    // so is an earlier one when the host comes.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let records = collection();
+    import(&store, &records[1..2]);
+    let mark = last_effect(dir.path());
+    import(&store, &records[..1]);
+    assert_eq!(
+        reindexed_since(dir.path(), mark),
+        ["Coletânea inventada", "Conto um"]
+    );
+    let mark = last_effect(dir.path());
+    import(&store, &records[2..]);
+    assert_eq!(reindexed_since(dir.path(), mark), ["Conto dois"]);
+}
+
 #[test]
 fn a_number_two_records_share_links_only_with_its_agency() {
     let dir = tempfile::tempdir().unwrap();
@@ -383,7 +443,7 @@ fn the_migration_reads_the_hosts_and_parts_of_records_stored_before_it() {
     rusqlite::Connection::open(dir.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
-            "DROP TABLE serial_items; DROP TABLE subscription_policies;
+            "DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DELETE FROM statements WHERE subject_kind = 3 AND parent IS NULL
                AND property = (SELECT id FROM ontology_names WHERE name = 'relation');
              DROP TABLE instance_parts; DROP TABLE part_keys;
@@ -412,7 +472,7 @@ fn the_parts_migration_rebuilds_the_host_index_of_the_step_before() {
     rusqlite::Connection::open(dir.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
-            "DROP TABLE serial_items; DROP TABLE subscription_policies;
+            "DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DELETE FROM instance_hosts;
              DROP TABLE instance_parts; DROP TABLE part_keys;
              DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 145;",
@@ -487,7 +547,7 @@ fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
     );
 
     let parts = store.parts_of(InstanceId(1)).unwrap().unwrap();
-    assert_eq!(parts.total, 3);
+    assert_eq!((parts.total, parts.hidden), (3, 0));
     let listed: Vec<(&str, Option<&str>)> = parts
         .parts
         .iter()
@@ -502,4 +562,24 @@ fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
         ]
     );
     assert!(store.parts_of(InstanceId(99)).unwrap().is_none());
+    // Each linked Instance says whether the OPAC hides it (item 24).
+    assert!(parts.parts.iter().all(|part| !part.part.opac_hidden));
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE instances SET opac_hidden = 1 WHERE title = 'Artigo dois'",
+            [],
+        )
+        .unwrap();
+    let parts = store.parts_of(InstanceId(1)).unwrap().unwrap();
+    let hidden: Vec<&str> = parts
+        .parts
+        .iter()
+        .filter(|part| part.part.opac_hidden)
+        .map(|part| part.part.title.as_str())
+        .collect();
+    assert_eq!(hidden, ["Artigo dois"]);
+    // The count of hidden parts covers every part, and the OPAC's total leaves them out
+    // (item 26).
+    assert_eq!((parts.total, parts.hidden, parts.public_total()), (3, 1, 2));
 }

@@ -59,6 +59,7 @@ impl TantivyIndex {
             SearchField::Contributor => vec![f.contributor],
             SearchField::Subject => vec![f.subject],
             SearchField::Series => vec![f.series],
+            SearchField::HostItem => vec![f.host_item],
             SearchField::Person => vec![f.person],
             SearchField::Organization => vec![f.organization],
             SearchField::Meeting => vec![f.meeting],
@@ -73,7 +74,8 @@ impl TantivyIndex {
             | SearchField::Barcode
             | SearchField::CallNumber
             | SearchField::InventoryNumber
-            | SearchField::Record => Vec::new(),
+            | SearchField::Record
+            | SearchField::Host => Vec::new(),
         }
     }
 
@@ -137,6 +139,7 @@ impl TantivyIndex {
             | SearchField::Contributor
             | SearchField::Subject
             | SearchField::Series
+            | SearchField::HostItem
             | SearchField::Person
             | SearchField::Organization
             | SearchField::Meeting
@@ -170,13 +173,8 @@ impl TantivyIndex {
                 &term.text.trim().to_lowercase(),
                 truncation,
             ),
-            SearchField::Record => match term.text.trim().parse::<u64>() {
-                Ok(number) => Box::new(TermQuery::new(
-                    Term::from_field_u64(f.instance, number),
-                    IndexRecordOption::Basic,
-                )),
-                Err(_) => Box::new(EmptyQuery),
-            },
+            SearchField::Record => number(f.instance, &term.text),
+            SearchField::Host => number(f.host, &term.text),
         }
     }
 
@@ -193,6 +191,7 @@ impl TantivyIndex {
             f.place,
             f.summary,
             f.note,
+            f.host_item,
         ]
     }
 
@@ -417,6 +416,17 @@ pub(crate) fn plain(text: &str) -> String {
 }
 
 /// `value` whole in `field`, or as its start, end or inside with `truncation`.
+/// The documents whose `field` holds the number `text`; none when it is not a number.
+fn number(field: Field, text: &str) -> Box<dyn Query> {
+    match text.trim().parse::<u64>() {
+        Ok(number) => Box::new(TermQuery::new(
+            Term::from_field_u64(field, number),
+            IndexRecordOption::Basic,
+        )),
+        Err(_) => Box::new(EmptyQuery),
+    }
+}
+
 fn exact(field: Field, value: &str, truncation: Truncation) -> Box<dyn Query> {
     if value.is_empty() {
         return Box::new(EmptyQuery);

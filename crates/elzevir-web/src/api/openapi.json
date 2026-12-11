@@ -1584,7 +1584,9 @@
           "identifiers",
           "notes",
           "relations",
-          "items"
+          "items",
+          "hosts",
+          "parts"
         ],
         "properties": {
           "instance": {
@@ -1682,6 +1684,17 @@
             "items": {
               "$ref": "#/components/schemas/Item"
             }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Host"
+            }
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many of the record's parts the OPAC shows; 0 for a record that is not a host."
           }
         },
         "additionalProperties": false
@@ -1800,6 +1813,55 @@
           },
           "work": {
             "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Host": {
+        "description": "A host the record is part of, as the OPAC's \"In:\" line shows it (docs/specs/catalog/parts-and-host.md, item 26).",
+        "type": "object",
+        "required": [
+          "instance",
+          "title",
+          "author",
+          "publication",
+          "numbers",
+          "relationship",
+          "place"
+        ],
+        "properties": {
+          "instance": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The host's record number; null when the entry only describes the host or the host is hidden from the OPAC."
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "publication": {
+            "type": "string",
+            "nullable": true
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The description's control numbers, as (AGENCY)NUMBER; empty for a linked host."
+          },
+          "relationship": {
+            "type": "string",
+            "nullable": true,
+            "description": "The entry's relationship text, such as \"Separata de\"; null for \"In\"."
+          },
+          "place": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

@@ -340,6 +340,7 @@ search-field-organization = Organization
 search-field-meeting = Event
 search-field-subject = Subject
 search-field-series = Series
+search-field-host-item = Host item
 search-field-publisher = Publisher
 search-field-place = Place of publication
 search-field-note = Notes
@@ -349,6 +350,7 @@ search-field-call-number = Call number
 search-field-barcode = Barcode
 search-field-inventory = Inventory number
 search-field-record = Record number
+search-field-host = Host record number
 search-row-or = or { $text }
 search-row-not = not { $text }
 search-row-phrase = “{ $text }”
@@ -2962,6 +2964,7 @@ staff-permission-delete_subscriptions = Delete serial subscriptions
 staff-permission-receive_issues = Receive serial issues
 staff-permission-purchase_suggestions = Purchase suggestions
 staff-permission-currencies = Currencies and exchange rates
+staff-permission-vendors = Vendors and their contacts
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
@@ -3440,6 +3443,8 @@ subscription-form-adds-items = Add an item for each issue received
 subscription-form-item-policy-hint = New items of received issues start with this policy; you can change it when receiving.
 subscription-form-previous-policy-same = Keep the policy it has
 subscription-form-previous-policy-hint = When a new issue arrives and the library makes the previous one loanable, its item takes this policy.
+subscription-form-no-vendor = No vendor
+subscription-form-vendor-hint = The company the library subscribes through. Late issues are claimed from its contacts.
 subscription-form-pattern-hint = How issues are numbered. The numbers below follow the pattern saved with the subscription.
 subscription-form-counters = The first issue's numbers
 subscription-form-counter = Number { $position }
@@ -3475,6 +3480,8 @@ subscription-page-sublocation = Shelving location
 subscription-page-collection = Collection
 subscription-page-item-policy = Circulation policy of new items
 subscription-page-previous-policy = Circulation policy of the previous issue
+subscription-page-vendor = Vendor
+subscription-page-vendor-inactive = { $name } (inactive)
 subscription-page-none = None
 subscription-page-adds-items = On receiving
 subscription-page-adds-items-yes = Adds an item for the issue
@@ -3559,6 +3566,11 @@ subscription-issues-done = { $count ->
    *[other] { $count } issues changed.
 }
 subscription-issues-done-added = The issue the subscription did not expect was added.
+subscription-issues-done-items = { $count ->
+    [one] { $count } Item made.
+   *[other] { $count } Items made.
+}
+subscription-issues-done-taken = Barcode { $barcode } of { $issue } is already in use: that copy was not made.
 subscription-issues-done-deleted = { $count ->
     [one] { $count } issue deleted.
    *[other] { $count } issues deleted.
@@ -3600,6 +3612,24 @@ receive-skipped-hint = For issues that came out but that the library will never 
 receive-save = Save
 receive-cancel = Cancel
 receive-bad-date = A date is not valid.
+receive-items-title = Items of this issue
+receive-items-hint = Made when the issue is saved as arrived, one per copy, from what the subscription gives.
+receive-items-branch = Library
+receive-items-policy = Circulation policy
+receive-items-choose = Choose…
+receive-items-call-number = Call number
+receive-items-enumeration = Enumeration on the Item
+receive-items-barcode = Barcode of the first copy
+receive-items-barcode-auto = Empty: numbered automatically. The next copies count on from it.
+receive-items-barcode-none = Empty: no barcode. The next copies count on from a typed one.
+receive-items-copy-number = Copy number
+receive-items-copies = Copies
+receive-items-made = { $count ->
+    [one] This issue has 1 Item.
+   *[other] This issue has { $count } Items.
+}
+receive-items-see = See the Items
+receive-items-required = Choose the library and the circulation policy of the Items.
 issue-bad-number = The number needs 1 to 255 characters.
 issue-published-on-too-long = The date as printed has at most 255 characters.
 issue-note-too-long = The note has at most 2,000 characters.
@@ -3729,6 +3759,8 @@ subscription-unknown-branch = Choose a library.
 subscription-sublocation-of-another-branch = Choose a shelving place of the chosen library.
 subscription-collection-of-another-branch = Choose a collection of the chosen library.
 subscription-unknown-policy = Choose a circulation policy from the list.
+subscription-unknown-vendor = Choose a vendor from the list.
+subscription-inactive-vendor = This vendor is inactive. Choose another one, or make it active again.
 subscription-unknown-frequency = Choose a frequency.
 subscription-unknown-pattern = Choose a numbering.
 subscription-retired-frequency = This frequency was retired. Choose another one.
@@ -3968,6 +4000,11 @@ worklist-set-ordered = Ordered
 worklist-set-available = Available
 worklist-branch = Library
 worklist-branch-any = Every library
+worklist-fund-filter = Fund
+worklist-fund-any = Every fund
+worklist-fund-none = No fund
+worklist-fund = Fund: { $fund }
+worklist-total = Total: { $total }
 worklist-show-archived = Show archived
 worklist-filter = Filter
 worklist-empty = No suggestions here.
@@ -4026,6 +4063,7 @@ suggestion-edit-changed = Last edited on { $day } by { $login }.
 
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Currencies
+tool-vendors = Vendors
 currencies-title = Currencies
 currencies-hint = The active currency is the library's own: budgets, funds and prices are kept in it, and its rate is always 1. A foreign price times its currency's rate is the price in the library's currency.
 currencies-empty = No currency yet. Add the library's own first: it becomes the active one.
@@ -4062,6 +4100,67 @@ currencies-error-unknown = This currency is no longer on the list.
 currencies-error-no-active = The library needs its own currency: the first one is active, and the active one stays so until another is made active.
 currencies-error-active-deleted = The active currency cannot be deleted. Make another one active first.
 currencies-error-in-use = A purchase suggestion is priced in this currency, so it cannot be deleted. Archive it instead.
+vendor-error-name-missing = The vendor needs a name.
+vendor-error-name-too-long = The vendor's name takes at most 200 characters.
+vendor-error-notes-too-long = The notes take at most 2,000 characters.
+vendor-error-too-many-contacts = A vendor has at most 50 contacts.
+vendor-error-contact-too-long = This contact has a field longer than it takes: name, position and phones up to 100 characters, e-mail up to 254, notes up to 2,000.
+vendor-error-contact-email = This e-mail address is not valid: it needs text before and after one @, with no spaces.
+vendor-error-contact-claims-email = A contact that receives serial claims needs an e-mail address, since claims are sent by e-mail.
+vendor-error-contact-second-primary = Only one contact can be the primary contact for serials.
+vendor-error-unknown = This vendor is no longer on the list.
+vendor-error-stale = Someone changed this vendor while you were editing it. Open it again to see the changes.
+vendor-error-in-use = { $count ->
+    [one] One subscription names this vendor, so it cannot be deleted. Make it inactive instead.
+   *[other] { $count } subscriptions name this vendor, so it cannot be deleted. Make it inactive instead.
+}
+vendor-error-in-contact = Contact { $number }: { $reason }
+vendors-title = Vendors
+vendors-add = New vendor
+vendors-hint = The agencies, bookshops and publishers the library subscribes through or buys from. Claims for late serial issues go by e-mail to the contacts marked to receive them.
+vendors-empty = No vendors yet. Add the agencies and publishers the library subscribes through, with the contacts that receive claims.
+vendors-filter = Find by name
+vendors-show-inactive = Show inactive vendors
+vendors-filter-apply = Filter
+vendors-count = { $total ->
+    [one] { $shown } of { $total } vendor
+   *[other] { $shown } of { $total } vendors
+}
+vendors-name = Name
+vendors-state = State
+vendors-contacts = Contacts
+vendors-active = Active
+vendors-inactive = Inactive
+vendors-contact-count = { $count ->
+    [0] None
+    [one] { $count } contact
+   *[other] { $count } contacts
+}
+vendors-back = All vendors
+vendors-new = New vendor
+vendors-saved = The vendor was saved.
+vendors-deleted = The vendor { $name } was deleted.
+vendor-details = Vendor
+vendor-active = Active
+vendor-active-hint = An inactive vendor stays on the subscriptions that name it, but is not offered for new ones.
+vendor-notes = Notes for staff
+vendor-contacts = Contacts
+vendor-contacts-hint = A contact that receives serial claims needs an e-mail address. Mark one contact as the primary contact for serials.
+vendor-contact = Contact
+vendor-contact-name = Name
+vendor-contact-position = Position
+vendor-contact-email = E-mail
+vendor-contact-phone = Phone
+vendor-contact-other-phone = Other phone
+vendor-contact-notes = Notes
+vendor-contact-claims = Receives serial claims
+vendor-contact-primary = Primary contact for serials
+vendor-add-contact = Add contact
+vendor-remove-contact = Remove contact
+vendor-cancel = Cancel
+vendor-delete = Delete this vendor
+vendor-delete-warning = The vendor and its contacts will be deleted. To keep it on record without offering it, untick "Active" instead.
+vendor-delete-confirm = Delete the vendor
 tool-budgets = Budgets
 budgets-title = Budgets
 budgets-hint = A budget is the money of one period, usually a year, split into funds. Funds of active budgets are offered for new orders; a locked budget's funds cannot be changed.
@@ -4082,6 +4181,7 @@ budgets-active = Active
 budgets-inactive = Inactive
 budgets-locked = Locked
 budgets-edit = Edit
+budgets-copy = Copy
 budgets-lock = Lock
 budgets-unlock = Unlock
 budgets-delete = Delete
@@ -4105,6 +4205,24 @@ budgets-error-days = The last day cannot come before the first.
 budgets-error-below-funds = The total cannot be below the { $given } already given to its funds.
 budgets-error-has-funds = A budget with funds cannot be deleted. Delete its funds first.
 budgets-error-unknown = This budget is no longer on the list.
+budget-copy-title = Copy budget
+budget-copy-back = Back to budgets
+budget-copy-hint = The copy brings every fund of this budget in the same tree, with its branch, owner, users, warnings and notes. It starts active, and locked only when this budget is locked.
+budget-copy-new = The new budget
+budget-copy-amounts = Amounts
+budget-copy-percent = Change amounts by (%)
+budget-copy-percent-hint = Optional. A percentage from -100 to 1000, such as 10 or -12.5, applied to the total and to every fund.
+budget-copy-step = Cut down to a multiple of
+budget-copy-step-hint = Optional, only with a percentage: each changed amount is cut down to a multiple of this amount, such as { $example }.
+budget-copy-zero = Set every fund to zero
+budget-copy-zero-hint = The funds come with no money; the total still changes by the percentage.
+budget-copy-retire = Make this budget inactive
+budget-copy-retire-hint = Its funds are no longer offered for new orders.
+budget-copy-submit = Copy
+budget-copy-error-percent = Type the percentage as a number from -100 to 1000 with up to two decimal places.
+budget-copy-error-step = Type the step as an amount above zero, such as 50.
+budget-copy-error-step-alone = A step needs a percentage to change the amounts by.
+budget-copy-error-too-large = A changed amount would be too large.
 funds-title = Funds
 funds-given = Given to its funds
 funds-free = Still free
@@ -4180,6 +4298,7 @@ parts-dialog-more = { $count ->
     [one] One more part is not listed: the first 300 by title are shown.
    *[other] { $count } more parts are not listed: the first 300 by title are shown.
 }
+parts-dialog-search = Search every part of this record
 parts-dialog-close = Close
 staff-fields-hosts = Contained in
 hosts-column-host = Host
@@ -4246,6 +4365,7 @@ item-batches-field-acquired_on = Acquisition date
 item-batches-error-field = Check the field "{ $field }": the value is not one it takes.
 item-batches-error-both = The field "{ $field }" has a value and Clear at once; choose one.
 item-batches-error-nothing = Choose at least one field to change.
+item-batches-error-no-moment = The change came without its moment. Send it again from the form.
 item-batches-result = Result
 item-batches-result-summary = { $changed } changed, { $unchanged } unchanged, { $refused } refused, { $missing } not found
 item-batches-outcome = Result

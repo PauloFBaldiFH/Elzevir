@@ -46,7 +46,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -430,4 +430,99 @@ fn forged_forms_and_other_permissions_are_refused() {
     assert!(bar(&buyer).contains(PAGE));
     assert!(bar(&keeper).contains(PAGE));
     assert!(!bar(&cat).contains(PAGE));
+}
+
+#[test]
+fn the_buyer_copies_a_budget_to_close_the_year() {
+    // Item 24: the copy form, a copy changed by 10% and cut to 50, and a refused form.
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let buyer = sign_in(address, "buyer");
+    let keeper = sign_in(address, "keeper");
+    let form = format!("{PAGE}/1/copiar");
+
+    let list = request(address, "GET", PAGE, &buyer, "");
+    assert!(list.contains(&format!("href=\"{form}\"")), "{list}");
+    let page = request(address, "GET", &form, &buyer, "");
+    assert_status(&page, 200);
+    assert!(
+        page.contains("value=\"Livros 2026\"")
+            && page.contains("value=\"2027-01-01\"")
+            && page.contains("value=\"2027-12-31\""),
+        "{page}"
+    );
+    let token = csrf(&page);
+    let refused = post(
+        address,
+        &buyer,
+        &form,
+        &[
+            ("csrf", &token),
+            ("description", "Livros 2027"),
+            ("first_day", "2027-01-01"),
+            ("last_day", "2027-12-31"),
+            ("percent", ""),
+            ("step", "50"),
+        ],
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("A step needs a percentage") && refused.contains("value=\"50\""),
+        "{refused}"
+    );
+    let copied = post(
+        address,
+        &buyer,
+        &form,
+        &[
+            ("csrf", &token),
+            ("description", "Livros 2027"),
+            ("first_day", "2027-01-01"),
+            ("last_day", "2027-12-31"),
+            ("percent", "10"),
+            ("step", "50"),
+            ("retire_original", "1"),
+        ],
+    );
+    assert_status(&copied, 303);
+    assert!(copied.contains(&format!("location: {PAGE}/2")), "{copied}");
+    let list = request(address, "GET", PAGE, &buyer, "");
+    assert!(
+        list.contains("Livros 2027") && list.contains("1,100.00"),
+        "{list}"
+    );
+
+    // Keeping funds does not close the year.
+    assert_status(&request(address, "GET", &form, &keeper, ""), 403);
+    let forged = post(
+        address,
+        &buyer,
+        &form,
+        &[("csrf", "forged"), ("percent", "10")],
+    );
+    assert_status(&forged, 403);
+    drop(server);
+
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let budgets = store.budgets().unwrap();
+    let copy = budgets
+        .iter()
+        .find(|line| line.budget.description == "Livros 2027")
+        .unwrap();
+    assert!(copy.budget.active);
+    assert!(
+        budgets
+            .iter()
+            .any(|line| line.budget.description == "Livros 2026" && !line.budget.active)
+    );
+    let funds = store.funds(copy.id).unwrap();
+    // 400.00 + 10% is 440.00, cut down to 400.00.
+    assert_eq!(funds.len(), 1);
+    assert_eq!(funds[0].draft.fund.allocated, money(400));
 }

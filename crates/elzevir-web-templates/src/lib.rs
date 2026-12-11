@@ -33,6 +33,7 @@ mod staff_authority_unlink;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
+mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budgets;
 mod staff_calendar;
@@ -63,6 +64,7 @@ mod staff_reports;
 mod staff_serials;
 mod staff_subscription_form;
 mod staff_transfers;
+mod staff_vendors;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
@@ -98,6 +100,7 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
+pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBudgetFunds};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
@@ -169,15 +172,17 @@ pub use staff_reports::{
 };
 pub use staff_serials::{
     CounterFields, DeleteConfirm, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
-    SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialFrequencyForm,
-    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptionIssues,
-    StaffSubscriptions, SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+    ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving,
+    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
+    SubscriptionLink, SubscriptionRow,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_vendors::{ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow};
 
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -755,9 +760,23 @@ pub struct OpacRecord<'a> {
     /// Its covers, main cover first, read for each request like the Items
     /// (docs/specs/catalog/covers.md, item 10).
     pub covers: Vec<CoverLink>,
+    /// Its "In:" lines, read for each request (docs/specs/catalog/parts-and-host.md,
+    /// item 24).
+    pub hosts: Vec<HostLine>,
+    /// Its parts visible in the OPAC, by title, read for each request (item 24).
+    pub parts: Vec<HostPartView>,
 }
 
 impl OpacRecord<'_> {
+    /// "Parts (N)" of the record's parts list (parts-and-host.md, item 24).
+    #[must_use]
+    pub fn parts_text(&self) -> String {
+        self.t.get_numbers(
+            "staff-host-parts",
+            &[("count", u64::try_from(self.parts.len()).unwrap_or(u64::MAX))],
+        )
+    }
+
     /// The search for a heading of the canvas's authorities column.
     #[must_use]
     pub fn search_url(&self, heading: &str) -> String {

@@ -124,6 +124,9 @@ pub struct StaffSubscriptionForm<'a> {
     pub item_policies: Vec<ContentChoice>,
     /// The circulation policies offered for previous issues.
     pub previous_policies: Vec<ContentChoice>,
+    /// The vendors offered: the active ones, and the one chosen even when inactive
+    /// (docs/specs/acquisitions/vendors.md, item 11).
+    pub vendors: Vec<ContentChoice>,
     /// The call number, as typed.
     pub call_number: String,
     /// The OPAC note, as typed.

@@ -877,6 +877,7 @@ fn web_app(
     .with_suggestions(Arc::clone(store) as _)
     .with_currencies(Arc::clone(store) as _)
     .with_budgets(Arc::clone(store) as _)
+    .with_vendors(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages);
     let state = with_catalog_extras(state, store)

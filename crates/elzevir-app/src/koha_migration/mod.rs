@@ -113,8 +113,8 @@ pub use serials::{
 };
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
-    KohaMark, KohaSuggestion, KohaSuggestionRow, KohaSuggestionsBatch, KohaSuggestionsMigrated,
-    SuggestionLeftover, SuggestionsRead,
+    KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
+    KohaSuggestionsMigrated, SuggestionLeftover, SuggestionsRead,
 };
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
 pub use transfers::{KohaTransfer, TransferLeftover};

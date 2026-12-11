@@ -138,7 +138,7 @@ pub(crate) async fn change(
             return refused(t.get_texts(key, &[("field", &field)])).await;
         }
     };
-    let change = match ItemListChange::new(items, sets) {
+    let change = match ItemListChange::new(items, sets, crate::circulation::now(&state)) {
         Ok(change) => change,
         Err(refusal) => return refused(refusal_text(t, refusal)).await,
     };
@@ -307,7 +307,7 @@ fn result(t: &I18n, outcomes: &[ListedOutcome], missing: usize) -> ItemBatchResu
         .iter()
         .map(|outcome| {
             let (index, kind, detail) = match &outcome.result {
-                ItemResult::Changed { columns } => (
+                ItemResult::Changed { columns, .. } => (
                     0,
                     "changed",
                     columns
@@ -384,6 +384,8 @@ mod tests {
                 1,
                 ItemResult::Changed {
                     columns: vec![ListColumn::HoldingBranch, ListColumn::Price],
+                    circulation: elzevir_app::item_status::ItemStatusChanged::default(),
+                    returned: false,
                 },
             ),
             outcome(2, ItemResult::Unchanged),

@@ -2069,6 +2069,7 @@ search-field-organization = Instituição
 search-field-meeting = Evento
 search-field-subject = Assunto
 search-field-series = Série
+search-field-host-item = Obra principal
 search-field-publisher = Editora
 search-field-place = Local de publicação
 search-field-note = Notas
@@ -2078,6 +2079,7 @@ search-field-call-number = Número de chamada
 search-field-barcode = Código de barras
 search-field-inventory = Número de tombo
 search-field-record = Número do registro
+search-field-host = Número da obra principal
 search-row-or = ou { $text }
 search-row-not = exceto { $text }
 search-row-phrase = “{ $text }”
@@ -2948,6 +2950,7 @@ staff-permission-delete_subscriptions = Apagar assinaturas de periódicos
 staff-permission-receive_issues = Receber fascículos de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-permission-currencies = Moedas e taxas de câmbio
+staff-permission-vendors = Fornecedores e seus contatos
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
@@ -3426,6 +3429,8 @@ subscription-form-adds-items = Criar um exemplar para cada fascículo recebido
 subscription-form-item-policy-hint = Os exemplares dos fascículos recebidos começam com esta política; dá para mudar ao receber.
 subscription-form-previous-policy-same = Manter a política que ele tem
 subscription-form-previous-policy-hint = Quando chega um fascículo novo e a biblioteca libera o anterior para empréstimo, o exemplar dele passa a ter esta política.
+subscription-form-no-vendor = Nenhum fornecedor
+subscription-form-vendor-hint = A empresa por meio da qual a biblioteca assina. As reclamações de fascículos atrasados vão para os contatos dela.
 subscription-form-pattern-hint = Como os fascículos são numerados. Os números abaixo seguem a numeração salva na assinatura.
 subscription-form-counters = Os números do primeiro fascículo
 subscription-form-counter = Número { $position }
@@ -3461,6 +3466,8 @@ subscription-page-sublocation = Localização
 subscription-page-collection = Coleção
 subscription-page-item-policy = Política de circulação dos exemplares novos
 subscription-page-previous-policy = Política de circulação do fascículo anterior
+subscription-page-vendor = Fornecedor
+subscription-page-vendor-inactive = { $name } (inativo)
 subscription-page-none = Nenhuma
 subscription-page-adds-items = Ao receber
 subscription-page-adds-items-yes = Cria um exemplar para o fascículo
@@ -3545,6 +3552,11 @@ subscription-issues-done = { $count ->
    *[other] { $count } fascículos alterados.
 }
 subscription-issues-done-added = O fascículo não previsto foi acrescentado.
+subscription-issues-done-items = { $count ->
+    [one] { $count } exemplar criado.
+   *[other] { $count } exemplares criados.
+}
+subscription-issues-done-taken = O código de barras { $barcode } de { $issue } já está em uso: esse exemplar não foi criado.
 subscription-issues-done-deleted = { $count ->
     [one] { $count } fascículo apagado.
    *[other] { $count } fascículos apagados.
@@ -3586,6 +3598,24 @@ receive-skipped-hint = Para fascículos que saíram, mas que a biblioteca nunca 
 receive-save = Salvar
 receive-cancel = Cancelar
 receive-bad-date = Uma data não é válida.
+receive-items-title = Exemplares deste fascículo
+receive-items-hint = Criados quando o fascículo é salvo como recebido, um por cópia, com o que a assinatura define.
+receive-items-branch = Biblioteca
+receive-items-policy = Política de circulação
+receive-items-choose = Escolha…
+receive-items-call-number = Número de chamada
+receive-items-enumeration = Numeração no exemplar
+receive-items-barcode = Código de barras do primeiro exemplar
+receive-items-barcode-auto = Vazio: numerado automaticamente. As cópias seguintes continuam a partir dele.
+receive-items-barcode-none = Vazio: sem código de barras. As cópias seguintes continuam a partir de um código digitado.
+receive-items-copy-number = Número da cópia
+receive-items-copies = Cópias
+receive-items-made = { $count ->
+    [one] Este fascículo tem 1 exemplar.
+   *[other] Este fascículo tem { $count } exemplares.
+}
+receive-items-see = Ver os exemplares
+receive-items-required = Escolha a biblioteca e a política de circulação dos exemplares.
 issue-bad-number = A numeração precisa ter de 1 a 255 caracteres.
 issue-published-on-too-long = A data como impressa tem no máximo 255 caracteres.
 issue-note-too-long = A nota tem no máximo 2.000 caracteres.
@@ -3715,6 +3745,8 @@ subscription-unknown-branch = Escolha uma biblioteca.
 subscription-sublocation-of-another-branch = Escolha uma localização da biblioteca escolhida.
 subscription-collection-of-another-branch = Escolha uma coleção da biblioteca escolhida.
 subscription-unknown-policy = Escolha uma política de circulação da lista.
+subscription-unknown-vendor = Escolha um fornecedor da lista.
+subscription-inactive-vendor = Este fornecedor está inativo. Escolha outro ou torne-o ativo de novo.
 subscription-unknown-frequency = Escolha uma frequência.
 subscription-unknown-pattern = Escolha uma numeração.
 subscription-retired-frequency = Esta frequência foi aposentada. Escolha outra.
@@ -3954,6 +3986,11 @@ worklist-set-ordered = Encomendada
 worklist-set-available = Disponível
 worklist-branch = Biblioteca
 worklist-branch-any = Todas as bibliotecas
+worklist-fund-filter = Fundo
+worklist-fund-any = Todos os fundos
+worklist-fund-none = Sem fundo
+worklist-fund = Fundo: { $fund }
+worklist-total = Total: { $total }
 worklist-show-archived = Mostrar arquivadas
 worklist-filter = Filtrar
 worklist-empty = Nenhuma sugestão aqui.
@@ -4012,6 +4049,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Moedas
+tool-vendors = Fornecedores
 currencies-title = Moedas
 currencies-hint = A moeda ativa é a da biblioteca: orçamentos, fundos e preços ficam nela, e sua taxa é sempre 1. Um preço estrangeiro vezes a taxa da sua moeda dá o preço na moeda da biblioteca.
 currencies-empty = Nenhuma moeda ainda. Cadastre primeiro a da biblioteca: ela será a ativa.
@@ -4048,6 +4086,67 @@ currencies-error-unknown = Esta moeda não está mais na lista.
 currencies-error-no-active = A biblioteca precisa da sua moeda: a primeira cadastrada é a ativa, e a ativa continua assim até outra ser marcada como ativa.
 currencies-error-active-deleted = A moeda ativa não pode ser apagada. Marque outra como ativa antes.
 currencies-error-in-use = Há uma sugestão de aquisição com preço nesta moeda, por isso ela não pode ser apagada. Arquive-a.
+vendor-error-name-missing = Informe o nome do fornecedor.
+vendor-error-name-too-long = O nome do fornecedor tem no máximo 200 caracteres.
+vendor-error-notes-too-long = As observações têm no máximo 2.000 caracteres.
+vendor-error-too-many-contacts = Um fornecedor tem no máximo 50 contatos.
+vendor-error-contact-too-long = Este contato tem um campo maior que o permitido: nome, cargo e telefones até 100 caracteres, e-mail até 254, observações até 2.000.
+vendor-error-contact-email = Este e-mail não é válido: ele precisa de texto antes e depois de um único @, sem espaços.
+vendor-error-contact-claims-email = Um contato que recebe reclamações de periódicos precisa de e-mail, porque as reclamações são enviadas por e-mail.
+vendor-error-contact-second-primary = Só um contato pode ser o principal para periódicos.
+vendor-error-unknown = Este fornecedor não está mais na lista.
+vendor-error-stale = Alguém alterou este fornecedor enquanto você editava. Abra-o de novo para ver as mudanças.
+vendor-error-in-use = { $count ->
+    [one] { $count } assinatura usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+   *[other] { $count } assinaturas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+}
+vendor-error-in-contact = Contato { $number }: { $reason }
+vendors-title = Fornecedores
+vendors-add = Novo fornecedor
+vendors-hint = As agências, livrarias e editoras pelas quais a biblioteca assina ou compra. As reclamações de fascículos atrasados vão por e-mail para os contatos marcados para recebê-las.
+vendors-empty = Ainda não há fornecedores. Cadastre as agências e editoras pelas quais a biblioteca assina, com os contatos que recebem reclamações.
+vendors-filter = Buscar pelo nome
+vendors-show-inactive = Mostrar fornecedores inativos
+vendors-filter-apply = Filtrar
+vendors-count = { $total ->
+    [one] { $shown } de { $total } fornecedor
+   *[other] { $shown } de { $total } fornecedores
+}
+vendors-name = Nome
+vendors-state = Situação
+vendors-contacts = Contatos
+vendors-active = Ativo
+vendors-inactive = Inativo
+vendors-contact-count = { $count ->
+    [0] Nenhum
+    [one] { $count } contato
+   *[other] { $count } contatos
+}
+vendors-back = Todos os fornecedores
+vendors-new = Novo fornecedor
+vendors-saved = O fornecedor foi salvo.
+vendors-deleted = O fornecedor { $name } foi apagado.
+vendor-details = Fornecedor
+vendor-active = Ativo
+vendor-active-hint = Um fornecedor inativo continua nas assinaturas que o indicam, mas não é oferecido para novas.
+vendor-notes = Observações para a equipe
+vendor-contacts = Contatos
+vendor-contacts-hint = Um contato que recebe reclamações de periódicos precisa de e-mail. Marque um contato como o principal para periódicos.
+vendor-contact = Contato
+vendor-contact-name = Nome
+vendor-contact-position = Cargo
+vendor-contact-email = E-mail
+vendor-contact-phone = Telefone
+vendor-contact-other-phone = Outro telefone
+vendor-contact-notes = Observações
+vendor-contact-claims = Recebe reclamações de periódicos
+vendor-contact-primary = Contato principal para periódicos
+vendor-add-contact = Adicionar contato
+vendor-remove-contact = Remover contato
+vendor-cancel = Cancelar
+vendor-delete = Apagar este fornecedor
+vendor-delete-warning = O fornecedor e seus contatos serão apagados. Para mantê-lo no cadastro sem oferecê-lo, desmarque "Ativo".
+vendor-delete-confirm = Apagar o fornecedor
 tool-budgets = Orçamentos
 budgets-title = Orçamentos
 budgets-hint = Um orçamento é o dinheiro de um período, em geral um ano, dividido em fundos. Os fundos dos orçamentos ativos aparecem nos novos pedidos; os fundos de um orçamento travado não podem ser alterados.
@@ -4068,6 +4167,7 @@ budgets-active = Ativo
 budgets-inactive = Inativo
 budgets-locked = Travado
 budgets-edit = Editar
+budgets-copy = Copiar
 budgets-lock = Travar
 budgets-unlock = Destravar
 budgets-delete = Apagar
@@ -4091,6 +4191,24 @@ budgets-error-days = O último dia não pode vir antes do primeiro.
 budgets-error-below-funds = O total não pode ficar abaixo dos { $given } já distribuídos aos fundos.
 budgets-error-has-funds = Um orçamento com fundos não pode ser apagado. Apague os fundos antes.
 budgets-error-unknown = Este orçamento não está mais na lista.
+budget-copy-title = Copiar orçamento
+budget-copy-back = Voltar aos orçamentos
+budget-copy-hint = A cópia traz todos os fundos deste orçamento na mesma árvore, com unidade, responsável, usuários, avisos e notas. Ela começa ativa, e travada só se este orçamento estiver travado.
+budget-copy-new = O novo orçamento
+budget-copy-amounts = Valores
+budget-copy-percent = Mudar os valores em (%)
+budget-copy-percent-hint = Opcional. Um percentual de -100 a 1000, como 10 ou -12,5, aplicado ao total e a cada fundo.
+budget-copy-step = Arredondar para baixo até um múltiplo de
+budget-copy-step-hint = Opcional, só com um percentual: cada valor mudado é arredondado para baixo até um múltiplo deste valor, como { $example }.
+budget-copy-zero = Zerar todos os fundos
+budget-copy-zero-hint = Os fundos vêm sem dinheiro; o total muda pelo percentual mesmo assim.
+budget-copy-retire = Inativar este orçamento
+budget-copy-retire-hint = Os fundos dele deixam de ser oferecidos para novos pedidos.
+budget-copy-submit = Copiar
+budget-copy-error-percent = Digite o percentual como um número de -100 a 1000, com até duas casas decimais.
+budget-copy-error-step = Digite o múltiplo como um valor acima de zero, como 50.
+budget-copy-error-step-alone = O múltiplo precisa de um percentual para mudar os valores.
+budget-copy-error-too-large = Um valor mudado ficaria grande demais.
 funds-title = Fundos
 funds-given = Distribuído aos fundos
 funds-free = Ainda livre
@@ -4166,6 +4284,7 @@ parts-dialog-more = { $count ->
     [one] Mais uma parte não aparece: estão as 300 primeiras por título.
    *[other] Mais { $count } partes não aparecem: estão as 300 primeiras por título.
 }
+parts-dialog-search = Buscar todas as partes deste registro
 parts-dialog-close = Fechar
 staff-fields-hosts = Contido em
 hosts-column-host = Obra principal
@@ -4238,6 +4357,7 @@ item-batches-field-acquired_on = Data de aquisição
 item-batches-error-field = Confira o campo "{ $field }": o valor não é aceito.
 item-batches-error-both = O campo "{ $field }" tem valor e Limpar ao mesmo tempo; escolha um.
 item-batches-error-nothing = Escolha ao menos um campo para alterar.
+item-batches-error-no-moment = A alteração chegou sem o momento. Envie de novo pelo formulário.
 item-batches-result = Resultado
 item-batches-result-summary = { $changed ->
     [0] 0 alterados

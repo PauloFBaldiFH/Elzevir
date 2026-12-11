@@ -1313,6 +1313,128 @@ fn the_switch_brings_the_budgets_and_funds_koha_stored() {
     );
 }
 
+/// A switched suggestion's cost: Koha number, fund code, price, currency and total.
+type SuggestionCost = (String, Option<String>, i64, Option<String>, i64);
+
+/// The cost of each switched suggestion, in Koha's order.
+fn suggestion_costs(data: &str) -> Vec<SuggestionCost> {
+    let database = rusqlite::Connection::open(Path::new(data).join("elzevir.db")).unwrap();
+    let mut statement = database
+        .prepare(
+            "SELECT k.koha_key, f.code, c.price, c.currency, c.total FROM suggestion_costs c
+             JOIN koha_keys k ON k.kind = 11 AND k.local_id = c.suggestion_id
+             LEFT JOIN funds f ON f.id = c.fund_id ORDER BY CAST(k.koha_key AS INTEGER)",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn the_switch_brings_each_suggestion_s_fund_price_and_currency() {
+    // docs/specs/acquisitions/budgets.md, item 22: fictional suggestions Koha's own code
+    // stored on the oracle with a fund, a price and a currency, REAL being the copy's
+    // active currency without an ISO code and FICEUR an archived one.
+    let recording = include_str!("../../elzevir-store/tests/data/koha-suggestion-costs-oracle.sql");
+    let dir = tempfile::tempdir().unwrap();
+    // A switch needs the patrons table and verify-koha reads the catalog, so the dump
+    // declares both, empty.
+    let dump = path(dir.path(), "library.sql");
+    let patrons = "CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), \
+                   `surname` longtext, `branchcode` varchar(10), `categorycode` varchar(10));";
+    let catalog = "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` text);";
+    std::fs::write(&dump, format!("{recording}{patrons}\n{catalog}\n")).unwrap();
+    let data = path(dir.path(), "data");
+    let run = |command: &str| {
+        let output = elzevir(&[
+            command,
+            "--data-dir",
+            &data,
+            "--currency",
+            "REAL=BRL",
+            &dump,
+        ]);
+        (output.status.success(), text(&output.stdout))
+    };
+    let has = |report: &str, lines: &[&str]| {
+        for line in lines {
+            assert!(
+                report.lines().any(|found| found == *line),
+                "{line} not in\n{report}"
+            );
+        }
+    };
+    let (done, report) = run("migrate-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "purchase suggestions: 6 brought, 0 found again from an earlier switch; 0 reasons added",
+            "purchase suggestions whose fund did not come, brought without one: 1",
+            "purchase suggestions whose currency has no code, priced in the active one: 1",
+        ],
+    );
+    let costs = suggestion_costs(&data);
+    let cost = |number: &str, fund: Option<&str>, price: i64, currency: &str, total: i64| {
+        (
+            number.to_owned(),
+            fund.map(str::to_owned),
+            price,
+            Some(currency.to_owned()),
+            total,
+        )
+    };
+    // 2 has neither fund nor price; 4's archived euro stays, at the rate of the switch;
+    // 5's fund has a negative amount and did not come; 6's currency has no code.
+    assert_eq!(
+        costs,
+        [
+            cost("1", Some("LIV"), 12_500_000, "USD", 37_500_000),
+            cost("3", Some("PER"), 0, "BRL", 0),
+            cost("4", None, 10_000_000, "EUR", 62_500_000),
+            cost("5", None, 5_000_000, "BRL", 5_000_000),
+            cost("6", None, 7_250_000, "BRL", 14_500_000),
+        ]
+    );
+    let (done, report) = run("verify-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "purchase suggestions: 6 in the dump, 6 in the Elzevir, 0 left out with a cause, 0 differences without a cause",
+        ],
+    );
+    // Switching again leaves each cost as it is.
+    let (done, report) = run("migrate-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &["purchase suggestions: 0 brought, 6 found again from an earlier switch; 0 reasons added"],
+    );
+    // A price changed afterwards is a difference without a cause.
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let changed = "UPDATE suggestion_costs SET price = price + 1 WHERE total = 37500000";
+    assert_eq!(database.execute(changed, []).unwrap(), 1);
+    drop(database);
+    let (done, report) = run("verify-koha");
+    assert!(!done);
+    assert!(
+        report.contains("WITHOUT A CAUSE suggestionid 1: price differs"),
+        "{report}"
+    );
+}
+
 const PDF: &str = "0123456789abcdef0123456789abcdef";
 const PNG: &str = "11111111111111111111111111111111";
 const PRIVATE: &str = "22222222222222222222222222222222";

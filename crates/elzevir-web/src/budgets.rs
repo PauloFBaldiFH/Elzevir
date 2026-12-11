@@ -27,7 +27,7 @@ use crate::{AppState, render};
 /// The signed-in operator who may see budgets (any of `budgets`, `funds` and
 /// `all_funds`) and the store, or the answer that ends the request (item 15). `changes`
 /// asks for the budgets permission, which adds, edits, locks and deletes budgets.
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
     changes: bool,
@@ -207,7 +207,8 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         | BudgetChangeRefusal::CodeTaken(_)
         | BudgetChangeRefusal::NotYours
         | BudgetChangeRefusal::UnknownBranch(_)
-        | BudgetChangeRefusal::UnknownStaff(_) => t.get("budgets-error-unknown"),
+        | BudgetChangeRefusal::UnknownStaff(_)
+        | BudgetChangeRefusal::Copy(_) => t.get("budgets-error-unknown"),
     }
 }
 
@@ -333,7 +334,8 @@ async fn submit(
             Ok(
                 BudgetOutput::FundSaved(_)
                 | BudgetOutput::FundDeleted(_)
-                | BudgetOutput::Switched { .. },
+                | BudgetOutput::Switched { .. }
+                | BudgetOutput::Copied { .. },
             )
             | Err(_),
         )

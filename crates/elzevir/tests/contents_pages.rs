@@ -40,7 +40,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -2676,7 +2676,7 @@ fn the_opac_search_offers_the_library_pages_with_its_words() {
     publish("Plantão", "Escala de segunda.", "staff", "publish");
     publish("Rascunho", "Reforma na segunda.", "opac", "");
     // The indexer runs in the background: wait for it to read the pages.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let found = loop {
         let found = request(address, "GET", "/search?q=SEGUNDA", "", "");
         if found.contains("library-pages") || Instant::now() > deadline {

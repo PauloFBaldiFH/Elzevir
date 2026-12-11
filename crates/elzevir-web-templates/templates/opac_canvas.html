@@ -70,7 +70,7 @@
               <span class="field-label">{{ t.get("staff-field-title") }}</span>
               <a class="field-value title-main" href="/record/{{ instance.id }}">{{ instance.title }}</a>
             </div>
-            {% if instance.found %}{{ edition_fields|safe }}{% else %}
+            {% if instance.found %}{{ edition_fields|safe }}{% include "opac_record_hosts.html" %}{% else %}
             {% if let Some(imprint) = instance.imprint %}
             <div class="field-row">
               <span class="field-label">{{ t.get("staff-field-imprint") }}</span>

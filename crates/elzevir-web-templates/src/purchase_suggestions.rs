@@ -260,6 +260,10 @@ pub struct WorklistLine {
     pub reason: Option<String>,
     /// Whether staff archived it.
     pub archived: bool,
+    /// The fund, as "code – name" (budgets.md, item 21).
+    pub fund: Option<String>,
+    /// The total with the library's currency code.
+    pub total: Option<String>,
 }
 
 /// `GET /equipe/aquisicao/sugestoes`: the staff worklist (items 15 to 17, 19 and 20).
@@ -284,6 +288,10 @@ pub struct StaffSuggestions<'a> {
     pub search: String,
     /// The tab's address without the search.
     pub clear_url: String,
+    /// The funds suggestions name, by budget, for the fund filter (budgets.md, item 21).
+    pub funds: Vec<FundGroup>,
+    /// The fund filter's value: empty for every fund, `nenhum` or a fund's id.
+    pub fund: String,
     /// The rows of the tab.
     pub rows: Vec<WorklistLine>,
     /// The statuses staff may set.

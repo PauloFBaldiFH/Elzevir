@@ -32,6 +32,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
    - `identifiers` and `notes`: lists of `{kind, value}` (`isbn`, `issn`…; `general`, `contents`, `local`);
    - `relations`: list of `{kind, work}` (`translation_of`, `part_of`…);
    - `items`: each item with `branch` and `location` (registry name or `null`), `call_number`, `available`, and `status`, in OPAC order (item 7 of search and record): `lost`, `on_loan`, `in_transit`, `on_hold_shelf`, `withdrawn`, `damaged`, `restricted`, `not_for_loan`, or `available`, with `due` (the date) when checked out. Never the barcode, accession number, or who has the item (LGPD).
+   - `hosts` and `parts`: the hosts the record is part of and how many parts it has in the OPAC ([parts and host](../catalog/parts-and-host.md), item 26).
 
 ### Patron account with tokens (4.7b)
 

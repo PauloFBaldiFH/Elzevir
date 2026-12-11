@@ -168,6 +168,7 @@ mod subscription_reads;
 mod subscriptions;
 mod suggestions;
 mod transfers;
+mod vendors;
 mod worklist;
 mod writer;
 
