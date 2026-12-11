@@ -335,6 +335,19 @@ fn state_with_hits(
             permissions: [Permission::StaffInterface].into(),
             active: true,
         },
+        // Catalogues and works the desk: the item batches offer the statuses.
+        StaffAccount {
+            id: StaffId(3),
+            login: "caio".to_owned(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::Cataloguing,
+                Permission::Circulation,
+            ]
+            .into(),
+            active: true,
+        },
     ]);
     AppState::new(
         Arc::new(accounts),

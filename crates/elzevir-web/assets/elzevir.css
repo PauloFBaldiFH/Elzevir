@@ -2644,6 +2644,9 @@ main:has(.currencies) { max-width: 60rem; }
 .item-batch-missing { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
 .item-batch-change, .item-batch-result { margin-top: 20px; }
 .item-batch-text .currency-check { padding-bottom: 0; font-weight: 400; }
+.item-batch-statuses { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; display: grid; gap: 8px; }
+.item-batch-statuses legend { padding: 0 6px; font-weight: 600; }
+.item-batch-statuses .form-hint { margin: 0; }
 .item-batch-state-changed { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 600; }
 .item-batch-state-refused { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); font-weight: 600; }
 .item-batch-state-unchanged, .item-batch-state-gone { color: var(--elzevir-color-muted); border-style: dashed; }
@@ -2693,6 +2696,8 @@ main:has(.currencies) { max-width: 60rem; }
   .currency-table .currency-rate { text-align: left; }
   .currency-actions { grid-column: 1 / -1; }
   .currency-actions > div { justify-content: flex-start; }
+  /* A long detail (the rules' sentences) takes its own line under the outcome. */
+  .item-batch-result .item-batch-table td:last-child:not(:empty) { grid-column: 1 / -1; }
   .currency-form { padding: 14px 12px; }
   .budget-checks { grid-template-columns: minmax(0, 1fr); }
   .budget-table .budget-days { white-space: normal; }
