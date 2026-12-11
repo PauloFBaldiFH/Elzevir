@@ -7,7 +7,7 @@ A **vendor** is the company a library buys from or subscribes through: a periodi
 - **10.4a1**: the vendor and its contacts, their rules, storage, commands and permission (items 1 to 8).
 - **10.4a2**: the staff pages (items 9 and 10).
 - **10.4a3**: the subscription's vendor (item 11, part a3a), and subscriptions found by vendor (item 12, part a3b).
-- **10.4a4**: the switch of `aqbooksellers` and `aqcontacts`, with the proof on the oracle (item 13).
+- **10.4a4**: the switch of `aqbooksellers` and `aqcontacts` (item 13, part a4a), each subscription's vendor (part a4b), and the proof on the oracle (part a4c).
 
 The late run (10.4b) and the claims (10.4c) have their own sections when they start.
 
@@ -34,6 +34,15 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 11. **The subscription's vendor.** A subscription may name the vendor it is bought through (Koha: `subscription.aqbooksellerid`), optional as in Koha's form. The subscription form offers the active vendors by name, after "No vendor"; an inactive vendor is offered, marked inactive, only to the subscription that already names it, as a retired frequency is ([subscriptions](../serials/subscriptions.md), item 4). The command refuses a vendor that does not exist, and an inactive one that the subscription did not already name, so a hand-made request cannot choose it either. The subscription's page shows the vendor's name, with a link to the vendor's page for staff with the vendors permission. A vendor named by subscriptions cannot be deleted (item 7): the refusal on the vendor's page says how many subscriptions name it and that the vendor can be made inactive instead.
 12. **Subscriptions by vendor.** The subscriptions index keeps each subscription's vendor, so the subscriptions list ([subscriptions](../serials/subscriptions.md), item 22) filters by vendor (`fornecedor` in its address) beside the branch, as Koha's serials search does by vendor name (`serials-search.pl`). The filter lists every vendor by name, inactive ones marked, so a library still finds the subscriptions of a vendor it stopped using; a library without vendors does not see it. The index holds the vendor's number, not its name, so renaming a vendor needs no reindex. The vendor's page says how many subscriptions name it, linked to the list filtered by the vendor in every state, or that none does; staff who cannot see subscriptions do not get the line.
 
+### The switch from Koha (10.4a4)
+
+13. **Koha's vendors.** `migrate-koha` and `switch-from-koha` bring every row of `aqbooksellers` with its `aqcontacts` before the serial subscriptions, so each subscription finds its vendor (part a4b). Koha's number stays at the edge (`koha_keys`), so switching again finds each vendor it brought, still there, and leaves it as it is; deleting a vendor forgets its Koha number, so a later switch brings it anew. The vendor keeps its name, notes and whether it is active (`active` 1; `NULL` and 0 are inactive, as Koha's vendor list shows them); its contacts come in Koha's order (`id`) with name, position, phone, other phone (`altphone`), e-mail, notes and the two serials flags (`claimissues`, `serialsprimary`). What Koha allows and the rules of items 1 to 4 do not is fitted, never refused, and counted in the report by Koha number:
+    1. A vendor without a name is left out, so a subscription that names it comes without a vendor. A name over 200 characters and notes over 2,000 are cut.
+    2. A contact text over its limit is cut. An e-mail address that item 2 does not accept (for example two addresses in one field) is left off the contact; so is the claims flag of a contact without an address (item 4). After the first contact primary for serials, the flag of the others is left off. Contacts after the 50th, and contacts left with nothing (item 3), do not come.
+    3. What the Elzevir holds from task 11.2 on is only counted: the vendor's addresses, phone, fax, website, account number, type, prices and taxes, discount, delivery time, external number and payment method, the contacts' fax and acquisitions flags. Task 11.2 brings them for the vendors a switch already brought, through the same Koha numbers.
+
+    The report names vendors only by Koha number and counts the rest: a contact's name or address never reaches it.
+
 ## 2. Out of scope
 
 - The acquisitions fields of task 11.2 (item 1) and the acquisitions flags of contacts (item 2).
@@ -57,6 +66,10 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 
 12. The subscriptions index finds a subscription by its vendor, alone or with words, and none for a vendor no subscription names; a subscription without a vendor matches no vendor.
 13. Through the server: the subscriptions list filtered by a vendor shows only its subscriptions; the vendor's page links to them with their count, says so when none names it, and has no such line for staff without a subscription permission.
+
+14. A Koha vendor with three contacts comes with its name, notes and active flag, contacts in Koha's order with their fields and serials flags; `active` `NULL` comes inactive; switching again leaves it as it is, and brings it anew once deleted, even when a vendor added meanwhile took its row number.
+15. A vendor without a name is left out; a long name and long notes are cut; an address with two `@`, a claims flag without an address, a second primary for serials and a 51st contact are left off and counted; the report counts the fields kept from task 11.2 on and names no contact.
+16. On the oracle: fictional vendors stored through Koha's own `Koha::Acquisition::Bookseller` and `contacts`, in a transaction rolled back at the end, switch to the same vendors and contacts (part a4c).
 
 ## 4. Sources
 

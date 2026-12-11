@@ -473,7 +473,7 @@ async fn submit(
             vendor_page(t, session, heading, vec![refused(text)], form, None)
         }
         // A save never answers "deleted"; any other answer means storage failed.
-        Ok(Ok(VendorOutput::Deleted(_)) | Err(_)) | Err(_) => {
+        Ok(Ok(VendorOutput::Deleted(_) | VendorOutput::Switched { .. }) | Err(_)) | Err(_) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
     }
@@ -604,7 +604,7 @@ pub(crate) async fn delete(
             )
         }
         // A delete never answers "saved"; any other answer means storage failed.
-        Ok(Ok(VendorOutput::Saved { .. }) | Err(_)) | Err(_) => {
+        Ok(Ok(VendorOutput::Saved { .. } | VendorOutput::Switched { .. }) | Err(_)) | Err(_) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
     }
