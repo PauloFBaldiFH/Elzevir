@@ -227,30 +227,30 @@ fn a_link_works_fourteen_days_and_a_list_has_twenty_waiting() {
         )),
         PatronListRefusal::Invalid(ListRefusal::TooManyLinks)
     );
-    // The last second of a link still works; at fourteen days it stops.
+    // A link still works at fourteen days exactly, as Koha's; the second after, it stops.
     assert!(
         store
-            .invitation(&key(0), moment(LINK_SECONDS - 1))
+            .invitation(&key(0), moment(LINK_SECONDS))
             .unwrap()
             .is_some()
     );
     assert_eq!(
-        store.invitation(&key(0), moment(LINK_SECONDS)).unwrap(),
+        store.invitation(&key(0), moment(LINK_SECONDS + 1)).unwrap(),
         None
     );
     assert_eq!(
         store
-            .waiting_links(OWNER, list, moment(LINK_SECONDS))
+            .waiting_links(OWNER, list, moment(LINK_SECONDS + 1))
             .unwrap(),
         0
     );
     assert_eq!(
-        refusal(accept(&store, FRIEND, 0, LINK_SECONDS)),
+        refusal(accept(&store, FRIEND, 0, LINK_SECONDS + 1)),
         PatronListRefusal::LinkGone
     );
-    accept(&store, FRIEND, 1, LINK_SECONDS - 1).unwrap();
+    accept(&store, FRIEND, 1, LINK_SECONDS).unwrap();
     // Links past their time make room for new ones.
-    invite(&store, list, 99, LINK_SECONDS);
+    invite(&store, list, 99, LINK_SECONDS + 1);
     let kept: i64 = db
         .query_row("SELECT count(*) FROM record_list_invitations", [], |row| {
             row.get(0)
