@@ -545,6 +545,43 @@ fn a_class_of_another_entity_is_refused() {
 }
 
 #[test]
+fn the_report_counts_each_hub_with_or_without_expressions() {
+    use elzevir_app::reports::{ReportReader, studio::Cell};
+
+    let catalog = catalog();
+    let [hub, ..] = catalog.subjects;
+    let expression = record(
+        "Another expression",
+        Some(HubId(hub.id)),
+        printed_book().0,
+        Description::default(),
+    );
+    run(
+        &catalog.store,
+        CatalogCommand::AddRecord(Box::new(expression)),
+    )
+    .unwrap();
+    let CatalogOutput::Hub(empty) = run(
+        &catalog.store,
+        CatalogCommand::CreateHub {
+            title: "Independent Hub".into(),
+        },
+    )
+    .unwrap() else {
+        panic!("expected a Hub")
+    };
+    let result = catalog
+        .store
+        .inventory_preview("SELECT hub_id, has_works FROM hubs_v1 ORDER BY hub_id", 0)
+        .unwrap();
+    let cell = |n| Some(Cell::Integer(n));
+    assert_eq!(
+        result.rows,
+        [vec![cell(hub.id), cell(1)], vec![cell(empty.0), cell(0)]]
+    );
+}
+
+#[test]
 fn the_report_counts_one_agent_in_two_contribution_roles() {
     use elzevir_app::catalog::NewContribution;
     use elzevir_app::reports::{ReportReader, studio::Cell};
