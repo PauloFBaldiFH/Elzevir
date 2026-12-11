@@ -19,6 +19,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
+use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::print_settings::{AdjustmentId, PrintSettingsCommand};
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
@@ -32,7 +33,7 @@ use elzevir_app::vendors::{VendorCommand, VendorId};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
@@ -170,12 +171,20 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Vendors
         | Permission::Funds
         | Permission::AllFunds => acquisitions_command(permission),
-        // The report permissions guard reads, tested with the report studio; no command
-        // needs deleting Items before the delete of item-batches.md, part b1b.
-        Permission::ReportSql | Permission::ReportExport | Permission::DeleteItems => {
+        Permission::DeleteItems => delete_command(),
+        // The report permissions guard reads, tested with the report studio.
+        Permission::ReportSql | Permission::ReportExport => {
             panic!("{permission:?} guards no command")
         }
     }
+}
+
+/// A deletion of an Item that does not exist, which is reported gone (item-batches.md,
+/// item 26).
+fn delete_command() -> WriteCommand {
+    WriteCommand::Catalog(CatalogCommand::DeleteItems(
+        ItemDeletion::new(vec![ItemId(1)]).unwrap(),
+    ))
 }
 
 /// A command of the labels and cards permission, on a row that does not exist.
@@ -323,6 +332,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Budgets,
         Permission::PublicLists,
         Permission::LabelsAndCards,
+        Permission::DeleteItems,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL

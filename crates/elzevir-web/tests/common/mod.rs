@@ -1111,11 +1111,13 @@ impl elzevir_app::history::HistoryReader for History {
                 at: Some("2026-11-16T15:32:22Z".to_owned()),
                 actor: Some("ana".to_owned()),
                 command: serde_json::to_string(&edit).unwrap_or_default(),
+                deleted_items: Vec::new(),
             },
             LoggedCommand {
                 at: None,
                 actor: None,
                 command: r#"{"Catalog":{"ImportRecord":{}}}"#.to_owned(),
+                deleted_items: Vec::new(),
             },
         ])
     }

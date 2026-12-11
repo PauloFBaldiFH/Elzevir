@@ -815,6 +815,7 @@ history-items = { $count ->
 }
 history-batch-items = Items changed in a batch
 history-list-items = Items changed in a batch (list)
+history-items-deleted = Items deleted: { $items }
 history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter

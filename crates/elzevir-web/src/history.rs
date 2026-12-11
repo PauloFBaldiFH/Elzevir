@@ -97,6 +97,9 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         ),
         Change::BatchItems => t.get("history-batch-items"),
         Change::ListItems => t.get("history-list-items"),
+        Change::ItemsDeleted(labels) => {
+            t.get_with("history-items-deleted", "items", &labels.join(", "))
+        }
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
         Change::Other => t.get("history-other"),
