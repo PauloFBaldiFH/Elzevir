@@ -100,6 +100,7 @@ mod koha_history;
 mod koha_local_uses;
 mod koha_migration;
 mod koha_parity;
+mod koha_print_settings;
 mod koha_rules;
 mod koha_staff;
 mod koha_statuses;
