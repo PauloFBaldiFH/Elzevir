@@ -698,6 +698,7 @@ fn cloud_tabs_show_destination_quota_pending_status_and_bound_actions() {
                 folder: target.folder.clone(),
                 keep: 7,
                 daily: None,
+                previous_daily: None,
                 retention_pending: false,
             }],
             connections: vec![CloudConnection {
@@ -984,6 +985,7 @@ fn check_downloaded_restore(suffix: &str) {
         folder: target.folder.clone(),
         keep: 5,
         daily: None,
+        previous_daily: None,
         retention_pending: false,
     };
     if let Mode::Live(state) = &mut panel.mode {

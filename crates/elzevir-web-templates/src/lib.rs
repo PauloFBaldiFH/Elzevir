@@ -138,8 +138,8 @@ pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };
 pub use staff_item_batches::{
-    BatchOption, BatchOutcomeRow, BatchSelect, BatchText, ItemBatchChange, ItemBatchReport,
-    ItemBatchResult, ItemBatchRow, StaffItemBatches,
+    BatchNote, BatchOption, BatchOutcomeRow, BatchSelect, BatchText, ItemBatchChange,
+    ItemBatchReport, ItemBatchResult, ItemBatchRow, StaffItemBatches,
 };
 pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,

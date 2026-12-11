@@ -2,21 +2,25 @@
 //! The public and the staff note of an Item: brought by the import from `952$z` and `$x`,
 //! kept as `bf:note` statements of the Item, written back by the export, replaced by an
 //! import that replaces Items, and read from the source records by the migration for
-//! Items stored before (docs/specs/catalog/item-batches.md, items 19 and 20).
+//! Items stored before, and changed by a list change (docs/specs/catalog/item-batches.md,
+//! items 19 to 21).
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
 use std::path::Path;
 
-use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::codes::{CodeTable, NamedCode};
-use elzevir_app::commands::WriteCommand;
+use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::export::{ExportOptions, export_marc21};
 use elzevir_app::import::{ImportOptions, import_marc21};
+use elzevir_app::item_list::{ItemListChange, ItemResult, ListColumn, ListSet};
 use elzevir_app::matching::{ItemAction, Matching};
-use elzevir_domain::catalog::MatchRule;
+use elzevir_domain::catalog::{ItemId, MatchRule};
+use elzevir_domain::item_note::NoteEdit;
 use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -262,6 +266,7 @@ fn the_migration_reads_the_notes_of_items_stored_before_it() {
              UPDATE statements SET label = 'Só a da equipe'
                WHERE subject_kind = 4
                  AND subject_id = (SELECT id FROM items WHERE barcode = 'FICT-N2');
+             DROP TABLE record_list_sharees;
              ALTER TABLE serial_issues DROP COLUMN claims; ALTER TABLE serial_issues DROP COLUMN claimed_on; DELETE FROM staff_permissions WHERE permission = 'claim_issues'; DELETE FROM staff_profile_permissions WHERE permission = 'claim_issues';
              PRAGMA user_version = 156;",
         )
@@ -277,6 +282,120 @@ fn the_migration_reads_the_notes_of_items_stored_before_it() {
                 Some(text("internal"))
             ),
             (text("FICT-N2"), text("Só a da equipe"), None),
+        ]
+    );
+}
+
+/// The Items with these barcodes, in that order.
+fn items(store: &ElzevirStore, barcodes: &[&str]) -> Vec<ItemId> {
+    barcodes
+        .iter()
+        .map(|barcode| {
+            store
+                .readers()
+                .read(|c| {
+                    c.query_row(
+                        "SELECT id FROM items WHERE barcode = ?1",
+                        [barcode],
+                        |row| row.get(0),
+                    )
+                })
+                .map(ItemId)
+                .unwrap()
+        })
+        .collect()
+}
+
+/// What a list change did to each Item.
+fn batch(store: &ElzevirStore, items: &[ItemId], set: Vec<ListSet>) -> Vec<ItemResult> {
+    let moment = "2026-12-11T09:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap();
+    let change = ItemListChange::new(items.to_vec(), set, moment).unwrap();
+    let output = store
+        .submit(WriteCommand::Catalog(CatalogCommand::ChangeItemList(
+            Box::new(change),
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::Catalog(CatalogOutput::ItemListChanged(outcomes)) = output else {
+        panic!("not a list change: {output:?}");
+    };
+    outcomes.into_iter().map(|outcome| outcome.result).collect()
+}
+
+fn changed(columns: &[ListColumn]) -> ItemResult {
+    ItemResult::Changed {
+        columns: columns.to_vec(),
+        circulation: elzevir_app::item_status::ItemStatusChanged::default(),
+        returned: false,
+    }
+}
+
+#[test]
+fn a_list_change_sets_clears_and_adds_to_the_notes() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ready(dir.path());
+    import(
+        &store,
+        &record(&[
+            ("FICT-N1", "869 F1", NOTED),
+            ("FICT-N2", "869 F2", &[]),
+            ("FICT-N3", "869 F3", &[(b'z', "0")]),
+        ]),
+        None,
+    );
+    let listed = items(&store, &["FICT-N1", "FICT-N2", "FICT-N3"]);
+    // "Add to the end" leaves a missing note and a note "0" as they are, as Koha's
+    // regular expression does; "Clear" of a missing note changes nothing.
+    assert_eq!(
+        batch(
+            &store,
+            &listed,
+            vec![
+                ListSet::PublicNote(NoteEdit::Append("pelo autor".to_owned())),
+                ListSet::StaffNote(NoteEdit::Clear),
+            ],
+        ),
+        [
+            changed(&[ListColumn::PublicNote, ListColumn::StaffNote]),
+            ItemResult::Unchanged,
+            ItemResult::Unchanged,
+        ]
+    );
+    assert_eq!(
+        stored_notes(&store),
+        [
+            (text("FICT-N1"), text("Autografado pelo autor"), None),
+            (text("FICT-N3"), text("0"), None),
+        ]
+    );
+    assert_eq!(
+        batch(
+            &store,
+            &listed,
+            vec![ListSet::StaffNote(NoteEdit::Set(
+                "Conferir lombada".to_owned()
+            ))],
+        ),
+        [
+            changed(&[ListColumn::StaffNote]),
+            changed(&[ListColumn::StaffNote]),
+            changed(&[ListColumn::StaffNote]),
+        ]
+    );
+    let staff = Some(text("Conferir lombada"));
+    assert_eq!(
+        exported_notes(&store),
+        [
+            (
+                text("FICT-N1"),
+                Some(text("Autografado pelo autor")),
+                staff.clone()
+            ),
+            (text("FICT-N2"), None, staff.clone()),
+            (text("FICT-N3"), Some(text("0")), staff),
         ]
     );
 }

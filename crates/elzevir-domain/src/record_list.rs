@@ -128,6 +128,73 @@ impl ListSort {
     }
 }
 
+/// Who may add and remove titles in a patron list (item 18).
+///
+/// Koha: `virtualshelves.allow_change_from_others`; the owner always may here, since
+/// `allow_change_from_owner = 0` is not kept (deviation 3).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WhoMayChange {
+    /// Only the owner, the default.
+    #[default]
+    OnlyOwner,
+    /// The owner and the patrons the list is shared with.
+    OwnerAndSharees,
+}
+
+impl WhoMayChange {
+    /// Whether the patrons the list is shared with may add and remove titles, as stored.
+    #[must_use]
+    pub const fn sharees_change(self) -> bool {
+        matches!(self, Self::OwnerAndSharees)
+    }
+
+    /// The choice that `sharees_change` stores.
+    #[must_use]
+    pub const fn from_sharees_change(sharees_change: bool) -> Self {
+        if sharees_change {
+            Self::OwnerAndSharees
+        } else {
+            Self::OnlyOwner
+        }
+    }
+}
+
+/// How a patron stands to a patron list (items 16 and 17).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ListStanding {
+    /// The patron owns it.
+    Owner,
+    /// It is shared with the patron.
+    Sharee,
+    /// Anyone else, to whom the list does not exist (item 17).
+    Stranger,
+}
+
+/// What a patron asks to do with a patron list (item 18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ListAct {
+    /// See it and its entries.
+    See,
+    /// Add or remove titles.
+    ChangeEntries,
+    /// Rename it, sort it, choose who may change it, share it or delete it.
+    Manage,
+}
+
+/// Whether a patron who stands to a list as `standing` may `act` on it, the list letting
+/// `who` change its titles (items 16 to 18).
+///
+/// Koha: `Koha::Virtualshelf::can_be_viewed`, `can_biblios_be_added`,
+/// `can_biblios_be_removed`, `can_be_managed` and `can_be_deleted`, for a private list.
+#[must_use]
+pub const fn may(standing: ListStanding, who: WhoMayChange, act: ListAct) -> bool {
+    match (standing, act) {
+        (ListStanding::Owner, _) | (ListStanding::Sharee, ListAct::See) => true,
+        (ListStanding::Sharee, ListAct::ChangeEntries) => who.sharees_change(),
+        (ListStanding::Sharee, ListAct::Manage) | (ListStanding::Stranger, _) => false,
+    }
+}
+
 /// Why a change to a list breaks a rule of items 2 and 4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 pub enum ListRefusal {
@@ -245,6 +312,31 @@ mod tests {
         assert_eq!(entries_fit(usize::MAX, 1), Err(ListRefusal::TooManyEntries));
         assert_eq!(one_more_list(99), Ok(()));
         assert_eq!(one_more_list(100), Err(ListRefusal::TooManyLists));
+    }
+
+    #[test]
+    fn the_owner_may_do_anything_and_a_sharee_sees_and_changes_titles_only_when_let() {
+        use ListAct::{ChangeEntries, Manage, See};
+        use ListStanding::{Owner, Sharee, Stranger};
+        use WhoMayChange::{OnlyOwner, OwnerAndSharees};
+        for who in [OnlyOwner, OwnerAndSharees] {
+            for act in [See, ChangeEntries, Manage] {
+                assert!(may(Owner, who, act));
+                assert!(!may(Stranger, who, act));
+            }
+            assert!(may(Sharee, who, See));
+            assert!(!may(Sharee, who, Manage));
+        }
+        assert!(!may(Sharee, OnlyOwner, ChangeEntries));
+        assert!(may(Sharee, OwnerAndSharees, ChangeEntries));
+    }
+
+    #[test]
+    fn who_may_change_is_stored_as_whether_sharees_may() {
+        assert_eq!(WhoMayChange::default(), WhoMayChange::OnlyOwner);
+        for who in [WhoMayChange::OnlyOwner, WhoMayChange::OwnerAndSharees] {
+            assert_eq!(WhoMayChange::from_sharees_change(who.sharees_change()), who);
+        }
     }
 
     #[test]

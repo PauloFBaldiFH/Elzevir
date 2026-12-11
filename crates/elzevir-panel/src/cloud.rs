@@ -462,13 +462,15 @@ pub struct CloudPlan {
     pub keep: u16,
     /// Daily time and IANA zone, absent if disabled.
     pub daily: Option<String>,
+    /// Previously configured time awaiting explicit review for unencrypted uploads.
+    pub previous_daily: Option<String>,
     /// Verified copies still awaiting retention cleanup.
     pub retention_pending: bool,
 }
 
 impl CloudPlan {
     pub(crate) fn policy(&self) -> Option<CloudOperation> {
-        let (time, zone) = match self.daily.as_deref() {
+        let (time, zone) = match self.daily.as_deref().or(self.previous_daily.as_deref()) {
             Some(daily) => daily.split_once(' ')?,
             None => ("", "UTC"),
         };

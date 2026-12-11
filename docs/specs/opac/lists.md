@@ -39,7 +39,7 @@ Library and patron lists hold **Instances**, the unit of OPAC results and record
 17. **Its page.** `GET /conta/listas/{id}` shows a list to its owner and to its sharees. For anyone else, signed in or not, it answers 404, so a list's existence is not told to strangers (Koha shows "You do not have permission to view this list").
 18. **Changing it.** The owner may rename it, change its sort, add and remove entries and delete it (Koha: `can_be_managed` and `can_be_deleted`, owner only, for a private list). The owner also chooses "Who may add and remove titles": "Only me" (the default) or "Me and the people I share it with" (Koha: `allow_change_from_others`). A sharee never renames, re-sorts, shares or deletes it.
 19. **Adding from the OPAC.** Each OPAC result and the record page have "Save to a list", a link to `GET /conta/listas/adicionar?registro={id}`, which works without JavaScript (Koha: `opac-addbybiblionumber.pl`). Results also have a checkbox on each row and "Save selected to a list", which sends the checked records to the same page (`registro` repeated, up to 100). The page shows the records and the lists the patron may add to (item 18), with "New list…". A visitor who is not signed in goes to the sign-in page and comes back to it afterwards. A record hidden from the OPAC is refused as unknown.
-20. **Commands.** `opac.change_patron_list` creates, renames, sets the sort, sets who may change, adds, removes and deletes; it runs for the signed-in patron, with no staff actor. `audit_log` keeps the patron, the list number and the kind of change, never the list's name or its records, since a reading list says something about the person. `POST /conta/listas` and `POST /conta/listas/{id}` take the forms with the account page's CSRF token, as the other account forms do.
+20. **Commands.** `opac.change_patron_list` creates, renames, sets the sort, sets who may change, adds, removes and deletes; it runs for the signed-in patron, with no staff actor. `audit_log` keeps the patron, the list number (none yet for a new list) and the kind of change (`create`, `rename`, `sort`, `who_may_change`, `add`, `remove` or `delete`), never the list's name or its records, since a reading list says something about the person. `POST /conta/listas` and `POST /conta/listas/{id}` take the forms with the account page's CSRF token, as the other account forms do.
 
 ### Sharing a patron list (part b)
 
@@ -118,7 +118,7 @@ Each part is finished before the next, and each is a pull request of about 500 l
 - **a1** domain rules for lists (items 1 to 5), store and migration for both owners, permission of item 8 with its grant, command of item 13.
 - **a2** staff pages and adding from the catalog, in two pull requests: a2a the pages and adding by barcode (item 9), a2b adding from the Instance card and the listing's selection (item 10).
 - **a3** OPAC pages of library lists, sorts, export (items 6, 7, 11 and 12), in two pull requests: a3a the pages, the sorts and the bar's "Lists" (items 3, 5, 6 and 12), a3b "Save list" (item 7).
-- **b1** patron list command and rules (items 15 to 18 and 20).
+- **b1** patron list command and rules (items 15 to 18 and 20), with the table of sharees that items 2 and 18 read; sharees arrive with b3. A staff account never sends the command (item 26).
 - **b2** "My lists" pages and saving from results and the record page (items 15, 17 and 19).
 - **b3** sharing, leaving and passing a list on (items 21 to 25).
 - **b4** anonymization, data export and patron merge (items 26 to 29).

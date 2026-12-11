@@ -16,7 +16,7 @@ use crate::labels::{code39, code39_value};
 pub const QUIET_ZONE: u32 = 10;
 
 /// A symbology a label design prints its barcode in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Symbology {
     /// Code 39 (Koha `CODE39`).
     Code39,
@@ -110,7 +110,7 @@ impl Symbol {
 }
 
 /// Why a barcode cannot be printed in a symbology (labels.md, items 40 to 43).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum SymbolRefusal {
     /// The Item has no barcode to print.
     #[error("the barcode is empty")]
