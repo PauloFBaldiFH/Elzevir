@@ -224,7 +224,7 @@ impl Permission {
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
     /// lists in 9.8a), which the command line still gives along with it, as migrations 91,
-    /// 108, 117, 120, 133, 139, 142, 144, 152 and 154 did
+    /// 108, 117, 120, 133, 139, 142, 144, 152 and 155 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]

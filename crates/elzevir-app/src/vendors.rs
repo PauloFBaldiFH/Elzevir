@@ -33,6 +33,9 @@ pub enum VendorCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Adds a Koha vendor with its contacts, fitted by the switch (item 13). A vendor an
+    /// earlier switch brought, still there, is left as it is.
+    MigrateKoha(Box<crate::koha_migration::KohaVendor>),
 }
 
 impl VendorCommand {
@@ -43,6 +46,7 @@ impl VendorCommand {
             Self::Add(_) => "acquisitions.add_vendor",
             Self::Edit { .. } => "acquisitions.edit_vendor",
             Self::Delete { .. } => "acquisitions.delete_vendor",
+            Self::MigrateKoha(_) => "acquisitions.migrate_koha_vendor",
         }
     }
 }
@@ -59,6 +63,13 @@ pub enum VendorOutput {
     },
     /// The vendor and its contacts are gone.
     Deleted(VendorId),
+    /// A Koha vendor came (item 13).
+    Switched {
+        /// The vendor.
+        id: VendorId,
+        /// Whether an earlier switch had brought it, so it was left as it is.
+        again: bool,
+    },
 }
 
 /// Why a vendor write was refused.

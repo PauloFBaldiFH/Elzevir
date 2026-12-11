@@ -105,6 +105,7 @@ mod koha_staff;
 mod koha_statuses;
 mod koha_transfers;
 mod koha_types;
+mod koha_vendors;
 mod koha_verify;
 mod listing;
 mod loan_desk;

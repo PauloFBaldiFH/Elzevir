@@ -37,6 +37,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &VendorCommand) -> Applied {
             vendor,
         } => edit(connection, *id, *row_version, vendor)?,
         VendorCommand::Delete { id, row_version } => delete(connection, *id, *row_version)?,
+        VendorCommand::MigrateKoha(koha) => crate::koha_vendors::migrate(connection, koha)?,
     };
     Ok(WriteOutput::Vendors(output))
 }
@@ -52,6 +53,15 @@ fn add(
     connection: &Connection,
     vendor: &Vendor,
 ) -> Result<VendorOutput, CommandFailed<WriteRefusal>> {
+    let id = insert(connection, vendor)?;
+    Ok(VendorOutput::Saved { id, row_version: 1 })
+}
+
+/// Checks a new vendor and writes it with its contacts, at version 1.
+pub(crate) fn insert(
+    connection: &Connection,
+    vendor: &Vendor,
+) -> Result<VendorId, CommandFailed<WriteRefusal>> {
     let vendor = checked(vendor)?;
     connection
         .execute(
@@ -61,7 +71,7 @@ fn add(
         .map_err(storage)?;
     let id = VendorId(connection.last_insert_rowid());
     write_contacts(connection, id, &vendor.contacts)?;
-    Ok(VendorOutput::Saved { id, row_version: 1 })
+    Ok(id)
 }
 
 fn edit(
@@ -107,9 +117,16 @@ fn delete(
             subscriptions: usize::try_from(subscriptions).unwrap_or(usize::MAX),
         }));
     }
-    // The contacts go with it, by the foreign key (item 7).
+    // The contacts go with it, by the foreign key (item 7). Its Koha number goes too, so
+    // a vendor that later takes the same row number is not taken for it (item 13).
     connection
         .execute("DELETE FROM vendors WHERE id = ?1", [id.0])
+        .map_err(storage)?;
+    connection
+        .execute(
+            "DELETE FROM koha_keys WHERE kind = ?1 AND local_id = ?2",
+            params![crate::koha_vendors::VENDOR_KEY, id.0],
+        )
         .map_err(storage)?;
     Ok(VendorOutput::Deleted(id))
 }

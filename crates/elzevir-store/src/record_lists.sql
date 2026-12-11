@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 154: lists of Instances (docs/specs/opac/lists.md, items 1 to 5 and 8). A list belongs
+-- 155: lists of Instances (docs/specs/opac/lists.md, items 1 to 5 and 8). A list belongs
 -- to the library (no patron), which staff publish in the OPAC, or to one patron, whose
 -- lists are private (task 9.8, part b); Koha keeps both in `virtualshelves`. Deleting an
 -- Instance deletes its entries, as Koha's `virtualshelfcontents` cascade does. The library

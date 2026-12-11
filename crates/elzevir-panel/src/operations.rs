@@ -162,6 +162,8 @@ pub struct RestoreReview {
     pub token: String,
     /// Archive identity.
     pub id: String,
+    /// Format verified while opening the archive.
+    pub format: BackupFormat,
     /// Archive basename.
     pub file: String,
     /// Manifest timestamp.
@@ -417,7 +419,23 @@ impl Form {
             labels,
         }
     }
+    pub(crate) fn field_count(&self) -> usize {
+        if matches!(self.operation, Operation::Restore { .. })
+            && let Some(raw) = self.values.first()
+        {
+            let resolved = self.checks[0].resolved(raw);
+            let path = resolved.as_deref().unwrap_or(raw);
+            if BackupFormat::from_path(std::path::Path::new(path)) == BackupFormat::Zstandard {
+                return 1;
+            }
+        }
+        self.labels.len()
+    }
+
     pub(crate) fn paste(&mut self, value: &str) {
+        if self.confirming() {
+            return;
+        }
         let Some(field) = self.values.get_mut(self.field) else {
             return;
         };
@@ -450,20 +468,18 @@ impl Form {
     }
     pub(crate) fn restore_files(&self) -> Option<(String, String)> {
         let input = self.checks[0].resolved(self.values.first()?)?;
-        let key = if std::path::Path::new(&input)
-            .extension()
-            .is_some_and(|ext| ext == "zst")
-        {
-            String::new()
-        } else {
-            self.checks[1].resolved(self.values.get(1)?)?
-        };
+        let key =
+            if BackupFormat::from_path(std::path::Path::new(&input)) == BackupFormat::Zstandard {
+                String::new()
+            } else {
+                self.checks[1].resolved(self.values.get(1)?)?
+            };
         Some((input, key))
     }
     /// Whether all fields are ready for explicit confirmation.
     #[must_use]
     pub fn confirming(&self) -> bool {
-        self.field >= self.labels.len()
+        self.field >= self.field_count()
     }
     /// Commits the typed values into the intended operation.
     #[must_use]

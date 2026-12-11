@@ -39,6 +39,13 @@ pub struct ItemBatchChange {
     pub selects: Vec<BatchSelect>,
     /// The fields typed.
     pub texts: Vec<BatchText>,
+    /// The statuses, offered only to staff with the circulation permission (item 17);
+    /// they never offer "Clear", since 0 is a number like the others.
+    pub statuses: Vec<BatchSelect>,
+    /// Whether "Mark items returned" is offered (item 18), with the statuses.
+    pub offers_returns: bool,
+    /// Whether "Mark items returned" is ticked.
+    pub returned: bool,
 }
 
 /// One option of a field chosen from a list.

@@ -81,7 +81,9 @@ fn create(store: &ElzevirStore, text: &str, instances: Vec<InstanceId>) -> ListI
     );
     match created.unwrap() {
         LibraryListOutput::Saved(list) => list,
-        other => panic!("a new list answers its number, not {other:?}"),
+        other @ LibraryListOutput::Deleted(_) => {
+            panic!("a new list answers its number, not {other:?}")
+        }
     }
 }
 

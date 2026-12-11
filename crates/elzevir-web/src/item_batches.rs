@@ -206,7 +206,8 @@ async fn shown_list(state: &AppState, session: &ActiveSession, posted: &Posted) 
         Err(response) => return *response,
     };
     let (report, found) = report(t, &lines, repeated, &codes);
-    let change = crate::item_batch_change::form_of(t, &codes, &found, &[]);
+    let statuses = crate::item_batch_change::status_names_for(state, session).await;
+    let change = crate::item_batch_change::form_of(t, &codes, &found, statuses.as_deref(), &[]);
     let shown = Shown {
         report: Some(report),
         change,

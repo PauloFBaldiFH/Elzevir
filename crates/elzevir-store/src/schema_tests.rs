@@ -482,10 +482,10 @@ fn migration_152_gives_vendors_to_whoever_administers_and_keeps_claims_reachable
 }
 
 #[test]
-fn migration_154_gives_library_lists_to_whoever_catalogues() {
+fn migration_155_gives_library_lists_to_whoever_catalogues() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 153, false).unwrap();
+    migrate_range(&mut connection, 60, 154, false).unwrap();
     connection
         .execute_batch(
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES
@@ -498,7 +498,7 @@ fn migration_154_gives_library_lists_to_whoever_catalogues() {
                  (1, 'cataloguing'), (2, 'circulation');",
         )
         .unwrap();
-    migrate_range(&mut connection, 153, 154, false).unwrap();
+    migrate_range(&mut connection, 154, 155, false).unwrap();
     let granted = |sql: &str| -> Vec<i64> {
         let mut statement = connection.prepare(sql).unwrap();
         statement
