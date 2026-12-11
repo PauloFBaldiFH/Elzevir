@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's vendors written by the switch (docs/specs/acquisitions/vendors.md, item 13,
-//! test 14), with fictional vendors and contacts.
+//! tests 14 and 17), with fictional vendors and contacts, some of them stored by Koha's
+//! own code on the oracle (`tools/koha-parity/vendors_switch.pl`).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -16,6 +17,7 @@ use jiff::civil::date;
 use jiff::tz::TimeZone;
 
 const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
+const ORACLE: &str = include_str!("data/koha-vendors-oracle.sql");
 
 /// Vendor 7, active, with three contacts stored out of order; vendor 8 with `active`
 /// `NULL` and no contacts.
@@ -158,4 +160,89 @@ fn a_vendor_deleted_since_the_switch_comes_anew() {
             "Livraria Imaginária"
         ]
     );
+}
+
+#[test]
+fn the_vendors_koha_stored_on_the_oracle_switch_as_fitted() {
+    let plan = plan(
+        format!("{PATRONS}\n{ORACLE}").as_bytes(),
+        date(2026, 12, 11),
+        &TimeZone::UTC,
+    )
+    .unwrap();
+    let (_, read) = plan.vendors_batch();
+    // Koha stored an empty name; its vendor stays out.
+    assert_eq!(read.nameless, [4]);
+    assert_eq!(read.notes_cut, 1);
+    assert_eq!(
+        read.emails_left.get(&1),
+        Some(&1),
+        "two addresses in one field"
+    );
+    assert_eq!(
+        read.claims_left, 2,
+        "Bia, whose address is left off, and Dora"
+    );
+    assert_eq!(read.primaries_left, 1, "Caio");
+    assert_eq!(read.contacts_empty, 1, "the contact with only a fax");
+    assert_eq!(read.vendors_later, 1, "address, phone and website");
+    assert_eq!(
+        read.contacts_later, 3,
+        "an order flag, a fax, an acquisitions primary"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let switched = switch(&store, &plan);
+    assert_eq!(switched.len(), 3);
+    let read_back = |index: usize| store.vendor(switched[index].0).unwrap().unwrap().vendor;
+
+    let agency = read_back(0);
+    assert_eq!(agency.name, "Agencia Ficticia de Periodicos");
+    assert!(agency.active);
+    assert_eq!(agency.notes, "Assinaturas anuais");
+    let contacts: Vec<(&str, &str, bool, bool)> = agency
+        .contacts
+        .iter()
+        .map(|c| {
+            (
+                c.name.as_str(),
+                c.email.as_str(),
+                c.serial_claims,
+                c.serials_primary,
+            )
+        })
+        .collect();
+    assert_eq!(
+        contacts,
+        [
+            ("Ana Ficticia", "ana@example.org", true, true),
+            ("Bia Ficticia", "", false, false),
+            ("Caio Ficticio", "caio@example.org", false, false),
+            ("Dora Ficticia", "", false, false),
+        ]
+    );
+    let ana = &agency.contacts[0];
+    assert_eq!(
+        (
+            ana.position.as_str(),
+            ana.phone.as_str(),
+            ana.other_phone.as_str()
+        ),
+        ("Periodicos", "5555-0101", "5555-0109")
+    );
+    assert_eq!(ana.notes, "Manhas");
+    assert_eq!(agency.contacts[3].phone, "5555-0104");
+
+    // `active` left out by Koha's code is `NULL`, which Koha's list shows as inactive.
+    let bookshop = read_back(1);
+    assert_eq!(bookshop.name, "Livraria Ficticia");
+    assert!(!bookshop.active);
+    assert!(bookshop.contacts.is_empty());
+
+    let publisher = read_back(2);
+    assert!(!publisher.active);
+    assert_eq!(publisher.notes, "x".repeat(2_000));
+    assert_eq!(publisher.contacts.len(), 1);
+    assert_eq!(publisher.contacts[0].email, "edu@example.org");
 }

@@ -43,6 +43,8 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 
     The report names vendors only by Koha number and counts the rest: a contact's name or address never reaches it.
 
+    Each Koha subscription then takes the vendor its `aqbooksellerid` names, inactive or not, as staff could keep it (item 11). A vendor the switch did not bring (left out, or missing from the dump) leaves the subscription without one, and the report names the subscription and the vendor by Koha number (part a4b). A subscription an earlier switch brought is left as it is.
+
 ## 2. Out of scope
 
 - The acquisitions fields of task 11.2 (item 1) and the acquisitions flags of contacts (item 2).
@@ -69,7 +71,8 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 
 14. A Koha vendor with three contacts comes with its name, notes and active flag, contacts in Koha's order with their fields and serials flags; `active` `NULL` comes inactive; switching again leaves it as it is, and brings it anew once deleted, even when a vendor added meanwhile took its row number.
 15. A vendor without a name is left out; a long name and long notes are cut; an address with two `@`, a claims flag without an address, a second primary for serials and a 51st contact are left off and counted; the report counts the fields kept from task 11.2 on and names no contact.
-16. On the oracle: fictional vendors stored through Koha's own `Koha::Acquisition::Bookseller` and `contacts`, in a transaction rolled back at the end, switch to the same vendors and contacts (part a4c).
+16. A Koha subscription naming a switched inactive vendor comes with it, and the vendor is no longer in the report's list of values not kept; one naming a vendor that did not come comes without one, and the report names both numbers.
+17. On the oracle: fictional vendors stored through Koha's own `Koha::Acquisition::Bookseller` and `contacts` (`tools/koha-parity/vendors_switch.pl`, in a transaction rolled back at the end, next ids put back), recorded in `koha-vendors-oracle.sql`, switch to the same vendors and contacts, fitted as item 13 says (part a4c). Koha's code stores what the registry fits: an empty name, `active` `NULL` when not given, two addresses in one field, a claims contact without an address, two contacts primary for serials, and a contact with only a fax.
 
 ## 4. Sources
 
