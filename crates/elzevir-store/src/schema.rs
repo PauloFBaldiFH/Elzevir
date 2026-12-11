@@ -942,7 +942,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("subscription_vendors.sql"),
     include_str!("koha_vendor_keys.sql"),
     include_str!("record_lists.sql"),
-    // 156: the Item notes of the source records (item-batches.md, item 20); data only.
+    include_str!("print_settings.sql"),
+    // 157: the Item notes of the source records (item-batches.md, item 20); data only.
     "SELECT 1;",
 ];
 
@@ -1035,7 +1036,7 @@ pub(crate) const HOSTS_VERSION: i64 = 143;
 pub(crate) const PARTS_VERSION: i64 = 146;
 /// The migration that gives stored Items the notes of their source records
 /// (item-batches.md, item 20).
-const ITEM_NOTES_VERSION: i64 = 156;
+const ITEM_NOTES_VERSION: i64 = 157;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

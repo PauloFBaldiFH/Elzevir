@@ -73,6 +73,7 @@ mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod library_lists;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -265,6 +266,8 @@ pub struct AppState {
     budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
     /// The vendor registry (docs/specs/acquisitions/vendors.md).
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
+    /// The library's lists of Instances (docs/specs/opac/lists.md).
+    library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -352,6 +355,7 @@ impl AppState {
             currencies: None,
             budgets: None,
             vendors: None,
+            library_lists: None,
             suggestion_settings: None,
             acquisitions: None,
             pages: None,
@@ -580,6 +584,17 @@ impl AppState {
     #[must_use]
     pub fn with_vendors(mut self, vendors: Arc<dyn elzevir_app::vendors::Vendors>) -> Self {
         self.vendors = Some(vendors);
+        self
+    }
+
+    /// Connects the library's lists (docs/specs/opac/lists.md). Without it their pages
+    /// answer 404.
+    #[must_use]
+    pub fn with_library_lists(
+        mut self,
+        lists: Arc<dyn elzevir_app::record_lists::LibraryLists>,
+    ) -> Self {
+        self.library_lists = Some(lists);
         self
     }
 
@@ -1171,9 +1186,11 @@ fn suggestion_routes() -> Router<AppState> {
         )
 }
 
-/// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).
+/// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8),
+/// and of the library's lists, which the OPAC shows too (docs/specs/opac/lists.md, item 9).
 fn content_routes() -> Router<AppState> {
     Router::new()
+        .merge(library_lists::routes())
         .route(
             "/equipe/conteudo",
             get(contents::list).post(contents::create),

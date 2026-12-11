@@ -262,7 +262,7 @@ fn the_migration_reads_the_notes_of_items_stored_before_it() {
              UPDATE statements SET label = 'Só a da equipe'
                WHERE subject_kind = 4
                  AND subject_id = (SELECT id FROM items WHERE barcode = 'FICT-N2');
-             PRAGMA user_version = 155;",
+             PRAGMA user_version = 156;",
         )
         .unwrap();
     let store = open(dir.path());
