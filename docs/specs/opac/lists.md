@@ -1,6 +1,6 @@
 # Lists in the OPAC
 
-> Status: task 9.8, proposed (specification only; no code until it is approved). Based on Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9 table, row 9.8), [batch actions](../catalog/batch.md) items 15 to 22 (the staff lists of task 2.17c), [patron account](patron-account.md), [citation formats](../catalog/citation-and-interchange.md) and [LGPD](../circulation/lgpd.md). Parts: library lists published in the OPAC (a), each patron's own lists, sharing and the switch (b).
+> Status: task 9.8, approved by Paulo on 2026-12-11 (decision card: Instance lists, patron lists private only, sharing by link off by default). Based on Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9 table, row 9.8), [batch actions](../catalog/batch.md) items 15 to 22 (the staff lists of task 2.17c), [patron account](patron-account.md), [citation formats](../catalog/citation-and-interchange.md) and [LGPD](../circulation/lgpd.md). Parts: library lists published in the OPAC (a), each patron's own lists, sharing and the switch (b).
 
 A list gathers catalog records to read or show later: "New this month", "Summer reading", "For my thesis". Elzevir has three kinds, kept apart on purpose:
 
