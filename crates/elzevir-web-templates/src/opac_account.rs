@@ -19,6 +19,9 @@ pub enum PatronPanel {
         card: String,
         /// Fluent key of the refusal shown.
         error: Option<&'static str>,
+        /// The page of the account the sign-in leads back to
+        /// (docs/specs/opac/lists.md, item 19).
+        back: Option<String>,
         /// Whether "Forgot your password?" leads somewhere
         /// (docs/specs/opac/patron-account.md, item 29).
         recovery: bool,

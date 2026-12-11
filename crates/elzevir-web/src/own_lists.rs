@@ -35,7 +35,7 @@ use crate::session::Live;
 use crate::{AppState, render};
 
 /// Where the patron's lists are.
-const LISTS: &str = "/conta/listas";
+pub(crate) const LISTS: &str = "/conta/listas";
 
 /// The account pages of a patron's lists (items 15, 17 and 18).
 pub(crate) fn routes() -> Router<AppState> {
@@ -46,12 +46,12 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 /// The page of list `id`.
-fn page_of(id: ListId) -> String {
+pub(crate) fn page_of(id: ListId) -> String {
     format!("{LISTS}/{}", id.0)
 }
 
 /// The signed-in patron and the lists.
-type Opened = (Live<PatronIdentity>, Arc<dyn PatronLists>);
+pub(crate) type Opened = (Live<PatronIdentity>, Arc<dyn PatronLists>);
 
 /// The signed-in patron and the lists, or the answer that ends the request: 404 while the
 /// library keeps no lists, the sign-in page without a session (item 15).
@@ -66,7 +66,7 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> 
 }
 
 /// Sends `change` for the patron, at the server's clock (item 20).
-async fn send(
+pub(crate) async fn send(
     lists: Arc<dyn PatronLists>,
     session: &Live<PatronIdentity>,
     change: PatronListChange,
@@ -82,17 +82,17 @@ async fn send(
 }
 
 /// "Shared by …", when the owner has a given name.
-fn shared_by(t: &I18n, owner: Option<&str>) -> Option<String> {
+pub(crate) fn shared_by(t: &I18n, owner: Option<&str>) -> Option<String> {
     owner.map(|name| t.get_with("opac-own-lists-shared-by", "name", name))
 }
 
 /// Whether `notice` is a refusal, which answers the page with 422.
-fn is_refusal(notice: Option<&Notice>) -> bool {
+pub(crate) fn is_refusal(notice: Option<&Notice>) -> bool {
     notice.is_some_and(|notice| notice.refused)
 }
 
 /// The page, answered with 422 when it shows a refusal.
-fn answered(mut response: Response, refusal: bool) -> Response {
+pub(crate) fn answered(mut response: Response, refusal: bool) -> Response {
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
@@ -238,7 +238,7 @@ pub(crate) struct ListParams {
     ordem: Option<String>,
     #[serde(default)]
     pagina: Option<usize>,
-    /// What the last action did: `criada`, `salva` or `removidos`.
+    /// What the last action did: `criada`, `salva`, `removidos` or `adicionados`.
     #[serde(default)]
     aviso: Option<String>,
 }
@@ -295,6 +295,7 @@ pub(crate) async fn show(
         Some("criada") => Some(ok(t.get("opac-own-list-created"))),
         Some("salva") => Some(ok(t.get("opac-own-list-saved"))),
         Some("removidos") => Some(ok(t.get("opac-own-list-removed"))),
+        Some("adicionados") => Some(ok(t.get("opac-own-list-added"))),
         _ => None,
     };
     list_page(&state, &session, &shown, notice, None)

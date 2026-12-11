@@ -192,6 +192,8 @@ pub struct PatronListLine {
     pub sort: ListSort,
     /// Whether the patron owns it or it is shared with them.
     pub standing: ListStanding,
+    /// Who may add and remove titles.
+    pub who_may_change: WhoMayChange,
     /// The owner's given name, for a list shared with the patron.
     pub owner_name: Option<String>,
     /// Its entries, those hidden from the OPAC included; the pages count what readers see.

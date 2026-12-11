@@ -30,7 +30,10 @@
   {% else if total == 0 %}
   <p class="muted">{{ t.get_with("opac-results-none", "query", query) }}</p>
   {% else %}
+  <div class="opac-results-head">
   <p class="muted">{{ count_text() }}</p>
+  {% if saving %}<form id="opac-save-selected" class="opac-save-selected" method="get" action="/conta/listas/adicionar"><button type="submit" class="quiet">{{ t.get("opac-list-save-selected") }}</button></form>{% endif %}
+  </div>
   <ol class="results opac-cards">
     {% for row in rows %}
     {% include "opac_hit.html" %}
