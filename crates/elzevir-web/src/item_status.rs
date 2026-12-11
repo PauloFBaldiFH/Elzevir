@@ -36,7 +36,7 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> 
 }
 
 /// The generic name of a kind (item 2).
-const fn generic_key(kind: StatusKind) -> &'static str {
+pub(crate) const fn generic_key(kind: StatusKind) -> &'static str {
     match kind {
         StatusKind::Lost => "item-status-lost",
         StatusKind::Damaged => "item-status-damaged",
@@ -46,7 +46,7 @@ const fn generic_key(kind: StatusKind) -> &'static str {
 }
 
 /// The name of a number: the library's, or the generic one with the number.
-fn label(t: &I18n, names: &[StatusName], kind: StatusKind, number: i64) -> String {
+pub(crate) fn label(t: &I18n, names: &[StatusName], kind: StatusKind, number: i64) -> String {
     if number == 0 {
         return t.get("item-status-none");
     }
@@ -189,6 +189,14 @@ pub(crate) struct StatusChangeForm {
 
 fn changed_notices(t: &I18n, done: &ItemStatusChanged) -> Vec<Notice> {
     let mut notices = vec![ok(t.get("item-status-saved"))];
+    notices.extend(rule_notices(t, done));
+    notices
+}
+
+/// What the circulation rules did on a status change (lost-items.md, items 4 to 15),
+/// as the desk tells it; the item batches result tells it the same way.
+pub(crate) fn rule_notices(t: &I18n, done: &ItemStatusChanged) -> Vec<Notice> {
+    let mut notices = Vec::new();
     for (_, amount) in &done.charged {
         notices.push(ok(t.get_with(
             "item-status-charged",

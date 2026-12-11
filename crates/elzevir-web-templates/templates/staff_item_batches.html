@@ -112,6 +112,24 @@
       </div>
     {% endfor %}
     </div>
+    {% if form.offers_returns %}
+    <fieldset class="item-batch-statuses">
+      <legend>{{ t.get("item-batches-statuses") }}</legend>
+      <p class="form-hint">{{ t.get("item-batches-statuses-hint") }}</p>
+      <div class="currency-fields">
+      {% for field in form.statuses %}
+        <label class="currency-field">
+          <span>{{ field.label }}</span>
+          <select name="{{ field.name }}">
+            <option value="">{{ t.get("item-batches-keep") }}</option>
+            {% for option in field.options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+          </select>
+        </label>
+      {% endfor %}
+      </div>
+      <label class="currency-check"><input type="checkbox" name="returned" value="1"{% if form.returned %} checked{% endif %}> {{ t.get("item-batches-mark-returned") }}</label>
+    </fieldset>
+    {% endif %}
     <div class="currency-buttons"><button type="submit">{{ t.get("item-batches-apply") }}</button></div>
   </form>
 </section>
