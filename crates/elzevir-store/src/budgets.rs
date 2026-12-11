@@ -5,13 +5,17 @@
 //! (the total covers the top funds, a budget with funds stays) are checked here, in the
 //! command's transaction, so two staff members cannot both win.
 
+use std::collections::BTreeMap;
+
 use elzevir_app::budgets::{
-    BudgetChangeRefusal, BudgetCommand, BudgetLine, BudgetOutput, Budgets, BudgetsError, FundLine,
+    BudgetChangeRefusal, BudgetCommand, BudgetCopy, BudgetLine, BudgetOutput, Budgets,
+    BudgetsError, FundLine,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId, BudgetRefusal};
+use elzevir_domain::acquisitions::fund::FundId;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -37,6 +41,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
         BudgetCommand::AddBudget(budget) => add_budget(connection, budget)?,
         BudgetCommand::EditBudget { id, budget } => edit_budget(connection, *id, budget)?,
         BudgetCommand::DeleteBudget(id) => delete_budget(connection, *id)?,
+        BudgetCommand::CopyBudget(copy) => copy_budget(connection, copy)?,
         BudgetCommand::AddFund {
             budget,
             draft,
@@ -60,6 +65,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
 
 fn add_budget(connection: &Connection, budget: &Budget) -> Checked<BudgetOutput> {
     let budget = budget.clone().checked().map_err(refused)?;
+    insert(connection, &budget).map(BudgetOutput::BudgetSaved)
+}
+
+fn insert(connection: &Connection, budget: &Budget) -> Checked<BudgetId> {
     connection
         .execute(
             "INSERT INTO budgets (description, first_day, last_day, total, active, locked)
@@ -74,9 +83,76 @@ fn add_budget(connection: &Connection, budget: &Budget) -> Checked<BudgetOutput>
             ],
         )
         .map_err(storage)?;
-    Ok(BudgetOutput::BudgetSaved(BudgetId(
-        connection.last_insert_rowid(),
-    )))
+    Ok(BudgetId(connection.last_insert_rowid()))
+}
+
+/// Copies a budget with its funds, their owners and users, in the command's one
+/// transaction (items 24 and 26). The copy's tree is the original's: a fund is written
+/// after its parent, under the parent's copy.
+///
+/// Koha: `C4::Budgets::CloneBudgetPeriod`, `C4::Budgets::CloneBudgetHierarchy`.
+fn copy_budget(connection: &Connection, copy: &BudgetCopy) -> Checked<BudgetOutput> {
+    let original = connection
+        .query_row(
+            "SELECT id, description, first_day, last_day, total, active, locked
+             FROM budgets WHERE id = ?1",
+            [copy.from.0],
+            budget_row,
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(BudgetChangeRefusal::UnknownBudget(copy.from)))?;
+    let options = copy.options;
+    let budget = options
+        .budget(
+            &original,
+            copy.description.clone(),
+            copy.first_day,
+            copy.last_day,
+        )
+        .map_err(refused)?;
+    let id = insert(connection, &budget)?;
+    let mut waiting = funds::read_funds(connection, copy.from).map_err(storage)?;
+    waiting.sort_by_key(|line| line.id);
+    let mut copied: BTreeMap<FundId, FundId> = BTreeMap::new();
+    while !waiting.is_empty() {
+        let (mut ready, rest): (Vec<FundLine>, Vec<FundLine>) =
+            waiting.into_iter().partition(|line| {
+                line.draft
+                    .fund
+                    .parent
+                    .is_none_or(|parent| copied.contains_key(&parent))
+            });
+        // The writer keeps every parent in its fund's budget and never under its own
+        // child, so some fund is always ready; were none, the rest would come at the top
+        // rather than be lost.
+        let orphans = ready.is_empty();
+        if orphans {
+            ready = rest;
+            waiting = Vec::new();
+        } else {
+            waiting = rest;
+        }
+        for line in ready {
+            let mut fund = line.draft.fund;
+            fund.parent = fund
+                .parent
+                .and_then(|parent| copied.get(&parent).copied())
+                .filter(|_| !orphans);
+            fund.allocated = options.fund_amount(fund.allocated).map_err(refused)?;
+            let new = funds::insert(connection, id, &fund, line.draft.owner, &line.draft.users)?;
+            copied.insert(line.id, new);
+        }
+    }
+    if options.retire_original {
+        connection
+            .execute("UPDATE budgets SET active = 0 WHERE id = ?1", [copy.from.0])
+            .map_err(storage)?;
+    }
+    Ok(BudgetOutput::Copied {
+        id,
+        funds: copied.len(),
+    })
 }
 
 fn edit_budget(connection: &Connection, id: BudgetId, budget: &Budget) -> Checked<BudgetOutput> {
