@@ -949,6 +949,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("serial_claims.sql"),
     include_str!("claim_notice_text.sql"),
     include_str!("patron_lists.sql"),
+    include_str!("patron_list_invitations.sql"),
 ];
 
 /// The migration that creates `match_keys`.

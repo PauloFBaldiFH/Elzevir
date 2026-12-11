@@ -754,6 +754,8 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .opac-hit-save { font-weight: 600; }
 .opac-list-adding-titles { display: grid; gap: 6px; margin: 0; padding-left: 1.2rem; }
 .opac-own-form fieldset > label:not(.opac-list-field) { display: flex; gap: 8px; align-items: center; }
+.opac-list-link { margin: 0 0 16px; }
+.opac-list-links { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 @media (max-width: 46rem) {
   .opac-hit.has-pick { grid-template-columns: auto 48px minmax(0, 1fr); }
 }

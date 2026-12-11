@@ -7,14 +7,16 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_lists::{
-    PatronList, PatronListChange, PatronListCommand, PatronListLine, PatronListOutput,
+    Invitation, PatronList, PatronListChange, PatronListCommand, PatronListLine, PatronListOutput,
     PatronListRefusal, PatronLists, PatronListsError,
 };
 use elzevir_app::record_lists::ListId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::record_list::{
-    ListAct, ListName, ListRefusal, ListStanding, WhoMayChange, may, one_more_list,
+    ListAct, ListName, ListRefusal, ListStanding, WhoMayChange, link_expires, may, one_more_link,
+    one_more_list, one_more_sharee,
 };
+use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::record_lists::{
@@ -105,8 +107,103 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronListCommand) -> Result<Wri
                 .map_err(storage)?;
             PatronListOutput::Deleted(*list)
         }
+        PatronListChange::Invite { list, key_hash } => {
+            allowed(connection, patron, *list, ListAct::Manage)?;
+            invite(connection, *list, key_hash, at)?;
+            PatronListOutput::Saved(*list)
+        }
+        PatronListChange::CancelInvitations { list } => {
+            allowed(connection, patron, *list, ListAct::Manage)?;
+            connection
+                .execute(
+                    "DELETE FROM record_list_invitations WHERE list_id = ?1",
+                    [list.0],
+                )
+                .map_err(storage)?;
+            PatronListOutput::Saved(*list)
+        }
+        PatronListChange::Accept { key_hash } => {
+            PatronListOutput::Saved(accept(connection, patron, key_hash, at)?)
+        }
     };
     Ok(WriteOutput::PatronLists(output))
+}
+
+/// A new link to `list`, after those past their time are gone, within the limit of links
+/// waiting (item 22).
+fn invite(connection: &Connection, list: ListId, key_hash: &str, at: i64) -> Result<(), Failed> {
+    connection
+        .execute(
+            "DELETE FROM record_list_invitations WHERE list_id = ?1 AND expires_at <= ?2",
+            params![list.0, at],
+        )
+        .map_err(storage)?;
+    let waiting: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM record_list_invitations WHERE list_id = ?1",
+            [list.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    one_more_link(usize::try_from(waiting).unwrap_or(usize::MAX)).map_err(invalid)?;
+    connection
+        .execute(
+            "INSERT INTO record_list_invitations (key_hash, list_id, expires_at)
+             VALUES (?1, ?2, ?3)",
+            params![key_hash, list.0, link_expires(at)],
+        )
+        .map_err(storage)?;
+    Ok(())
+}
+
+/// `patron` accepts the link whose key has hash `key_hash`: they share its list and the
+/// link stops working (item 23). The owner and a sharee are refused and the link keeps
+/// working, for the person it was meant for.
+///
+/// Koha: `opac-shareshelf.pl`, `cud-accept`, with `Koha::Virtualshelfshare::accept`.
+fn accept(
+    connection: &Connection,
+    patron: PatronId,
+    key_hash: &str,
+    at: i64,
+) -> Result<ListId, Failed> {
+    let list = connection
+        .query_row(
+            "SELECT list_id FROM record_list_invitations WHERE key_hash = ?1 AND expires_at > ?2",
+            params![key_hash, at],
+            |row| row.get(0).map(ListId),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or(refused(PatronListRefusal::LinkGone))?;
+    match standing(connection, patron, list).map_err(storage)? {
+        Some((ListStanding::Owner, _)) => return Err(refused(PatronListRefusal::OwnList(list))),
+        Some((ListStanding::Sharee, _)) => {
+            return Err(refused(PatronListRefusal::AlreadyShared(list)));
+        }
+        Some((ListStanding::Stranger, _)) | None => {}
+    }
+    let sharees: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM record_list_sharees WHERE list_id = ?1",
+            [list.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    one_more_sharee(usize::try_from(sharees).unwrap_or(usize::MAX)).map_err(invalid)?;
+    connection
+        .execute(
+            "INSERT INTO record_list_sharees (list_id, patron_id, accepted_at) VALUES (?1, ?2, ?3)",
+            params![list.0, patron.0, at],
+        )
+        .map_err(storage)?;
+    connection
+        .execute(
+            "DELETE FROM record_list_invitations WHERE key_hash = ?1",
+            [key_hash],
+        )
+        .map_err(storage)?;
+    Ok(list)
 }
 
 /// How `patron` stands to patron list `list` and who may change its titles; `None` when
@@ -290,6 +387,46 @@ fn read_list(
     }))
 }
 
+/// Links of `list` that still work at `at`, when `patron` owns it (item 22).
+fn read_waiting(
+    connection: &Connection,
+    patron: PatronId,
+    list: ListId,
+    at: Timestamp,
+) -> rusqlite::Result<usize> {
+    let waiting: i64 = connection.query_row(
+        "SELECT count(*) FROM record_list_invitations i
+         JOIN record_lists l ON l.id = i.list_id
+         WHERE i.list_id = ?1 AND l.patron_id = ?2 AND i.expires_at > ?3",
+        params![list.0, patron.0, at.as_second()],
+        |row| row.get(0),
+    )?;
+    Ok(usize::try_from(waiting).unwrap_or(0))
+}
+
+/// The list of a link that still works at `at` (item 23).
+fn read_invitation(
+    connection: &Connection,
+    key_hash: &str,
+    at: Timestamp,
+) -> rusqlite::Result<Option<Invitation>> {
+    connection
+        .query_row(
+            "SELECT l.id, l.name, o.first_name FROM record_list_invitations i
+             JOIN record_lists l ON l.id = i.list_id JOIN patrons o ON o.id = l.patron_id
+             WHERE i.key_hash = ?1 AND i.expires_at > ?2",
+            params![key_hash, at.as_second()],
+            |row| {
+                Ok(Invitation {
+                    list: ListId(row.get(0)?),
+                    name: row.get(1)?,
+                    owner_name: row.get(2)?,
+                })
+            },
+        )
+        .optional()
+}
+
 fn unavailable(error: &impl std::fmt::Display) -> PatronListsError {
     PatronListsError::Unavailable(error.to_string())
 }
@@ -308,6 +445,27 @@ impl PatronLists for ElzevirStore {
     ) -> Result<Option<PatronList>, PatronListsError> {
         self.readers()
             .read(|connection| read_list(connection, patron, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn waiting_links(
+        &self,
+        patron: PatronId,
+        id: ListId,
+        at: Timestamp,
+    ) -> Result<usize, PatronListsError> {
+        self.readers()
+            .read(|connection| read_waiting(connection, patron, id, at))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn invitation(
+        &self,
+        key_hash: &str,
+        at: Timestamp,
+    ) -> Result<Option<Invitation>, PatronListsError> {
+        self.readers()
+            .read(|connection| read_invitation(connection, key_hash, at))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

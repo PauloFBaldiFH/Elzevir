@@ -88,6 +88,7 @@ mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
 mod own_list_adding;
+mod own_list_invitation;
 mod own_lists;
 mod page_contact;
 mod patron_account;
@@ -217,6 +218,10 @@ pub struct WebConfig {
     /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
     /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
     pub patron_details: Option<bool>,
+    /// The OPAC's public address invitation links point to, when patrons share their lists
+    /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
+    /// `None` when off.
+    pub list_sharing: Option<String>,
     /// The country and area code a typed mobile number is completed with
     /// (docs/specs/circulation/message-preferences.md, item 14).
     pub numbers: elzevir_domain::mobile_number::NumberDefaults,
@@ -244,6 +249,7 @@ impl Default for WebConfig {
             record_local_use: false,
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
+            list_sharing: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
             cover_hosts: Vec::new(),
         }
@@ -1266,6 +1272,7 @@ fn content_routes() -> Router<AppState> {
         .merge(library_lists::routes())
         .merge(own_lists::routes())
         .merge(own_list_adding::routes())
+        .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
         .route(
             "/equipe/conteudo",

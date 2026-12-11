@@ -275,7 +275,11 @@ async fn saved(
             Redirect::to(&format!("{}?aviso=adicionados", page_of(list))).into_response()
         }
         Err(PatronListsError::Refused(
-            PatronListRefusal::Unknown(_) | PatronListRefusal::UnknownInstance(_),
+            PatronListRefusal::Unknown(_)
+            | PatronListRefusal::UnknownInstance(_)
+            | PatronListRefusal::LinkGone
+            | PatronListRefusal::OwnList(_)
+            | PatronListRefusal::AlreadyShared(_),
         )) => StatusCode::NOT_FOUND.into_response(),
         Err(PatronListsError::Refused(PatronListRefusal::OwnerOnly(_))) => {
             StatusCode::FORBIDDEN.into_response()
