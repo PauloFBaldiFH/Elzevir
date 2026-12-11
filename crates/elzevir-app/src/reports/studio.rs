@@ -6,8 +6,7 @@ use serde::{Deserialize, Serialize};
 pub use super::catalog::Field;
 use super::catalog::{IntegerComparison, InventorySource, SubjectOperand};
 
-/// A predicate with Boolean child sockets. Comparisons take a catalog field and
-/// the run's bound integer parameter.
+/// A field predicate or a Boolean combination of child predicates.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Predicate {
@@ -23,6 +22,10 @@ pub enum Predicate {
     LessOrEqual(Field),
     /// Field is at least the parameter.
     GreaterOrEqual(Field),
+    /// The optional field is absent.
+    IsNull(Field),
+    /// The optional field has a value, including zero.
+    IsNotNull(Field),
     /// Whether the Work has any of the listed catalog subject IDs.
     HasAnySubject(String),
     /// Both children are true.
@@ -58,6 +61,8 @@ impl Predicate {
             Self::Less(field) => IntegerComparison::LT.sql(*field, source)?,
             Self::LessOrEqual(field) => IntegerComparison::LE.sql(*field, source)?,
             Self::GreaterOrEqual(field) => IntegerComparison::GE.sql(*field, source)?,
+            Self::IsNull(field) => IntegerComparison::IS_NULL.sql(*field, source)?,
+            Self::IsNotNull(field) => IntegerComparison::IS_NOT_NULL.sql(*field, source)?,
             Self::Not(child) => {
                 format!("NOT ({})", child.emit(source, depth + 1, nodes, subjects)?)
             }
