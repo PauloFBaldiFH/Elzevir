@@ -970,6 +970,13 @@ fn check_downloaded_restore(suffix: &str) {
     key(&mut panel, ']');
     assert!(screen(&panel, "en").contains("Validate downloaded copy"));
     key(&mut panel, 'O');
+    let form = sized_screen(&panel, "en", 80, 24);
+    assert_eq!(form.contains("Browse key"), suffix == "age", "{form}");
+    assert_eq!(
+        form.contains("without a key"),
+        suffix == "elzevir.zst",
+        "{form}"
+    );
     assert_eq!(
         panel.form.take().unwrap().operation,
         Operation::Restore {
