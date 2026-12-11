@@ -263,6 +263,8 @@ pub struct SubscriptionFact {
     pub label: String,
     /// Its value, as shown.
     pub value: String,
+    /// Where the value leads, when it names a page the staff member may open.
+    pub href: Option<String>,
 }
 
 /// An issue of a subscription's preview (item 24.3).

@@ -27,7 +27,7 @@
 <div class="subscription-groups">
 <section aria-labelledby="subscription-delivery-title">
   <h2 id="subscription-delivery-title">{{ t.get("subscription-page-delivery") }}</h2>
-  <dl class="account-facts subscription-facts">{% for fact in delivery %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
+  <dl class="account-facts subscription-facts">{% for fact in delivery %}<dt>{{ fact.label }}</dt><dd>{% if let Some(href) = fact.href %}<a href="{{ href }}">{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</dd>{% endfor %}</dl>
 </section>
 <section aria-labelledby="subscription-prediction-title">
   <h2 id="subscription-prediction-title">{{ t.get("subscription-page-prediction") }}</h2>

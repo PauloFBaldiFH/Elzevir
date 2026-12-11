@@ -21,6 +21,7 @@ mod authority_works;
 mod batch;
 mod board;
 mod browse_view;
+mod budget_copy;
 mod budgets;
 mod calendar;
 mod card_summary;
@@ -1146,6 +1147,10 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/orcamentos/{id}/apagar",
             post(funds::delete),
+        )
+        .route(
+            "/equipe/aquisicao/orcamentos/{id}/copiar",
+            get(budget_copy::show).post(budget_copy::save),
         )
         .route(
             "/equipe/aquisicao/motivos",

@@ -8,6 +8,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::serials::{FrequencyId, PatternId};
+use crate::vendors::VendorId;
 
 /// A subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -62,6 +63,9 @@ pub struct SubscriptionDraft {
     /// The circulation policy a previous issue's Item takes when it becomes loanable
     /// (Koha: `previousitemtype`; docs/specs/serials/receiving.md, item 23).
     pub previous_policy: Option<PolicyId>,
+    /// The vendor it is bought through, if any (Koha: `aqbooksellerid`;
+    /// docs/specs/acquisitions/vendors.md, item 11).
+    pub vendor: Option<VendorId>,
     /// The frequency.
     pub frequency: FrequencyId,
     /// The numbering pattern.
@@ -255,6 +259,12 @@ pub enum SubscriptionRefusal {
     /// The circulation policy of previous issues does not exist.
     #[error("no such circulation policy for previous issues")]
     UnknownPreviousPolicy,
+    /// No such vendor.
+    #[error("no such vendor")]
+    UnknownVendor,
+    /// The vendor is inactive and the subscription did not name it already.
+    #[error("the vendor is inactive")]
+    InactiveVendor,
     /// No such frequency.
     #[error("no such frequency")]
     UnknownFrequency,
@@ -293,6 +303,8 @@ impl SubscriptionRefusal {
             Self::SublocationOfAnotherBranch => "subscription-sublocation-of-another-branch",
             Self::CollectionOfAnotherBranch => "subscription-collection-of-another-branch",
             Self::UnknownPolicy | Self::UnknownPreviousPolicy => "subscription-unknown-policy",
+            Self::UnknownVendor => "subscription-unknown-vendor",
+            Self::InactiveVendor => "subscription-inactive-vendor",
             Self::UnknownFrequency => "subscription-unknown-frequency",
             Self::UnknownPattern => "subscription-unknown-pattern",
             Self::RetiredFrequency => "subscription-retired-frequency",

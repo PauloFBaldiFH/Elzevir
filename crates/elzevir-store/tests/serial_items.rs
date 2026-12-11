@@ -76,6 +76,7 @@ fn subscribe(library: &Library) -> SubscriptionId {
         adds_items: true,
         item_policy: Some(NEW_ISSUES),
         previous_policy: Some(LOANS),
+        vendor: None,
         frequency: MONTHLY,
         pattern: NUMBER,
         language: None,

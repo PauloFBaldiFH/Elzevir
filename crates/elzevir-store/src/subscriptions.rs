@@ -10,6 +10,7 @@ use elzevir_app::subscriptions::{
     SubscriptionLanguage, SubscriptionLine, SubscriptionOutput, SubscriptionRefusal, Subscriptions,
     SubscriptionsError,
 };
+use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::serial::frequency::FrequencyRule;
 use elzevir_domain::serial::prediction::{ExpectedIssue, Length};
@@ -65,12 +66,31 @@ pub(crate) struct Checked {
     pub(crate) end_date: Option<Date>,
 }
 
-/// Checks that the draft's records exist and agree; a retired frequency or pattern is
-/// refused unless the subscription already had it (`kept`).
+/// What a subscription already had, which it may keep though it is retired or inactive.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Kept {
+    pub(crate) frequency: FrequencyId,
+    pub(crate) pattern: PatternId,
+    pub(crate) vendor: Option<VendorId>,
+}
+
+impl Kept {
+    /// Everything `draft` names, kept: the switch brings what Koha had as it was.
+    pub(crate) const fn all_of(draft: &SubscriptionDraft) -> Self {
+        Self {
+            frequency: draft.frequency,
+            pattern: draft.pattern,
+            vendor: draft.vendor,
+        }
+    }
+}
+
+/// Checks that the draft's records exist and agree; a retired frequency or pattern, or an
+/// inactive vendor, is refused unless the subscription already had it (`kept`).
 pub(crate) fn check(
     connection: &Connection,
     draft: &SubscriptionDraft,
-    kept: Option<(FrequencyId, PatternId)>,
+    kept: Option<Kept>,
 ) -> Result<Checked, CommandFailed<WriteRefusal>> {
     let work: i64 = connection
         .query_row(
@@ -125,6 +145,7 @@ pub(crate) fn check(
             return Err(refused(refusal));
         }
     }
+    check_vendor(connection, draft.vendor, kept.and_then(|kept| kept.vendor))?;
     let (rule, frequency_state) = frequency_rule(connection, draft.frequency)
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::UnknownFrequency))?;
@@ -137,7 +158,9 @@ pub(crate) fn check(
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::UnknownPattern))?;
-    let (kept_frequency, kept_pattern) = kept.map_or((None, None), |(f, p)| (Some(f), Some(p)));
+    let (kept_frequency, kept_pattern) = kept.map_or((None, None), |kept| {
+        (Some(kept.frequency), Some(kept.pattern))
+    });
     if frequency_state == "retired" && kept_frequency != Some(draft.frequency) {
         return Err(refused(SubscriptionRefusal::RetiredFrequency));
     }
@@ -156,6 +179,30 @@ pub(crate) fn check(
         work: WorkId(work),
         end_date: draft.terms.end_date(rule),
     })
+}
+
+/// Refuses an unknown vendor, and an inactive one unless the subscription already named
+/// it (docs/specs/acquisitions/vendors.md, item 11).
+fn check_vendor(
+    connection: &Connection,
+    vendor: Option<VendorId>,
+    kept: Option<VendorId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(vendor) = vendor else { return Ok(()) };
+    let active: bool = connection
+        .query_row(
+            "SELECT active FROM vendors WHERE id = ?1",
+            [vendor.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(SubscriptionRefusal::UnknownVendor))?;
+    if active || kept == Some(vendor) {
+        Ok(())
+    } else {
+        Err(refused(SubscriptionRefusal::InactiveVendor))
+    }
 }
 
 fn exists(
@@ -232,6 +279,7 @@ pub(crate) fn write_columns(
         )
         .map_err(storage)?;
     write_policies(connection, id, draft)?;
+    write_vendor(connection, id, draft.vendor)?;
     connection
         .execute(
             "DELETE FROM subscription_irregular WHERE subscription_id = ?1",
@@ -272,6 +320,29 @@ fn write_policies(
                     draft.item_policy.map(|policy| policy.0),
                     draft.previous_policy.map(|policy| policy.0)
                 ],
+            )
+            .map_err(storage)?;
+    }
+    Ok(())
+}
+
+/// Writes the vendor the subscription names; a row only when it names one.
+fn write_vendor(
+    connection: &Connection,
+    id: i64,
+    vendor: Option<VendorId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    connection
+        .execute(
+            "DELETE FROM subscription_vendors WHERE subscription_id = ?1",
+            [id],
+        )
+        .map_err(storage)?;
+    if let Some(vendor) = vendor {
+        connection
+            .execute(
+                "INSERT INTO subscription_vendors (subscription_id, vendor_id) VALUES (?1, ?2)",
+                params![id, vendor.0],
             )
             .map_err(storage)?;
     }
@@ -388,23 +459,30 @@ fn create(
     })
 }
 
-/// The subscription's version, frequency and pattern; refuses an unknown or stale one.
+/// The subscription's frequency, pattern and vendor; refuses an unknown or stale one.
 fn current(
     connection: &Connection,
     id: SubscriptionId,
     row_version: i64,
-) -> Result<(FrequencyId, PatternId), CommandFailed<WriteRefusal>> {
-    let (stored, frequency, pattern): (i64, i64, i64) = connection
+) -> Result<Kept, CommandFailed<WriteRefusal>> {
+    let (stored, frequency, pattern, vendor): (i64, i64, i64, Option<i64>) = connection
         .query_row(
-            "SELECT row_version, frequency_id, pattern_id FROM subscriptions WHERE id = ?1",
+            "SELECT s.row_version, s.frequency_id, s.pattern_id, v.vendor_id
+             FROM subscriptions s
+             LEFT JOIN subscription_vendors v ON v.subscription_id = s.id
+             WHERE s.id = ?1",
             [id.0],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::Unknown))?;
     if stored == row_version {
-        Ok((FrequencyId(frequency), PatternId(pattern)))
+        Ok(Kept {
+            frequency: FrequencyId(frequency),
+            pattern: PatternId(pattern),
+            vendor: vendor.map(VendorId),
+        })
     } else {
         Err(refused(SubscriptionRefusal::Stale))
     }

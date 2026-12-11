@@ -213,6 +213,7 @@ fn subscribe(
         adds_items: false,
         item_policy: None,
         previous_policy: None,
+        vendor: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,
@@ -740,5 +741,73 @@ fn a_new_pattern_brings_its_own_counters_and_an_irregular_frequency_no_boxes() {
     assert!(
         preview.contains("<input type=\"hidden\" name=\"irregular\" value=\"4\">"),
         "{preview}"
+    );
+}
+
+#[test]
+fn a_subscription_names_its_vendor_and_keeps_it_once_inactive() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO vendors (id, name, active, notes)
+             VALUES (1, 'Agência Fictícia', 1, ''), (2, 'Livraria Antiga', 0, '');
+         INSERT INTO staff_permissions SELECT id, 'vendors' FROM staff_accounts
+             WHERE login = 'assinaturas';",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    let form = get(address, &session, &format!("{NEW}?instancia=1"));
+    // Only active vendors are offered to a new subscription.
+    assert!(
+        form.contains("<option value=\"1\">Agência Fictícia</option>"),
+        "{form}"
+    );
+    assert!(!form.contains("Livraria Antiga"), "{form}");
+    let token = csrf(&form);
+    let mut inactive = fields(&token, "1");
+    inactive.push(("vendor", "2"));
+    let refused = post(address, &session, NEW, &inactive);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("id=\"sub-vendor-error\">This vendor is inactive."),
+        "{refused}"
+    );
+    let mut typed = fields(&token, "1");
+    typed.push(("vendor", "1"));
+    assert_status(&post(address, &session, NEW, &typed), 303);
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/3");
+    assert!(
+        page.contains("<a href=\"/equipe/aquisicao/fornecedores/1\">Agência Fictícia</a>"),
+        "{page}"
+    );
+    // Staff who do not keep the vendors see the name without the link.
+    let editor = get(
+        address,
+        &sign_in(address, "editor"),
+        "/equipe/periodicos/assinaturas/3",
+    );
+    assert!(editor.contains("<dd>Agência Fictícia</dd>"), "{editor}");
+
+    // A vendor in use cannot be deleted; made inactive, the subscription keeps it.
+    let vendor_page = get(address, &session, "/equipe/aquisicao/fornecedores/1");
+    let deleted = post(
+        address,
+        &session,
+        "/equipe/aquisicao/fornecedores/1/apagar",
+        &[("csrf", &csrf(&vendor_page)), ("row_version", "1")],
+    );
+    assert_status(&deleted, 422);
+    assert!(
+        deleted.contains("One subscription names this vendor"),
+        "{deleted}"
+    );
+    db.execute("UPDATE vendors SET active = 0 WHERE id = 1", [])
+        .unwrap();
+    let edit = get(address, &session, "/equipe/periodicos/assinaturas/3/editar");
+    assert!(
+        edit.contains("<option value=\"1\" selected>Agência Fictícia (inactive)</option>"),
+        "{edit}"
     );
 }

@@ -95,6 +95,18 @@ fn delete(
     row_version: i64,
 ) -> Result<VendorOutput, CommandFailed<WriteRefusal>> {
     current(connection, id, row_version)?;
+    let subscriptions: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM subscription_vendors WHERE vendor_id = ?1",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if subscriptions > 0 {
+        return Err(refused(VendorChangeRefusal::InUse {
+            subscriptions: usize::try_from(subscriptions).unwrap_or(usize::MAX),
+        }));
+    }
     // The contacts go with it, by the foreign key (item 7).
     connection
         .execute("DELETE FROM vendors WHERE id = ?1", [id.0])
