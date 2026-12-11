@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::citation::CitationFormat;
+use elzevir_app::covers::CoverLibrary;
 use elzevir_app::export::{ExportOptions, RecordSource};
 use elzevir_app::opac_lists::{ListPage, list_file, published_list, published_lists};
 use elzevir_app::record_lists::ListId;
@@ -71,9 +72,9 @@ pub(crate) async fn lists(State(state): State<AppState>) -> Response {
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct ListParams {
     #[serde(default)]
-    ordem: Option<String>,
+    pub(crate) ordem: Option<String>,
     #[serde(default)]
-    pagina: Option<usize>,
+    pub(crate) pagina: Option<usize>,
 }
 
 /// `GET /listas/{id}`: one page of a published list in its sort or the reader's (items 3,
@@ -95,14 +96,7 @@ pub(crate) async fn list(
     let covers = state.covers.clone();
     let read = tokio::task::spawn_blocking(move || {
         let shown = published_list(&*lists, &*index, &*catalog, ListId(id), sort, page)?;
-        // Covers that cannot be read leave the placeholders (covers.md, item 9).
-        let instances: Vec<InstanceId> = shown
-            .iter()
-            .flat_map(|shown| shown.rows.iter().map(|row| row.hit.instance))
-            .collect();
-        let covers = covers
-            .and_then(|covers| covers.main_covers(&instances).ok())
-            .unwrap_or_default();
+        let covers = covers_of(covers.as_ref(), shown.as_ref());
         Ok::<_, elzevir_app::opac_lists::OpacListError>((shown, covers))
     })
     .await;
@@ -115,15 +109,38 @@ pub(crate) async fn list(
     render(&list_page(&state, &shown, &covers))
 }
 
+/// The main covers of the rows of `shown`; covers that cannot be read leave the
+/// placeholders (covers.md, item 9).
+pub(crate) fn covers_of(
+    covers: Option<&Arc<dyn CoverLibrary>>,
+    shown: Option<&ListPage>,
+) -> Covers {
+    let instances: Vec<InstanceId> = shown
+        .iter()
+        .flat_map(|shown| shown.rows.iter().map(|row| row.hit.instance))
+        .collect();
+    covers
+        .and_then(|covers| covers.main_covers(&instances).ok())
+        .unwrap_or_default()
+}
+
+/// The main cover of each Instance shown.
+pub(crate) type Covers = std::collections::BTreeMap<InstanceId, elzevir_app::covers::ShownCover>;
+
+/// The previous and next pages of `shown` at `href`, keeping the sort shown.
+pub(crate) fn page_links(href: &str, shown: &ListPage) -> (Option<String>, Option<String>) {
+    let at = |page: usize| format!("{href}?ordem={}&pagina={page}", shown.sort.code());
+    (
+        (shown.page > 1).then(|| at(shown.page - 1)),
+        shown.has_next.then(|| at(shown.page + 1)),
+    )
+}
+
 /// The page of `shown`, with its page links keeping the sort shown.
-fn list_page<'a>(
-    state: &'a AppState,
-    shown: &ListPage,
-    covers: &std::collections::BTreeMap<InstanceId, elzevir_app::covers::ShownCover>,
-) -> OpacList<'a> {
+fn list_page<'a>(state: &'a AppState, shown: &ListPage, covers: &Covers) -> OpacList<'a> {
     let t = &state.inner.i18n;
     let href = page_of(shown.id);
-    let at = |page: usize| format!("{href}?ordem={}&pagina={page}", shown.sort.code());
+    let (previous, next) = page_links(&href, shown);
     OpacList {
         t,
         name: shown.name.clone(),
@@ -134,8 +151,8 @@ fn list_page<'a>(
             .iter()
             .map(|row| result_line(row, covers))
             .collect(),
-        previous: (shown.page > 1).then(|| at(shown.page - 1)),
-        next: shown.has_next.then(|| at(shown.page + 1)),
+        previous,
+        next,
         href,
     }
 }

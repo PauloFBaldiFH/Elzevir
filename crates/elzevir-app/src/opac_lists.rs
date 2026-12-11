@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The library's lists as readers see them in the OPAC (docs/specs/opac/lists.md, items 3,
-//! 5, 6 and 12): only published lists, only the Instances the OPAC shows, in the list's
-//! sort or the one the reader chose, a page at a time.
+//! Lists as readers see them in the OPAC (docs/specs/opac/lists.md, items 3, 5, 6, 12, 15
+//! and 17): the library's published lists, and a patron's own and shared lists, only the
+//! Instances the OPAC shows, in the list's sort or the one the reader chose, a page at a
+//! time.
 
 use elzevir_domain::catalog::InstanceId;
-use elzevir_domain::record_list::ListSort;
+use elzevir_domain::patron::PatronId;
+use elzevir_domain::record_list::{ListSort, ListStanding, WhoMayChange};
 
 use elzevir_marc::Limits;
 
@@ -12,7 +14,8 @@ use crate::catalog::CatalogReader;
 use crate::citation::{CitationFormat, cite, cite_all};
 use crate::export::{RecordExportError, RecordSource, marc_record};
 use crate::opac::{OpacError, ResultRow, with_availability};
-use crate::record_lists::{LibraryList, LibraryLists, LibraryListsError, ListId};
+use crate::patron_lists::{PatronLists, PatronListsError};
+use crate::record_lists::{LibraryLists, LibraryListsError, ListEntry, ListId};
 use crate::search::{SearchError, SearchIndex, SearchScope, Sort};
 
 /// Entries on one OPAC page of a list (item 6; Koha: `OPACnumSearchResults`, 20).
@@ -24,6 +27,9 @@ pub enum OpacListError {
     /// The lists could not be read.
     #[error(transparent)]
     Lists(#[from] LibraryListsError),
+    /// The patron's lists could not be read.
+    #[error(transparent)]
+    PatronLists(#[from] PatronListsError),
     /// The index failed.
     #[error(transparent)]
     Search(#[from] SearchError),
@@ -77,9 +83,9 @@ const fn index_order(sort: ListSort) -> Option<Sort> {
     }
 }
 
-/// The list's Instances, the one added last first.
-fn instances(list: &LibraryList) -> Vec<InstanceId> {
-    list.entries.iter().map(|entry| entry.instance).collect()
+/// The Instances of `entries`, in their order.
+fn instances(entries: &[ListEntry]) -> Vec<InstanceId> {
+    entries.iter().map(|entry| entry.instance).collect()
 }
 
 /// The published library lists, by name, each with the titles the OPAC shows (item 12).
@@ -100,7 +106,7 @@ pub fn published_lists(
         let Some(list) = lists.library_list(line.id)? else {
             continue;
         };
-        let shown = index.among(&instances(&list), SearchScope::Public, None, 0, 0)?;
+        let shown = index.among(&instances(&list.entries), SearchScope::Public, None, 0, 0)?;
         published.push(PublishedList {
             id: list.id,
             name: list.name,
@@ -127,26 +133,54 @@ pub fn published_list<C: CatalogReader + ?Sized>(
     let Some(list) = lists.library_list(id)?.filter(|list| list.published) else {
         return Ok(None);
     };
+    let asked = instances(&list.entries);
+    let shown = Shelf {
+        id: list.id,
+        name: list.name,
+        own_sort: list.sort,
+        instances: &asked,
+    };
+    Ok(Some(page_of(index, catalog, shown, sort, page)?))
+}
+
+/// A list to show a page of: its number, name, own sort and Instances, the one added last
+/// first.
+struct Shelf<'a> {
+    id: ListId,
+    name: String,
+    own_sort: ListSort,
+    instances: &'a [InstanceId],
+}
+
+/// Page `page` (from 1) of `shelf` in `sort`, or in its own sort, with only the Instances
+/// the OPAC shows (items 3, 5 and 6).
+fn page_of<C: CatalogReader + ?Sized>(
+    index: &dyn SearchIndex,
+    catalog: &C,
+    shelf: Shelf<'_>,
+    sort: Option<ListSort>,
+    page: usize,
+) -> Result<ListPage, OpacListError> {
     let page = page.max(1);
-    let shown = sort.unwrap_or(list.sort);
+    let shown = sort.unwrap_or(shelf.own_sort);
     let offset = (page - 1).saturating_mul(PAGE_SIZE);
     let found = index.among(
-        &instances(&list),
+        shelf.instances,
         SearchScope::Public,
         index_order(shown),
         offset,
         PAGE_SIZE,
     )?;
-    Ok(Some(ListPage {
-        id: list.id,
-        name: list.name,
-        own_sort: list.sort,
+    Ok(ListPage {
+        id: shelf.id,
+        name: shelf.name,
+        own_sort: shelf.own_sort,
         sort: shown,
         total: found.total,
         page,
         has_next: offset.saturating_add(PAGE_SIZE) < found.total,
         rows: with_availability(catalog, found.hits)?,
-    }))
+    })
 }
 
 /// Whether the OPAC has a published list, for the "Lists" link of its bar (item 12).
@@ -177,7 +211,7 @@ pub fn list_file<S: RecordSource + ?Sized>(
     let Some(list) = lists.library_list(id)?.filter(|list| list.published) else {
         return Ok(None);
     };
-    let asked = instances(&list);
+    let asked = instances(&list.entries);
     let found = index.among(
         &asked,
         SearchScope::Public,
@@ -200,4 +234,93 @@ pub fn list_file<S: RecordSource + ?Sized>(
         }
     }
     Ok(Some(cite_all(&cited, format)))
+}
+
+/// One line of a patron's "My lists" (item 15).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnListLine {
+    /// The list.
+    pub id: ListId,
+    /// Its name.
+    pub name: String,
+    /// Whether the patron owns it or it is shared with them.
+    pub standing: ListStanding,
+    /// The owner's given name, for a list shared with the patron.
+    pub owner_name: Option<String>,
+    /// How many of its titles the OPAC shows (item 5).
+    pub titles: usize,
+}
+
+/// The lists `patron` owns, then those shared with them, each with the titles the OPAC
+/// shows (item 15).
+///
+/// # Errors
+///
+/// When the lists or the index cannot be read.
+pub fn own_lists(
+    lists: &dyn PatronLists,
+    index: &dyn SearchIndex,
+    patron: PatronId,
+) -> Result<Vec<OwnListLine>, OpacListError> {
+    let mut own = Vec::new();
+    for line in lists.patron_lists(patron)? {
+        // A list deleted or left between the two reads is left out.
+        let Some(list) = lists.patron_list(patron, line.id)? else {
+            continue;
+        };
+        let shown = index.among(&instances(&list.entries), SearchScope::Public, None, 0, 0)?;
+        own.push(OwnListLine {
+            id: line.id,
+            name: line.name,
+            standing: line.standing,
+            owner_name: line.owner_name,
+            titles: shown.total,
+        });
+    }
+    Ok(own)
+}
+
+/// One page of a patron's list, with how they stand to it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnListPage {
+    /// The page.
+    pub page: ListPage,
+    /// Whether the patron owns it or it is shared with them.
+    pub standing: ListStanding,
+    /// Who may add and remove titles.
+    pub who_may_change: WhoMayChange,
+    /// The owner's given name, for a list shared with the patron.
+    pub owner_name: Option<String>,
+}
+
+/// Page `page` (from 1) of list `id` in `sort`, or in its own sort, as `patron` sees it;
+/// `None` when they neither own nor share it (item 17).
+///
+/// # Errors
+///
+/// When the lists, the index or the catalog cannot be read.
+pub fn own_list<C: CatalogReader + ?Sized>(
+    lists: &dyn PatronLists,
+    index: &dyn SearchIndex,
+    catalog: &C,
+    (patron, id): (PatronId, ListId),
+    sort: Option<ListSort>,
+    page: usize,
+) -> Result<Option<OwnListPage>, OpacListError> {
+    let Some(list) = lists.patron_list(patron, id)? else {
+        return Ok(None);
+    };
+    let asked = instances(&list.entries);
+    let shelf = Shelf {
+        id: list.id,
+        name: list.name,
+        own_sort: list.sort,
+        instances: &asked,
+    };
+    Ok(Some(OwnListPage {
+        page: page_of(index, catalog, shelf, sort, page)?,
+        standing: list.standing,
+        who_may_change: list.who_may_change,
+        owner_name: list.owner_name,
+    }))
 }

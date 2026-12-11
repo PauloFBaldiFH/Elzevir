@@ -1,0 +1,542 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A patron's own lists in their account (docs/specs/opac/lists.md, items 15, 17 and 18):
+//! "My lists", one list's page and the owner's forms. A list the patron neither owns nor
+//! shares answers 404, so its existence is not told to strangers.
+
+use std::sync::Arc;
+
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{get, post};
+use axum::{Form, Router};
+use elzevir_app::opac_lists::{OwnListPage, own_list, own_lists};
+use elzevir_app::patron_account::PatronIdentity;
+use elzevir_app::patron_lists::{
+    PatronListChange, PatronListCommand, PatronListOutput, PatronListRefusal, PatronLists,
+    PatronListsError,
+};
+use elzevir_app::record_lists::ListId;
+use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::record_list::{ListAct, ListName, ListSort, ListStanding, WhoMayChange, may};
+use elzevir_web_templates::{
+    I18n, Notice, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, RemovableTitle,
+};
+use jiff::Timestamp;
+use serde::Deserialize;
+
+use crate::circulation::{ok, refused};
+use crate::library_lists::{sort_choices, titles};
+use crate::opac::result_line;
+use crate::opac_lists::{Covers, covers_of, page_links};
+use crate::patron_login::{current_patron, no_store};
+use crate::security::tokens_match;
+use crate::session::Live;
+use crate::{AppState, render};
+
+/// Where the patron's lists are.
+const LISTS: &str = "/conta/listas";
+
+/// The account pages of a patron's lists (items 15, 17 and 18).
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route(LISTS, get(lists).post(create))
+        .route("/conta/listas/{id}", get(show).post(change))
+        .route("/conta/listas/{id}/apagar", post(delete))
+}
+
+/// The page of list `id`.
+fn page_of(id: ListId) -> String {
+    format!("{LISTS}/{}", id.0)
+}
+
+/// The signed-in patron and the lists.
+type Opened = (Live<PatronIdentity>, Arc<dyn PatronLists>);
+
+/// The signed-in patron and the lists, or the answer that ends the request: 404 while the
+/// library keeps no lists, the sign-in page without a session (item 15).
+fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+    let Some(lists) = state.patron_lists.clone() else {
+        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
+    };
+    let Some(session) = current_patron(state, headers) else {
+        return Err(Box::new(Redirect::to("/conta/entrar").into_response()));
+    };
+    Ok((session, lists))
+}
+
+/// Sends `change` for the patron, at the server's clock (item 20).
+async fn send(
+    lists: Arc<dyn PatronLists>,
+    session: &Live<PatronIdentity>,
+    change: PatronListChange,
+) -> Result<PatronListOutput, PatronListsError> {
+    let command = PatronListCommand {
+        patron: session.identity.id,
+        change,
+        at: Timestamp::now(),
+    };
+    tokio::task::spawn_blocking(move || lists.change_patron_list(command))
+        .await
+        .unwrap_or_else(|error| Err(PatronListsError::Unavailable(error.to_string())))
+}
+
+/// "Shared by …", when the owner has a given name.
+fn shared_by(t: &I18n, owner: Option<&str>) -> Option<String> {
+    owner.map(|name| t.get_with("opac-own-lists-shared-by", "name", name))
+}
+
+/// Whether `notice` is a refusal, which answers the page with 422.
+fn is_refusal(notice: Option<&Notice>) -> bool {
+    notice.is_some_and(|notice| notice.refused)
+}
+
+/// The page, answered with 422 when it shows a refusal.
+fn answered(mut response: Response, refusal: bool) -> Response {
+    if refusal && response.status() == StatusCode::OK {
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    no_store(response)
+}
+
+/// Query string of "My lists".
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct ListsParams {
+    /// The name of the list just deleted.
+    #[serde(default)]
+    apagada: Option<String>,
+}
+
+/// `GET /conta/listas`: the patron's lists, then those shared with them (item 15).
+pub(crate) async fn lists(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<ListsParams>,
+) -> Response {
+    let (session, lists) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let notice = params
+        .apagada
+        .map(|name| ok(t.get_with("opac-own-list-deleted", "name", &name)));
+    lists_page(
+        &state,
+        &session,
+        lists,
+        notice,
+        String::new(),
+        ListSort::Title,
+    )
+    .await
+}
+
+/// "My lists" with `notice` and the new list's form as typed.
+async fn lists_page(
+    state: &AppState,
+    session: &Live<PatronIdentity>,
+    lists: Arc<dyn PatronLists>,
+    notice: Option<Notice>,
+    name: String,
+    sort: ListSort,
+) -> Response {
+    let patron = session.identity.id;
+    let index = Arc::clone(&state.inner.opac.index);
+    let read = tokio::task::spawn_blocking(move || own_lists(&*lists, &*index, patron)).await;
+    let Ok(Ok(lines)) = read else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let t = &state.inner.i18n;
+    let refusal = is_refusal(notice.as_ref());
+    let (own, shared): (Vec<_>, Vec<_>) = lines
+        .into_iter()
+        .partition(|line| line.standing == ListStanding::Owner);
+    let row = |line: elzevir_app::opac_lists::OwnListLine| OwnListRow {
+        href: page_of(line.id),
+        owner: shared_by(t, line.owner_name.as_deref()),
+        name: line.name,
+        titles: titles(t, line.titles),
+    };
+    let page = render(&OpacOwnLists {
+        t,
+        csrf: &session.csrf,
+        own: own.into_iter().map(row).collect(),
+        shared: shared.into_iter().map(row).collect(),
+        name,
+        sorts: sort_choices(t, sort),
+        notice,
+    });
+    answered(page, refusal)
+}
+
+/// The form of a new list.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct NewList {
+    #[serde(default)]
+    csrf: String,
+    #[serde(default)]
+    nome: String,
+    #[serde(default)]
+    ordem: String,
+}
+
+/// `POST /conta/listas`: a new list of the patron's, only they may change (items 15 and
+/// 18).
+pub(crate) async fn create(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(posted): Form<NewList>,
+) -> Response {
+    let (session, lists) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&posted.csrf, &session.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(sort) = ListSort::from_code(&posted.ordem) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let t = &state.inner.i18n;
+    let refusal = match ListName::parse(&posted.nome) {
+        Ok(name) => {
+            let change = PatronListChange::Create {
+                name,
+                sort,
+                instances: Vec::new(),
+            };
+            match send(Arc::clone(&lists), &session, change).await {
+                Ok(PatronListOutput::Saved(list)) => {
+                    return Redirect::to(&format!("{}?aviso=criada", page_of(list)))
+                        .into_response();
+                }
+                Err(PatronListsError::Refused(refusal)) => t.get(refusal.message_key()),
+                Ok(PatronListOutput::Deleted(_))
+                | Err(PatronListsError::Busy | PatronListsError::Unavailable(_)) => {
+                    return StatusCode::SERVICE_UNAVAILABLE.into_response();
+                }
+            }
+        }
+        Err(refusal) => t.get(refusal.message_key()),
+    };
+    lists_page(
+        &state,
+        &session,
+        lists,
+        Some(refused(refusal)),
+        posted.nome,
+        sort,
+    )
+    .await
+}
+
+/// Query string of a list's page.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct ListParams {
+    #[serde(default)]
+    ordem: Option<String>,
+    #[serde(default)]
+    pagina: Option<usize>,
+    /// What the last action did: `criada`, `salva` or `removidos`.
+    #[serde(default)]
+    aviso: Option<String>,
+}
+
+/// Page `page` of list `id` as the patron sees it, with its covers; `Ok(None)` when they
+/// neither own nor share it or the page is past the last.
+async fn read_page(
+    state: &AppState,
+    lists: Arc<dyn PatronLists>,
+    session: &Live<PatronIdentity>,
+    id: ListId,
+    (sort, page): (Option<ListSort>, usize),
+) -> Result<Option<(OwnListPage, Covers)>, Response> {
+    let patron = session.identity.id;
+    let index = Arc::clone(&state.inner.opac.index);
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let covers = state.covers.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let shown = own_list(&*lists, &*index, &*catalog, (patron, id), sort, page)?;
+        let covers = covers_of(covers.as_ref(), shown.as_ref().map(|shown| &shown.page));
+        Ok::<_, elzevir_app::opac_lists::OpacListError>((shown, covers))
+    })
+    .await;
+    let Ok(Ok((shown, covers))) = read else {
+        return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
+    };
+    Ok(shown
+        .filter(|shown| page == 1 || !shown.page.rows.is_empty())
+        .map(|shown| (shown, covers)))
+}
+
+/// `GET /conta/listas/{id}`: one page of a list the patron owns or shares, in its sort or
+/// theirs (items 17 and 18); 404 for anyone else.
+pub(crate) async fn show(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(params): Query<ListParams>,
+) -> Response {
+    let (session, lists) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    // An unknown sort shows the list's own.
+    let sort = params.ordem.as_deref().and_then(ListSort::from_code);
+    let page = params.pagina.unwrap_or(1).max(1);
+    let shown = match read_page(&state, lists, &session, ListId(id), (sort, page)).await {
+        Ok(Some(shown)) => shown,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(response) => return response,
+    };
+    let t = &state.inner.i18n;
+    let notice = match params.aviso.as_deref() {
+        Some("criada") => Some(ok(t.get("opac-own-list-created"))),
+        Some("salva") => Some(ok(t.get("opac-own-list-saved"))),
+        Some("removidos") => Some(ok(t.get("opac-own-list-removed"))),
+        _ => None,
+    };
+    list_page(&state, &session, &shown, notice, None)
+}
+
+/// The page of `shown` with `notice`, and the owner's name as typed when a form came back.
+fn list_page(
+    state: &AppState,
+    session: &Live<PatronIdentity>,
+    (shown, covers): &(OwnListPage, Covers),
+    notice: Option<Notice>,
+    typed: Option<String>,
+) -> Response {
+    let t = &state.inner.i18n;
+    let href = page_of(shown.page.id);
+    let (previous, next) = page_links(&href, &shown.page);
+    let rows: Vec<_> = shown
+        .page
+        .rows
+        .iter()
+        .map(|row| result_line(row, covers))
+        .collect();
+    let changes_entries = may(shown.standing, shown.who_may_change, ListAct::ChangeEntries);
+    let removable = if changes_entries {
+        rows.iter()
+            .map(|row| RemovableTitle {
+                instance: row.instance,
+                title: row.title.clone(),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let forms = may(shown.standing, shown.who_may_change, ListAct::Manage).then(|| OwnListForms {
+        name: typed.unwrap_or_else(|| shown.page.name.clone()),
+        sorts: sort_choices(t, shown.page.own_sort),
+        sharees_change: shown.who_may_change.sharees_change(),
+    });
+    let refusal = is_refusal(notice.as_ref());
+    let page = render(&OpacOwnList {
+        t,
+        csrf: &session.csrf,
+        notice,
+        name: shown.page.name.clone(),
+        owner: shared_by(t, shown.owner_name.as_deref()),
+        count: titles(t, shown.page.total),
+        sorts: sort_choices(t, shown.page.sort),
+        rows,
+        previous,
+        next,
+        forms,
+        removable,
+        href,
+    });
+    answered(page, refusal)
+}
+
+/// What a posted form of a list's page asks, once read.
+enum Asked {
+    /// Name, sort and who may change, each sent only when it changed.
+    Details {
+        name: String,
+        sort: ListSort,
+        who: WhoMayChange,
+    },
+    /// Take these Instances out.
+    Remove(Vec<InstanceId>),
+}
+
+/// Reads the posted pairs; `None` for a form no page sends.
+fn asked(pairs: &[(String, String)]) -> Option<Asked> {
+    let value = |key: &str| {
+        pairs
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.as_str())
+    };
+    match value("acao")? {
+        "dados" => Some(Asked::Details {
+            name: value("nome")?.to_owned(),
+            sort: ListSort::from_code(value("ordem")?)?,
+            who: match value("quem")? {
+                "dono" => WhoMayChange::OnlyOwner,
+                "todos" => WhoMayChange::OwnerAndSharees,
+                _ => return None,
+            },
+        }),
+        "remover" => pairs
+            .iter()
+            .filter(|(name, _)| name == "registro")
+            .map(|(_, value)| value.parse().ok().map(InstanceId))
+            .collect::<Option<Vec<_>>>()
+            .map(Asked::Remove),
+        _ => None,
+    }
+}
+
+/// The changes `asked` makes to the list on `shown`, or why its name cannot be taken.
+fn planned(shown: &OwnListPage, asked: Asked) -> Result<Vec<PatronListChange>, PatronListRefusal> {
+    let list = shown.page.id;
+    let mut changes = Vec::new();
+    match asked {
+        Asked::Details { name, sort, who } => {
+            if name.trim() != shown.page.name {
+                let name = ListName::parse(&name).map_err(PatronListRefusal::Invalid)?;
+                changes.push(PatronListChange::Rename { list, name });
+            }
+            if sort != shown.page.own_sort {
+                changes.push(PatronListChange::SetSort { list, sort });
+            }
+            if who != shown.who_may_change {
+                changes.push(PatronListChange::SetWhoMayChange { list, who });
+            }
+        }
+        Asked::Remove(instances) => {
+            if !instances.is_empty() {
+                changes.push(PatronListChange::Remove { list, instances });
+            }
+        }
+    }
+    Ok(changes)
+}
+
+/// `POST /conta/listas/{id}`: the owner's changes and taking titles out (item 18); 404
+/// for a list the patron neither owns nor shares, 403 for a change only its owner makes.
+pub(crate) async fn change(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, lists) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let csrf = pairs
+        .iter()
+        .find(|(name, _)| name == "csrf")
+        .map_or("", |(_, value)| value.as_str());
+    if !tokens_match(csrf, &session.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(asked) = asked(&pairs) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let removing = matches!(asked, Asked::Remove(_));
+    let typed = match &asked {
+        Asked::Details { name, .. } => Some(name.clone()),
+        Asked::Remove(_) => None,
+    };
+    let shown = match read_page(&state, Arc::clone(&lists), &session, ListId(id), (None, 1)).await {
+        Ok(Some(shown)) => shown,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(response) => return response,
+    };
+    let (changes, mut refusal) = match planned(&shown.0, asked) {
+        Ok(changes) => (changes, None),
+        Err(refusal) => (Vec::new(), Some(refusal)),
+    };
+    for change in changes {
+        match send(Arc::clone(&lists), &session, change).await {
+            Ok(_) => {}
+            Err(PatronListsError::Refused(
+                PatronListRefusal::Unknown(_) | PatronListRefusal::UnknownInstance(_),
+            )) => return StatusCode::NOT_FOUND.into_response(),
+            Err(PatronListsError::Refused(PatronListRefusal::OwnerOnly(_))) => {
+                return StatusCode::FORBIDDEN.into_response();
+            }
+            Err(PatronListsError::Refused(invalid @ PatronListRefusal::Invalid(_))) => {
+                refusal = Some(invalid);
+                break;
+            }
+            Err(PatronListsError::Busy | PatronListsError::Unavailable(_)) => {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
+        }
+    }
+    let Some(refusal) = refusal else {
+        let notice = if removing { "removidos" } else { "salva" };
+        return Redirect::to(&format!("{}?aviso={notice}", page_of(ListId(id)))).into_response();
+    };
+    let t = &state.inner.i18n;
+    let shown = match read_page(&state, lists, &session, ListId(id), (None, 1)).await {
+        Ok(Some(shown)) => shown,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(response) => return response,
+    };
+    list_page(
+        &state,
+        &session,
+        &shown,
+        Some(refused(t.get(refusal.message_key()))),
+        typed,
+    )
+}
+
+/// The token of a delete form.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct Token {
+    #[serde(default)]
+    csrf: String,
+}
+
+/// `POST /conta/listas/{id}/apagar`: the owner deletes the list; its records stay
+/// (item 18).
+pub(crate) async fn delete(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(token): Form<Token>,
+) -> Response {
+    let (session, lists) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&token.csrf, &session.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let patron = session.identity.id;
+    let reading = Arc::clone(&lists);
+    let name =
+        match tokio::task::spawn_blocking(move || reading.patron_list(patron, ListId(id))).await {
+            Ok(Ok(Some(list))) => list.name,
+            Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
+            Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        };
+    match send(
+        lists,
+        &session,
+        PatronListChange::Delete { list: ListId(id) },
+    )
+    .await
+    {
+        Ok(PatronListOutput::Deleted(_)) => {
+            let query =
+                serde_urlencoded::to_string([("apagada", name.as_str())]).unwrap_or_default();
+            Redirect::to(&format!("{LISTS}?{query}")).into_response()
+        }
+        Err(PatronListsError::Refused(PatronListRefusal::OwnerOnly(_))) => {
+            StatusCode::FORBIDDEN.into_response()
+        }
+        Err(PatronListsError::Refused(_)) => StatusCode::NOT_FOUND.into_response(),
+        Ok(PatronListOutput::Saved(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}

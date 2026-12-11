@@ -72,6 +72,9 @@ typst = "0.15.1"
 typst-assets = { version = "0.15.1", features = ["fonts"] }
 typst-layout = "0.15.1"
 typst-pdf = "0.15.1"
+typst-svg = "0.15.1"
+# The font tables Typst parses too, read to measure label lines (labels.md, item 47).
+ttf-parser = "0.25.1"
 thiserror = "2"
 # Reader of `elzevir.toml`, the typed configuration of a data directory (doc 04).
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

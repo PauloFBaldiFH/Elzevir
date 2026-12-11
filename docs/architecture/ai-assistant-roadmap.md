@@ -242,3 +242,13 @@ discard and the institution writer port. #241 edits the binary's composition
 module. Wiring the writer on startup and supplying actual photographic
 evidence from the staff capture station are pending. #692 works on import
 and #729 on report subject assignments.
+
+### IA4 photographic ISBN selection
+
+Main at `533a472f` includes the review routes (#733) and matching of final
+field choices (#768). The next independent step binds the original
+photographic transcription to the selected ISBN lookup and to the edition
+chosen from its results. The staff intake screen still needs a session-bound
+transcription, a revision check on submitted positions and server composition.
+At preflight, #241 and #770 edit the binary entry point, #767 and #770 edit
+the web router, and other active staff features edit both Fluent packs.

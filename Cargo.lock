@@ -1754,10 +1754,12 @@ dependencies = [
  "elzevir-app",
  "elzevir-domain",
  "serde_json",
+ "ttf-parser",
  "typst",
  "typst-assets",
  "typst-layout",
  "typst-pdf",
+ "typst-svg",
 ]
 
 [[package]]
