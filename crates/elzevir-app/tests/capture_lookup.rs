@@ -268,3 +268,48 @@ fn an_extra_bad_isbn_needs_review_and_a_summary_cannot_override_the_source_recor
         ));
     }
 }
+
+#[test]
+fn photographic_lookup_resolves_only_the_selected_position_before_io() {
+    use elzevir_app::capture_lookup::lookup_photograph;
+
+    struct NoRead;
+    impl CaptureCatalog for NoRead {
+        fn isbn_candidates(&self, _: &str) -> Result<LocalCandidates, CatalogReadError> {
+            panic!("an invalid photo choice must not query the catalog")
+        }
+    }
+    let sources = Sources::default();
+    for (values, position) in [
+        (vec![], 0),
+        (vec!["9780306406157"], 1),
+        (vec!["9780306406157"], usize::MAX),
+        (vec!["9780306406158"], 0),
+    ] {
+        let photo = CaptureFields {
+            isbns: values.into_iter().map(str::to_owned).collect(),
+            ..Default::default()
+        };
+        assert!(matches!(
+            lookup_photograph(photo, position, &NoRead, Some(&sources)),
+            Err(LookupError::InvalidIsbn)
+        ));
+    }
+    assert_eq!(sources.0.load(Ordering::Relaxed), 0);
+    let photo = CaptureFields {
+        work_title: Some("Only visible in the photograph".into()),
+        isbns: vec!["9788560342013".into(), "0-306-40615-2".into()],
+        ..Default::default()
+    };
+    let lookup =
+        lookup_photograph(photo.clone(), 1, &Catalog { fail: false }, Some(&sources)).unwrap();
+    assert_eq!(lookup.candidates().isbn, "9780306406157");
+    assert!(matches!(
+        lookup.review_source(0, 1),
+        Err(ReviewError::Unavailable)
+    ));
+    let review = lookup.review_source(0, 0).unwrap();
+    assert_eq!(review.photograph, photo);
+    assert_eq!(review.edition.work_title.as_deref(), Some("Tides"));
+    assert_eq!(sources.0.load(Ordering::Relaxed), 1);
+}

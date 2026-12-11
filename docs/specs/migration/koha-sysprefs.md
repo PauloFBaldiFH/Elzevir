@@ -55,7 +55,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `BasketConfirmations` | `1` | Outside v1: Acquisitions are outside v1. |
 | `CalculateFundValuesIncludingTax` | `1` | Outside v1: Acquisitions are outside v1. |
 | `CancelOrdersInClosedBaskets` | `0` | Outside v1: Acquisitions are outside v1. |
-| `ClaimsBccCopy` | `0` | Outside v1: Acquisitions are outside v1. |
+| `ClaimsBccCopy` | `0` | Outside v1: Staff accounts have no e-mail address, so there is no copy to send. See docs/specs/serials/late-issues.md, item 21. |
 | `CurrencyFormat` | `US` | Field in `elzevir.toml`: Planned for elzevir.toml ([instituicao] formato_moeda), with no field yet. Non-default values go to [koha_legacy]. |
 | `EDIFACT` | `0` | Outside v1: Acquisitions are outside v1. |
 | `EdifactInvoiceImport` | `automatic` | Outside v1: Acquisitions are outside v1. |
@@ -930,8 +930,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RenewSerialAddsSuggestion` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingListAddReserves` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingSerials` | `1` | Outside v1: Serials are outside v1. |
-| `SerialsDefaultEmailAddress` | (empty) | Outside v1: Serials are outside v1. |
-| `SerialsDefaultReplyTo` | (empty) | Outside v1: Serials are outside v1. |
+| `SerialsDefaultEmailAddress` | (empty) | **`[serials] claims_from`**. See docs/specs/serials/late-issues.md, item 18. |
+| `SerialsDefaultReplyTo` | (empty) | **`[serials] claims_reply_to`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsSearchResultsLimit` | (empty) | Outside v1: Serials are outside v1. |
 | `StaffSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
 | `SubscriptionDuplicateDroppedInput` | (empty) | Outside v1: Serials are outside v1. |

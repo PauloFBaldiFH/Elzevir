@@ -64,6 +64,8 @@ pub struct PlannedBarcode {
     pub width: Length,
     /// The text's size, half the bars' height.
     pub text_size: Length,
+    /// The text's baseline, down the page: the font's ascent under the bars.
+    pub text_baseline: Length,
 }
 
 /// One label of the plan.
@@ -103,6 +105,12 @@ pub enum PlanWarning {
 /// A print laid out on pages.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Plan {
+    /// The page's width.
+    pub page_width: Length,
+    /// The page's height.
+    pub page_height: Length,
+    /// Whether the PDF draws each label's edge (the design's outlines).
+    pub outlines: bool,
     /// Every label, in print order.
     pub labels: Vec<PlannedLabel>,
     /// How many pages it takes.
@@ -128,13 +136,18 @@ pub fn plan(
     design: &Design,
     start: u16,
     labels: &[LabelValues],
-    measure: &impl Measure,
+    measure: &(impl Measure + ?Sized),
 ) -> Result<Plan, NoSuchPosition> {
     let positions = sheet.positions();
     if start == 0 || start > positions {
         return Err(NoSuchPosition(start));
     }
-    let mut plan = Plan::default();
+    let mut plan = Plan {
+        page_width: sheet.geometry().page_width,
+        page_height: sheet.geometry().page_height,
+        outlines: design.outlines,
+        ..Plan::default()
+    };
     let mut slot = usize::from(start - 1);
     let per_page = usize::from(positions);
     for (index, values) in labels.iter().enumerate() {
@@ -168,7 +181,7 @@ pub fn plan(
 }
 
 /// The areas of one label and what goes in them.
-struct Layout<'a, M> {
+struct Layout<'a, M: ?Sized> {
     design: &'a Design,
     kind: Arrangement,
     frame: LabelBox,
@@ -177,7 +190,7 @@ struct Layout<'a, M> {
     area: [i64; 4],
 }
 
-impl<'a, M: Measure> Layout<'a, M> {
+impl<'a, M: Measure + ?Sized> Layout<'a, M> {
     fn new(
         sheet: &Sheet,
         design: &'a Design,
@@ -284,6 +297,11 @@ impl<'a, M: Measure> Layout<'a, M> {
             module = end;
         }
         let (height, _) = self.barcode_heights();
+        // The ascent at 72 points is one inch of size; scaled to the text's size.
+        let ascent = rounded(
+            self.measure.ascent(BARCODE_TEXT, 72).micrometres() * (height / 2),
+            INCH,
+        );
         Some(PlannedBarcode {
             bars,
             top: micrometres(top),
@@ -292,6 +310,7 @@ impl<'a, M: Measure> Layout<'a, M> {
             x: micrometres(x),
             width: micrometres(width),
             text_size: micrometres(height / 2),
+            text_baseline: micrometres(top + height + ascent),
         })
     }
 

@@ -16,6 +16,8 @@ typst.workspace = true
 typst-assets.workspace = true
 typst-layout.workspace = true
 typst-pdf.workspace = true
+typst-svg.workspace = true
+ttf-parser.workspace = true
 
 [lints]
 workspace = true
