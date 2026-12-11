@@ -22,6 +22,7 @@
         <span class="product-label tone-catalog">{{ t.get("opac-product") }}</span>
       </div>
       <div class="top-tools">
+        {% if t.public_lists() %}<a class="icon-btn" href="/listas" aria-label="{{ t.get("opac-lists-title") }}" title="{{ t.get("opac-lists-title") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg></a>{% endif %}
         <a class="icon-btn" href="/equipe" aria-label="{{ t.get("nav-to-staff") }}" title="{{ t.get("nav-to-staff") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#nav-staff"></use></svg></a>
         <button type="button" class="icon-btn" data-theme-toggle hidden aria-label="{{ t.get("bar-theme") }}" title="{{ t.get("bar-theme") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-theme"></use></svg></button>
       </div>

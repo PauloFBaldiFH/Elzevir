@@ -16,7 +16,7 @@ Library and patron lists hold **Instances**, the unit of OPAC results and record
 
 1. A list has a name, a sort, the moment it was created and the moment its contents last changed. Its entries are Instances, each with the moment it was added and, on a patron list, the patron who added it. An Instance appears at most once in a list; adding it again changes nothing and is not an error (Koha: `Koha::Virtualshelf::add_biblio`).
 2. **Name.** 1 to 100 characters after trimming spaces at both ends. A library list's name is unique among library lists, and a patron list's name is unique among the lists that patron owns or has shared with them, letters compared without case (Koha: `is_shelfname_valid`, which compares the same groups). Koha allows 255 characters; the switch shortens longer names (item 43).
-3. **Sort.** One of title, author, publication date, call number, or date added (newest first), title by default (Koha: `sortfield`, the same five, `title` by default). A reader may view a list in another of these sorts with `?ordem=` without changing the list's own sort. Title and author are compared by the same collation as OPAC results; an Instance without the value comes last.
+3. **Sort.** One of title, author, publication date, call number, or date added (newest first), title by default (Koha: `sortfield`, the same five, `title` by default). A reader may view a list in another of these sorts with `?ordem=` without changing the list's own sort. Title and author are compared by the same collation as OPAC results; an Instance without the value comes last. Publication date and call number go up, the oldest and the first on the shelf first, as Koha's list sorts do by default; the index that orders OPAC results orders lists too, so the keys are the same.
 4. **Limits.** A list holds up to 5,000 entries, and a patron owns up to 100 lists. A change that would pass either limit is refused whole, with the limit in the message. Koha has no limits.
 5. **What a reader sees.** Only Instances the OPAC shows ([OPAC visibility](../catalog/opac-visibility.md)). An entry whose Instance is hidden from the OPAC stays in the list, is not shown and is not counted, and comes back when the Instance is shown again. Deleting an Instance deletes its entries (Koha: `ON DELETE CASCADE` on `virtualshelfcontents.biblionumber`). Merging two Instances moves the entries to the one kept, once per list.
 6. **Pages.** A list page shows its entries 20 at a time (Koha: `OPACnumSearchResults`, 20 by default) with the same row as an OPAC result (cover, title, author, publication, availability), each linking to its record page.
@@ -117,7 +117,7 @@ Each part is finished before the next, and each is a pull request of about 500 l
 
 - **a1** domain rules for lists (items 1 to 5), store and migration for both owners, permission of item 8 with its grant, command of item 13.
 - **a2** staff pages and adding from the catalog, in two pull requests: a2a the pages and adding by barcode (item 9), a2b adding from the Instance card and the listing's selection (item 10).
-- **a3** OPAC pages of library lists, sorts, export (items 6, 7, 11 and 12).
+- **a3** OPAC pages of library lists, sorts, export (items 6, 7, 11 and 12), in two pull requests: a3a the pages, the sorts and the bar's "Lists" (items 3, 5, 6 and 12), a3b "Save list" (item 7).
 - **b1** patron list command and rules (items 15 to 18 and 20).
 - **b2** "My lists" pages and saving from results and the record page (items 15, 17 and 19).
 - **b3** sharing, leaving and passing a list on (items 21 to 25).

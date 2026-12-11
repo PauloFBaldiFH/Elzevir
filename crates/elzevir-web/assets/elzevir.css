@@ -729,6 +729,11 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .batch-items-errors:empty { display: none; }
 .batch-items-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .library-list-join-name[hidden] { display: none; }
+.opac-list-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.opac-list-bar p { margin: 0; }
+.opac-list-sort { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opac-list-index { display: grid; gap: 8px; padding: 0; list-style: none; }
+.opac-list-index a { font-weight: 600; }
 .row-icon { width: 18px; height: 18px; color: var(--text-muted); }
 .row-title { font-size: 1rem; line-height: 1.3; }
 .row-shape { color: var(--text-muted); font-size: 0.82rem; }

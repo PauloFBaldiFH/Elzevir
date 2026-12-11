@@ -8,6 +8,7 @@
 //! documents and the cursor can never disagree after a crash.
 
 mod acquisitions;
+mod among;
 mod authorities;
 mod browse;
 mod facets;
@@ -742,6 +743,17 @@ impl SearchIndex for TantivyIndex {
             order => order,
         };
         self.run(&*query, order, offset, limit)
+    }
+
+    fn among(
+        &self,
+        instances: &[InstanceId],
+        scope: SearchScope,
+        sort: Option<Sort>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<SearchResults, SearchError> {
+        self.among_hits(instances, scope, sort, offset, limit)
     }
 
     fn browse(

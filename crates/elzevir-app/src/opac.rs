@@ -367,7 +367,7 @@ fn named_collections(
 }
 
 /// The hits with their Items counted, read for all of them at once.
-fn with_availability<C: CatalogReader + ?Sized>(
+pub(crate) fn with_availability<C: CatalogReader + ?Sized>(
     catalog: &C,
     hits: Vec<SearchHit>,
 ) -> Result<Vec<ResultRow>, OpacError> {

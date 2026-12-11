@@ -2183,6 +2183,13 @@ library-list-join-done = { $count ->
     [one] A lista "{ $name }" agora tem um título.
    *[other] A lista "{ $name }" agora tem { $count } títulos.
 }
+opac-lists-title = Listas
+opac-lists-none = A biblioteca ainda não publicou nenhuma lista.
+opac-lists-all = Todas as listas
+opac-list-sort = Ordem
+opac-list-sort-apply = Ordenar
+opac-list-empty = Esta lista ainda não tem títulos para mostrar.
+opac-list-pages = Páginas da lista
 list-sort-title = Título
 list-sort-author = Autor
 list-sort-date = Data de publicação

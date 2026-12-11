@@ -1497,6 +1497,20 @@ mod indexer_tests {
             Err(SearchError("search is unused in this test".to_owned()))
         }
 
+        fn among(
+            &self,
+            _: &[elzevir_domain::catalog::InstanceId],
+            _: SearchScope,
+            _: Option<elzevir_app::search::Sort>,
+            _: usize,
+            _: usize,
+        ) -> Result<SearchResults, SearchError> {
+            Ok(SearchResults {
+                total: 0,
+                hits: Vec::new(),
+            })
+        }
+
         fn facets(&self, _: &SearchQuery<'_>, _: SearchScope) -> Result<FacetCounts, SearchError> {
             Err(SearchError("facets are unused in this test".to_owned()))
         }

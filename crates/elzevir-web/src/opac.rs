@@ -15,7 +15,7 @@ use elzevir_app::covers::ShownCover;
 use elzevir_app::field_search::FieldQuery;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{
-    self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultsPage,
+    self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultRow, ResultsPage,
 };
 use elzevir_app::repository::{
     DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
@@ -468,6 +468,30 @@ fn refinement(
     }
 }
 
+/// One result as the OPAC shows it, with its cover when it has one; also a list's entry
+/// (docs/specs/opac/lists.md, item 6).
+pub(crate) fn result_line(
+    row: &ResultRow,
+    covers: &BTreeMap<InstanceId, ShownCover>,
+) -> ResultLine {
+    ResultLine {
+        instance: row.hit.instance.0,
+        title: row.hit.title.clone(),
+        contributor: row.hit.main_contributor.clone(),
+        date: row.hit.date.clone(),
+        material: material_badges(row.hit.material),
+        digital: row.digital.map(file_format_badge),
+        call_number: row.hit.call_number.clone(),
+        items: row.items,
+        available: row.available,
+        cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
+        sketch: covers
+            .get(&row.hit.instance)
+            .and_then(ShownCover::sketch)
+            .map(|sketch| sketch.as_str().to_owned()),
+    }
+}
+
 fn results_page<'a>(
     state: &'a AppState,
     results: &'a ResultsPage,
@@ -478,22 +502,7 @@ fn results_page<'a>(
     let rows = results
         .rows
         .iter()
-        .map(|row| ResultLine {
-            instance: row.hit.instance.0,
-            title: row.hit.title.clone(),
-            contributor: row.hit.main_contributor.clone(),
-            date: row.hit.date.clone(),
-            material: material_badges(row.hit.material),
-            digital: row.digital.map(file_format_badge),
-            call_number: row.hit.call_number.clone(),
-            items: row.items,
-            available: row.available,
-            cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
-            sketch: covers
-                .get(&row.hit.instance)
-                .and_then(ShownCover::sketch)
-                .map(|sketch| sketch.as_str().to_owned()),
-        })
+        .map(|row| result_line(row, covers))
         .collect();
     let t = &state.inner.i18n;
     let scope = results.scope;

@@ -309,6 +309,7 @@ fn staff_fill_publish_rename_empty_and_delete_a_library_list() {
     library(dir.path());
     let (_server, address) = start(dir.path());
     let (session, token, list) = new_list(address);
+    assert!(!body(&request(address, "GET", "/", "", "")).contains("href=\"/listas\""));
 
     let added = post(
         address,
@@ -355,6 +356,9 @@ fn staff_fill_publish_rename_empty_and_delete_a_library_list() {
     );
     assert!(lists.contains("Date added, newest first"), "{lists}");
 
+    // The OPAC bar links to the lists while one is published (item 12).
+    let opac_link = "href=\"/listas\"";
+    assert!(body(&request(address, "GET", "/", "", "")).contains(opac_link));
     let deleted = post(
         address,
         &session,
@@ -365,6 +369,7 @@ fn staff_fill_publish_rename_empty_and_delete_a_library_list() {
     let after = request(address, "GET", &location(&deleted), &session, "");
     assert!(body(&after).contains("was deleted"), "{after}");
     assert_status(&request(address, "GET", &list, &session, ""), 404);
+    assert!(!body(&request(address, "GET", "/", "", "")).contains(opac_link));
 }
 
 /// Posts `json` to the adding endpoint with the form token `token`.

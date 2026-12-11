@@ -84,6 +84,7 @@ mod opac;
 mod opac_account;
 mod opac_holds;
 mod opac_hosts;
+mod opac_lists;
 mod opac_suggestions;
 mod page_contact;
 mod patron_account;
@@ -614,6 +615,10 @@ impl AppState {
         mut self,
         lists: Arc<dyn elzevir_app::record_lists::LibraryLists>,
     ) -> Self {
+        // The OPAC bar links to the lists while one is published (item 12); a list that
+        // cannot be read leaves the link out until the next change.
+        let shown = elzevir_app::opac_lists::any_published(&*lists).unwrap_or(false);
+        self.inner.i18n.set_public_lists(shown);
         self.library_lists = Some(lists);
         self
     }
@@ -1207,10 +1212,12 @@ fn suggestion_routes() -> Router<AppState> {
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8),
-/// and of the library's lists, which the OPAC shows too (docs/specs/opac/lists.md, item 9).
+/// and the library's lists, in the staff pages and the OPAC (docs/specs/opac/lists.md,
+/// items 9 and 12).
 fn content_routes() -> Router<AppState> {
     Router::new()
         .merge(library_lists::routes())
+        .merge(opac_lists::routes())
         .route(
             "/equipe/conteudo",
             get(contents::list).post(contents::create),

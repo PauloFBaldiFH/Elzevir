@@ -148,7 +148,7 @@ pub(crate) async fn join(
             }
         },
     };
-    match crate::library_lists::send(Arc::clone(&lists), &session, change).await {
+    match crate::library_lists::send(&state, Arc::clone(&lists), &session, change).await {
         Ok(LibraryListOutput::Saved(list)) => saved(&state, lists, list).await,
         Err(LibraryListsError::Refused(refusal)) => answer(
             StatusCode::UNPROCESSABLE_ENTITY,
