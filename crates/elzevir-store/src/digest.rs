@@ -93,6 +93,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // library's acquisitions settings.
         // Lists of Instances are the library's and its readers' own choices.
         // Sheets and printer adjustments are the library's printing settings.
+        // Deleted Items are the library's own history, which no import brings.
         // The availability and suggestion notes are working tables, empty once each command
         // commits.
         // The pairs marked "Not the same" are a cataloger's decisions about the list of
@@ -125,7 +126,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'print_sheets', 'printer_adjustments',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
-                            'part_keys', 'instance_parts', 'import_catalog_cursors')
+                            'part_keys', 'instance_parts', 'import_catalog_cursors', 'deleted_items')
          ORDER BY name",
     )?;
     statement

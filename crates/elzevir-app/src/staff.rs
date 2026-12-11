@@ -122,6 +122,11 @@ pub enum Permission {
     ///
     /// Koha: the `tools.label_creator` permission.
     LabelsAndCards,
+    /// May delete Items, one at a time or from a list
+    /// (docs/specs/catalog/item-batches.md, item 22).
+    ///
+    /// Koha: the `tools.items_batchdel` permission.
+    DeleteItems,
     /// May add, edit, lock and delete budgets and close the year
     /// (docs/specs/acquisitions/budgets.md, item 15).
     ///
@@ -140,7 +145,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -154,6 +159,7 @@ impl Permission {
         Self::Cataloguing,
         Self::PublicLists,
         Self::LabelsAndCards,
+        Self::DeleteItems,
         Self::Circulation,
         Self::Holds,
         Self::Fines,
@@ -196,6 +202,7 @@ impl Permission {
             Self::Vendors => "vendors",
             Self::PublicLists => "public_lists",
             Self::LabelsAndCards => "labels_and_cards",
+            Self::DeleteItems => "delete_items",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
@@ -229,6 +236,7 @@ impl Permission {
             "vendors" => Some(Self::Vendors),
             "public_lists" => Some(Self::PublicLists),
             "labels_and_cards" => Some(Self::LabelsAndCards),
+            "delete_items" => Some(Self::DeleteItems),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
@@ -239,15 +247,16 @@ impl Permission {
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
-    /// lists in 9.8a, labels and cards in 9.14a), which the command line still gives along
-    /// with it, as migrations 91, 108, 117, 120, 133, 139, 142, 144, 152, 155 and 156 did
+    /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1), which the command
+    /// line still gives along with it, as migrations 91, 108, 117, 120, 133, 139, 142, 144,
+    /// 152, 155, 156 and 162 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
             Self::Circulation => &[Self::Holds, Self::Fines],
-            Self::Cataloguing => &[Self::PublicLists, Self::LabelsAndCards],
+            Self::Cataloguing => &[Self::PublicLists, Self::LabelsAndCards, Self::DeleteItems],
             Self::Administration => &[
                 Self::StaffAccounts,
                 Self::NewsAndPages,

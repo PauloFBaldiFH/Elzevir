@@ -696,3 +696,136 @@ fn migration_160_takes_the_claim_text_and_keeps_the_librarys_texts() {
             .is_err()
     );
 }
+
+#[test]
+fn migration_162_keeps_the_history_of_a_deleted_item_and_lets_cataloguers_delete() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 161, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'catalogo', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'cataloguing'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Catalogação'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'cataloguing'), (2, 'circulation');
+             INSERT INTO branches (id, name) VALUES (1, 'Central');",
+        )
+        .unwrap();
+    let use_of = |connection: &Connection, item: i64| {
+        connection.execute(
+            "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (?1, 1, '2026-12-11')",
+            [item],
+        )
+    };
+    // Before, the history must name an Item that exists.
+    assert!(use_of(&connection, 999).is_err());
+    migrate_range(&mut connection, 161, 162, false).unwrap();
+    let rows = |connection: &Connection, sql: &str| -> Vec<String> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        rows(
+            &connection,
+            "SELECT CAST(staff_id AS TEXT) FROM staff_permissions
+              WHERE permission = 'delete_items'"
+        ),
+        ["1"]
+    );
+    assert_eq!(
+        rows(
+            &connection,
+            "SELECT CAST(profile_id AS TEXT) FROM staff_profile_permissions
+              WHERE permission = 'delete_items'"
+        ),
+        ["1"]
+    );
+    history_keeps_a_gone_items_number(&connection);
+    // Every step can run again, keeping what the tables hold.
+    migrate_range(&mut connection, 161, 162, false).unwrap();
+    assert_eq!(
+        rows(
+            &connection,
+            "SELECT CAST(count(*) AS TEXT) FROM local_uses
+             UNION ALL SELECT CAST(count(*) AS TEXT) FROM returned_loans
+             UNION ALL SELECT CAST(count(*) AS TEXT) FROM transfers"
+        ),
+        ["1", "1", "1"]
+    );
+}
+
+/// The history tables after migration 162: they name an Item that is gone, and keep their
+/// other references and the transfers' triggers.
+fn history_keeps_a_gone_items_number(connection: &Connection) {
+    let rows = |sql: &str| -> Vec<String> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    // Now the ended loans, transfers and holds, the notices and the local uses keep an
+    // Item's number once it is gone; the other references stay.
+    connection
+        .execute(
+            "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (999, 1, '2026-12-11')",
+            [],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO returned_loans (item_id, branch_id, issued_at, due, on_site,
+                                         returned_at, return_branch_id)
+             VALUES (999, 1, '2026-12-01', '2026-12-08', 0, '2026-12-05', 1)",
+            [],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             VALUES (999, 1, 1, 'Manual', '2026-12-11')",
+            [],
+        )
+        .unwrap();
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (1, 2, 'x')",
+                [],
+            )
+            .is_err(),
+        "a branch that does not exist"
+    );
+    for table in [
+        "returned_loans",
+        "transfers",
+        "ended_holds",
+        "notice_items",
+        "local_uses",
+    ] {
+        let to_items = rows(&format!(
+            "SELECT \"table\" FROM pragma_foreign_key_list('{table}') WHERE \"table\" = 'items'"
+        ));
+        assert!(to_items.is_empty(), "{table} still refers to items");
+    }
+    assert_eq!(
+        rows(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'transfers'
+              ORDER BY name"
+        ),
+        [
+            "availability_transfer_added",
+            "availability_transfer_changed",
+            "availability_transfer_removed"
+        ]
+    );
+}
