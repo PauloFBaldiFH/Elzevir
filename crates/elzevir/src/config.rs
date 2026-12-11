@@ -848,6 +848,9 @@ pub(crate) struct Loaded {
     pub(crate) mail: Option<MailSettings>,
     /// The OPAC's public address, when patrons recover their password from it.
     pub(crate) password_reset: Option<String>,
+    /// The OPAC's public address, when patrons share their lists by link
+    /// (docs/specs/opac/lists.md, item 21).
+    pub(crate) list_sharing: Option<String>,
     /// Whether patrons ask to change their details, and whether those apply at once
     /// (docs/specs/opac/patron-account.md, items 47 and 50); `None` when off.
     pub(crate) patron_details: Option<bool>,
@@ -950,7 +953,7 @@ pub(crate) fn from_text(
         ..elzevir_app::patrons::Retention::default()
     };
     let (mail, numbers, phone) = config.notices.settings(path)?;
-    let (password_reset, self_registration) = config
+    let (password_reset, self_registration, list_sharing) = config
         .opac
         .settings(mail.is_some())
         .map_err(|e| format!("{}: opac: {e}", path.display()))?;
@@ -1006,6 +1009,7 @@ pub(crate) fn from_text(
         retention,
         mail,
         password_reset,
+        list_sharing,
         patron_details: config.opac.details(),
         self_registration,
         numbers,

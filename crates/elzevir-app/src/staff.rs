@@ -249,7 +249,7 @@ impl Permission {
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
     /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1), which the command
     /// line still gives along with it, as migrations 91, 108, 117, 120, 133, 139, 142, 144,
-    /// 152, 155, 156 and 162 did
+    /// 152, 155, 156 and 163 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]

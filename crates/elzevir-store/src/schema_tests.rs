@@ -698,10 +698,10 @@ fn migration_160_takes_the_claim_text_and_keeps_the_librarys_texts() {
 }
 
 #[test]
-fn migration_162_keeps_the_history_of_a_deleted_item_and_lets_cataloguers_delete() {
+fn migration_163_keeps_the_history_of_a_deleted_item_and_lets_cataloguers_delete() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 161, false).unwrap();
+    migrate_range(&mut connection, 60, 162, false).unwrap();
     connection
         .execute_batch(
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES
@@ -723,7 +723,7 @@ fn migration_162_keeps_the_history_of_a_deleted_item_and_lets_cataloguers_delete
     };
     // Before, the history must name an Item that exists.
     assert!(use_of(&connection, 999).is_err());
-    migrate_range(&mut connection, 161, 162, false).unwrap();
+    migrate_range(&mut connection, 162, 163, false).unwrap();
     let rows = |connection: &Connection, sql: &str| -> Vec<String> {
         let mut statement = connection.prepare(sql).unwrap();
         statement
@@ -750,7 +750,7 @@ fn migration_162_keeps_the_history_of_a_deleted_item_and_lets_cataloguers_delete
     );
     history_keeps_a_gone_items_number(&connection);
     // Every step can run again, keeping what the tables hold.
-    migrate_range(&mut connection, 161, 162, false).unwrap();
+    migrate_range(&mut connection, 162, 163, false).unwrap();
     assert_eq!(
         rows(
             &connection,
@@ -762,7 +762,7 @@ fn migration_162_keeps_the_history_of_a_deleted_item_and_lets_cataloguers_delete
     );
 }
 
-/// The history tables after migration 162: they name an Item that is gone, and keep their
+/// The history tables after migration 163: they name an Item that is gone, and keep their
 /// other references and the transfers' triggers.
 fn history_keeps_a_gone_items_number(connection: &Connection) {
     let rows = |sql: &str| -> Vec<String> {
