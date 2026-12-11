@@ -1,0 +1,6 @@
+<label class="currency-field">
+  <span>{{ number.label }}</span>
+  <input type="text" name="{{ number.name }}" value="{{ number.value }}" inputmode="numeric" maxlength="5" aria-describedby="label-{{ number.name }}-hint"{% if number.error.is_some() %} aria-invalid="true"{% endif %}>
+  <span class="print-hint" id="label-{{ number.name }}-hint">{{ number.hint }}</span>
+  {% if let Some(error) = number.error %}<span class="print-error">{{ error }}</span>{% endif %}
+</label>
