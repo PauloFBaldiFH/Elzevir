@@ -76,6 +76,17 @@ impl ListName {
     pub fn same_as(&self, other: &str) -> bool {
         self.0.to_lowercase() == other.trim().to_lowercase()
     }
+
+    /// The name with ` (n)` after it, the name cut so the whole fits in [`MAX_NAME`]
+    /// characters: how a list that meets another of the same name in one patron's account
+    /// is told apart (items 29 and 34).
+    #[must_use]
+    pub fn numbered(&self, n: usize) -> Self {
+        let suffix = format!(" ({n})");
+        let room = MAX_NAME.saturating_sub(suffix.chars().count());
+        let base: String = self.0.chars().take(room).collect();
+        Self(format!("{}{suffix}", base.trim_end()))
+    }
 }
 
 impl TryFrom<String> for ListName {
@@ -311,6 +322,22 @@ pub const fn link_expires(made: i64) -> i64 {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn a_numbered_name_fits_in_a_hundred_characters() {
+        let name = ListName::parse("Leituras").unwrap();
+        assert_eq!(name.numbered(2).as_str(), "Leituras (2)");
+        let long = ListName::parse(&"ç".repeat(MAX_NAME)).unwrap();
+        let numbered = long.numbered(12);
+        assert_eq!(numbered.as_str().chars().count(), MAX_NAME);
+        assert!(numbered.as_str().ends_with("ç (12)"));
+        // A cut that ends on a space leaves no double space.
+        let spaced = ListName::parse(&format!("{} b", "a".repeat(MAX_NAME - 5))).unwrap();
+        assert_eq!(
+            spaced.numbered(2).as_str(),
+            format!("{} (2)", "a".repeat(MAX_NAME - 5))
+        );
+    }
 
     #[test]
     fn a_name_is_trimmed_and_needs_one_to_a_hundred_characters() {
