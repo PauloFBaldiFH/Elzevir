@@ -380,7 +380,7 @@ fn migration_132_keeps_the_notices_and_their_items() {
     connection
         // Later migrations run again too, so their tables go as well.
         .execute_batch(
-            "DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
+            "DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DROP TABLE suggestion_costs; DROP TABLE notice_suggestions; DROP TABLE authority_distinct; DROP TABLE saved_searches;
              DROP TABLE instance_parts; DROP TABLE part_keys; DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers; DROP TABLE fund_users; DROP TABLE funds; DROP TABLE budgets;
              DROP TABLE koha_currencies; DROP TABLE currencies;

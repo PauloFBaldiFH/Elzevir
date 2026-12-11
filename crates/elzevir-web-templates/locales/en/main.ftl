@@ -3443,6 +3443,8 @@ subscription-form-adds-items = Add an item for each issue received
 subscription-form-item-policy-hint = New items of received issues start with this policy; you can change it when receiving.
 subscription-form-previous-policy-same = Keep the policy it has
 subscription-form-previous-policy-hint = When a new issue arrives and the library makes the previous one loanable, its item takes this policy.
+subscription-form-no-vendor = No vendor
+subscription-form-vendor-hint = The company the library subscribes through. Late issues are claimed from its contacts.
 subscription-form-pattern-hint = How issues are numbered. The numbers below follow the pattern saved with the subscription.
 subscription-form-counters = The first issue's numbers
 subscription-form-counter = Number { $position }
@@ -3478,6 +3480,8 @@ subscription-page-sublocation = Shelving location
 subscription-page-collection = Collection
 subscription-page-item-policy = Circulation policy of new items
 subscription-page-previous-policy = Circulation policy of the previous issue
+subscription-page-vendor = Vendor
+subscription-page-vendor-inactive = { $name } (inactive)
 subscription-page-none = None
 subscription-page-adds-items = On receiving
 subscription-page-adds-items-yes = Adds an item for the issue
@@ -3755,6 +3759,8 @@ subscription-unknown-branch = Choose a library.
 subscription-sublocation-of-another-branch = Choose a shelving place of the chosen library.
 subscription-collection-of-another-branch = Choose a collection of the chosen library.
 subscription-unknown-policy = Choose a circulation policy from the list.
+subscription-unknown-vendor = Choose a vendor from the list.
+subscription-inactive-vendor = This vendor is inactive. Choose another one, or make it active again.
 subscription-unknown-frequency = Choose a frequency.
 subscription-unknown-pattern = Choose a numbering.
 subscription-retired-frequency = This frequency was retired. Choose another one.
@@ -4104,6 +4110,10 @@ vendor-error-contact-claims-email = A contact that receives serial claims needs 
 vendor-error-contact-second-primary = Only one contact can be the primary contact for serials.
 vendor-error-unknown = This vendor is no longer on the list.
 vendor-error-stale = Someone changed this vendor while you were editing it. Open it again to see the changes.
+vendor-error-in-use = { $count ->
+    [one] One subscription names this vendor, so it cannot be deleted. Make it inactive instead.
+   *[other] { $count } subscriptions name this vendor, so it cannot be deleted. Make it inactive instead.
+}
 vendor-error-in-contact = Contact { $number }: { $reason }
 vendors-title = Vendors
 vendors-add = New vendor

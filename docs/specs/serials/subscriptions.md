@@ -19,7 +19,7 @@ A subscription is the library's standing order for a serial: which Instance it r
    8. a **grace period** in days before an expected issue is late (`graceperiod`, 0 to 365; lateness is task 10.4);
    9. a **note** shown in the OPAC (`notes`) and a **staff note** (`internalnotes`), each up to 2,000 characters;
    10. its **state**, open or closed (`closed`; closing and reopening are task 10.6), and who created it and when (the audit log, item 26).
-2. Koha's vendor (`aqbooksellerid`) comes with task 10.4, the cost and fund with Phase 11, the alert notice (`letter`), the manual history and the issues shown to staff and the OPAC with task 10.5, the "published on" text with task 10.3, and the issues preselected in the collection table are not kept (a display preference of Koha's table). Mana KB sharing is out of scope.
+2. Koha's vendor (`aqbooksellerid`) is kept from task 10.4a3 on ([vendors](../acquisitions/vendors.md), item 11); the cost and fund with Phase 11, the alert notice (`letter`), the manual history and the issues shown to staff and the OPAC with task 10.5, the "published on" text with task 10.3, and the issues preselected in the collection table are not kept (a display preference of Koha's table). Mana KB sharing is out of scope.
 
 ## 2. Rules
 
@@ -72,7 +72,7 @@ The preview is proved against Koha's preview page on the oracle: `tools/koha-par
 
 ## 7. Search (10.2c2)
 
-20. Subscriptions are in the Tantivy index. Staff search them by the Instance's title and ISSN, the branch, the call number and the state (open, closed or expired); the vendor joins with task 10.4. The search matches as the catalog search does: words in any order, accents and case ignored.
+20. Subscriptions are in the Tantivy index. Staff search them by the Instance's title and ISSN, the branch, the call number and the state (open, closed or expired); the vendor joins with task 10.4a3b ([vendors](../acquisitions/vendors.md), item 12). The search matches as the catalog search does: words in any order, accents and case ignored.
     1. The subscriptions have an index of their own, in a folder inside the catalog index's (so a restore sets both aside and rebuilds both), kept by the same indexer from the same effect outbox, with its own cursor: saving or deleting a subscription asks for its document again, and a change to an Instance asks again for the documents of its subscriptions, so a new title or ISSN is found at once. A new or dropped index is rebuilt from the whole outbox.
     2. The words are those of the Instance's title, its ISSNs (as written and without the hyphen, so `0034-7280` and `00347280` both find it) and the call number. Every word typed must match.
     3. The branch is a filter by the branch the subscription's Items go to. The state is a filter: closed (task 10.6), expired (not closed, with an end date before today in the library's time zone, as Koha's `HasSubscriptionStrictlyExpired`) or open (the rest). Koha's search splits only open and closed (`serials-search.pl`); the expired state is an addition. Expiry is decided when searching, from today's date, so it needs no reindex as days pass.
