@@ -15,6 +15,7 @@ use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::item_list::{
     ItemListChange, ItemResult, ListColumn, ListRefusal, ListSet, ListedOutcome,
 };
+use elzevir_app::item_status::ItemStatusChanged;
 use elzevir_app::items::{ItemColumn, RowProblem};
 use elzevir_app::registries::{RegistryChange, RegistryEntry, RegistryList};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, SublocationId};
@@ -56,6 +57,13 @@ fn imported(dir: &tempfile::TempDir) -> ElzevirStore {
     store
 }
 
+/// A fixed moment, as the web gives one.
+fn now() -> jiff::Zoned {
+    "2026-12-11T09:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap()
+}
+
 fn run(
     store: &ElzevirStore,
     command: CatalogCommand,
@@ -74,7 +82,7 @@ fn run(
 
 /// The outcomes of a list change that the store accepted.
 fn changed(store: &ElzevirStore, items: &[ItemId], set: Vec<ListSet>) -> Vec<ListedOutcome> {
-    let change = ItemListChange::new(items.to_vec(), set).unwrap();
+    let change = ItemListChange::new(items.to_vec(), set, now()).unwrap();
     let CatalogOutput::ItemListChanged(outcomes) =
         run(store, CatalogCommand::ChangeItemList(Box::new(change))).unwrap()
     else {
@@ -180,7 +188,7 @@ fn each_item_of_the_list_changes_and_each_instance_moves_once() {
         "the list's order"
     );
     for outcome in &outcomes {
-        let ItemResult::Changed { columns } = &outcome.result else {
+        let ItemResult::Changed { columns, .. } = &outcome.result else {
             panic!("not changed: {outcome:?}");
         };
         assert!(columns.contains(&ListColumn::AcquiredOn));
@@ -242,7 +250,8 @@ fn each_item_of_the_list_changes_and_each_instance_moves_once() {
                 ListColumn::CopyNumber,
                 ListColumn::Price,
                 ListColumn::AcquiredOn
-            ]
+            ],
+            circulation: ItemStatusChanged::default(),
         }
     );
     let row = format!(
@@ -284,7 +293,8 @@ fn a_refused_item_is_reported_and_the_others_change() {
     assert_eq!(
         outcomes[0].result,
         ItemResult::Changed {
-            columns: vec![ListColumn::Location]
+            columns: vec![ListColumn::Location],
+            circulation: ItemStatusChanged::default(),
         }
     );
     let not_in_branch = ItemResult::Refused {
@@ -343,6 +353,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
         refused(ItemListChange {
             items: vec![first],
             set: Vec::new(),
+            at: None,
         }),
         ListRefusal::NothingToChange
     );
@@ -350,6 +361,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
         refused(ItemListChange {
             items: vec![first],
             set: vec![ListSet::Price(None), ListSet::Price(Some(Money(1)))],
+            at: None,
         }),
         ListRefusal::FieldTwice(ListColumn::Price)
     );
@@ -357,11 +369,21 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
         refused(ItemListChange {
             items: (1..=1_001).map(ItemId).collect(),
             set: vec![ListSet::Price(None)],
+            at: None,
         }),
         ListRefusal::TooMany {
             count: 1_001,
             max: 1_000
         }
+    );
+    // A status with no moment comes only from a command made by hand.
+    assert_eq!(
+        refused(ItemListChange {
+            items: vec![first],
+            set: vec![ListSet::Lost(1)],
+            at: None,
+        }),
+        ListRefusal::BadNumber(ListColumn::Lost)
     );
     assert_eq!(count(&store, "SELECT sum(row_version) FROM items"), before);
 }

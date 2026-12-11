@@ -91,7 +91,7 @@ pub struct ItemStatusChange {
 }
 
 /// What finding a lost Item did to the charges of its loss (items 9 to 15).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LostFound {
     /// The replacement price given back (`LOST_FOUND`).
     pub lost_refunded: Option<Money>,
@@ -104,7 +104,7 @@ pub struct LostFound {
 }
 
 /// What changing a status did.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ItemStatusChanged {
     /// What the patron was charged, when an Item on loan was lost (item 4).
     pub charged: Vec<(DebitType, Money)>,
