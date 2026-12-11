@@ -938,6 +938,7 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT, WITHOUT ROWID;",
     include_str!("suggestion_costs.sql"),
     include_str!("serial_items.sql"),
+    include_str!("vendors.sql"),
 ];
 
 /// The migration that creates `match_keys`.
