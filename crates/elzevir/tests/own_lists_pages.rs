@@ -647,7 +647,7 @@ fn an_owner_shares_a_list_by_a_link_that_works_once() {
     let ana = reader(address, "000123");
     let owned = get(address, &page, &ana);
     assert!(owned.contains("value=\"compartilhar\""), "{owned}");
-    assert!(!owned.contains("waiting"));
+    assert!(!owned.contains("is waiting") && !owned.contains("are waiting"));
     let token = csrf(&owned).to_owned();
     let made = post(
         address,
@@ -773,15 +773,164 @@ fn sharing_is_off_unless_the_library_turns_it_on() {
     let owned = get(address, &page, &ana);
     assert!(!owned.contains("value=\"compartilhar\""));
     let token = csrf(&owned).to_owned();
-    for action in ["compartilhar", "cancelar_convites"] {
+    for action in [
+        "compartilhar",
+        "cancelar_convites",
+        "remover_pessoa&leitor=2",
+        "passar&leitor=2",
+    ] {
         assert_status(
             &post(address, &page, &ana, &format!("csrf={token}&acao={action}")),
             404,
         );
     }
+    // Bia keeps the list shared with her, without "Leave this list" (item 21).
+    let bia = reader(address, "000456");
+    let hers = get(address, &page, &bia);
+    assert!(hers.contains("Reading club") && !hers.contains("value=\"sair\""));
+    let bia_token = csrf(&get(address, "/conta/listas", &bia)).to_owned();
+    assert_status(
+        &post(address, &page, &bia, &format!("csrf={bia_token}&acao=sair")),
+        404,
+    );
     let key = "0".repeat(64);
     assert_status(
         &get(address, &format!("/conta/listas/convite?chave={key}"), &ana),
         404,
     );
+}
+
+/// The library file that lets patrons share lists.
+fn sharing_on(data: &Path) {
+    std::fs::write(
+        data.join("elzevir.toml"),
+        "[opac]\nlist_sharing = true\naddress = \"https://opac.example.org/\"\n",
+    )
+    .unwrap();
+}
+
+/// The patron numbers the owner's page sends back for its sharees.
+fn sharee_numbers(page: &str) -> Vec<String> {
+    page.split("name=\"leitor\" value=\"")
+        .skip(1)
+        .map(|rest| rest.split('"').next().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn the_owner_passes_the_list_on_and_the_new_owner_removes_them() {
+    let data = tempfile::tempdir().unwrap();
+    let club = library(data.path());
+    sharing_on(data.path());
+    let (_server, address) = start(data.path());
+    let page = format!("/conta/listas/{}", club.0);
+
+    // Ana sees Bia among the people who share the list, once per form (item 24).
+    let ana = reader(address, "000123");
+    let owned = get(address, &page, &ana);
+    assert!(
+        owned.contains("People who share it") && owned.contains("<strong>Bia</strong>"),
+        "{owned}"
+    );
+    assert!(owned.contains("since ") && !owned.contains("value=\"sair\""));
+    let numbers = sharee_numbers(&owned);
+    assert_eq!(numbers.len(), 2, "{numbers:?}");
+    let bia_number = numbers[0].clone();
+    let token = csrf(&owned).to_owned();
+    let refused = post(address, &page, &ana, &format!("csrf={token}&acao=sair"));
+    assert_status(&refused, 422);
+    assert!(refused.contains("The owner cannot leave the list; delete it or pass it on."));
+    let nobody = post(
+        address,
+        &page,
+        &ana,
+        &format!("csrf={token}&acao=passar&leitor=999"),
+    );
+    assert_status(&nobody, 422);
+    assert!(nobody.contains("This person no longer shares the list."));
+    assert_status(
+        &post(
+            address,
+            &page,
+            &ana,
+            &format!("csrf={token}&acao=passar&leitor=Bia"),
+        ),
+        400,
+    );
+
+    // Bia sees no one and cannot remove anyone.
+    let bia = reader(address, "000456");
+    let hers = get(address, &page, &bia);
+    assert!(!hers.contains("People who share it") && hers.contains("value=\"sair\""));
+    let bia_token = csrf(&get(address, "/conta/listas", &bia)).to_owned();
+    assert_status(
+        &post(
+            address,
+            &page,
+            &bia,
+            &format!("csrf={bia_token}&acao=remover_pessoa&leitor={bia_number}"),
+        ),
+        403,
+    );
+
+    // Ana passes the list to Bia and still shares it (item 25).
+    let passed = post(
+        address,
+        &page,
+        &ana,
+        &format!("csrf={token}&acao=passar&leitor={bia_number}"),
+    );
+    assert_eq!(location(&passed), format!("{page}?aviso=passada"));
+    let now_shared = get(address, &format!("{page}?aviso=passada"), &ana);
+    assert!(
+        now_shared.contains("The list was passed on; you still share it.")
+            && now_shared.contains("Shared by Bia")
+            && now_shared.contains("value=\"sair\""),
+        "{now_shared}"
+    );
+    let now_hers = get(address, &page, &bia);
+    assert!(
+        now_hers.contains("value=\"compartilhar\"") && now_hers.contains("<strong>Ana</strong>")
+    );
+
+    // Bia stops sharing it with Ana, who no longer finds it.
+    let ana_number = sharee_numbers(&now_hers)[0].clone();
+    let removed = post(
+        address,
+        &page,
+        &bia,
+        &format!("csrf={bia_token}&acao=remover_pessoa&leitor={ana_number}"),
+    );
+    assert_eq!(location(&removed), format!("{page}?aviso=pessoa_removida"));
+    assert!(
+        get(address, &format!("{page}?aviso=pessoa_removida"), &bia)
+            .contains("The list is no longer shared with this person.")
+    );
+    assert_status(&get(address, &page, &ana), 404);
+}
+
+#[test]
+fn a_sharee_leaves_a_list() {
+    let data = tempfile::tempdir().unwrap();
+    let club = library(data.path());
+    sharing_on(data.path());
+    let (_server, address) = start(data.path());
+    let page = format!("/conta/listas/{}", club.0);
+    let bia = reader(address, "000456");
+    let token = csrf(&get(address, "/conta/listas", &bia)).to_owned();
+    let left = post(address, &page, &bia, &format!("csrf={token}&acao=sair"));
+    assert_eq!(location(&left), "/conta/listas?saiu=Reading+club");
+    let lists = get(address, "/conta/listas?saiu=Reading+club", &bia);
+    assert!(
+        lists.contains("You no longer share the list “Reading club”.")
+            && !lists.contains("Shared by Ana"),
+        "{lists}"
+    );
+    assert_status(&get(address, &page, &bia), 404);
+    assert_status(
+        &post(address, &page, &bia, &format!("csrf={token}&acao=sair")),
+        404,
+    );
+    let ana = reader(address, "000123");
+    assert!(!get(address, &page, &ana).contains("People who share it"));
 }

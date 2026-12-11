@@ -14,7 +14,7 @@ use crate::catalog::CatalogReader;
 use crate::citation::{CitationFormat, cite, cite_all};
 use crate::export::{RecordExportError, RecordSource, marc_record};
 use crate::opac::{OpacError, ResultRow, with_availability};
-use crate::patron_lists::{PatronListLine, PatronLists, PatronListsError};
+use crate::patron_lists::{ListSharee, PatronListLine, PatronLists, PatronListsError};
 use crate::record_lists::{LibraryLists, LibraryListsError, ListEntry, ListId};
 use crate::search::{SearchError, SearchIndex, SearchScope, Sort};
 
@@ -291,6 +291,8 @@ pub struct OwnListPage {
     pub who_may_change: WhoMayChange,
     /// The owner's given name, for a list shared with the patron.
     pub owner_name: Option<String>,
+    /// The patrons it is shared with, for its owner (item 24).
+    pub sharees: Vec<ListSharee>,
 }
 
 /// Page `page` (from 1) of list `id` in `sort`, or in its own sort, as `patron` sees it;
@@ -322,6 +324,7 @@ pub fn own_list<C: CatalogReader + ?Sized>(
         standing: list.standing,
         who_may_change: list.who_may_change,
         owner_name: list.owner_name,
+        sharees: list.sharees,
     }))
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Sharing a patron list by link through the writer (docs/specs/opac/lists.md, items 22
-//! and 23).
+//! Sharing a patron list through the writer (docs/specs/opac/lists.md, items 22 to 25):
+//! links, accepting them, the people who share a list, leaving it and passing it on.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -14,7 +14,8 @@ use elzevir_app::patron_lists::{
 use elzevir_app::record_lists::ListId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::record_list::{
-    LINK_SECONDS, ListName, ListRefusal, ListSort, ListStanding, MAX_SHAREES, MAX_WAITING_LINKS,
+    LINK_SECONDS, ListName, ListRefusal, ListSort, ListStanding, MAX_PATRON_LISTS, MAX_SHAREES,
+    MAX_WAITING_LINKS, WhoMayChange,
 };
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
@@ -313,4 +314,184 @@ fn the_audit_log_keeps_no_key_and_no_list_for_an_accepted_link() {
             serde_json::json!({"patron": FRIEND.0, "list": null, "change": "accept"}),
         ]
     );
+}
+
+/// The list shared with Rui and Eva through two links.
+fn shared_club(store: &ElzevirStore) -> ListId {
+    let list = club(store);
+    invite(store, list, 1, 10);
+    invite(store, list, 2, 10);
+    accept(store, FRIEND, 1, 20).unwrap();
+    accept(store, OTHER, 2, 30).unwrap();
+    list
+}
+
+fn sharee_names(store: &ElzevirStore, patron: PatronId, list: ListId) -> Vec<String> {
+    store
+        .patron_list(patron, list)
+        .unwrap()
+        .unwrap()
+        .sharees
+        .into_iter()
+        .map(|sharee| sharee.name.unwrap())
+        .collect()
+}
+
+#[test]
+fn the_owner_sees_who_shares_the_list_and_removes_one() {
+    let (_dir, store, _db) = institution();
+    let list = shared_club(&store);
+    let sharees = store.patron_list(OWNER, list).unwrap().unwrap().sharees;
+    assert_eq!(sharee_names(&store, OWNER, list), ["Eva", "Rui"]);
+    assert_eq!(sharees[1].patron, FRIEND);
+    assert_eq!(sharees[1].accepted_at, moment(20));
+    // A sharee does not see the others.
+    assert!(sharee_names(&store, FRIEND, list).is_empty());
+    let removing = |patron| PatronListChange::RemoveSharee {
+        list,
+        sharee: patron,
+    };
+    assert_eq!(
+        refusal(change(&store, FRIEND, removing(OTHER), 40)),
+        PatronListRefusal::OwnerOnly(list)
+    );
+    assert_eq!(
+        change(&store, OWNER, removing(FRIEND), 40).unwrap(),
+        PatronListOutput::Saved(list)
+    );
+    assert_eq!(store.patron_list(FRIEND, list).unwrap(), None);
+    assert_eq!(sharee_names(&store, OWNER, list), ["Eva"]);
+    assert_eq!(
+        refusal(change(&store, OWNER, removing(FRIEND), 50)),
+        PatronListRefusal::NotSharee(FRIEND)
+    );
+    assert_eq!(
+        refusal(change(&store, FRIEND, removing(OTHER), 50)),
+        PatronListRefusal::Unknown(list)
+    );
+}
+
+#[test]
+fn a_sharee_leaves_and_the_owner_cannot() {
+    let (_dir, store, _db) = institution();
+    let list = shared_club(&store);
+    let leaving = PatronListChange::Leave { list };
+    assert_eq!(
+        refusal(change(&store, OWNER, leaving.clone(), 40)),
+        PatronListRefusal::OwnerStays(list)
+    );
+    assert_eq!(
+        change(&store, FRIEND, leaving.clone(), 40).unwrap(),
+        PatronListOutput::Saved(list)
+    );
+    assert!(store.patron_lists(FRIEND).unwrap().is_empty());
+    assert_eq!(sharee_names(&store, OWNER, list), ["Eva"]);
+    // Once out, the list is a stranger's again.
+    assert_eq!(
+        refusal(change(&store, FRIEND, leaving, 50)),
+        PatronListRefusal::Unknown(list)
+    );
+}
+
+#[test]
+fn passing_a_list_on_swaps_the_owner_and_the_sharee() {
+    let (_dir, store, db) = institution();
+    let list = club(&store);
+    invite(&store, list, 1, 10);
+    accept(&store, FRIEND, 1, 20).unwrap();
+    change(
+        &store,
+        OWNER,
+        PatronListChange::SetWhoMayChange {
+            list,
+            who: WhoMayChange::OwnerAndSharees,
+        },
+        25,
+    )
+    .unwrap();
+    invite(&store, list, 2, 30);
+    let passing = |to| PatronListChange::Transfer { list, to };
+    // Only to a sharee, and only by the owner.
+    assert_eq!(
+        refusal(change(&store, OWNER, passing(OTHER), 40)),
+        PatronListRefusal::NotSharee(OTHER)
+    );
+    assert_eq!(
+        refusal(change(&store, FRIEND, passing(FRIEND), 40)),
+        PatronListRefusal::OwnerOnly(list)
+    );
+    let version: i64 = db
+        .query_row(
+            "SELECT row_version FROM record_lists WHERE id = ?1",
+            [list.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        change(&store, OWNER, passing(FRIEND), 50).unwrap(),
+        PatronListOutput::Saved(list)
+    );
+    let theirs = store.patron_list(FRIEND, list).unwrap().unwrap();
+    assert_eq!(theirs.standing, ListStanding::Owner);
+    assert_eq!(theirs.who_may_change, WhoMayChange::OwnerAndSharees);
+    assert_eq!(theirs.changed_at, moment(50));
+    assert_eq!(sharee_names(&store, FRIEND, list), ["Lia"]);
+    let former = store.patron_list(OWNER, list).unwrap().unwrap();
+    assert_eq!(former.standing, ListStanding::Sharee);
+    assert_eq!(former.owner_name.as_deref(), Some("Rui"));
+    let after: i64 = db
+        .query_row(
+            "SELECT row_version FROM record_lists WHERE id = ?1",
+            [list.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(after > version);
+    // The former owner's link no longer works.
+    assert_eq!(store.waiting_links(FRIEND, list, moment(60)).unwrap(), 0);
+    assert_eq!(
+        refusal(accept(&store, OTHER, 2, 60)),
+        PatronListRefusal::LinkGone
+    );
+}
+
+#[test]
+fn the_new_owner_s_name_rule_and_list_limit_refuse_passing_on() {
+    let (_dir, store, db) = institution();
+    let list = club(&store);
+    invite(&store, list, 1, 10);
+    accept(&store, FRIEND, 1, 20).unwrap();
+    let passing = PatronListChange::Transfer { list, to: FRIEND };
+    db.execute(
+        "INSERT INTO record_lists (patron_id, name, sort, created_at, changed_at)
+         VALUES (6, 'CLUBE DE LEITURA', 'title', 0, 0)",
+        [],
+    )
+    .unwrap();
+    assert_eq!(
+        refusal(change(&store, OWNER, passing.clone(), 30)),
+        PatronListRefusal::Invalid(ListRefusal::NameTaken)
+    );
+    // Nothing changed.
+    assert_eq!(
+        store.patron_list(OWNER, list).unwrap().unwrap().standing,
+        ListStanding::Owner
+    );
+    assert_eq!(sharee_names(&store, OWNER, list), ["Rui"]);
+
+    db.execute("DELETE FROM record_lists WHERE patron_id = 6", [])
+        .unwrap();
+    for n in 0..MAX_PATRON_LISTS {
+        db.execute(
+            "INSERT INTO record_lists (patron_id, name, sort, created_at, changed_at)
+             VALUES (6, ?1, 'title', 0, 0)",
+            [format!("Lista {n}")],
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        refusal(change(&store, OWNER, passing, 40)),
+        PatronListRefusal::Invalid(ListRefusal::TooManyLists)
+    );
+    assert_eq!(sharee_names(&store, OWNER, list), ["Rui"]);
 }
