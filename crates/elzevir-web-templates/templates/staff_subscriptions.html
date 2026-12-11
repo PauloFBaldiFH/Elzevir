@@ -22,6 +22,9 @@
   <label>{{ t.get("subscriptions-branch") }}
     <select name="biblioteca"><option value="">{{ t.get("subscriptions-branch-any") }}</option>{% for branch in branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select>
   </label>
+  {% if !vendors.is_empty() %}<label>{{ t.get("subscriptions-vendor") }}
+    <select name="fornecedor"><option value="">{{ t.get("subscriptions-vendor-any") }}</option>{% for vendor in vendors %}<option value="{{ vendor.value }}"{% if vendor.selected %} selected{% endif %}>{{ vendor.label }}</option>{% endfor %}</select>
+  </label>{% endif %}
   <button type="submit" class="tool-btn">{{ t.get("subscriptions-filter") }}</button>
   {% if !search.is_empty() %}<a href="{{ clear_url }}">{{ t.get("subscriptions-search-clear") }}</a>{% endif %}
 </form>

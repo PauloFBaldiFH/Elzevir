@@ -11,6 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_duplicates::folded;
 use elzevir_app::staff::Permission;
+use elzevir_app::subscription_search::SubscriptionQuery;
 use elzevir_app::vendors::{
     StoredVendor, VendorChangeRefusal, VendorCommand, VendorId, VendorLine, VendorOutput, Vendors,
     VendorsError,
@@ -18,11 +19,14 @@ use elzevir_app::vendors::{
 use elzevir_domain::acquisitions::vendor::{Contact, Vendor, VendorRefusal};
 use elzevir_web_templates::{
     ContactCard, I18n, Notice, StaffVendor, StaffVendors, VendorForm, VendorRow,
+    VendorSubscriptions,
 };
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
 use crate::security::tokens_match;
+use crate::serials::patterns::today;
+use crate::serials::subscriptions::sees_subscriptions;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -298,6 +302,7 @@ fn vendor_page(
     heading: String,
     notices: Vec<Notice>,
     form: VendorForm,
+    subscriptions: Option<VendorSubscriptions>,
 ) -> Response {
     let refusal = notices.iter().any(|notice| notice.refused);
     let delete = form
@@ -311,6 +316,7 @@ fn vendor_page(
         notices,
         form,
         delete,
+        subscriptions,
         blank: ContactCard::default(),
     });
     if refusal && response.status() == StatusCode::OK {
@@ -341,7 +347,7 @@ pub(crate) async fn new(State(state): State<AppState>, headers: HeaderMap) -> Re
         contacts: with_empty_card(Vec::new()),
         ..VendorForm::default()
     };
-    vendor_page(t, &session, t.get("vendors-new"), Vec::new(), form)
+    vendor_page(t, &session, t.get("vendors-new"), Vec::new(), form, None)
 }
 
 /// Query string of a vendor's page.
@@ -366,6 +372,7 @@ pub(crate) async fn show(
         Ok(stored) => stored,
         Err(response) => return *response,
     };
+    let named = subscriptions_of(&state, &session, stored.id).await;
     let t = &state.inner.i18n;
     let notices = params
         .salvo
@@ -377,7 +384,45 @@ pub(crate) async fn show(
         stored.vendor.name.clone(),
         notices,
         stored_form(&stored),
+        named,
     )
+}
+
+/// How many subscriptions name vendor `id`, with the list they are in, for staff who see
+/// subscriptions (item 12); none when they do not, or the index cannot answer.
+async fn subscriptions_of(
+    state: &AppState,
+    session: &ActiveSession,
+    id: VendorId,
+) -> Option<VendorSubscriptions> {
+    if !sees_subscriptions(state, session) {
+        return None;
+    }
+    let index = state.subscription_index.clone()?;
+    let today = today(state);
+    let counted = tokio::task::spawn_blocking(move || {
+        let asked = SubscriptionQuery {
+            words: "",
+            branch: None,
+            vendor: Some(id),
+            state: None,
+            today,
+        };
+        index.search(&asked, 0, 0).map(|found| found.total)
+    });
+    let count = counted.await.ok()?.ok()?;
+    Some(VendorSubscriptions {
+        text: state.inner.i18n.get_numbers(
+            "vendor-subscriptions",
+            &[("count", u64::try_from(count).unwrap_or(u64::MAX))],
+        ),
+        url: (count > 0).then(|| {
+            format!(
+                "/equipe/periodicos/assinaturas?situacao=all&fornecedor={}",
+                id.0
+            )
+        }),
+    })
 }
 
 /// The refusal in words, and the card it names, if any.
@@ -425,7 +470,7 @@ async fn submit(
             if let Some(card) = row.and_then(|row| form.contacts.get_mut(row - 1)) {
                 card.error = Some(t.get(refusal.message_key()));
             }
-            vendor_page(t, session, heading, vec![refused(text)], form)
+            vendor_page(t, session, heading, vec![refused(text)], form, None)
         }
         // A save never answers "deleted"; any other answer means storage failed.
         Ok(Ok(VendorOutput::Deleted(_)) | Err(_)) | Err(_) => {
@@ -554,6 +599,8 @@ pub(crate) async fn delete(
                 stored.vendor.name.clone(),
                 vec![refused(text)],
                 stored_form(&stored),
+                // The refusal already says how many subscriptions name it.
+                None,
             )
         }
         // A delete never answers "saved"; any other answer means storage failed.

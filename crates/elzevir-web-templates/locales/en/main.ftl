@@ -3417,6 +3417,8 @@ subscriptions-search = Search subscriptions
 subscriptions-search-hint = Title, ISSN or call number, in any order.
 subscriptions-branch = Library
 subscriptions-branch-any = Every library
+subscriptions-vendor = Vendor
+subscriptions-vendor-any = Every vendor
 subscriptions-filter = Search
 subscriptions-search-clear = Clear the search
 subscriptions-total = { $count ->
@@ -4157,6 +4159,11 @@ vendors-new = New vendor
 vendors-saved = The vendor was saved.
 vendors-deleted = The vendor { $name } was deleted.
 vendor-details = Vendor
+vendor-subscriptions = { $count ->
+    [0] No subscription names this vendor.
+    [one] See the subscription that names this vendor
+   *[other] See the { $count } subscriptions that name this vendor
+}
 vendor-active = Active
 vendor-active-hint = An inactive vendor stays on the subscriptions that name it, but is not offered for new ones.
 vendor-notes = Notes for staff

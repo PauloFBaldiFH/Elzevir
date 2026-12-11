@@ -32,7 +32,7 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 ### Subscriptions (10.4a3)
 
 11. **The subscription's vendor.** A subscription may name the vendor it is bought through (Koha: `subscription.aqbooksellerid`), optional as in Koha's form. The subscription form offers the active vendors by name, after "No vendor"; an inactive vendor is offered, marked inactive, only to the subscription that already names it, as a retired frequency is ([subscriptions](../serials/subscriptions.md), item 4). The command refuses a vendor that does not exist, and an inactive one that the subscription did not already name, so a hand-made request cannot choose it either. The subscription's page shows the vendor's name, with a link to the vendor's page for staff with the vendors permission. A vendor named by subscriptions cannot be deleted (item 7): the refusal on the vendor's page says how many subscriptions name it and that the vendor can be made inactive instead.
-12. **Subscriptions by vendor.** (Part a3b.) The subscriptions list filters by vendor, and the vendor's page links to its subscriptions.
+12. **Subscriptions by vendor.** The subscriptions index keeps each subscription's vendor, so the subscriptions list ([subscriptions](../serials/subscriptions.md), item 22) filters by vendor (`fornecedor` in its address) beside the branch, as Koha's serials search does by vendor name (`serials-search.pl`). The filter lists every vendor by name, inactive ones marked, so a library still finds the subscriptions of a vendor it stopped using; a library without vendors does not see it. The index holds the vendor's number, not its name, so renaming a vendor needs no reindex. The vendor's page says how many subscriptions name it, linked to the list filtered by the vendor in every state, or that none does; staff who cannot see subscriptions do not get the line.
 
 ## 2. Out of scope
 
@@ -54,6 +54,9 @@ The late run (10.4b) and the claims (10.4c) have their own sections when they st
 9. A subscription saved with a vendor reads back with it, and without one when the form leaves it out; an unknown vendor is refused; an inactive vendor is refused for a new subscription, and for one that named another vendor, but kept by the subscription that already named it; deleting a subscription leaves its vendor.
 10. Deleting a vendor that two subscriptions name is refused with the count 2; once the subscriptions name no vendor, it is deleted.
 11. Through the server: the subscription form lists the active vendors and not the inactive ones, except the one the subscription names, marked inactive; a subscription saved with a vendor shows its name on its page, linked for staff with the vendors permission; deleting a vendor in use shows the refusal with the count on the vendor's page.
+
+12. The subscriptions index finds a subscription by its vendor, alone or with words, and none for a vendor no subscription names; a subscription without a vendor matches no vendor.
+13. Through the server: the subscriptions list filtered by a vendor shows only its subscriptions; the vendor's page links to them with their count, says so when none names it, and has no such line for staff without a subscription permission.
 
 ## 4. Sources
 
