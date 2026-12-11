@@ -315,7 +315,47 @@ pub(super) enum Table {
     Vendors,
     /// `aqcontacts`, their contacts.
     VendorContacts,
+    /// `creator_templates`, the label and card templates (labels.md, item 27).
+    PrintTemplates,
+    /// `printers_profile`, the printer profiles.
+    PrintProfiles,
 }
+
+/// The columns of `creator_templates` kept: all of them (labels.md, item 27).
+const PRINT_TEMPLATES: &[&str] = &[
+    "template_id",
+    "profile_id",
+    "template_code",
+    "template_desc",
+    "page_width",
+    "page_height",
+    "label_width",
+    "label_height",
+    "top_text_margin",
+    "left_text_margin",
+    "top_margin",
+    "left_margin",
+    "cols",
+    "rows",
+    "col_gap",
+    "row_gap",
+    "units",
+    "creator",
+];
+
+/// The columns of `printers_profile` kept: all of them.
+const PRINT_PROFILES: &[&str] = &[
+    "profile_id",
+    "printer_name",
+    "template_id",
+    "paper_bin",
+    "offset_horz",
+    "offset_vert",
+    "creep_horz",
+    "creep_vert",
+    "units",
+    "creator",
+];
 
 /// The columns of `aqbudgetperiods` kept: all of them (budgets.md, item 22).
 const BUDGETS: &[&str] = &[
@@ -596,6 +636,8 @@ impl Table {
             Self::FundPlanning => &["plan_id"],
             Self::Vendors => VENDORS,
             Self::VendorContacts => VENDOR_CONTACTS,
+            Self::PrintTemplates => PRINT_TEMPLATES,
+            Self::PrintProfiles => PRINT_PROFILES,
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -633,6 +675,8 @@ impl Table {
                 | Self::Funds
                 | Self::Vendors
                 | Self::VendorContacts
+                | Self::PrintTemplates
+                | Self::PrintProfiles
         )
     }
 
@@ -661,6 +705,8 @@ impl Table {
             Self::Budgets => "budget_period_id",
             Self::Funds | Self::FundUsers => "budget_id",
             Self::FundPlanning => "plan_id",
+            Self::PrintTemplates => "template_id",
+            Self::PrintProfiles => "profile_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
@@ -815,6 +861,8 @@ impl Target for KohaTables {
             "aqbudgets_planning" => Some(Table::FundPlanning),
             "aqbooksellers" => Some(Table::Vendors),
             "aqcontacts" => Some(Table::VendorContacts),
+            "creator_templates" => Some(Table::PrintTemplates),
+            "printers_profile" => Some(Table::PrintProfiles),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),

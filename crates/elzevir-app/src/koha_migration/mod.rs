@@ -38,6 +38,7 @@ mod guarantors;
 mod history;
 mod item_statuses;
 mod local_uses;
+mod print_settings;
 mod rules;
 mod search_filters;
 mod serials;
@@ -99,6 +100,10 @@ pub use item_statuses::{
     STATUS_DATES_PER_COMMAND, numbered_label,
 };
 pub use local_uses::KohaLocalUse;
+pub use print_settings::{
+    KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
+    LeftOutRow, PrintSettingsRead,
+};
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
@@ -502,6 +507,10 @@ pub struct KohaPlan {
     pub vendors: Vec<KohaVendorRow>,
     /// The rows of `aqcontacts`, by Koha number.
     pub vendor_contacts: Vec<KohaContactRow>,
+    /// The rows of `creator_templates`, by Koha number (labels.md, item 27).
+    pub print_templates: Vec<KohaTemplateRow>,
+    /// The rows of `printers_profile`, by Koha number.
+    pub print_profiles: Vec<KohaProfileRow>,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -616,6 +625,7 @@ pub fn plan_with(
     currencies::read(&tables.rows, &mut plan);
     budgets::read(&tables.rows, &mut plan);
     vendors::read(&tables.rows, &mut plan);
+    print_settings::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
