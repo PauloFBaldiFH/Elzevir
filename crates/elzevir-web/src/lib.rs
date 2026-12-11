@@ -1448,6 +1448,10 @@ fn static_routes() -> Router<AppState> {
             get(assets::library_lists_script),
         )
         .route("/static/elzevir-print.js", get(assets::print_script))
+        .route(
+            "/static/elzevir-label-design.js",
+            get(assets::label_design_script),
+        )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
         .route(

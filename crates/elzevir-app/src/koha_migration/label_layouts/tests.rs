@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Koha's label layouts read from a dump and fitted to label designs (labels.md, items 50
+//! and 51), with fictional rows.
+
+use jiff::civil::date;
+use jiff::tz::TimeZone;
+
+use super::*;
+use crate::koha_migration::plan;
+
+const TABLES: &str = "
+CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), `surname` text,
+  `branchcode` varchar(10), `categorycode` varchar(10));
+CREATE TABLE `creator_layouts` (`layout_id` int(4), `barcode_type` char(100),
+  `start_label` int(2), `printing_type` char(32), `layout_name` char(25), `guidebox` int(1),
+  `oblique_title` int(1), `font` char(10), `font_size` int(4), `scale_width` decimal(28,6),
+  `scale_height` decimal(28,6), `units` char(20), `callnum_split` int(1),
+  `text_justify` char(1), `format_string` varchar(210), `layout_xml` mediumtext,
+  `creator` char(15));
+";
+
+const ROWS: &str = "
+INSERT INTO `creator_layouts` VALUES
+  (6,'CODE39',1,'BIBBAR','Lombada fictícia',0,1,'TR',7,0.800000,0.010000,'POINT',1,'L',
+   'title, itemcallnumber, \\'Biblioteca Fictícia\\', booksellerid','','Labels'),
+  (2,'CODE39',1,'BAR','Só código',1,1,'TR',10,0.800000,0.010000,'POINT',0,'C','barcode','',
+   'Labels'),
+  (3,'COOP2OF5',1,'BIB','',0,0,'HBO',9,0.500000,0.020000,'POINT',0,'R',
+   '\"author title\", callnumber, 245a 100a','','Labels'),
+  (4,'CODE39',1,'BIB','Tamanho fora',0,1,'TR',80,0.800000,0.010000,'POINT',0,'L','title','',
+   'Labels'),
+  (5,'CODE39',1,'BIB','Nada para ler',0,1,'TR',10,0.800000,0.010000,'POINT',0,'L',
+   'booksellerid','','Labels'),
+  (7,'UPCE',1,'BIB','Código estranho',0,1,'TR',10,0.800000,0.010000,'POINT',0,'L','title','',
+   'Labels'),
+  (8,'CODE39',1,'BIB','Aspas abertas',0,1,'TR',10,0.800000,0.010000,'POINT',0,'L',
+   '\"title, author','','Labels'),
+  (9,'CODE39',1,'BAR','Cartão',0,1,'TR',10,0.800000,0.010000,'POINT',0,'L','barcode',
+   '<opt></opt>','Patroncards');
+";
+
+fn read() -> (Vec<KohaDesign>, LayoutsRead) {
+    plan(
+        format!("{TABLES}{ROWS}").as_bytes(),
+        date(2026, 12, 11),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap()
+    .label_designs()
+}
+
+fn design(designs: &[KohaDesign], koha_id: u64) -> &KohaDesign {
+    designs
+        .iter()
+        .find(|design| design.koha_id == koha_id)
+        .unwrap()
+}
+
+#[test]
+fn a_spine_layout_keeps_its_elements_and_reports_its_unknown_token() {
+    let (designs, read) = read();
+    let spine = design(&designs, 6);
+    assert_eq!(spine.name, "Lombada fictícia");
+    let expected = Design {
+        arrangement: Arrangement::TextThenBarcode,
+        symbology: Symbology::Code39,
+        barcode_width: 800,
+        bar_height: 200,
+        font: FontFamily::Serif,
+        size: 7,
+        line_spacing: 100,
+        across: Across::Left,
+        down: Down::Top,
+        outlines: false,
+        elements: vec![
+            // Koha gives the title two lines and the oblique title makes it italic.
+            Element {
+                style: Style::Italic,
+                most_lines: 2,
+                ..Element::of(Part::Title)
+            },
+            Element {
+                split: true,
+                ..Element::of(Part::CallNumber)
+            },
+            Element::of(Part::FixedText("Biblioteca Fictícia".to_owned())),
+        ],
+    };
+    assert_eq!(spine.design, expected);
+    assert_eq!(
+        read.tokens,
+        [
+            (
+                5,
+                Some("Nada para ler".to_owned()),
+                "booksellerid".to_owned()
+            ),
+            (
+                6,
+                Some("Lombada fictícia".to_owned()),
+                "booksellerid".to_owned()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn every_column_is_fitted() {
+    let (designs, read) = read();
+    let barcode = design(&designs, 2);
+    assert_eq!(barcode.design.arrangement, Arrangement::BarcodeOnly);
+    assert_eq!(barcode.design.across, Across::Centre);
+    assert!(barcode.design.outlines);
+    assert_eq!(barcode.design.elements, [Element::of(Part::Barcode)]);
+    // A nameless layout, Sans bold oblique, 2 of 5 as Code 39, right aligned.
+    let nameless = design(&designs, 3);
+    assert_eq!(nameless.name, "Koha layout 3");
+    assert_eq!(read.named, [3]);
+    assert_eq!(read.two_of_five, [(3, "COOP2OF5".to_owned())]);
+    let fitted = &nameless.design;
+    assert_eq!(fitted.symbology, Symbology::Code39);
+    assert_eq!(
+        (fitted.barcode_width, fitted.bar_height),
+        (500, 400),
+        "0.5 × 1,000 and 0.02 × 20,000"
+    );
+    assert_eq!(
+        (fitted.font, fitted.across),
+        (FontFamily::Sans, Across::Right)
+    );
+    let bold_italic = |parts: Vec<Part>| Element {
+        parts,
+        style: Style::BoldItalic,
+        most_lines: 1,
+        ellipsis: false,
+        split: false,
+    };
+    assert_eq!(
+        fitted.elements,
+        [
+            // A quoted field is one element with several parts.
+            bold_italic(vec![Part::MainContributor, Part::Title]),
+            // `callnumber` reads as `itemcallnumber`; the split is off.
+            bold_italic(vec![Part::CallNumber]),
+            bold_italic(vec![Part::Title, Part::MainContributor]),
+        ]
+    );
+    assert_eq!(read.card_layouts, 1);
+}
+
+#[test]
+fn layouts_the_rules_refuse_are_left_out_with_their_reason() {
+    let (designs, read) = read();
+    let ids: Vec<u64> = designs.iter().map(|design| design.koha_id).collect();
+    assert_eq!(ids, [2, 3, 6]);
+    let left: Vec<(u64, LayoutLeftOut)> = read
+        .left
+        .iter()
+        .map(|row| (row.koha_id, row.reason.clone()))
+        .collect();
+    assert_eq!(
+        left,
+        [
+            (
+                4,
+                LayoutLeftOut::Design(vec![DesignRefusal::OutOfRange {
+                    number: elzevir_domain::label_design::DesignNumber::Size
+                }])
+            ),
+            (5, LayoutLeftOut::Design(vec![DesignRefusal::NoElements])),
+            (7, LayoutLeftOut::Symbology(Some("UPCE".to_owned()))),
+            (8, LayoutLeftOut::Design(vec![DesignRefusal::NoElements])),
+        ]
+    );
+    assert_eq!(
+        read.unparsed,
+        [(
+            8,
+            Some("Aspas abertas".to_owned()),
+            "\"title, author".to_owned()
+        )]
+    );
+}
+
+#[test]
+fn format_strings_follow_koha_s_grammar() {
+    assert_eq!(
+        csv_fields(" title , \"author, title\" ,barcode"),
+        Some(vec![
+            "title".to_owned(),
+            "author, title".to_owned(),
+            "barcode".to_owned()
+        ])
+    );
+    assert_eq!(
+        csv_fields("\"a \"\"b\"\"\""),
+        Some(vec!["a \"b\"".to_owned()])
+    );
+    assert_eq!(csv_fields("\"open"), None);
+    assert_eq!(csv_fields("\"closed\" after"), None);
+    // A fixed text runs to the last quote and what follows it is dropped.
+    assert_eq!(
+        field_parts("'Sala 2' isbn").parts,
+        [Part::FixedText("Sala 2".to_owned())]
+    );
+    assert_eq!(
+        field_parts("'a' 'b'").parts,
+        [Part::FixedText("a' 'b".to_owned())]
+    );
+    // MARC tokens are read one by one, so a fixed text may follow them.
+    assert_eq!(
+        field_parts("245a 'x'").parts,
+        [Part::Title, Part::FixedText("x".to_owned())]
+    );
+    // After a column name, every word is a column name, quoted or not.
+    let column_first = field_parts("title 'x'");
+    assert_eq!(column_first.parts, [Part::Title]);
+    assert_eq!(column_first.unknown, ["'x'"]);
+    assert!(field_parts("title").title);
+    assert!(!field_parts("title author").title);
+}
+
+#[test]
+fn numbers_scale_and_round_half_away_from_zero() {
+    assert_eq!(scaled("0.800000", 1_000), Some(800));
+    assert_eq!(scaled("0.010000", 20_000), Some(200));
+    assert_eq!(scaled("0.000025", 20_000), Some(1));
+    assert_eq!(scaled("0.000024", 20_000), Some(0));
+    assert_eq!(scaled("1e3", 1), Some(1_000));
+    assert_eq!(scaled("100000", 1), Some(u16::MAX));
+    assert_eq!(scaled("-1", 1), Some(0));
+    assert_eq!(scaled("dez", 1), None);
+}
+
+#[test]
+fn koha_font_codes_name_a_family_and_a_style() {
+    assert_eq!(font("TR"), Some((FontFamily::Serif, Style::Regular)));
+    assert_eq!(font("TB"), Some((FontFamily::Serif, Style::Bold)));
+    assert_eq!(font("TI"), Some((FontFamily::Serif, Style::Italic)));
+    assert_eq!(font("TBI"), Some((FontFamily::Serif, Style::BoldItalic)));
+    assert_eq!(font("H"), Some((FontFamily::Sans, Style::Regular)));
+    assert_eq!(font("HO"), Some((FontFamily::Sans, Style::Italic)));
+    assert_eq!(font("C"), Some((FontFamily::Mono, Style::Regular)));
+    assert_eq!(font("CBO"), Some((FontFamily::Mono, Style::BoldItalic)));
+    assert_eq!(font("ZZ"), None);
+}
