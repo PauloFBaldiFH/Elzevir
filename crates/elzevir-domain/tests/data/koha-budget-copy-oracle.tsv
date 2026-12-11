@@ -1,0 +1,88 @@
+# Koha 26.05.05 on the oracle, 2026-12-11: tools/koha-parity/budget_copy.pl
+# (docs/specs/acquisitions/budgets.md, item 24). Fictional budgets and funds copied by
+# Koha's own CloneBudgetPeriod, in a transaction that was undone.
+# budget: case, description, first day, last day, total, active, locked, original active.
+# fund: case, code, parent code, name, branch, amount, warning percent, warning amount,
+#   notes, owner, access rule, users. NULL is an empty column.
+# Cases: as-is copies with no option; up-N/down-N change amounts by N%; step-S cuts to a
+#   multiple of S; zero sets every fund to zero; retire-original marks the original
+#   inactive; locked-no-total copies a locked budget without a total.
+budget	as-is	Copia as-is	2028-01-01	2028-12-31	1000.000000	1	0	1
+fund	as-is	LIV	NULL	Livros	FICT	333.330000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	as-is	LIV-INF	LIV	Infantis	NULL	10.500000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	as-is	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000001	0.000000	0.000000	NULL	NULL	3	NULL
+fund	as-is	MEIO	NULL	Meio centavo	NULL	0.005000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	as-is	PER	NULL	Periodicos	NULL	123.456789	0.000000	0.000000	NULL	NULL	0	NULL
+fund	as-is	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	up-16-step-5	Copia up-16-step-5	2028-01-01	2028-12-31	1160.000000	1	0	1
+fund	up-16-step-5	LIV	NULL	Livros	FICT	385.000000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	up-16-step-5	LIV-INF	LIV	Infantis	NULL	10.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-16-step-5	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000000	0.000000	0.000000	NULL	NULL	3	NULL
+fund	up-16-step-5	MEIO	NULL	Meio centavo	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-16-step-5	PER	NULL	Periodicos	NULL	140.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-16-step-5	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	up-10-step-50	Copia up-10-step-50	2028-01-01	2028-12-31	1100.000000	1	0	1
+fund	up-10-step-50	LIV	NULL	Livros	FICT	350.000000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	up-10-step-50	LIV-INF	LIV	Infantis	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-10-step-50	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000000	0.000000	0.000000	NULL	NULL	3	NULL
+fund	up-10-step-50	MEIO	NULL	Meio centavo	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-10-step-50	PER	NULL	Periodicos	NULL	100.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-10-step-50	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	up-10-step-0.05	Copia up-10-step-0.05	2028-01-01	2028-12-31	1100.000000	1	0	1
+fund	up-10-step-0.05	LIV	NULL	Livros	FICT	366.650000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	up-10-step-0.05	LIV-INF	LIV	Infantis	NULL	11.550000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-10-step-0.05	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000000	0.000000	0.000000	NULL	NULL	3	NULL
+fund	up-10-step-0.05	MEIO	NULL	Meio centavo	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-10-step-0.05	PER	NULL	Periodicos	NULL	135.800000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-10-step-0.05	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	up-7-step-0.1	Copia up-7-step-0.1	2028-01-01	2028-12-31	1070.000000	1	0	1
+fund	up-7-step-0.1	LIV	NULL	Livros	FICT	356.600000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	up-7-step-0.1	LIV-INF	LIV	Infantis	NULL	11.200000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-7-step-0.1	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000000	0.000000	0.000000	NULL	NULL	3	NULL
+fund	up-7-step-0.1	MEIO	NULL	Meio centavo	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-7-step-0.1	PER	NULL	Periodicos	NULL	132.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-7-step-0.1	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	down-12.5-step-0.01	Copia down-12.5-step-0.01	2028-01-01	2028-12-31	875.000000	1	0	1
+fund	down-12.5-step-0.01	LIV	NULL	Livros	FICT	291.660000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	down-12.5-step-0.01	LIV-INF	LIV	Infantis	NULL	9.180000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	down-12.5-step-0.01	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000000	0.000000	0.000000	NULL	NULL	3	NULL
+fund	down-12.5-step-0.01	MEIO	NULL	Meio centavo	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	down-12.5-step-0.01	PER	NULL	Periodicos	NULL	108.020000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	down-12.5-step-0.01	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	up-33.33	Copia up-33.33	2028-01-01	2028-12-31	1333.300000	1	0	1
+fund	up-33.33	LIV	NULL	Livros	FICT	444.428889	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	up-33.33	LIV-INF	LIV	Infantis	NULL	13.999650	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-33.33	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000001	0.000000	0.000000	NULL	NULL	3	NULL
+fund	up-33.33	MEIO	NULL	Meio centavo	NULL	0.006667	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-33.33	PER	NULL	Periodicos	NULL	164.604937	0.000000	0.000000	NULL	NULL	0	NULL
+fund	up-33.33	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	step-only-5	Copia step-only-5	2028-01-01	2028-12-31	1000.000000	1	0	1
+fund	step-only-5	LIV	NULL	Livros	FICT	333.330000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	step-only-5	LIV-INF	LIV	Infantis	NULL	10.500000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	step-only-5	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000001	0.000000	0.000000	NULL	NULL	3	NULL
+fund	step-only-5	MEIO	NULL	Meio centavo	NULL	0.005000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	step-only-5	PER	NULL	Periodicos	NULL	123.456789	0.000000	0.000000	NULL	NULL	0	NULL
+fund	step-only-5	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	down-100	Copia down-100	2028-01-01	2028-12-31	0.000000	1	0	1
+fund	down-100	LIV	NULL	Livros	FICT	0.000000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	down-100	LIV-INF	LIV	Infantis	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	down-100	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000000	0.000000	0.000000	NULL	NULL	3	NULL
+fund	down-100	MEIO	NULL	Meio centavo	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	down-100	PER	NULL	Periodicos	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	down-100	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	zero-up-16-step-5	Copia zero-up-16-step-5	2028-01-01	2028-12-31	1160.000000	1	0	1
+fund	zero-up-16-step-5	LIV	NULL	Livros	FICT	0.000000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	zero-up-16-step-5	LIV-INF	LIV	Infantis	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	zero-up-16-step-5	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000000	0.000000	0.000000	NULL	NULL	3	NULL
+fund	zero-up-16-step-5	MEIO	NULL	Meio centavo	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	zero-up-16-step-5	PER	NULL	Periodicos	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	zero-up-16-step-5	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
+budget	locked-no-total	Copia locked-no-total	2028-01-01	2028-12-31	0.000000	1	1	0
+fund	locked-no-total	REV	NULL	Revistas	NULL	110.000000	0.000000	0.000000	NULL	NULL	1	NULL
+budget	retire-original	Copia retire-original	2028-01-01	2028-12-31	1000.000000	1	0	0
+fund	retire-original	LIV	NULL	Livros	FICT	333.330000	90.125000	300.000000	Compras gerais	staff	2	reader,staff
+fund	retire-original	LIV-INF	LIV	Infantis	NULL	10.500000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	retire-original	LIV-INF-PB	LIV-INF	Primeiros livros	NULL	0.000001	0.000000	0.000000	NULL	NULL	3	NULL
+fund	retire-original	MEIO	NULL	Meio centavo	NULL	0.005000	0.000000	0.000000	NULL	NULL	0	NULL
+fund	retire-original	PER	NULL	Periodicos	NULL	123.456789	0.000000	0.000000	NULL	NULL	0	NULL
+fund	retire-original	ZERO	NULL	Sem verba	NULL	0.000000	0.000000	0.000000	NULL	NULL	0	NULL
