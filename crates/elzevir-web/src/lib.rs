@@ -75,6 +75,7 @@ mod item_status;
 mod items;
 mod koha_addresses;
 mod label_design_form;
+mod label_design_preview;
 mod label_designs;
 mod library_list_adding;
 mod library_lists;
@@ -328,6 +329,7 @@ pub struct AppState {
     oai: Option<OaiRepository>,
     sru: Option<SruServer>,
     printer: Option<Arc<dyn elzevir_app::printing::Printer>>,
+    label_printer: Option<Arc<dyn elzevir_app::printing::LabelPrinter>>,
     reports: Option<Arc<dyn elzevir_app::reports::ReportReader>>,
 }
 
@@ -410,6 +412,7 @@ impl AppState {
             oai: None,
             sru: None,
             printer: None,
+            label_printer: None,
             reports: None,
             inner: Arc::new(Inner {
                 staff,
@@ -853,6 +856,18 @@ impl AppState {
     #[must_use]
     pub fn with_printer(mut self, printer: Arc<dyn elzevir_app::printing::Printer>) -> Self {
         self.printer = Some(printer);
+        self
+    }
+
+    /// Connects the program that draws label plans, for the label design preview
+    /// (docs/specs/catalog/labels.md, items 47 and 49). Without it the editor shows no
+    /// preview.
+    #[must_use]
+    pub fn with_label_printer(
+        mut self,
+        printer: Arc<dyn elzevir_app::printing::LabelPrinter>,
+    ) -> Self {
+        self.label_printer = Some(printer);
         self
     }
 

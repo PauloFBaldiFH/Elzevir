@@ -894,6 +894,7 @@ fn web_app(
     .with_print_settings(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages);
+    let printer = Arc::new(printer);
     let state = with_catalog_extras(state, store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
@@ -901,7 +902,8 @@ fn web_app(
         .with_pending(Arc::clone(store) as _)
         .with_patron_accounts(Arc::clone(store) as _)
         .with_detail_requests(Arc::clone(store) as _)
-        .with_printer(Arc::new(printer))
+        .with_printer(Arc::clone(&printer) as _)
+        .with_label_printer(printer)
         .with_reports(Arc::clone(store) as _);
     // The screens show the mobile number and boxes only when a channel sends to the phone
     // (docs/specs/circulation/message-preferences.md, item 22).

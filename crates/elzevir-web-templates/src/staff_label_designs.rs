@@ -123,6 +123,14 @@ pub struct DesignForm {
     pub uses: Option<String>,
     /// Whether the first delete click asks for the second.
     pub confirm_delete: bool,
+    /// The labels sheets the preview offers, the one shown selected.
+    pub preview_sheets: Vec<PrintChoice>,
+    /// "One page of A4, 65 labels, with sample Items".
+    pub preview_note: Option<String>,
+    /// The preview as SVG, drawn by Typst; `None` while the form does not read.
+    pub preview: Option<String>,
+    /// The plan's warnings in words.
+    pub warnings: Vec<String>,
 }
 
 /// `GET /equipe/etiquetas/desenhos` (item 48).
