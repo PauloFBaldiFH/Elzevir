@@ -1,6 +1,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ title }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-label-design.js"></script>{% endblock %}
 {% block content %}
 <div class="print-settings">
 <h1>{{ t.get("print-settings-title") }}</h1>
@@ -83,7 +84,8 @@
       <legend>{{ t.get("label-design-group-elements") }}</legend>
       <p class="print-hint">{{ t.get("label-design-elements-hint") }}</p>
       {% if let Some(error) = form.elements_error %}<p class="print-error">{{ error }}</p>{% endif %}
-      <ol class="label-element-list">
+      <p class="visually-hidden" id="label-announce" aria-live="polite"></p>
+      <ol class="label-element-list" data-max="20" data-legend="{{ t.get_texts("label-design-element", [("number", "{number}")]) }}" data-moved="{{ t.get_texts("label-design-moved", [("element", "{element}"), ("position", "{position}"), ("count", "{count}")]) }}" data-removed="{{ t.get_texts("label-design-removed", [("element", "{element}")]) }}" data-drag="{{ t.get_texts("label-design-drag", [("element", "{element}")]) }}">
       {% for element in form.elements %}{% let first = loop.first %}{% let last = loop.last %}
         <li class="label-element"{% if !element.errors.is_empty() %} aria-invalid="true"{% endif %}>
           <input type="hidden" name="element-{{ element.index }}" value="1">
@@ -127,8 +129,8 @@
             </div>
             {% for error in element.errors %}<p class="print-error">{{ error }}</p>{% endfor %}
             <div class="label-element-actions">
-              {% if !first %}<button type="submit" class="quiet" name="action" value="up-{{ element.index }}" formnovalidate>{{ t.get("label-design-move-up") }}</button>{% endif %}
-              {% if !last %}<button type="submit" class="quiet" name="action" value="down-{{ element.index }}" formnovalidate>{{ t.get("label-design-move-down") }}</button>{% endif %}
+              <button type="submit" class="quiet" name="action" value="up-{{ element.index }}" formnovalidate{% if first %} hidden{% endif %}>{{ t.get("label-design-move-up") }}</button>
+              <button type="submit" class="quiet" name="action" value="down-{{ element.index }}" formnovalidate{% if last %} hidden{% endif %}>{{ t.get("label-design-move-down") }}</button>
               <button type="submit" class="quiet" name="action" value="remove-{{ element.index }}" formnovalidate>{{ t.get("label-design-remove") }}</button>
             </div>
           </fieldset>

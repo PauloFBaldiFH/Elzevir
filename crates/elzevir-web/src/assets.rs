@@ -136,6 +136,18 @@ pub(crate) async fn print_script() -> impl IntoResponse {
     )
 }
 
+/// The label design editor's live preview and element moves (docs/specs/catalog/labels.md,
+/// item 49).
+pub(crate) async fn label_design_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-label-design.js"),
+    )
+}
+
 pub(crate) async fn import_script() -> impl IntoResponse {
     (
         [
