@@ -31,16 +31,17 @@ try {
   assert.deepEqual(await page.locator("[data-field]").evaluateAll(nodes => nodes.map(el => el.dataset.field)), v1Fields);
   const newReport = page.getByRole("link", {name:"New report / My reports"});
   const templates = page.getByText("Report templates", {exact:true});
-  for (const [name, source, key, scope] of [
-    ["Works without Items", "works_v1", "work_id", "full_works"],
-    ["Instances without Items", "instances_v1", "instance_id", "full_instances"],
+  for (const [name, source, key, scope, flag, category] of [
+    ["Hubs without Works", "hubs_v1", "hub_id", "full_hubs", "has_works", "Without Works"],
+    ["Works without Items", "works_v1", "work_id", "full_works", "has_items", "Without Items"],
+    ["Instances without Items", "instances_v1", "instance_id", "full_instances", "has_items", "Without Items"],
   ]) {
     await templates.click();
     const link = page.getByRole("link", {name, exact:true});
     await link.focus();
     await page.keyboard.press("Enter");
     const original = JSON.parse(await definition.inputValue());
-    assert.deepEqual(original.filter, {equal:"has_items"});
+    assert.deepEqual(original.filter, {equal:flag});
     await page.locator('button[value="to_sql"]').click();
     const sql = await page.locator("#studio-sql").inputValue();
     assert.ok(sql.includes("FROM " + source) && sql.endsWith("ORDER BY " + key));
@@ -48,7 +49,7 @@ try {
     assert.deepEqual(JSON.parse(await definition.inputValue()), original);
     await page.locator('button[value="count"]').click();
     const count = Number(await page.getByRole("status").filter({hasText:"Matching rows:"}).locator("strong").innerText());
-    assert.equal(await page.getByRole("meter", {name:"Without Items", exact:true}).getAttribute("value"), String(count));
+    assert.equal(await page.getByRole("meter", {name:category, exact:true}).getAttribute("value"), String(count));
     const download = page.waitForEvent("download");
     await page.locator('button[value="full_json"]').click();
     const data = JSON.parse(await readFile(await (await download).path(), "utf8"));
