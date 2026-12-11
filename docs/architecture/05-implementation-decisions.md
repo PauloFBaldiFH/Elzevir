@@ -146,4 +146,4 @@ cases:
   - `allow_attributes` and `allow_attributes_without_reason`: exceptions only with `#[expect(lint, reason = "...")]`, which also fails once no longer needed.
   - `clippy::pedantic` as a warning, with CI running under `-D warnings`.
   - Tests may use `unwrap`, `expect`, `panic`, and indexing freely (`clippy.toml`).
-- **CI** (`.github/workflows/ci.yml`): `fmt`, `clippy`, `cargo xtask ci` (layers and file size), and `cargo-deny` on Linux. Tests use `nextest` on Linux and Windows, each on x86_64 and ARM64. macOS left the matrix on 2026-11-12 because its runners are slow. It returns when the project needs to validate that platform.
+- **CI** (`.github/workflows/ci.yml`, pull requests, Ubuntu only): `fmt`, `clippy`, `cargo xtask ci` (layers and file size), `cargo-deny`, and `nextest` on Linux x86_64, linked with `mold`. After the merge, `main.yml` runs the same jobs again and `nextest` on Linux ARM64 and Windows x86_64 and ARM64 (2026-12-11, to cut pull request CI time). macOS left the matrix on 2026-11-12 because its runners are slow. It returns when the project needs to validate that platform.
