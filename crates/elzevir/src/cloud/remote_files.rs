@@ -311,25 +311,13 @@ fn parse_page(
     let mut files = std::collections::BTreeMap::new();
     for e in entries {
         if !e.is_dir
-            && let Some(id) = e
-                .path
-                .strip_prefix("elzevir-")
-                .and_then(|s| {
-                    s.strip_suffix(".age")
-                        .or_else(|| s.strip_suffix(".elzevir.zst"))
-                })
-                .filter(|s| valid_id(s))
+            && let Some((id, format)) = elzevir_panel::BackupFormat::parse_filename(&e.path)
             && let Ok(size) = u64::try_from(e.size)
             && size <= archive::MAX_DB
             && files
                 .insert(
                     id.to_owned(),
-                    (
-                        size,
-                        Path::new(&e.path)
-                            .extension()
-                            .is_some_and(|ext| ext == "zst"),
-                    ),
+                    (size, format == elzevir_panel::BackupFormat::Zstandard),
                 )
                 .is_some()
         {
