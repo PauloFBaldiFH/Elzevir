@@ -4688,3 +4688,16 @@ item-batches-unchanged = Sem mudança
 item-batches-refused = Recusado
 item-batches-gone = Não encontrado
 item-batches-gone-detail = O exemplar foi apagado depois da leitura da lista.
+
+capture-review-title = Revisar captura bibliográfica
+capture-matches = Edições do catálogo com ISBNs correspondentes
+capture-distinct = Revisei as correspondências e quero criar uma edição distinta.
+capture-confirm = Criar Obra e Instância
+capture-photo = Fotografia
+capture-operator = Informado pela equipe
+capture-suggestion = Sugerido pelo modelo
+capture-local = Instância local
+capture-omitted = Omitido
+capture-stale = Esta revisão expirou ou mudou. Abra uma nova prévia.
+capture-retry = Esta revisão já foi enviada. Uma nova tentativa recupera o resultado sem criar outro registro.
+capture-repeat = Tentar a confirmação novamente
