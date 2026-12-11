@@ -599,6 +599,18 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
         values.place("makePreviousSerialAvailable");
         serials.push(("previous_issue_loanable", Setting::Boolean(true)));
     }
+    // Claims to vendors (late-issues.md, item 22): an address that does not read as one
+    // stays in `[koha_legacy]`, where the server does not refuse it.
+    for (name, key) in [
+        ("SerialsDefaultEmailAddress", "claims_from"),
+        ("SerialsDefaultReplyTo", "claims_reply_to"),
+    ] {
+        let address = values.get(name).trim();
+        if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
+            values.place(name);
+            serials.push((key, Setting::Text(address.to_owned())));
+        }
+    }
     serials
 }
 
@@ -922,6 +934,8 @@ mod tests {
             ("BorrowerRenewalPeriodBase", "dateexpiry"),
             ("PreserveSerialNotes", "0"),
             ("makePreviousSerialAvailable", "1"),
+            ("SerialsDefaultEmailAddress", " periodicos@example.org "),
+            ("SerialsDefaultReplyTo", "respostas@example.org"),
             ("autoBarcode", "incremental"),
         ]));
         let toml = table(&config.toml);
@@ -954,9 +968,32 @@ mod tests {
         );
         assert_eq!(toml["serials"]["carry_notes"], false.into());
         assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
+        assert_eq!(
+            toml["serials"]["claims_from"],
+            "periodicos@example.org".into()
+        );
+        assert_eq!(
+            toml["serials"]["claims_reply_to"],
+            "respostas@example.org".into()
+        );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
-        assert_eq!(config.report.placed.len(), 17);
+        assert_eq!(config.report.placed.len(), 19);
         assert!(!toml.contains_key("koha_legacy"));
+    }
+
+    #[test]
+    fn a_claims_address_that_is_not_one_stays_for_review() {
+        let config = prefs_config(&preferences(&[
+            ("SerialsDefaultEmailAddress", "not an address"),
+            ("SerialsDefaultReplyTo", "  "),
+        ]));
+        let toml = table(&config.toml);
+        assert!(!toml.contains_key("serials"));
+        assert_eq!(
+            toml["koha_legacy"]["SerialsDefaultEmailAddress"],
+            "not an address".into()
+        );
+        assert!(config.report.placed.is_empty());
     }
 
     #[test]

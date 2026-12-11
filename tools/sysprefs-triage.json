@@ -702,7 +702,7 @@
     },
     "ClaimsBccCopy": {
       "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "nota": "Staff accounts have no e-mail address, so there is no copy to send. See docs/specs/serials/late-issues.md, item 21."
     },
     "ClaimsLog": {
       "destino": "fixo",
@@ -3070,12 +3070,14 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "SerialsDefaultEmailAddress": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] claims_from",
+      "nota": "See docs/specs/serials/late-issues.md, item 18."
     },
     "SerialsDefaultReplyTo": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] claims_reply_to",
+      "nota": "See docs/specs/serials/late-issues.md, item 18."
     },
     "SerialsSearchResultsLimit": {
       "destino": "fora-v1",
