@@ -947,6 +947,7 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     include_str!("koha_print_keys.sql"),
     include_str!("serial_claims.sql"),
+    include_str!("patron_lists.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -83,6 +83,9 @@ pub enum WriteCommand {
     /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
     /// item 13).
     LibraryLists(crate::record_lists::LibraryListCommand),
+    /// A signed-in patron creates, changes or deletes one of their lists
+    /// (docs/specs/opac/lists.md, item 20).
+    PatronLists(crate::patron_lists::PatronListCommand),
     /// Adds, edits, retires or deletes a sheet or a printer adjustment
     /// (docs/specs/catalog/labels.md, section 2).
     PrintSettings(crate::print_settings::PrintSettingsCommand),
@@ -162,6 +165,13 @@ enum AuditPayload<'a> {
         patron: PatronId,
         fields: Vec<&'a str>,
     },
+    /// The patron, the list and the kind of change, never the list's name or its records
+    /// (lists.md, item 20).
+    PatronList {
+        patron: PatronId,
+        list: Option<crate::record_lists::ListId>,
+        change: &'static str,
+    },
     /// An image's hash and size, never its bytes (news-and-pages.md, item 17).
     Image {
         sha256: &'a str,
@@ -227,6 +237,8 @@ pub enum WriteOutput {
     Vendors(crate::vendors::VendorOutput),
     /// A library list command succeeded.
     LibraryLists(crate::record_lists::LibraryListOutput),
+    /// A patron list command succeeded.
+    PatronLists(crate::patron_lists::PatronListOutput),
     /// A sheet or printer adjustment command succeeded.
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A budget or fund command succeeded.
@@ -313,6 +325,9 @@ pub enum WriteRefusal {
     /// A library list command was refused.
     #[error(transparent)]
     LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
+    /// A patron list command was refused.
+    #[error(transparent)]
+    PatronLists(#[from] crate::patron_lists::PatronListRefusal),
     /// A sheet or printer adjustment command was refused.
     #[error(transparent)]
     PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
@@ -516,36 +531,13 @@ impl WriteCommand {
             Self::Staff(StaffCommand::Profile(ProfileCommand::SetPassword { staff, .. })) => {
                 AuditPayload::StaffAccount { staff: *staff }
             }
-            Self::Patrons(PatronCommand::SetPassword {
-                patron,
-                password_hash,
-            }) => AuditPayload::Patron {
-                target: *patron,
-                access_enabled: password_hash.is_some(),
-            },
-            // Never the key nor the password (patron-account.md, item 33).
-            Self::Patrons(PatronCommand::Recovery(command)) => AuditPayload::PasswordRecovery {
-                patron: match command {
-                    crate::password_recovery::RecoveryCommand::Start { patron, .. } => {
-                        Some(*patron)
-                    }
-                    _ => None,
-                },
-            },
-            // Neither the person's data nor the password hash (patron-account.md, item 38).
-            Self::Patrons(
-                PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_),
-            ) => AuditPayload::Registration { rows: 1 },
-            // The fields, never their values (patron-account.md, item 52).
-            Self::Patrons(PatronCommand::Details(command)) => {
-                let (patron, fields) = command.audited();
-                AuditPayload::Details { patron, fields }
-            }
-            // Without names: an outside guarantor is personal data (guarantors.md, item 8).
-            Self::Patrons(PatronCommand::SetGuarantors { patron, guarantors }) => {
-                AuditPayload::Guarantors {
-                    guarantee: *patron,
-                    guarantors: guarantors.len(),
+            Self::Patrons(command) if let Some(payload) = patron_audit(command) => payload,
+            Self::PatronLists(command) => {
+                let (patron, list, change) = command.audited();
+                AuditPayload::PatronList {
+                    patron,
+                    list,
+                    change,
                 }
             }
             _ => AuditPayload::Command(self),
@@ -612,6 +604,7 @@ impl WriteCommand {
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
+            Self::PatronLists(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
@@ -654,7 +647,9 @@ impl WriteCommand {
             Self::Circulation(CirculationCommand::Pay(_) | CirculationCommand::VoidCredit(_)) => {
                 Permission::Fines
             }
-            Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
+            // A patron's own list command comes with no staff account; staff never send it,
+            // as `allowed` says (lists.md, item 26).
+            Self::Patrons(_) | Self::ImportPatrons(_) | Self::PatronLists(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
@@ -725,6 +720,8 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
             }
+            // No staff page changes a patron's lists (lists.md, item 26).
+            Self::PatronLists(_) => false,
             // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
             // item 15); the writer then checks the fund itself.
             Self::Budgets(command) if command.changes_a_fund() => {
@@ -739,6 +736,42 @@ impl WriteCommand {
             _ => granted.contains(&self.permission()),
         }
     }
+}
+
+/// The audit payload of the patron commands that carry personal data, which stays out
+/// (patron-account.md, items 33, 38 and 52; guarantors.md, item 8).
+fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
+    Some(match command {
+        PatronCommand::SetPassword {
+            patron,
+            password_hash,
+        } => AuditPayload::Patron {
+            target: *patron,
+            access_enabled: password_hash.is_some(),
+        },
+        // Never the key nor the password (patron-account.md, item 33).
+        PatronCommand::Recovery(command) => AuditPayload::PasswordRecovery {
+            patron: match command {
+                crate::password_recovery::RecoveryCommand::Start { patron, .. } => Some(*patron),
+                _ => None,
+            },
+        },
+        // Neither the person's data nor the password hash (patron-account.md, item 38).
+        PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_) => {
+            AuditPayload::Registration { rows: 1 }
+        }
+        // The fields, never their values (patron-account.md, item 52).
+        PatronCommand::Details(command) => {
+            let (patron, fields) = command.audited();
+            AuditPayload::Details { patron, fields }
+        }
+        // Without names: an outside guarantor is personal data (guarantors.md, item 8).
+        PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
+            guarantee: *patron,
+            guarantors: guarantors.len(),
+        },
+        _ => return None,
+    })
 }
 
 /// The audit payload of the serial issue commands that carry language packs: the late
