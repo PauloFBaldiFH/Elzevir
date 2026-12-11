@@ -1232,12 +1232,16 @@ pub(crate) fn insert_item(
     item: &ItemData,
     places: &Places,
 ) -> Result<ItemId, CommandFailed<WriteRefusal>> {
+    // The number is above every Item's, deleted ones included: the history keeps a
+    // deleted Item's number, so it is never given again (item-batches.md, item 27).
     let inserted = connection.execute(
-        "INSERT INTO items (instance_id, barcode, inventory_number, home_branch, holding_branch,
-                            policy_id, call_number, sublocation_id, collection_id, price_cents,
-                            replacement_price_cents, copy_number, not_for_loan, damaged, lost,
-                            withdrawn, restricted, acquired_on)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+        "INSERT INTO items (id, instance_id, barcode, inventory_number, home_branch,
+                            holding_branch, policy_id, call_number, sublocation_id,
+                            collection_id, price_cents, replacement_price_cents, copy_number,
+                            not_for_loan, damaged, lost, withdrawn, restricted, acquired_on)
+         VALUES (max(coalesce((SELECT max(id) FROM items), 0),
+                     coalesce((SELECT max(id) FROM deleted_items), 0)) + 1,
+                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         params![
             instance.0,
             item.barcode,

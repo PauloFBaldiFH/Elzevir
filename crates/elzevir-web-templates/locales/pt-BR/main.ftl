@@ -3355,6 +3355,7 @@ staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-permission-currencies = Moedas e taxas de câmbio
 staff-permission-vendors = Fornecedores e seus contatos
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
+staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
