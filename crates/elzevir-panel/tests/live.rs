@@ -537,6 +537,7 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         state.institution.managed = true;
     }
     let review = RestoreReview {
+        format: elzevir_panel::BackupFormat::Age,
         token: "local-review".into(),
         id: "00112233445566778899aabbccddeeff".into(),
         file: "biblioteca.age".into(),
@@ -545,6 +546,31 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         schema: 1,
         managed: false,
     };
+    for format in [
+        elzevir_panel::BackupFormat::Age,
+        elzevir_panel::BackupFormat::Zstandard,
+    ] {
+        panel.form = Some(Form::new(Operation::ApplyRestore(RestoreReview {
+            scope: BackupScope::Full,
+            format,
+            file: format.filename(&review.id),
+            ..review.clone()
+        })));
+        for lang in ["en", "pt-BR"] {
+            let messages = Messages::new(lang).unwrap();
+            let rendered = sized_screen(&panel, lang, 80, 18);
+            let guidance = if format == elzevir_panel::BackupFormat::Zstandard {
+                "restore-reauthorize-cloud"
+            } else {
+                "restore-paused-cloud"
+            };
+            assert!(rendered.contains(&messages.get(guidance)), "{rendered}");
+            assert!(
+                rendered.contains(&messages.get("restore-outage")),
+                "{rendered}"
+            );
+        }
+    }
     let event = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
     panel.form = Some(Form::new(Operation::ApplyRestore(review.clone())));
     for lang in ["pt-BR", "en"] {
@@ -899,17 +925,25 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
     let view = sized_screen(&panel, "en", 80, 24);
     assert!(view.contains("Browse archive") && view.contains("Browse key"));
     let review = RestoreReview {
+        format: elzevir_panel::BackupFormat::Zstandard,
         token: "a".repeat(32),
         id: "b".repeat(32),
-        file: "chosen.age".into(),
+        file: "chosen.elzevir.zst".into(),
         created: "2026-01-01".into(),
-        scope: BackupScope::Database,
+        scope: BackupScope::Full,
         schema: 1,
         managed: true,
     };
     panel.form = Some(Form::new(Operation::ApplyRestore(review)));
     for language in ["en", "pt-BR"] {
-        let view = sized_screen(&panel, language, 80, 24);
+        let view = sized_screen(&panel, language, 80, 18);
+        assert!(
+            view.contains(
+                &Messages::new(language)
+                    .unwrap()
+                    .get("restore-reauthorize-cloud")
+            )
+        );
         assert!(view.contains("elzevir backup restore --help"));
         assert!(
             view.contains(
