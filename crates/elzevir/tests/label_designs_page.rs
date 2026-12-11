@@ -187,6 +187,8 @@ fn location(response: &str) -> String {
 
 const LIST: &str = "/equipe/etiquetas/desenhos";
 const NEW: &str = "/equipe/etiquetas/desenhos/novo";
+/// The start of the Typst drawing of an A4 page, in points.
+const A4_DRAWING: &str = "<svg viewBox=\"0 0 595.27";
 
 /// The fields of a new design's form as the page fills it (item 37), named `name`.
 fn koha_new(name: &str) -> Vec<(String, String)> {
@@ -538,4 +540,73 @@ fn the_factory_design_keeps_its_name_until_renamed() {
         listed.contains("Spine label") && listed.contains("Barcode only"),
         "{listed}"
     );
+}
+
+#[test]
+fn the_editor_previews_a_page_of_sample_items_and_its_warnings() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let labels = sign_in(address, "labels");
+
+    // The factory design on its preferred sheet: text only, nothing cut.
+    let factory = request(address, "GET", &format!("{LIST}/1"), &labels, "");
+    assert!(
+        factory.contains("One page of A4, 65 labels, filled with fictional sample items.")
+            && factory.contains(A4_DRAWING)
+            && !factory.contains("class=\"print-warning\""),
+        "{factory}"
+    );
+    assert_eq!(selected(&factory, "preview_sheet"), "A4, 65 labels");
+
+    let token = csrf(&factory);
+    // Seven elements of 10 points do not fit above a barcode on a 21.2 mm label.
+    let crowded = send(
+        address,
+        &labels,
+        &token,
+        NEW,
+        &with(
+            koha_new("Teste"),
+            &[("arrangement", "BIBBAR"), ("action", "preview")],
+        ),
+    );
+    assert_status(&crowded, 200);
+    assert!(
+        crowded.contains(A4_DRAWING) && crowded.contains("Some text does not fit its label"),
+        "{crowded}"
+    );
+    // Bars of a 100 thousandths wide barcode are too narrow to scan.
+    let narrow = send(
+        address,
+        &labels,
+        &token,
+        NEW,
+        &with(
+            koha_new("Teste"),
+            &[("barcode_width", "100"), ("action", "preview")],
+        ),
+    );
+    assert!(
+        narrow.contains("The narrowest bar is under 0.19 mm"),
+        "{narrow}"
+    );
+    // A form that does not read shows no drawing, and keeps what was typed.
+    let invalid = send(
+        address,
+        &labels,
+        &token,
+        NEW,
+        &with(koha_new("Teste"), &[("size", "99"), ("action", "preview")]),
+    );
+    assert_status(&invalid, 200);
+    assert!(
+        invalid.contains("Fix the fields marked in the form to see the preview.")
+            && invalid.contains("name=\"size\" value=\"99\"")
+            && invalid.contains("Use a whole number from 2 to 72.")
+            && !invalid.contains(A4_DRAWING),
+        "{invalid}"
+    );
+    // The cards sheet is never offered for the preview.
+    assert!(!factory.contains("A4, 10 ID-1 cards"), "{factory}");
 }

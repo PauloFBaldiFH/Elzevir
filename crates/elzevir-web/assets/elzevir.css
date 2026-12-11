@@ -2667,7 +2667,7 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .label-element legend { padding: 0 6px; font-weight: 600; font-size: 0.9rem; }
 .label-element-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); align-items: start; gap: 8px 12px; }
 .label-part { display: grid; gap: 4px; }
-.label-design-layout > .currency-form { margin-top: 20px; }
+.label-design-drawing svg { display: block; width: 100%; height: auto; max-height: 75vh; background: #fff; box-shadow: 0 0 0 1px var(--elzevir-color-border-strong); }
 /* The fixed text box shows only while its slot reads "Fixed text", without script. */
 .label-part-text { display: none; }
 .label-part:has(option[value="fixed"]:checked) .label-part-text { display: grid; }
