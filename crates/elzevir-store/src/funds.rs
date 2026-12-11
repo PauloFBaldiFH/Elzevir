@@ -120,6 +120,19 @@ pub(crate) fn add(
     tree.check_amount(total, None, fund.parent, fund.allocated)
         .map_err(refused)?;
     check_names(connection, budget, None, &fund, draft)?;
+    let id = insert(connection, budget, &fund, draft.owner, &draft.users)?;
+    Ok(BudgetOutput::FundSaved(id))
+}
+
+/// Writes `fund` into `budget` with its owner and users, as given: the callers check
+/// the rules first, or copy a fund that kept them (item 24).
+pub(crate) fn insert(
+    connection: &Connection,
+    budget: BudgetId,
+    fund: &Fund,
+    owner: Option<StaffId>,
+    users: &BTreeSet<StaffId>,
+) -> Checked<FundId> {
     connection
         .execute(
             "INSERT INTO funds (budget_id, parent_id, code, code_key, name, branch_id, allocated,
@@ -136,14 +149,14 @@ pub(crate) fn add(
                 fund.warn_percent.map(Percent::hundredths),
                 fund.warn_amount.map(Amount::millionths),
                 fund.notes,
-                draft.owner.map(|owner| owner.0),
+                owner.map(|owner| owner.0),
                 fund.access.as_str(),
             ],
         )
         .map_err(storage)?;
     let id = FundId(connection.last_insert_rowid());
-    set_users(connection, id, &draft.users)?;
-    Ok(BudgetOutput::FundSaved(id))
+    set_users(connection, id, users)?;
+    Ok(id)
 }
 
 /// Saves the fund `id`, moving it when its parent changes.

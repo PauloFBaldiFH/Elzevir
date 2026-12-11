@@ -9,8 +9,10 @@
 use std::collections::BTreeSet;
 
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId, BudgetRefusal};
+use elzevir_domain::acquisitions::budget_copy::{CopyOptions, CopyRefusal};
 use elzevir_domain::acquisitions::fund::{Fund, FundCode, FundId, FundRefusal};
 use elzevir_domain::catalog::BranchId;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::StaffId;
@@ -24,6 +26,22 @@ pub struct FundDraft {
     pub owner: Option<StaffId>,
     /// The staff accounts named as its users.
     pub users: BTreeSet<StaffId>,
+}
+
+/// A budget copied to close the year (item 24): the copy's description and days, and
+/// what else the copy does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BudgetCopy {
+    /// The budget copied.
+    pub from: BudgetId,
+    /// The copy's description.
+    pub description: String,
+    /// The copy's first day.
+    pub first_day: Date,
+    /// The copy's last day.
+    pub last_day: Date,
+    /// The amounts' change, zeroed funds, and the original made inactive.
+    pub options: CopyOptions,
 }
 
 /// A change to the budgets or their funds.
@@ -41,6 +59,9 @@ pub enum BudgetCommand {
     },
     /// Deletes a budget without funds (item 13).
     DeleteBudget(BudgetId),
+    /// Copies a budget with all its funds, their owners and users, in one write (items 24
+    /// and 26).
+    CopyBudget(BudgetCopy),
     /// Adds a fund to an unlocked budget (items 9 to 12). `desk` is the branch the staff
     /// member works at, which a fund's rule may name.
     AddFund {
@@ -81,6 +102,7 @@ impl BudgetCommand {
             Self::AddBudget(_) => "acquisitions.add_budget",
             Self::EditBudget { .. } => "acquisitions.edit_budget",
             Self::DeleteBudget(_) => "acquisitions.delete_budget",
+            Self::CopyBudget(_) => "acquisitions.copy_budget",
             Self::AddFund { .. } => "acquisitions.add_fund",
             Self::EditFund { .. } => "acquisitions.edit_fund",
             Self::DeleteFund { .. } => "acquisitions.delete_fund",
@@ -110,6 +132,13 @@ pub enum BudgetOutput {
     FundSaved(FundId),
     /// The fund is gone.
     FundDeleted(FundId),
+    /// The budget was copied (item 24).
+    Copied {
+        /// The copy.
+        id: BudgetId,
+        /// Funds copied with it.
+        funds: usize,
+    },
     /// A Koha budget came with its funds (item 22).
     Switched {
         /// The budget.
@@ -134,6 +163,9 @@ pub enum BudgetChangeRefusal {
     /// A fund breaks one of its rules.
     #[error(transparent)]
     Fund(#[from] FundRefusal),
+    /// The copy's percentage, step, description, days or amounts are refused (item 24).
+    #[error(transparent)]
+    Copy(#[from] CopyRefusal),
     /// No budget has this id.
     #[error("there is no such budget")]
     UnknownBudget(BudgetId),
