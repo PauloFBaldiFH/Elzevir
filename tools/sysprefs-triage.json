@@ -1666,8 +1666,8 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "ListOwnershipUponPatronDeletion": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37."
     },
     "LoadCheckoutsTableDelay": {
       "destino": "revisar",
@@ -2014,12 +2014,13 @@
       "nota": "Fixed off. Patrons cannot place future-dated holds in the OPAC (docs/specs/opac/patron-account.md)."
     },
     "OpacAllowPublicListCreation": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "Fixed off: patron lists are private and library lists are published by staff; the switch reports 1. See docs/specs/opac/lists.md, items 16 and 37."
     },
     "OpacAllowSharingPrivateLists": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] list_sharing",
+      "nota": "1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37."
     },
     "OPACAllowUserToChangeBranch": {
       "destino": "revisar",
@@ -3658,8 +3659,8 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "virtualshelves": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "fixo",
+      "nota": "Fixed on: lists are always on; the switch reports 0. See docs/specs/opac/lists.md, item 37."
     },
     "WaitingNotifyAtCheckin": {
       "destino": "revisar",

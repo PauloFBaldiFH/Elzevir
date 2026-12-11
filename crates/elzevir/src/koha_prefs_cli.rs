@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use clap::Args;
-use elzevir_app::koha_prefs::{PrefsReport, prefs_config, read_preferences};
+use elzevir_app::koha_prefs::{ListReview, PrefsReport, prefs_config, read_preferences};
 
 /// `elzevir import-koha-prefs`.
 #[derive(Args)]
@@ -75,7 +75,32 @@ pub(crate) fn report(report: &PrefsReport) -> String {
                 .to_owned(),
         );
     }
+    lines.extend(
+        report
+            .lists_review
+            .iter()
+            .map(|review| list_line(*review).to_owned()),
+    );
     let mut text = lines.join("\n");
     text.push('\n');
     text
+}
+
+/// What the library should know of one of Koha's list preferences
+/// (docs/specs/opac/lists.md, item 37).
+fn list_line(review: ListReview) -> &'static str {
+    match review {
+        ListReview::SharingWithoutAddress => {
+            "Koha let patrons share their lists, but OPACBaseURL is no http:// or https:// address: set [opac] address, then list_sharing = true"
+        }
+        ListReview::PatronPublicLists => {
+            "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists"
+        }
+        ListReview::OwnershipPassed => {
+            "ListOwnershipUponPatronDeletion was not delete: in Elzevir, anonymizing a patron deletes the lists they own"
+        }
+        ListReview::ListsOff => {
+            "virtualshelves was off: lists are always on in Elzevir; library lists show in the OPAC once published"
+        }
+    }
 }

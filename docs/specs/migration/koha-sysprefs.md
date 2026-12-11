@@ -120,7 +120,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `casServerVersion` | `2` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
 | `noItemTypeImages` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
 | `timeout` | `1d` | Field in `elzevir.toml`: Planned for elzevir.toml ([equipe] sessao_ociosa), with no field yet. Non-default values go to [koha_legacy]. |
-| `virtualshelves` | `1` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
+| `virtualshelves` | `1` | Fixed behavior: Fixed on: lists are always on; the switch reports 0. See docs/specs/opac/lists.md, item 37. |
 
 ## Authorities
 
@@ -689,8 +689,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacAdvSearchMoreOptions` | `pubdate,itemtype,language,subtype,sorting,location` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacAdvSearchOptions` | `pubdate,itemtype,language,sorting,location` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacAdvancedSearchTypes` | `itemtypes` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAllowPublicListCreation` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAllowSharingPrivateLists` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacAllowPublicListCreation` | `1` | Fixed behavior: Fixed off: patron lists are private and library lists are published by staff; the switch reports 1. See docs/specs/opac/lists.md, items 16 and 37. |
+| `OpacAllowSharingPrivateLists` | `0` | **`[opac] list_sharing`**. 1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37. |
 | `OpacAuthorities` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacBrowseResults` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacBrowseSearch` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -807,7 +807,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ForcePasswordResetWhenSetByStaff` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `IntranetReadingHistoryHolds` | `1` | To be decided: Decide in the patron spec (Phase 2). |
 | `ListOwnerDesignated` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `ListOwnershipUponPatronDeletion` | `delete` | To be decided: Decide in the patron spec (Phase 2). |
+| `ListOwnershipUponPatronDeletion` | `delete` | Fixed behavior: Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37. |
 | `LockExpiredDelay` | (empty) | Fixed behavior: No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). |
 | `MaxFine` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `MembershipExpiryDaysNotice` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
