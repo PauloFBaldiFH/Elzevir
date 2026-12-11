@@ -22,6 +22,87 @@ pub struct StaffItemBatches<'a> {
     pub refused: Option<String>,
     /// The report of the list just read.
     pub report: Option<ItemBatchReport>,
+    /// The change form under the report, when the list found Items.
+    pub change: Option<ItemBatchChange>,
+    /// What the change did.
+    pub result: Option<ItemBatchResult>,
+}
+
+/// The change form (items 7 and 8).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ItemBatchChange {
+    /// The Item numbers the report read, sent back with the change.
+    pub items: Vec<i64>,
+    /// How many lines the report did not find, for the result's counts.
+    pub missing: usize,
+    /// The fields chosen from a list.
+    pub selects: Vec<BatchSelect>,
+    /// The fields typed.
+    pub texts: Vec<BatchText>,
+}
+
+/// One option of a field chosen from a list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchOption {
+    /// The value sent.
+    pub value: String,
+    /// The name shown.
+    pub name: String,
+    /// Whether it is the one chosen.
+    pub selected: bool,
+}
+
+/// A field chosen from a list: "No change", "Clear" when the field may be empty, or a
+/// value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchSelect {
+    /// The field's name in the form.
+    pub name: &'static str,
+    /// Its label.
+    pub label: String,
+    /// Whether "Clear" is offered.
+    pub clears: bool,
+    /// Whether "Clear" is the choice.
+    pub cleared: bool,
+    /// The values.
+    pub options: Vec<BatchOption>,
+}
+
+/// A field typed, with its "Clear" box.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchText {
+    /// The field's name in the form; its box is `{name}-clear`.
+    pub name: &'static str,
+    /// Its label.
+    pub label: String,
+    /// `text` or `date`.
+    pub kind: &'static str,
+    /// The value typed.
+    pub value: String,
+    /// Whether "Clear" is ticked.
+    pub cleared: bool,
+}
+
+/// The result of a change (item 9).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ItemBatchResult {
+    /// The counts, in words.
+    pub summary: String,
+    /// Each Item, in the list's order.
+    pub rows: Vec<BatchOutcomeRow>,
+}
+
+/// What happened to one Item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchOutcomeRow {
+    /// How a person finds it.
+    pub label: String,
+    /// `changed`, `unchanged`, `refused` or `gone`.
+    pub kind: &'static str,
+    /// The outcome's name.
+    pub outcome: String,
+    /// The fields changed or the reasons, in words.
+    pub detail: String,
 }
 
 /// The report of a list (item 6).

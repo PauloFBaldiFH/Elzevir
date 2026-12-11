@@ -2619,8 +2619,8 @@ main:has(.currencies) { max-width: 60rem; }
 .fund-desk { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 12px; margin: 10px 0 0; }
 .fund-desk .form-hint { flex-basis: 100%; margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .fund-desk button { padding: 7px 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; cursor: pointer; }
-.fund-people { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
-.fund-people legend { padding: 0 6px; font-weight: 700; }
+.fund-people, .budget-copy-amounts { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
+.fund-people legend, .budget-copy-amounts legend { padding: 0 6px; font-weight: 700; }
 .fund-users-title { margin: 12px 0 4px; font-size: 0.9rem; font-weight: 600; }
 .fund-users { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: 2px 12px; max-height: 14rem; overflow-y: auto; }
 .fund-users .currency-check { padding-bottom: 4px; }
@@ -2642,6 +2642,47 @@ main:has(.currencies) { max-width: 60rem; }
 .item-batch-scroll { overflow-x: auto; }
 .item-batch-missing-title { margin: 18px 0 6px; font-size: 1rem; }
 .item-batch-missing { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.item-batch-change, .item-batch-result { margin-top: 20px; }
+.item-batch-text .currency-check { padding-bottom: 0; font-weight: 400; }
+.item-batch-state-changed { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 600; }
+.item-batch-state-refused { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); font-weight: 600; }
+.item-batch-state-unchanged, .item-batch-state-gone { color: var(--elzevir-color-muted); border-style: dashed; }
+/* Vendors (docs/specs/acquisitions/vendors.md, items 9 and 10). */
+.vendors-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.vendors-head h1 { margin: 0; }
+.vendors-add { padding: 8px 16px; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font-weight: 700; text-decoration: none; }
+.vendors-add:hover, .vendors-add:focus-visible { filter: brightness(1.08); }
+.vendors .form-hint { margin-top: 8px; }
+.vendors-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.vendors-filter .currency-field { flex: 1 1 16rem; }
+.vendors-filter .currency-check { padding-bottom: 8px; }
+.vendors-count { margin: 12px 0 0; font-size: 0.88rem; color: var(--elzevir-color-muted); }
+.vendor-table { margin-top: 8px; }
+.vendor-name { font-weight: 600; font-size: 1rem; }
+.vendor-inactive .vendor-name { color: var(--elzevir-color-muted); }
+.vendor-contact-count { color: var(--elzevir-color-muted); white-space: nowrap; }
+.vendors-back { margin: 0 0 6px; }
+.vendor-form .currency-form + .currency-form { margin-top: 16px; }
+.vendor-name-field { grid-column: span 2; }
+.vendor-notes-field { grid-column: 1 / -1; }
+.vendor-contacts { display: grid; gap: 12px; margin-top: 12px; }
+.vendor-contact { margin: 0; padding: 12px 14px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-bg, transparent); min-width: 0; }
+.vendor-contact legend { padding: 0 6px; font-weight: 700; font-size: 0.92rem; }
+.vendor-contact-refused { border-color: var(--elzevir-color-error); box-shadow: 0 0 0 1px var(--elzevir-color-error); }
+.vendor-contact-error { margin: 0 0 8px; color: var(--elzevir-color-error); font-weight: 600; font-size: 0.9rem; }
+.vendor-contact-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vendor-contact-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; }
+.vendor-contact-flags .currency-check { padding-bottom: 0; }
+.vendor-remove-contact { margin-left: auto; padding: 5px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: transparent; color: var(--elzevir-color-muted); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.vendor-remove-contact:hover, .vendor-remove-contact:focus-visible { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.vendor-add-contact { margin-top: 12px; }
+.vendor-add-contact[hidden], .vendor-remove-contact[hidden] { display: none; }
+.vendor-remove { margin-top: 20px; }
+@media (max-width: 40rem) {
+  .vendor-name-field { grid-column: 1 / -1; }
+  .vendor-contact-fields { grid-template-columns: minmax(0, 1fr); }
+  .vendor-remove-contact { margin-left: 0; }
+}
 @media (max-width: 36rem) {
   .currency-table thead { display: none; }
   .currency-table, .currency-table tbody, .currency-table tr { display: block; }
@@ -2776,6 +2817,8 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .subscription-page .subscription-expected h2 { margin: 0 0 4px; font-size: 0.85rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--elzevir-color-muted); }
 .subscription-expected p { margin: 0; }
 .subscription-expected-number { font-size: 1.5rem; font-weight: 700; }
+/* Long labels (the circulation policies) wrap at under half the width, so values keep room on a phone. */
+.subscription-facts { grid-template-columns: fit-content(45%) minmax(0, 1fr); }
 .subscription-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 8px 32px; }
 .subscription-page section h2 { font-size: 1.1rem; margin: 18px 0 10px; }
 .subscription-preview tr.subscription-skipped th, .subscription-preview tr.subscription-skipped td { color: var(--elzevir-color-muted); }
@@ -2890,6 +2933,12 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .receive-fields .receive-note { grid-column: span 3; }
 .receive-issue [aria-invalid="true"] { border-color: var(--elzevir-color-out-text); }
 .receive-errors { color: var(--elzevir-color-out-text); font-weight: 600; font-size: 0.9rem; }
+.receive-items { margin: 14px 0 0; padding: 12px 14px 14px; border: 1px dashed var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-bg); min-width: 0; }
+.receive-items[hidden] { display: none; }
+.receive-items legend { font-size: 0.95rem; }
+.receive-field-hint { font-weight: 400; font-size: 0.8rem; }
+.receive-fields .receive-barcode { grid-column: span 2; }
+.receive-items-made { margin: 12px 0 0; font-size: 0.92rem; }
 .receive-skip { display: grid; gap: 4px; max-width: 32rem; }
 .receive-skip label { font-weight: 600; }
 .receive-skip input { width: 6rem; font: inherit; }
@@ -2903,6 +2952,8 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 @media (max-width: 560px) {
   .receive-issue { padding: 12px; }
   .receive-fields { grid-template-columns: 1fr; }
+  .receive-fields .receive-barcode { grid-column: 1 / -1; }
+  .receive-items { padding: 10px; }
 }
 
 /* The library's pages a search found, above the results (page-builder.md, item 34). */

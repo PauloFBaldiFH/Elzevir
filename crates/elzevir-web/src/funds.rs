@@ -92,6 +92,7 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         BudgetChangeRefusal::UnknownStaff(_) => t.get("funds-error-staff"),
         // This page sends no budget change.
         BudgetChangeRefusal::UnknownFund(_)
+        | BudgetChangeRefusal::Copy(_)
         | BudgetChangeRefusal::Budget(
             BudgetRefusal::DescriptionLength { .. }
             | BudgetRefusal::LastBeforeFirst
@@ -422,7 +423,8 @@ async fn submit(
             Ok(
                 BudgetOutput::BudgetSaved(_)
                 | BudgetOutput::BudgetDeleted(_)
-                | BudgetOutput::Switched { .. },
+                | BudgetOutput::Switched { .. }
+                | BudgetOutput::Copied { .. },
             )
             | Err(_),
         )

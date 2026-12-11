@@ -521,17 +521,91 @@
   else start();
 })();
 
-// The receiving form (docs/specs/serials/receiving.md, item 29): as Koha's form does,
-// choosing "arrived" or "claimed" puts today in the issue's planned date, and any other
-// state puts back the date it had.
+// The receiving form (docs/specs/serials/receiving.md, items 22.1 and 29): as Koha's form
+// does, choosing "arrived" or "claimed" puts today in the issue's planned date, and any
+// other state puts back the date it had; the issue's Item block shows only while it is
+// arrived, the only state that makes Items.
 (() => {
   const RECEIPTS = new Set(["arrived", "claimed"]);
   document.addEventListener("change", (event) => {
     const select = event.target;
     if (!(select instanceof HTMLSelectElement) || !select.matches("[data-receive-state]")) return;
+    const block = select.closest("[data-receive-block]");
+    const items = block?.querySelector("[data-receive-items]");
+    if (items instanceof HTMLElement) items.hidden = select.value !== "arrived";
     const form = select.closest("form[data-receive-today]");
-    const planned = select.closest("[data-receive-block]")?.querySelector("input[data-receive-planned]");
+    const planned = block?.querySelector("input[data-receive-planned]");
     if (!(form instanceof HTMLFormElement) || !(planned instanceof HTMLInputElement)) return;
     planned.value = RECEIPTS.has(select.value) ? form.dataset.receiveToday ?? "" : planned.dataset.receivePlanned ?? "";
   });
+})();
+
+// The vendor form (docs/specs/acquisitions/vendors.md, item 10): "Add contact" copies the
+// page's empty card with the next free number, "Remove contact" takes a card away, and the
+// legends count the cards again. Without scripts the buttons stay hidden and the form
+// always ends with one empty card, which the server drops when it is left empty.
+(() => {
+  const renumber = (list) => {
+    list.querySelectorAll("[data-vendor-contact] [data-contact-number]").forEach((span, index) => {
+      span.textContent = String(index + 1);
+    });
+  };
+  const nextNumber = (list) => {
+    let highest = 0;
+    list.querySelectorAll("input[name^='contact-']").forEach((input) => {
+      const number = Number.parseInt(input.name.split("-")[1] ?? "", 10);
+      if (number > highest) highest = number;
+    });
+    return highest + 1;
+  };
+  const add = (form) => {
+    const list = form.querySelector("[data-vendor-contacts]");
+    const template = form.querySelector("#vendor-contact-template");
+    if (!(list instanceof HTMLElement) || !(template instanceof HTMLTemplateElement)) return;
+    const card = template.content.firstElementChild?.cloneNode(true);
+    if (!(card instanceof HTMLElement)) return;
+    const number = String(nextNumber(list));
+    card.querySelectorAll("input").forEach((input) => {
+      input.name = input.name.replace("__N__", number);
+    });
+    card.querySelectorAll("[data-action]").forEach((button) => {
+      button.hidden = false;
+    });
+    list.append(card);
+    renumber(list);
+    card.querySelector("input")?.focus();
+  };
+  const remove = (form, button) => {
+    const list = form.querySelector("[data-vendor-contacts]");
+    button.closest("[data-vendor-contact]")?.remove();
+    if (!(list instanceof HTMLElement)) return;
+    if (list.querySelector("[data-vendor-contact]")) renumber(list);
+    else add(form);
+    form.querySelector("[data-action='add-contact']")?.focus();
+  };
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-action]") : null;
+    const form = button?.closest("form.vendor-form");
+    if (!(button instanceof HTMLButtonElement) || !(form instanceof HTMLFormElement)) return;
+    if (button.dataset.action === "add-contact") add(form);
+    else if (button.dataset.action === "remove-contact") remove(form, button);
+  });
+  const isEmpty = (card) =>
+    [...card.querySelectorAll("input")].every((input) =>
+      input.type === "checkbox" ? !input.checked : input.value.trim() === "",
+    );
+  // With the buttons at hand, the spare empty card the server adds is not needed, unless
+  // it is the only one.
+  const start = () => {
+    document.querySelectorAll("form.vendor-form").forEach((form) => {
+      form.querySelectorAll("[data-action]").forEach((button) => {
+        button.hidden = false;
+      });
+      const cards = form.querySelectorAll("[data-vendor-contacts] > [data-vendor-contact]");
+      const last = cards[cards.length - 1];
+      if (cards.length > 1 && last instanceof HTMLElement && isEmpty(last)) last.remove();
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();

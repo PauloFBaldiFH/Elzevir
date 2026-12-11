@@ -6,7 +6,7 @@
 #
 # Safety: no job checks out or runs pull request code. `pull_request_target` runs this
 # file as it is on main, and the only checkout is of main itself, for the script.
-# GitHub's rulesets (seven required checks, up to date before merging, no force push)
+# GitHub's rulesets (four required checks, up to date before merging, no force push)
 # still decide every merge; nothing here can bypass them. Conflicts are left to a
 # coding agent or a person (CLAUDE.md, "Concurrent work and integration").
 name: PR integration

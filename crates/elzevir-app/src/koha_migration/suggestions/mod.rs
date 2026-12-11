@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::suggestion::SuggestionStatus;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -83,8 +84,24 @@ pub struct KohaSuggestionRow {
     pub staff_note: Option<String>,
     /// Whether `volumedesc` had text, which no field keeps.
     pub volume: bool,
-    /// Whether `budgetid`, `price`, `currency` or `total` had a value, for task 11.3.
-    pub money: bool,
+    /// `budgetid`, the Koha fund.
+    pub fund: Option<u64>,
+    /// `price`, as Koha wrote it.
+    pub price: Option<String>,
+    /// `currency`, the name of a Koha currency.
+    pub currency: Option<String>,
+}
+
+/// The fund, price and currency of a Koha suggestion (budgets.md, items 21 and 22); the
+/// writer finds the fund and the currency and computes the total.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaSuggestionCost {
+    /// Koha's `budget_id` of the fund.
+    pub fund: Option<u64>,
+    /// The price of one copy.
+    pub price: Option<Amount>,
+    /// The name of the Koha currency of the price; none without a price.
+    pub currency: Option<String>,
 }
 
 /// A Koha suggestion, ready for the writer.
@@ -138,6 +155,9 @@ pub struct KohaSuggestion {
     pub staff_note: Option<String>,
     /// Archived.
     pub archived: bool,
+    /// The fund, price and currency.
+    #[serde(default)]
+    pub cost: KohaSuggestionCost,
 }
 
 /// The suggestions and the two reason lists of a switch, written in one command.
@@ -169,6 +189,12 @@ pub struct KohaSuggestionsMigrated {
     pub record_missing: usize,
     /// Suggestions whose Koha type has no format in the library's translation.
     pub format_missing: usize,
+    /// Suggestions whose fund did not come, brought without one (budgets.md, item 22).
+    pub fund_missing: usize,
+    /// Suggestions whose price's currency has no code, priced in the active one.
+    pub currency_missing: usize,
+    /// Suggestions whose total would pass the largest amount, brought without a price.
+    pub total_too_large: usize,
 }
 
 /// Why a Koha suggestion does not come.
@@ -195,8 +221,9 @@ pub struct SuggestionsRead {
     pub staff_missing: usize,
     /// Suggestions with `volumedesc`, which no field keeps.
     pub volume: usize,
-    /// Suggestions with a fund or a price, which task 11.3 reads again.
-    pub money: usize,
+    /// Suggestions whose price is negative, unreadable or too large, brought without one
+    /// (budgets.md, item 22).
+    pub bad_price: usize,
 }
 
 /// Reads `suggestions` into `plan.suggestions`, after the staff, and the two authorised
@@ -281,14 +308,9 @@ fn suggestion_row(row: &Row, id: u64, staff: &BTreeMap<u64, String>) -> KohaSugg
         staff_reason: text(row, "reason"),
         staff_note: text(row, "staff_note"),
         volume: text(row, "volumedesc").is_some(),
-        money: ["budgetid", "currency"]
-            .into_iter()
-            .any(|column| text(row, column).is_some())
-            || ["price", "total"].into_iter().any(|column| {
-                text(row, column)
-                    .and_then(|value| value.parse::<f64>().ok())
-                    .is_some_and(|value| value != 0.0)
-            }),
+        fund: number(text(row, "budgetid").as_deref()),
+        price: text(row, "price"),
+        currency: text(row, "currency"),
     }
 }
 
@@ -397,6 +419,7 @@ fn suggestion(
         staff_reason: fit(&row.staff_reason, MAX_REASON_CHARS, false),
         staff_note: fit(&row.staff_note, MAX_NOTE_CHARS, true),
         archived: row.archived,
+        cost: KohaSuggestionCost::default(),
     };
     let (year, year_out) = bounded(row.year, MAX_YEAR);
     let (quantity, quantity_out) = bounded(row.quantity, MAX_QUANTITY);
@@ -404,12 +427,29 @@ fn suggestion(
     read.out_of_range += usize::from(year_out || quantity_out);
     read.staff_missing += usize::from(row.staff_missing > 0);
     read.volume += usize::from(row.volume);
-    read.money += usize::from(row.money);
+    let cost = cost(row);
+    read.bad_price += usize::from(row.price.is_some() && cost.price.is_none());
     Ok(KohaSuggestion {
         year,
         quantity,
+        cost,
         ..suggestion
     })
+}
+
+/// The fund, price and currency of `row`: a price Koha wrote, zero included, unless it
+/// is negative, unreadable or too large; its currency only beside a price, since Koha's
+/// staff form always sends the active one (budgets.md, item 22).
+fn cost(row: &KohaSuggestionRow) -> KohaSuggestionCost {
+    let price = row
+        .price
+        .as_deref()
+        .and_then(|text| Amount::parse(text, DecimalMark::Point).ok());
+    KohaSuggestionCost {
+        fund: row.fund,
+        price,
+        currency: price.and(row.currency.clone().filter(|name| !name.trim().is_empty())),
+    }
 }
 
 #[cfg(test)]

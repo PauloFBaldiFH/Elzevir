@@ -20,6 +20,9 @@
   <label>{{ t.get("worklist-branch") }}
     <select name="biblioteca"><option value="">{{ t.get("worklist-branch-any") }}</option>{% for branch in branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select>
   </label>
+  <label>{{ t.get("worklist-fund-filter") }}
+    <select name="fundo"><option value="">{{ t.get("worklist-fund-any") }}</option><option value="nenhum"{% if fund == "nenhum" %} selected{% endif %}>{{ t.get("worklist-fund-none") }}</option>{% for group in funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+  </label>
   <label class="worklist-archived"><input type="checkbox" name="arquivadas" value="1"{% if archived %} checked{% endif %}> {{ t.get("worklist-show-archived") }}</label>
   <button type="submit" class="tool-btn">{{ t.get("worklist-filter") }}</button>
   {% if !search.is_empty() %}<a href="{{ clear_url }}">{{ t.get("worklist-search-clear") }}</a>{% endif %}
@@ -33,6 +36,7 @@
   <input type="hidden" name="estado" value="{{ status }}">
   {% for branch in branches %}{% if branch.selected %}<input type="hidden" name="biblioteca" value="{{ branch.value }}">{% endif %}{% endfor %}
   {% if archived %}<input type="hidden" name="arquivadas" value="1">{% endif %}
+  {% if !fund.is_empty() %}<input type="hidden" name="fundo" value="{{ fund }}">{% endif %}
   {% if !search.is_empty() %}<input type="hidden" name="busca" value="{{ search }}">{% endif %}
   <ul class="worklist-rows">
   {% for row in rows %}
@@ -46,6 +50,7 @@
       <div class="worklist-who">
         {% if let Some(reader) = row.reader %}<a href="{{ reader.url }}">{{ reader.name }}</a> <span class="muted">{{ reader.card }}</span>{% else %}<span class="muted">{{ t.get("worklist-library-own") }}</span>{% endif %}
         <span class="muted">{% if let Some(branch) = row.branch %}{{ branch }} · {% endif %}{{ row.suggested_on }}</span>
+        {% if row.fund.is_some() || row.total.is_some() %}<span class="muted worklist-cost">{% if let Some(fund) = row.fund %}{{ t.get_with("worklist-fund", "fund", fund) }}{% endif %}{% if let Some(total) = row.total %}{% if row.fund.is_some() %} · {% endif %}{{ t.get_with("worklist-total", "total", total) }}{% endif %}</span>{% endif %}
         {% if let Some(manager) = row.manager %}<span class="muted">{{ t.get_with("worklist-manager", "login", manager) }}</span>{% endif %}
         {% if row.archived %}<span class="suggestion-status status-expired">{{ t.get("worklist-archived-chip") }}</span>{% endif %}
       </div>

@@ -21,6 +21,7 @@ use serde::Serialize;
 
 use crate::AppState;
 
+mod hosts;
 mod patron;
 
 /// The `OpenAPI` document, written by hand and checked against the routes by the tests.
@@ -242,6 +243,10 @@ struct InstanceJson {
     notes: Vec<Valued<NoteKind>>,
     relations: Vec<Relation>,
     items: Vec<ItemJson>,
+    /// The hosts it is part of (parts-and-host.md, item 26).
+    hosts: Vec<hosts::HostJson>,
+    /// How many of its parts the OPAC shows.
+    parts: usize,
 }
 
 #[derive(Serialize)]
@@ -304,6 +309,8 @@ impl InstanceJson {
                 .map(|(kind, work)| Relation { kind, work: work.0 })
                 .collect(),
             items: items.iter().map(|item| item_json(item, codes)).collect(),
+            hosts: Vec::new(),
+            parts: 0,
         }
     }
 }
@@ -368,12 +375,19 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
         return error(StatusCode::NOT_FOUND, "not_found");
     };
     let ports = state.inner.opac.clone();
+    let host_reader = state.hosts.clone();
     let read = tokio::task::spawn_blocking(move || {
         let Some(page) = opac::record(&*ports.catalog, id).map_err(drop)? else {
             return Ok(None);
         };
         let codes = ports.catalog.codes().map_err(drop)?;
-        Ok::<_, ()>(Some(InstanceJson::new(page, &codes)))
+        let (in_hosts, part_count) =
+            hosts::record_hosts(host_reader.as_deref(), id).map_err(drop)?;
+        Ok::<_, ()>(Some(InstanceJson {
+            hosts: in_hosts,
+            parts: part_count,
+            ..InstanceJson::new(page, &codes)
+        }))
     })
     .await;
     match read {

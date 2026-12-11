@@ -1609,6 +1609,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         .query_map(params![work], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     let described = described_texts(c, work, id.0)?;
+    let hosts = crate::host_view::hosts(c, id)?;
     Ok(Some(InstanceView {
         id,
         version: row.version,
@@ -1640,6 +1641,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         notes,
         typed_notes: described.typed_notes,
         languages,
+        hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
         opac_hidden: row.opac_hidden,
     }))
 }

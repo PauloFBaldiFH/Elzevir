@@ -3,8 +3,9 @@ name: Desktop packages
 # Installers for the desktop window (desktop-app.md, "Packages"). Each one
 # carries the same static elzevir program as the release, built here from the
 # same commit. Building elzevir in release mode takes a while, so pull requests
-# run this only when they touch the packaging itself. The release workflow calls
-# it with `release: true` to sign the update files and attach everything.
+# never run this: it runs on main after the merge, and by hand. The release
+# workflow calls it with `release: true` to sign the update files and attach
+# everything.
 on:
   workflow_call:
     inputs:
@@ -15,13 +16,6 @@ on:
   push:
     branches: [main]
     paths: ["desktop/**", ".github/workflows/desktop-bundle.yml", "rust-toolchain.toml"]
-  pull_request:
-    paths:
-      - "desktop/tauri.conf.json"
-      - "desktop/bundle/**"
-      - "desktop/icons/**"
-      - "desktop/scripts/**"
-      - ".github/workflows/desktop-bundle.yml"
   workflow_dispatch:
 
 permissions:

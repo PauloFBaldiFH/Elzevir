@@ -18,6 +18,9 @@ pub enum SearchField {
     /// The series statement and the titles of the Work's series
     /// (docs/specs/catalog/advanced-search.md, item 21).
     Series,
+    /// The titles of the hosts an Instance is part of
+    /// (docs/specs/catalog/parts-and-host.md, item 25).
+    HostItem,
     /// Persons and families, as contributors or subjects.
     Person,
     /// Organizations, as contributors or subjects.
@@ -46,6 +49,8 @@ pub enum SearchField {
     InventoryNumber,
     /// The Instance's number.
     Record,
+    /// The number of a host the Instance is part of (parts-and-host.md, item 25).
+    Host,
 }
 
 impl SearchField {
@@ -59,6 +64,7 @@ impl SearchField {
                 | Self::Contributor
                 | Self::Subject
                 | Self::Series
+                | Self::HostItem
                 | Self::Person
                 | Self::Organization
                 | Self::Meeting

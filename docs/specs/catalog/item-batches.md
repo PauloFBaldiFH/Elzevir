@@ -13,7 +13,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
 ### The list (part a1)
 
-1. **Where.** The staff tool "Item batches" is at `/equipe/acervo/exemplares/lote`, with the cataloguing permission (403 without it). It has two tabs, "Change" and "Delete" (part b). The selection bar of the listing ([batch](batch.md), item 9) keeps "Change items" for selected families. A new "Open as a batch" entry sends the barcodes of the selection's Items to this tool, so both ways meet in one screen.
+1. **Where.** The staff tool "Item batches" is at `/equipe/acervo/exemplares/lote`, with the cataloguing permission (403 without it). It has two tabs, "Change" and "Delete" (part b). The selection bar of the listing ([batch](batch.md), item 9) keeps "Change items" for selected families. A new "Open as a batch" entry sends the barcodes of the selection's Items to this tool, so both ways meet in one screen. It is a link (`?head=…`, the same heads as the export), because reading the list changes nothing (item 6): the screen opens with the box filled and the report read. The barcodes come in listing order; when an Item of the selection has no barcode, or one with a space, that the box cannot carry, the box holds the Item numbers of all of them instead (item 3), so no Item is left out. A selection without Items is refused as an empty list.
 2. **Barcodes in.** The staff paste barcodes into a text box, or upload a text file (UTF-8, at most 1 MiB). The barcodes are split on spaces, tabs and line breaks (Koha's `BarcodeSeparators` default `\s\r\n`, fixed here). Each barcode is trimmed and nothing else, as Koha's `barcodedecode` does with `itemBarcodeInputFilter` empty, its default. A barcode met twice is kept once, at its first place. Empty pieces are ignored.
 3. **Item numbers in.** A file may hold Item numbers instead, one per line (Koha's `itemid_file`), picked by a choice beside the upload. Item numbers are Elzevir's own, and the screen shows them only to staff.
 4. **Limit.** One list holds at most 1,000 distinct barcodes or numbers (Koha's `MaxItemsToProcessForBatchMod` default, fixed here). A longer list is refused whole, with the count, before anything is read.
@@ -47,13 +47,23 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
 ### Statuses (part a2)
 
-15. The form offers the five statuses of an Item (not for loan, damaged, lost, withdrawn and restricted), each with "No change", 0 or the named numbers ([lost items](../circulation/lost-items.md), item 2).
+15. The form offers the five statuses of an Item (not for loan, damaged, lost, withdrawn and restricted), each with "No change", 0 or the named numbers ([lost items](../circulation/lost-items.md), item 2). Restricted has no names in Elzevir yet, so it offers 0 and 1 with its generic name. The command takes numbers from 0 to 99, as the desk does.
 16. Statuses change by the rules of [lost items](../circulation/lost-items.md), items 4 to 8, run once per Item, as the desk does. Koha's batch modification calls `LostItem` with `batchmod`, which is in `MarkLostItemsAsReturned` by default:
     - marking lost an Item on loan charges the patron and ends the loan;
     - an open transfer is cancelled;
-    - a lost Item set back to 0 is found ([lost items](../circulation/lost-items.md), items 9 to 15), with the desk's branch taken as no desk (the Item's branch).
+    - a lost Item set back to 0 is found ([lost items](../circulation/lost-items.md), items 9 to 15), with the desk's branch taken as no desk (the Item's branch);
+    - `batch_update` calls `LostItem` only when an Item goes from 0 to lost, after writing the other fields, so a change from one lost number to another changes the number alone (no transfer is cancelled, unlike the desk), and the charge uses the replacement price and branch the same batch sets;
+    - each status keeps the moment it went from 0 to a number and loses it at 0, as at the desk; a status written with the number it had is not written at all, so the Instance's availability is not touched.
+
+    The command carries the moment of the change, given by the server, as the desk's does. The result lists, per Item, what the rules did: the charges, the loan ended, the transfer cancelled, the refunds of a found Item.
 17. A status change needs the circulation permission as well, as the desk does. Without it, the status fields are not offered, and a hand-made request that carries one is refused whole (403).
-18. Koha's batch form also has "Mark items returned" and "Exclude from local holds priority". Elzevir does not have Koha's local holds priority (`LocalHoldsPriority`, off by default), so that box is left out. "Mark items returned" ends the loans of the listed Items at the Item's branch without a checkin, so no fine is calculated and no hold is filled (Koha: `MarkIssueReturned`, not `AddReturn`). It needs the circulation permission and is listed in the result as "returned".
+18. Koha's batch form also has "Mark items returned" and "Exclude from local holds priority". Elzevir does not have Koha's local holds priority (`LocalHoldsPriority`, off by default), so that box is left out. "Mark items returned" ends the loans of the listed Items at the Item's branch without a checkin, so no fine is calculated and no hold is filled (Koha: `MarkIssueReturned`, not `AddReturn`). It needs the circulation permission and is listed in the result as "returned". In detail:
+    - it may be the whole change, with no field set; an Item with no loan is then unchanged;
+    - it runs after the fields and the status rules of the same change, as in `batch_update`, so the loan is returned at the holding branch the change sets, and an Item the same change marks lost has no loan left to return;
+    - the overdue fine is neither calculated nor closed: it stays as the last daily run left it, and the daily run no longer grows it, because there is no loan (Koha leaves the fine `UNRETURNED` the same way);
+    - no check-in notice is sent, no transfer is started and the hold queue is not run;
+    - the returned loan keeps its patron only when the patron keeps a reading history, as every returned loan does;
+    - an Item whose loan was returned counts as changed, so its Instance's version moves and it is reindexed once (item 11).
 
 ### Item notes (part a3)
 
@@ -100,7 +110,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 ### Proof on the oracle (each part)
 
 39. Each part proves itself against Koha with **fictional** Items made in a rolled-back transaction on the oracle, never Paulo's data, as the earlier oracle proofs did:
-    - **a1:** one barcode file run through Koha's batch modification (`Koha::Items::batch_update`), recording each Item's changed fields and the unchanged ones;
+    - **a1:** one barcode file run through Koha's batch modification (`Koha::Items::batch_update`), recording each Item's changed fields and the unchanged ones. Recorded on 2026-12-11 by `tools/koha-parity/item_batch.pl` into `koha-item-batch-oracle.tsv`: four scenarios (set seven columns, clear six, prices as stored, prices written otherwise) over twelve fictional Items, with the list read as `batchMod.pl` reads it (a stored lower-case barcode found from upper case, and `FICT-C1` not finding `FICT-Ç1`, which the database's collation matches but `lc` does not). Locations and collections are left out: Koha's are authorised values and Elzevir's belong to a branch, so they have no shared fictional setup yet;
     - **a2:** one marking lost of an Item on loan, recording the charge and the return;
     - **b1:** `safe_to_delete` for one fictional Item in each of the four refusals and one that passes;
     - **c:** `C4::Barcodes::next_value` for a set of barcodes (`ABC0099`, `99`, `X-1`, `ABC`, `2026-0009`).
@@ -139,6 +149,7 @@ Parity is required for which Items a batch changes, the reasons a deletion is re
 ## 5. Deviations and choices
 
 - Koha runs a batch as a background job, one transaction per Item. Elzevir writes the accepted Items in one transaction and answers in the request, since a list holds at most 1,000 Items.
+- Koha counts a column as modified when the text it reads back differs from the text typed, so a price of `45.9` over a stored `45.90` (or `60` over `60.00`) changes the Item, its timestamp and its record's index, with the same amount. Elzevir compares amounts and dates, so that Item is listed as unchanged and its Instance keeps its version (edge case 6). The oracle recording shows it (`price written otherwise`, item 39); every other Item of the recording changes or stays as in Koha.
 - Koha deletes an Item in transit; Elzevir refuses it (item 24).
 - Koha deletes a record with subscriptions in a batch when asked; Elzevir keeps it, as Koha's record page does (item 31).
 - `BarcodeSeparators`, `MaxItemsToProcessForBatchMod`, `MaxItemsToDisplayForBatchMod` and `MaxItemsToDisplayForBatchDel` are fixed at their Koha defaults (`\s\r\n`, 1,000, all of them shown).

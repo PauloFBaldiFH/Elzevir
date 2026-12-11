@@ -2,10 +2,12 @@
 //! HTTP-level tests of the staff catalog listing (docs/specs/catalog/listing.md).
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
 mod common;
+mod contract;
 
 use std::sync::Arc;
 
@@ -266,6 +268,7 @@ fn catalog_with_record() -> common::Catalog {
         identifiers: Vec::new(),
         notes: Vec::new(),
         languages: Vec::new(),
+        hosts: elzevir_app::host_view::IndexedHosts::default(),
         opac_hidden: false,
     };
     // Another edition, where an Item of Instance 10 can move (moving.md).

@@ -8,11 +8,14 @@
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::ItemStatus;
+use crate::catalog::{CatalogReadError, ItemStatus, ItemView};
+use crate::item_status::{ItemStatusChanged, MAX_STATUS_NUMBER};
 use crate::items::{ItemColumn, RowProblem};
+use crate::listing::{CatalogListing, FamilyHead};
 
 /// Most distinct barcodes or numbers one list holds (item 4; Koha's
 /// `MaxItemsToProcessForBatchMod` default).
@@ -69,6 +72,13 @@ pub enum ListRefusal {
     /// A text is longer than [`MAX_FIELD_CHARS`].
     #[error("the field {0:?} is longer than the limit")]
     TooLong(ListColumn),
+    /// A status number below 0 or above the highest one (item 15).
+    #[error("the field {0:?} is not a status number")]
+    BadNumber(ListColumn),
+    /// The change marks loans returned but carries no moment, which only a command made
+    /// by hand lacks (item 18).
+    #[error("the change marks loans returned with no moment")]
+    NoMoment,
 }
 
 impl ItemList {
@@ -110,6 +120,50 @@ impl ItemList {
     }
 }
 
+/// The list of the Items of the families selected in the listing, as "Open as a batch"
+/// fills the box (item 1): their barcodes in listing order, or their Item numbers when
+/// one of them has a barcode the box cannot carry, so no Item is left out.
+///
+/// # Errors
+/// When storage fails.
+pub fn selection_list<L: CatalogListing + ?Sized>(
+    listing: &L,
+    heads: &[FamilyHead],
+) -> Result<(ListKind, String), CatalogReadError> {
+    let families = listing.families(heads)?;
+    let items: Vec<&ItemView> = families
+        .iter()
+        .flat_map(|family| &family.works)
+        .flat_map(|work| &work.instances)
+        .flat_map(|instance| &instance.items)
+        .collect();
+    Ok(listed(&items))
+}
+
+/// The box's text for `items`. A barcode that is empty or holds a space would not read
+/// back as itself (item 2), so then the whole list is of Item numbers.
+fn listed(items: &[&ItemView]) -> (ListKind, String) {
+    let barcodes: Option<Vec<&str>> = items
+        .iter()
+        .map(|item| {
+            item.barcode
+                .as_deref()
+                .filter(|barcode| !barcode.is_empty() && !barcode.contains(char::is_whitespace))
+        })
+        .collect();
+    match barcodes {
+        Some(barcodes) => (ListKind::Barcodes, barcodes.join("\n")),
+        None => (
+            ListKind::ItemNumbers,
+            items
+                .iter()
+                .map(|item| item.id.0.to_string())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
+    }
+}
+
 /// A field the list change sets (item 7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -136,6 +190,16 @@ pub enum ListColumn {
     ReplacementPrice,
     /// Acquisition date.
     AcquiredOn,
+    /// Lost status (part a2).
+    Lost,
+    /// Damaged status.
+    Damaged,
+    /// Withdrawn status.
+    Withdrawn,
+    /// Not-for-loan status.
+    NotForLoan,
+    /// Restricted status.
+    Restricted,
 }
 
 /// One field set on every Item of a list; `None` clears it (item 7).
@@ -164,6 +228,142 @@ pub enum ListSet {
     ReplacementPrice(Option<Money>),
     /// The acquisition date, or none.
     AcquiredOn(Option<Date>),
+    /// The lost status: 0 or a status number (items 15 and 16).
+    Lost(i64),
+    /// The damaged status.
+    Damaged(i64),
+    /// The withdrawn status.
+    Withdrawn(i64),
+    /// The not-for-loan status.
+    NotForLoan(i64),
+    /// The restricted status.
+    Restricted(i64),
+}
+
+impl ListColumn {
+    /// Every field, in the form's order.
+    pub const ALL: [Self; 11] = [
+        Self::HomeBranch,
+        Self::HoldingBranch,
+        Self::Policy,
+        Self::Location,
+        Self::Collection,
+        Self::CallNumber,
+        Self::CopyNumber,
+        Self::InventoryNumber,
+        Self::Price,
+        Self::ReplacementPrice,
+        Self::AcquiredOn,
+    ];
+
+    /// The statuses, in the form's order (item 15). They change by the circulation rules
+    /// and need the circulation permission as well (items 16 and 17).
+    pub const STATUSES: [Self; 5] = [
+        Self::Lost,
+        Self::Damaged,
+        Self::Withdrawn,
+        Self::NotForLoan,
+        Self::Restricted,
+    ];
+
+    /// Whether this is one of [`Self::STATUSES`].
+    #[must_use]
+    pub const fn is_status(self) -> bool {
+        matches!(
+            self,
+            Self::Lost | Self::Damaged | Self::Withdrawn | Self::NotForLoan | Self::Restricted
+        )
+    }
+
+    /// The field's name in the form and in the JSON of a result.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::HomeBranch => "home_branch",
+            Self::HoldingBranch => "holding_branch",
+            Self::Policy => "policy",
+            Self::Location => "location",
+            Self::Collection => "collection",
+            Self::CallNumber => "call_number",
+            Self::CopyNumber => "copy_number",
+            Self::InventoryNumber => "inventory_number",
+            Self::Price => "price",
+            Self::ReplacementPrice => "replacement_price",
+            Self::AcquiredOn => "acquired_on",
+            Self::Lost => "lost",
+            Self::Damaged => "damaged",
+            Self::Withdrawn => "withdrawn",
+            Self::NotForLoan => "not_for_loan",
+            Self::Restricted => "restricted",
+        }
+    }
+
+    /// Whether "Clear" empties the field: every Item keeps a branch and a policy, and a
+    /// status goes back to 0 rather than empty.
+    #[must_use]
+    pub const fn clears(self) -> bool {
+        !matches!(self, Self::HomeBranch | Self::HoldingBranch | Self::Policy) && !self.is_status()
+    }
+
+    /// The change a form asks of this field (item 7): `None` for "No change".
+    ///
+    /// # Errors
+    /// This column, when the value is not one the field takes (a price that is not
+    /// money, a date that is not `YYYY-MM-DD`, an id that is not a number) or "Clear"
+    /// is asked of a field that cannot be empty.
+    pub fn posted(self, choice: FormChoice<'_>) -> Result<Option<ListSet>, Self> {
+        let value = match choice {
+            FormChoice::Keep => return Ok(None),
+            FormChoice::Clear if !self.clears() => return Err(self),
+            FormChoice::Clear => None,
+            FormChoice::Set(value) => Some(value.trim()),
+        };
+        let id = |value: Option<&str>| -> Result<Option<i64>, Self> {
+            value
+                .map(|value| value.parse::<i64>().map_err(|_| self))
+                .transpose()
+        };
+        let text = |value: Option<&str>| value.map(str::to_owned);
+        let money = |value: Option<&str>| -> Result<Option<Money>, Self> {
+            value
+                .map(|value| crate::marc_mapping::items::cents(value).ok_or(self))
+                .transpose()
+        };
+        let set = match self {
+            Self::HomeBranch => ListSet::HomeBranch(BranchId(id(value)?.ok_or(self)?)),
+            Self::HoldingBranch => ListSet::HoldingBranch(BranchId(id(value)?.ok_or(self)?)),
+            Self::Policy => ListSet::Policy(PolicyId(id(value)?.ok_or(self)?)),
+            Self::Location => ListSet::Location(id(value)?.map(SublocationId)),
+            Self::Collection => ListSet::Collection(id(value)?.map(CollectionId)),
+            Self::CallNumber => ListSet::CallNumber(text(value)),
+            Self::CopyNumber => ListSet::CopyNumber(text(value)),
+            Self::InventoryNumber => ListSet::InventoryNumber(text(value)),
+            Self::Price => ListSet::Price(money(value)?),
+            Self::ReplacementPrice => ListSet::ReplacementPrice(money(value)?),
+            Self::AcquiredOn => ListSet::AcquiredOn(
+                value
+                    .map(|value| value.parse::<Date>().map_err(|_| self))
+                    .transpose()?,
+            ),
+            Self::Lost => ListSet::Lost(id(value)?.ok_or(self)?),
+            Self::Damaged => ListSet::Damaged(id(value)?.ok_or(self)?),
+            Self::Withdrawn => ListSet::Withdrawn(id(value)?.ok_or(self)?),
+            Self::NotForLoan => ListSet::NotForLoan(id(value)?.ok_or(self)?),
+            Self::Restricted => ListSet::Restricted(id(value)?.ok_or(self)?),
+        };
+        Ok(Some(set))
+    }
+}
+
+/// What a form asks of one field (item 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormChoice<'a> {
+    /// "No change".
+    Keep,
+    /// This value.
+    Set(&'a str),
+    /// "Clear".
+    Clear,
 }
 
 impl ListSet {
@@ -182,6 +382,23 @@ impl ListSet {
             Self::Price(_) => ListColumn::Price,
             Self::ReplacementPrice(_) => ListColumn::ReplacementPrice,
             Self::AcquiredOn(_) => ListColumn::AcquiredOn,
+            Self::Lost(_) => ListColumn::Lost,
+            Self::Damaged(_) => ListColumn::Damaged,
+            Self::Withdrawn(_) => ListColumn::Withdrawn,
+            Self::NotForLoan(_) => ListColumn::NotForLoan,
+            Self::Restricted(_) => ListColumn::Restricted,
+        }
+    }
+
+    /// The status number this change sets, for the statuses.
+    const fn status(&self) -> Option<i64> {
+        match self {
+            Self::Lost(number)
+            | Self::Damaged(number)
+            | Self::Withdrawn(number)
+            | Self::NotForLoan(number)
+            | Self::Restricted(number) => Some(*number),
+            _ => None,
         }
     }
 
@@ -209,6 +426,11 @@ impl ListSet {
             Self::Price(price) => fields.price = *price,
             Self::ReplacementPrice(price) => fields.replacement_price = *price,
             Self::AcquiredOn(day) => fields.acquired_on = day.map(|day| day.to_string()),
+            Self::Lost(number) => fields.status.lost = *number,
+            Self::Damaged(number) => fields.status.damaged = *number,
+            Self::Withdrawn(number) => fields.status.withdrawn = *number,
+            Self::NotForLoan(number) => fields.status.not_for_loan = *number,
+            Self::Restricted(number) => fields.status.restricted = *number,
         }
     }
 }
@@ -239,6 +461,8 @@ pub struct ListedFields {
     /// Acquisition date, as stored: `YYYY-MM-DD` when Elzevir wrote it, as the source
     /// had it when a switch brought it.
     pub acquired_on: Option<String>,
+    /// The status numbers (part a2).
+    pub status: ItemStatus,
 }
 
 impl ListedFields {
@@ -279,6 +503,23 @@ impl ListedFields {
                 ListColumn::AcquiredOn,
                 self.acquired_on != after.acquired_on,
             ),
+            (ListColumn::Lost, self.status.lost != after.status.lost),
+            (
+                ListColumn::Damaged,
+                self.status.damaged != after.status.damaged,
+            ),
+            (
+                ListColumn::Withdrawn,
+                self.status.withdrawn != after.status.withdrawn,
+            ),
+            (
+                ListColumn::NotForLoan,
+                self.status.not_for_loan != after.status.not_for_loan,
+            ),
+            (
+                ListColumn::Restricted,
+                self.status.restricted != after.status.restricted,
+            ),
         ];
         pairs
             .into_iter()
@@ -287,23 +528,89 @@ impl ListedFields {
     }
 }
 
+/// What a list change does to the loans of its Items (item 18).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ListLoans {
+    /// The loans stay as they are.
+    #[default]
+    Kept,
+    /// Each loan of a listed Item ends, returned at the Item's branch with no check-in:
+    /// no fine is calculated and no hold is filled. Koha: `mark_items_returned`.
+    MarkedReturned,
+}
+
 /// A change of the catalog fields of the Items of a list (item 8).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemListChange {
     /// The Items, as the report read them, each once.
     pub items: Vec<ItemId>,
-    /// What changes, each field once.
+    /// What changes, each field once; may be empty when the loans are marked returned.
     pub set: Vec<ListSet>,
+    /// What happens to the loans (part a2). Older commands leave them.
+    #[serde(default)]
+    pub loans: ListLoans,
+    /// When, in the library's time zone: the moment a status takes, and of any charge
+    /// a loss makes (part a2). Older commands have none and change no status.
+    #[serde(default)]
+    pub at: Option<Zoned>,
 }
 
 impl ItemListChange {
     /// A change of `items`, with its rules checked: some Items, at most [`MAX_LIST`],
     /// each once; some fields, each once; texts not empty (an empty text clears) and up
-    /// to [`MAX_FIELD_CHARS`].
+    /// to [`MAX_FIELD_CHARS`]; status numbers from 0 to [`MAX_STATUS_NUMBER`].
     ///
     /// # Errors
     /// The [`ListRefusal`] that applies.
-    pub fn new(items: Vec<ItemId>, set: Vec<ListSet>) -> Result<Self, ListRefusal> {
+    pub fn new(items: Vec<ItemId>, set: Vec<ListSet>, at: Zoned) -> Result<Self, ListRefusal> {
+        Self::checked(items, set, ListLoans::Kept, Some(at))
+    }
+
+    /// A change of `items` that also does `loans` to their loans: with
+    /// [`ListLoans::MarkedReturned`], `set` may be empty (item 18).
+    ///
+    /// # Errors
+    /// As [`ItemListChange::new`].
+    pub fn with_loans(
+        items: Vec<ItemId>,
+        set: Vec<ListSet>,
+        loans: ListLoans,
+        at: Zoned,
+    ) -> Result<Self, ListRefusal> {
+        Self::checked(items, set, loans, Some(at))
+    }
+
+    /// This change with its rules checked again, as the writer does for a command that
+    /// may come from anywhere that serializes one.
+    ///
+    /// # Errors
+    /// The [`ListRefusal`] that applies; a status with no moment, which only a command
+    /// made by hand carries, is refused as not a status number, and returns with no
+    /// moment as [`ListRefusal::NoMoment`].
+    pub fn rechecked(&self) -> Result<Self, ListRefusal> {
+        if self.at.is_none() {
+            if let Some(status) = self.set.iter().find(|change| change.column().is_status()) {
+                return Err(ListRefusal::BadNumber(status.column()));
+            }
+            if self.loans == ListLoans::MarkedReturned {
+                return Err(ListRefusal::NoMoment);
+            }
+        }
+        Self::checked(
+            self.items.clone(),
+            self.set.clone(),
+            self.loans,
+            self.at.clone(),
+        )
+    }
+
+    fn checked(
+        items: Vec<ItemId>,
+        set: Vec<ListSet>,
+        loans: ListLoans,
+        at: Option<Zoned>,
+    ) -> Result<Self, ListRefusal> {
         let mut distinct: Vec<ItemId> = Vec::with_capacity(items.len());
         let mut seen = std::collections::HashSet::new();
         for item in items {
@@ -320,7 +627,7 @@ impl ItemListChange {
                 max: MAX_LIST,
             });
         }
-        if set.is_empty() {
+        if set.is_empty() && loans == ListLoans::Kept {
             return Err(ListRefusal::NothingToChange);
         }
         let mut columns = std::collections::HashSet::new();
@@ -335,12 +642,28 @@ impl ItemListChange {
             {
                 return Err(ListRefusal::TooLong(change.column()));
             }
+            if change
+                .status()
+                .is_some_and(|number| !(0..=MAX_STATUS_NUMBER).contains(&number))
+            {
+                return Err(ListRefusal::BadNumber(change.column()));
+            }
             checked.push(cleared_if_blank(change));
         }
         Ok(Self {
             items: distinct,
             set: checked,
+            loans,
+            at,
         })
+    }
+
+    /// Whether this change needs the circulation permission as well as cataloguing:
+    /// it changes a status (item 17) or marks loans returned (item 18).
+    #[must_use]
+    pub fn needs_circulation(&self) -> bool {
+        self.loans == ListLoans::MarkedReturned
+            || self.set.iter().any(|change| change.column().is_status())
     }
 }
 
@@ -364,10 +687,16 @@ fn cleared_if_blank(change: ListSet) -> ListSet {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "result")]
 pub enum ItemResult {
-    /// These fields changed.
+    /// These fields changed, or the loan was marked returned.
     Changed {
-        /// The fields, in [`ListColumn`] order.
+        /// The fields, in [`ListColumn`] order; empty when only the loan was returned.
         columns: Vec<ListColumn>,
+        /// What a change of the lost status did by the circulation rules (item 16).
+        #[serde(default)]
+        circulation: ItemStatusChanged,
+        /// Whether the Item's loan was marked returned (item 18).
+        #[serde(default)]
+        returned: bool,
     },
     /// The new values were the ones it had.
     Unchanged,
@@ -432,6 +761,12 @@ pub enum ListLine {
 mod tests {
     use super::*;
 
+    fn now() -> Zoned {
+        "2026-12-11T09:00:00-03:00[America/Sao_Paulo]"
+            .parse()
+            .unwrap()
+    }
+
     #[test]
     fn a_barcode_list_splits_on_spaces_and_lines_and_keeps_each_once() {
         let list =
@@ -441,6 +776,42 @@ mod tests {
         // Case is kept: the store matches without regard to it.
         let list = ItemList::read(ListKind::Barcodes, "abc ABC").unwrap();
         assert_eq!(list.entries, ["abc", "ABC"]);
+    }
+
+    fn view(id: i64, barcode: Option<&str>) -> ItemView {
+        ItemView {
+            id: ItemId(id),
+            barcode: barcode.map(str::to_owned),
+            inventory_number: None,
+            home_branch: BranchId(1),
+            policy: PolicyId(1),
+            call_number: None,
+            location: None,
+            collection: None,
+            status: ItemStatus::default(),
+            due: None,
+            movement: crate::catalog::Movement::default(),
+            acquired_on: None,
+        }
+    }
+
+    #[test]
+    fn a_selection_opens_as_barcodes_or_as_numbers_when_one_cannot_be_typed() {
+        let (a, b) = (view(4, Some("LV01")), view(9, Some("lv02")));
+        assert_eq!(
+            listed(&[&a, &b]),
+            (ListKind::Barcodes, "LV01\nlv02".to_owned())
+        );
+        for odd in [None, Some(""), Some("LV 03")] {
+            let c = view(12, odd);
+            assert_eq!(
+                listed(&[&a, &b, &c]),
+                (ListKind::ItemNumbers, "4\n9\n12".to_owned())
+            );
+        }
+        // An empty selection reads as an empty list, which the reading refuses.
+        let (kind, text) = listed(&[]);
+        assert_eq!(ItemList::read(kind, &text), Err(ListRefusal::Empty));
     }
 
     #[test]
@@ -482,6 +853,7 @@ mod tests {
         let change = ItemListChange::new(
             vec![ItemId(3), ItemId(1), ItemId(3)],
             vec![ListSet::CallNumber(Some("  869.3 A1  ".to_owned()))],
+            now(),
         )
         .unwrap();
         assert_eq!(change.items, [ItemId(3), ItemId(1)]);
@@ -490,27 +862,87 @@ mod tests {
             [ListSet::CallNumber(Some("869.3 A1".to_owned()))]
         );
         assert_eq!(
-            ItemListChange::new(vec![ItemId(1)], vec![]),
+            ItemListChange::new(vec![ItemId(1)], vec![], now()),
             Err(ListRefusal::NothingToChange)
         );
         assert_eq!(
-            ItemListChange::new(vec![], vec![ListSet::Price(None)]),
+            ItemListChange::new(vec![], vec![ListSet::Price(None)], now()),
             Err(ListRefusal::Empty)
         );
         assert_eq!(
             ItemListChange::new(
                 vec![ItemId(1)],
-                vec![ListSet::Price(None), ListSet::Price(Some(Money(100)))]
+                vec![ListSet::Price(None), ListSet::Price(Some(Money(100)))],
+                now()
             ),
             Err(ListRefusal::FieldTwice(ListColumn::Price))
         );
         assert_eq!(
             ItemListChange::new(
                 vec![ItemId(1)],
-                vec![ListSet::CopyNumber(Some("x".repeat(MAX_FIELD_CHARS + 1)))]
+                vec![ListSet::CopyNumber(Some("x".repeat(MAX_FIELD_CHARS + 1)))],
+                now()
             ),
             Err(ListRefusal::TooLong(ListColumn::CopyNumber))
         );
+    }
+
+    #[test]
+    fn a_status_takes_0_to_99_and_needs_the_circulation_permission() {
+        let catalog =
+            ItemListChange::new(vec![ItemId(1)], vec![ListSet::Price(None)], now()).unwrap();
+        assert!(!catalog.needs_circulation());
+        assert_eq!(catalog.at, Some(now()));
+        for number in [0, 1, MAX_STATUS_NUMBER] {
+            let change =
+                ItemListChange::new(vec![ItemId(1)], vec![ListSet::Lost(number)], now()).unwrap();
+            assert!(change.needs_circulation());
+        }
+        for (set, column) in [
+            (ListSet::Withdrawn(-1), ListColumn::Withdrawn),
+            (
+                ListSet::Restricted(MAX_STATUS_NUMBER + 1),
+                ListColumn::Restricted,
+            ),
+        ] {
+            assert_eq!(
+                ItemListChange::new(vec![ItemId(1)], vec![set], now()),
+                Err(ListRefusal::BadNumber(column))
+            );
+        }
+        assert_eq!(
+            ListColumn::Damaged.posted(FormChoice::Set("3")),
+            Ok(Some(ListSet::Damaged(3)))
+        );
+        assert_eq!(
+            ListColumn::Damaged.posted(FormChoice::Clear),
+            Err(ListColumn::Damaged)
+        );
+        assert!(ListColumn::STATUSES.iter().all(|column| column.is_status()));
+        assert!(!ListColumn::ALL.iter().any(|column| column.is_status()));
+    }
+
+    #[test]
+    fn marking_loans_returned_is_a_change_of_its_own_for_the_desk() {
+        let returns =
+            ItemListChange::with_loans(vec![ItemId(1)], vec![], ListLoans::MarkedReturned, now())
+                .unwrap();
+        assert!(returns.needs_circulation());
+        assert_eq!(returns.rechecked(), Ok(returns.clone()));
+        assert_eq!(
+            ItemListChange::with_loans(vec![ItemId(1)], vec![], ListLoans::Kept, now()),
+            Err(ListRefusal::NothingToChange)
+        );
+        let by_hand = ItemListChange {
+            at: None,
+            ..returns.clone()
+        };
+        assert_eq!(by_hand.rechecked(), Err(ListRefusal::NoMoment));
+        // A command logged before part a2 reads back with its loans kept.
+        let logged = serde_json::json!({ "items": [1], "set": [{ "price": null }] });
+        let older: ItemListChange = serde_json::from_value(logged).unwrap();
+        assert_eq!(older.loans, ListLoans::Kept);
+        assert!(!older.needs_circulation());
     }
 
     #[test]
@@ -518,9 +950,53 @@ mod tests {
         let change = ItemListChange::new(
             vec![ItemId(1)],
             vec![ListSet::CopyNumber(Some("  ".to_owned()))],
+            now(),
         )
         .unwrap();
         assert_eq!(change.set, [ListSet::CopyNumber(None)]);
+    }
+
+    #[test]
+    fn a_form_choice_becomes_a_change_or_names_its_field() {
+        assert_eq!(ListColumn::Price.posted(FormChoice::Keep), Ok(None));
+        assert_eq!(
+            ListColumn::Price.posted(FormChoice::Set(" 12,50 ")),
+            Ok(Some(ListSet::Price(Some(Money(1250)))))
+        );
+        assert_eq!(
+            ListColumn::Price.posted(FormChoice::Set("doze")),
+            Err(ListColumn::Price)
+        );
+        assert_eq!(
+            ListColumn::AcquiredOn.posted(FormChoice::Set("2026-03-09")),
+            Ok(Some(ListSet::AcquiredOn(Some(jiff::civil::date(
+                2026, 3, 9
+            )))))
+        );
+        assert_eq!(
+            ListColumn::AcquiredOn.posted(FormChoice::Set("9/3/2026")),
+            Err(ListColumn::AcquiredOn)
+        );
+        assert_eq!(
+            ListColumn::Location.posted(FormChoice::Clear),
+            Ok(Some(ListSet::Location(None)))
+        );
+        assert_eq!(
+            ListColumn::Policy.posted(FormChoice::Clear),
+            Err(ListColumn::Policy)
+        );
+        assert_eq!(
+            ListColumn::HomeBranch.posted(FormChoice::Set("3")),
+            Ok(Some(ListSet::HomeBranch(BranchId(3))))
+        );
+        assert_eq!(
+            ListColumn::HomeBranch.posted(FormChoice::Set("x")),
+            Err(ListColumn::HomeBranch)
+        );
+        assert_eq!(
+            ListColumn::CallNumber.posted(FormChoice::Clear),
+            Ok(Some(ListSet::CallNumber(None)))
+        );
     }
 
     #[test]
@@ -537,6 +1013,7 @@ mod tests {
             price: Some(Money(1250)),
             replacement_price: None,
             acquired_on: None,
+            status: ItemStatus::default(),
         };
         let mut after = before.clone();
         for change in [
@@ -544,12 +1021,18 @@ mod tests {
             ListSet::CopyNumber(None),
             ListSet::Price(Some(Money(990))),
             ListSet::HoldingBranch(BranchId(2)),
+            ListSet::Damaged(0),
+            ListSet::Lost(2),
         ] {
             change.apply(&mut after);
         }
         assert_eq!(
             before.changed(&after),
-            [ListColumn::HoldingBranch, ListColumn::Price]
+            [
+                ListColumn::HoldingBranch,
+                ListColumn::Price,
+                ListColumn::Lost
+            ]
         );
         assert!(before.changed(&before).is_empty());
     }

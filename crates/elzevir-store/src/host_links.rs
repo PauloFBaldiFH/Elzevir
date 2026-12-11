@@ -9,12 +9,15 @@
 use std::collections::BTreeSet;
 
 use elzevir_app::hosts::{ControlNumber, host_keys, own_control_number, part_keys, resolve};
+use elzevir_app::search::REINDEX_INSTANCE;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
 use crate::schema::PARTS_VERSION;
 use crate::statements::read_statements;
+use crate::writer::WriteTx;
 
 /// Which kind of entry an Instance (the owner) holds: its hosts (`773`) or the parts it
 /// names (`774`). The other Instance is the target.
@@ -117,6 +120,16 @@ impl Side {
         }
     }
 
+    /// The parts whose hosts changed when `owner`'s links on this side did: the owner
+    /// itself for its host entries, the parts that came or went for the parts it names.
+    fn reindexed(self, owner: i64, moved: &Relinked) -> BTreeSet<i64> {
+        match self {
+            Side::Hosts if moved.changed => BTreeSet::from([owner]),
+            Side::Hosts => BTreeSet::new(),
+            Side::Parts => moved.targets.clone(),
+        }
+    }
+
     /// Whether linking `owner` to `target` would make an Instance part of itself (item 4).
     fn closes_circle(
         self,
@@ -149,7 +162,8 @@ pub(crate) fn refresh(
     set_number(connection, instance, own.as_ref())?;
     for side in Side::BOTH {
         index(connection, side, instance, statements)?;
-        relink(connection, side, instance)?;
+        let moved = relink(connection, side, instance)?;
+        queue_reindex(connection, &side.reindexed(instance, &moved))?;
     }
     if before == own {
         return Ok(());
@@ -161,12 +175,14 @@ pub(crate) fn refresh(
         }
         owners.remove(&instance);
         for owner in owners {
-            if relink(connection, side, owner)? {
+            let moved = relink(connection, side, owner)?;
+            if moved.changed {
                 connection.execute(
                     "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
                     params![owner],
                 )?;
             }
+            queue_reindex(connection, &side.reindexed(owner, &moved))?;
         }
     }
     Ok(())
@@ -254,11 +270,18 @@ fn index(
     Ok(())
 }
 
+/// What resolving an owner's entries again changed.
+struct Relinked {
+    /// Whether any link changed, its entry number included.
+    changed: bool,
+    /// The targets that gained or lost their link to the owner.
+    targets: BTreeSet<i64>,
+}
+
 /// Resolves every entry `owner` holds on `side` again (item 8). An entry stays unlinked
 /// when its keys name no single record, name the owner itself, name an Instance already
-/// linked by an earlier entry, or would make an Instance part of itself (item 4). Returns
-/// whether any link changed.
-fn relink(connection: &Connection, side: Side, owner: i64) -> Result<bool, StoreError> {
+/// linked by an earlier entry, or would make an Instance part of itself (item 4).
+fn relink(connection: &Connection, side: Side, owner: i64) -> Result<Relinked, StoreError> {
     let before = links(connection, side, owner)?;
     connection.execute(side.delete_links(), params![owner])?;
     let mut chosen = BTreeSet::new();
@@ -274,7 +297,47 @@ fn relink(connection: &Connection, side: Side, owner: i64) -> Result<bool, Store
         chosen.insert(target);
         connection.execute(side.insert_link(), params![owner, entry, target])?;
     }
-    Ok(links(connection, side, owner)? != before)
+    let after = links(connection, side, owner)?;
+    let targets = |links: &[(i64, i64)]| -> BTreeSet<i64> {
+        links.iter().map(|&(_, target)| target).collect()
+    };
+    Ok(Relinked {
+        changed: after != before,
+        targets: targets(&before)
+            .symmetric_difference(&targets(&after))
+            .copied()
+            .collect(),
+    })
+}
+
+/// Queues `parts` for the index once the command commits, under the command's audit row,
+/// since a part's document holds its hosts (item 25). Outside a command (no audit row yet)
+/// nothing is queued: the index is rebuilt from scratch then.
+fn queue_reindex(connection: &Connection, parts: &BTreeSet<i64>) -> Result<(), StoreError> {
+    for part in parts {
+        connection
+            .prepare_cached(
+                "INSERT INTO effect_outbox (audit_seq, kind, payload)
+                 SELECT max(seq), ?1, json_object('instance', ?2) FROM audit_log
+                 HAVING count(*) > 0",
+            )?
+            .execute(params![REINDEX_INSTANCE, part])?;
+    }
+    Ok(())
+}
+
+/// Queues every part of `host` for the index, by either field: a change to its title
+/// changes theirs (item 25).
+pub(crate) fn reindex_parts(tx: &WriteTx<'_>, host: InstanceId) -> Result<(), StoreError> {
+    tx.connection().execute(
+        "INSERT INTO effect_outbox (audit_seq, kind, payload)
+         SELECT ?1, ?2, json_object('instance', part_id)
+         FROM (SELECT part_id FROM instance_hosts WHERE host_id = ?3
+               UNION SELECT part_id FROM instance_parts WHERE host_id = ?3)
+         ORDER BY part_id",
+        params![tx.audit_seq(), REINDEX_INSTANCE, host.0],
+    )?;
+    Ok(())
 }
 
 /// The stored keys of each entry `owner` holds on `side`, in entry order.

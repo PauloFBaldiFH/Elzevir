@@ -101,6 +101,11 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.currencies_manage` permission.
     Currencies,
+    /// May add, edit and delete vendors and their contacts
+    /// (docs/specs/acquisitions/vendors.md, item 8).
+    ///
+    /// Koha: the `acquisition.vendors_manage` permission.
+    Vendors,
     /// May add, edit, lock and delete budgets and close the year
     /// (docs/specs/acquisitions/budgets.md, item 15).
     ///
@@ -119,13 +124,14 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
         Self::NewsAndPages,
         Self::PurchaseSuggestions,
         Self::Currencies,
+        Self::Vendors,
         Self::Budgets,
         Self::Funds,
         Self::AllFunds,
@@ -167,6 +173,7 @@ impl Permission {
             Self::ReceiveIssues => "receive_issues",
             Self::PurchaseSuggestions => "purchase_suggestions",
             Self::Currencies => "currencies",
+            Self::Vendors => "vendors",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
@@ -196,6 +203,7 @@ impl Permission {
             "receive_issues" => Some(Self::ReceiveIssues),
             "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             "currencies" => Some(Self::Currencies),
+            "vendors" => Some(Self::Vendors),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
@@ -205,8 +213,9 @@ impl Permission {
 
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
-    /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b), which the command line
-    /// still gives along with it, as migrations 91, 108, 117, 120, 133, 139, 142 and 144 did
+    /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a), which
+    /// the command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
+    /// 142, 144 and 152 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
@@ -223,6 +232,7 @@ impl Permission {
                 Self::DeleteSubscriptions,
                 Self::ReceiveIssues,
                 Self::Currencies,
+                Self::Vendors,
                 Self::Budgets,
                 Self::Funds,
                 Self::AllFunds,

@@ -15,13 +15,20 @@ them and the decisions it rests on.
 ## What the rulesets already guarantee
 
 The `main` branch has two active rulesets. Together they require a pull request,
-forbid deletion and force pushes, and require seven checks with "up to date before
-merging" (`strict_required_status_checks_policy: true`):
+forbid deletion and force pushes, and require four checks with "up to date before
+merging" (`strict_required_status_checks_policy: true`). All four are jobs of the fast,
+Ubuntu-only pull request workflow ([`ci.yml`](../../.github/workflows/ci.yml)):
 
 - `fmt, clippy, layers, file size, deny`
 - `Koha extraction is up to date`
 - `browser smoke test`
-- `test (linux-x86_64)`, `test (linux-arm64)`, `test (windows-x86_64)`, `test (windows-arm64)`
+- `test (linux-x86_64)`
+
+The tests on Linux ARM64, Windows x86_64 and Windows ARM64, the desktop window on
+Windows and macOS, release builds and packages run after the merge
+([`main.yml`](../../.github/workflows/main.yml), `desktop.yml`, `desktop-bundle.yml`,
+`release.yml`) and do not block merges. A failure there shows on the commit in `main`
+and is fixed with a new pull request.
 
 The strict policy is what makes concurrent merges safe: a pull request can only merge
 when its last CI run tested exactly the result of merging it into the current `main`.

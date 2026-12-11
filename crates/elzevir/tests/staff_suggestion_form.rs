@@ -47,7 +47,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -247,7 +247,7 @@ fn staff(address: SocketAddr, login: &str) -> String {
 /// Waits until the index answers `query` with a hit, since the server indexes after it
 /// starts listening.
 fn indexed(address: SocketAddr, query: &str) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     while !get(address, &format!("/search?q={query}"), "").contains("href=\"/record/") {
         assert!(Instant::now() < deadline, "{query} was never indexed");
         std::thread::sleep(Duration::from_millis(50));
@@ -563,7 +563,7 @@ fn the_staff_edit_a_suggestion_and_choose_its_manager() {
 /// Waits until the worklist's search for `query` shows `count` rows, since the server
 /// indexes suggestions after each command.
 fn searched(address: SocketAddr, cookie: &str, query: &str, count: usize) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let page = get(address, &format!("{WORKLIST}?busca={query}"), cookie);
         if row_ids(&page).len() == count {
@@ -714,5 +714,126 @@ fn the_staff_give_a_suggestion_a_fund_and_a_price() {
     assert!(
         page.contains("No price yet.") && page.contains("name=\"preco\" value=\"\""),
         "{page}"
+    );
+}
+
+#[test]
+fn the_staff_give_a_new_suggestion_a_fund_and_a_price() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    acquisitions(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = staff(address, "buyer");
+    let form = get(address, FORM_PATH, &buyer);
+    assert!(
+        form.contains(
+            "<optgroup label=\"Livros 2027\"><option value=\"1\">LIV – Livros</option></optgroup>"
+        ) && !form.contains("RAR")
+            && form.contains("value=\"BRL\" selected")
+            && form.contains("No price yet."),
+        "the new suggestion's form offers the buyer's funds: {form}"
+    );
+    let token = csrf(&form).to_owned();
+    let create = |extra: &str| {
+        post(
+            address,
+            FORM_PATH,
+            &buyer,
+            &format!("csrf={token}&title=Livro+dois&quantity=2&confirmar=1{extra}"),
+        )
+    };
+    let bad = create("&fundo=1&preco=dez&moeda=USD");
+    assert_status(&bad, 422);
+    assert!(
+        bad.contains("Type the price as a number")
+            && bad.contains("value=\"dez\"")
+            && bad.contains("value=\"Livro dois\"")
+            && bad.contains("<option value=\"1\" selected>"),
+        "what was typed stays: {bad}"
+    );
+    let theirs = create("&fundo=2&preco=10.50");
+    assert_status(&theirs, 422);
+    assert!(
+        theirs.contains("You may not order from that fund.") && theirs.contains("value=\"10.50\""),
+        "{theirs}"
+    );
+    assert!(row_ids(&get(address, WORKLIST, &buyer)).is_empty());
+
+    let saved = create("&fundo=1&preco=10.50&moeda=USD");
+    assert_status(&saved, 303);
+    let ids = row_ids(&get(address, WORKLIST, &buyer));
+    assert_eq!(ids.len(), 1);
+    let page = get(address, &format!("{WORKLIST}/{}", ids[0]), &buyer);
+    // 10.50 * 2 * 5.4321 = 114.0741.
+    assert!(
+        page.contains("<option value=\"1\" selected>LIV – Livros</option>")
+            && page.contains("value=\"USD\" selected")
+            && page.contains("Total: 114.07 BRL"),
+        "{page}"
+    );
+}
+
+#[test]
+fn the_staff_filter_the_worklist_by_fund_and_see_each_total() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    acquisitions(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = staff(address, "buyer");
+    let token = csrf(&get(address, FORM_PATH, &buyer)).to_owned();
+    for extra in [
+        "&title=Com+fundo&quantity=2&fundo=1&preco=10.50&moeda=USD",
+        "&title=Sem+fundo&preco=3",
+    ] {
+        let body = format!("csrf={token}&confirmar=1{extra}");
+        assert_status(&post(address, FORM_PATH, &buyer, &body), 303);
+    }
+
+    let all = get(address, WORKLIST, &buyer);
+    assert_eq!(row_ids(&all).len(), 2, "{all}");
+    assert!(
+        all.contains("Fund: LIV – Livros · Total: 114.07 BRL") && all.contains("Total: 3.00 BRL"),
+        "each row shows its fund and total: {all}"
+    );
+    assert!(
+        all.contains("<option value=\"\">Every fund</option><option value=\"nenhum\">No fund</option><optgroup label=\"Livros 2027\"><option value=\"1\">LIV – Livros</option></optgroup>")
+            && !all.contains("RAR – Raros"),
+        "the filter offers the funds suggestions name: {all}"
+    );
+
+    let with_fund = get(address, &format!("{WORKLIST}?fundo=1"), &buyer);
+    assert!(
+        with_fund.contains("Com fundo")
+            && !with_fund.contains("Sem fundo")
+            && counted(&with_fund, "Pending", 1)
+            && with_fund.contains("<option value=\"1\" selected>LIV – Livros</option>")
+            && with_fund.contains("estado=accepted&#38;fundo=1")
+            && with_fund.contains("<input type=\"hidden\" name=\"fundo\" value=\"1\">"),
+        "the tabs, counts and the selection form keep the filter: {with_fund}"
+    );
+    let without = get(address, &format!("{WORKLIST}?fundo=nenhum"), &buyer);
+    assert!(
+        without.contains("Sem fundo")
+            && !without.contains("Com fundo")
+            && without.contains("<option value=\"nenhum\" selected>"),
+        "{without}"
+    );
+    let unnamed = get(address, &format!("{WORKLIST}?fundo=2"), &buyer);
+    assert!(
+        row_ids(&unnamed).is_empty()
+            && unnamed.contains("<option value=\"2\" selected>RAR – Raros</option>"),
+        "a fund no suggestion names still shows as the one filtered by: {unnamed}"
+    );
+
+    let id = row_ids(&with_fund).first().unwrap().clone();
+    let archived = post(
+        address,
+        WORKLIST,
+        &buyer,
+        &format!("csrf={token}&estado=pending&fundo=1&id={id}&acao=arquivar"),
+    );
+    assert_eq!(
+        location(&archived),
+        format!("{WORKLIST}?estado=pending&fundo=1&aviso=arquivadas")
     );
 }

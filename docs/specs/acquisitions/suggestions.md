@@ -116,7 +116,7 @@ The order line made from a suggestion and the receipt that makes it available be
     - the patron, branch, Instance and staff accounts through the keys the switch already keeps, or none when Koha's row is gone or was not brought, counted in the report;
     - the reader's and staff reasons as text, and the `OPAC_SUG` and `SUGGEST` authorised values as the two reason lists (item 13);
     - the format through the library's translation of Koha item types ([complete BIBFRAME](../catalog/complete-bibframe.md), item 23e) when the code has one, otherwise none, counted in the report;
-    - Koha's `budgetid`, `price`, `currency` and `total` wait for task 11.3, whose switch reads them again; the report counts the suggestions that carry them;
+    - Koha's `budgetid`, `price` and `currency` as the suggestion's fund, price and currency, with the total computed again ([budgets, funds and currencies](budgets.md), item 22);
     - text longer than item 1 allows is cut at the limit and counted, and so is text with a control character item 1 refuses, which is taken out;
     - Koha's `managedby` is both the account of the last status change and the manager (item 19), since Koha keeps one column for both; `lastmodificationby` and `lastmodificationdate` are the last edit. A staff number whose account the switch does not bring (no login, or not staff) comes as none, counted;
     - the year is `publicationyear`, or `copyrightdate` when that is empty or 0; a year or quantity of 0 is none, and one outside item 1's limits comes as none, counted; `collectiontitle` is the series; `volumedesc`, which no field keeps, is counted;

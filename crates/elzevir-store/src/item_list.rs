@@ -5,12 +5,14 @@
 
 use std::collections::HashMap;
 
+use elzevir_app::catalog::ItemStatus;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_list::{
-    FoundItem, ItemList, ItemListChange, ItemResult, ListKind, ListLine, ListedFields,
-    ListedOutcome,
+    FoundItem, ItemList, ItemListChange, ItemResult, ListColumn, ListKind, ListLine, ListLoans,
+    ListedFields, ListedOutcome,
 };
+use elzevir_app::item_status::ItemStatusChanged;
 use elzevir_app::items::ItemFields;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
@@ -35,7 +37,8 @@ pub(crate) fn change_item_list(
     change: &ItemListChange,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     // The command may come from anywhere that serializes one: its rules hold here too.
-    let change = ItemListChange::new(change.items.clone(), change.set.clone())
+    let change = change
+        .rechecked()
         .map_err(|refusal| refused(CatalogRefusal::ItemList(refusal)))?;
     let connection = tx.connection();
     let mut outcomes = Vec::with_capacity(change.items.len());
@@ -59,16 +62,24 @@ pub(crate) fn change_item_list(
             problems.push((column, problem));
         })?;
         let columns = listed.fields.changed(&after);
-        let result = if !problems.is_empty() {
-            ItemResult::Refused { problems }
-        } else if columns.is_empty() {
-            ItemResult::Unchanged
-        } else {
-            write(connection, item, &after).map_err(StoreError::from)?;
-            if !changed_instances.contains(&listed.instance) {
-                changed_instances.push(listed.instance);
+        let result = if problems.is_empty() {
+            let (columns, circulation, returned) =
+                apply(connection, &change, item, &listed.fields, &after, columns)
+                    .map_err(StoreError::from)?;
+            if columns.is_empty() && !returned {
+                ItemResult::Unchanged
+            } else {
+                if !changed_instances.contains(&listed.instance) {
+                    changed_instances.push(listed.instance);
+                }
+                ItemResult::Changed {
+                    columns,
+                    circulation,
+                    returned,
+                }
             }
-            ItemResult::Changed { columns }
+        } else {
+            ItemResult::Refused { problems }
         };
         outcomes.push(ListedOutcome {
             item,
@@ -82,6 +93,66 @@ pub(crate) fn change_item_list(
         record_changed(tx, instance)?;
     }
     Ok(CatalogOutput::ItemListChanged(outcomes))
+}
+
+/// Writes one Item that passed its checks: the fields that differ, what a change of the
+/// lost status does by the circulation rules (item 16), then its loan marked returned
+/// when the change says so (item 18), as Koha's `batch_update` does in that order.
+fn apply(
+    connection: &Connection,
+    change: &ItemListChange,
+    item: ItemId,
+    before: &ListedFields,
+    after: &ListedFields,
+    columns: Vec<ListColumn>,
+) -> rusqlite::Result<(Vec<ListColumn>, ItemStatusChanged, bool)> {
+    let at = change.at.as_ref().map(ToString::to_string);
+    let mut circulation = ItemStatusChanged::default();
+    if !columns.is_empty() {
+        write(connection, item, before, after, at.as_deref())?;
+        if let Some(moment) = &change.at
+            && before.status.lost != after.status.lost
+        {
+            circulation = crate::item_status::lost_in_batch(
+                connection,
+                item,
+                before.status.lost,
+                after.status.lost,
+                moment,
+            )?;
+        }
+    }
+    let returned = match (change.loans, at) {
+        (ListLoans::MarkedReturned, Some(at)) => {
+            mark_returned(connection, item, &at, after.holding_branch)?
+        }
+        _ => false,
+    };
+    Ok((columns, circulation, returned))
+}
+
+/// Ends the loan of `item`, if it has one, returned at its branch with no check-in: no
+/// fine is calculated or closed, no hold is filled and no notice is sent. A loss the same
+/// change made has already ended it.
+///
+/// Koha: `C4::Circulation::MarkIssueReturned`, as `Koha::Items::batch_update` calls it
+/// for `mark_items_returned`.
+fn mark_returned(
+    connection: &Connection,
+    item: ItemId,
+    at: &str,
+    branch: BranchId,
+) -> rusqlite::Result<bool> {
+    let loan: Option<i64> = connection
+        .query_row("SELECT id FROM loans WHERE item_id = ?1", [item.0], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    let Some(loan) = loan else {
+        return Ok(false);
+    };
+    crate::returns::close_loan(connection, loan, at, branch)?;
+    Ok(true)
 }
 
 /// The places of `fields`, as the grid's rule checks them.
@@ -106,7 +177,8 @@ fn listed(connection: &Connection, item: ItemId) -> Result<Option<Listed>, rusql
         .prepare_cached(
             "SELECT instance_id, barcode, inventory_number, home_branch, holding_branch,
                     policy_id, sublocation_id, collection_id, call_number, copy_number,
-                    price_cents, replacement_price_cents, acquired_on
+                    price_cents, replacement_price_cents, acquired_on,
+                    not_for_loan, damaged, lost, withdrawn, restricted
              FROM items WHERE id = ?1",
         )?
         .query_row(params![item.0], |row| {
@@ -129,14 +201,29 @@ fn listed(connection: &Connection, item: ItemId) -> Result<Option<Listed>, rusql
                     price: row.get::<_, Option<i64>>(10)?.map(Money),
                     replacement_price: row.get::<_, Option<i64>>(11)?.map(Money),
                     acquired_on: row.get(12)?,
+                    status: ItemStatus {
+                        not_for_loan: row.get(13)?,
+                        damaged: row.get(14)?,
+                        lost: row.get(15)?,
+                        withdrawn: row.get(16)?,
+                        restricted: row.get(17)?,
+                    },
                 },
             })
         })
         .optional()
 }
 
-/// Writes the fields of one Item, moving its version.
-fn write(connection: &Connection, item: ItemId, fields: &ListedFields) -> rusqlite::Result<()> {
+/// Writes the fields of one Item, moving its version, and its statuses when they
+/// changed: writing a status column marks the Instance's availability as changed even
+/// with the same value.
+fn write(
+    connection: &Connection,
+    item: ItemId,
+    before: &ListedFields,
+    fields: &ListedFields,
+    at: Option<&str>,
+) -> rusqlite::Result<()> {
     connection
         .prepare_cached(
             "UPDATE items SET home_branch = ?2, holding_branch = ?3, policy_id = ?4,
@@ -159,6 +246,42 @@ fn write(connection: &Connection, item: ItemId, fields: &ListedFields) -> rusqli
             fields.price.map(|money| money.0),
             fields.replacement_price.map(|money| money.0),
             fields.acquired_on,
+        ])?;
+    if before.status != fields.status {
+        write_status(connection, item, fields.status, at)?;
+    }
+    Ok(())
+}
+
+/// Writes the statuses of one Item. A status keeps the moment it went from 0 to a
+/// number, and loses it at 0 (Koha: the `*_on` columns of `Koha::Item::store`), as at
+/// the desk; the expressions read the values before the update.
+fn write_status(
+    connection: &Connection,
+    item: ItemId,
+    status: ItemStatus,
+    at: Option<&str>,
+) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached(
+            "UPDATE items SET not_for_loan = ?2, damaged = ?3, lost = ?4, withdrawn = ?5,
+                              restricted = ?6,
+                              damaged_on = CASE WHEN ?3 = 0 THEN NULL
+                                                WHEN damaged = 0 THEN ?7 ELSE damaged_on END,
+                              lost_on = CASE WHEN ?4 = 0 THEN NULL
+                                             WHEN lost = 0 THEN ?7 ELSE lost_on END,
+                              withdrawn_on = CASE WHEN ?5 = 0 THEN NULL
+                                                  WHEN withdrawn = 0 THEN ?7 ELSE withdrawn_on END
+             WHERE id = ?1",
+        )?
+        .execute(params![
+            item.0,
+            status.not_for_loan,
+            status.damaged,
+            status.lost,
+            status.withdrawn,
+            status.restricted,
+            at,
         ])?;
     Ok(())
 }

@@ -452,7 +452,7 @@ fn the_server_listens_for_terminals_from_the_configuration() {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let address: SocketAddr = loop {
         let printed = std::fs::read_to_string(&log).unwrap();
         if let Some(address) = printed

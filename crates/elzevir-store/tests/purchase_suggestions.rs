@@ -26,9 +26,10 @@ use elzevir_app::purchase_suggestions::{
 };
 use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_app::suggestion_record::{ManagerChoice, StaffMark, SuggestionUpdate};
 use elzevir_app::suggestion_worklist::{
-    StaffChange, SuggestionBatch, WorklistQuery, WorklistSearch,
+    FundFilter, StaffChange, SuggestionBatch, WorklistQuery, WorklistSearch,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronId};
@@ -146,6 +147,7 @@ impl Library {
                     instance: None,
                     today,
                     limits: Some(limits),
+                    cost: SuggestionCost::default(),
                 },
             )
             .unwrap()
@@ -284,6 +286,7 @@ fn staff_suggest_without_limits_and_for_the_library_itself() {
                     instance: None,
                     today,
                     limits: None,
+                    cost: SuggestionCost::default(),
                 },
             )
             .unwrap()
@@ -309,6 +312,7 @@ fn unknown_references_and_bad_fields_are_refused() {
         instance: None,
         today: date(2026, 12, 6),
         limits: None,
+        cost: SuggestionCost::default(),
     };
     let refused = |suggestion| {
         library
@@ -600,6 +604,7 @@ fn the_worklist_counts_each_tab_and_hides_the_archived() {
         branch: None,
         archived,
         search: None,
+        fund: FundFilter::Any,
     };
     let pending = library
         .store
@@ -794,6 +799,7 @@ fn the_manager_goes_to_selected_rows_only_if_they_may_manage() {
             branch: None,
             archived: false,
             search: None,
+            fund: FundFilter::Any,
         })
         .unwrap();
     assert!(
@@ -949,6 +955,7 @@ fn no_notice_without_a_reader_or_their_message() {
                 instance: None,
                 today,
                 limits: None,
+                cost: SuggestionCost::default(),
             },
         )
         .unwrap()
@@ -1267,6 +1274,7 @@ fn a_search_keeps_the_found_suggestions_and_the_readers_by_card_number() {
                 instance: None,
                 today,
                 limits: None,
+                cost: SuggestionCost::default(),
             },
         )
         .unwrap()
@@ -1282,6 +1290,7 @@ fn a_search_keeps_the_found_suggestions_and_the_readers_by_card_number() {
                     found,
                     card: card.to_owned(),
                 }),
+                fund: FundFilter::Any,
             })
             .unwrap();
         let ids: Vec<i64> = worklist.rows.iter().map(|row| row.id.0).collect();

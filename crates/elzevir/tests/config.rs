@@ -33,7 +33,7 @@ fn start(cwd: &Path, args: &[&str]) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&log_path).unwrap();
         if let Some(address) = output

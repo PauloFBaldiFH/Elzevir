@@ -19,4 +19,6 @@
     <label class="receive-note">{{ t.get("subscription-issues-note") }}
       <textarea name="note-{{ entry.key }}" rows="2" maxlength="2000">{{ entry.note }}</textarea></label>
   </div>
+  {% if let Some((count, url)) = entry.items_made %}<p class="receive-items-made">{{ count }} <a href="{{ url }}">{{ t.get("receive-items-see") }}</a></p>{% endif %}
+  {% if let Some(items) = entry.items %}{% include "staff_issue_receive_items.html" %}{% endif %}
 </fieldset>

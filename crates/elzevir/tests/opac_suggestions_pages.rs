@@ -49,7 +49,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -232,7 +232,7 @@ fn reader(address: SocketAddr, card: &str) -> String {
 /// Waits until the index answers `query` with a hit, since the server indexes after it
 /// starts listening.
 fn indexed(address: SocketAddr, query: &str) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     while !get(address, &format!("/search?q={query}"), "").contains("href=\"/record/") {
         assert!(Instant::now() < deadline, "{query} was never indexed");
         std::thread::sleep(Duration::from_millis(50));

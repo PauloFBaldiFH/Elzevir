@@ -161,6 +161,37 @@ pub(crate) fn set_status(connection: &Connection, change: &ItemStatusChange) -> 
     ))
 }
 
+/// What a batch change of the lost status does after the Item is written
+/// (docs/specs/catalog/item-batches.md, item 16). Koha's `batch_update` calls `LostItem`
+/// with `batchmod` only when the Item goes from 0 to lost, so a change from one lost
+/// number to another does nothing more; going back to 0 finds the Item by the rules of
+/// its branch, as `Koha::Item::store` does.
+pub(crate) fn lost_in_batch(
+    connection: &Connection,
+    item: ItemId,
+    from: i64,
+    to: i64,
+    at: &Zoned,
+) -> rusqlite::Result<ItemStatusChanged> {
+    let mut done = ItemStatusChanged::default();
+    if from == 0 && to > 0 {
+        let Some(found) = find_item(connection, item, StatusKind::Lost)? else {
+            return Ok(done);
+        };
+        let change = ItemStatusChange {
+            item,
+            kind: StatusKind::Lost,
+            from,
+            to,
+            at: at.clone(),
+        };
+        lose(connection, &change, &found, &at.to_string(), &mut done)?;
+    } else if from > 0 && to == 0 {
+        done.found = found_by_rules(connection, item.0, FoundAt::ELSEWHERE, at)?;
+    }
+    Ok(done)
+}
+
 /// What Koha's `LostItem` does when the desk changes the lost status (item 4): with a loan
 /// and a status above 0, the fine stops, the patron is charged and the loan ends; the open
 /// transfer is cancelled on any change, as `moredetail` calls `LostItem` on any change.

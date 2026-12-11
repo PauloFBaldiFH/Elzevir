@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the screens show of an Instance's hosts and of a host's parts
-//! (docs/specs/catalog/parts-and-host.md, items 19 and 20).
+//! (docs/specs/catalog/parts-and-host.md, items 19, 20 and 24).
 
 use std::collections::BTreeMap;
 
@@ -27,6 +27,9 @@ pub struct LinkedInstance {
     pub work_title: String,
     /// The Hub whose family its Work belongs to, with the Hub's title.
     pub hub: Option<(HubId, String)>,
+    /// Hidden from the public catalogue (docs/specs/catalog/opac-visibility.md): the OPAC
+    /// names it without a link, or leaves it out of a host's parts (item 24).
+    pub opac_hidden: bool,
 }
 
 /// A host as its entry describes it, when it links to no Instance of this catalog.
@@ -88,8 +91,18 @@ pub struct HostParts {
     pub host: LinkedInstance,
     /// How many parts it has, listed or not.
     pub total: usize,
+    /// How many of them are hidden from the OPAC, listed or not.
+    pub hidden: usize,
     /// Up to [`MAX_SHOWN_PARTS`] of them, by title as the listing sorts titles.
     pub parts: Vec<PartEntry>,
+}
+
+impl HostParts {
+    /// How many parts the OPAC may show, listed or not (item 26).
+    #[must_use]
+    pub const fn public_total(&self) -> usize {
+        self.total.saturating_sub(self.hidden)
+    }
 }
 
 /// Reads hosts and parts for the screens.
@@ -110,6 +123,68 @@ pub trait HostReader: Send + Sync {
     ///
     /// When storage fails.
     fn parts_of(&self, host: InstanceId) -> Result<Option<HostParts>, CatalogReadError>;
+}
+
+/// The "In:" lines as the OPAC shows them (item 24): a host hidden from the public
+/// catalogue is named by its title, as text, so its record is never linked.
+#[must_use]
+pub fn public_entries(entries: Vec<HostEntry>) -> Vec<HostEntry> {
+    entries
+        .into_iter()
+        .map(|entry| match entry.host {
+            ShownHost::Linked(linked) if linked.opac_hidden => HostEntry {
+                host: ShownHost::Described(DescribedHost {
+                    title: Some(linked.title),
+                    ..DescribedHost::default()
+                }),
+                ..entry
+            },
+            _ => entry,
+        })
+        .collect()
+}
+
+/// The parts the OPAC lists (item 24): those visible in the public catalogue.
+#[must_use]
+pub fn public_parts(parts: Vec<PartEntry>) -> Vec<PartEntry> {
+    parts
+        .into_iter()
+        .filter(|part| !part.part.opac_hidden)
+        .collect()
+}
+
+/// What the index holds of an Instance's hosts (item 25).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct IndexedHosts {
+    /// The title of each host that has one: a linked host's Instance title, else the
+    /// description's title, each once, in the order of the "In:" lines.
+    pub titles: Vec<String>,
+    /// The linked hosts, by either field, each once, in the same order.
+    pub records: Vec<InstanceId>,
+}
+
+/// The titles and numbers of the hosts of `entries`, the "In:" lines of one Instance, for
+/// its index document (item 25).
+#[must_use]
+pub fn indexed_hosts(entries: &[HostEntry]) -> IndexedHosts {
+    let mut indexed = IndexedHosts::default();
+    for entry in entries {
+        let title = match &entry.host {
+            ShownHost::Linked(linked) => {
+                if !indexed.records.contains(&linked.instance) {
+                    indexed.records.push(linked.instance);
+                }
+                Some(&linked.title)
+            }
+            ShownHost::Described(described) => described.title.as_ref(),
+        };
+        if let Some(title) = title.filter(|title| !title.trim().is_empty())
+            && !indexed.titles.contains(title)
+        {
+            indexed.titles.push(title.clone());
+        }
+    }
+    indexed
 }
 
 /// The text of one host entry or named part: its relationship text, its place and its
@@ -287,5 +362,84 @@ mod tests {
             }]
         );
         assert_eq!(part_entries(&statements).len(), 1);
+    }
+
+    #[test]
+    fn the_opac_names_a_hidden_host_without_a_link_and_leaves_out_hidden_parts() {
+        let linked = |id: i64, title: &str, opac_hidden: bool| LinkedInstance {
+            instance: InstanceId(id),
+            title: title.to_owned(),
+            work: WorkId(id),
+            work_title: title.to_owned(),
+            hub: None,
+            opac_hidden,
+        };
+        let entry = |host: ShownHost| HostEntry {
+            relationship: None,
+            host,
+            place: Some("v. 2".to_owned()),
+        };
+        let entries = public_entries(vec![
+            entry(ShownHost::Linked(linked(1, "Revista pública", false))),
+            entry(ShownHost::Linked(linked(2, "Coletânea interna", true))),
+        ]);
+        assert_eq!(
+            entries,
+            [
+                entry(ShownHost::Linked(linked(1, "Revista pública", false))),
+                entry(ShownHost::Described(DescribedHost {
+                    title: Some("Coletânea interna".to_owned()),
+                    ..DescribedHost::default()
+                })),
+            ]
+        );
+        let part = |id: i64, hidden: bool| PartEntry {
+            part: linked(id, "Capítulo", hidden),
+            place: None,
+        };
+        assert_eq!(
+            public_parts(vec![part(3, false), part(4, true), part(5, false)]),
+            [part(3, false), part(5, false)]
+        );
+    }
+
+    #[test]
+    fn the_index_holds_each_host_title_once_and_the_linked_hosts_numbers() {
+        let linked = |id: i64, title: &str| {
+            ShownHost::Linked(LinkedInstance {
+                instance: InstanceId(id),
+                title: title.to_owned(),
+                work: WorkId(id),
+                work_title: title.to_owned(),
+                hub: None,
+                opac_hidden: true,
+            })
+        };
+        let described = |title: Option<&str>| {
+            ShownHost::Described(DescribedHost {
+                title: title.map(str::to_owned),
+                numbers: vec!["(XX-Ficticia)77".to_owned()],
+                ..DescribedHost::default()
+            })
+        };
+        let entry = |host: ShownHost| HostEntry {
+            relationship: None,
+            host,
+            place: None,
+        };
+        let indexed = indexed_hosts(&[
+            entry(linked(7, "Revista de Estudos")),
+            entry(described(Some("Anais do Congresso"))),
+            // No title: only its numbers, which the index leaves to the host link.
+            entry(described(None)),
+            entry(described(Some("  "))),
+            // The same host by its `774` too, and another host with the same title.
+            entry(linked(7, "Revista de Estudos")),
+            entry(linked(9, "Revista de Estudos")),
+        ]);
+        assert_eq!(indexed.titles, ["Revista de Estudos", "Anais do Congresso"]);
+        // A hidden host is still a host: the staff's `host` field finds its parts.
+        assert_eq!(indexed.records, [InstanceId(7), InstanceId(9)]);
+        assert_eq!(indexed_hosts(&[]), IndexedHosts::default());
     }
 }
