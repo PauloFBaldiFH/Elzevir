@@ -119,7 +119,7 @@ Each part is finished before the next, and each is a pull request of about 500 l
 - **a2** staff pages and adding from the catalog, in two pull requests: a2a the pages and adding by barcode (item 9), a2b adding from the Instance card and the listing's selection (item 10).
 - **a3** OPAC pages of library lists, sorts, export (items 6, 7, 11 and 12), in two pull requests: a3a the pages, the sorts and the bar's "Lists" (items 3, 5, 6 and 12), a3b "Save list" (item 7).
 - **b1** patron list command and rules (items 15 to 18 and 20), with the table of sharees that items 2 and 18 read; sharees arrive with b3. A staff account never sends the command (item 26).
-- **b2** "My lists" pages and saving from results and the record page (items 15, 17 and 19).
+- **b2** "My lists" pages and saving from results and the record page (items 15, 17 and 19), in two pull requests: b2a "My lists", a list's page and the owner's forms (items 15, 17 and 18), b2b "Save to a list" from results and the record page, with the return after signing in (item 19).
 - **b3** sharing, leaving and passing a list on (items 21 to 25).
 - **b4** anonymization, data export and patron merge (items 26 to 29).
 - **b5** the switch and preferences (items 30 to 37).

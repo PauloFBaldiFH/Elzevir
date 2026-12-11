@@ -1,0 +1,26 @@
+{# A patron's own lists and the lists shared with them (docs/specs/opac/lists.md, item 15). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-own-lists-title") }}{% endblock %}
+{% block content %}
+<div class="content-reading opac-lists opac-own-lists">
+<p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a></p>
+<h1>{{ t.get("opac-own-lists-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if own.is_empty() %}<p class="muted">{{ t.get("opac-own-lists-none") }}</p>{% else %}
+<ul class="opac-list-index">{% for list in own %}
+  <li><a href="{{ list.href }}">{{ list.name }}</a> <span class="muted">{{ list.titles }}</span></li>{% endfor %}
+</ul>{% endif %}
+{% if !shared.is_empty() %}
+<h2>{{ t.get("opac-own-lists-shared") }}</h2>
+<ul class="opac-list-index">{% for list in shared %}
+  <li><a href="{{ list.href }}">{{ list.name }}</a> <span class="muted">{% if let Some(owner) = list.owner %}{{ owner }} · {% endif %}{{ list.titles }}</span></li>{% endfor %}
+</ul>{% endif %}
+<form class="panel opac-own-form" method="post" action="/conta/listas" aria-labelledby="own-list-new-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 id="own-list-new-title">{{ t.get("opac-own-list-new") }}</h2>
+  <label class="opac-list-field" for="own-list-name"><span>{{ t.get("opac-own-list-name") }}</span><input id="own-list-name" type="text" name="nome" value="{{ name }}" maxlength="100" required></label>
+  <label class="opac-list-field" for="own-list-sort"><span>{{ t.get("opac-list-sort") }}</span><select id="own-list-sort" name="ordem">{% for sort in sorts %}<option value="{{ sort.code }}"{% if sort.chosen %} selected{% endif %}>{{ sort.label }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("opac-own-list-create") }}</button>
+</form>
+</div>
+{% endblock %}

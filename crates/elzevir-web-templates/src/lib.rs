@@ -87,7 +87,10 @@ pub use opac_account::{
     OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,
     PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
-pub use opac_lists::{OpacList, OpacListLink, OpacLists};
+pub use opac_lists::{
+    OpacList, OpacListLink, OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow,
+    RemovableTitle,
+};
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
