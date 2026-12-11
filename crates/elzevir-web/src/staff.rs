@@ -13,7 +13,7 @@ use crate::security::{random_token, tokens_match};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
-const SESSION_COOKIE: &str = "elzevir_session";
+pub(crate) const SESSION_COOKIE: &str = "elzevir_session";
 const LOGIN_CSRF_COOKIE: &str = "elzevir_login_csrf";
 
 /// `GET /equipe`: the staff home, or a redirect to sign in.

@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Staff HTTP boundary for a server-prepared capture (catalog/ai-proposals.md).
+use crate::staff::{SESSION_COOKIE, cookie, current_session};
+use crate::{AppState, CaptureApprovalError, CaptureRevision, render};
+use axum::{
+    Form, Router,
+    extract::{Path, State},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
+    response::{IntoResponse, Redirect, Response},
+    routing::{get, post},
+};
+use elzevir_app::capture_confirmation::{
+    ApprovalTicket, CaptureWriter, Confirmation, DispatchError, PrepareError,
+};
+use elzevir_web_templates::{I18n, StaffCapture};
+use serde::Deserialize;
+use std::sync::Arc;
+
+const ROOT: &str = "/equipe/acervo/captura";
+impl AppState {
+    /// Enable the review routes with this institution's writer.
+    #[must_use]
+    pub fn with_capture_writer(mut self, writer: Arc<dyn CaptureWriter>) -> Self {
+        self.capture_writer = Some(writer);
+        self
+    }
+    /// Hand a server-built revision to the review page after a staff action.
+    /// The returned URL contains only the review identifier and revision.
+    ///
+    /// # Errors
+    /// Rejects an unavailable writer, stale revision or unauthorized session.
+    pub fn prepare_capture_page(
+        &self,
+        headers: &HeaderMap,
+        csrf: &str,
+        institution: [u8; 16],
+        previous: Option<CaptureRevision>,
+        build: impl FnOnce(ApprovalTicket) -> Result<Confirmation, PrepareError>,
+    ) -> Result<String, CaptureApprovalError> {
+        self.capture_writer
+            .as_ref()
+            .ok_or(CaptureApprovalError::Unavailable)?;
+        let session = cookie(headers, SESSION_COOKIE).ok_or(CaptureApprovalError::Denied)?;
+        self.inner
+            .sessions
+            .prepare_capture(&session, csrf, institution, previous, build)
+            .map(url)
+    }
+}
+
+fn url(key: CaptureRevision) -> String {
+    format!(
+        "{ROOT}/{:032x}/{}",
+        u128::from_be_bytes(key.review),
+        key.revision
+    )
+}
+fn key(id: &str, revision: u64) -> Result<CaptureRevision, StatusCode> {
+    if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let review = u128::from_str_radix(id, 16)
+        .map_err(|_| StatusCode::NOT_FOUND)?
+        .to_be_bytes();
+    Ok(CaptureRevision { review, revision })
+}
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/acervo/captura/{id}/{revision}", get(page))
+        .route(
+            "/equipe/acervo/captura/{id}/{revision}/aprovar",
+            post(approve),
+        )
+        .route(
+            "/equipe/acervo/captura/{id}/{revision}/descartar",
+            post(discard),
+        )
+        .layer(axum::middleware::map_response(
+            |mut r: Response| async move {
+                r.headers_mut().insert(
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("private, no-store"),
+                );
+                r
+            },
+        ))
+        .route(
+            "/equipe/acervo/fontes/{n}",
+            get(crate::draft_station::answer),
+        )
+}
+
+fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
+    match e {
+        CaptureApprovalError::Denied => StatusCode::FORBIDDEN.into_response(),
+        CaptureApprovalError::Stale => {
+            (StatusCode::CONFLICT, t.get("capture-stale")).into_response()
+        }
+        CaptureApprovalError::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
+        CaptureApprovalError::Unavailable => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+fn source(t: &I18n, v: &serde_json::Value) -> String {
+    if let Some(name) = v
+        .pointer("/Edition/Draft/origin")
+        .and_then(serde_json::Value::as_str)
+    {
+        return name.to_owned();
+    }
+    if let Some(id) = v
+        .pointer("/Edition/Local/0")
+        .and_then(serde_json::Value::as_i64)
+    {
+        return format!("{} #{id}", t.get("capture-local"));
+    }
+    t.get(match v.as_str() {
+        Some("Photograph") => "capture-photo",
+        Some("Operator") => "capture-operator",
+        Some("Suggestion") => "capture-suggestion",
+        _ => "capture-omitted",
+    })
+}
+
+async fn page(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path((id, revision)): Path<(String, u64)>,
+) -> Response {
+    if s.capture_writer.is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Some(session) = cookie(&headers, SESSION_COOKIE) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let Some(active) = current_session(&s, &headers) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let Ok(key) = key(&id, revision) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    review_page(&s, &session, &active.csrf, key)
+}
+
+fn review_page(s: &AppState, session: &str, csrf: &str, key: CaptureRevision) -> Response {
+    let t = &s.inner.i18n;
+    let preview = match s.inner.sessions.capture_preview(session, csrf, key) {
+        Ok(p) => p,
+        Err(e) => return failed(t, &e),
+    };
+    let record = preview.record();
+    let contributors = record
+        .contributions
+        .iter()
+        .map(|c| {
+            format!(
+                "{} ({})",
+                c.heading,
+                t.get(crate::record_fields::agent_key(c.kind))
+            )
+        })
+        .collect();
+    render(&StaffCapture {
+        t,
+        csrf,
+        dispatched: preview.dispatched(),
+        path: url(key),
+        fields: vec![
+            (
+                "draft-title",
+                vec![record.work_title.clone()],
+                source(t, &preview.origins()["title"]),
+            ),
+            (
+                "draft-author",
+                contributors,
+                source(t, &preview.origins()["contributions"]),
+            ),
+            (
+                "draft-isbn",
+                record
+                    .instance
+                    .identifiers
+                    .iter()
+                    .map(|i| i.value.clone())
+                    .collect(),
+                source(t, &preview.origins()["isbns"]),
+            ),
+        ],
+        candidates: preview
+            .matches()
+            .candidates
+            .iter()
+            .map(|m| (m.instance.0, m.title.clone()))
+            .collect(),
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Decision {
+    csrf: String,
+    distinct: Option<String>,
+}
+async fn discard(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path((id, revision)): Path<(String, u64)>,
+    Form(form): Form<Decision>,
+) -> Response {
+    if s.capture_writer.is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Some(session) = cookie(&headers, SESSION_COOKIE) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let Ok(key) = key(&id, revision) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match s.inner.sessions.discard_capture(&session, &form.csrf, key) {
+        Ok(()) => Redirect::to("/equipe/acervo").into_response(),
+        Err(e) => failed(&s.inner.i18n, &e),
+    }
+}
+
+async fn approve(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path((id, revision)): Path<(String, u64)>,
+    Form(form): Form<Decision>,
+) -> Response {
+    let Some(writer) = s.capture_writer.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(session) = cookie(&headers, SESSION_COOKIE) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let Ok(key) = key(&id, revision) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let t = &s.inner.i18n;
+    let sessions = &s.inner.sessions;
+    let preview = match sessions.capture_preview(&session, &form.csrf, key) {
+        Ok(p) => p,
+        Err(e) => return failed(t, &e),
+    };
+    if !preview.matches().candidates.is_empty() && form.distinct.as_deref() != Some("yes") {
+        return (StatusCode::UNPROCESSABLE_ENTITY, t.get("capture-distinct")).into_response();
+    }
+    let command = match sessions.approve_capture(&session, &form.csrf, key) {
+        Ok(c) => c,
+        Err(e) => return failed(t, &e),
+    };
+    let outcome =
+        tokio::task::spawn_blocking(move || writer.dispatch(command.ticket().actor, &command))
+            .await;
+    match outcome {
+        Ok(Ok(ids)) => {
+            if let Err(e) = sessions.capture_committed(&session, &form.csrf, key) {
+                return failed(t, &e);
+            }
+            Redirect::to(&crate::editing::family_page(
+                &preview.record().work_title,
+                ids.work,
+            ))
+            .into_response()
+        }
+        Ok(Err(e @ (DispatchError::Denied | DispatchError::Stale))) => {
+            if let Err(e) = sessions.finish_capture(&session, &form.csrf, key) {
+                return failed(t, &e);
+            }
+            if e == DispatchError::Denied {
+                StatusCode::FORBIDDEN.into_response()
+            } else {
+                failed(t, &CaptureApprovalError::Stale)
+            }
+        }
+        _ => {
+            let mut response = review_page(&s, &session, &form.csrf, key);
+            if response.status().is_success() {
+                *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+            }
+            response
+        }
+    }
+}

@@ -232,3 +232,13 @@ stale tabs, permission loss, preview and retry. The HTTP handlers still need
 to obtain server-held evidence, render the revision and dispatch through the
 institution's writer. Recheck the active staff and composition changes before
 connecting those entry points.
+
+### IA4 review page and writer dispatch
+
+Main at `164209d9` includes #707. The
+[staff revision page](../specs/catalog/ai-proposals.md#staff-revision-page)
+connects a server-prepared revision to HTML review, explicit approval,
+discard and the institution writer port. #241 edits the binary's composition
+module. Wiring the writer on startup and supplying actual photographic
+evidence from the staff capture station are pending. #692 works on import
+and #729 on report subject assignments.
