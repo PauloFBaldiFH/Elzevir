@@ -89,8 +89,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // Covers are pictures kept beside the records, which no import brings.
         // The serial frequencies and numbering patterns are the library's settings, and its
         // subscriptions and their issues are the library's own work, which no import brings.
-        // Purchase suggestions are readers' requests, and currencies are the library's
-        // acquisitions settings.
+        // Purchase suggestions are readers' requests, and currencies and vendors are the
+        // library's acquisitions settings.
         // The availability and suggestion notes are working tables, empty once each command
         // commits.
         // The pairs marked "Not the same" are a cataloger's decisions about the list of
@@ -118,7 +118,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
                             'subscriptions', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
-                            'authority_distinct', 'currencies', 'koha_currencies',
+                            'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'import_catalog_cursors')

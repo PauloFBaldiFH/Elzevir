@@ -95,6 +95,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),
             Permission::Currencies => sub(ACQUISITION, "currencies_manage"),
+            Permission::Vendors => sub(ACQUISITION, "vendors_manage"),
             Permission::Budgets => sub(ACQUISITION, "period_manage"),
             Permission::Funds => sub(ACQUISITION, "budget_manage"),
             Permission::AllFunds => sub(ACQUISITION, "budget_manage_all"),

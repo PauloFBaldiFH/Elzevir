@@ -127,4 +127,5 @@ pub mod suggestions;
 pub mod transfers;
 pub mod typed_names;
 pub mod unimarc;
+pub mod vendors;
 pub mod worklist;

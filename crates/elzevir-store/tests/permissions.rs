@@ -26,6 +26,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
+use elzevir_app::vendors::{VendorCommand, VendorId};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -156,19 +157,35 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
                 reader: None,
             })
         }
+        Permission::Currencies
+        | Permission::Budgets
+        | Permission::Vendors
+        | Permission::Funds
+        | Permission::AllFunds => acquisitions_command(permission),
+        Permission::ReportSql | Permission::ReportExport => {
+            panic!("these permissions guard reads, tested with the report studio")
+        }
+    }
+}
+
+/// A command of the acquisitions permissions, on rows that do not exist.
+fn acquisitions_command(permission: Permission) -> WriteCommand {
+    match permission {
         Permission::Currencies => {
             WriteCommand::Currencies(CurrencyCommand::Delete(CurrencyCode::parse("USD").unwrap()))
         }
         Permission::Budgets => WriteCommand::Budgets(BudgetCommand::DeleteBudget(BudgetId(1))),
+        Permission::Vendors => WriteCommand::Vendors(VendorCommand::Delete {
+            id: VendorId(1),
+            row_version: 1,
+        }),
         Permission::Funds | Permission::AllFunds => {
             WriteCommand::Budgets(BudgetCommand::DeleteFund {
                 id: FundId(1),
                 desk: None,
             })
         }
-        Permission::ReportSql | Permission::ReportExport => {
-            panic!("these permissions guard reads, tested with the report studio")
-        }
+        other => panic!("{} is not an acquisitions permission", other.as_str()),
     }
 }
 
@@ -247,6 +264,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::ReceiveIssues,
         Permission::PurchaseSuggestions,
         Permission::Currencies,
+        Permission::Vendors,
         Permission::Budgets,
     ];
     for permission in commanded {
