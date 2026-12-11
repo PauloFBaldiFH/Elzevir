@@ -149,6 +149,7 @@ pub use authority_import::review_authorities;
 pub use movement_import::review_movements;
 mod patron_privacy;
 pub use patron_import::review_patrons;
+mod patron_list_privacy;
 mod patron_lists;
 mod patron_retention;
 mod patrons;
