@@ -39,11 +39,7 @@ pub(super) fn downloaded(panel: &Panel) -> Option<(u128, u128, &str)> {
     if *target != plan.target() {
         return None;
     }
-    let id = path
-        .file_name()?
-        .to_str()?
-        .strip_prefix("elzevir-")?
-        .strip_suffix(".age")?;
+    let (id, _) = crate::BackupFormat::parse_filename(path.file_name()?.to_str()?)?;
     Some((
         u128::from_str_radix(&plan.id, 16).ok()?,
         u128::from_str_radix(id, 16).ok()?,

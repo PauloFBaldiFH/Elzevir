@@ -926,6 +926,12 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
 
 #[test]
 fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
+    for suffix in ["age", "elzevir.zst"] {
+        check_downloaded_restore(suffix);
+    }
+}
+
+fn check_downloaded_restore(suffix: &str) {
     use elzevir_panel::{BackupPage, CloudPlan, CloudTarget, CloudView, Operation, Section};
     use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
     let mut panel = connected();
@@ -936,7 +942,7 @@ fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
         connection: "b".repeat(32),
         folder: "export".into(),
     };
-    let name = format!("/archive/elzevir-{}.age", "c".repeat(32));
+    let name = format!("/archive/elzevir-{}.{suffix}", "c".repeat(32));
     let plan = CloudPlan {
         id: target.plan.clone(),
         name: "Archive".into(),
