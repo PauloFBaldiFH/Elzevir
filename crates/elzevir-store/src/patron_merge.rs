@@ -101,6 +101,8 @@ pub(crate) fn merge(
          WHERE id = ?1",
         params![keeper.0, last_issued],
     )?;
+    // Lists, shares and the entries the record added (docs/specs/opac/lists.md, item 29).
+    crate::patron_list_privacy::merge(connection, keeper, merged).map_err(StoreError::from)?;
     for sql in DROPPED {
         run(sql, params![merged.0])?;
     }

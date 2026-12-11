@@ -170,11 +170,16 @@ pub(crate) fn export(connection: &Connection, patron: PatronId) -> rusqlite::Res
             .collect::<rusqlite::Result<Vec<_>>>()?;
         document.insert((*name).to_owned(), Value::Array(rows));
     }
+    // The patron's own lists and those shared with them (docs/specs/opac/lists.md, item 28).
+    document.insert(
+        "lists".to_owned(),
+        crate::patron_list_privacy::export(connection, patron)?,
+    );
     Ok(Some(Value::Object(document)))
 }
 
 /// A row as an object keyed by its column names, so a column added later comes along.
-fn object(row: &rusqlite::Row<'_>) -> rusqlite::Result<Map<String, Value>> {
+pub(crate) fn object(row: &rusqlite::Row<'_>) -> rusqlite::Result<Map<String, Value>> {
     let statement = row.as_ref();
     let mut object = Map::new();
     for index in 0..statement.column_count() {

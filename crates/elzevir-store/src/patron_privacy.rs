@@ -95,7 +95,11 @@ pub(crate) fn anonymize(
                 anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
                 row_version = row_version + 1
          WHERE id = ?1",
-    ] {
+    ]
+    .into_iter()
+    // The patron's lists (docs/specs/opac/lists.md, item 27).
+    .chain(crate::patron_list_privacy::ANONYMIZED)
+    {
         connection
             .execute(sql, [patron.0])
             .map_err(StoreError::from)?;
