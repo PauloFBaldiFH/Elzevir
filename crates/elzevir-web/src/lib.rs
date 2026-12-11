@@ -277,6 +277,8 @@ pub struct AppState {
     /// Sheets and printer adjustments for labels and patron cards
     /// (docs/specs/catalog/labels.md, section 2).
     print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
+    /// The claims page's reads (docs/specs/serials/late-issues.md, items 11 and 17).
+    serial_claims: Option<Arc<dyn elzevir_app::serial_claims::SerialClaims>>,
     /// The mail server of claims of serial issues (docs/specs/serials/late-issues.md,
     /// item 18).
     claim_mail: Option<Arc<dyn elzevir_app::serial_claims::ClaimMail>>,
@@ -369,6 +371,7 @@ impl AppState {
             vendors: None,
             library_lists: None,
             print_settings: None,
+            serial_claims: None,
             claim_mail: None,
             suggestion_settings: None,
             acquisitions: None,
@@ -720,8 +723,8 @@ impl AppState {
     }
 
     /// Connects the serial subscriptions, their search index and their issues
-    /// (docs/specs/serials/subscriptions.md and receiving.md). Without them their pages
-    /// answer 404.
+    /// (docs/specs/serials/subscriptions.md and receiving.md), and the claims of late
+    /// issues (late-issues.md). Without them their pages answer 404.
     #[must_use]
     pub fn with_subscriptions<S>(
         mut self,
@@ -731,9 +734,11 @@ impl AppState {
     where
         S: elzevir_app::subscriptions::Subscriptions
             + elzevir_app::serial_issues::SerialIssues
+            + elzevir_app::serial_claims::SerialClaims
             + 'static,
     {
         self.subscriptions = Some(Arc::clone(&store) as _);
+        self.serial_claims = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
         self
@@ -1099,11 +1104,15 @@ fn appearance_routes() -> Router<AppState> {
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
     use serials::{
-        frequencies, issue_actions, issues, patterns, receive, subscription_form,
+        claims, frequencies, issue_actions, issues, patterns, receive, subscription_form,
         subscription_page, subscriptions,
     };
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
+        .route(
+            "/equipe/periodicos/reclamacoes",
+            get(claims::page).post(claims::claim),
+        )
         .route(
             "/equipe/periodicos/assinaturas/{id}/fasciculos",
             get(issues::page).post(issue_actions::act),

@@ -1264,6 +1264,9 @@ notice-checkin-body =
     { $items }
 
     Obrigado.
+notice-claim-issue = { $title } (ISSN { $issn }): { $number }, previsto para { $date }
+notice-claim-issue-no-issn = { $title }: { $number }, previsto para { $date }
+notice-claim-no-date = sem data
 
     { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }
@@ -3877,6 +3880,41 @@ claim-error-no-contact = Este fornecedor não tem contato que receba reclamaçõ
 claim-error-other-vendor = Um fascículo da reclamação é de uma assinatura de outro fornecedor.
 claim-error-not-claimable = Um fascículo da reclamação não pode mais ser reclamado: chegou ou mudou enquanto isso. Abra a lista de novo.
 claim-error-too-many = Uma reclamação pode citar no máximo 1.000 fascículos.
+claim-error-no-mail = A reclamação não foi enviada: o servidor não tem e-mail configurado.
+claim-error-mail = O servidor de e-mail não aceitou a mensagem, então nada foi registrado. Tente de novo mais tarde.
+claims-title = Reclamações aos fornecedores
+claims-intro = Fascículos atrasados e em falta das assinaturas abertas, por fornecedor. Marque os fascículos a reclamar e envie um e-mail aos contatos do fornecedor para reclamações.
+claims-no-mail = Não é possível enviar reclamações: o servidor não tem e-mail configurado. Peça a quem administra o servidor que configure o e-mail dos avisos.
+claims-none = Nenhum fascículo está atrasado ou em falta.
+claims-vendors = Fornecedores
+claims-vendor-count = { $count ->
+    [0] { $count } fascículos
+    [one] { $count } fascículo
+   *[other] { $count } fascículos
+}
+claims-choose = Escolha um fornecedor para ver os fascículos dele.
+claims-vendor-none = Este fornecedor não tem fascículo a reclamar hoje.
+claims-no-contact = Nenhum contato deste fornecedor recebe reclamações de periódicos. Na página do fornecedor, informe o e-mail de um contato e marque "Recebe reclamações de periódicos".
+claims-recipient = { $name } ({ $email })
+claims-to = A reclamação vai para { $to }.
+claims-to-copies = A reclamação vai para { $to }, com cópia para { $copies }.
+claims-column-title = Título
+claims-column-since = Desde
+claims-column-claims = Reclamações
+claims-column-claimed = Última reclamação
+claims-never = Nunca
+claims-tick-label = Reclamar { $number } de { $title }
+claims-send = Reclamar os fascículos marcados
+claims-done = { $count ->
+    [0] A reclamação de { $count } fascículos foi enviada por e-mail.
+    [one] A reclamação de { $count } fascículo foi enviada por e-mail.
+   *[other] A reclamação de { $count } fascículos foi enviada por e-mail.
+}
+claims-kept = { $count ->
+    [one] { $count } fascículo mudou depois que a lista foi lida, então ficou como estava e não foi contado.
+   *[other] { $count } fascículos mudaram depois que a lista foi lida, então ficaram como estavam e não foram contados.
+}
+claims-sent-not-recorded = O e-mail foi enviado, mas a reclamação não foi registrada: { $reason }
 issue-items-too-long = Texto longo demais: no máximo 250 caracteres.
 issue-items-copies = Crie de 1 a 1.000 exemplares.
 issue-items-copies-need-digits = Para criar vários exemplares, o código de barras precisa terminar em algarismos, para que cada exemplar siga a numeração.
@@ -4019,6 +4057,7 @@ serial-frequency-unknown-unit = Escolha dia, semana, mês ou ano.
 
 ## Padrões de numeração de periódicos (docs/specs/serials/frequencies-and-patterns.md).
 tool-serial-patterns = Padrões de numeração de periódicos
+tool-serial-claims = Reclamações de fascículos
 serial-patterns-title = Padrões de numeração
 serial-patterns-intro = Como cada fascículo de um periódico é numerado: textos, números que avançam a cada fascículo e partes da data de publicação. Cada assinatura escolhe um. Um padrão aposentado continua valendo para as assinaturas que o usam e não aparece para as novas.
 serial-patterns-none = Nenhum padrão ainda.

@@ -509,3 +509,87 @@ pub struct StaffIssueReceiving<'a> {
     /// Why the skip issues field was refused.
     pub skipped_error: Option<String>,
 }
+
+/// A vendor with issues to claim, as the claims page offers it
+/// (docs/specs/serials/late-issues.md, item 11).
+#[derive(Debug, Clone)]
+pub struct ClaimVendorLink {
+    /// Its name.
+    pub name: String,
+    /// How many issues, in words.
+    pub count: String,
+    /// The page with its issues.
+    pub url: String,
+    /// Whether it is the vendor shown.
+    pub current: bool,
+}
+
+/// One issue of the claims page (late-issues.md, item 17).
+#[derive(Debug, Clone)]
+pub struct ClaimRow {
+    /// Which issue, the tick box's value.
+    pub id: i64,
+    /// Whether its box is ticked.
+    pub ticked: bool,
+    /// What the tick box says to a screen reader.
+    pub tick_label: String,
+    /// The title of the subscription's Instance.
+    pub title: String,
+    /// Its ISSNs, empty for none.
+    pub issn: String,
+    /// The subscription's library.
+    pub branch: String,
+    /// The issue's number.
+    pub number: String,
+    /// Its state, in words.
+    pub state: String,
+    /// The state's chip class.
+    pub state_class: &'static str,
+    /// Its planned date, or the words for none.
+    pub since: String,
+    /// Its published date, or the words for none.
+    pub published: String,
+    /// How many times it was claimed.
+    pub claims: String,
+    /// Its last claim's date, or the words for none.
+    pub claimed_on: String,
+    /// Its note, empty for none.
+    pub note: String,
+}
+
+/// The vendor shown on the claims page, with its issues (late-issues.md, items 12 and 17).
+#[derive(Debug, Clone)]
+pub struct ClaimVendorShown {
+    /// Which vendor, sent back with the form.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Its page, for staff who keep the vendors.
+    pub url: Option<String>,
+    /// Who the claim goes to, in words; none when no contact receives claims.
+    pub recipients: Option<String>,
+    /// Its claimable issues.
+    pub rows: Vec<ClaimRow>,
+}
+
+/// The claims page (late-issues.md, items 17 to 20).
+#[derive(Template)]
+#[template(path = "staff_serial_claims.html")]
+pub struct StaffSerialClaims<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// The form token.
+    pub csrf: &'a str,
+    /// Where the form posts.
+    pub action: &'static str,
+    /// Whether the library has a mail server, without which claims cannot go.
+    pub can_send: bool,
+    /// The vendors with issues to claim.
+    pub vendors: Vec<ClaimVendorLink>,
+    /// The vendor chosen.
+    pub vendor: Option<ClaimVendorShown>,
+    /// What the last claim did.
+    pub done: Vec<String>,
+    /// Why the claim was refused.
+    pub refused: Option<String>,
+}

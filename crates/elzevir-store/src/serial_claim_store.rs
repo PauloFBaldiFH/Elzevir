@@ -12,6 +12,7 @@ use elzevir_app::serial_issues::{IssueId, IssueRefusal, IssuesError};
 use elzevir_app::serials::PatternId;
 use elzevir_app::subscriptions::{SubscriptionId, SubscriptionLanguage};
 use elzevir_app::vendors::VendorId;
+use elzevir_domain::notice_text::{NoticeText, NoticeTextKind};
 use elzevir_domain::serial::numbering::FactoryPattern;
 use elzevir_domain::serial::receiving::{IssueState, is_claimable, makes_next};
 use jiff::civil::Date;
@@ -21,7 +22,7 @@ use super::{
     Failed, ISSUE_COLUMNS, Receiving, issue, optional_date, refused, storage, unavailable,
 };
 use crate::ElzevirStore;
-use crate::subscription_reads::issns_of;
+use crate::subscription_reads::{date, issns_of};
 
 /// The issues that may be claimable: of open subscriptions that name a vendor, in a state
 /// item 10 may accept, by title, then planned date, then number. `is_claimable` then
@@ -44,7 +45,7 @@ fn line(connection: &Connection, id: IssueId) -> rusqlite::Result<ClaimLine> {
     let stored = connection.query_row(&format!("{ISSUE_COLUMNS} WHERE id = ?1"), [id.0], issue)?;
     connection.query_row(
         "SELECT i.subscription_id, s.pattern_id, s.language, n.title, b.name, i.claims,
-                i.claimed_on, s.instance_id
+                i.claimed_on, s.instance_id, s.first_issue
          FROM serial_issues i
          JOIN subscriptions s ON s.id = i.subscription_id
          JOIN instances n ON n.id = s.instance_id
@@ -58,6 +59,7 @@ fn line(connection: &Connection, id: IssueId) -> rusqlite::Result<ClaimLine> {
                 subscription: SubscriptionId(row.get(0)?),
                 pattern: PatternId(row.get(1)?),
                 language: language.as_deref().and_then(SubscriptionLanguage::from_tag),
+                first_issue: date(row, 8)?,
                 title: row.get(3)?,
                 issns: issns_of(connection, elzevir_domain::catalog::InstanceId(row.get(7)?))?,
                 branch: row.get(4)?,
@@ -125,6 +127,25 @@ impl SerialClaims for ElzevirStore {
             .read(|connection| {
                 claimable_lines(connection, Some(vendor), today)
                     .map(|lines| lines.into_iter().map(|(_, line)| line).collect())
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn claim_text(&self) -> Result<Option<NoticeText>, IssuesError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .query_row(
+                        "SELECT subject, body FROM notice_texts WHERE kind = ?1",
+                        [NoticeTextKind::Claim.as_str()],
+                        |row| {
+                            Ok(NoticeText {
+                                subject: row.get(0)?,
+                                body: row.get(1)?,
+                            })
+                        },
+                    )
+                    .optional()
             })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }

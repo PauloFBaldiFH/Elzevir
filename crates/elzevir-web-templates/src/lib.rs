@@ -183,11 +183,11 @@ pub use staff_reports::{
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
 pub use staff_serials::{
-    CounterFields, DeleteConfirm, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
-    ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving,
-    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionRow,
+    ClaimRow, ClaimVendorLink, ClaimVendorShown, CounterFields, DeleteConfirm, GenerateFields,
+    IssueRow, PartBody, PatternPart, ReceiveBlock, ReceiveItemFields, SerialListKeys,
+    SerialRowLine, StaffIssueReceiving, StaffSerialClaims, StaffSerialFrequencyForm,
+    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptionIssues,
+    StaffSubscriptions, SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
