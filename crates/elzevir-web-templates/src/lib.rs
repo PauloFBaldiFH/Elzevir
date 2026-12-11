@@ -57,6 +57,7 @@ mod staff_item_status;
 mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_patrons;
+mod staff_print_settings;
 mod staff_profiles;
 mod staff_record_fields;
 mod staff_record_form;
@@ -160,6 +161,10 @@ pub use staff_patrons::{
     SheetLineView, SheetResult, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
     StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
     StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StatusChip,
+};
+pub use staff_print_settings::{
+    AdjustmentForm, AdjustmentRow, LengthInput, PrintChoice, PrintTab, StaffPrintAdjustment,
+    StaffPrintAdjustments,
 };
 pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};

@@ -1607,6 +1607,47 @@ print-adjustment-error-in-use = { $sheets ->
     [one] A sheet uses this adjustment, so it cannot be deleted. Retire it instead.
    *[other] { $sheets } sheets use this adjustment, so it cannot be deleted. Retire it instead.
 }
+print-settings-title = Labels and cards
+print-settings-tabs = Labels and cards pages
+print-settings-name = Name
+print-settings-state = State
+print-settings-unit = Unit
+print-settings-in-use = In use
+print-settings-retired = Retired
+print-settings-back = Back to the list
+print-settings-saved = Saved.
+print-settings-deleted = { $name } deleted.
+print-settings-retire = Retire
+print-settings-restore = Bring back
+print-settings-delete = Delete
+print-settings-delete-confirm = Delete for good? This cannot be undone.
+print-settings-delete-yes = Yes, delete
+print-settings-error-number = Write a number, with at most six decimals.
+print-unit-mm = Millimetres (mm)
+print-unit-cm = Centimetres (cm)
+print-unit-in = Inches (in)
+print-unit-pt = Points (pt, 1/72 inch)
+print-adjustments-title = Printer adjustments
+print-adjustments-hint = A printer adjustment corrects a printer that prints a little off its place. A sheet can name one as its default, and one adjustment serves both labels and cards.
+print-adjustments-new = New printer adjustment
+print-adjustments-empty = No printer adjustments yet. Add one when a printer puts labels a little off their place.
+print-adjustments-values = Offset and creep
+print-adjustments-sheets = Sheets
+print-adjustments-tray = Tray (optional)
+print-adjustments-summary = Offset { $across } → { $down } ↓ · creep { $creep_across } → { $creep_down } ↓ ({ $unit })
+print-adjustments-used-by = { $sheets ->
+    [0] No sheet uses it.
+    [one] One sheet uses it.
+   *[other] { $sheets } sheets use it.
+}
+print-adjustments-offset_across = Horizontal offset
+print-adjustments-offset_across-hint = A positive value moves every label to the right.
+print-adjustments-offset_down = Vertical offset
+print-adjustments-offset_down-hint = A positive value moves every label down.
+print-adjustments-creep_across = Horizontal creep
+print-adjustments-creep_across-hint = A positive value widens each label, so the labels drift further right with each column.
+print-adjustments-creep_down = Vertical creep
+print-adjustments-creep_down-hint = A positive value makes each label taller, so the labels drift further down with each row.
 patron-cards-cardnumber = No.
 patron-cards-expires = Valid until
 slip-out = Checked out
@@ -4423,6 +4464,7 @@ host-dialog-find = Find the record by title, author, ISBN, barcode or record num
 host-dialog-confirm = Choose
 edit-error-host-row = Row { $row }:
 tool-item-batches = Item batches
+tool-labels-cards = Labels and cards
 item-batches-title = Item batches
 item-batches-intro = Paste or scan barcodes, or send a text file, then read the list. Nothing changes until you apply a change.
 item-batches-list-title = The list
