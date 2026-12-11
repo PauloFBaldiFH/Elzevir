@@ -684,7 +684,7 @@ impl Panel {
                 return;
             }
 
-            form.field = form.labels.len();
+            form.field = form.field_count();
         }
         if self
             .form
@@ -758,7 +758,10 @@ impl Panel {
             form.notice = None;
         }
         if form.confirming() {
-            if key.code == KeyCode::Char('y') {
+            if key.code == KeyCode::Char('y')
+                || (key.code == KeyCode::Enter
+                    && matches!(form.operation, Operation::Restore { .. }))
+            {
                 self.submit_form();
             } else if key.code == KeyCode::BackTab {
                 form.field = form.field.saturating_sub(1);
