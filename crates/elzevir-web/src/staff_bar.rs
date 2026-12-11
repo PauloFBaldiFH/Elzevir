@@ -254,7 +254,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 27] = [
+const TOOLS: [LinkEntry; 28] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -296,6 +296,13 @@ const TOOLS: [LinkEntry; 27] = [
         "catalog",
         Some("/equipe/acervo/exemplares/lote"),
         catalogues,
+    ),
+    link(
+        "tool-library-lists",
+        "mod-tools",
+        "catalog",
+        Some("/equipe/listas"),
+        crate::library_lists::keeps_library_lists,
     ),
     link(
         "tool-labels-cards",

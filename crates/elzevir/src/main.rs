@@ -879,6 +879,7 @@ fn web_app(
     .with_currencies(Arc::clone(store) as _)
     .with_budgets(Arc::clone(store) as _)
     .with_vendors(Arc::clone(store) as _)
+    .with_library_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages);
