@@ -104,6 +104,8 @@ mod patrons;
 mod pill_loans;
 mod print_adjustments;
 mod print_notices;
+mod print_preview;
+mod print_sheets;
 mod purchase_suggestions;
 mod record_fields;
 mod record_form;
