@@ -3394,6 +3394,8 @@ subscriptions-search = Buscar assinaturas
 subscriptions-search-hint = Título, ISSN ou número de chamada, em qualquer ordem.
 subscriptions-branch = Biblioteca
 subscriptions-branch-any = Todas as bibliotecas
+subscriptions-vendor = Fornecedor
+subscriptions-vendor-any = Todos os fornecedores
 subscriptions-filter = Buscar
 subscriptions-search-clear = Limpar a busca
 subscriptions-total = { $count ->
@@ -4134,6 +4136,11 @@ vendors-new = Novo fornecedor
 vendors-saved = O fornecedor foi salvo.
 vendors-deleted = O fornecedor { $name } foi apagado.
 vendor-details = Fornecedor
+vendor-subscriptions = { $count ->
+    [0] Nenhuma assinatura usa este fornecedor.
+    [one] Ver a assinatura que usa este fornecedor
+   *[other] Ver as { $count } assinaturas que usam este fornecedor
+}
 vendor-active = Ativo
 vendor-active-hint = Um fornecedor inativo continua nas assinaturas que o indicam, mas não é oferecido para novas.
 vendor-notes = Observações para a equipe

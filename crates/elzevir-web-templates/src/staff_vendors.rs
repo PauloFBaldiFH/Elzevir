@@ -103,6 +103,15 @@ pub struct VendorForm {
     pub row_version: Option<i64>,
 }
 
+/// How many subscriptions name a vendor, and where they are listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VendorSubscriptions {
+    /// The count in words.
+    pub text: String,
+    /// The subscriptions list filtered by the vendor; none when no subscription names it.
+    pub url: Option<String>,
+}
+
 /// The page that adds or changes a vendor (item 10).
 #[derive(Template)]
 #[template(path = "staff_vendor.html")]
@@ -119,6 +128,9 @@ pub struct StaffVendor<'a> {
     pub form: VendorForm,
     /// Where "Delete this vendor" posts, for a vendor that exists.
     pub delete: Option<String>,
+    /// How many subscriptions name the vendor, for staff who see subscriptions
+    /// (docs/specs/acquisitions/vendors.md, item 12).
+    pub subscriptions: Option<VendorSubscriptions>,
     /// The empty card the "Add contact" button copies; its number is 0, written `__N__`.
     pub blank: ContactCard,
 }
