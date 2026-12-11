@@ -4389,3 +4389,16 @@ item-batches-unchanged = Unchanged
 item-batches-refused = Refused
 item-batches-gone = Not found
 item-batches-gone-detail = The Item was deleted after the list was read.
+
+capture-review-title = Review bibliographic capture
+capture-matches = Catalog editions with matching ISBNs
+capture-distinct = I reviewed these matches and want to create a distinct edition.
+capture-confirm = Create Work and Instance
+capture-photo = Photograph
+capture-operator = Entered by staff
+capture-suggestion = Suggested by the model
+capture-local = Local Instance
+capture-omitted = Omitted
+capture-stale = This review has expired or changed. Open a fresh preview.
+capture-retry = This revision has been submitted. Retrying retrieves its outcome without creating another record.
+capture-repeat = Retry confirmation

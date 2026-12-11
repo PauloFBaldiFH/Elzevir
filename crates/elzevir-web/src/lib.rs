@@ -24,6 +24,7 @@ mod browse_view;
 mod budget_copy;
 mod budgets;
 mod calendar;
+mod capture_station;
 mod card_summary;
 mod catalog;
 mod checkout_slip;
@@ -244,6 +245,7 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
     imports: Option<Arc<importing::Imports>>,
@@ -335,6 +337,7 @@ impl AppState {
     ) -> Self {
         Self {
             imports: None,
+            capture_writer: None,
             repository: None,
             desk: None,
             patrons: None,
@@ -824,7 +827,7 @@ pub fn router(state: AppState) -> Router {
             get(inventory::form).post(inventory::read),
         )
         .merge(item_batches::routes())
-        .route("/equipe/acervo/fontes/{n}", get(draft_station::answer))
+        .merge(capture_station::routes())
         .route(
             "/equipe/acervo/nova",
             get(new_record::new_family).post(creating::create_family),

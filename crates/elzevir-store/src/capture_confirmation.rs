@@ -138,3 +138,19 @@ pub(crate) fn apply(tx: &WriteTx<'_>, c: &Confirmation) -> Result<WriteOutput, F
         params![ticket.id.as_slice(),c.fingerprint().as_slice(),work.0,instance.0,tx.audit_seq()]).map_err(StoreError::from)?;
     Ok(WriteOutput::Capture(CreatedFamily { work, instance }))
 }
+
+impl elzevir_app::capture_confirmation::CaptureWriter for ElzevirStore {
+    fn dispatch(
+        &self,
+        actor: StaffId,
+        command: &Confirmation,
+    ) -> Result<CreatedFamily, elzevir_app::capture_confirmation::DispatchError> {
+        use elzevir_app::capture_confirmation::DispatchError;
+        self.confirm_capture(actor, command.clone())
+            .map_err(|error| match error {
+                CommandFailed::Rejected(WriteRefusal::NotPermitted(_)) => DispatchError::Denied,
+                CommandFailed::Rejected(_) => DispatchError::Stale,
+                CommandFailed::Storage(_) | CommandFailed::WriterGone => DispatchError::Unavailable,
+            })
+    }
+}
