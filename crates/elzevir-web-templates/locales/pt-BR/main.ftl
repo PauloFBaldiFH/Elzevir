@@ -2189,6 +2189,7 @@ opac-lists-all = Todas as listas
 opac-list-sort = Ordem
 opac-list-sort-apply = Ordenar
 opac-list-empty = Esta lista ainda não tem títulos para mostrar.
+opac-list-save = Salvar lista
 opac-list-pages = Páginas da lista
 list-sort-title = Título
 list-sort-author = Autor

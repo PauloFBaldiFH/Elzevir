@@ -6,10 +6,12 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use elzevir_app::opac_lists::{ListPage, published_list, published_lists};
+use elzevir_app::citation::CitationFormat;
+use elzevir_app::export::{ExportOptions, RecordSource};
+use elzevir_app::opac_lists::{ListPage, list_file, published_list, published_lists};
 use elzevir_app::record_lists::ListId;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::record_list::ListSort;
@@ -28,6 +30,7 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(LISTS, get(lists))
         .route("/listas/{id}", get(list))
+        .route("/listas/{id}/export", get(export))
 }
 
 /// The OPAC page of list `id`.
@@ -134,5 +137,66 @@ fn list_page<'a>(
         previous: (shown.page > 1).then(|| at(shown.page - 1)),
         next: shown.has_next.then(|| at(shown.page + 1)),
         href,
+    }
+}
+
+/// `?format=` of a list's file.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct ExportParams {
+    #[serde(default)]
+    format: Option<String>,
+}
+
+/// `GET /listas/{id}/export?format=ris|bibtex|mods|dc`: every title of a published list
+/// the OPAC shows, in the list's sort, as one file (item 7).
+pub(crate) async fn export(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(params): Query<ExportParams>,
+) -> Response {
+    let Some(lists) = state.library_lists.clone() else {
+        return not_found();
+    };
+    let Some(format) = params.format.as_deref().and_then(CitationFormat::of) else {
+        return (StatusCode::BAD_REQUEST, "unknown format").into_response();
+    };
+    let index = Arc::clone(&state.inner.opac.index);
+    let records: Arc<dyn RecordSource + Send + Sync> = Arc::clone(&state.inner.staff_ports.records);
+    let origin = crate::catalog::request_origin(&state, &headers);
+    let worker = state.clone();
+    let written = tokio::task::spawn_blocking(move || {
+        let deposit = |instance| {
+            origin
+                .as_deref()
+                .and_then(|origin| crate::citation::deposit_url(&worker, instance, origin))
+        };
+        list_file(
+            &*lists,
+            &*index,
+            &*records,
+            (ListId(id), format),
+            &ExportOptions::default().limits,
+            deposit,
+        )
+    })
+    .await;
+    match written {
+        Ok(Ok(Some(text))) => (
+            [
+                (header::CONTENT_TYPE, format.content_type().to_owned()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    format!(
+                        "attachment; filename=\"elzevir-lista-{id}{}\"",
+                        format.file_suffix()
+                    ),
+                ),
+            ],
+            text,
+        )
+            .into_response(),
+        Ok(Ok(None)) => not_found(),
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
