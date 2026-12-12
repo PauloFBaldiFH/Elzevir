@@ -11,7 +11,7 @@ use elzevir_app::capture_review::CaptureReview;
 use elzevir_app::capture_selection::FieldChoices;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::drafts::DraftSource;
-use elzevir_domain::capture::CaptureFields;
+use elzevir_domain::capture::{CaptureFields, GapRequest, MissingWorkFields};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -226,6 +226,8 @@ struct Comparison {
     key: [u8; 16],
     review: Arc<CaptureReview>,
     pending: Option<Duplicate>,
+    requested: bool,
+    suggestion: Option<Arc<CaptureFields>>,
 }
 
 struct Duplicate {
@@ -261,6 +263,8 @@ impl Sessions {
                 key,
                 review,
                 pending: None,
+                requested: false,
+                suggestion: None,
             }));
             entry.capture_generation += 1;
             Ok(key)
@@ -290,6 +294,43 @@ impl Sessions {
         })
     }
 
+    pub(crate) async fn suggest_fields<F>(
+        &self,
+        session: &str,
+        csrf: &str,
+        scope: [u8; 16],
+        key: [u8; 16],
+        ask: impl FnOnce(GapRequest) -> F,
+    ) -> Result<Arc<CaptureFields>, Error>
+    where
+        F: Future<Output = Result<Option<CaptureFields>, Error>>,
+    {
+        let request = self.with_comparison(session, csrf, scope, key, |_, c| {
+            if c.requested {
+                return Err(Error::Stale);
+            }
+            let request = c.review.gap_request().ok_or(Error::Unreadable)?;
+            // Even cancellation or a lost response may represent a billable call.
+            c.requested = true;
+            c.pending = None;
+            Ok(request)
+        })?;
+        let allowed = request.fields();
+        let result = ask(request).await;
+        self.with_comparison(session, csrf, scope, key, |_, c| {
+            let fields = result?.unwrap_or_default();
+            if !fields.isbns.is_empty()
+                || (allowed == MissingWorkFields::Contributions && fields.work_title.is_some())
+                || (allowed == MissingWorkFields::Title && !fields.contributions.is_empty())
+            {
+                return Err(Error::Unavailable);
+            }
+            let fields = Arc::new(fields);
+            c.suggestion = Some(Arc::clone(&fields));
+            Ok(fields)
+        })
+    }
+
     // The institution permit serializes comparisons. A discard or permission
     // change can still invalidate the reading during the catalog read.
     pub(crate) fn choose_fields(
@@ -301,11 +342,13 @@ impl Sessions {
         fields: impl Clone + Into<FieldChoices>,
         catalog: &dyn CaptureMatches,
     ) -> Result<PreviewStep, Error> {
-        let (id, review) = self.with_comparison(session, csrf, scope, key, |id, c| {
-            c.pending = None;
-            Ok((id, Arc::clone(&c.review)))
-        })?;
-        let selected = review.match_selection(fields.clone().into(), None, catalog)?;
+        let (id, review, suggestion) =
+            self.with_comparison(session, csrf, scope, key, |id, c| {
+                c.pending = None;
+                Ok((id, Arc::clone(&c.review), c.suggestion.clone()))
+            })?;
+        let selected =
+            review.match_selection(fields.clone().into(), suggestion.as_deref(), catalog)?;
         if selected.matches().candidates.is_empty() {
             return self
                 .prepare_reading(session, csrf, scope, id, |ticket| {
@@ -334,18 +377,19 @@ impl Sessions {
         key: [u8; 16],
         decision: [u8; 16],
     ) -> Result<PreviewStep, Error> {
-        let (id, review, pending) = self.with_comparison(session, csrf, scope, key, |id, c| {
-            let pending = c
-                .pending
-                .take_if(|p| p.key == decision)
-                .ok_or(Error::Stale)?;
-            Ok((id, Arc::clone(&c.review), pending))
-        })?;
+        let (id, review, pending, suggestion) =
+            self.with_comparison(session, csrf, scope, key, |id, c| {
+                let pending = c
+                    .pending
+                    .take_if(|p| p.key == decision)
+                    .ok_or(Error::Stale)?;
+                Ok((id, Arc::clone(&c.review), pending, c.suggestion.clone()))
+            })?;
         self.prepare_reading(session, csrf, scope, id, |ticket| {
             review.confirm_choices(
                 ticket,
                 pending.fields,
-                None,
+                suggestion.as_deref(),
                 Arc::unwrap_or_clone(pending.matches),
                 true,
             )

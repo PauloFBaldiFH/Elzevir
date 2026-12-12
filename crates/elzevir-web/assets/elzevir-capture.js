@@ -117,11 +117,15 @@ function leaveChoices(station) {
     window.confirm(picks.dataset.discard);
 }
 
+const pendingSuggestions = new WeakMap();
+
 function clearComparison(station) {
   const panel = station.querySelector("[data-comparison]");
   panel.hidden = true;
   panel.querySelector("tbody").replaceChildren();
   const picks = panel.querySelector("[data-picks]");
+  pendingSuggestions.get(picks)?.abort();
+  pendingSuggestions.delete(picks);
   picks.hidden = true;
   picks.oninput = null;
   picks.replaceChildren();
@@ -250,6 +254,7 @@ function actionButton(parent, text, run) {
 // One choice covers an entire ordered property. Only replacements carry values.
 function propertyChoice(parent, field, data, labels, invalidate) {
   const group = appendText(parent, "fieldset");
+  group.dataset.property = field.property;
   appendText(group, "legend", field.name);
   const choice = appendText(group, "select");
   choice.setAttribute("aria-label", field.name);
@@ -298,6 +303,58 @@ function propertyChoice(parent, field, data, labels, invalidate) {
   };
 }
 
+// Keep edits in place while waiting. A suggestion is an additional choice, never a default.
+function offerSuggestions(station, picks, data, prepare, invalidate) {
+  const labels = picks.dataset;
+  const box = document.createElement("div");
+  picks.prepend(box);
+  appendText(box, "p", labels.notice + " " + data.suggest + ".");
+  const ask = actionButton(box, labels.ask, async () => {
+    invalidate();
+    ask.disabled = prepare.disabled = true;
+    status.textContent = labels.asking;
+    status.focus();
+    const controller = new AbortController();
+    pendingSuggestions.set(picks, controller);
+    try {
+      const url = station.dataset.url + "/" + encodeURIComponent(data.comparison) + "/sugerir";
+      const response = await fetch(url, {
+        method: "POST", mode: "same-origin", cache: "no-store", redirect: "error",
+        headers: { "x-elzevir-csrf": station.closest(".catalog").dataset.csrf },
+        signal: controller.signal,
+      });
+      const result = response.ok ? await response.json() : null;
+      if (!ask.isConnected || controller.signal.aborted) return;
+      if (response.status === 429) {
+        ask.disabled = false;
+        status.textContent = station.dataset.busy;
+      } else if (!result) {
+        status.textContent = [401, 403, 409].includes(response.status) ? station.dataset.stale : labels.unavailable;
+      } else {
+        let found = false;
+        for (const group of picks.querySelectorAll("fieldset")) {
+          const values = result[group.dataset.property];
+          if (!values?.length) continue;
+          appendText(group, "strong", labels.suggestion);
+          for (const value of values) appendText(group, "div", value);
+          group.querySelector("select").add(new Option(labels.suggestion, "suggestion"));
+          found = true;
+        }
+        status.textContent = found ? labels.review : labels.empty;
+      }
+    } catch {
+      status.textContent = labels.unavailable;
+    } finally {
+      if (ask.disabled) ask.remove();
+      prepare.disabled = false;
+      if (pendingSuggestions.get(picks) === controller) pendingSuggestions.delete(picks);
+    }
+  });
+  const status = appendText(box, "p");
+  status.setAttribute("role", "status");
+  status.tabIndex = -1;
+}
+
 function fieldChoices(station, picks, data) {
   const labels = picks.dataset;
   const selectors = data.fields.map(field => [field.property, propertyChoice(picks, field, data, labels, invalidate)]);
@@ -314,6 +371,7 @@ function fieldChoices(station, picks, data) {
   const status = appendText(picks, "p");
   status.setAttribute("role", "status");
   function invalidate() { matches.replaceChildren(); status.textContent = ""; }
+  if (data.suggest) offerSuggestions(station, picks, data, prepare, invalidate);
   picks.oninput = invalidate;
   picks.hidden = false;
 

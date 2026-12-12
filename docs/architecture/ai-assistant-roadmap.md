@@ -308,3 +308,14 @@ Rechecked main at `1cb6258a` during validation. The intervening catalog
 script changes affect item rows only. #891 uses separate messages and
 styles for barcode settings and shares binary composition with #241.
 Keep that wiring deferred. #892 works on serials migration.
+
+### IA4 optional suggestions in staff review
+
+Main at `60c25d0f` includes #894 with all required checks passing. Main CI
+was running at preflight. #241 and #893 still touch binary startup. Keep
+provider configuration and activation separate. #896 covers backup recovery
+and #897 adds unrelated report messages to the two translation packs.
+[Explicit requests for missing values](../specs/catalog/ai-proposals.md#staff-requests-for-missing-values)
+reuse IA3d's typed input and IA4's existing selection and approval contracts.
+The production adapter will have to validate each reply, authorize the call
+and record usage without logging evidence.
