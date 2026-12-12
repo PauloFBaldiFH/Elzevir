@@ -24,6 +24,8 @@ struct Descriptions {
     table: String,
     key: String,
     xml: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    allow_shared_control_numbers: bool,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -166,6 +168,7 @@ impl Mapping {
             },
         )?;
         Ok(PageRows {
+            allow_shared_control_numbers: d.allow_shared_control_numbers,
             preserve_null_barcodes: h.preserve_null_barcodes,
             descriptions,
             holdings,
@@ -175,6 +178,7 @@ impl Mapping {
 
 /// Bounded description cells and external holdings for one transaction.
 pub struct PageRows {
+    allow_shared_control_numbers: bool,
     preserve_null_barcodes: bool,
     descriptions: BTreeMap<String, Vec<u8>>,
     holdings: BTreeMap<String, BTreeMap<String, Field>>,
@@ -189,6 +193,7 @@ impl PageRows {
         mut visit: impl FnMut(RawRecord, SourceKeys) -> Result<(), String>,
     ) -> Result<(), String> {
         let Self {
+            allow_shared_control_numbers,
             preserve_null_barcodes,
             descriptions,
             mut holdings,
@@ -199,6 +204,7 @@ impl PageRows {
             visit(
                 raw,
                 SourceKeys {
+                    allow_shared_control_numbers,
                     preserve_null_barcodes,
                     description,
                     items: keys,
