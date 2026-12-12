@@ -2836,9 +2836,12 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .item-batch-state-refused { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); font-weight: 600; }
 .item-batch-state-unchanged, .item-batch-state-gone { color: var(--elzevir-color-muted); border-style: dashed; }
 .item-batch-state-deleted { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 600; }
+.item-batch-state-kept { color: var(--elzevir-color-muted); font-weight: 600; }
 /* Deleting Items (item-batches.md, items 22 and 26): the first click asks, the second deletes. */
 .item-batch-delete { margin-top: 20px; }
 .item-batch-delete-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.item-batch-delete-empty { display: flex; flex-direction: column; gap: 4px; margin: 14px 0 0; }
+.item-batch-delete-empty label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .item-batch-delete-actions button { padding: 8px 16px; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer; }
 .item-batch-delete-actions button.danger { border: 1px solid var(--elzevir-color-error); background: transparent; color: var(--elzevir-color-error); }
 .item-batch-delete-confirm .item-batch-delete-actions button.danger { border-color: var(--elzevir-color-error); background: var(--elzevir-color-error); color: #fff; }

@@ -296,7 +296,8 @@ async fn again(
                 let (read, found) = report(t, &lines, repeated, &codes);
                 let statuses = status_names_for(state, session).await;
                 shown.change = form_of(t, &codes, &found, statuses.as_deref(), pairs);
-                shown.deletion = crate::item_batch_delete::form_of(t, session, &found, false);
+                shown.deletion =
+                    crate::item_batch_delete::form_of(t, session, &found, false, false);
                 shown.report = Some(read);
             }
             Err(response) => return *response,
@@ -546,6 +547,7 @@ fn result(t: &I18n, outcomes: &[ListedOutcome], missing: usize) -> ItemBatchResu
             ],
         ),
         rows,
+        ..ItemBatchResult::default()
     }
 }
 

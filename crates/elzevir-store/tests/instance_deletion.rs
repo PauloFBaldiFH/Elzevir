@@ -94,7 +94,7 @@ const RECORDS: [(&str, &str, &[&str]); 11] = [
     ("9650011", "Registro emprestado", &["FICT-G1"]),
 ];
 
-/// The records and a cataloguer who may delete Items, with:
+/// The records and a cataloguer who may delete Items and records, with:
 /// - "Registro livre" in a Hub, a saved list and a library list, with a statement, a
 ///   class and a patron's ended hold;
 /// - "Registro irmão" sharing its Work with "Registro que fica";
@@ -128,7 +128,12 @@ fn library(dir: &Path) -> StaffId {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "catalogo".to_owned(),
             password_hash: String::new(),
-            permissions: BTreeSet::from([Permission::StaffInterface, Permission::DeleteItems]),
+            // Deleting the records left without Items needs cataloguing too (item 31).
+            permissions: BTreeSet::from([
+                Permission::StaffInterface,
+                Permission::DeleteItems,
+                Permission::Cataloguing,
+            ]),
         }))
         .unwrap()
         .wait()
