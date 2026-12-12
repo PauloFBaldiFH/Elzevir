@@ -7,6 +7,8 @@
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::Duration;
 
 use elzevir_domain::catalog::{AgentKind, HubId, IdentifierKind, InstanceId, WorkId};
 
@@ -1096,7 +1098,7 @@ impl Default for IndexOptions {
     fn default() -> Self {
         Self {
             parallelism: Parallelism::Serial,
-            batch: NonZeroUsize::new(1024).unwrap_or(NonZeroUsize::MIN),
+            batch: NonZeroUsize::new(8192).unwrap_or(NonZeroUsize::MIN),
         }
     }
 }
@@ -1219,6 +1221,46 @@ where
         index.apply(batch)?;
     }
     Ok(report)
+}
+
+/// Indexes alongside a writer that is still adding to the outbox, as the server's indexer
+/// does: a run every `pause`, so each commits what came in meanwhile, and a last run once
+/// `done` is disconnected (its sender dropped), which leaves the outbox fully indexed.
+/// An import that builds its index this way ends about when its last record is stored,
+/// instead of starting the index then (task 9.9).
+///
+/// # Errors
+///
+/// [`IndexError`] when the outbox, the catalog or the index fails. What was committed
+/// before stays, with its cursor, so a later run goes on from there.
+pub fn index_alongside<L, C, I>(
+    log: &L,
+    catalog: &C,
+    index: &I,
+    options: &IndexOptions,
+    done: &Receiver<()>,
+    pause: Duration,
+) -> Result<IndexReport, IndexError>
+where
+    L: EffectLog + ?Sized,
+    C: CatalogReader + DiscoveryReader + ?Sized,
+    I: SearchIndex + ?Sized,
+{
+    let mut report = IndexReport::default();
+    loop {
+        // Read before the run: a run that starts after the writer finished sees everything.
+        let finished = matches!(
+            done.recv_timeout(pause),
+            Err(RecvTimeoutError::Disconnected)
+        );
+        let run = index_pending(log, catalog, index, options)?;
+        report.effects = report.effects.saturating_add(run.effects);
+        report.indexed = report.indexed.saturating_add(run.indexed);
+        report.removed = report.removed.saturating_add(run.removed);
+        if finished {
+            return Ok(report);
+        }
+    }
 }
 
 type Built = (InstanceId, Result<Option<SearchDocument>, CatalogReadError>);
@@ -1723,6 +1765,83 @@ mod tests {
             .collect();
         // First batch: effects 1-3 (Instance 10 twice, built once); then 4 and 7.
         assert_eq!(summary, [(3, vec![10], vec![]), (7, vec![12], vec![11])]);
+    }
+
+    /// An outbox that a writer fills in stages: each time a reader finds it caught up, the
+    /// next stage arrives.
+    struct Growing {
+        stages: Vec<Vec<LoggedEffect>>,
+        shown: Mutex<usize>,
+    }
+
+    impl EffectLog for Growing {
+        fn after(&self, cursor: i64, limit: usize) -> Result<Vec<LoggedEffect>, EffectLogError> {
+            let mut shown = self
+                .shown
+                .lock()
+                .map_err(|e| EffectLogError(e.to_string()))?;
+            let visible: Vec<LoggedEffect> = self.stages[..*shown]
+                .iter()
+                .flatten()
+                .filter(|logged| logged.id > cursor)
+                .take(limit)
+                .copied()
+                .collect();
+            if visible.is_empty() && *shown < self.stages.len() {
+                *shown += 1;
+            }
+            Ok(visible)
+        }
+    }
+
+    #[test]
+    fn indexing_alongside_a_writer_ends_with_everything_it_wrote() {
+        let catalog = Fake {
+            effects: Vec::new(),
+            existing: vec![InstanceId(10), InstanceId(11), InstanceId(12)],
+            batches: Mutex::new(Vec::new()),
+        };
+        let log = Growing {
+            stages: vec![
+                vec![reindex(1, 10), reindex(2, 10)],
+                vec![reindex(3, 11)],
+                vec![reindex(4, 12)],
+            ],
+            shown: Mutex::new(1),
+        };
+        let (wake, done) = std::sync::mpsc::channel();
+        // Two runs while the writer works, then the last one once it is done. The pause is
+        // never reached: every wait ends with a wake or with the writer gone.
+        wake.send(()).unwrap();
+        wake.send(()).unwrap();
+        drop(wake);
+        let options = IndexOptions::default();
+        let report = index_alongside(
+            &log,
+            &catalog,
+            &catalog,
+            &options,
+            &done,
+            Duration::from_hours(1),
+        )
+        .unwrap();
+        assert_eq!(
+            report,
+            IndexReport {
+                effects: 4,
+                indexed: 3,
+                removed: 0
+            }
+        );
+        let batches = catalog.batches.into_inner().unwrap();
+        let commits: Vec<_> = batches
+            .iter()
+            .map(|batch| {
+                let instances: Vec<i64> = batch.upserts.iter().map(|d| d.instance.0).collect();
+                (batch.cursor, instances)
+            })
+            .collect();
+        assert_eq!(commits, [(2, vec![10]), (3, vec![11]), (4, vec![12])]);
     }
 
     #[test]

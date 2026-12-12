@@ -6,6 +6,7 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 
 use clap::{Args, ValueEnum};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader};
@@ -16,6 +17,7 @@ use elzevir_app::import_detection::{Evidence, ImportFormat, MAX_DETECTION_BYTES,
 use elzevir_app::koha_types::{self, TypeTranslationSource};
 use elzevir_app::matching::{self, Matching, OnMatch, OnNoMatch};
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf_catalog};
+use elzevir_app::search::{IndexOptions, index_alongside};
 use elzevir_domain::catalog::MatchRule;
 use elzevir_marc::Limits;
 use elzevir_store::ElzevirStore;
@@ -173,8 +175,38 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
         translations: data.store.type_translations().map_err(|e| e.to_string())?,
         ..ImportOptions::default()
     };
-    let report = import_marc21(input, &data.store, &options).map_err(|e| e.to_string())?;
+    let (index, parallelism) = crate::open_index(&args.data_dir)?;
+    let index_options = IndexOptions {
+        parallelism,
+        batch: crate::INDEX_BATCH,
+    };
+    // The index is built while the records go in, as the server's indexer would do, so the
+    // catalog is searchable when the import ends (task 9.9).
+    let (report, indexed) = std::thread::scope(|scope| {
+        let (writing, done) = mpsc::channel::<()>();
+        let store = &data.store;
+        let indexer = scope.spawn(move || {
+            index_alongside(
+                store,
+                store,
+                &index,
+                &index_options,
+                &done,
+                crate::INDEX_INTERVAL,
+            )
+        });
+        let report = import_marc21(input, store, &options);
+        drop(writing);
+        (report, indexer.join())
+    });
+    let report = report.map_err(|e| e.to_string())?;
     print_import(&report);
+    match indexed {
+        Ok(Ok(indexed)) => println!("elzevir: {} records indexed", indexed.indexed),
+        // The records stay: the index keeps its cursor, and the server goes on from there.
+        Ok(Err(error)) => eprintln!("elzevir: the index will be finished by the server: {error}"),
+        Err(_) => eprintln!("elzevir: the index will be finished by the server"),
+    }
     Ok(())
 }
 

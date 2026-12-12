@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The whole MARC import with the search index (task 9.9 of doc 03; goal in
 //! docs/specs/migration/performance.md, section 3): records read, decoded, mapped, written
-//! by the writer and indexed, as `elzevir import` and the server's index run do it, on a
-//! fresh data directory each time. Run with `cargo bench -p elzevir --bench import`.
+//! by the writer and indexed alongside, as `elzevir import` does it, on a fresh data
+//! directory each time. Run with `cargo bench -p elzevir --bench import`.
 //!
 //! The catalog is the staff export repeated without barcodes, so its copies do not
 //! collide. `import only` stops when the writer has committed the last record, so the two
@@ -11,6 +11,7 @@
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
+use std::sync::mpsc;
 use std::time::Duration;
 
 use criterion::{BatchSize, Criterion, Throughput, criterion_group};
@@ -20,7 +21,7 @@ use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::marc_mapping::marc_to_bibframe;
 use elzevir_app::parallelism::Parallelism;
-use elzevir_app::search::{IndexOptions, index_pending};
+use elzevir_app::search::{IndexOptions, index_alongside};
 use elzevir_marc::{Field, Limits, MarcReader, Record};
 use elzevir_search::TantivyIndex;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -30,6 +31,8 @@ const STAFF_EXPORT: &[u8] =
     include_bytes!("../../elzevir-app/tests/data/koha-staff-bibs-1-200.mrc");
 /// Copies of the 200-record export: 2,000 records per run.
 const COPIES: usize = 10;
+/// The pause between index runs of `elzevir import` (`INDEX_INTERVAL` of the binary).
+const INDEX_PAUSE: Duration = Duration::from_secs(1);
 
 /// A fresh data directory with the export's codes, its store and an empty index.
 struct Fresh {
@@ -57,19 +60,25 @@ fn whole_import(criterion: &mut Criterion) {
         bench.iter_batched(
             || fresh(&export, cores),
             |fresh| {
-                let report = import_marc21(file.as_slice(), &fresh.store, &options).unwrap();
-                assert_eq!(report.imported, records);
-                let indexed = index_pending(
-                    &fresh.store,
-                    &fresh.store,
-                    &fresh.index,
-                    &IndexOptions {
-                        parallelism: Parallelism::Threads(cores),
-                        ..IndexOptions::default()
-                    },
-                )
-                .unwrap();
-                assert_eq!(indexed.indexed, records);
+                // As `elzevir import` does: the index is built alongside, and the run ends
+                // when it holds every record.
+                let index_options = IndexOptions {
+                    parallelism: Parallelism::Threads(cores),
+                    ..IndexOptions::default()
+                };
+                let (report, indexed) = std::thread::scope(|scope| {
+                    let (writing, done) = mpsc::channel::<()>();
+                    let (store, index) = (&fresh.store, &fresh.index);
+                    let index_options = &index_options;
+                    let indexer = scope.spawn(move || {
+                        index_alongside(store, store, index, index_options, &done, INDEX_PAUSE)
+                    });
+                    let report = import_marc21(file.as_slice(), &fresh.store, &options);
+                    drop(writing);
+                    (report, indexer.join())
+                });
+                assert_eq!(report.unwrap().imported, records);
+                assert_eq!(indexed.unwrap().unwrap().indexed, records);
                 fresh
             },
             BatchSize::PerIteration,
