@@ -441,6 +441,46 @@ cargo test --locked -p elzevir --test staff_import seven_native_selections_from_
 The Koha reference uses MariaDB INSERT statements and external holdings.
 Its independent source counts are verified by `python3 docs/evidence/import-v4/verify.py`.
 
+### Selecting registrations from a MariaDB snapshot
+
+A version 1 patron recipe can select a table with named columns from the
+same staged VALUES member as a catalog and authorities. For example, use
+the following fields together with the member's `source_sha256`, identifier
+`agency`, native `branch`, `category` and `enrolled` date.
+
+```json
+{
+  "mariadb": {"table":"people","columns":["key_id","card","family","private_data"]},
+  "columns": ["external_id","cardnumber","surname","omit"]
+}
+```
+
+Pair each source name with one destination in recipe order. The source
+names must cover the entire selected declaration and every INSERT layout.
+Reordering is safe because each layout is resolved by name. Extra, missing,
+ambiguous or repeated names require another review. A declared empty table
+is valid. The reader skips omitted values during decoding. Only explicitly
+mapped UTF-8 literals enter the native patron validator. NULL and empty text
+denote missing fields. Preserve external identifiers and leading zeroes.
+Credentials and staff privileges have no destination.
+
+Require mixed-source access even for a patron-only selection. Bind the
+complete member digest, including unrelated statements. Refuse incomplete
+input, unsupported expressions in mapped cells, malformed rows, duplicate
+identity claims or exceeded limits before any registration is submitted.
+The existing 512 MiB SQL input limit applies. The selected registration
+values share an 8 MiB decoded budget and a 4,096 row limit. Combined
+confirmation with a catalog also obeys its atomic source limit.
+
+Use `register-selected --plan` or the Staff registration form. The fictional
+`native-values.sql` fixture exercises all seven combinations, with a separate
+holdings table, authority links, rollback and replay. Reproduce with
+
+```sh
+cargo test --locked -p elzevir-app --test import_patrons mariadb
+cargo test --locked -p elzevir --test staff_import seven_native_selections_from_one_mariadb_dump
+```
+
 ### Reviewing external item dependencies in a MariaDB snapshot
 
 The private mixed dependency review accepts a version 1 plan with

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Explicit private projection of delimited records onto the native patron model.
+//! Explicit private projection onto the native patron model.
 mod copy;
 mod marc;
+mod mariadb;
 use super::table::{Delimiter, Encoding, TableReader};
 use crate::patrons::{PatronFields, ReadingHistory, checked_patron};
 use elzevir_domain::{
@@ -55,6 +56,8 @@ pub struct Plan {
     marc: Option<marc::Mapping>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     copy: Option<copy::Mapping>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mariadb: Option<super::inspection::MariaDbColumns>,
     branch: BranchId,
     category: PatronCategoryId,
     enrolled: Date,
@@ -65,7 +68,7 @@ impl Plan {
     /// Whether reading this recipe requires full mixed-source access.
     #[must_use]
     pub fn is_mixed_source(&self) -> bool {
-        self.copy.is_some()
+        self.copy.is_some() || self.mariadb.is_some()
     }
 
     /// Read a bounded mapping, requiring one decision for every column and all required fields.
@@ -108,10 +111,17 @@ impl Plan {
         {
             return Err("invalid patron mapping or identifier scope".into());
         }
-        match (&plan.copy, &plan.marc, plan.delimiter, plan.encoding) {
-            (Some(mapping), None, None, None) => mapping.validate(plan.columns.len())?,
-            (None, Some(mapping), None, None) => mapping.validate(plan.columns.len())?,
-            (None, None, Some(_), Some(_)) => {}
+        match (
+            &plan.copy,
+            &plan.marc,
+            &plan.mariadb,
+            plan.delimiter,
+            plan.encoding,
+        ) {
+            (Some(mapping), None, None, None, None) => mapping.validate(plan.columns.len())?,
+            (None, Some(mapping), None, None, None) => mapping.validate(plan.columns.len())?,
+            (None, None, Some(mapping), None, None) => mapping.validate(plan.columns.len())?,
+            (None, None, None, Some(_), Some(_)) => {}
             _ => return Err("choose exactly one patron source reader".into()),
         }
         Ok(plan)
@@ -215,7 +225,9 @@ pub fn prepare(input: impl BufRead, plan: &Plan) -> Result<Vec<Row>, String> {
         batch.push(row);
         Ok(())
     };
-    if let Some(mapping) = &plan.copy {
+    if let Some(mapping) = &plan.mariadb {
+        mariadb::read(input, mapping, plan, accept)?;
+    } else if let Some(mapping) = &plan.copy {
         mapping.read(input, &plan.columns, accept)?;
     } else if let Some(mapping) = &plan.marc {
         mapping.read(input, &plan.columns, accept)?;

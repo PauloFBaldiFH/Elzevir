@@ -17,10 +17,39 @@ fn seven_native_selections_from_one_copy_dump_preserve_links_evidence_and_replay
     run_selections(Source::Dump);
 }
 
+#[test]
+fn seven_native_selections_from_one_mariadb_dump_keep_registrations_private_and_replay() {
+    run_selections(Source::MariaDb);
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Members,
     Dump,
+    MariaDb,
+}
+
+impl Source {
+    fn bind_catalog(self, cmd: &mut Command, sha: &str, path: &Path) {
+        cmd.args(["--catalog-sha256", sha]);
+        match self {
+            Self::Members => (),
+            Self::Dump => {
+                cmd.arg("--catalog-copy").arg(path);
+            }
+            Self::MariaDb => {
+                cmd.arg("--catalog-mapping").arg(path);
+            }
+        }
+    }
+
+    fn catalog_mapping(self) -> &'static str {
+        match self {
+            Self::Members => "",
+            Self::Dump => CATALOG_COPY,
+            Self::MariaDb => CATALOG_VALUES,
+        }
+    }
 }
 
 fn run_selections(source: Source) {
@@ -46,6 +75,9 @@ fn command(data: &Path, step: &str) -> Command {
 }
 
 const CATALOG_COPY: &str = r#"{"table":"editions","column":"payload"}"#;
+const CATALOG_VALUES: &str = r#"{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}}"#;
+const VALUES: &[u8] =
+    include_bytes!("../../../elzevir-store/tests/data/import-v4/native-values.sql");
 const DUMP: &[u8] = include_bytes!("../../../elzevir-store/tests/data/import-v4/native-mixed.sql");
 
 struct Sources {
@@ -62,6 +94,25 @@ fn stage_sources(source: Source, data: &Path, db: &Connection) -> Sources {
         "columns":["external_id","cardnumber","surname"]});
     let fields = patron.as_object_mut().unwrap();
     let (catalog_digest, authority) = match source {
+        Source::MariaDb => {
+            add_catalog_registries(db);
+            let path = data.join("one.sql");
+            std::fs::write(&path, VALUES).unwrap();
+            stage.arg(path);
+            let sha = digest(VALUES);
+            fields.insert("source_sha256".into(), json!(sha));
+            fields.insert(
+                "columns".into(),
+                json!(["external_id", "cardnumber", "surname", "omit"]),
+            );
+            fields.insert(
+                "mariadb".into(),
+                json!({"table":"people","columns":["key_id","card","family","private_data"]}),
+            );
+            let authority = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,
+                "mariadb":{"table":"headings","column":"payload"}});
+            (sha, authority)
+        }
         Source::Dump => {
             add_catalog_registries(db);
             let path = data.join("one.sql");
@@ -121,8 +172,8 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
         patron_plan,
         authority_plan,
     } = stage_sources(source, data, &db);
-    let mapping = data.join("catalog-copy.json");
-    std::fs::write(&mapping, CATALOG_COPY).unwrap();
+    let mapping = data.join("catalog-mapping.json");
+    std::fs::write(&mapping, source.catalog_mapping()).unwrap();
     let p = data.join("p.json");
     let a = data.join("a.json");
     std::fs::write(&p, &patron_plan).unwrap();
@@ -131,10 +182,7 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
         let mut cmd = command(data, "register-selected");
         cmd.args([id.as_str(), "1"]);
         if c {
-            cmd.args(["--catalog-sha256", &catalog_digest]);
-            if source == Source::Dump {
-                cmd.arg("--catalog-copy").arg(&mapping);
-            }
+            source.bind_catalog(&mut cmd, &catalog_digest, &mapping);
         }
         if p_selected {
             cmd.arg("--plan").arg(&p);
@@ -150,6 +198,7 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
     let review = || {
         let result = cli(catalog, patrons, authorities, None);
         assert!(result.status.success(), "{result:?}");
+        assert!(!String::from_utf8_lossy(&result.stdout).contains("PrivateSurname"));
         serde_json::from_slice::<Value>(&result.stdout).unwrap()
     };
     assert!(!cli(false, false, false, None).status.success());
@@ -163,23 +212,23 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
             .success()
     );
     verify_native_rows(&db, false, false, false);
-    if source == Source::Dump && catalog && patrons && authorities {
-        verify_copy_rollback(&db, &mapping, || cli(true, true, true, Some(stamp)));
+    if source != Source::Members && catalog && patrons && authorities {
+        let confirm = || cli(true, true, true, Some(stamp));
+        if source == Source::Dump {
+            verify_copy_mapping(&db, &mapping, confirm);
+        } else {
+            verify_patron_mapping(&db, &p, &patron_plan, confirm);
+        }
+        verify_joint_rollback(&db, confirm);
     }
+    let binding = (catalog_digest.as_str(), source.catalog_mapping());
     confirm_registrations_on_staff(
         data,
         &id,
         if patrons { &patron_plan } else { "" },
         if authorities { &authority_plan } else { "" },
         stamp,
-        (
-            if catalog { &catalog_digest } else { "" },
-            if catalog && source == Source::Dump {
-                CATALOG_COPY
-            } else {
-                ""
-            },
-        ),
+        if catalog { binding } else { ("", "") },
     );
     verify_native_rows(&db, catalog, patrons, authorities);
     if authorities && source == Source::Dump {
@@ -210,7 +259,29 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
     }
 }
 
-fn verify_copy_rollback(
+fn verify_patron_mapping(
+    db: &Connection,
+    path: &Path,
+    plan: &str,
+    confirm: impl Fn() -> std::process::Output,
+) {
+    // Equivalent rows do not authorize a different source recipe.
+    let mut changed: Value = serde_json::from_str(plan).unwrap();
+    for pointer in ["/mariadb/columns", "/columns"] {
+        changed
+            .pointer_mut(pointer)
+            .unwrap()
+            .as_array_mut()
+            .unwrap()
+            .swap(0, 1);
+    }
+    std::fs::write(path, changed.to_string()).unwrap();
+    assert!(!confirm().status.success());
+    assert_rolled_back(db);
+    std::fs::write(path, plan).unwrap();
+}
+
+fn verify_copy_mapping(
     db: &Connection,
     mapping: &Path,
     confirm: impl Fn() -> std::process::Output,
@@ -220,6 +291,9 @@ fn verify_copy_rollback(
     assert!(!confirm().status.success());
     assert_rolled_back(db);
     std::fs::write(mapping, CATALOG_COPY).unwrap();
+}
+
+fn verify_joint_rollback(db: &Connection, confirm: impl Fn() -> std::process::Output) {
     db.execute_batch("CREATE TRIGGER injected BEFORE INSERT ON items WHEN NEW.barcode='copy2' BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
     assert!(!confirm().status.success());
     assert_rolled_back(db);
@@ -280,6 +354,10 @@ fn verify_native_rows(db: &Connection, catalog: bool, patrons: bool, authorities
         2 * c
     );
     assert_eq!(count("SELECT count(*) FROM patrons"), p);
+    assert_eq!(
+        count("SELECT count(*) FROM patrons WHERE cardnumber='9001' AND surname='PrivateSurname'"),
+        p
+    );
     assert_eq!(
         count("SELECT count(*) FROM patron_origins WHERE origin='matrix' AND external_id='001'"),
         p
@@ -609,7 +687,7 @@ fn mariadb_relational_catalog_confirms_on_staff_and_replays_with_external_keys()
     let sql = format!(
         "INSERT INTO copies (cid,edition,label,owner,location,kind) VALUES ('0001','X','scan','B','B','BK');\nINSERT INTO editions (eid,payload) VALUES ('X','{xml}');"
     );
-    let mapping = r#"{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}}"#;
+    let mapping = CATALOG_VALUES;
     let plan = data.join("catalog.json");
     std::fs::write(&plan, mapping).unwrap();
     let stage = |sql: &str| stage_relational_catalog(data, sql);

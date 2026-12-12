@@ -10,27 +10,58 @@ use elzevir_app::{
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 #[test]
 fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
-    registration_round_trip(false);
+    registration_round_trip(PatronSource::Delimited);
 }
 
 #[test]
 fn patron_copy_selection_commits_on_staff_and_replays_without_importing_operators() {
-    registration_round_trip(true);
+    registration_round_trip(PatronSource::Copy);
 }
 
-fn registration_round_trip(copy: bool) {
+#[test]
+fn patron_mariadb_selection_commits_on_staff_and_replays_without_importing_operators() {
+    registration_round_trip(PatronSource::MariaDb);
+}
+
+#[derive(Clone, Copy)]
+enum PatronSource {
+    Delimited,
+    Copy,
+    MariaDb,
+}
+
+fn registration_input(source: PatronSource) -> (Option<&'static str>, &'static str) {
+    match source {
+        PatronSource::Delimited => (
+            None,
+            "code,card,name,secret\n001,9001,PrivateSurname,discard-me\n",
+        ),
+        PatronSource::Copy => (
+            Some("copy"),
+            concat!(
+                "COPY operators (code,card,name,secret) FROM stdin;\n001\t9002\tPrivateOperator\tdiscard-me\n\\.\n",
+                "COPY registrations (code,card,name,secret) FROM stdin;\n001\t9001\tPrivateSurname\tdiscard-me\n\\.\n"
+            ),
+        ),
+        PatronSource::MariaDb => (
+            Some("mariadb"),
+            concat!(
+                "INSERT INTO operators (code,card,name,secret) VALUES ('001','9002','PrivateOperator','discard-me');",
+                "INSERT INTO registrations (card,name,secret,code) VALUES ('9001','PrivateSurname','discard-me','001');"
+            ),
+        ),
+    }
+}
+
+fn registration_round_trip(source: PatronSource) {
+    let (binding, input) = registration_input(source);
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
     let path = dir.path().join("elzevir.db");
     let open = || ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
     add_patron_registries(&path);
     let file = dir.path().join("table");
-    std::fs::write(
-        &file,
-        if copy { "COPY operators (code,card,name,secret) FROM stdin;\n001\t9002\tPrivateOperator\tdiscard-me\n\\.\nCOPY registrations (code,card,name,secret) FROM stdin;\n001\t9001\tPrivateSurname\tdiscard-me\n\\.\n" }
-        else { "code,card,name,secret\n001,9001,PrivateSurname,discard-me\n" },
-    )
-    .unwrap();
+    std::fs::write(&file, input).unwrap();
     let command = |step| {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_elzevir"));
         cmd.args(["import", step, "--data-dir"])
@@ -50,12 +81,12 @@ fn registration_round_trip(copy: bool) {
     let mut plan = serde_json::json!({"version":1,"agency":"legacy","source_sha256":source.pointer("/members/0/sha256").unwrap(),
         "delimiter":"comma","encoding":"utf8","enrolled":"2026-01-01","branch":1,"category":1,
         "columns":["external_id","cardnumber","surname","omit"]});
-    if copy {
+    if let Some(reader) = binding {
         let fields = plan.as_object_mut().unwrap();
         fields.remove("delimiter");
         fields.remove("encoding");
         fields.insert(
-            "copy".into(),
+            reader.into(),
             serde_json::json!({"table":"registrations","columns":["code","card","name","secret"]}),
         );
     }
@@ -530,6 +561,11 @@ pub(super) fn confirm_registrations_on_staff(
         elzevir_web_templates::url_encode(authority)
     );
     let page = form(addr, &format!("{url}/cadastros"), &cookie, &args);
+    assert!(
+        !page.contains("PrivateSurname")
+            && !page.contains("PrivateOperator")
+            && !page.contains("discard-me")
+    );
     assert_status(&page, 200);
     assert!(page.contains(stamp));
     assert_eq!(
