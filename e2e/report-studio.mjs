@@ -69,6 +69,9 @@ try {
     ["Works by Agent","works_v1","agent"],
     ["Instances by Work Agent","instances_v1","agent"],
     ["Items by Work Agent","inventory_v2","agent"],
+    ["Works by language","works_v1","language"],
+    ["Instances by Work language","instances_v1","language"],
+    ["Items by Work language","inventory_v2","language"],
   ]) {
     const link = page.getByRole("link",{name,exact:true});
     await link.focus();
@@ -107,6 +110,10 @@ try {
       await apply("Work credits any selected Agent as primary");
       assert.equal(await ids.inputValue(), "1, 2");
       assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {has_any_primary_agent:"1, 2"});
+      await apply("Work has content in any selected language");
+      assert.equal(await page.getByRole("textbox", {name:/Catalog language IDs/}).inputValue(), ":value");
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await ids.inputValue(), "1, 2");
       await apply("Work has any selected subject");
       assert.equal(await page.getByRole("textbox", {name:/Catalog subject IDs/}).inputValue(), ":value");
       await page.locator("#studio-undo").press("Enter");

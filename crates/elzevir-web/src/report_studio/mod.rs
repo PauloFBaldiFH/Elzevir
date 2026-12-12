@@ -145,6 +145,7 @@ fn screen<'a>(
                 let (label, ids) = match relation {
                     WorkRelation::Subject => ("studio-has-any-subject", "studio-subject-ids"),
                     WorkRelation::Agent => ("studio-has-any-agent", "studio-agent-ids"),
+                    WorkRelation::Language => ("studio-has-any-language", "studio-language-ids"),
                     WorkRelation::PrimaryAgent => {
                         ("studio-has-any-primary-agent", "studio-agent-ids")
                     }
