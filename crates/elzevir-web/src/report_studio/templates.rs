@@ -27,6 +27,9 @@ enum InventoryTemplate {
     WorksByAgent,
     InstancesByAgent,
     ItemsByAgent,
+    WorksByLanguage,
+    InstancesByLanguage,
+    ItemsByLanguage,
     Contributions,
     WorkSubjects,
     WorkLanguages,
@@ -84,6 +87,9 @@ pub(super) async fn open(
     headers: HeaderMap,
     Query(query): Query<TemplateQuery>,
 ) -> Response {
+    use InventorySource::{Bibliographic, Instances, Works};
+    use WorkRelation::{Agent, Language, Subject};
+
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
@@ -92,6 +98,7 @@ pub(super) async fn open(
         return StatusCode::NOT_FOUND.into_response();
     }
     let t = &state.inner.i18n;
+    let by = |source, relation, title| membership_template(t.get(title), source, relation);
     let input = match query.template {
         kind @ (InventoryTemplate::OwningBranch | InventoryTemplate::HoldingBranch) => {
             branch_template(&state, kind, query.branch).await
@@ -99,41 +106,30 @@ pub(super) async fn open(
         InventoryTemplate::Bibliographic => {
             bibliographic_template(t.get("studio-template-bibliographic"))
         }
-        InventoryTemplate::WorksBySubject => membership_template(
-            t.get("studio-template-subject-works"),
-            InventorySource::Works,
-            WorkRelation::Subject,
-        ),
-        InventoryTemplate::InstancesBySubject => membership_template(
-            t.get("studio-template-subject-instances"),
-            InventorySource::Instances,
-            WorkRelation::Subject,
-        ),
-        InventoryTemplate::ItemsBySubject => membership_template(
-            t.get("studio-template-subject-items"),
-            InventorySource::Bibliographic,
-            WorkRelation::Subject,
-        ),
-        InventoryTemplate::WorksByAgent => membership_template(
-            t.get("studio-template-agent-works"),
-            InventorySource::Works,
-            WorkRelation::Agent,
-        ),
-        InventoryTemplate::InstancesByAgent => membership_template(
-            t.get("studio-template-agent-instances"),
-            InventorySource::Instances,
-            WorkRelation::Agent,
-        ),
-        InventoryTemplate::ItemsByAgent => membership_template(
-            t.get("studio-template-agent-items"),
-            InventorySource::Bibliographic,
-            WorkRelation::Agent,
-        ),
+        InventoryTemplate::WorksBySubject => by(Works, Subject, "studio-template-subject-works"),
+        InventoryTemplate::InstancesBySubject => {
+            by(Instances, Subject, "studio-template-subject-instances")
+        }
+        InventoryTemplate::ItemsBySubject => {
+            by(Bibliographic, Subject, "studio-template-subject-items")
+        }
+        InventoryTemplate::WorksByAgent => by(Works, Agent, "studio-template-agent-works"),
+        InventoryTemplate::InstancesByAgent => {
+            by(Instances, Agent, "studio-template-agent-instances")
+        }
+        InventoryTemplate::ItemsByAgent => by(Bibliographic, Agent, "studio-template-agent-items"),
+        InventoryTemplate::WorksByLanguage => by(Works, Language, "studio-template-language-works"),
+        InventoryTemplate::InstancesByLanguage => {
+            by(Instances, Language, "studio-template-language-instances")
+        }
+        InventoryTemplate::ItemsByLanguage => {
+            by(Bibliographic, Language, "studio-template-language-items")
+        }
         InventoryTemplate::HubsWithoutWorks => {
             without_children_template(t.get("studio-template-hubs"), InventorySource::Hubs)
         }
         InventoryTemplate::WorksWithoutItems => {
-            without_children_template(t.get("studio-template-works"), InventorySource::Works)
+            without_children_template(t.get("studio-template-works"), Works)
         }
         InventoryTemplate::WorkSubjects => unfiltered_template(
             t.get("studio-template-assignments"),
@@ -153,10 +149,9 @@ pub(super) async fn open(
             t.get("studio-template-contributions"),
             InventorySource::Contributions,
         ),
-        InventoryTemplate::InstancesWithoutItems => without_children_template(
-            t.get("studio-template-instances"),
-            InventorySource::Instances,
-        ),
+        InventoryTemplate::InstancesWithoutItems => {
+            without_children_template(t.get("studio-template-instances"), Instances)
+        }
         InventoryTemplate::Withdrawn => {
             if !account.permissions.contains(&Permission::ReportSql) {
                 return StatusCode::FORBIDDEN.into_response();

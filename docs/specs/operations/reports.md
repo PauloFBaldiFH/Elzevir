@@ -231,6 +231,20 @@ the primary flag on the same contribution. A secondary credit alone fails
 even when a different Agent has the primary credit. Several matching primary
 credits still select a Work or Item only once.
 
+**Works by language**, **Instances by Work language** and **Items by Work
+language** start with the same ID list editor. Use the local `language_id`
+shown in **Languages by Work**. For example, `has_any_language(work_id, :value, 23)`
+selects a Work with either requested content language. Only assignments to
+terms in the language vocabulary count. A term with a missing or malformed
+code can still match by ID. An original language recorded separately for
+a translation does not qualify. A Work without an assignment fails the test.
+
+The predicate is available on `works_v1`, `instances_v1` and `inventory_v2`.
+Repeated assignments or several matching languages include each Work, Instance
+or Item once at the selected source's grain. Use two predicates joined by AND
+to require both languages. Switching from Agent or subject IDs to language IDs
+resets the list to `:value`.
+
 Combine these filters with AND, OR or NOT. All membership filters share the
 16-operand query budget. Each distinct combination of predicate and operand
 counts once. For example, testing the same ID for any contribution and for

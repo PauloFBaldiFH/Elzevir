@@ -476,10 +476,17 @@ pub enum WorkRelation {
     Agent,
     /// Agents credited through a primary contribution to the Work.
     PrimaryAgent,
+    /// Language vocabulary terms assigned to the content of the Work.
+    Language,
 }
 
 impl WorkRelation {
-    const ALL: [Self; 3] = [Self::Subject, Self::Agent, Self::PrimaryAgent];
+    const ALL: [Self; 4] = [
+        Self::Subject,
+        Self::Agent,
+        Self::PrimaryAgent,
+        Self::Language,
+    ];
 
     /// Identifier domain of the list edited for this relationship.
     #[must_use]
@@ -487,6 +494,7 @@ impl WorkRelation {
         match self {
             Self::Subject => Field::SubjectId,
             Self::Agent | Self::PrimaryAgent => Field::AgentId,
+            Self::Language => Field::LanguageId,
         }
     }
 
@@ -497,6 +505,7 @@ impl WorkRelation {
             Self::Subject => "has_any_subject",
             Self::Agent => "has_any_agent",
             Self::PrimaryAgent => "has_any_primary_agent",
+            Self::Language => "has_any_language",
         }
     }
 
@@ -515,6 +524,7 @@ impl WorkRelation {
             Self::Subject => Predicate::HasAnySubject(list),
             Self::Agent => Predicate::HasAnyAgent(list),
             Self::PrimaryAgent => Predicate::HasAnyPrimaryAgent(list),
+            Self::Language => Predicate::HasAnyLanguage(list),
         }
     }
 }

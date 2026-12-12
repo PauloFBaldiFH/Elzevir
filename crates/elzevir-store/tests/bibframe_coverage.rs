@@ -697,6 +697,32 @@ fn work_language_entries_exclude_the_language_of_the_original() {
         ["por", "eng", "por"]
             .map(|code| vec![Some(Cell::Integer(work.0)), Some(Cell::Text(code.into()))])
     );
+    let mut other = record(
+        "French content",
+        None,
+        printed_book().0,
+        Description::default(),
+    );
+    other.languages = vec!["fre".into()];
+    let CatalogOutput::Record { work: french, .. } =
+        run(&catalog.store, CatalogCommand::AddRecord(Box::new(other))).unwrap()
+    else {
+        panic!("expected a second Work");
+    };
+    let ids = catalog.store.inventory_preview(
+        "SELECT DISTINCT work_id, language_id FROM work_languages_v1 ORDER BY work_id, language_id",0
+    ).unwrap();
+    assert_eq!(ids.rows.len(), 3);
+    for row in ids.rows {
+        let [Some(Cell::Integer(parent)), Some(Cell::Integer(language))] = row.as_slice() else {
+            panic!("expected a Work and language ID");
+        };
+        assert!([work.0, french.0].contains(parent));
+        let matches = catalog.store.inventory_preview(
+            "SELECT work_id FROM works_v1 WHERE has_any_language(work_id, :value) ORDER BY work_id", *language
+        ).unwrap();
+        assert_eq!(matches.rows, [vec![Some(Cell::Integer(*parent))]]);
+    }
 }
 
 #[test]

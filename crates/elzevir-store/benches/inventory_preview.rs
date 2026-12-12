@@ -14,21 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !std::env::args().any(|arg| arg == "--bench") {
         return Ok(());
     }
-    let mode = std::env::args().find(|arg| {
-        matches!(
-            arg.as_str(),
-            "--bibliographic"
-                | "--works"
-                | "--instances"
-                | "--contributions"
-                | "--subjects"
-                | "--catalog-subjects"
-                | "--work-subjects"
-                | "--work-languages"
-                | "--agents"
-                | "--hubs"
-        )
-    });
+    let mode = benchmark_mode();
     let query = preview_query(mode.as_deref());
     println!("catalog_items,sampled,iterations,p50_us,p95_us");
     for items in [1000, 30_000, 100_000, 1_000_000] {
@@ -48,7 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )?;
             if matches!(
                 mode.as_deref(),
-                Some("--works" | "--instances" | "--subjects")
+                Some("--works" | "--instances" | "--subjects" | "--language-filter")
             ) {
                 // The first parent carries all Items. The other parents are empty.
                 db.execute_batch("WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1001)
@@ -67,6 +53,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             if mode.as_deref() == Some("--work-languages") {
                 populate_work_languages(&db, items)?;
+            }
+            if mode.as_deref() == Some("--language-filter") {
+                language_terms(&db)?;
+                db.execute_batch(
+                    "INSERT INTO work_languages SELECT id,0,1 FROM works;
+                     INSERT INTO work_languages SELECT id,1,2 FROM works;
+                     INSERT INTO work_languages SELECT id,2,1 FROM works;",
+                )?;
             }
             if mode.as_deref() == Some("--catalog-subjects") {
                 populate_subjects(&db, items)?;
@@ -115,6 +109,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn benchmark_mode() -> Option<String> {
+    std::env::args().find(|arg| {
+        matches!(
+            arg.as_str(),
+            "--bibliographic"
+                | "--works"
+                | "--instances"
+                | "--contributions"
+                | "--subjects"
+                | "--catalog-subjects"
+                | "--work-subjects"
+                | "--work-languages"
+                | "--language-filter"
+                | "--agents"
+                | "--hubs"
+        )
+    })
+}
+
 fn preview_query(mode: Option<&str>) -> &'static str {
     match mode {
         Some("--bibliographic") => {
@@ -140,6 +153,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--subjects") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_subject(work_id,1,2) GROUP BY has_items"
+        }
+        Some("--language-filter") => {
+            "SELECT has_items, count(*) FROM works_v1 WHERE has_any_language(work_id,1,2) GROUP BY has_items"
         }
         _ => QUERY,
     }
@@ -186,11 +202,15 @@ fn populate_subjects(db: &Connection, count: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-fn populate_work_languages(db: &Connection, count: i64) -> rusqlite::Result<()> {
+fn language_terms(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "INSERT INTO terms(id,vocabulary,code,label) VALUES
         (1,1,'por','Portuguese'),(2,1,'eng','English');",
-    )?;
+    )
+}
+
+fn populate_work_languages(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    language_terms(db)?;
     db.execute(
         "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n+1<?1)
          INSERT INTO work_languages(work_id,position,language) SELECT 1,n,1+n%2 FROM seq",
