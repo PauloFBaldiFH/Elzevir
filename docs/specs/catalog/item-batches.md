@@ -104,10 +104,10 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
 ### Several copies at once (part c)
 
-34. In the grid, "+N rows" ([items](items.md), item 22) gets a starting barcode with an increment, next to the starting accession number. The new rows inherit from the last row, as today.
+34. In the grid, "+N rows" ([items](items.md), item 22) gets a "First barcode" field, next to the starting accession number. The barcodes count on by one, as Koha's do (Koha has no step for barcodes). The grid asks the server for the run (item 36) before it adds the rows, and adds none when the server refuses, showing why. The new rows inherit from the last row, as today.
 35. **The next barcode** follows Koha's rule for its default `autoBarcode` format (`C4::Barcodes::next_value`): the last run of digits is the counter. It grows by one and keeps its width (`ABC0099` gives `ABC0100`); a run of nines widens (`ABC99` gives `ABC100`). A barcode with no digit at the end cannot be continued and is refused, as Koha refuses with `no_next_barcode`.
 36. **Barcodes already used** are skipped, as Koha does: the starting barcode is the first new copy's when it is free (Koha's `additem.pl` puts the typed barcode on the first copy), a taken one is passed over and the count goes on from it, and the grid says how many it skipped. A barcode is taken when an Item has it in any case, as Koha's database finds it. The server gives the free barcodes, `GET /equipe/acervo/exemplares/codigos?de=ABC0099&quantos=20`, to staff with the cataloguing permission, so the grid never saves a taken one: `200` with the barcodes, the number skipped and the message, or `422` with the reason (`bad-start`, `bad-count`, `no-number`, `too-many-taken`). It tries at most 10,000 barcodes, and refuses past that (Koha keeps trying and can loop for ever).
-37. The copy number also grows when it holds digits only (Koha: `$copynumber++` when it matches `^\d+$`).
+37. The copy number also grows when it holds digits only (Koha: `$copynumber++` when it matches `^\d+$`): the new rows count on from the last row's copy number, keeping its width (`09` gives `10`, `099` gives `100`), with or without a first barcode.
 38. At most 500 copies at once, the grid's batch limit ([items](items.md), item 11). Koha caps at 1,000.
 
 ### Proof on the oracle (each part)

@@ -3179,6 +3179,8 @@ items-edit = Editar exemplares
 items-add-count = Linhas
 items-add-inventory = Primeiro número de tombo
 items-add-step = Incremento
+items-add-barcode = Primeiro código de barras
+items-add-barcode-hint = A primeira linha nova recebe este código se estiver livre; as seguintes continuam a contagem do número no fim dele, pulando os códigos que outros exemplares já têm.
 items-add-rows = Adicionar linhas
 items-copies-skipped = { $count ->
     [0] Nenhum código de barras estava em uso.
