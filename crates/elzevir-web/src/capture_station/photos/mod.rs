@@ -9,11 +9,14 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use elzevir_app::capture_lookup::CaptureCatalog;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::capture::CaptureFields;
 use futures_util::future::BoxFuture;
 use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
+
+mod lookup;
 
 const PHOTO: usize = 2 * 1024 * 1024;
 const TOTAL: usize = 2 * PHOTO;
@@ -22,7 +25,8 @@ type Reader = dyn Fn(StaffId, Vec<Vec<u8>>) -> BoxFuture<'static, ResultFields> 
 
 pub(crate) struct Photos {
     institution: [u8; 16],
-    slot: Semaphore,
+    slot: Arc<Semaphore>,
+    catalog: Option<Arc<dyn CaptureCatalog + Send + Sync>>,
     read: Box<Reader>,
 }
 
@@ -35,12 +39,43 @@ impl AppState {
         F: Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
         R: Future<Output = ResultFields> + Send + 'static,
     {
-        self.photos = Some(Arc::new(Photos {
-            institution,
-            slot: Semaphore::new(1),
-            read: Box::new(move |actor, images| Box::pin(reader(actor, images))),
-        }));
+        self.photos = Some(Arc::new(Photos::new(institution, None, reader)));
         self
+    }
+
+    /// Enable photo intake and ISBN checks with the same institution's catalog.
+    /// The reader has the same validation duties as in [`Self::with_capture_photos`].
+    #[must_use]
+    pub fn with_capture_photo_lookup<F, R>(
+        mut self,
+        institution: [u8; 16],
+        catalog: Arc<dyn CaptureCatalog + Send + Sync>,
+        reader: F,
+    ) -> Self
+    where
+        F: Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+        R: Future<Output = ResultFields> + Send + 'static,
+    {
+        self.photos = Some(Arc::new(Photos::new(institution, Some(catalog), reader)));
+        self
+    }
+}
+
+impl Photos {
+    fn new<R>(
+        institution: [u8; 16],
+        catalog: Option<Arc<dyn CaptureCatalog + Send + Sync>>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+    ) -> Self
+    where
+        R: Future<Output = ResultFields> + Send + 'static,
+    {
+        Self {
+            catalog,
+            institution,
+            slot: Arc::new(Semaphore::new(1)),
+            read: Box::new(move |actor, images| Box::pin(reader(actor, images))),
+        }
     }
 }
 
@@ -48,6 +83,10 @@ pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/acervo/captura/fotos", get(current).post(upload))
         .route("/equipe/acervo/captura/fotos/{id}/descartar", post(discard))
+        .route(
+            "/equipe/acervo/captura/fotos/{id}/isbn/{position}",
+            post(lookup::check),
+        )
         .layer(DefaultBodyLimit::max(TOTAL + 65536))
 }
 
@@ -170,6 +209,7 @@ fn display(
         "title": fields.work_title,
         "authors": authors,
         "isbns": fields.isbns,
+        "lookup": state.photos.as_ref().is_some_and(|p| p.catalog.is_some()),
     }))
     .into_response()
 }

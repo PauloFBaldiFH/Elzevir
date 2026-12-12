@@ -441,8 +441,11 @@ Specified now to be enabled as soon as the draft source port exists (Paulo's dec
 For the initial [photographic intake](specs/catalog/ai-proposals.md#staff-photographic-intake),
 a cataloger opens the photo station inside a new family and reviews the
 transcribed title, contributors and ISBNs. Back returns focus to the opener.
-Discard releases only the reading. Edition selection and final approval
-are separate operations.
+When catalog lookup is enabled, each printed ISBN has a check button.
+Explain that configured sources receive the selected ISBN. Show the local
+matches first and distinguish exact, different and unverified source ISBNs.
+Move focus to the results. A new check replaces them. Discard releases
+the reading. Edition selection and final approval are separate operations.
 
 ## 18. Catalog ↔ Patrons boundary and checkout
 

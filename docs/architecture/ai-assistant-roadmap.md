@@ -272,3 +272,12 @@ messages and a subscription click action. Its changes share files with
 capture but use independent handlers and keys. The binary entry point
 overlaps #241. Provider configuration, activation
 on startup and choosing an edition from the transcription remain pending.
+
+### IA4 checking a photographed ISBN
+
+Main at `da1b5ab2` includes photographic intake (#827). The
+[staff ISBN check](../specs/catalog/ai-proposals.md#staff-isbn-check)
+uses the existing session lookup and configured draft sources. The label
+work in #833 registers a separate web module. Startup wiring still shares
+the binary entry point with #241. Provider configuration, activation,
+choosing a candidate and reviewing individual fields remain separate steps.
