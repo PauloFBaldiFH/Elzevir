@@ -1866,6 +1866,47 @@ label-batch-barcode = Barcode
 label-batch-item-type = Item type
 label-batch-branch = Home branch
 label-batch-pages = Pages of the batch
+label-batch-add-to = Add to label batch
+label-batch-choose-items = { $count ->
+    [one] { $count } Item will be added at the end of the batch.
+   *[other] { $count } Items will be added at the end of the batch.
+}
+label-batch-choose-none = No Item was chosen: choose families on the catalog or read a list of Items first.
+label-batch-choose-batch = Batch
+label-batch-choose-hint = For a new batch only.
+label-batch-add-title = Add Items
+label-batch-add = Add to the batch
+label-batch-not-found = No Item answers these lines; they stay in the box to be corrected:
+label-batch-added = { $count ->
+    [one] { $count } entry was added at the end of the batch.
+   *[other] { $count } entries were added at the end of the batch.
+}
+label-batch-gone = { $count ->
+    [one] { $count } Item was deleted meanwhile and was not added.
+   *[other] { $count } Items were deleted meanwhile and were not added.
+}
+label-batch-repeated = { $count ->
+    [one] { $count } line repeated an earlier one and was added once.
+   *[other] { $count } lines repeated earlier ones and were added once.
+}
+label-batch-choose = Choose
+label-batch-move-up = Move up
+label-batch-move-down = Move down
+label-batch-remove = Remove selected
+label-batch-remove-duplicates = Remove duplicates
+label-batch-removed = { $count ->
+    [one] { $count } entry was removed.
+   *[other] { $count } entries were removed.
+}
+label-batch-duplicates-removed = { $count ->
+    [one] { $count } repeated entry was removed; the first entry of each Item stays.
+   *[other] { $count } repeated entries were removed; the first entry of each Item stays.
+}
+label-batch-no-duplicates = The batch has no repeated Items.
+label-batch-already-gone = { $count ->
+    [one] { $count } entry was already gone.
+   *[other] { $count } entries were already gone.
+}
 label-designs-title = Label designs
 label-designs-hint = A label design says what a label shows and how: text, barcode, font and the lines read from the catalog. A design describes no paper, so it prints on any labels sheet.
 label-designs-new = New label design

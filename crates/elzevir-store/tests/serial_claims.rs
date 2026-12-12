@@ -105,6 +105,7 @@ fn subscribe(library: &Library, instance: i64, vendor: Option<VendorId>) -> Subs
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     };
     let command = SubscriptionCommand::Create {
         draft: Box::new(draft),

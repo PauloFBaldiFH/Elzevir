@@ -295,6 +295,7 @@ fn subscription_draft() -> SubscriptionDraft {
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     }
 }
 

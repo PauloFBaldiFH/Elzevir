@@ -195,6 +195,8 @@ struct Receiving<'c> {
     schedule: Schedule,
     pattern: NumberingPattern,
     end_date: Option<Date>,
+    /// Whether staff keep the lists by hand (history-and-alerts.md, item 3).
+    manual_history: bool,
 }
 
 /// An issue's state and version as stored.
@@ -228,6 +230,7 @@ impl<'c> Receiving<'c> {
             schedule: draft.terms.schedule(rule),
             pattern,
             end_date: subscription.end_date,
+            manual_history: draft.history.manual,
         })
     }
 
@@ -464,7 +467,9 @@ impl<'c> Receiving<'c> {
             )
             .map_err(storage)?;
         let lists = self.lists()?.after_new_issue(&edit.number, edit.state);
-        self.write_lists(&lists)?;
+        // Koha's `NewIssue` updates the lists whatever `manualhistory` says
+        // (history-and-alerts.md, item 3).
+        self.store_lists(&lists)?;
         Ok(IssueId(id))
     }
 
@@ -583,7 +588,17 @@ impl<'c> Receiving<'c> {
         read_lists(self.connection, self.id).map_err(storage)
     }
 
+    /// Writes the lists a change or a deletion leaves, unless staff keep them by hand
+    /// (history-and-alerts.md, item 3; Koha: `ModSerialStatus` and `DelIssue` skip them
+    /// under `manualhistory`).
     fn write_lists(&self, lists: &HistoryLists) -> Result<(), Failed> {
+        if self.manual_history {
+            return Ok(());
+        }
+        self.store_lists(lists)
+    }
+
+    fn store_lists(&self, lists: &HistoryLists) -> Result<(), Failed> {
         self.connection
             .execute(
                 "INSERT INTO subscription_history (subscription_id, received, missing)

@@ -13,8 +13,8 @@ use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::serials::{Frequency, Pattern, SerialSettings};
 use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::{
-    InstanceHeading, Subscription, SubscriptionCommand, SubscriptionDraft, SubscriptionId,
-    SubscriptionLanguage, SubscriptionOutput, SubscriptionRefusal, Subscriptions,
+    HistorySettings, InstanceHeading, Subscription, SubscriptionCommand, SubscriptionDraft,
+    SubscriptionId, SubscriptionLanguage, SubscriptionOutput, SubscriptionRefusal, Subscriptions,
     SubscriptionsError,
 };
 use elzevir_app::vendors::{VendorId, VendorLine};
@@ -395,7 +395,9 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         | SubscriptionRefusal::Stale
         | SubscriptionRefusal::UnknownInstance
         | SubscriptionRefusal::HasIssues { .. }
-        | SubscriptionRefusal::NotSwitched(_) => "form",
+        | SubscriptionRefusal::NotSwitched(_)
+        | SubscriptionRefusal::BadIssueCount
+        | SubscriptionRefusal::History(_) => "form",
     }
 }
 
@@ -514,6 +516,7 @@ fn draft(t: &I18n, fields: &Fields, settings: &Settings) -> Result<SubscriptionD
                 pattern: pattern.id,
                 language: SubscriptionLanguage::from_tag(fields.language.trim()),
                 terms,
+                history: HistorySettings::default(),
             })
         }
         _ => Err(refusals),
@@ -1089,7 +1092,11 @@ async fn apply(
             (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response(),
         ))),
         Ok(
-            Ok(SubscriptionOutput::Deleted | SubscriptionOutput::Switched { .. })
+            Ok(
+                SubscriptionOutput::Deleted
+                | SubscriptionOutput::HistorySaved
+                | SubscriptionOutput::Switched { .. },
+            )
             | Err(SubscriptionsError::Unavailable(_)),
         )
         | Err(_) => Err(Err(Box::new(

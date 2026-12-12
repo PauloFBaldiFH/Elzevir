@@ -157,6 +157,9 @@ pub struct ItemBatchReport {
     pub rows: Vec<ItemBatchRow>,
     /// The lines no Item answers, as typed.
     pub missing: Vec<String>,
+    /// The Items found, by number, offered to a label batch; empty when the operator
+    /// cannot build batches (labels.md, item 56).
+    pub label_items: Vec<i64>,
 }
 
 /// One Item found.

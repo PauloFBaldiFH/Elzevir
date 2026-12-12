@@ -4,6 +4,8 @@
 //! ontology has none, and Koha keeps them apart from the records too (`virtualshelves`).
 
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 use crate::patron::PatronId;
 
@@ -68,13 +70,14 @@ impl ListName {
         &self.0
     }
 
-    /// Whether `other` names the same list, letters compared without case in any script,
-    /// as the staff lists compare theirs.
+    /// Whether `other` names the same list, letters compared without case or accents in
+    /// any script (item 2).
     ///
-    /// Koha: `Koha::Virtualshelf::is_shelfname_valid`, whose database collation ignores case.
+    /// Koha: `Koha::Virtualshelf::is_shelfname_valid`, whose database collation
+    /// (`utf8mb4_unicode_ci`) ignores case and accents: "Poésia" is "POESIA" there.
     #[must_use]
     pub fn same_as(&self, other: &str) -> bool {
-        self.0.to_lowercase() == other.trim().to_lowercase()
+        folded(&self.0) == folded(other.trim())
     }
 
     /// The name with ` (n)` after it, the name cut so the whole fits in [`MAX_NAME`]
@@ -87,6 +90,15 @@ impl ListName {
         let base: String = self.0.chars().take(room).collect();
         Self(format!("{}{suffix}", base.trim_end()))
     }
+}
+
+/// `text` in lower case without accents, as names are compared.
+fn folded(text: &str) -> String {
+    // Lowered as a whole, so a final Greek sigma stays final on both sides.
+    text.nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect::<String>()
+        .to_lowercase()
 }
 
 impl TryFrom<String> for ListName {
@@ -312,10 +324,14 @@ pub const fn one_more_sharee(sharees: usize) -> Result<(), ListRefusal> {
     }
 }
 
-/// The moment a link made at `made` (in seconds) stops working (item 22).
+/// The moment a link made at `made` (in seconds) stops working: the second after
+/// [`LINK_SECONDS`], since the link still works at fourteen days exactly (item 22).
+///
+/// Koha: `Koha::Virtualshelfshare::has_expired`, true only once now is past `sharedate`
+/// plus 14 days.
 #[must_use]
 pub const fn link_expires(made: i64) -> i64 {
-    made.saturating_add(LINK_SECONDS)
+    made.saturating_add(LINK_SECONDS).saturating_add(1)
 }
 
 #[cfg(test)]
@@ -356,11 +372,14 @@ mod tests {
     }
 
     #[test]
-    fn names_are_the_same_without_regard_to_case_in_any_script() {
+    fn names_are_the_same_without_regard_to_case_or_accents_in_any_script() {
         let name = ListName::parse("Ação Educativa").unwrap();
         assert!(name.same_as("AÇÃO EDUCATIVA"));
         assert!(name.same_as(" ação educativa "));
-        assert!(!name.same_as("Acao Educativa"));
+        // Koha's collation answers so too (tests/data/koha-list-rules-oracle.tsv).
+        assert!(name.same_as("Acao Educativa"));
+        assert!(ListName::parse("Ωδές").unwrap().same_as("ΩΔΕΣ"));
+        assert!(!name.same_as("Ação Educativa 2"));
     }
 
     #[test]
@@ -451,7 +470,7 @@ mod tests {
         assert_eq!(one_more_link(20), Err(ListRefusal::TooManyLinks));
         assert_eq!(one_more_sharee(49), Ok(()));
         assert_eq!(one_more_sharee(50), Err(ListRefusal::TooManySharees));
-        assert_eq!(link_expires(1_000), 1_000 + 1_209_600);
+        assert_eq!(link_expires(1_000), 1_000 + 1_209_600 + 1);
         assert_eq!(link_expires(i64::MAX), i64::MAX);
     }
 }

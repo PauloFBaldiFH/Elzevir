@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice, PrintTab};
+use crate::{I18n, Notice, PrintChoice, PrintTab};
 
 /// One batch in the list (item 58).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +26,10 @@ pub struct BatchRow {
 /// One entry of a batch (item 57).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatchEntryRow {
+    /// The entry's number, sent when it is checked.
+    pub entry: i64,
+    /// Whether its box is checked.
+    pub checked: bool,
     /// Its place in the batch, from 1.
     pub position: usize,
     /// The Instance's title.
@@ -38,6 +42,17 @@ pub struct BatchEntryRow {
     pub item_type: String,
     /// The home branch's name.
     pub branch: String,
+}
+
+/// What an addition by list did (item 55).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchAdded {
+    /// How many entries were added, and how many Items were gone, as a phrase.
+    pub summary: String,
+    /// The lines no Item answers, as typed.
+    pub not_found: Vec<String>,
+    /// How many lines repeated one met before, as a phrase, when any did.
+    pub repeated: Option<String>,
 }
 
 /// A link to one page of a batch.
@@ -117,6 +132,38 @@ pub struct StaffLabelBatch<'a> {
     pub entries: Vec<BatchEntryRow>,
     /// Links to every page, none when the batch fits on one.
     pub pages: Vec<BatchPageLink>,
+    /// The page shown, from 1.
+    pub page: usize,
     /// Whether the second click of a delete is asked for.
     pub confirm_delete: bool,
+    /// The list box (item 55).
+    pub list: String,
+    /// Whether the list holds Item numbers.
+    pub numbers: bool,
+    /// What the last addition by list did.
+    pub added: Option<BatchAdded>,
+}
+
+/// The short list of batches a way in offers its Items to (item 56).
+#[derive(Template)]
+#[template(path = "staff_label_batch_choose.html")]
+pub struct StaffLabelBatchChoose<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The tabs of the labels and cards pages the operator may open.
+    pub tabs: Vec<PrintTab>,
+    /// Why the Items cannot be added, or why the last try was refused.
+    pub notices: Vec<Notice>,
+    /// How many Items are offered, as a phrase.
+    pub count: String,
+    /// The Items, by number, in order.
+    pub items: Vec<i64>,
+    /// The batches, then a new one.
+    pub choices: Vec<PrintChoice>,
+    /// The description of a new batch.
+    pub description: String,
+    /// The longest description, in characters.
+    pub limit: usize,
 }

@@ -13,6 +13,7 @@ use elzevir_app::subscriptions::{
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::serial::frequency::FrequencyRule;
+use elzevir_domain::serial::history::History;
 use elzevir_domain::serial::prediction::{ExpectedIssue, Length};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use jiff::civil::Date;
@@ -52,6 +53,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
             delete(tx.connection(), *id, *row_version)?;
             reindex(tx, *id)?;
             SubscriptionOutput::Deleted
+        }
+        SubscriptionCommand::EditHistory { id, form } => {
+            crate::subscription_history::edit_history(tx.connection(), *id, form)?
         }
         SubscriptionCommand::MigrateKoha { subscription } => {
             crate::koha_subscriptions::migrate(tx, subscription)?
@@ -146,6 +150,9 @@ pub(crate) fn check(
         }
     }
     check_vendor(connection, draft.vendor, kept.and_then(|kept| kept.vendor))?;
+    if !draft.history.counts_fit() {
+        return Err(refused(SubscriptionRefusal::BadIssueCount));
+    }
     let (rule, frequency_state) = frequency_rule(connection, draft.frequency)
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::UnknownFrequency))?;
@@ -294,6 +301,7 @@ pub(crate) fn write_columns(
     for position in &terms.irregular {
         insert.execute(params![id, position]).map_err(storage)?;
     }
+    crate::subscription_history::write_settings(connection, SubscriptionId(id), draft.history)?;
     Ok(())
 }
 
@@ -590,6 +598,15 @@ impl Subscriptions for ElzevirStore {
     fn lines(&self, ids: &[SubscriptionId]) -> Result<Vec<SubscriptionLine>, SubscriptionsError> {
         self.readers()
             .read(|connection| read_lines(connection, ids))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn subscription_history(
+        &self,
+        id: SubscriptionId,
+    ) -> Result<Option<History>, SubscriptionsError> {
+        self.readers()
+            .read(|connection| crate::subscription_history::read_history(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

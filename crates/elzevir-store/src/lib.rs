@@ -177,6 +177,7 @@ mod self_check;
 mod staff_accounts;
 mod staff_profiles;
 mod statements;
+mod subscription_history;
 mod subscription_reads;
 mod subscriptions;
 mod suggestions;

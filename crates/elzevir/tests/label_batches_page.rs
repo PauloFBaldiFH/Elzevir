@@ -13,8 +13,12 @@ use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
+use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 struct Server(Child);
@@ -95,7 +99,68 @@ fn library(data: &Path) {
             .unwrap();
         assert!(matches!(created, WriteOutput::StaffCreated(_)));
     }
+    for (table, code) in [(CodeTable::Branch, "FICB"), (CodeTable::ItemType, "FICL")] {
+        let named = NamedCode {
+            table,
+            code: code.to_owned(),
+            name: code.to_owned(),
+        };
+        store
+            .submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+                named,
+            ])))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    let report = import_marc21(record().as_slice(), &store, &ImportOptions::default()).unwrap();
+    assert!(report.failures.is_empty() && report.item_failures.is_empty());
     store.shutdown().unwrap();
+}
+
+fn data(tag: [u8; 3], subfields: &[(u8, &str)]) -> Field {
+    Field::Data {
+        tag: Tag::new(tag),
+        indicators: *b"  ",
+        subfields: subfields
+            .iter()
+            .map(|(code, value)| Subfield {
+                code: *code,
+                value: value.as_bytes().to_vec(),
+            })
+            .collect(),
+    }
+}
+
+/// A fictional record with Items FICT-E1 to FICT-E3.
+fn record() -> Vec<u8> {
+    let mut fields = vec![
+        Field::Control {
+            tag: Tag::new(*b"001"),
+            value: b"9680001".to_vec(),
+        },
+        data(*b"245", &[(b'a', "Entradas fictícias")]),
+        data(*b"999", &[(b'c', "9680001")]),
+    ];
+    for barcode in ["FICT-E1", "FICT-E2", "FICT-E3"] {
+        fields.push(data(
+            *b"952",
+            &[
+                (b'a', "FICB"),
+                (b'b', "FICB"),
+                (b'p', barcode),
+                (b'y', "FICL"),
+            ],
+        ));
+    }
+    let mut out = Vec::new();
+    Record {
+        leader: *b"00000nam a2200000 a 4500",
+        fields,
+    }
+    .write_iso2709(&mut out)
+    .unwrap();
+    out
 }
 
 fn csrf(page: &str) -> String {
@@ -399,4 +464,315 @@ fn a_batch_is_deleted_on_the_second_click_and_its_number_is_not_given_again() {
         format!("{LIST}/3"),
         "a number is not given again"
     );
+}
+
+/// Posts a multipart form, as the list box sends it.
+fn multipart(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)]) -> String {
+    let boundary = "elzevir-test-boundary";
+    let mut body = String::new();
+    for (name, value) in fields {
+        write!(
+            body,
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+        )
+        .unwrap();
+    }
+    write!(body, "--{boundary}--\r\n").unwrap();
+    let headers = format!("{session}Content-Type: multipart/form-data; boundary={boundary}\r\n");
+    request(address, "POST", path, &headers, &body)
+}
+
+/// The barcodes of the batch screen's entries, in order.
+fn barcodes(page: &str) -> Vec<&str> {
+    page.split("name=\"entry\" value=\"")
+        .skip(1)
+        .map(|row| {
+            // The cells after the box: call number, barcode, Item type, branch.
+            row.split("<td>")
+                .nth(2)
+                .unwrap()
+                .split_once("</td>")
+                .unwrap()
+                .0
+        })
+        .collect()
+}
+
+/// The entry number of the row at `position` (from 0) on the batch screen.
+fn entry(page: &str, position: usize) -> &str {
+    page.split("name=\"entry\" value=\"")
+        .nth(position + 1)
+        .unwrap()
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+/// A new batch with the Items of `list` added; its address, the page and the token.
+fn batch_with(address: SocketAddr, session: &str, list: &str) -> (String, String, String) {
+    let token = csrf(&request(
+        address,
+        "GET",
+        &format!("{LIST}/novo"),
+        session,
+        "",
+    ));
+    let created = post(
+        address,
+        session,
+        &format!("{LIST}/novo"),
+        &[("csrf", &token), ("description", "")],
+    );
+    let batch = location(&created);
+    let page = multipart(
+        address,
+        session,
+        &format!("{batch}/adicionar"),
+        &[("csrf", &token), ("kind", "barcodes"), ("list", list)],
+    );
+    assert_status(&page, 200);
+    (batch, page, token)
+}
+
+#[test]
+fn items_are_added_by_list_in_its_order_and_unknown_lines_stay_in_the_box() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, added, token) = batch_with(address, &session, "FICT-E2 FICT-E1\nFICT-E2 NADA-1");
+    assert!(
+        added.contains("2 entries were added at the end of the batch."),
+        "{added}"
+    );
+    assert!(added.contains("1 line repeated an earlier one and was added once."));
+    assert!(added.contains("<code>NADA-1</code>"));
+    assert!(
+        added.contains(">NADA-1</textarea>"),
+        "not found lines stay in the box"
+    );
+    assert_eq!(barcodes(&added), ["FICT-E2", "FICT-E1"]);
+    let add = format!("{batch}/adicionar");
+    let again = multipart(
+        address,
+        &session,
+        &add,
+        &[
+            ("csrf", &token),
+            ("kind", "barcodes"),
+            ("list", "fict-e3 FICT-E2"),
+        ],
+    );
+    assert_eq!(
+        barcodes(&again),
+        ["FICT-E2", "FICT-E1", "FICT-E3", "FICT-E2"]
+    );
+    assert_status(
+        &multipart(
+            address,
+            &session,
+            &add,
+            &[("csrf", "wrong"), ("list", "FICT-E3")],
+        ),
+        403,
+    );
+    let labels = sign_in(address, "labels");
+    assert_status(
+        &multipart(
+            address,
+            &labels,
+            &add,
+            &[("csrf", &token), ("list", "FICT-E3")],
+        ),
+        403,
+    );
+}
+
+#[test]
+fn entries_are_moved_removed_and_de_duplicated() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, _, token) = batch_with(address, &session, "FICT-E2 FICT-E1 FICT-E3");
+    let again = multipart(
+        address,
+        &session,
+        &format!("{batch}/adicionar"),
+        &[("csrf", &token), ("kind", "barcodes"), ("list", "FICT-E2")],
+    );
+    assert_eq!(
+        barcodes(&again),
+        ["FICT-E2", "FICT-E1", "FICT-E3", "FICT-E2"]
+    );
+
+    let entries = format!("{batch}/entradas");
+    let third = entry(&again, 2).to_owned();
+    let moved = post(
+        address,
+        &session,
+        &entries,
+        &[
+            ("csrf", &token),
+            ("pagina", "1"),
+            ("action", "up"),
+            ("entry", &third),
+        ],
+    );
+    assert_eq!(
+        barcodes(&moved),
+        ["FICT-E2", "FICT-E3", "FICT-E1", "FICT-E2"]
+    );
+    assert!(
+        moved.contains(&format!(
+            "value=\"{third}\" id=\"label-entry-{third}\" checked"
+        )),
+        "a moved entry stays checked"
+    );
+
+    let cleaned = post(
+        address,
+        &session,
+        &entries,
+        &[("csrf", &token), ("pagina", "1"), ("action", "duplicates")],
+    );
+    assert!(cleaned.contains("1 repeated entry was removed"));
+    assert_eq!(barcodes(&cleaned), ["FICT-E2", "FICT-E3", "FICT-E1"]);
+    let none = post(
+        address,
+        &session,
+        &entries,
+        &[("csrf", &token), ("pagina", "1"), ("action", "duplicates")],
+    );
+    assert!(none.contains("The batch has no repeated Items."));
+
+    let first = entry(&cleaned, 0).to_owned();
+    let last = entry(&cleaned, 2).to_owned();
+    let removed = post(
+        address,
+        &session,
+        &entries,
+        &[
+            ("csrf", &token),
+            ("pagina", "1"),
+            ("action", "remove"),
+            ("entry", &first),
+            ("entry", &last),
+        ],
+    );
+    assert!(removed.contains("2 entries were removed."));
+    assert_eq!(barcodes(&removed), ["FICT-E3"]);
+    let nothing = post(
+        address,
+        &session,
+        &entries,
+        &[("csrf", &token), ("pagina", "1"), ("action", "remove")],
+    );
+    assert!(nothing.contains("Choose at least one entry first."));
+    assert_status(
+        &post(
+            address,
+            &session,
+            &format!("{LIST}/99/entradas"),
+            &[("csrf", &token), ("action", "duplicates")],
+        ),
+        404,
+    );
+}
+
+#[test]
+fn the_ways_in_offer_their_items_to_a_chosen_or_new_batch() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let choose = format!("{LIST}/adicionar");
+
+    let empty = request(address, "GET", &choose, &session, "");
+    assert_status(&empty, 200);
+    assert!(empty.contains("No Item was chosen"));
+    let family = request(address, "GET", &format!("{choose}?head=w1"), &session, "");
+    assert!(
+        family.contains("3 Items will be added at the end of the batch."),
+        "{family}"
+    );
+    assert!(
+        family.contains("<option value=\"new\" selected>"),
+        "no batch yet"
+    );
+    let token = csrf(&family);
+    let created = post(
+        address,
+        &session,
+        &choose,
+        &[
+            ("csrf", &token),
+            ("item", "3"),
+            ("item", "1"),
+            ("batch", "new"),
+            ("description", "Seleção"),
+        ],
+    );
+    assert_eq!(location(&created), format!("{LIST}/1?adicionados=2"));
+    let opened = request(address, "GET", &location(&created), &session, "");
+    assert!(opened.contains("2 entries were added at the end of the batch."));
+    assert_eq!(barcodes(&opened), ["FICT-E3", "FICT-E1"]);
+    assert!(opened.contains("value=\"Seleção\""));
+
+    let offered = request(address, "GET", &format!("{choose}?item=2"), &session, "");
+    assert!(offered.contains("<option value=\"1\" selected>1 · Seleção (2 entries)</option>"));
+    let added = post(
+        address,
+        &session,
+        &choose,
+        &[
+            ("csrf", &token),
+            ("item", "2"),
+            ("batch", "1"),
+            ("description", ""),
+        ],
+    );
+    assert_eq!(location(&added), format!("{LIST}/1?adicionados=1"));
+    let gone = post(
+        address,
+        &session,
+        &choose,
+        &[
+            ("csrf", &token),
+            ("item", "2"),
+            ("batch", "9"),
+            ("description", ""),
+        ],
+    );
+    assert_status(&gone, 200);
+    assert!(gone.contains("This batch no longer exists."));
+    assert_status(
+        &post(
+            address,
+            &session,
+            &choose,
+            &[("csrf", &token), ("item", "x"), ("batch", "1")],
+        ),
+        400,
+    );
+    assert_status(
+        &request(address, "GET", &choose, &sign_in(address, "labels"), ""),
+        403,
+    );
+
+    // The item batches report offers its Items to a label batch.
+    let report = multipart(
+        address,
+        &session,
+        "/equipe/acervo/exemplares/lote/leitura",
+        &[
+            ("csrf", &token),
+            ("kind", "barcodes"),
+            ("list", "FICT-E2 FICT-E1"),
+        ],
+    );
+    assert_status(&report, 200);
+    assert!(report.contains(
+        "<form method=\"get\" action=\"/equipe/etiquetas/lotes/adicionar\" class=\"item-batch-labels\">\n    <input type=\"hidden\" name=\"item\" value=\"2\"><input type=\"hidden\" name=\"item\" value=\"1\">"
+    ), "{report}");
 }
