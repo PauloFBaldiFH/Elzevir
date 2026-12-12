@@ -433,6 +433,10 @@ pub enum PrintSettingsRefusal {
         /// How many designs name it.
         designs: usize,
     },
+    /// The row is the library's default design or sheet for printing, so it cannot be
+    /// retired or deleted (item 65).
+    #[error("the row is a printing default")]
+    PrintDefault,
 }
 
 impl PrintSettingsRefusal {
@@ -451,6 +455,7 @@ impl PrintSettingsRefusal {
             Self::NotLabelsSheet(_) => "label-design-error-sheet-kind",
             Self::RetiredSheet(_) => "label-design-error-sheet-retired",
             Self::SheetInUse { .. } => "print-sheet-error-in-use",
+            Self::PrintDefault => "print-settings-error-default",
         }
     }
 }
