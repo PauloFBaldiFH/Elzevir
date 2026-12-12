@@ -218,6 +218,37 @@ impl Sheet {
         })
     }
 
+    /// The box of position `position` on the back of the page, turned over on its long
+    /// edge: the front's box reflected across the page's vertical centre line, then
+    /// `adjustment`, which moves and grows the back's columns from its own left edge as it
+    /// does the front's (docs/specs/circulation/patron-cards.md, item 41). `None` when the
+    /// page has no such position. The box keeps the front's position and row, and its
+    /// column is the one it stands in on the back, counted from the left.
+    #[must_use]
+    pub fn reflected_box(&self, adjustment: &Adjustment, position: u16) -> Option<LabelBox> {
+        let plain = self.label_box(&Adjustment::NONE, position)?;
+        let adjusted = self.label_box(adjustment, position)?;
+        let sheet = &self.0;
+        let column = sheet.columns.checked_add(1)?.checked_sub(plain.column)?;
+        let left = sheet
+            .page_width
+            .micrometres()
+            .checked_sub(plain.x.micrometres())?
+            .checked_sub(sheet.label_width.micrometres())?;
+        let creep = adjustment
+            .creep_across
+            .micrometres()
+            .checked_mul(i64::from(column) - 1)?;
+        let x = left
+            .checked_add(adjustment.offset_across.micrometres())?
+            .checked_add(creep)?;
+        Some(LabelBox {
+            column,
+            x: Length::from_micrometres(x),
+            ..adjusted
+        })
+    }
+
     /// Every box of the page in position order, after `adjustment`.
     #[must_use]
     pub fn label_boxes(&self, adjustment: &Adjustment) -> Vec<LabelBox> {
