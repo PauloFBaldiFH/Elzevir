@@ -43,6 +43,8 @@ pub struct CardElementRow {
     pub kind: &'static str,
     /// "Element 2: text".
     pub legend: String,
+    /// Its kind in words, for the legend the editor script writes again.
+    pub kind_label: String,
     /// Across, from the card's left edge.
     pub across: CardInput,
     /// Down, from the card's top edge.

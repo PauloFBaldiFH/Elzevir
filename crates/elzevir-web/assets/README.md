@@ -13,5 +13,6 @@
 | `elzevir-cords.js` | Elzevir: canvas cords, shared by the staff listing and the OPAC record | GPL-3.0-or-later |
 | `elzevir-print.js` | Elzevir: live preview of the sheet form (labels §2, item 23) | GPL-3.0-or-later |
 | `elzevir-label-design.js` | Elzevir: the label design editor's live preview and element moves (labels §3, item 49) | GPL-3.0-or-later |
+| `elzevir-card-design.js` | Elzevir: the card design editor's live preview, element moves and unit changes (patron cards §2, item 26) | GPL-3.0-or-later |
 
 Assets are compiled into the binary (`include_bytes!`); there is no CDN dependency.
