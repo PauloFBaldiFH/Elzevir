@@ -96,8 +96,12 @@ pub(crate) async fn delete_item(
     let outcome =
         tokio::task::spawn_blocking(move || editor.apply(actor, Edit::DeleteItems(deletion))).await;
     let result = match outcome {
-        Ok(Ok(CatalogOutput::ItemsDeleted(outcomes))) => {
-            match outcomes.into_iter().find(|outcome| outcome.item == item) {
+        Ok(Ok(CatalogOutput::ItemsDeleted(deleted))) => {
+            match deleted
+                .items
+                .into_iter()
+                .find(|outcome| outcome.item == item)
+            {
                 Some(outcome) => outcome.result,
                 None => DeletedResult::Gone,
             }

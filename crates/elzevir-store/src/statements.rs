@@ -13,6 +13,7 @@ use elzevir_domain::statement::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::cached::CachedStatements;
 use crate::catalog::{record_changed, refused};
 use crate::editing::{bump, check_version, instances_of, version};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -64,7 +65,7 @@ pub(crate) fn set_statements(tx: &WriteTx<'_>, update: &StatementsUpdate) -> Set
         .map_err(|refusal| refused(CatalogRefusal::BadStatement(refusal)))?;
     check_entities(connection, &update.statements)?;
     connection
-        .execute(
+        .execute_cached(
             "DELETE FROM statements WHERE subject_kind = ?1 AND subject_id = ?2 AND parent IS NULL",
             params![kind_number(subject.entity), subject.id],
         )
@@ -114,13 +115,13 @@ pub(crate) fn store_description(
     check_entities(connection, &description.statements)?;
     let key = params![kind_number(subject.entity), subject.id];
     connection
-        .execute(
+        .execute_cached(
             "DELETE FROM statements WHERE subject_kind = ?1 AND subject_id = ?2 AND parent IS NULL",
             key,
         )
         .map_err(StoreError::from)?;
     connection
-        .execute(
+        .execute_cached(
             "DELETE FROM entity_classes WHERE subject_kind = ?1 AND subject_id = ?2",
             key,
         )
@@ -166,7 +167,7 @@ pub(crate) fn replace_property(
         .map_err(|refusal| refused(CatalogRefusal::BadStatement(refusal)))?;
     check_entities(connection, replacing)?;
     connection
-        .execute(
+        .execute_cached(
             "DELETE FROM statements WHERE subject_kind = ?1 AND subject_id = ?2 AND parent IS NULL",
             params![kind_number(subject.entity), subject.id],
         )
@@ -206,7 +207,7 @@ pub(crate) fn replace_classes(
     )
     .map_err(|refusal| refused(CatalogRefusal::BadStatement(refusal)))?;
     connection
-        .execute(
+        .execute_cached(
             "DELETE FROM entity_classes WHERE subject_kind = ?1 AND subject_id = ?2",
             params![kind_number(subject.entity), subject.id],
         )
@@ -222,7 +223,7 @@ fn insert_classes(
 ) -> Result<(), StoreError> {
     for (position, class) in (0_i64..).zip(classes) {
         let class = name_id(connection, class)?;
-        connection.execute(
+        connection.execute_cached(
             "INSERT OR IGNORE INTO entity_classes (subject_kind, subject_id, position, class)
              VALUES (?1, ?2, ?3, ?4)",
             params![kind_number(subject.entity), subject.id, position, class],
@@ -282,7 +283,7 @@ fn is_deposit_page(connection: &Connection, statement: &Statement) -> Result<boo
         return Ok(false);
     };
     Ok(connection
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM repo_deposits WHERE id = ?1",
             params![deposit.0.to_be_bytes().as_slice()],
             |_| Ok(()),
@@ -337,7 +338,7 @@ fn changed(tx: &WriteTx<'_>, subject: EntityRef) -> Result<i64, StoreError> {
             Ok(current_version(connection, subject)?.unwrap_or_default())
         }
         EntityKind::Item => {
-            let (row_version, instance): (i64, i64) = connection.query_row(
+            let (row_version, instance): (i64, i64) = connection.query_row_cached(
                 "UPDATE items SET row_version = row_version + 1 WHERE id = ?1
                  RETURNING row_version, instance_id",
                 params![id],
@@ -410,7 +411,7 @@ fn insert_level(
                 label = resource.label.as_deref();
             }
         }
-        let id: i64 = connection.query_row(
+        let id: i64 = connection.query_row_cached(
             "INSERT INTO statements (subject_kind, subject_id, parent, position, property,
                  literal, language, concept, entity_kind, entity_id, iri, class, label)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) RETURNING id",
@@ -446,7 +447,7 @@ pub(crate) fn add_class(
     class: &str,
 ) -> Result<bool, StoreError> {
     let class = name_id(connection, class)?;
-    let added = connection.execute(
+    let added = connection.execute_cached(
         "INSERT INTO entity_classes (subject_kind, subject_id, position, class)
          SELECT ?1, ?2,
                 COALESCE((SELECT MAX(position) + 1 FROM entity_classes
@@ -460,11 +461,11 @@ pub(crate) fn add_class(
 }
 
 fn name_id(connection: &Connection, name: &str) -> Result<i64, StoreError> {
-    connection.execute(
+    connection.execute_cached(
         "INSERT INTO ontology_names (name) VALUES (?1) ON CONFLICT (name) DO NOTHING",
         params![name],
     )?;
-    Ok(connection.query_row(
+    Ok(connection.query_row_cached(
         "SELECT id FROM ontology_names WHERE name = ?1",
         params![name],
         |row| row.get(0),
@@ -472,11 +473,11 @@ fn name_id(connection: &Connection, name: &str) -> Result<i64, StoreError> {
 }
 
 fn concept_id(connection: &Connection, scheme: &str, code: &str) -> Result<i64, StoreError> {
-    connection.execute(
+    connection.execute_cached(
         "INSERT INTO lc_concepts (scheme, code) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
         params![scheme, code],
     )?;
-    Ok(connection.query_row(
+    Ok(connection.query_row_cached(
         "SELECT id FROM lc_concepts WHERE scheme = ?1 AND code = ?2",
         params![scheme, code],
         |row| row.get(0),

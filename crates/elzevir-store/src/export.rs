@@ -63,6 +63,41 @@ impl RecordSource for ElzevirStore {
     }
 }
 
+/// The stored records as one connection reads them: the writer's, inside its
+/// transaction, which keeps a deleted Instance's MARC as exported (item-batches.md,
+/// item 32).
+pub(crate) struct Within<'c>(pub(crate) &'c Connection);
+
+fn read_error(error: impl std::fmt::Display) -> CatalogReadError {
+    CatalogReadError(error.to_string())
+}
+
+impl RecordSource for Within<'_> {
+    fn records_after(
+        &self,
+        after: Option<InstanceId>,
+        limit: NonZeroUsize,
+    ) -> Result<Vec<StoredRecord>, CatalogReadError> {
+        records_after(self.0, after, limit).map_err(read_error)
+    }
+
+    fn held_items(&self, instance: InstanceId) -> Result<Vec<HeldItem>, CatalogReadError> {
+        held_items(self.0, instance.0).map_err(read_error)
+    }
+
+    fn cover_ids(&self, instance: InstanceId) -> Result<Vec<CoverId>, CatalogReadError> {
+        crate::covers::order(self.0, instance).map_err(read_error)
+    }
+
+    fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError> {
+        exported_deposit(self.0, instance).map_err(read_error)
+    }
+
+    fn instance_links(&self, instance: InstanceId) -> Result<InstanceLinks, CatalogReadError> {
+        instance_links(self.0, instance).map_err(read_error)
+    }
+}
+
 /// The hosts and parts of `instance` by either kind of entry, by record number
 /// (parts-and-host.md, items 5, 12 and 18).
 fn instance_links(c: &Connection, instance: InstanceId) -> rusqlite::Result<InstanceLinks> {

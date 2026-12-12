@@ -855,6 +855,10 @@ fn the_form_keeps_the_history_by_hand_and_its_own_counts() {
         ),
         "{form}"
     );
+    assert!(
+        form.contains("name=\"offers_alerts\" value=\"1\" aria-describedby=\"sub-alerts-hint\">"),
+        "{form}"
+    );
     let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
     assert!(page.contains("<dd>By receiving</dd>"), "{page}");
 
@@ -877,10 +881,21 @@ fn the_form_keeps_the_history_by_hand_and_its_own_counts() {
     let body = stored_fields(
         &csrf(&form),
         &version_of(&form),
-        &[("manual_history", "1"), ("staff_issue_count", "5")],
+        &[
+            ("manual_history", "1"),
+            ("staff_issue_count", "5"),
+            ("offers_alerts", "1"),
+        ],
     );
     assert_status(&request(address, "POST", edit, &headers, &body), 303);
     let form = get(address, &session, edit);
+    // The box of new-issue alerts is kept too (history-and-alerts.md, item 18).
+    assert!(
+        form.contains(
+            "name=\"offers_alerts\" value=\"1\" aria-describedby=\"sub-alerts-hint\" checked"
+        ),
+        "{form}"
+    );
     assert!(
         form.contains(
             "name=\"manual_history\" value=\"1\" aria-describedby=\"sub-manual-hint\" checked"

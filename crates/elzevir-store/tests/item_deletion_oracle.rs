@@ -287,9 +287,10 @@ fn the_deletions_match_the_oracle() {
             .unwrap()
             .wait()
             .unwrap();
-        let WriteOutput::Catalog(CatalogOutput::ItemsDeleted(outcomes)) = output else {
+        let WriteOutput::Catalog(CatalogOutput::ItemsDeleted(answer)) = output else {
             panic!("expected the deletion, got {output:?}")
         };
+        let outcomes = answer.items;
         let mut deleted = Vec::new();
         let mut refused = Vec::new();
         for outcome in &outcomes {

@@ -275,6 +275,17 @@ Review observes catalog versions and links. Confirmation revalidates the
 observation on the writer thread and makes two passes in the same transaction,
 identifying authorities first and linking qualified targets second. A matching
 name never authorizes a merge. An ambiguous or stale review must be repeated.
+For each authority selection, the CLI and Staff report the impact on previously
+imported Works from the same origin. Separate contributions from subjects.
+Count each occurrence once by Work and position, even when multiple typed
+identifiers agree. For each use, distinguish links made by this approval from
+identified occurrences still pending afterwards. Exclude unqualified names,
+previously linked nodes and other installations. The current native authority
+record takes precedence even if a merge retained an imported heading's identity. The approval digest covers
+these counts as well as the exact link targets and their versions. A change
+in a pending count invalidates confirmation. A joint catalog selection
+reports new occurrences separately. Patron-only reviews omit reconciliation.
+
 A tabular row receives targets by position and can supply multiple variants
 and references without adopting one installation's header or file names.
 
@@ -465,6 +476,18 @@ XML cell is retained verbatim. The catalog export includes the mapped copies.
 Replaying the same selection checks the relational keys, the original and the
 projected holdings. Conflicting claims require reconciliation before any writes.
 
+By default a MARC control number must agree with the relational key when
+present. When distinct descriptions legitimately share a number, the operator
+can set `"allow_shared_control_numbers":true` inside `descriptions`. The
+origin-scoped relational key then identifies each description. Keep every
+control claim with its assigning agency. Never use a shared number to merge
+instances or to skip a new key. A pre-existing claim without a relational
+key still blocks the selection. A replay must match the original evidence,
+control claim and holdings. The review counts distinct shared numbers on
+the selected page, including collisions with earlier commits. This count
+can grow on replay as later pages become visible. The writer rechecks the
+claims and the cursor binds the choice.
+
 An operator can set `"preserve_null_barcodes":true` in the `items` binding
 to keep SQL NULL as an absent native barcode. An empty string, whitespace
 or an invalid code still requires correction. Each copy retains its distinct
@@ -512,11 +535,45 @@ keys. It checks that 24 copies have an absent barcode after projection and
 that the first belongs to the description at zero-based position 4,179.
 The synthetic staff and CLI rehearsal covers confirmation, export and replay.
 
+The full cutover rehearsal uses a disposable institution and a new CLI process
+for each review and confirmation. Compare the persisted description keys,
+original XML digests, Item keys, parent links, barcodes, branches and circulation
+policies against a separate inventory from the Koha dump reader. Require an
+intact native Work–Instance–Item graph and a completed cursor before reporting
+success. Repeat from a new staged batch with the same origin and require
+zero new descriptions and Items across all 19 pages.
+
+With both options explicit, the pinned snapshot retains six claims on three
+shared control numbers and 24 absent barcodes. The 421 contribution and subject
+occurrences with unresolved identifiers keep their links for later review.
+After replay, stage the authority XML separately under the same origin.
+The independent rehearsal also exercises this selection after loading the
+same catalog through the Koha dump reader with local link translation off.
+Both paths check the following outcomes against the native database.
+
+| Previously imported occurrences | Linked by this selection | Still pending |
+|---|---:|---:|
+| Contributions | 0 | 348 |
+| Subjects | 0 | 73 |
+
+The mapped XML creates one authority. No typed identifier in those
+occurrences resolves to it. Repeating the approval must leave one node and
+one copy of the original XML evidence. The Koha switch separately recognizes
+one local `$9` reference and reports 21 with no record. These are a different
+namespace. The universal mapping retains the original XML and does not
+interpret local references without a binding. These counts do not certify
+other columns or classes in the dump.
+
 ```sh
 cargo test --locked -p elzevir-app --lib windows_span_the_atomic_record_limit
 cargo test --locked -p elzevir --test staff_import mariadb_catalog_pages_resume
 cargo test --locked -p elzevir --test staff_import relational_null_barcodes
+cargo test --locked -p elzevir --test staff_import selection::cutover
 ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import catalog_pages_report_the_missing_barcode -- --ignored
+ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import full_catalog_cutover -- --ignored
+ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import full_catalog_authorities_after_independent_import -- --ignored
+cargo test --locked -p elzevir-store --test import_authorities
+cargo test --locked -p elzevir --test staff_import registration::
 ```
 
 ### Reviewing authority XML from MariaDB VALUES
@@ -540,6 +597,43 @@ records, external holdings and movements in the same dump stay outside this
 authority selection. MARCXML permits five spaces in each computed leader
 field (record length and base address). A partially numeric field is invalid.
 The retained original includes the leader supplied by the source.
+
+### Resolving local authority references after catalog import
+
+An authority selection can bind an opaque source key to a local reference in
+previously imported Works. This is opt-in. For a MariaDB XML selection, add
+`"local_references":{"marc21_9":"authid"}` alongside `"reader":"mariadb_marcxml"`.
+The column name belongs to the recipe. Each key selects the authority XML
+in the same row. Its qualified control remains the one in the XML. Compare
+the local key exactly within the approved installation. Preserve leading
+zeroes. Reject duplicate keys, empty keys and repeated references. Keep the
+length-prefixed keys in row order with the private XML evidence.
+
+The MARC21 adapter considers controlled contributions and subjects in the
+native Work order. It ignores holdings and unrelated local subfields.
+Use the retained source only from the same origin. Each occurrence either
+names a compatible selected record, already points to it, or has no target
+in this selection. Report these counts separately, without values. Reject
+incompatible kinds, name-title forms, subdivisions, conflicting typed identifiers, another
+native target and ambiguous or changed positions. An agreeing typed link
+counts once. Approval binds the mapping and observed occurrences. The writer
+rechecks the observation and updates individual Work positions in the same
+transaction as the authority records. Preserve the source, roles and typed
+identifiers. Never merge other uses of a shared heading by its label.
+Complete the catalog import before requesting this reconciliation.
+
+Keys must be unpadded UTF-8 strings of 1 to 256 bytes without control
+characters. The 8 MiB framed evidence limit includes all key frames.
+Review covers at most 100,000 retained MARC21 sources and 512 MiB in one
+installation. Each local reference consumes one of the 16,384 review
+slots shared with typed candidates. Missing source records, a shared Work
+or a locally edited heading or Work prevent automatic reassignment.
+
+Run the independent rehearsal above with the pinned snapshot. After the
+typed-only approval, the explicit binding resolves one position and reports
+21 references without a selected record. Replay reports one existing link
+and zero new links. The two approvals share one native authority and keep
+separate private evidence for their respective mappings.
 
 ### Confirming circulation against the institution
 

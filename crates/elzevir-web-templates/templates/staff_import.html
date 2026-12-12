@@ -151,10 +151,10 @@
     <tbody>{% for (child, reason, parents, chain) in edge.page %}<tr><th scope="row">{{ child }}</th><td>{{ reason }}</td><td>{{ parents }}</td><td>{{ chain }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% endfor %}
     <details><summary>{{ t.get("import-rel-evidence") }}</summary><pre>{{ report.json }}</pre></details>
-  {% when ImportView::Registration with { authorities, action, back, revision, plan, stamp, create, unchanged, linked, unprojected, confirmed } %}
+  {% when ImportView::Registration with { authorities, action, back, revision, plan, stamp, counts, confirmed } %}
     <p><a href="{{ back }}">{{ t.get("import-source-set") }}</a></p>
     <h2>{% if confirmed %}{% if authorities %}{{ t.get("import-authority-done") }}{% else %}{{ t.get("import-patron-done") }}{% endif %}{% else %}{% if authorities %}{{ t.get("import-authority-review") }}{% else %}{{ t.get("import-patron-review") }}{% endif %}{% endif %}</h2>
-    <dl><dt>{% if authorities %}{{ t.get("import-authority-create") }}{% else %}{{ t.get("import-patron-create") }}{% endif %}</dt><dd>{{ create }}</dd><dt>{% if authorities %}{{ t.get("import-authority-unchanged") }}{% else %}{{ t.get("import-patron-unchanged") }}{% endif %}</dt><dd>{{ unchanged }}</dd>{% if authorities %}<dt>{{ t.get("import-authority-linked") }}</dt><dd>{{ linked }}</dd><dt>{{ t.get("import-authority-unprojected") }}</dt><dd>{{ unprojected }}</dd>{% endif %}</dl>
+    <dl>{% for (key, count) in counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
     {% if !confirmed %}<form method="post" action="{{ action }}">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <input type="hidden" name="plan" value="{{ plan }}"><input type="hidden" name="confirm" value="{{ stamp }}">

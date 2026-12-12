@@ -87,14 +87,8 @@ pub enum ImportView {
         plan: String,
         /// Current review stamp.
         stamp: String,
-        /// Projected or newly created patrons.
-        create: usize,
-        /// Matching registrations left intact.
-        unchanged: usize,
-        /// Bibliographic occurrences reconciled by identifier.
-        linked: usize,
-        /// Count of fields retained only in the private original or partially projected.
-        unprojected: usize,
+        /// Translated count keys and observed totals.
+        counts: Vec<(&'static str, usize)>,
         /// Whether the operator has already confirmed.
         confirmed: bool,
     },

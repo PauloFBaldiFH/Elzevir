@@ -18,6 +18,9 @@ use std::{
 
 use crate::authority_occurrences::{self, Occurrence};
 
+#[path = "authority_import_local.rs"]
+mod local;
+
 type Failure = CommandFailed<WriteRefusal>;
 const UNAVAILABLE: &str = "authority catalog unavailable";
 
@@ -69,6 +72,33 @@ fn can_review(c: &Connection, actor: i64, doc: &Document) -> Result<bool, String
     ).map_err(|_| UNAVAILABLE.into())
 }
 
+fn existing_node(
+    c: &Connection,
+    origin: &str,
+    key: &ControlKey,
+    projection: &str,
+    position: usize,
+) -> Result<Option<i64>, String> {
+    let existing = c
+        .query_row(
+            "SELECT n.id,n.projection,n.subject_version=s.row_version AND n.agent_version IS a.row_version
+             FROM authority_nodes n JOIN subjects s ON s.id=n.subject_id LEFT JOIN agents a ON a.id=n.agent_id
+             WHERE n.origin=?1 AND n.agency=?2 AND n.external_id=?3",
+            params![origin, key.agency, key.number],
+            |r| Ok((r.get(0)?, r.get::<_, String>(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|_| UNAVAILABLE)?;
+    match existing {
+        Some((id, hash, true)) if hash == projection => Ok(Some(id)),
+        Some(_) => Err(format!(
+            "record {}: changed authority requires reconciliation",
+            position + 1
+        )),
+        None => Ok(None),
+    }
+}
+
 fn observe<'a>(
     c: &Connection,
     actor: i64,
@@ -81,6 +111,7 @@ fn observe<'a>(
     let mut seen = BTreeMap::new();
     let mut states = Vec::new();
     let mut budget = 16384;
+    let mut unprojected_fields = 0;
     let mut claims = BTreeSet::new();
     let mut evidence = Vec::new();
     for (position, unit) in doc.prepared().units.iter().enumerate() {
@@ -94,21 +125,9 @@ fn observe<'a>(
                 position + 1
             ));
         }
+        unprojected_fields += unit.unprojected.len();
         let projection = projection(unit).map_err(|_| UNAVAILABLE)?;
-        let existing=c.query_row("SELECT n.id,n.projection,n.subject_version=s.row_version AND n.agent_version IS a.row_version
-             FROM authority_nodes n JOIN subjects s ON s.id=n.subject_id LEFT JOIN agents a ON a.id=n.agent_id
-             WHERE n.origin=?1 AND n.agency=?2 AND n.external_id=?3",params![origin,key.agency,key.number],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,bool>(2)?)))
-             .optional().map_err(|_|UNAVAILABLE)?;
-        let id = match existing {
-            Some((id, hash, true)) if hash == projection => Some(id),
-            Some(_) => {
-                return Err(format!(
-                    "record {}: changed authority requires reconciliation",
-                    position + 1
-                ));
-            }
-            None => None,
-        };
+        let id = existing_node(c, origin, key, &projection, position)?;
         for (kind, value) in unit
             .authorized
             .identifiers
@@ -145,20 +164,43 @@ fn observe<'a>(
         });
     }
     let targets = related_observations(c, origin, doc, &seen)?;
-    let stamp =
-        fingerprint(&(1, actor, origin, doc.plan(), evidence, targets)).map_err(|_| UNAVAILABLE)?;
+    let mut reconciliation = authority_occurrences::reconciliation(
+        c,
+        origin,
+        states.iter().flat_map(|state| &state.occurrences),
+    )?;
+    let stamp = fingerprint(&(
+        2,
+        actor,
+        origin,
+        doc.plan(),
+        evidence,
+        targets,
+        reconciliation,
+    ))
+    .map_err(|_| UNAVAILABLE)?;
+    let stamp = if let Some(source) = doc.local_reference_source() {
+        let observed = local::review(
+            c,
+            origin,
+            doc,
+            source,
+            &mut states,
+            &mut budget,
+            &mut reconciliation,
+        )?;
+        fingerprint(&(stamp, observed, reconciliation)).map_err(|_| UNAVAILABLE)?
+    } else {
+        stamp
+    };
     let create = states.iter().filter(|s| s.id.is_none()).count();
     Ok((
         Review {
             create,
             unchanged: states.len() - create,
-            linked: 16384 - budget,
-            unprojected_fields: doc
-                .prepared()
-                .units
-                .iter()
-                .map(|u| u.unprojected.len())
-                .sum(),
+            linked: reconciliation.linked_contributions + reconciliation.linked_subjects,
+            reconciliation: Some(Box::new(reconciliation)),
+            unprojected_fields,
             stamp,
         },
         states,

@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
+use elzevir_domain::serial::history::MAX_ISSUE_COUNT;
 use elzevir_domain::serial::subscription::{
     LengthUnit, MAX_CALL_NUMBER_CHARS, MAX_NOTE_CHARS, Terms, TermsForm, TermsRefusal,
 };
@@ -14,18 +15,15 @@ use serde::{Deserialize, Serialize};
 use super::super::dump::{Row, Table};
 use super::super::{KohaPlan, date, number, text};
 use super::{cut, integer};
-use crate::subscriptions::SubscriptionLanguage;
+use crate::subscriptions::{HistorySettings, SubscriptionLanguage};
 
 /// The columns of `subscription` whose values Elzevir does not keep, in the order the
 /// report lists them (item 26); a value counts when it is not empty and not 0.
-const LEFT_OUT: [&str; 11] = [
+const LEFT_OUT: [&str; 8] = [
     "cost",
     "aqbudgetid",
     "letter",
     "distributedto",
-    "manualhistory",
-    "staffdisplaycount",
-    "opacdisplaycount",
     "published_on_template",
     "preselect_issues_in_collections_table",
     "reneweddate",
@@ -87,8 +85,22 @@ pub struct KohaSubscriptionRow {
     pub closed: bool,
     /// `aqbooksellerid`, its vendor.
     pub vendor: Option<u64>,
+    /// How it keeps and shows its history.
+    pub history: KohaHistoryCells,
     /// The columns of [`LEFT_OUT`] that hold a value.
     pub left_out: Vec<&'static str>,
+}
+
+/// How a Koha subscription keeps and shows its history, as the dump has it
+/// (docs/specs/serials/history-and-alerts.md, item 14).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KohaHistoryCells {
+    /// `manualhistory`.
+    pub manual: bool,
+    /// `staffdisplaycount`, as written.
+    pub staff_count: Option<String>,
+    /// `opacdisplaycount`, as written.
+    pub opac_count: Option<String>,
 }
 
 /// A Koha subscription, ready for the writer (item 25).
@@ -125,6 +137,10 @@ pub struct KohaSubscription {
     /// Koha's vendor `id`, switched before (docs/specs/acquisitions/vendors.md, item 13).
     #[serde(default)]
     pub vendor: Option<u64>,
+    /// How it keeps and shows its history (docs/specs/serials/history-and-alerts.md,
+    /// item 14).
+    #[serde(default)]
+    pub history: HistorySettings,
 }
 
 /// Why a Koha subscription does not come (item 25.3).
@@ -158,6 +174,10 @@ pub struct SubscriptionsRead {
     pub typed_ends: usize,
     /// Notes and call numbers cut to the length Elzevir keeps.
     pub shortened: usize,
+    /// Subscriptions with a count of issues to show over 100, which became 100, or not a
+    /// whole number, which became the library's setting
+    /// (docs/specs/serials/history-and-alerts.md, item 14).
+    pub changed_counts: usize,
 }
 
 /// Whether a cell holds a value worth listing: not empty, not 0, not a NULL date.
@@ -206,6 +226,11 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             skip_numbers: flag("skip_serialseq"),
             closed: flag("closed"),
             vendor: number(text(row, "aqbooksellerid").as_deref()),
+            history: KohaHistoryCells {
+                manual: flag("manualhistory"),
+                staff_count: text(row, "staffdisplaycount"),
+                opac_count: text(row, "opacdisplaycount"),
+            },
             left_out: LEFT_OUT
                 .into_iter()
                 .filter(|column| is_set(row, column))
@@ -260,6 +285,28 @@ fn kept(value: Option<&String>, most: usize, shortened: &mut bool) -> Option<Str
         *shortened |= was_cut;
         kept
     })
+}
+
+/// A Koha count of issues to show: 0 or none uses the library's setting, as Koha treats a
+/// false value; one over [`MAX_ISSUE_COUNT`] becomes it. A count that is not a whole
+/// number from 0 up also uses the setting. Both changes are marked in `changed`
+/// (docs/specs/serials/history-and-alerts.md, item 14).
+fn issue_count(value: Option<&str>, changed: &mut bool) -> Option<u8> {
+    let Ok(count) = value?.parse::<u64>() else {
+        *changed = true;
+        return None;
+    };
+    if count == 0 {
+        return None;
+    }
+    let most = MAX_ISSUE_COUNT;
+    match u8::try_from(count) {
+        Ok(count) if count <= most => Some(count),
+        _ => {
+            *changed = true;
+            Some(most)
+        }
+    }
 }
 
 impl KohaPlan {
@@ -363,6 +410,15 @@ fn subscription(
     if !odd.is_empty() {
         read.odd_irregularity.push((row.id, odd));
     }
+    let mut changed = false;
+    let history = HistorySettings {
+        manual: row.history.manual,
+        staff_count: issue_count(row.history.staff_count.as_deref(), &mut changed),
+        opac_count: issue_count(row.history.opac_count.as_deref(), &mut changed),
+        // Koha's `letter` turns alerts on with part 10.5b2 (history-and-alerts.md, item 30).
+        offers_alerts: false,
+    };
+    read.changed_counts += usize::from(changed);
     let locale = row.locale.as_deref().unwrap_or_default();
     let language = language(locale);
     if language.is_none() && !locale.is_empty() {
@@ -384,6 +440,7 @@ fn subscription(
         in_unit,
         closed: row.closed,
         vendor: row.vendor,
+        history,
     })
 }
 

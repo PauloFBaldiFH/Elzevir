@@ -49,6 +49,7 @@ mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_guarantors_cli;
 mod koha_issues_cli;
+mod koha_label_batches_cli;
 mod koha_lists_cli;
 mod koha_migration_cli;
 mod koha_prefs_cli;
@@ -783,6 +784,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
         list_sharing: loaded.list_sharing.clone(),
+        cataloguer: loaded.cataloguer.clone(),
         numbers: loaded.numbers.clone(),
         cover_hosts: loaded
             .covers

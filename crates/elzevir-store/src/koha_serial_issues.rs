@@ -57,13 +57,24 @@ pub(super) fn migrate(
             }
         }
     }
-    // Koha writes the lists only as issues change, so a subscription may have none.
-    if !koha.received.is_empty() || !koha.missing.is_empty() {
+    // Koha writes the lists only as issues change, so a subscription may have none; its
+    // dates and notes come with them (history-and-alerts.md, item 14).
+    let history = &koha.history;
+    if !koha.received.is_empty() || !koha.missing.is_empty() || !history.is_empty() {
         connection
             .execute(
-                "INSERT INTO subscription_history (subscription_id, received, missing)
-                 VALUES (?1, ?2, ?3)",
-                params![subscription, koha.received, koha.missing],
+                "INSERT INTO subscription_history (subscription_id, received, missing,
+                     start_date, end_date, staff_note, public_note)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    subscription,
+                    koha.received,
+                    koha.missing,
+                    history.start.map(|day| day.to_string()),
+                    history.end.map(|day| day.to_string()),
+                    history.staff_note,
+                    history.public_note,
+                ],
             )
             .map_err(storage)?;
     }

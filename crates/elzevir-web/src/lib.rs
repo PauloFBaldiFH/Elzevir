@@ -85,6 +85,7 @@ mod label_design_form;
 mod label_design_preview;
 mod label_designs;
 mod label_print;
+mod label_print_defaults;
 mod library_list_adding;
 mod library_lists;
 mod move_search;
@@ -124,6 +125,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod purchase_suggestions;
+mod quick_labels;
 mod record_fields;
 mod record_form;
 mod registries;
@@ -236,6 +238,9 @@ pub struct WebConfig {
     /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
     /// `None` when off.
     pub list_sharing: Option<String>,
+    /// The librarian named under the catalog card (docs/specs/catalog/catalog-card.md,
+    /// item 19); `None` when the library names nobody.
+    pub cataloguer: Option<elzevir_app::citation::Cataloguer>,
     /// The country and area code a typed mobile number is completed with
     /// (docs/specs/circulation/message-preferences.md, item 14).
     pub numbers: elzevir_domain::mobile_number::NumberDefaults,
@@ -268,6 +273,7 @@ impl Default for WebConfig {
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             list_sharing: None,
+            cataloguer: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
             cover_hosts: Vec::new(),
             cover_links: Vec::new(),
@@ -1246,6 +1252,11 @@ fn serial_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/assinaturas",
             get(serials::instance_subscriptions::dialog),
+        )
+        // The OPAC's issues of a record (history-and-alerts.md, item 11).
+        .route(
+            "/record/{id}/issues",
+            get(serials::opac_subscriptions::issues_page),
         )
         .route(
             "/equipe/periodicos/frequencias",

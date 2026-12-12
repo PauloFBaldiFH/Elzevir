@@ -15,7 +15,7 @@ use elzevir_app::koha_migration::{KohaPlan, plan};
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::serials::{SerialCommand, SerialSettings};
 use elzevir_app::subscriptions::{
-    SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionOutput,
+    HistorySettings, SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionOutput,
     SubscriptionRefusal, Subscriptions, SwitchMissing, UnmappedTypes,
 };
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput};
@@ -56,16 +56,18 @@ CREATE TABLE `subscription` (`subscriptionid` int, `biblionumber` int,
   `innerloop2` int, `innerloop3` int, `countissuesperunit` int, `firstacquidate` date,
   `startdate` date, `numberlength` int, `weeklength` int, `monthlength` int,
   `enddate` date, `graceperiod` int, `irregularity` mediumtext, `skip_serialseq` tinyint,
-  `closed` int, `itemtype` varchar(10), `previousitemtype` varchar(10));
+  `closed` int, `itemtype` varchar(10), `previousitemtype` varchar(10),
+  `manualhistory` tinyint, `staffdisplaycount` varchar(10), `opacdisplaycount` varchar(10));
 INSERT INTO `subscription` VALUES
   (1,501,'CTR','PER','REV',1,'050 R454','Na hemeroteca.',NULL,7,1,'pt-BR',7,NULL,NULL,
-   0,0,0,1,'2026-01-15','2026-01-15',12,0,0,'2027-01-15',5,'',0,0,'PERIOD','ANTIGO'),
+   0,0,0,1,'2026-01-15','2026-01-15',12,0,0,'2027-01-15',5,'',0,0,'PERIOD','ANTIGO',
+   1,'5','250'),
   (2,999,'CTR',NULL,NULL,0,NULL,NULL,NULL,7,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL),
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL),
   (3,501,'ZZZ',NULL,NULL,0,NULL,NULL,NULL,7,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL),
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL),
   (4,501,'CTR',NULL,NULL,0,NULL,NULL,NULL,NULL,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL);
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL);
 ";
 
 fn the_plan() -> KohaPlan {
@@ -205,6 +207,17 @@ fn a_koha_subscription_comes_where_its_counters_stand() {
     );
     assert_eq!(draft.terms.call_number.as_deref(), Some("050 R454"));
     assert_eq!(draft.terms.grace_days, 5);
+    // Manual history and counts come; Koha's 250 becomes 100 (history-and-alerts.md,
+    // item 14).
+    assert_eq!(
+        draft.history,
+        HistorySettings {
+            manual: true,
+            staff_count: Some(5),
+            opac_count: Some(100),
+            offers_alerts: false,
+        }
+    );
     assert_eq!(subscription.in_unit.get(), 1);
     assert_eq!(subscription.end_date, Some(date(2027, 1, 15)));
     assert!(!subscription.closed);
@@ -275,14 +288,11 @@ fn koha_item_types_become_the_policies_of_new_items_and_previous_issues() {
 fn plan_naming_vendor(vendor: u64) -> KohaPlan {
     let serials = SERIALS
         .replace(
-            "`previousitemtype` varchar(10));",
-            "`previousitemtype` varchar(10), `aqbooksellerid` int);",
+            "`opacdisplaycount` varchar(10));",
+            "`opacdisplaycount` varchar(10), `aqbooksellerid` int);",
         )
-        .replace(
-            "'PERIOD','ANTIGO')",
-            &format!("'PERIOD','ANTIGO',{vendor})"),
-        )
-        .replace("0,0,NULL,NULL)", "0,0,NULL,NULL,NULL)");
+        .replace("1,'5','250')", &format!("1,'5','250',{vendor})"))
+        .replace("0,NULL,NULL)", "0,NULL,NULL,NULL)");
     let vendors = "CREATE TABLE `aqbooksellers` (`id` int, `name` longtext, `active` tinyint(4));
 INSERT INTO `aqbooksellers` VALUES (7,'Agência Fictícia',0);";
     plan(

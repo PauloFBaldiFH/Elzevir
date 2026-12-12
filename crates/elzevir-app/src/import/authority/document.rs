@@ -4,7 +4,13 @@ use super::{MAX_BYTES, Prepared, Transport};
 pub use crate::import::independent::source_digest as digest;
 use crate::import::table::{Delimiter, Encoding};
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LocalReferences {
+    marc21_9: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reader", rename_all = "snake_case", deny_unknown_fields)]
@@ -15,6 +21,8 @@ enum Reader {
     },
     MariadbMarcxml {
         mariadb: crate::import::inspection::MariaDbColumn,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        local_references: Option<LocalReferences>,
     },
     Iso,
     Mrk,
@@ -75,8 +83,15 @@ impl Plan {
         if let Reader::CopyMarcxml { copy } = &plan.reader {
             copy.validate()?;
         }
-        if let Reader::MariadbMarcxml { mariadb } = &plan.reader {
+        if let Reader::MariadbMarcxml {
+            mariadb,
+            local_references,
+        } = &plan.reader
+        {
             mariadb.validate()?;
+            if let Some(binding) = local_references {
+                mariadb.validate_key(&binding.marc21_9)?;
+            }
         }
         if let Reader::Table { columns, .. } = &plan.reader {
             super::table::check(columns)?;
@@ -103,6 +118,7 @@ pub struct Document {
     original: Arc<[u8]>,
     /// Ordered native candidates and locations.
     prepared: Prepared,
+    pub(crate) local_keys: Option<BTreeMap<String, usize>>,
 }
 
 impl Document {
@@ -111,7 +127,7 @@ impl Document {
     pub fn plan(&self) -> &Plan {
         &self.plan
     }
-    /// Exact authority member, or length-prefixed XML cells for a mixed SQL source.
+    /// Exact authority member, or length-prefixed XML cells followed by any bound keys for a mixed SQL source.
     #[must_use]
     pub fn original(&self) -> &[u8] {
         &self.original
@@ -153,8 +169,11 @@ pub fn document(bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
     }
     let mut bytes = bytes;
     let prepared = match &plan.reader {
-        Reader::MariadbMarcxml { mariadb } => {
-            return maria_document(bytes.as_slice(), mariadb, &plan);
+        Reader::MariadbMarcxml {
+            mariadb,
+            local_references,
+        } => {
+            return maria_document(bytes.as_slice(), mariadb, local_references.as_ref(), &plan);
         }
         Reader::CopyMarcxml { copy } => {
             let (archive, prepared) =
@@ -182,8 +201,12 @@ pub fn document(bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
 /// Invalid source, digest, budget or native projection.
 pub fn document_from_reader(input: impl std::io::Read, plan: Plan) -> Result<Document, String> {
     use std::io::Read;
-    if let Reader::MariadbMarcxml { mariadb } = &plan.reader {
-        return maria_document(input, mariadb, &plan);
+    if let Reader::MariadbMarcxml {
+        mariadb,
+        local_references,
+    } = &plan.reader
+    {
+        return maria_document(input, mariadb, local_references.as_ref(), &plan);
     }
     let mut bytes = Vec::new();
     input
@@ -196,11 +219,32 @@ pub fn document_from_reader(input: impl std::io::Read, plan: Plan) -> Result<Doc
 fn maria_document(
     input: impl std::io::Read,
     binding: &crate::import::inspection::MariaDbColumn,
+    references: Option<&LocalReferences>,
     plan: &Plan,
 ) -> Result<Document, String> {
-    let cells = binding.read(input, &plan.source_sha256, super::MAX_RECORDS, MAX_BYTES)?;
-    let (archive, prepared) = sql_authorities(cells)?;
-    finish(archive, prepared, plan.clone())
+    let cells = binding.read(
+        input,
+        &plan.source_sha256,
+        super::MAX_RECORDS,
+        MAX_BYTES,
+        references.map(|r| r.marc21_9.as_str()),
+    )?;
+    let (mut archive, prepared) = sql_authorities(cells.values)?;
+    let mut index = BTreeMap::new();
+    for (position, key) in cells.keys.into_iter().enumerate() {
+        let length = u32::try_from(key.len()).map_err(|_| "authority key too large")?;
+        archive.extend_from_slice(&length.to_be_bytes());
+        archive.extend_from_slice(key.as_bytes());
+        if index.insert(key, position).is_some() {
+            return Err(format!(
+                "duplicate local authority key at row {}",
+                position + 1
+            ));
+        }
+    }
+    let mut doc = finish(archive, prepared, plan.clone())?;
+    doc.local_keys = references.map(|_| index);
+    Ok(doc)
 }
 
 fn finish(bytes: Vec<u8>, prepared: Prepared, plan: Plan) -> Result<Document, String> {
@@ -215,6 +259,7 @@ fn finish(bytes: Vec<u8>, prepared: Prepared, plan: Plan) -> Result<Document, St
     Ok(Document {
         plan,
         original: bytes.into(),
+        local_keys: None,
         prepared,
     })
 }

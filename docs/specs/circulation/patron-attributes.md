@@ -17,6 +17,7 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
    - a **category**: the field applies to the patrons of one category, or to all (Koha: `category_code`);
    - **shown on the OPAC**: whether the patron sees it, read only, on their account (Koha: `opac_display`);
    - **searchable**: whether the staff patron search finds patrons by it (Koha: `staff_searchable`).
+   - **printed on cards**: whether card designs may print it (task 9.14, part d: [patron cards](patron-cards.md), item 15). Koha has no such setting, so it is off for every field the switch brings.
 2. A list field has 1 to 200 options. Each option has a label of 1 to 256 characters, unique within the field, and keeps the order the library gives. A patron's value is the option itself, so renaming an option renames it for every patron who holds it.
 3. The registry is at `/equipe/leitores/campos`, with the patrons permission, like the categories (patrons, item 13): it lists each field with its settings and how many patrons hold a value, and creates, saves and deletes. The options are typed one per line. Refusals show on the page itself. The categories page links to it.
 4. A change is refused, with the page showing why, when:

@@ -555,7 +555,7 @@ fn the_migration_keeps_the_issues_and_lets_subscription_editors_receive() {
          DROP TRIGGER appearance_carousel_list_deleted; ALTER TABLE appearance DROP COLUMN carousel_model; ALTER TABLE appearance DROP COLUMN carousel_list_id; ALTER TABLE appearance DROP COLUMN carousel_count; ALTER TABLE appearance DROP COLUMN carousel_moves; DROP TRIGGER cover_index_added; DROP TRIGGER cover_index_removed; DROP TRIGGER cover_index_moved; DROP TRIGGER cover_index_link_added; DROP TRIGGER cover_index_link_removed; DROP TRIGGER cover_index_link_changed; DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
          DROP TABLE subscription_history; DROP TABLE instance_parts; DROP TABLE part_keys;
          DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs;
-         ALTER TABLE subscriptions DROP COLUMN manual_history;
+         DROP TABLE serial_alerts; ALTER TABLE subscriptions DROP COLUMN offers_alerts; ALTER TABLE subscriptions DROP COLUMN manual_history;
          ALTER TABLE subscriptions DROP COLUMN staff_issue_count;
          ALTER TABLE subscriptions DROP COLUMN opac_issue_count; PRAGMA user_version = 143;",
     )

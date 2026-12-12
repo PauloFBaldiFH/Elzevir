@@ -44,6 +44,10 @@ pub enum WriteCommand {
     /// `catalog.migrate_koha_list`: one Koha list, the library's or a patron's, with its
     /// titles and shares (docs/specs/opac/lists.md, items 30 to 35).
     MigrateKohaList(Box<crate::koha_migration::KohaList>),
+    /// `labels.migrate_koha_batches`: Koha's label batches, all in one transaction so that
+    /// the batches whose number is free keep it (docs/specs/catalog/labels.md, items 67 and
+    /// 68).
+    MigrateKohaLabelBatches(Vec<crate::koha_migration::KohaLabelBatch>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -89,6 +93,9 @@ pub enum WriteCommand {
     /// A signed-in patron creates, changes or deletes one of their lists
     /// (docs/specs/opac/lists.md, item 20).
     PatronLists(crate::patron_lists::PatronListCommand),
+    /// A patron asks to be told of a subscription's new issues, or the patron or staff
+    /// stop it (docs/specs/serials/history-and-alerts.md, item 23).
+    SerialAlerts(crate::serial_alerts::SerialAlertCommand),
     /// Adds, edits, retires or deletes a sheet or a printer adjustment
     /// (docs/specs/catalog/labels.md, section 2).
     PrintSettings(crate::print_settings::PrintSettingsCommand),
@@ -213,6 +220,8 @@ pub enum WriteOutput {
     KohaAuthoritiesMigrated(usize),
     /// What the switch did with one Koha list.
     KohaListMigrated(crate::koha_migration::KohaListWritten),
+    /// What the switch did with each Koha label batch, in Koha's order.
+    KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// Reviewed circulation events committed.
@@ -247,6 +256,8 @@ pub enum WriteOutput {
     LibraryLists(crate::record_lists::LibraryListOutput),
     /// A patron list command succeeded.
     PatronLists(crate::patron_lists::PatronListOutput),
+    /// An alert request command succeeded.
+    SerialAlerts(crate::serial_alerts::SerialAlertOutput),
     /// A sheet or printer adjustment command succeeded.
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A label batch command succeeded.
@@ -338,6 +349,9 @@ pub enum WriteRefusal {
     /// A patron list command was refused.
     #[error(transparent)]
     PatronLists(#[from] crate::patron_lists::PatronListRefusal),
+    /// An alert request command was refused.
+    #[error(transparent)]
+    SerialAlerts(#[from] crate::serial_alerts::SerialAlertRefusal),
     /// A sheet or printer adjustment command was refused.
     #[error(transparent)]
     PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
@@ -459,6 +473,8 @@ impl WriteCommand {
             // Headings stay at the edge, as the authority import keeps them (item 43 of
             // authority-merge.md).
             Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
+            // A batch's description and Items stay at the edge, as the lists' do.
+            Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
             // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
             Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
                 Some(batch.suggestions.len())
@@ -571,6 +587,7 @@ impl WriteCommand {
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
+            Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::ImportPatrons(_) => "patrons.import",
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
@@ -624,6 +641,7 @@ impl WriteCommand {
             Self::Vendors(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
+            Self::SerialAlerts(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::LabelBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
@@ -669,7 +687,12 @@ impl WriteCommand {
             }
             // A patron's own list command comes with no staff account; staff never send it,
             // as `allowed` says (lists.md, item 26).
-            Self::Patrons(_) | Self::ImportPatrons(_) | Self::PatronLists(_) => Permission::Patrons,
+            // Koha: `borrowers.edit_borrowers` to see and remove a patron's requests
+            // (history-and-alerts.md, item 22).
+            Self::Patrons(_)
+            | Self::ImportPatrons(_)
+            | Self::PatronLists(_)
+            | Self::SerialAlerts(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
@@ -728,6 +751,7 @@ impl WriteCommand {
             // need today (labels.md, item 58).
             Self::Catalog(_)
             | Self::LabelBatches(_)
+            | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::ConfirmCapture(_)
             | Self::Repository(_)
@@ -752,6 +776,8 @@ impl WriteCommand {
             // No staff page changes a patron's lists (lists.md, item 26), and only the
             // switch brings Koha's.
             Self::PatronLists(_) | Self::MigrateKohaList(_) => false,
+            // Only the patron asks for alerts (history-and-alerts.md, item 23).
+            Self::SerialAlerts(command) if !command.staff_may_send() => false,
             // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
             // item 15); the writer then checks the fund itself.
             Self::Budgets(command) if command.changes_a_fund() => {
@@ -766,6 +792,13 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::ChangeItemList(change)) if change.needs_circulation() => {
                 granted.contains(&Permission::Cataloguing)
                     && granted.contains(&Permission::Circulation)
+            }
+            // Deleting the records left without Items needs the cataloguing permission too,
+            // as Koha shows `del_records` only with `edit_catalogue` (item-batches.md,
+            // item 31).
+            Self::Catalog(CatalogCommand::DeleteItems(deletion)) if deletion.delete_empty => {
+                granted.contains(&Permission::DeleteItems)
+                    && granted.contains(&Permission::Cataloguing)
             }
             _ => granted.contains(&self.permission()),
         }
@@ -851,6 +884,28 @@ mod tests {
             permissions: BTreeSet::new(),
         });
         assert_eq!(account.permission(), Permission::StaffAccounts);
+    }
+
+    #[test]
+    fn deleting_the_empty_records_needs_cataloguing_as_well() {
+        use crate::item_deletion::ItemDeletion;
+        let deletion = ItemDeletion::new(vec![elzevir_domain::catalog::ItemId(1)]).unwrap();
+        let items = WriteCommand::Catalog(CatalogCommand::DeleteItems(deletion.clone()));
+        let records = WriteCommand::Catalog(CatalogCommand::DeleteItems(deletion.deleting_empty()));
+        let deleter: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::DeleteItems].into();
+        let both: BTreeSet<Permission> = [
+            Permission::StaffInterface,
+            Permission::DeleteItems,
+            Permission::Cataloguing,
+        ]
+        .into();
+        let cataloguer: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::Cataloguing].into();
+        assert!(items.allowed(&deleter));
+        assert!(!records.allowed(&deleter));
+        assert!(records.allowed(&both));
+        assert!(!records.allowed(&cataloguer));
     }
 
     #[test]

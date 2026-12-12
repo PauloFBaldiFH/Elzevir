@@ -148,6 +148,8 @@
     <legend>{{ t.get("subscription-form-step-history") }}</legend>
     <label class="subscription-check"><input type="checkbox" name="manual_history" value="1" aria-describedby="sub-manual-hint"{% if manual_history %} checked{% endif %}> {{ t.get("subscription-form-manual-history") }}</label>
     <p class="form-hint" id="sub-manual-hint">{{ t.get("subscription-form-manual-history-hint") }}</p>
+    <label class="subscription-check"><input type="checkbox" name="offers_alerts" value="1" aria-describedby="sub-alerts-hint"{% if offers_alerts %} checked{% endif %}> {{ t.get("subscription-form-offers-alerts") }}</label>
+    <p class="form-hint" id="sub-alerts-hint">{{ t.get("subscription-form-offers-alerts-hint") }}</p>
     <div class="subscription-fields">
       <div class="subscription-field">
         <label for="sub-staff-count">{{ t.get("subscription-form-staff-count") }}</label>

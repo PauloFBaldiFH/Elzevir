@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Independent fixture expectations for the seven native class selections.
+#[path = "cutover.rs"]
+mod cutover;
 use super::{registration::*, *};
 use elzevir_app::import::authority::digest;
 use rusqlite::Connection;
@@ -367,10 +369,10 @@ fn reviewed_mariadb_authority_from_an_operator_named_table() {
     let xml = r#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>     nz  a22     n  4500</leader><controlfield tag="001">01</controlfield><controlfield tag="003">agency</controlfield><datafield tag="100" ind1="1" ind2=" "><subfield code="a">O'Brien</subfield></datafield></record>"#;
     let dump = format!(
         "/*!40101 SET NAMES utf8mb4 */;
-        CREATE TABLE refs (x text);
+        CREATE TABLE refs (x text, ref_code text);
         LOCK TABLES refs WRITE;
         /*!40000 ALTER TABLE refs DISABLE KEYS */;
-        INSERT INTO refs VALUES ('{}');
+        INSERT INTO refs VALUES ('{}','007');
         /*!40000 ALTER TABLE refs ENABLE KEYS */;
         UNLOCK TABLES;
         INSERT INTO accounts (x) VALUES ('private');
@@ -385,6 +387,33 @@ fn reviewed_mariadb_authority_from_an_operator_named_table() {
         "x",
         &digest(dump.as_bytes()),
         &digest(xml.as_bytes()),
+    );
+    // Repeat with a local column in another installation and compare CLI and staff approval.
+    let data = root.path();
+    let (id, sha) = stage_catalog_file(data, &file, digest(dump.as_bytes()));
+    let plan = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,
+        "mariadb":{"table":"refs","column":"x"},"local_references":{"marc21_9":"ref_code"}})
+    .to_string();
+    let path = data.join("local.json");
+    std::fs::write(&path, &plan).unwrap();
+    let output = command(data, "register-selected")
+        .args([&id, "1", "--authority-plan"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let review: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        review["authorities"]["reconciliation"]["local_references"],
+        json!({"linked":0,"already_linked":0,"missing":0})
+    );
+    confirm_registrations_on_staff(
+        data,
+        &id,
+        "",
+        &plan,
+        review["stamp"].as_str().unwrap(),
+        ("", ""),
     );
 }
 
@@ -737,20 +766,10 @@ fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
 fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
     use elzevir_app::import::joint_catalog::{MAX_RECORDS, MariaDbMapping, project_page};
     use elzevir_app::koha_types::TypeTranslations;
-    use sha2::{Digest, Sha256};
     use std::collections::BTreeSet;
     let root = tempfile::tempdir().unwrap();
-    let path = unpack_koha_snapshot(root.path()).unwrap();
-    let mut sha = Sha256::new();
-    std::io::copy(&mut std::fs::File::open(&path).unwrap(), &mut sha).unwrap();
-    assert_eq!(
-        format!("{:x}", sha.finalize()),
-        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
-    );
-    let mut binding = json!({"page_size":MAX_RECORDS,
-        "descriptions":{"table":"biblio_metadata","key":"biblionumber","xml":"metadata"},
-        "items":{"table":"items","key":"itemnumber","parent":"biblionumber","barcode":"barcode","home":"homebranch","holding":"holdingbranch","policy":"itype"}
-    });
+    let (path, _) = cutover::snapshot(root.path());
+    let mut binding = cutover::mapping();
     let mapping: MariaDbMapping = serde_json::from_value(binding.clone()).unwrap();
     let open = || {
         std::fs::File::open(&path)
@@ -798,6 +817,10 @@ fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
 fn stage_relational_catalog(data: &Path, sql: &str) -> (String, String) {
     let path = data.join("selection.sql");
     std::fs::write(&path, sql).unwrap();
+    stage_catalog_file(data, &path, digest(sql.as_bytes()))
+}
+
+fn stage_catalog_file(data: &Path, path: &Path, sha: String) -> (String, String) {
     let output = command(data, "stage-set")
         .args(["--origin", "matrix"])
         .arg(path)
@@ -811,7 +834,7 @@ fn stage_relational_catalog(data: &Path, sql: &str) -> (String, String) {
             .nth(1)
             .unwrap()
             .to_owned(),
-        digest(sql.as_bytes()),
+        sha,
     )
 }
 

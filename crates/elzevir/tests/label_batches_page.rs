@@ -76,7 +76,7 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
 }
 
 /// A cataloguer without the Labels and cards permission, a staff member with only that
-/// permission, and one at the desk with neither.
+/// permission, one at the desk with neither, and one with both.
 fn library(data: &Path) {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
@@ -84,16 +84,22 @@ fn library(data: &Path) {
         ElzevirHandler,
     )
     .unwrap();
-    for (login, permission) in [
-        ("cataloguer", Permission::Cataloguing),
-        ("labels", Permission::LabelsAndCards),
-        ("desk", Permission::Circulation),
+    for (login, permissions) in [
+        ("cataloguer", &[Permission::Cataloguing][..]),
+        ("labels", &[Permission::LabelsAndCards]),
+        ("desk", &[Permission::Circulation]),
+        (
+            "both",
+            &[Permission::Cataloguing, Permission::LabelsAndCards],
+        ),
     ] {
+        let mut granted = vec![Permission::StaffInterface];
+        granted.extend_from_slice(permissions);
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
-                permissions: [Permission::StaffInterface, permission].into(),
+                permissions: granted.into_iter().collect(),
             }))
             .unwrap()
             .wait()
@@ -133,7 +139,7 @@ fn data(tag: [u8; 3], subfields: &[(u8, &str)]) -> Field {
     }
 }
 
-/// A fictional record with Items FICT-E1 to FICT-E3.
+/// A fictional record with Items FICT-E1 to FICT-E3, the first with a call number.
 fn record() -> Vec<u8> {
     let mut fields = vec![
         Field::Control {
@@ -144,15 +150,17 @@ fn record() -> Vec<u8> {
         data(*b"999", &[(b'c', "9680001")]),
     ];
     for barcode in ["FICT-E1", "FICT-E2", "FICT-E3"] {
-        fields.push(data(
-            *b"952",
-            &[
-                (b'a', "FICB"),
-                (b'b', "FICB"),
-                (b'p', barcode),
-                (b'y', "FICL"),
-            ],
-        ));
+        let mut subfields = vec![
+            (b'a', "FICB"),
+            (b'b', "FICB"),
+            (b'p', barcode),
+            (b'y', "FICL"),
+        ];
+        // Only the first Item has a call number, for the quick spine labels.
+        if barcode == "FICT-E1" {
+            subfields.push((b'o', "869.3 F445e"));
+        }
+        fields.push(data(*b"952", &subfields));
     }
     let mut out = Vec::new();
     Record {
@@ -964,8 +972,8 @@ fn a_batch_downloads_as_a_csv_with_a_header_row() {
     );
     let number = batch.rsplit('/').next().unwrap();
     assert!(head.contains(&format!("filename=\"etiquetas-lote-{number}.csv\"")));
-    // The factory spine design prints the call number only, which these Items lack.
-    assert_eq!(body, "\u{feff}Call number\r\n\r\n\r\n\r\n");
+    // The factory spine design prints the call number only, which two Items lack.
+    assert_eq!(body, "\u{feff}Call number\r\n869.3 F445e\r\n\r\n\r\n");
 
     let (empty, _, _) = batch_with(address, &session, "NOT-THERE");
     let back = request(
@@ -976,4 +984,154 @@ fn a_batch_downloads_as_a_csv_with_a_header_row() {
         "",
     );
     assert_status(&back, 303);
+}
+
+#[test]
+fn the_quick_spine_labels_print_through_the_default_design() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let pdf = request(
+        address,
+        "GET",
+        "/equipe/acervo/lote/etiquetas?head=w1",
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    let head = pdf.split_once("\r\n\r\n").unwrap().0.to_ascii_lowercase();
+    assert!(head.contains("filename=\"etiquetas.pdf\""), "{head}");
+    assert!(head.contains("x-elzevir-without-call-number: 2"), "{head}");
+    // Only the defaults' print reports warnings; the built-in template does not.
+    assert!(head.contains("x-elzevir-label-warnings: 0"), "{head}");
+    assert!(pdf.contains("%PDF-"));
+}
+
+#[test]
+fn one_items_label_prints_from_the_batches_tab() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let tab = request(address, "GET", LIST, &session, "");
+    assert!(tab.contains("<form method=\"get\" action=\"/equipe/etiquetas/etiqueta\""));
+
+    let pdf = request(
+        address,
+        "GET",
+        "/equipe/etiquetas/etiqueta?codigo=fict-e1&inicio=12",
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    let head = pdf.split_once("\r\n\r\n").unwrap().0.to_ascii_lowercase();
+    assert!(head.contains("filename=\"etiqueta.pdf\""), "{head}");
+    assert!(head.contains("x-elzevir-label-warnings: 0"), "{head}");
+
+    let missing = request(
+        address,
+        "GET",
+        "/equipe/etiquetas/etiqueta?codigo=NO-SUCH&inicio=1",
+        &session,
+        "",
+    );
+    assert_status(&missing, 303);
+    let back = location(&missing);
+    assert_eq!(back, format!("{LIST}?sem_exemplar=NO-SUCH"));
+    let told = request(address, "GET", &back, &session, "");
+    assert!(told.contains("No Item has the barcode NO-SUCH."));
+    assert!(told.contains("name=\"codigo\" value=\"NO-SUCH\""));
+
+    let labels = sign_in(address, "labels");
+    assert_status(
+        &request(
+            address,
+            "GET",
+            "/equipe/etiquetas/etiqueta?codigo=FICT-E1",
+            &labels,
+            "",
+        ),
+        403,
+    );
+}
+
+#[test]
+fn the_printing_defaults_show_on_the_batches_tab_and_change_with_labels_and_cards() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let cataloguer = sign_in(address, "cataloguer");
+    let shown = request(address, "GET", LIST, &cataloguer, "");
+    assert!(
+        shown.contains("<dt>Label design</dt><dd>Spine label</dd>"),
+        "{shown}"
+    );
+    assert!(shown.contains("<dd>A4, 65 labels</dd>"));
+    assert!(!shown.contains("action=\"/equipe/etiquetas/lotes/padroes\""));
+
+    let both = sign_in(address, "both");
+    let tab = request(address, "GET", LIST, &both, "");
+    assert!(tab.contains("action=\"/equipe/etiquetas/lotes/padroes\""));
+    let token = csrf(&tab);
+    let selected = |page: &str, name: &str| -> String {
+        let select = page
+            .split_once(&format!("<select name=\"{name}\""))
+            .unwrap()
+            .1
+            .split_once("</select>")
+            .unwrap()
+            .0;
+        select
+            .split("<option value=\"")
+            .find(|option| option.contains("\" selected>"))
+            .unwrap()
+            .split_once('"')
+            .unwrap()
+            .0
+            .to_owned()
+    };
+    let (design, sheet) = (selected(&tab, "desenho"), selected(&tab, "folha"));
+    let saved = post(
+        address,
+        &both,
+        "/equipe/etiquetas/lotes/padroes",
+        &[("csrf", &token), ("desenho", &design), ("folha", &sheet)],
+    );
+    assert_status(&saved, 303);
+    let told = request(address, "GET", &location(&saved), &both, "");
+    assert!(told.contains("The printing defaults were saved."));
+
+    let refused = post(
+        address,
+        &both,
+        "/equipe/etiquetas/lotes/padroes",
+        &[("csrf", &token), ("desenho", "999"), ("folha", &sheet)],
+    );
+    let told = request(address, "GET", &location(&refused), &both, "");
+    assert!(told.contains("codes-refused"), "{told}");
+    // A query cannot put other words on the page.
+    let other = request(
+        address,
+        "GET",
+        &format!("{LIST}?padroes=label-batches-title"),
+        &both,
+        "",
+    );
+    assert!(!other.contains("codes-refused"));
+
+    let token = csrf(&request(
+        address,
+        "GET",
+        &format!("{LIST}/novo"),
+        &cataloguer,
+        "",
+    ));
+    let forbidden = post(
+        address,
+        &cataloguer,
+        "/equipe/etiquetas/lotes/padroes",
+        &[("csrf", &token), ("desenho", &design), ("folha", &sheet)],
+    );
+    assert_status(&forbidden, 403);
 }

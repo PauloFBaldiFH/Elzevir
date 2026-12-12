@@ -1,6 +1,6 @@
 # Catalog card and reference (v0)
 
-> Status: v0, part 10 of the catalog interface review (Paulo approved the plan on 2026-12-04: "printed catalog card and references, with a spec"). Based on the [record toolbar](listing.md), items 45f to 45i, the [citation and interchange formats](citation-and-interchange.md), the [labels](labels.md) printer, ABNT NBR 6023:2018 (with its 2025 update, which does not change books) and the Brazilian practice for the catalog card printed on the back of the title page (AACR2 and ISBD punctuation, 7.5 cm by 12.5 cm).
+> Status: v1. Version 0 was part 10 of the catalog interface review (Paulo approved the plan on 2026-12-04: "printed catalog card and references, with a spec"); version 1 is task 9.7 of [doc 03](../../architecture/03-reconstruction-strategy.md), which adds the line of the librarian who made the card (items 19 and 20) and the proof against cards a librarian prepared (section 3). Based on the [record toolbar](listing.md), items 45f to 45i, the [citation and interchange formats](citation-and-interchange.md), the [labels](labels.md) printer, ABNT NBR 6023:2018 (with its 2025 update, which does not change books) and the Brazilian practice for the catalog card printed on the back of the title page (AACR2 and ISBD punctuation, 7.5 cm by 12.5 cm).
 
 The "Catalog card / References" button of the record toolbar opens a dialog with the Instance's catalog card, ready to print, and its reference in the ABNT format, ready to copy. Both come from the MARC21 record the export already writes, like the citation formats, so what the cataloguer sees is what a MARC export carries.
 
@@ -43,9 +43,26 @@ The "Catalog card / References" button of the record toolbar opens a dialog with
 17. The dialog shows the card at its printed proportions, in the page's colors and in a serif face, with "Print" and "Copy text". "Print" opens `GET /equipe/acervo/instancia/{id}/ficha.pdf`, a PDF typeset by the labels printer (Typst) on a 12.5 cm by 7.5 cm page with the card's border, in the serif face built into Typst, 10 points; without a staff session it sends to the login, as the spine labels do. "Copy text" copies the card as lines of text.
 18. The library can replace the card template, like the label templates: `catalog_card = "templates/card.typ"` under `[printing]` in `elzevir.toml`, relative to the data directory ([labels](labels.md), item 5).
 
+### The librarian who made the card
+
+19. **Cataloguer line.** Under the card, outside its border, a line names the librarian who made it: "Catalog card prepared by" (in Portuguese, `Ficha catalográfica elaborada por`), the name, ` – ` and the registration number in the Regional Council of Librarianship (`CRB-9/1234`), as Federal Council of Librarianship (CFB) Resolution 184/2017, articles 2 and 3, requires: a catalog card is valid only with the registration number of the librarian under it. The name and number are set once for the library in `elzevir.toml`, since the cards of one library are usually made by its librarian in charge:
+
+    ```toml
+    [printing]
+    cataloguer = "Maria Fictícia"
+    cataloguer_registration = "CRB-9/0000"
+    ```
+
+    Each is trimmed and has 1 to 120 characters, without control characters; the registration is text, since its form varies with the region (`CRB-8/1234`, `CRB 6/1234`). A registration without a name, or a value outside these limits, stops the server with the reason, as every other error of `elzevir.toml` does. The line shows in the dialog under the card, in the PDF under the border and at the end of "Copy text". With a name and no registration it gives the name alone.
+20. **Without the line.** When the name or the registration is missing, the dialog says so above "Print", naming the two settings and the resolution, so the cataloguer can ask for them before printing a card for a thesis or a book. The card still prints, as many libraries print cards for their own catalog only.
+
+### Norms
+
+The card follows ABNT NBR 14724:2024 (academic works), which places the catalog card on the back of the title page and has it prepared by the Anglo-American Cataloguing Rules in force (AACR2, Brazilian edition by FEBAB, 2005), and CFB Resolution 184/2017 for the cataloguer line. Neither fixes a typeface, a size or a header: the `Dados Internacionais de Catalogação na Publicação (CIP)` heading and the `Índices para catálogo sistemático` that publishers print come from the Brazilian Book Chamber's service for books, not from these texts, and are left out (item 21).
+
 ### Out of scope
 
-19. The line with the name and registration number (CRB) of the librarian who made the card, required for theses and dissertations; the thesis note (`502`) is printed as recorded. References in other formats (APA, Vancouver), in the OPAC, and for articles, chapters and electronic documents; the reference of a Work with no Instance. Cards for more than one Instance at a time.
+21. A cataloguer per card (each staff member's own name and registration) and the publishers' CIP heading and systematic index (see Norms); the thesis note (`502`) is printed as recorded. References in other formats (APA, Vancouver), in the OPAC, and for articles, chapters and electronic documents; the reference of a Work with no Instance. Cards for more than one Instance at a time.
 
 ## 2. Origin in Koha
 
@@ -56,3 +73,5 @@ Koha prints neither cards nor ABNT references. Its closest feature is the ISBD v
 - App unit tests per element of the reference (each kind of name, more than one author, responsibility, no author with and without an article, edition, unknown place, publisher and date, `008` dates, pages, series) and of the card (heading, body with and without a main entry, areas and their punctuation, notes, standard numbers, tracings in Arabic and Roman numerals, classification, call number without its class).
 - Snapshots (`insta`) of the reference and the card of records from the 200-record staff export.
 - Web: the dialog (401, 404, the reference and the card in it, the four formats), the PDF (401, 404, a PDF of one page), and the toolbar button enabled.
+- Configuration: the cataloguer and the registration read from `[printing]`, each limit refused, a registration without a name refused. Web: the line in the dialog, in "Copy text" and in the PDF's text, and the notice when either setting is missing.
+- **Proof (task 9.7).** Cards prepared by a librarian for records of the four kinds doc 03 names (one author, several authors, a corporate body, a series) are compared with Elzevir's cards of the same records, line by line after joining wrapped lines, in an app test. The records are fictional MARC21 records written like the copy's (`tests/data/catalog-card-proof.mrc`), each with the card the librarian wrote for it (`tests/data/catalog-card-proof.txt`); the same comparison over the matching records of the oracle copy is run outside the repository and reported as counts. Each difference is a bug, or a choice listed here with its reason.

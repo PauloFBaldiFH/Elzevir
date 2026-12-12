@@ -78,12 +78,8 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             }))
         }
         // The Instances that lost an Item (item-batches.md, item 29).
-        CatalogOutput::ItemsDeleted(outcomes) => {
-            each_instance(outcomes.iter().filter_map(|outcome| {
-                (outcome.result == crate::item_deletion::DeletedResult::Deleted)
-                    .then_some(outcome.instance)
-                    .flatten()
-            }))
+        CatalogOutput::ItemsDeleted(deleted) => {
+            each_instance(deleted.instances_losing_items().into_iter())
         }
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
         CatalogOutput::ItemMoved { item, from, to, .. } => vec![

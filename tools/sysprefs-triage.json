@@ -1468,8 +1468,8 @@
       "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
     },
     "ImageLimit": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "fixo",
+      "nota": "Replaced by a fixed limit: a library keeps at most 50 library images for card designs (patron-cards.md, item 8)."
     },
     "IncludeSeeAlsoFromInSearches": {
       "destino": "revisar",
@@ -2347,12 +2347,13 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "opacSerialDefaultTab": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "fixo",
+      "nota": "The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12)."
     },
     "OPACSerialIssueDisplayCount": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[opac] serial_issue_count",
+      "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
     },
     "OPACShelfBrowser": {
       "destino": "revisar",
@@ -3222,8 +3223,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "StaffSerialIssueDisplayCount": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] staff_issue_count",
+      "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
     },
     "staffShibOnly": {
       "destino": "interface",
@@ -3266,8 +3268,8 @@
       "nota": "Serials are outside v1."
     },
     "SubscriptionHistory": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "fixo",
+      "nota": "The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12)."
     },
     "SubscriptionLog": {
       "destino": "fixo",

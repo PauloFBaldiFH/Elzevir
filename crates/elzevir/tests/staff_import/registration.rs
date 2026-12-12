@@ -114,11 +114,34 @@ fn registration_round_trip(copy: bool) {
     assert_eq!(count(), 1);
 }
 
+fn import_identified_headings(data: &Path) {
+    use elzevir_app::import::{ImportOptions, import_marcxml};
+    let xml = br#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader>
+        <datafield tag="245" ind1="0" ind2="0"><subfield code="a">A title</subfield></datafield>
+        <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Local form</subfield><subfield code="0">(example)A2</subfield><subfield code="1">https://example.invalid/agent/A2</subfield></datafield>
+        <datafield tag="600" ind1="1" ind2="0"><subfield code="a">Local form</subfield><subfield code="0">(example)unresolved</subfield></datafield>
+        </record>"#;
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let options = ImportOptions {
+        origin: Some("example".into()),
+        ..ImportOptions::default()
+    };
+    let report = import_marcxml(&xml[..], &store, &options).unwrap();
+    assert_eq!(report.imported, 1);
+    store.shutdown().unwrap();
+}
+
 #[test]
 fn staff_authority_confirmation_retains_original_after_cli_cancel_and_replays() {
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
     let name = dir.path().join("input");
+    import_identified_headings(dir.path());
     let bytes = include_bytes!("../../../elzevir-store/tests/data/import-v4/authorities.xml");
     std::fs::write(&name, bytes).unwrap();
     let cli = |step: &str| {
@@ -150,28 +173,14 @@ fn staff_authority_confirmation_retains_original_after_cli_cancel_and_replays() 
     };
     let first = review();
     assert_eq!(first["create"], 2);
-    {
-        let (_server, addr) = start(dir.path());
-        let bia = sign_in(addr, "bia");
-        let url = format!("{IMPORT}/{id}");
-        let page = request(addr, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
-        let args = format!(
-            "csrf={}&revision=1&plan={}",
-            csrf(&page),
-            elzevir_web_templates::url_encode(&plan)
-        );
-        let url = format!("{url}/autoridades");
-        let preview = form(addr, &url, &bia, &args);
-        assert_status(&preview, 200);
-        let stamp = first["stamp"].as_str().unwrap();
-        assert!(preview.contains(stamp));
-        assert_status(
-            &form(addr, &url, &bia, &format!("{args}&confirm={stamp}")),
-            200,
-        );
-    }
+    assert_eq!(first["linked"], 1);
+    assert_eq!(first["reconciliation"]["linked_contributions"], 1);
+    assert_eq!(first["reconciliation"]["pending_subjects"], 1);
+    confirm_authorities_on_staff(dir.path(), id, &plan, first["stamp"].as_str().unwrap());
     let replay = review();
     assert_eq!(replay["unchanged"], 2);
+    assert_eq!(replay["linked"], 0);
+    assert_eq!(replay["reconciliation"]["pending_subjects"], 1);
     assert!(
         cli("authorities")
             .args([id, "1", "--plan"])
@@ -196,6 +205,41 @@ fn staff_authority_confirmation_retains_original_after_cli_cancel_and_replays() 
             )
             .unwrap(),
         bytes
+    );
+}
+
+fn confirm_authorities_on_staff(data: &Path, id: &str, plan: &str, stamp: &str) {
+    let (_server, addr) = start(data);
+    let bia = sign_in(addr, "bia");
+    let url = format!("{IMPORT}/{id}");
+    let page = request(addr, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    let args = format!(
+        "csrf={}&revision=1&plan={}",
+        csrf(&page),
+        elzevir_web_templates::url_encode(plan)
+    );
+    let url = format!("{url}/autoridades");
+    let preview = request(
+        addr,
+        "POST",
+        &url,
+        &format!(
+            "Cookie: {bia}\r\nAccept-Language: pt-BR\r\nContent-Type: application/x-www-form-urlencoded\r\n"
+        ),
+        &args,
+    );
+    assert_status(&preview, 200);
+    let messages = elzevir_web_templates::I18n::import_portuguese().unwrap();
+    for key in [
+        "import-authority-linked-contributions",
+        "import-authority-pending-subjects",
+    ] {
+        assert!(preview.contains(&format!("<dt>{}</dt><dd>1</dd>", messages.get(key))));
+    }
+    assert!(preview.contains(stamp));
+    assert_status(
+        &form(addr, &url, &bia, &format!("{args}&confirm={stamp}")),
+        200,
     );
 }
 
@@ -488,6 +532,25 @@ pub(super) fn confirm_registrations_on_staff(
     let page = form(addr, &format!("{url}/cadastros"), &cookie, &args);
     assert_status(&page, 200);
     assert!(page.contains(stamp));
+    assert_eq!(
+        page.contains(
+            &elzevir_web_templates::I18n::english()
+                .unwrap()
+                .get("import-authority-pending-contributions")
+        ),
+        !authority.is_empty()
+    );
+    let labels = elzevir_web_templates::I18n::english().unwrap();
+    for key in [
+        "import-authority-local-linked",
+        "import-authority-local-already",
+        "import-authority-local-missing",
+    ] {
+        assert_eq!(
+            page.contains(&labels.get(key)),
+            authority.contains("local_references")
+        );
+    }
     assert_status(
         &form(
             addr,

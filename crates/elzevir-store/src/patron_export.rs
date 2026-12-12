@@ -32,8 +32,11 @@ const LISTS: &[(&str, &str)] = &[
     ),
     (
         "returned_loans",
-        "SELECT t.*, i.barcode AS item_barcode, n.title AS title FROM returned_loans t
+        // A deleted Item is read from `deleted_items` (item-batches.md, item 27).
+        "SELECT t.*, coalesce(i.barcode, di.barcode) AS item_barcode,
+                coalesce(n.title, di.title) AS title FROM returned_loans t
          LEFT JOIN items i ON i.id = t.item_id LEFT JOIN instances n ON n.id = i.instance_id
+         LEFT JOIN deleted_items di ON di.id = t.item_id
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
     (
@@ -44,8 +47,13 @@ const LISTS: &[(&str, &str)] = &[
     ),
     (
         "ended_holds",
-        "SELECT t.*, i.barcode AS item_barcode, n.title AS title FROM ended_holds t
+        // A deleted Instance or Item is read from where its deletion kept it
+        // (item-batches.md, items 27 and 32).
+        "SELECT t.*, coalesce(i.barcode, di.barcode) AS item_barcode,
+                coalesce(n.title, dn.title) AS title FROM ended_holds t
          LEFT JOIN items i ON i.id = t.item_id LEFT JOIN instances n ON n.id = t.instance_id
+         LEFT JOIN deleted_items di ON di.id = t.item_id
+         LEFT JOIN deleted_instances dn ON dn.id = t.instance_id
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
     (
@@ -102,6 +110,8 @@ const LISTS: &[(&str, &str)] = &[
         "telegram_links",
         "SELECT * FROM telegram_links WHERE patron_id = ?1",
     ),
+    // The new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
+    ("serial_alerts", crate::serial_alerts::EXPORTED),
     // The numbers of replaced cards (patrons.md, item 30).
     (
         "former_cards",

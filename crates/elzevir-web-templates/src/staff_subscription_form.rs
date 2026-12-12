@@ -135,6 +135,8 @@ pub struct StaffSubscriptionForm<'a> {
     pub staff_note: String,
     /// Whether the history is kept by hand (history-and-alerts.md, item 2).
     pub manual_history: bool,
+    /// Whether patrons may ask for new-issue alerts (history-and-alerts.md, item 18).
+    pub offers_alerts: bool,
     /// The staff count of latest issues, as typed (history-and-alerts.md, item 5).
     pub staff_count: String,
     /// The OPAC count of latest issues, as typed.

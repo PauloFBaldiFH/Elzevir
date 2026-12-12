@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 elzevir-app.workspace = true
 elzevir-domain.workspace = true
+elzevir-marc.workspace = true
 rusqlite = { workspace = true, features = ["functions"] }
 url.workspace = true
 serde.workspace = true
@@ -21,7 +22,6 @@ tokio = { workspace = true, features = ["sync"] }
 
 [dev-dependencies]
 elzevir-data.workspace = true
-elzevir-marc.workspace = true
 stats_alloc.workspace = true
 tempfile.workspace = true
 base64 = "0.23"

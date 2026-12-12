@@ -13,7 +13,20 @@ pub struct MariaDbColumn {
     column: String,
 }
 
+#[derive(Default)]
+pub(crate) struct SelectedColumns {
+    pub(crate) values: Vec<Vec<u8>>,
+    pub(crate) keys: Vec<String>,
+}
+
 impl MariaDbColumn {
+    pub(crate) fn validate_key(&self, key: &str) -> Result<(), String> {
+        if !identifier(key) || self.column.eq_ignore_ascii_case(key) {
+            return Err("invalid MariaDB key binding".into());
+        }
+        Ok(())
+    }
+
     pub(crate) fn validate(&self) -> Result<(), String> {
         if !valid_table(&self.table) || !identifier(&self.column) {
             return Err("invalid MariaDB column binding".into());
@@ -27,34 +40,49 @@ impl MariaDbColumn {
         expected: &str,
         max_rows: usize,
         max_bytes: usize,
-    ) -> Result<Vec<Vec<u8>>, String> {
+        key: Option<&str>,
+    ) -> Result<SelectedColumns, String> {
         self.validate()?;
-        let mut cells = Vec::new();
+        let mut columns = vec![self.column.as_str()];
+        if let Some(name) = key {
+            self.validate_key(name)?;
+            columns.push(name);
+        }
+        let mut cells = SelectedColumns::default();
         let mut remaining = max_bytes;
         let mut hash = Sha256::new();
         let input = BufReader::new(HashReader {
             input,
             hash: &mut hash,
         });
-        read_rows(
-            input,
-            &[(self.table.as_str(), &[self.column.as_str()])],
-            |_, row| {
-                let bytes = row
-                    .first_mut()
+        read_rows(input, &[(self.table.as_str(), &columns)], |_, row| {
+            let bytes = row
+                .first_mut()
+                .and_then(Option::take)
+                .filter(|b| !b.is_empty())
+                .ok_or(DumpProblem::Syntax("empty or NULL mapped MariaDB cell"))?;
+            if cells.values.len() == max_rows {
+                return Err(DumpProblem::Limit("selected rows"));
+            }
+            remaining = remaining
+                .checked_sub(bytes.len() + 4)
+                .ok_or(DumpProblem::Limit("framed selected bytes"))?;
+            if key.is_some() {
+                let value = row
+                    .get_mut(1)
                     .and_then(Option::take)
-                    .filter(|b| !b.is_empty())
-                    .ok_or(DumpProblem::Syntax("empty or NULL mapped MariaDB cell"))?;
-                if cells.len() == max_rows {
-                    return Err(DumpProblem::Limit("selected rows"));
-                }
+                    .filter(|b| !b.is_empty() && b.len() <= 256)
+                    .and_then(|b| String::from_utf8(b).ok())
+                    .filter(|s| s.trim() == s && !s.chars().any(char::is_control))
+                    .ok_or(DumpProblem::Syntax("invalid mapped MariaDB key"))?;
                 remaining = remaining
-                    .checked_sub(bytes.len() + 4)
+                    .checked_sub(value.len() + 4)
                     .ok_or(DumpProblem::Limit("framed selected bytes"))?;
-                cells.push(bytes);
-                Ok(())
-            },
-        )?;
+                cells.keys.push(value);
+            }
+            cells.values.push(bytes);
+            Ok(())
+        })?;
         if format!("{:x}", hash.finalize()) != expected {
             return Err("MariaDB source digest changed".into());
         }
@@ -200,6 +228,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn projection_keeps_same_row_keys_in_the_framed_budget() {
+        let binding = MariaDbColumn {
+            table: "refs".into(),
+            column: "payload".into(),
+        };
+        let read = |sql: &[u8], bytes| {
+            binding.read(
+                sql,
+                &crate::import::independent::source_digest(sql),
+                2,
+                bytes,
+                Some("key_id"),
+            )
+        };
+        let sql = b"INSERT INTO refs (key_id,payload) VALUES ('007','x'); INSERT INTO refs (payload,key_id) VALUES ('y',7);";
+        assert_eq!(read(sql, 22).unwrap().keys, ["007", "7"]);
+        assert!(read(sql, 21).is_err());
+        for value in ["NULL", "''", "' padded'", &format!("'{}'", "x".repeat(257))] {
+            assert!(
+                read(
+                    format!("INSERT INTO refs (payload,key_id) VALUES ('x',{value});").as_bytes(),
+                    1024
+                )
+                .is_err()
+            );
+        }
+    }
+
+    #[test]
     fn framed_bytes_and_rows_are_bounded_across_insert_statements() {
         let binding = MariaDbColumn {
             table: "a.refs".into(),
@@ -209,8 +266,8 @@ mod tests {
                     INSERT INTO a.refs (payload) VALUES ('x');
                     INSERT INTO a.refs (payload) VALUES ('yz');";
         let sha = crate::import::independent::source_digest(sql);
-        let read = |rows, bytes| binding.read(sql.as_slice(), &sha, rows, bytes);
-        assert_eq!(read(2, 11).unwrap(), [b"x".to_vec(), b"yz".to_vec()]);
+        let read = |rows, bytes| binding.read(sql.as_slice(), &sha, rows, bytes, None);
+        assert_eq!(read(2, 11).unwrap().values, [b"x".to_vec(), b"yz".to_vec()]);
         assert!(read(1, 11).is_err());
         assert!(read(2, 10).is_err());
     }

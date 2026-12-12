@@ -1037,6 +1037,17 @@ label-batch-already-gone = { $count ->
     [one] { $count } entrada já não existia.
    *[other] { $count } entradas já não existiam.
 }
+label-print-defaults-title = Padrões de impressão
+label-print-defaults-hint = As impressões rápidas usam estes padrões: as etiquetas de lombada da seleção e a etiqueta de um exemplar. O formulário de impressão os escolhe primeiro.
+label-print-defaults-save = Salvar padrões
+label-print-defaults-saved = Os padrões de impressão foram salvos.
+label-print-defaults-none = Nenhum
+label-print-defaults-error-design-retired = Este desenho de etiqueta foi aposentado; escolha um em uso.
+label-one-title = Etiqueta de um exemplar
+label-one-hint = Para o livro que volta com a lombada gasta: só a etiqueta dele, com o desenho padrão na folha padrão, a partir da posição que você escolher.
+label-one-print = Imprimir etiqueta
+label-one-not-found = Nenhum exemplar tem o código de barras { $barcode }.
+label-one-no-defaults = O desenho de etiqueta padrão ou a folha de etiquetas padrão não pode imprimir. Confira em Desenhos de etiqueta e Folhas.
 label-print-open = Imprimir etiquetas…
 label-print-selected = Imprimir selecionadas
 label-print-title = Imprimir o lote { $number }
@@ -2140,6 +2151,13 @@ import-authority-create = Novas autoridades
 import-authority-unchanged = Autoridades inalteradas
 import-authority-confirm = Confirmar autoridades
 import-authority-linked = Ocorrências bibliográficas vinculadas
+import-authority-linked-contributions = Contribuições vinculadas em obras já importadas
+import-authority-local-linked = Referências locais vinculadas por esta seleção
+import-authority-local-already = Referências locais já vinculadas
+import-authority-local-missing = Referências locais sem autoridade selecionada
+import-authority-linked-subjects = Assuntos vinculados em obras já importadas
+import-authority-pending-contributions = Contribuições desta origem ainda pendentes após a confirmação (obras já importadas)
+import-authority-pending-subjects = Assuntos desta origem ainda pendentes após a confirmação (obras já importadas)
 
 studio-title = Estúdio de relatórios
 studio-scope = Consulte as primeiras 1.000 linhas da fonte selecionada em ordem de chave em toda a instituição. A prévia exibe até 100 linhas. Contagens e filtros se aplicam à amostra.
@@ -2357,6 +2375,26 @@ opac-subscription-latest = { $count ->
     [one] O último fascículo
    *[other] Os { $count } últimos fascículos
 }
+opac-subscriptions-more = Mais detalhes: todos os fascículos por ano
+opac-serial-issues-title = Fascículos
+opac-serial-issues-back = Voltar ao registro
+opac-serial-issues-summary = Resumo das assinaturas
+opac-serial-issues-by-year = Todos os fascículos por ano
+opac-serial-issues-none = Nenhum fascículo tem data ainda.
+opac-serial-issues-count = { $count ->
+    [0] nenhum fascículo
+    [one] um fascículo
+   *[other] { $count } fascículos
+}
+opac-serial-issues-note = Nota
+opac-serial-issues-started = A primeira assinatura começou em
+opac-serial-issues-ended = A assinatura terminou em
+opac-serial-issues-available = Fascículos disponíveis
+opac-serial-issues-unavailable = Fascículos indisponíveis
+opac-serial-issues-history-note = Resumo da coleção
+opac-serial-issues-date = Data
+opac-serial-issues-received = Data de recebimento
+opac-serial-issues-subscription = Assinatura
 opac-record-no-files = Nenhum arquivo está disponível para download no momento.
 opac-record-file-label = Arquivo
 opac-record-file-role = Função
@@ -2799,6 +2837,9 @@ card-reference = Referência (ABNT NBR 6023)
 card-copy = Copiar
 card-formats = Outros formatos
 card-copied = Copiado.
+card-prepared-by = Ficha catalográfica elaborada por { $name } – { $registration }
+card-prepared-by-name = Ficha catalográfica elaborada por { $name }
+card-cataloguer-missing = Informe o nome e o registro no CRB do bibliotecário que elabora as fichas no elzevir.toml ([printing] cataloguer e cataloguer_registration): a Resolução CFB 184/2017 pede o registro abaixo de cada ficha.
 card-menu = Ficha / Referência
 record-list = Lista
 record-item = Exemplar
@@ -3195,6 +3236,7 @@ import-joint-existing = Registros importados anteriormente
 import-joint-items = Exemplares a criar
 import-joint-without-barcode = Exemplares selecionados sem código de barras
 import-source-without-barcode = Exemplares sem código de barras em toda a fonte
+import-joint-shared-controls = Números de controle bibliográfico compartilhados nesta seleção
 import-joint-pending = Cabeçalhos bibliográficos com identificadores pendentes
 tool-staff-profiles = Perfis da equipe
 tool-contents = Notícias e páginas
@@ -4108,6 +4150,12 @@ subscription-form-grace-hint = Dias de espera antes de um fascículo esperado fi
 subscription-form-step-history = 3. Histórico e últimos fascículos
 subscription-form-manual-history = Manter o histórico à mão
 subscription-form-manual-history-hint = Receber e apagar fascículos deixam então as listas de fascículos recebidos e faltando como foram digitadas. Um fascículo incluído à mão ainda entra nelas.
+subscription-form-offers-alerts = Leitores podem pedir aviso de novos fascículos
+subscription-form-offers-alerts-hint = Os leitores encontram então um botão no registro do catálogo. Desmarcar guarda os pedidos para quando voltar a ser marcado.
+serial-alert-error-unknown-subscription = Esta assinatura não existe mais.
+serial-alert-error-unknown-patron = Este leitor não existe mais.
+serial-alert-error-not-offered = Esta assinatura não oferece aviso de novos fascículos.
+serial-alert-error-too-many = Você pode pedir aviso de no máximo 500 assinaturas. Cancele alguns pedidos antes de fazer outros.
 subscription-form-staff-count = Últimos fascículos mostrados à equipe
 subscription-form-opac-count = Últimos fascículos mostrados no catálogo público
 subscription-form-count-hint = De 1 a 100. Vazio, vale a configuração da biblioteca.
@@ -5242,6 +5290,30 @@ item-batches-refusals-in-transit = { $count ->
     [one] 1 em trânsito
    *[other] { $count } em trânsito
 }
+item-batches-delete-empty = Também apagar registros que ficarem sem exemplares
+item-batches-delete-empty-hint = Um registro cujo último exemplar esta lista apaga também sai, com a obra dele quando nada mais resta dela. Um registro com assinatura, ligado como hospedeiro ou parte, com depósito no repositório ou apontado por outra descrição é mantido, e o resultado diz por quê.
+item-batches-records = Registros que ficaram sem exemplares
+item-batches-record = Registro
+item-batches-record-detail = O que aconteceu
+item-batches-records-deleted-count = { $count ->
+    [0] 0 registros apagados
+    [one] 1 registro apagado
+   *[other] { $count } registros apagados
+}
+item-batches-records-kept-count = { $count ->
+    [0] 0 registros mantidos
+    [one] 1 registro mantido
+   *[other] { $count } registros mantidos
+}
+item-batches-records-summary = { $deleted }, { $kept }
+item-batches-record-deleted = Apagado
+item-batches-record-deleted-detail = Guardado entre os registros apagados, com o MARC.
+item-batches-record-work-deleted = Guardado entre os registros apagados, com o MARC. A obra dele também saiu, porque nada mais restava dela.
+item-batches-record-kept = Mantido
+item-batches-keep-subscription = Tem uma assinatura
+item-batches-keep-host-or-part = É hospedeiro de partes ou parte de outro registro
+item-batches-keep-deposit = Tem um depósito no repositório digital
+item-batches-keep-linked = Outra descrição aponta para este registro
 
 capture-photos-open = Ler fotografias
 capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.

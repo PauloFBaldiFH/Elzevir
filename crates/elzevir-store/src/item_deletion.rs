@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.delete_items`: the Items of a list deleted one by one, each checked for
 //! Koha's reasons to keep it, every Item that passes moved to `deleted_items` in one
-//! transaction (docs/specs/catalog/item-batches.md, items 23 to 29).
+//! transaction, then the Instances left without Items when asked (docs/specs/catalog/
+//! item-batches.md, items 23 to 31).
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::item_deletion::{DeleteRefusal, DeletedOutcome, DeletedResult, ItemDeletion};
+use elzevir_app::item_deletion::{
+    DeleteRefusal, DeletedList, DeletedOutcome, DeletedResult, ItemDeletion,
+};
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -25,10 +28,15 @@ pub(crate) fn delete_items(
     let deletion = deletion
         .rechecked()
         .map_err(|refusal| refused(CatalogRefusal::ItemList(refusal)))?;
-    Ok(CatalogOutput::ItemsDeleted(delete_each(
-        tx,
-        &deletion.items,
-    )?))
+    let mut deleted = DeletedList {
+        items: delete_each(tx, &deletion.items)?,
+        records: Vec::new(),
+    };
+    // In the same transaction, as Koha's job does, once every Item went (item 31).
+    if deletion.delete_empty {
+        deleted.records = crate::instance_deletion::delete_emptied(tx, &deleted)?;
+    }
+    Ok(CatalogOutput::ItemsDeleted(deleted))
 }
 
 /// Deletes each of `items` that Koha's reasons let go, in order, and says what happened

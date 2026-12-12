@@ -2884,7 +2884,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACSerialIssueDisplayCount",
         default: "3",
-        field: None,
+        field: Some("[opac] serial_issue_count"),
         secret: false,
     },
     KohaSyspref {
@@ -4414,7 +4414,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "StaffSerialIssueDisplayCount",
         default: "3",
-        field: None,
+        field: Some("[serials] staff_issue_count"),
         secret: false,
     },
     KohaSyspref {

@@ -1148,9 +1148,10 @@ pub enum CatalogOutput {
     /// The Items of a list were changed, refused or found gone, each in the list's order
     /// (docs/specs/catalog/item-batches.md, item 9).
     ItemListChanged(Vec<crate::item_list::ListedOutcome>),
-    /// The Items of a list were deleted, refused or found gone, each in the list's order
-    /// (docs/specs/catalog/item-batches.md, item 26).
-    ItemsDeleted(Vec<crate::item_deletion::DeletedOutcome>),
+    /// The Items of a list were deleted, refused or found gone, by Item number, and the
+    /// Instances left without Items deleted or kept when asked (docs/specs/catalog/
+    /// item-batches.md, items 26 and 31).
+    ItemsDeleted(crate::item_deletion::DeletedList),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).

@@ -704,7 +704,7 @@ pub(crate) fn expire_holds(connection: &Connection, at: &jiff::Zoned) -> Applied
 
 /// Moves a hold to the ended holds with `outcome` and the name of its cancellation reason,
 /// without its patron unless the patron keeps a reading history.
-fn end_hold(
+pub(crate) fn end_hold(
     connection: &Connection,
     hold: i64,
     at: &str,

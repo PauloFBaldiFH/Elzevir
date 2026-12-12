@@ -220,6 +220,12 @@ fn migrate_files(
     let (print, print_read) = crate::koha_print_settings_cli::migrate(store, plan)
         .map_err(|e| format!("label and card templates: {e}"))?;
     report.push(crate::koha_print_settings_cli::report(&print, &print_read));
+    let (batches, batches_read) = crate::koha_label_batches_cli::migrate(store, plan)
+        .map_err(|e| format!("label batches: {e}"))?;
+    report.push(crate::koha_label_batches_cli::report(
+        &batches,
+        &batches_read,
+    ));
 
     let (serials, serials_read) = crate::koha_serials_cli::migrate(store, plan)
         .map_err(|e| format!("serial frequencies and patterns: {e}"))?;

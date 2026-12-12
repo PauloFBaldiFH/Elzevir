@@ -8,7 +8,7 @@ use axum::{
 };
 use elzevir_app::import::{
     batches::{BatchCommand, BatchError, BatchReply},
-    independent::Class,
+    independent::{Class, Review},
 };
 use elzevir_web_templates::ImportView;
 use serde::Deserialize;
@@ -146,11 +146,8 @@ pub(super) async fn submit(
                 back: format!("{}/{id}", scoped.unwrap_or(super::ROOT)),
                 revision: form.revision,
                 plan: settings,
+                counts: class_counts(&r),
                 stamp: r.stamp,
-                create: r.create,
-                unchanged: r.unchanged,
-                linked: r.linked,
-                unprojected: r.unprojected_fields,
                 confirmed,
             },
             StatusCode::OK,
@@ -253,26 +250,48 @@ pub(super) async fn both(
     }
 }
 
+fn class_counts(r: &Review) -> Vec<(&'static str, usize)> {
+    if let Some(a) = &r.reconciliation {
+        let mut counts = vec![
+            ("import-authority-create", r.create),
+            ("import-authority-unchanged", r.unchanged),
+            ("import-authority-linked", r.linked),
+            (
+                "import-authority-linked-contributions",
+                a.linked_contributions,
+            ),
+            ("import-authority-linked-subjects", a.linked_subjects),
+            (
+                "import-authority-pending-contributions",
+                a.pending_contributions,
+            ),
+            ("import-authority-pending-subjects", a.pending_subjects),
+            ("import-authority-unprojected", r.unprojected_fields),
+        ];
+        if let Some(local) = a.local_references {
+            counts.extend([
+                ("import-authority-local-linked", local.linked),
+                ("import-authority-local-already", local.already_linked),
+                ("import-authority-local-missing", local.missing),
+            ]);
+        }
+        counts
+    } else {
+        vec![
+            ("import-patron-create", r.create),
+            ("import-patron-unchanged", r.unchanged),
+        ]
+    }
+}
+
 fn registration_counts(
     r: &elzevir_app::import::independent::CombinedReview,
     progress: Option<elzevir_app::import::joint_catalog::Page>,
 ) -> Vec<(&'static str, usize)> {
     r.patrons
         .iter()
-        .flat_map(|p| {
-            [
-                ("import-patron-create", p.create),
-                ("import-patron-unchanged", p.unchanged),
-            ]
-        })
-        .chain(r.authorities.iter().flat_map(|a| {
-            [
-                ("import-authority-create", a.create),
-                ("import-authority-unchanged", a.unchanged),
-                ("import-authority-linked", a.linked),
-                ("import-authority-unprojected", a.unprojected_fields),
-            ]
-        }))
+        .chain(&r.authorities)
+        .flat_map(class_counts)
         .chain(progress.into_iter().flat_map(|p| {
             [
                 ("import-page-committed", p.committed),
@@ -292,6 +311,7 @@ fn registration_counts(
                 ("import-joint-items", c.items),
                 ("import-joint-without-barcode", c.without_barcode),
                 ("import-joint-pending", c.pending_headings),
+                ("import-joint-shared-controls", c.shared_control_numbers),
             ]
         }))
         .collect()

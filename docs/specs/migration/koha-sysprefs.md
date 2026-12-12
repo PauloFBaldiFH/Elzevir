@@ -925,7 +925,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `DisplayPublishedDate` | `1` | Outside v1: Serials are outside v1. |
-| `OPACSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
+| `OPACSerialIssueDisplayCount` | `3` | **`[opac] serial_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
 | `PreserveSerialNotes` | `1` | **`[serials] carry_notes`**. See docs/specs/serials/receiving.md, item 20. |
 | `RenewSerialAddsSuggestion` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingListAddReserves` | `0` | Outside v1: Serials are outside v1. |
@@ -933,11 +933,11 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SerialsDefaultEmailAddress` | (empty) | **`[serials] claims_from`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsDefaultReplyTo` | (empty) | **`[serials] claims_reply_to`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsSearchResultsLimit` | (empty) | Outside v1: Serials are outside v1. |
-| `StaffSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
+| `StaffSerialIssueDisplayCount` | `3` | **`[serials] staff_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
 | `SubscriptionDuplicateDroppedInput` | (empty) | Outside v1: Serials are outside v1. |
-| `SubscriptionHistory` | `simplified` | Outside v1: Serials are outside v1. |
+| `SubscriptionHistory` | `simplified` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
 | `makePreviousSerialAvailable` | `0` | **`[serials] previous_issue_loanable`**. See docs/specs/serials/receiving.md, item 23. |
-| `opacSerialDefaultTab` | `subscriptions` | Outside v1: Serials are outside v1. |
+| `opacSerialDefaultTab` | `subscriptions` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
 
 ## Staff interface
 
@@ -990,7 +990,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `BarcodeSeparators` | `\s\r\n` | Fixed behavior: Koha default, fixed: item batches split barcodes on spaces, tabs and line breaks (item-batches.md, item 2). |
 | `EmailNoticeCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
 | `EmailNoticeStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `ImageLimit` | `5` | To be decided: Decide for each tool when it is specified. |
+| `ImageLimit` | `5` | Fixed behavior: Replaced by a fixed limit: a library keeps at most 50 library images for card designs (patron-cards.md, item 8). |
 | `MaxItemsToDisplayForBatchDel` | `1000` | Fixed behavior: Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4). |
 | `MaxItemsToDisplayForBatchMod` | `1000` | Fixed behavior: Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4). |
 | `MaxItemsToProcessForBatchMod` | `1000` | Fixed behavior: Koha default, fixed: a list of item batches holds at most 1,000 Items (item-batches.md, item 4). |

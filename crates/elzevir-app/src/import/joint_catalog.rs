@@ -39,6 +39,9 @@ pub struct Checkpoint {
 /// Mapped SQL identities alongside a native unit, in its item order.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct SourceKeys {
+    /// The operator accepts repeated MARC controls under distinct relational keys.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub allow_shared_control_numbers: bool,
     /// The operator approved native items with SQL NULL barcodes in this binding.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub preserve_null_barcodes: bool,
@@ -121,6 +124,8 @@ pub struct Review {
     pub previously_imported: usize,
     /// Identified occurrences without a compatible existing or selected authority.
     pub pending_headings: usize,
+    /// Distinct scoped control numbers shared with another description at review.
+    pub shared_control_numbers: usize,
     /// Items in new bibliographic descriptions.
     pub items: usize,
     /// Selected items whose mapped barcode remains absent, including on replay.

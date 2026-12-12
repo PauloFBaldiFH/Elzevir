@@ -41,6 +41,8 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(crate::label_batch_entries::routes())
         .merge(crate::label_batch_ways::routes())
         .merge(crate::label_print::routes())
+        .merge(crate::quick_labels::routes())
+        .merge(crate::label_print_defaults::routes())
 }
 
 /// Whether the operator may build and print batches (item 58).
@@ -133,6 +135,24 @@ fn matches(batch: &BatchSummary, filter: &str) -> bool {
 pub(crate) struct ListParams {
     filtro: Option<String>,
     apagado: Option<i64>,
+    /// A barcode the one-Item label did not find (item 66).
+    sem_exemplar: Option<String>,
+    /// A barcode the one-Item label could not print for want of defaults.
+    sem_padroes: Option<String>,
+    /// What saving the printing defaults did: `salvos`, or the refusal's message key.
+    padroes: Option<String>,
+}
+
+/// The notice of what saving the printing defaults did (item 65). Only a refusal key of
+/// the labels pages is shown, so the query cannot put other words on the page.
+fn defaults_notice(t: &I18n, outcome: &str) -> Option<Notice> {
+    if outcome == "salvos" {
+        return Some(ok(t.get("label-print-defaults-saved")));
+    }
+    let known = (outcome.starts_with("label-") || outcome.starts_with("print-"))
+        && outcome.contains("-error-")
+        && t.has(outcome);
+    known.then(|| refused(t.get(outcome)))
 }
 
 /// `GET /equipe/etiquetas/lotes` (item 58).
@@ -145,21 +165,34 @@ async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Ok(Ok(stored)) = tokio::task::spawn_blocking(move || batches.label_batches()).await else {
+    let reading = Arc::clone(&batches);
+    let Ok(Ok(stored)) = tokio::task::spawn_blocking(move || reading.label_batches()).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let defaults = crate::label_print_defaults::shown_defaults(&state, &session, batches).await;
     let t = &state.inner.i18n;
     let filter = params.filtro.unwrap_or_default();
-    let notices = params
+    let mut notices: Vec<Notice> = params
         .apagado
-        .map(|number| {
-            vec![ok(t.get_with(
-                "label-batches-deleted",
-                "number",
-                &number.to_string(),
-            ))]
-        })
-        .unwrap_or_default();
+        .map(|number| ok(t.get_with("label-batches-deleted", "number", &number.to_string())))
+        .into_iter()
+        .collect();
+    if let Some(barcode) = &params.sem_exemplar {
+        notices.push(refused(t.get_with(
+            "label-one-not-found",
+            "barcode",
+            barcode,
+        )));
+    }
+    if params.sem_padroes.is_some() {
+        notices.push(refused(t.get("label-one-no-defaults")));
+    }
+    notices.extend(
+        params
+            .padroes
+            .as_deref()
+            .and_then(|outcome| defaults_notice(t, outcome)),
+    );
     render(&StaffLabelBatches {
         t,
         tabs: tabs(t, &session, LIST),
@@ -170,6 +203,12 @@ async fn list(
             .filter(|batch| matches(batch, &filter))
             .map(|batch| row(&state, t, batch))
             .collect(),
+        one_barcode: params
+            .sem_exemplar
+            .or(params.sem_padroes)
+            .unwrap_or_default(),
+        csrf: &session.csrf,
+        defaults,
         filter,
     })
 }

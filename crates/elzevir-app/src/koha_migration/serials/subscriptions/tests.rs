@@ -46,11 +46,14 @@ const COLUMNS: [(&str, &str); 30] = [
     ("closed", "0"),
 ];
 
-/// Columns Elzevir does not keep, at Koha's defaults.
-const LEFT_OUT_DEFAULTS: [(&str, &str); 3] = [
+/// Columns of other parts and ones Elzevir does not keep, at Koha's defaults.
+const LEFT_OUT_DEFAULTS: [(&str, &str); 6] = [
     ("aqbooksellerid", "NULL"),
     ("cost", "0"),
     ("letter", "NULL"),
+    ("manualhistory", "0"),
+    ("staffdisplaycount", "NULL"),
+    ("opacdisplaycount", "NULL"),
 ];
 
 /// A row of the fictional table: the monthly subscription with `changes`.
@@ -270,6 +273,43 @@ fn values_elzevir_does_not_keep_and_other_locales_are_listed() {
     );
     assert_eq!(batch[1].language, Some(SubscriptionLanguage::English));
     assert!(batch[1].closed);
+}
+
+#[test]
+fn the_manual_history_and_the_counts_come_within_one_to_one_hundred() {
+    let (batch, read) = read(&[
+        row(&[
+            ("manualhistory", "1"),
+            ("staffdisplaycount", "'5'"),
+            ("opacdisplaycount", "'0'"),
+        ]),
+        row(&[
+            ("subscriptionid", "2"),
+            ("staffdisplaycount", "'250'"),
+            ("opacdisplaycount", "'100'"),
+        ]),
+        row(&[("subscriptionid", "3"), ("opacdisplaycount", "'três'")]),
+        row(&[("subscriptionid", "4"), ("staffdisplaycount", "''")]),
+    ]);
+    let settings: Vec<HistorySettings> = batch.iter().map(|koha| koha.history).collect();
+    let setting = |manual, staff_count, opac_count| HistorySettings {
+        manual,
+        staff_count,
+        opac_count,
+        offers_alerts: false,
+    };
+    assert_eq!(
+        settings,
+        [
+            setting(true, Some(5), None),
+            setting(false, Some(100), Some(100)),
+            setting(false, None, None),
+            setting(false, None, None),
+        ]
+    );
+    // 250 became 100 and "três" became the setting; 0, 100 and empty are Koha's own.
+    assert_eq!(read.changed_counts, 2);
+    assert_eq!(read.left_out, []);
 }
 
 #[test]

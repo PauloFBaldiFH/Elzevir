@@ -172,6 +172,25 @@ opac-subscription-latest = { $count ->
     [one] The latest issue
    *[other] The { $count } latest issues
 }
+opac-subscriptions-more = More details: every issue by year
+opac-serial-issues-title = Issues
+opac-serial-issues-back = Back to the record
+opac-serial-issues-summary = Subscriptions in short
+opac-serial-issues-by-year = Every issue by year
+opac-serial-issues-none = No issue has a date yet.
+opac-serial-issues-count = { $count ->
+    [one] one issue
+   *[other] { $count } issues
+}
+opac-serial-issues-note = Note
+opac-serial-issues-started = The first subscription was started on
+opac-serial-issues-ended = The subscription ended on
+opac-serial-issues-available = Available issues
+opac-serial-issues-unavailable = Unavailable issues
+opac-serial-issues-history-note = Issues summary
+opac-serial-issues-date = Date
+opac-serial-issues-received = Date received
+opac-serial-issues-subscription = Subscription
 opac-record-no-files = No files are currently available for download.
 opac-record-file-label = File
 opac-record-file-role = Role
@@ -624,6 +643,9 @@ card-reference = Reference (ABNT NBR 6023)
 card-copy = Copy
 card-formats = Other formats
 card-copied = Copied.
+card-prepared-by = Catalog card prepared by { $name } – { $registration }
+card-prepared-by-name = Catalog card prepared by { $name }
+card-cataloguer-missing = Set the name and CRB registration of the librarian who makes the cards in elzevir.toml ([printing] cataloguer and cataloguer_registration): CFB Resolution 184/2017 asks for the registration under each card.
 card-menu = Catalog card / Reference
 record-list = List
 record-item = Item
@@ -1926,6 +1948,17 @@ label-batch-already-gone = { $count ->
     [one] { $count } entry was already gone.
    *[other] { $count } entries were already gone.
 }
+label-print-defaults-title = Printing defaults
+label-print-defaults-hint = The quick prints use them: the selection's spine labels and the label for one Item. The print form chooses them first.
+label-print-defaults-save = Save defaults
+label-print-defaults-saved = The printing defaults were saved.
+label-print-defaults-none = None
+label-print-defaults-error-design-retired = This label design is retired; choose one in use.
+label-one-title = Label for one Item
+label-one-hint = For the book that comes back with a worn spine: its label alone, with the default design on the default sheet, from the position you choose.
+label-one-print = Print label
+label-one-not-found = No Item has the barcode { $barcode }.
+label-one-no-defaults = The default label design or labels sheet cannot print. Check them under Label designs and Sheets.
 label-print-open = Print labels…
 label-print-selected = Print selected
 label-print-title = Print batch { $number }
@@ -2992,6 +3025,13 @@ import-authority-create = New authorities
 import-authority-unchanged = Unchanged authorities
 import-authority-confirm = Confirm authorities
 import-authority-linked = Linked bibliographic occurrences
+import-authority-linked-contributions = Contributions linked in previously imported works
+import-authority-local-linked = Local references linked by this selection
+import-authority-local-already = Local references already linked
+import-authority-local-missing = Local references without a selected authority
+import-authority-linked-subjects = Subjects linked in previously imported works
+import-authority-pending-contributions = Pending contributions from this origin after approval (previous works)
+import-authority-pending-subjects = Pending subjects from this origin after approval (previous works)
 
 studio-title = Report Studio
 studio-scope = Preview the first 1,000 rows of the selected source in source key order across this institution. Results show up to 100 rows. Counts and filters apply to this sample.
@@ -3204,6 +3244,7 @@ import-joint-existing = Records previously imported
 import-joint-items = Items to create
 import-joint-without-barcode = Selected items without a barcode
 import-source-without-barcode = Items without a barcode in the whole source
+import-joint-shared-controls = Shared bibliographic control numbers in this selection
 import-joint-pending = Bibliographic headings with unresolved identifiers
 tool-staff-profiles = Staff profiles
 tool-contents = News and pages
@@ -4117,6 +4158,12 @@ subscription-form-grace-hint = Days to wait before an expected issue is late.
 subscription-form-step-history = 3. History and latest issues
 subscription-form-manual-history = Keep the history by hand
 subscription-form-manual-history-hint = Receiving and deleting issues then leave the received and missing lists as typed. An issue added by hand still joins them.
+subscription-form-offers-alerts = Patrons may ask to be told of new issues
+subscription-form-offers-alerts-hint = Patrons then find a button on the record in the catalog. Turning this off keeps their requests for when it is turned on again.
+serial-alert-error-unknown-subscription = This subscription no longer exists.
+serial-alert-error-unknown-patron = This patron no longer exists.
+serial-alert-error-not-offered = This subscription does not offer alerts of new issues.
+serial-alert-error-too-many = You can ask for alerts of at most 500 subscriptions. Stop some before asking for more.
 subscription-form-staff-count = Latest issues shown to staff
 subscription-form-opac-count = Latest issues shown in the public catalog
 subscription-form-count-hint = 1 to 100. When empty, the library's setting applies.
@@ -5198,6 +5245,28 @@ item-batches-refusals-last-item-for-hold = { $count ->
    *[other] { $count } last Items of records with holds
 }
 item-batches-refusals-in-transit = { $count } in transit
+item-batches-delete-empty = Also delete records left without Items
+item-batches-delete-empty-hint = A record whose last Item this list deletes goes too, with its Work when nothing else is left of it. A record with a subscription, a host or part link, a deposit in the repository, or that another description links to is kept, and the result says why.
+item-batches-records = Records left without Items
+item-batches-record = Record
+item-batches-record-detail = What happened
+item-batches-records-deleted-count = { $count ->
+    [one] 1 record deleted
+   *[other] { $count } records deleted
+}
+item-batches-records-kept-count = { $count ->
+    [one] 1 record kept
+   *[other] { $count } records kept
+}
+item-batches-records-summary = { $deleted }, { $kept }
+item-batches-record-deleted = Deleted
+item-batches-record-deleted-detail = Kept among the deleted records, with its MARC.
+item-batches-record-work-deleted = Kept among the deleted records, with its MARC. Its Work went too, as nothing else was left of it.
+item-batches-record-kept = Kept
+item-batches-keep-subscription = It has a subscription
+item-batches-keep-host-or-part = It hosts parts or is a part of another record
+item-batches-keep-deposit = It has a deposit in the digital repository
+item-batches-keep-linked = Another description links to this record
 
 capture-photos-open = Read photographs
 capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.

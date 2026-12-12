@@ -102,7 +102,9 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
     SharedWith,
 };
-pub use opac_subscriptions::OpacSubscriptionView;
+pub use opac_subscriptions::{
+    OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
+};
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
@@ -166,8 +168,8 @@ pub use staff_item_status::{
     StatusKindNames,
 };
 pub use staff_label_batches::{
-    BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, StaffLabelBatch, StaffLabelBatchChoose,
-    StaffLabelBatchNew, StaffLabelBatches,
+    BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, PrintDefaultsBox, StaffLabelBatch,
+    StaffLabelBatchChoose, StaffLabelBatchNew, StaffLabelBatches,
 };
 pub use staff_label_designs::{
     DesignForm, DesignRow, ElementRow, NumberInput, PartSlot, StaffLabelDesign, StaffLabelDesigns,
