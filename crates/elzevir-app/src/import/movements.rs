@@ -10,7 +10,7 @@ use std::{
 
 /// Maximum movements submitted in one transaction.
 pub const MAX_ROWS: usize = 4096;
-const MAX_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -47,8 +47,14 @@ pub struct Plan {
     pub return_branch: i64,
     open_status: String,
     returned_status: String,
-    delimiter: Delimiter,
-    encoding: Encoding,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    delimiter: Option<Delimiter>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    encoding: Option<Encoding>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    copy: Option<super::sql_rows::CopyColumns>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mariadb: Option<super::inspection::MariaDbColumns>,
     columns: Vec<Column>,
 }
 
@@ -100,14 +106,19 @@ impl Plan {
         {
             return Err("invalid movement bindings".into());
         }
-        Ok(())
+        match (&self.copy, &self.mariadb, self.delimiter, self.encoding) {
+            (Some(mapping), None, None, None) => mapping.validate(self.columns.len()),
+            (None, Some(mapping), None, None) => mapping.validate(self.columns.len()),
+            (None, None, Some(_), Some(_)) => Ok(()),
+            _ => Err("choose exactly one movement source reader".into()),
+        }
     }
 }
 
 /// Typed movement whose private keys are used solely to resolve native relationships.
 #[derive(Clone, Eq, PartialEq)]
 pub struct Row {
-    /// Original logical position including header.
+    /// Selected event number, counting the header for delimited input.
     pub number: u64,
     /// Qualified by the loan agency.
     pub loan: String,
@@ -224,18 +235,58 @@ impl Document {
 /// Inconsistent or duplicate events and exhausted limits refuse the complete selection.
 pub fn prepare(input: impl Read, p: Plan) -> Result<Document, String> {
     p.validate()?;
+    let mut rows = Vec::new();
+    let mut ids = BTreeSet::new();
+    let accept = |cells: Vec<String>, number: u64| {
+        if rows.len() >= MAX_ROWS {
+            return Err("movement row limit exceeded".into());
+        }
+        let event = project(&p, &cells, number)
+            .ok_or_else(|| format!("row {number}: invalid movement evidence"))?;
+        if !ids.insert(event.loan.clone()) {
+            return Err(format!("row {number}: duplicate movement identity"));
+        }
+        rows.push(event);
+        Ok(())
+    };
+    let keep = || {
+        p.columns
+            .iter()
+            .map(|c| *c != Column::Omit)
+            .collect::<Vec<_>>()
+    };
+    if let Some(mapping) = &p.mariadb {
+        mapping.read_text(input, &p.source_sha256, &keep(), MAX_BYTES, accept)?;
+    } else if let Some(mapping) = &p.copy {
+        mapping.read_text(input, &p.source_sha256, &keep(), MAX_BYTES, accept)?;
+    } else {
+        delimited(input, &p, accept)?;
+    }
+    if rows.is_empty() {
+        return Err("empty movement source".into());
+    }
+    Ok(Document { plan: p, rows })
+}
+
+fn delimited(
+    input: impl Read,
+    p: &Plan,
+    mut accept: impl FnMut(Vec<String>, u64) -> Result<(), String>,
+) -> Result<(), String> {
     let mut bytes = Vec::new();
     input
-        .take(MAX_BYTES + 1)
+        .take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| "movement source unavailable")?;
-    if bytes.len() as u64 > MAX_BYTES
-        || super::independent::source_digest(&bytes) != p.source_sha256
-    {
+    if bytes.len() > MAX_BYTES || super::independent::source_digest(&bytes) != p.source_sha256 {
         return Err("movement source size or digest changed".into());
     }
-    let mut table = TableReader::new(bytes.as_slice(), p.delimiter, p.encoding)
-        .map_err(|_| "invalid movement source")?;
+    let mut table = TableReader::new(
+        bytes.as_slice(),
+        p.delimiter.ok_or("missing separator")?,
+        p.encoding.ok_or("missing encoding")?,
+    )
+    .map_err(|_| "invalid movement source")?;
     let header = table
         .next()
         .ok_or("missing movement header")?
@@ -243,24 +294,11 @@ pub fn prepare(input: impl Read, p: Plan) -> Result<Document, String> {
     if header.cells.len() != p.columns.len() {
         return Err("movement header width differs from plan".into());
     }
-    let mut rows = Vec::new();
-    let mut ids = BTreeSet::new();
     for row in table {
         let r = row.map_err(|e| format!("invalid movement table at row {}", e.row))?;
-        if rows.len() >= MAX_ROWS {
-            return Err("movement row limit exceeded".into());
-        }
-        let event = project(&p, &r.cells, r.number)
-            .ok_or_else(|| format!("row {}: invalid movement evidence", r.number))?;
-        if !ids.insert(event.loan.clone()) {
-            return Err(format!("row {}: duplicate movement identity", r.number));
-        }
-        rows.push(event);
+        accept(r.cells, r.number)?;
     }
-    if rows.is_empty() {
-        return Err("empty movement source".into());
-    }
-    Ok(Document { plan: p, rows })
+    Ok(())
 }
 
 /// Only aggregate counts and a stamp leave the institution.

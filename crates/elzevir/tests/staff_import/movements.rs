@@ -26,6 +26,40 @@ fn institution(data: &Path) -> Connection {
 
 #[test]
 fn movements_require_current_scoped_evidence_then_commit_and_replay_without_reopening_a_loan() {
+    verify_movements(CSV, PLAN);
+}
+
+#[test]
+fn movements_from_copy_confirm_privately_and_replay_after_checkin() {
+    verify_sql(
+        "copy",
+        include_bytes!("../../../elzevir-store/tests/data/import-v4/movements-copy.sql"),
+    );
+}
+
+#[test]
+fn movements_from_mariadb_confirm_privately_and_replay_after_checkin() {
+    verify_sql(
+        "mariadb",
+        include_bytes!("../../../elzevir-store/tests/data/import-v4/movements-values.sql"),
+    );
+}
+
+fn verify_sql(reader: &str, sql: &[u8]) {
+    let mut plan: Value = serde_json::from_str(PLAN).unwrap();
+    let fields = plan.as_object_mut().unwrap();
+    fields.remove("delimiter");
+    fields.remove("encoding");
+    fields.insert(
+        "source_sha256".into(),
+        elzevir_app::import::independent::source_digest(sql).into(),
+    );
+    fields.insert(reader.into(), serde_json::json!({"table":"loans_archive",
+        "columns":["event","reader","copy","state","checkout","due","checkin","renewals","renewed","on_site","private_note"]}));
+    verify_movements(sql, &plan.to_string());
+}
+
+fn verify_movements(source: &[u8], plan: &str) {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path();
     let db = institution(data);
@@ -36,10 +70,10 @@ fn movements_require_current_scoped_evidence_then_commit_and_replay_without_reop
             .args(["--operator", "2"]);
         c
     };
-    let file = data.join("source.csv");
+    let file = data.join("source");
     let recipe = data.join("recipe.json");
-    std::fs::write(&file, CSV).unwrap();
-    std::fs::write(&recipe, PLAN).unwrap();
+    std::fs::write(&file, source).unwrap();
+    std::fs::write(&recipe, plan).unwrap();
     let staged = cli("stage-set")
         .args(["--origin", "example"])
         .arg(file)
@@ -54,7 +88,12 @@ fn movements_require_current_scoped_evidence_then_commit_and_replay_without_reop
         if let Some(s) = approval {
             c.args(["--confirm", s]);
         }
-        c.output().unwrap()
+        let output = c.output().unwrap();
+        for bytes in [&output.stdout, &output.stderr] {
+            let report = String::from_utf8_lossy(bytes);
+            assert!(!report.contains("private-desk-note") && !report.contains("PrivateOperator"));
+        }
+        output
     };
     let review = || {
         let out = run(None);
@@ -64,7 +103,10 @@ fn movements_require_current_scoped_evidence_then_commit_and_replay_without_reop
     check_conflicts(&db, || !run(None).status.success());
     let first = review();
     assert_eq!(
-        (first["identified"].as_u64(), first["anonymous"].as_u64()),
+        (
+            first.get("identified").unwrap().as_u64(),
+            first.get("anonymous").unwrap().as_u64()
+        ),
         (Some(1), Some(1))
     );
     std::fs::write(
@@ -72,9 +114,13 @@ fn movements_require_current_scoped_evidence_then_commit_and_replay_without_reop
         "[privacy]\nreading_history_days = 1\n",
     )
     .unwrap();
-    assert!(!run(Some(first["stamp"].as_str().unwrap())).status.success());
+    assert!(
+        !run(Some(first.get("stamp").unwrap().as_str().unwrap()))
+            .status
+            .success()
+    );
     let expired = review();
-    assert_eq!(expired["anonymous"], 2);
+    assert_eq!(*expired.get("anonymous").unwrap(), 2);
     // A later run explicitly changes retention back; opt-out must still win.
     std::fs::write(
         data.join("elzevir.toml"),
@@ -82,15 +128,37 @@ fn movements_require_current_scoped_evidence_then_commit_and_replay_without_reop
     )
     .unwrap();
     let fresh = review();
-    let stamp = fresh["stamp"].as_str().unwrap();
-    assert_eq!(fresh["open"], 1);
+    let stamp = fresh.get("stamp").unwrap().as_str().unwrap();
+    assert_eq!(*fresh.get("open").unwrap(), 1);
     db.execute_batch("CREATE TRIGGER injected BEFORE INSERT ON returned_loans BEGIN SELECT RAISE(ABORT,'stop'); END;").unwrap();
     assert!(!run(Some(stamp)).status.success());
+    verify_persistence(&db, data, id, stamp, plan);
+    let again = review();
+    assert_eq!(*again.get("already_imported").unwrap(), 3);
+    assert!(
+        run(Some(again.get("stamp").unwrap().as_str().unwrap()))
+            .status
+            .success()
+    );
+    let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM loans"), 0);
+    assert_eq!(count("SELECT count(*) FROM returned_loans"), 3);
+    assert_eq!(count("SELECT count(*) FROM movement_receipts"), 3);
+    if plan.contains("mariadb") {
+        // Identical rows under another binding still require reconciliation.
+        std::fs::write(&recipe, plan.replace("\"reader\"", "\"READER\"")).unwrap();
+        let refused = run(None);
+        assert!(!refused.status.success());
+        assert!(String::from_utf8_lossy(&refused.stderr).contains("reconciliation"));
+    }
+}
+
+fn verify_persistence(db: &Connection, data: &Path, id: &str, stamp: &str, plan: &str) {
     let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
     assert_eq!(count("SELECT count(*) FROM loans"), 0);
     assert_eq!(count("SELECT count(*) FROM movement_receipts"), 0);
     db.execute_batch("DROP TRIGGER injected").unwrap();
-    confirm_on_staff(data, id, stamp);
+    confirm_on_staff(data, id, stamp, plan);
     assert_eq!(
         count(
             "SELECT count(*) FROM loans WHERE patron_id=1 AND renewals=1 AND renewed_at IS NOT NULL"
@@ -121,11 +189,6 @@ fn movements_require_current_scoped_evidence_then_commit_and_replay_without_reop
         ),
         1
     );
-    let again = review();
-    assert_eq!(again["already_imported"], 3);
-    assert!(run(Some(again["stamp"].as_str().unwrap())).status.success());
-    assert_eq!(count("SELECT count(*) FROM loans"), 0);
-    assert_eq!(count("SELECT count(*) FROM returned_loans"), 3);
 }
 
 fn check_in(data: &Path) {
@@ -155,7 +218,7 @@ fn check_in(data: &Path) {
     store.shutdown().unwrap();
 }
 
-fn confirm_on_staff(data: &Path, id: &str, stamp: &str) {
+fn confirm_on_staff(data: &Path, id: &str, stamp: &str, plan: &str) {
     let (_server, addr) = start(data);
     // Edits to the file take effect after restart. The live desk uses its loaded policy.
     std::fs::write(
@@ -170,14 +233,14 @@ fn confirm_on_staff(data: &Path, id: &str, stamp: &str) {
     let args = format!(
         "csrf={}&revision=1&plan={}",
         csrf(&page),
-        elzevir_web_templates::url_encode(PLAN)
+        elzevir_web_templates::url_encode(plan)
     );
     let submit = |cookie: &str, body: &str| form(addr, &format!("{url}/circulacao"), cookie, body);
     assert_status(&submit(&ana, &args), 403);
     let response = submit(&bia, &args);
     assert_status(&response, 200);
     assert!(response.contains(stamp));
-    assert!(!response.contains("private-desk-note"));
+    assert!(!response.contains("private-desk-note") && !response.contains("PrivateOperator"));
     assert_status(&submit(&bia, &format!("{args}&confirm={stamp}")), 200);
 }
 
