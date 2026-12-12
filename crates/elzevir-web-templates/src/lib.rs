@@ -27,6 +27,7 @@ mod markdown;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_lists;
+mod opac_serial_alerts;
 mod opac_subscriptions;
 mod patron_details;
 mod purchase_suggestions;
@@ -101,6 +102,9 @@ pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
     SharedWith,
+};
+pub use opac_serial_alerts::{
+    AlertOffer, OpacSerialAlertAsk, OpacSerialAlertRow, OpacSerialAlerts,
 };
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,

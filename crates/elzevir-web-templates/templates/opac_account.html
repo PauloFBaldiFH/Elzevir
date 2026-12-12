@@ -15,6 +15,7 @@
   {% if let Some(href) = details %}<p><a href="{{ href }}">{{ t.get("opac-details-title") }}</a></p>{% endif %}
   {% if let Some(href) = suggestions %}<p><a href="{{ href }}">{{ t.get("opac-account-suggestions") }}</a></p>{% endif %}
   {% if let Some(href) = lists %}<p><a href="{{ href }}">{{ t.get("opac-account-lists") }}</a></p>{% endif %}
+  {% if let Some(href) = serial_alerts %}<p><a href="{{ href }}">{{ t.get("opac-account-serial-alerts") }}</a></p>{% endif %}
   <form method="post" action="/conta/sair"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="quiet">{{ t.get("opac-sign-out") }}</button></form>
 </section>
 <div class="account-main">

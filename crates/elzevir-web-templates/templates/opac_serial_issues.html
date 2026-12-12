@@ -11,6 +11,7 @@
   <section class="record-subscription">
     <h3>{% if several %}{{ summary.heading }} · {% endif %}{{ summary.library }}</h3>
     <dl class="account-facts subscription-facts">{% for fact in summary.facts %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
+    {% if let Some(offer) = summary.alert %}{% include "opac_serial_alert_offer.html" %}{% endif %}
   </section>
   {% endfor %}
 </section>
