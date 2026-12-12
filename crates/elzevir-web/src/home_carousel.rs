@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::carousel::{CarouselRead, HomeCarousel, ReadSource};
 use elzevir_app::covers::ShownCover;
+use elzevir_app::search::SearchHit;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{CarouselCover, HomeCarouselView, I18n};
 
@@ -50,13 +51,29 @@ fn drawn(
     read: &CarouselRead,
     covers: &BTreeMap<InstanceId, ShownCover>,
 ) -> HomeCarouselView {
-    let total = u64::try_from(read.titles.len()).unwrap_or(u64::MAX);
     let heading = match &read.source {
         ReadSource::List(_, name) => name.clone(),
         ReadSource::NewTitles | ReadSource::ListGone(_) => t.get("opac-carousel-new-titles"),
     };
-    let covers = read
-        .titles
+    let covers = drawn_covers(t, &read.titles, covers);
+    HomeCarouselView {
+        heading,
+        model: home.model.as_str(),
+        moves: home.moves,
+        covers,
+    }
+}
+
+/// `titles` as a carousel draws them, each with its cover from `covers`, if any, and
+/// its place for screen readers (items 6 and 10); the Showcase block draws the same
+/// (page-builder.md, item 33).
+pub(crate) fn drawn_covers(
+    t: &I18n,
+    titles: &[SearchHit],
+    covers: &BTreeMap<InstanceId, ShownCover>,
+) -> Vec<CarouselCover> {
+    let total = u64::try_from(titles.len()).unwrap_or(u64::MAX);
+    titles
         .iter()
         .zip(1_u64..)
         .map(|(hit, place)| {
@@ -77,11 +94,5 @@ fn drawn(
                 ),
             }
         })
-        .collect();
-    HomeCarouselView {
-        heading,
-        model: home.model.as_str(),
-        moves: home.moves,
-        covers,
-    }
+        .collect()
 }

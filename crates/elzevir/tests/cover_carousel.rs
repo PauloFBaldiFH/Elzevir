@@ -287,6 +287,16 @@ impl MemoryProbe for NoCounters {
 
 /// The OPAC home of `store`, with the outside sources `links` turned on.
 fn home(store: &Arc<ElzevirStore>, index: &Arc<TantivyIndex>, links: Vec<LinkSource>) -> String {
+    opac_page(store, index, links, "/")
+}
+
+/// The OPAC page at `path` of `store`, with the outside sources `links` turned on.
+fn opac_page(
+    store: &Arc<ElzevirStore>,
+    index: &Arc<TantivyIndex>,
+    links: Vec<LinkSource>,
+    path: &str,
+) -> String {
     let config = WebConfig {
         cover_links: links,
         ..WebConfig::default()
@@ -314,13 +324,14 @@ fn home(store: &Arc<ElzevirStore>, index: &Arc<TantivyIndex>, links: Vec<LinkSou
     )
     .with_library_lists(Arc::clone(store) as _)
     .with_covers(Arc::clone(store) as _)
-    .with_appearance(Arc::clone(store) as _);
+    .with_appearance(Arc::clone(store) as _)
+    .with_contents(Arc::clone(store) as _);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap();
     runtime.block_on(async {
         let response = router(state)
-            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
@@ -457,4 +468,74 @@ fn the_home_carousel_follows_the_model_source_and_motion_the_library_set() {
         page.contains("<div class=\"carousel-controls\" hidden>"),
         "{page}"
     );
+}
+
+/// A published OPAC page `vitrine` of two Showcases: four new titles, and list 1.
+fn showcase_page(dir: &tempfile::TempDir) {
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let body = r#"{"v":1,"blocks":[
+        {"type":"showcase","heading":"Chegaram agora","source":{"kind":"new_titles"},"count":4},
+        {"type":"showcase","heading":"Para o verão","source":{"kind":"list","list":1},"count":12}]}"#;
+    db.execute(
+        "INSERT INTO contents (id, kind, title, body, audience, updated_at, slug, state,
+                               on_home, in_footer, format)
+         VALUES (1, 'page', 'Vitrine', ?1, 'opac', 1800000000, 'vitrine', 'published', 0, 0,
+                 'blocks')",
+        [body],
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_showcase_draws_the_covers_of_its_source_and_leaves_out_a_list_gone() {
+    // page-builder.md, item 33 and edge case 18.
+    let (dir, store, index) = library();
+    covered(&store, &index);
+    showcase_page(&dir);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO record_lists (id, name, sort, published, created_at, changed_at)
+             VALUES (1, 'Leituras de verão', 'added', 1, 1800000000, 1800000600);
+         INSERT INTO record_list_entries (list_id, instance_id, added_at)
+             VALUES (1, 2, 1800000200), (1, 4, 1800000400), (1, 1, 1800000500);",
+    )
+    .unwrap();
+    let (store, index) = (Arc::new(store), Arc::new(index));
+    let links = vec![LinkSource::Google, LinkSource::Amazon];
+    let page = opac_page(&store, &index, links.clone(), "/page/vitrine");
+    assert!(page.contains("Chegaram agora"), "{page}");
+    assert!(page.contains("Para o verão"), "{page}");
+    // The new titles first, four of them, then the list in its order.
+    assert_eq!(linked_titles(&page), [7, 4, 2, 1, 1, 4, 2]);
+    assert!(page.contains("href=\"/search?sort=newest\""), "{page}");
+    assert!(page.contains("href=\"/listas/1\""), "{page}");
+    assert_eq!(page.matches("data-carousel ").count(), 2, "{page}");
+    // The list made private: its Showcase is left out for readers, the other stays.
+    db.execute(
+        "UPDATE record_lists SET published = 0, changed_at = 1800000700",
+        [],
+    )
+    .unwrap();
+    let page = opac_page(&store, &index, links, "/page/vitrine");
+    assert!(page.contains("Chegaram agora"), "{page}");
+    assert!(!page.contains("Para o verão"), "{page}");
+    assert!(!page.contains("No titles to show"), "{page}");
+    assert_eq!(linked_titles(&page), [7, 4, 2, 1]);
+}
+
+#[test]
+fn the_see_all_of_new_titles_lists_the_catalog_newest_first() {
+    // page-builder.md, item 33: "See all" of new titles is the OPAC search with
+    // only an order, which lists every visible title in it.
+    let (_dir, store, index) = library();
+    covered(&store, &index);
+    let (store, index) = (Arc::new(store), Arc::new(index));
+    let page = opac_page(&store, &index, vec![], "/search?sort=newest");
+    let mut listed: Vec<&str> = page
+        .split("href=\"/record/")
+        .skip(1)
+        .map(|rest| rest.split_once('"').unwrap().0)
+        .collect();
+    listed.dedup();
+    assert_eq!(listed, ["8", "7", "5", "4", "2", "1"], "{page}");
 }

@@ -253,6 +253,10 @@ pub struct BlockForm {
     pub ratios: Vec<ContentChoice>,
     /// The two cells of a Columns block.
     pub cells: Vec<CellForm>,
+    /// The sources a Showcase offers, its own chosen (page-builder.md, item 33).
+    pub sources: Vec<ContentChoice>,
+    /// The count of titles of a Showcase, as typed.
+    pub count: String,
 }
 
 /// One cell of a Columns block in the editor (page-builder.md, item 30).
@@ -464,6 +468,20 @@ pub enum DrawnBlock {
         /// The left and right cells.
         cells: Vec<DrawnCell>,
     },
+    /// A strip of covers (page-builder.md, item 33); a Showcase with no title is drawn
+    /// only in the preview, with its note.
+    Showcase {
+        /// Its heading.
+        heading: String,
+        /// Its covers, in order.
+        covers: Vec<crate::CarouselCover>,
+        /// "No titles to show", in the preview of a Showcase with none.
+        empty: Option<String>,
+        /// The address and label of "See all", which opens the source.
+        see_all: Option<(String, String)>,
+        /// The texts of its buttons and role.
+        texts: ShowcaseTexts,
+    },
     /// A banner (page-builder.md, item 15).
     Hero {
         /// Whether it opens the page, so its title is the page's first-level heading.
@@ -481,6 +499,17 @@ pub enum DrawnBlock {
         /// The buttons a reader may follow, the main one first.
         buttons: Vec<DrawnButton>,
     },
+}
+
+/// The texts of a Showcase's controls, which its script shows (page-builder.md, item 33).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShowcaseTexts {
+    /// What the strip is, for screen readers.
+    pub role: String,
+    /// The label of the button to the previous cover.
+    pub previous: String,
+    /// The label of the button to the next cover.
+    pub next: String,
 }
 
 /// A cell of a Columns block as drawn.

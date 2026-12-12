@@ -12,6 +12,7 @@ use crate::page_columns::{Cell, CellKind, ColumnRatio, Columns, TypedCell};
 use crate::page_destination::{Destination, DestinationError, DestinationKind};
 use crate::page_hero::{Hero, PageButton};
 use crate::page_links::{LinkItem, Links};
+use crate::page_showcase::{Showcase, ShowcaseSource};
 
 /// The only version of the document (spec, item 10).
 pub const DOCUMENT_VERSION: u8 = 1;
@@ -32,16 +33,19 @@ pub enum BlockType {
     Cards,
     /// Two cells side by side (spec, item 30).
     Columns,
+    /// A strip of covers from the catalog (spec, item 33).
+    Showcase,
 }
 
 impl BlockType {
     /// Every type, in the order "Add block" offers them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Text,
         Self::Hero,
         Self::Links,
         Self::Cards,
         Self::Columns,
+        Self::Showcase,
     ];
 
     /// Its name in the document and in the form.
@@ -53,6 +57,7 @@ impl BlockType {
             Self::Links => "links",
             Self::Cards => "cards",
             Self::Columns => "columns",
+            Self::Showcase => "showcase",
         }
     }
 
@@ -76,6 +81,8 @@ pub enum PageBlock {
     Cards(Cards),
     /// Two cells side by side.
     Columns(Columns),
+    /// A strip of covers.
+    Showcase(Showcase),
 }
 
 impl PageBlock {
@@ -88,6 +95,7 @@ impl PageBlock {
             Self::Links(_) => BlockType::Links,
             Self::Cards(_) => BlockType::Cards,
             Self::Columns(_) => BlockType::Columns,
+            Self::Showcase(_) => BlockType::Showcase,
         }
     }
 
@@ -97,7 +105,7 @@ impl PageBlock {
             Self::Text(text) => text.as_str().chars().count(),
             Self::Cards(cards) => cards.markdown_chars(),
             Self::Columns(columns) => columns.markdown_chars(),
-            Self::Hero(_) | Self::Links(_) => 0,
+            Self::Hero(_) | Self::Links(_) | Self::Showcase(_) => 0,
         }
     }
 }
@@ -133,6 +141,10 @@ pub struct TypedBlock {
     pub ratio: String,
     /// The cells of a Columns block, left first.
     pub cells: Vec<TypedCell>,
+    /// The source's value of a Showcase (`page_showcase::ShowcaseSource::value`).
+    pub source: String,
+    /// The count of titles of a Showcase.
+    pub count: String,
 }
 
 impl TypedBlock {
@@ -166,6 +178,10 @@ impl TypedBlock {
                 ..TypedCell::default()
             };
             block.cells = vec![cell.clone(), cell];
+        }
+        if kind == BlockType::Showcase {
+            block.source = ShowcaseSource::NewTitles.value();
+            block.count = crate::carousel::CarouselCount::default().get().to_string();
         }
         block
     }
@@ -209,6 +225,7 @@ impl From<&PageBlock> for TypedBlock {
                 cells: columns.cells.iter().map(TypedCell::from).collect(),
                 ..Self::default()
             },
+            PageBlock::Showcase(showcase) => Self::from(showcase),
         }
     }
 }
@@ -392,6 +409,9 @@ pub enum BlockFieldError {
     /// An image cell without an image.
     #[error("the cell has no image")]
     NoImage,
+    /// A Showcase's count outside 4 to 24.
+    #[error("a Showcase shows 4 to 24 titles")]
+    ShowcaseCount,
 }
 
 /// `typed`, trimmed, when it fits `field`'s rule; an empty one is refused only when
@@ -535,7 +555,10 @@ impl PageDocument {
                 let images: Vec<ImageId> = match block {
                     PageBlock::Hero(hero) => hero.image.into_iter().collect(),
                     PageBlock::Columns(columns) => columns.images().collect(),
-                    PageBlock::Text(_) | PageBlock::Links(_) | PageBlock::Cards(_) => Vec::new(),
+                    PageBlock::Text(_)
+                    | PageBlock::Links(_)
+                    | PageBlock::Cards(_)
+                    | PageBlock::Showcase(_) => Vec::new(),
                 };
                 images.into_iter().map(move |image| (index + 1, image))
             })
@@ -555,7 +578,8 @@ impl PageDocument {
                     PageBlock::Text(_)
                     | PageBlock::Hero(_)
                     | PageBlock::Links(_)
-                    | PageBlock::Columns(_) => Vec::new(),
+                    | PageBlock::Columns(_)
+                    | PageBlock::Showcase(_) => Vec::new(),
                 };
                 branches.into_iter().map(move |branch| (index + 1, branch))
             })
@@ -590,6 +614,7 @@ impl PageDocument {
                         }
                     }
                 }
+                PageBlock::Showcase(showcase) => words.push(showcase.heading.as_str()),
                 PageBlock::Columns(columns) => {
                     for cell in &columns.cells {
                         match cell {
@@ -673,6 +698,9 @@ fn checked(number: usize, typed: &TypedBlock) -> Result<PageBlock, DocumentRefus
         BlockType::Columns => Columns::typed(typed)
             .map(PageBlock::Columns)
             .map_err(|(item, problem)| refused(item, problem)),
+        BlockType::Showcase => Showcase::typed(typed)
+            .map(PageBlock::Showcase)
+            .map_err(|(item, problem)| refused(item, problem)),
     }
 }
 
@@ -719,6 +747,19 @@ enum WireBlock {
         ratio: String,
         cells: Vec<WireCell>,
     },
+    Showcase {
+        heading: String,
+        source: WireSource,
+        count: u8,
+    },
+}
+
+/// The stored shape of a Showcase's source, named by its `kind`.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum WireSource {
+    NewTitles {},
+    List { list: i64 },
 }
 
 /// The stored shape of a Columns cell, named by its `kind`.
@@ -948,6 +989,14 @@ impl From<&PageBlock> for WireBlock {
                 ratio: columns.ratio.as_str().to_owned(),
                 cells: columns.cells.iter().map(WireCell::from).collect(),
             },
+            PageBlock::Showcase(showcase) => Self::Showcase {
+                heading: showcase.heading.clone(),
+                source: match showcase.source {
+                    ShowcaseSource::NewTitles => WireSource::NewTitles {},
+                    ShowcaseSource::List(list) => WireSource::List { list: list.0 },
+                },
+                count: showcase.count.get(),
+            },
         }
     }
 }
@@ -1044,6 +1093,22 @@ impl From<WireBlock> for TypedBlock {
                 kind: BlockType::Columns.as_str().to_owned(),
                 ratio,
                 cells: cells.into_iter().map(TypedCell::from).collect(),
+                ..Self::default()
+            },
+            WireBlock::Showcase {
+                heading,
+                source,
+                count,
+            } => Self {
+                kind: BlockType::Showcase.as_str().to_owned(),
+                heading,
+                // A stored list number that is not positive is read as no source the
+                // form offers, so the document is refused, as a hand-made one would be.
+                source: match source {
+                    WireSource::NewTitles {} => ShowcaseSource::NewTitles.value(),
+                    WireSource::List { list } => format!("list-{list}"),
+                },
+                count: count.to_string(),
                 ..Self::default()
             },
         }

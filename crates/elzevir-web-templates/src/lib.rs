@@ -90,7 +90,8 @@ pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
     EditorTexts, FoundPage, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
-    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents, VersionLine,
+    PageStateForm, ReadContent, ShowcaseTexts, StaffContentForm, StaffContentPage, StaffContents,
+    VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -724,7 +725,9 @@ impl OpacResults<'_> {
     /// Whether anything was asked: words, or the advanced search's rows and filters.
     #[must_use]
     pub fn searched(&self) -> bool {
-        !self.query.is_empty() || !self.chips.is_empty()
+        // An order alone lists the catalog (page-builder.md, item 33): results without
+        // words or chips are such a listing.
+        !self.query.is_empty() || !self.chips.is_empty() || self.total > 0
     }
 
     /// How many records matched, as a sentence.

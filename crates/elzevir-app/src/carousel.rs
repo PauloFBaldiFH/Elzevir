@@ -13,7 +13,7 @@ use elzevir_domain::record_list::ListSort;
 
 use crate::cover_lookup::LinkSource;
 use crate::opac_lists::index_order;
-use crate::record_lists::{LibraryLists, LibraryListsError, ListId};
+use crate::record_lists::{LibraryList, LibraryLists, LibraryListsError, ListId};
 use crate::search::{SearchError, SearchHit, SearchIndex, Sort};
 
 /// Fewer titles than this show the text strip in place of the carousel (item 5).
@@ -278,6 +278,8 @@ struct ListState {
 pub struct Carousel {
     origins: Vec<CoverOrigin>,
     kept: Mutex<Option<(ReadKey, CarouselRead)>>,
+    /// The Showcases' reads (page-builder.md, item 33).
+    showcases: Mutex<Vec<(ReadKey, CarouselRead)>>,
     /// The carousel as the library set it, read with the rest of the appearance.
     home: RwLock<HomeCarousel>,
 }
@@ -290,6 +292,7 @@ impl Carousel {
         Self {
             origins: CoverOrigin::shown(links),
             kept: Mutex::new(None),
+            showcases: Mutex::new(Vec::new()),
             home: RwLock::new(HomeCarousel::default()),
         }
     }
@@ -318,24 +321,7 @@ impl Carousel {
         index: &dyn SearchIndex,
         lists: &dyn LibraryLists,
     ) -> Result<CarouselRead, CarouselError> {
-        let list = match settings.source {
-            CarouselSource::NewTitles => None,
-            CarouselSource::List(id) => Some((id, lists.library_list(id)?)),
-        };
-        let key = ReadKey {
-            cursor: index.cursor()?,
-            settings,
-            list: list
-                .as_ref()
-                .and_then(|(_, list)| list.as_ref())
-                .map(|list| ListState {
-                    name: list.name.clone(),
-                    sort: list.sort,
-                    published: list.published,
-                    changed_at: list.changed_at,
-                    entries: list.entries.len(),
-                }),
-        };
+        let (key, list) = read_key(settings, index, lists)?;
         // A poisoned lock only means an earlier read panicked: what it kept is whole.
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((at, read)) = kept.as_ref()
@@ -343,13 +329,62 @@ impl Carousel {
         {
             return Ok(read.clone());
         }
+        let read = self.fetched(settings, list, index)?;
+        *kept = Some((key, read.clone()));
+        Ok(read)
+    }
+
+    /// The titles of a Showcase block with `settings` (page-builder.md, item 33): as the
+    /// carousel's, except that a list that is unpublished or gone gives none, since a
+    /// Showcase has no new titles to stand in. Each Showcase's titles are kept as the
+    /// carousel's are, until the index commits again.
+    ///
+    /// # Errors
+    ///
+    /// When the chosen list or the index cannot be read.
+    pub fn showcase(
+        &self,
+        settings: CarouselSettings,
+        index: &dyn SearchIndex,
+        lists: &dyn LibraryLists,
+    ) -> Result<CarouselRead, CarouselError> {
+        let (key, list) = read_key(settings, index, lists)?;
+        // A poisoned lock only means an earlier read panicked: what it kept is whole.
+        let mut kept = self
+            .showcases
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, read)) = kept.iter().find(|(at, _)| *at == key) {
+            return Ok(read.clone());
+        }
+        let mut read = self.fetched(settings, list, index)?;
+        if let ReadSource::ListGone(_) = read.source {
+            read.titles.clear();
+        }
+        // Reads of an earlier commit are of no more use; a page holds few Showcases, so
+        // the bound only stops a site of very many from growing without end.
+        kept.retain(|(at, _)| at.cursor == key.cursor);
+        if kept.len() >= KEPT_SHOWCASES {
+            kept.clear();
+        }
+        kept.push((key, read.clone()));
+        Ok(read)
+    }
+
+    /// The titles of `settings` read from the index, `list` being the chosen list as read.
+    fn fetched(
+        &self,
+        settings: CarouselSettings,
+        list: Option<ChosenList>,
+        index: &dyn SearchIndex,
+    ) -> Result<CarouselRead, CarouselError> {
         let limit = usize::from(settings.count.get());
         let pick = |titles| CarouselPick {
             titles,
             origins: &self.origins,
             limit,
         };
-        let read = match list {
+        Ok(match list {
             None => CarouselRead {
                 source: ReadSource::NewTitles,
                 titles: index.carousel(&pick(CarouselTitles::Newest))?,
@@ -367,10 +402,41 @@ impl Carousel {
                 source: ReadSource::ListGone(id),
                 titles: index.carousel(&pick(CarouselTitles::Newest))?,
             },
-        };
-        *kept = Some((key, read.clone()));
-        Ok(read)
+        })
     }
+}
+
+/// The chosen list's number and the list as read: `None` when it is gone.
+type ChosenList = (ListId, Option<LibraryList>);
+
+/// Most Showcase reads kept at once.
+const KEPT_SHOWCASES: usize = 64;
+
+/// What a read of `settings` depends on, and the chosen list as read.
+fn read_key(
+    settings: CarouselSettings,
+    index: &dyn SearchIndex,
+    lists: &dyn LibraryLists,
+) -> Result<(ReadKey, Option<ChosenList>), CarouselError> {
+    let list = match settings.source {
+        CarouselSource::NewTitles => None,
+        CarouselSource::List(id) => Some((id, lists.library_list(id)?)),
+    };
+    let key = ReadKey {
+        cursor: index.cursor()?,
+        settings,
+        list: list
+            .as_ref()
+            .and_then(|(_, list)| list.as_ref())
+            .map(|list| ListState {
+                name: list.name.clone(),
+                sort: list.sort,
+                published: list.published,
+                changed_at: list.changed_at,
+                entries: list.entries.len(),
+            }),
+    };
+    Ok((key, list))
 }
 
 #[cfg(test)]

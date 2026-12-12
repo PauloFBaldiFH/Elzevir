@@ -1,0 +1,7 @@
+{# One cover of a carousel, `cover`: the home carousel and the Showcase block draw the same (cover-carousel.md, item 6; page-builder.md, item 33). #}
+<li class="carousel-item" data-position="{{ cover.position }}">
+      <a class="carousel-link" href="/record/{{ cover.id }}">
+        <span class="cover-stack carousel-cover{% if cover.sketched() %} has-sketch{% endif %}"><span class="book-cover" aria-hidden="true">{{ cover.drawn()|safe }}<span>{{ cover.title }}</span></span>{% if let Some(src) = cover.thumbnail %}<img class="cover-picture" src="{{ src }}"{% if let Some(large) = cover.image %} data-large="{{ large }}"{% endif %} alt="{{ cover.title }}" loading="lazy" referrerpolicy="no-referrer" data-cover>{% else %}<span class="visually-hidden">{{ cover.title }}</span>{% endif %}</span>
+        <span class="carousel-text"><strong class="carousel-title" aria-hidden="true">{{ cover.title }}</strong>{% if let Some(contributor) = cover.contributor %}<span class="carousel-meta">{{ contributor }}</span>{% endif %}{% if let Some(date) = cover.date %}<span class="carousel-date">{{ date }}</span>{% endif %}</span>
+      </a>
+    </li>

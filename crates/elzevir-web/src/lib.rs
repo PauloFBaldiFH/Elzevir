@@ -35,6 +35,7 @@ mod citation;
 mod content_blocks;
 mod content_history;
 mod content_media;
+mod content_showcase;
 mod contents;
 mod contents_shown;
 mod cover_choices;
