@@ -78,7 +78,7 @@ enum Step {
     Register(MappedMember),
     /// Review and confirm independent semantic authorities.
     Authorities(MappedMember),
-    /// Inspect one preserved source by SHA-256, without writing catalog records.
+    /// Inspect a source by SHA-256. Key readers compare it with every other table in the set.
     Inspect {
         #[command(flatten)]
         owner: Owner,
@@ -86,7 +86,7 @@ enum Step {
         revision: u64,
         #[arg(long)]
         sha256: String,
-        #[arg(long,value_parser=["sql-values","marcxml-report","columns-csv","columns-semicolon","columns-tsv","authority-marcxml","authority-iso","authority-mrk"])]
+        #[arg(long,value_parser=["sql-values","marcxml-report","columns-csv","columns-semicolon","columns-tsv","keys-csv","keys-semicolon","keys-tsv","authority-marcxml","authority-iso","authority-mrk"])]
         reader: String,
     },
     /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.

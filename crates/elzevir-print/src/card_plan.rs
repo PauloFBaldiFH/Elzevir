@@ -87,9 +87,10 @@ pub(crate) fn linked(svg: String, stand_ins: &[(ImageFile, String)]) -> String {
 }
 
 /// The JSON the program reads: lengths in micrometres, each card's lines, bars and
-/// images relative to its top-left corner, in drawing order; `outlines` draws each card's
-/// edge. `path` names an image's file, and an image without one is left out; `separator`
-/// writes the card's size in the grid's corners.
+/// images relative to its top-left corner, in drawing order; each card's edge and grid are
+/// drawn as its design asks, and `outlines` draws every edge. `path` names an image's file,
+/// and an image without one is left out; `separator` writes the card's size in the grid's
+/// corners.
 pub(crate) fn data(
     plan: &CardPlan,
     outlines: bool,
@@ -99,7 +100,7 @@ pub(crate) fn data(
     let cards: Vec<Value> = plan
         .cards
         .iter()
-        .map(|card| entry(card, outlines, plan.grid, path, separator))
+        .map(|card| entry(card, outlines || card.outline, card.grid, path, separator))
         .collect();
     json!({
         "width": plan.page_width.micrometres(),

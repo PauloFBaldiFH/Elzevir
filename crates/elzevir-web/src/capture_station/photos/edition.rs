@@ -86,7 +86,17 @@ pub(super) async fn compare(
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let t = &state.inner.i18n;
     match result {
-        Ok((Ok(review), key)) => Ok(Json(comparison(t, &review, key)).into_response()),
+        Ok((Ok(review), key)) => {
+            let mut result = comparison(t, &review, key);
+            if photos.suggest.is_some()
+                && key.is_some()
+                && let Some(gap) = review.gap_request()
+                && let Value::Object(fields) = &mut result
+            {
+                fields.insert("suggest".into(), json!(gap.isbn()));
+            }
+            Ok(Json(result).into_response())
+        }
         Ok((Err(ReviewError::Catalog(_)), _)) => Err(StatusCode::SERVICE_UNAVAILABLE),
         Ok((Err(_), _)) => Err(StatusCode::UNPROCESSABLE_ENTITY),
         Err(e) => Ok(failed(t, &e)),
@@ -146,4 +156,35 @@ fn comparison(t: &I18n, review: &CaptureReview, key: Option<[u8; 16]>) -> Value 
         .collect();
     json!({"origin":origin, "fields":fields,"kinds":kinds,
         "comparison":format!("{:032x}",u128::from_be_bytes(key))})
+}
+
+pub(super) async fn suggest(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(key): Path<String>,
+    _empty: axum::body::Bytes,
+) -> Result<Response, StatusCode> {
+    let (photos, session, active) = access(&state, &headers)?;
+    let ask = photos.suggest.as_ref().ok_or(StatusCode::NOT_FOUND)?;
+    let key = super::super::parse_id(&key)?;
+    let _slot = photos
+        .slot
+        .try_acquire()
+        .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
+    let result = state
+        .inner
+        .sessions
+        .suggest_fields(&session, &active.csrf, photos.institution, key, |request| {
+            ask(active.identity.id, request)
+        })
+        .await;
+    let t = &state.inner.i18n;
+    Ok(match result {
+        Ok(fields) => Json(json!({
+            "title": fields.work_title.as_slice(),
+            "contributions": contributors(t, &fields),
+        }))
+        .into_response(),
+        Err(e) => failed(t, &e),
+    })
 }

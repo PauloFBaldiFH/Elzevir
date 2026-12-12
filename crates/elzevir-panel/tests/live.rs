@@ -1156,6 +1156,58 @@ fn stale_webdav_retry_cannot_send_to_a_different_folder_or_a_busy_worker() {
 }
 
 #[test]
+fn a_reopened_panel_keeps_download_history_separate_from_uploads() {
+    let mut panel = interrupted_upload();
+    let mut show = |state_key, hint: &str| {
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.artifacts.clear();
+            let job = "b".repeat(32);
+            ops.jobs.truncate(1);
+            ops.jobs.push(elzevir_panel::Job {
+                id: job.clone(),
+                phase: None,
+                action: "dav-download",
+                state: state_key,
+                at: "2026-01-01 08:05 UTC".into(),
+            });
+            ops.webdav_recoveries = vec![elzevir_panel::WebdavAttempt {
+                job,
+                archive: "a".repeat(32),
+                state: state_key,
+            }];
+        }
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            panel.backups.page = elzevir_panel::BackupPage::History;
+            let history = sized_screen(&panel, lang, 80, 24);
+            assert!(
+                history
+                    .lines()
+                    .any(|line| line.contains(&m.get("dav-download"))
+                        && line.contains(&m.get(state_key))
+                        && line.contains("aaaaaa")),
+                "{history}"
+            );
+            panel.backups.page = elzevir_panel::BackupPage::Restore;
+            let restore = sized_screen(&panel, lang, 80, 24);
+            assert!(restore.contains(&m.get(hint)), "{restore}");
+            assert!(
+                !restore.contains(&m.get("storage-open-recovered")),
+                "{restore}"
+            );
+            assert_eq!(
+                restore.contains(&m.get("storage-download-again")),
+                state_key == "op-interrupted",
+                "{restore}"
+            );
+        }
+    };
+    show("op-interrupted", "storage-download-interrupted");
+    show("op-completed", "storage-download-completed");
+}
+
+#[test]
 fn recovery_rechecks_the_selected_copy_before_submitting() {
     use elzevir_panel::{CloudOperation, Form, Operation};
     for change in ["folder", "busy", "missing", "offline", "stale", "unchanged"] {

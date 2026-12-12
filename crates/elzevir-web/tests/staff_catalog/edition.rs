@@ -221,6 +221,15 @@ async fn field_preview_requires_the_current_comparison_and_an_explicit_duplicate
     };
     let compared = json(send(&app, select()).await).await;
     assert!(compared["comparison"].is_string());
+    assert!(compared.get("suggest").is_none());
+    let disabled = format!(
+        "{ROOT}/{}/sugerir",
+        compared["comparison"].as_str().unwrap()
+    );
+    assert_eq!(
+        send(&app, post(&disabled, "")).await.status(),
+        StatusCode::NOT_FOUND
+    );
 
     let preview = |view: &Value| format!("{ROOT}/{}/previa", view["comparison"].as_str().unwrap());
     let first = preview(&compared);
@@ -351,3 +360,5 @@ async fn incomplete_matches_block_a_preview_but_omission_uses_the_final_empty_se
     assert_eq!(store.reads.load(Ordering::Relaxed), 3);
     assert_eq!(store.writes.load(Ordering::Relaxed), 0);
 }
+
+mod gaps;

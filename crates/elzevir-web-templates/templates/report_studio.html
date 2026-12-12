@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=7" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=8" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -147,6 +147,14 @@
 {% else if scope.live() %}<p>{{ t.get("studio-browse-end") }}</p>{% endif %}
 </section>{% endif %}
 <template id="studio-labels">
+{% for (role, key) in [
+    ("findLanguage","studio-find-language"), ("removeLanguage","studio-remove-language"),
+    ("addedLanguage","studio-added-language"), ("removedLanguage","studio-removed-language"),
+    ("languageHint","studio-language-hint"), ("noLanguage","studio-no-language"),
+    ("languageUnavailable","studio-language-unavailable"), ("languageLimit","studio-language-limit"),
+    ("moreLanguages","studio-more-languages")
+] %}
+<span data-label="{{ role }}">{{ t.get(key) }}</span>{% endfor %}
 {% for (role, key) in [("up","studio-up"),("down","studio-down"),("remove","studio-remove"),("apply","studio-apply"),("socket","studio-socket"),("field","studio-field"),("empty","studio-empty"),("invalid","studio-invalid-blocks")] %}
 <span data-label="{{ role }}">{{ t.get(key) }}</span>{% endfor %}
 </template>

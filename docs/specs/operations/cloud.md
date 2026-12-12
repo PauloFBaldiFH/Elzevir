@@ -92,3 +92,18 @@ An older receipt never clears a newer interruption or failure. History opens
 the retained archive for review. A retry is a new explicit manual send and
 must recheck the archive, current destination and worker availability. It
 never changes daily authorization or sends to a replacement destination.
+
+WebDAV download history retains the archive ID and destination fingerprint.
+The local output folder stays in the private request and is discarded on
+interruption. Restart never repeats a download. History opens the matching
+receipt for review, even without a managed local copy. The most recently
+accepted attempt determines the guidance. A new panel asks for a folder
+before retrying and never infers a local file from a completed job.
+An earlier account, a missing receipt or a generic legacy cloud job grants
+no recovery action.
+
+On Linux where the filesystem and process support publishing an unnamed
+file, a killed worker leaves no partial download. Other targets use a
+unique `.elzevir-download-*.partial` file. An abrupt termination can leave
+that file behind. Retries never reuse it or delete files by name. Both paths
+publish only after SHA-256 verification, without replacing an existing file.

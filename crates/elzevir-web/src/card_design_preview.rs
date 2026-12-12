@@ -242,13 +242,18 @@ mod tests {
             &[
                 CardWarning::Cut {
                     card: 0,
+                    back: false,
                     element: 1,
                 },
                 CardWarning::Cut {
                     card: 3,
+                    back: false,
                     element: 1,
                 },
-                CardWarning::Outside { element: 2 },
+                CardWarning::Outside {
+                    back: false,
+                    element: 2,
+                },
             ],
         );
         assert_eq!(texts.len(), 2);

@@ -968,6 +968,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("serial_alert_notices.sql"),
     include_str!("catalog_settings.sql"),
     include_str!("koha_card_keys.sql"),
+    include_str!("card_batches.sql"),
     include_str!("branch_barcode_prefixes.sql"),
 ];
 

@@ -178,6 +178,7 @@ fn dispatch(
         WriteCommand::SerialAlerts(command) => crate::serial_alerts::apply(tx, command),
         WriteCommand::PrintSettings(command) => crate::print_settings::apply(tx, command),
         WriteCommand::LabelBatches(command) => crate::label_batches::apply(tx, command),
+        WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),

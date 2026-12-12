@@ -6,6 +6,38 @@ use rusqlite::Connection;
 use super::studio;
 
 #[test]
+fn language_choices_keep_local_ids_and_only_public_vocabulary_names() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code,label,UNIQUE(vocabulary,code));
+         INSERT INTO terms VALUES (9007199254740993,1,'por','Private label'),(2,1,'eng','eng'),
+             (3,2,'fre','Other vocabulary'),(4,1,'=xx','Invalid'),(5,1,'zzz','Unknown'),
+             (6,1,zeroblob(100000),'Oversized'),(0,1,'ita','Invalid ID');",
+    )
+    .unwrap();
+    let choices = studio::language_choices(&db).unwrap();
+    let public = serde_json::to_value(&choices).unwrap();
+    assert_eq!(
+        public,
+        serde_json::json!([
+            {"id":"2","code":"eng","label":"English"},
+            {"id":"9007199254740993","code":"por","label":"Portuguese"}
+        ])
+    );
+    let sql = format!(
+        "SELECT work_id FROM works_v1 WHERE has_any_language(work_id, {}) ORDER BY work_id",
+        choices[1].id
+    );
+    assert!(
+        Definition::try_from_sql(&sql)
+            .unwrap()
+            .sql()
+            .unwrap()
+            .contains("9007199254740993")
+    );
+}
+
+#[test]
 fn matching_two_subjects_keeps_each_work_instance_and_item_once() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(

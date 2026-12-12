@@ -19,6 +19,10 @@ pub(crate) enum Task {
         options: elzevir_panel::BackupOptions,
     },
     ConfigureCloud,
+    RecoverWebdav {
+        archive: String,
+        binding: String,
+    },
     ManualWebdav {
         archive: String,
         binding: String,
@@ -235,13 +239,28 @@ impl Client {
                 target: None,
             });
         }
-        if let crate::cloud::Action::StoreObject { id, binding } = action {
+        if let crate::cloud::Action::StoreObject { id, binding }
+        | crate::cloud::Action::RecoverObject { id, binding, .. } = action
+        {
             // Only a checked archive ID and the current destination fingerprint enter history.
             if !crate::cloud::valid_id(id)
                 || crate::object_storage::descriptor(&self.0.directory)
                     .is_none_or(|((_, current), _)| current != *binding)
             {
                 return Err("Review the backup and WebDAV folder again.".into());
+            }
+            if let crate::cloud::Action::RecoverObject { folder, .. } = action {
+                if !folder.is_absolute() {
+                    return Err(crate::object_storage::FOLDER_MISSING.into());
+                }
+                crate::object_storage::recovery_receipt(&self.0.directory, id, binding)?;
+                return self.enqueue(
+                    Task::RecoverWebdav {
+                        archive: id.clone(),
+                        binding: binding.clone(),
+                    },
+                    Some(action),
+                );
             }
             return self.submit(Task::ManualWebdav {
                 archive: id.clone(),
@@ -251,7 +270,7 @@ impl Client {
         self.enqueue(Task::ConfigureCloud, Some(action))
     }
     fn enqueue(&self, task: Task, action: Option<&crate::cloud::Action>) -> Result<Job, String> {
-        if matches!(task, Task::ConfigureCloud) && action.is_none() {
+        if matches!(task, Task::ConfigureCloud | Task::RecoverWebdav { .. }) && action.is_none() {
             return Err("private cloud input is required".to_owned());
         }
         if let Task::Verify { id } = &task {
@@ -324,7 +343,7 @@ impl Worker {
         for job in &mut history.jobs {
             if job.state.active() {
                 job.state = State::Interrupted;
-                if matches!(job.task, Task::ConfigureCloud) {
+                if matches!(job.task, Task::ConfigureCloud | Task::RecoverWebdav { .. }) {
                     let path = crate::cloud::request_path(&directory, &job.id)?;
                     if path.exists() {
                         std::fs::remove_file(path)
@@ -446,6 +465,7 @@ impl Client {
                     && matches!(
                         job.task,
                         Task::ConfigureCloud
+                            | Task::RecoverWebdav { .. }
                             | Task::ScheduledWebdav { .. }
                             | Task::ManualWebdav { .. }
                     )
@@ -536,8 +556,14 @@ impl Client {
                     Some(&progress),
                 )?;
             }
-            Task::ConfigureCloud => {
-                crate::cloud::execute_queued(&self.0.directory, &job.id, Arc::clone(&control))?;
+            Task::ConfigureCloud | Task::RecoverWebdav { .. } => {
+                let recovery = match &job.task {
+                    Task::RecoverWebdav { archive, binding } => {
+                        Some((archive.as_str(), binding.as_str()))
+                    }
+                    _ => None,
+                };
+                crate::cloud::execute_queued(&self.0.directory, &job.id, recovery, control)?;
             }
             Task::Backup { options } => {
                 crate::backup_cli::make_directory(&self.0.directory.join("backups"))?;
@@ -632,6 +658,62 @@ fn retain(directory: &Path, history: &History, keep: u16) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn webdav_recovery_history_survives_restart_without_private_inputs_or_replay() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let data = crate::open_store(root).unwrap();
+        let store = Arc::new(data.store);
+        std::fs::write(
+            root.join("object-storage.json"),
+            br#"{"endpoint":"https://example.org/dav","username":"private-account"}"#,
+        )
+        .unwrap();
+        let (_, binding) = crate::object_storage::descriptor(root).unwrap().0;
+        let archive = "b".repeat(32);
+        let folder = root.join("private-output-folder");
+        let action = crate::cloud::Action::RecoverObject {
+            id: archive.clone(),
+            binding: binding.clone(),
+            folder: folder.clone(),
+        };
+        let worker = Worker::start(root.into(), String::new(), Arc::clone(&store)).unwrap();
+        assert!(worker.client().cloud(&action).is_err(), "no receipt");
+        let receipt = serde_json::json!({"binding": binding, "sha256": "a".repeat(64)});
+        std::fs::write(
+            root.join(format!("webdav-copy-{archive}.json")),
+            receipt.to_string(),
+        )
+        .unwrap();
+        let accepted = worker.client().cloud(&action).unwrap();
+        worker.finish().unwrap();
+        let job = serde_json::to_value(&accepted).unwrap();
+        assert_eq!(job["task"]["type"], "recover_webdav");
+        assert_eq!(job["task"]["archive"], archive);
+        assert_eq!(job["task"]["binding"], binding);
+        let request = crate::cloud::request_path(root, &accepted.id).unwrap();
+        assert!(!request.exists());
+        for state in [State::Queued, State::Running] {
+            let mut history = read_history(root).unwrap();
+            history.jobs[0].state = state;
+            save_history(root, &history).unwrap();
+            if state == State::Queued {
+                crate::cloud::queue(root, &accepted.id, &action).unwrap();
+            }
+            let worker = Worker::start(root.into(), String::new(), Arc::clone(&store)).unwrap();
+            let view = worker.client().view().unwrap();
+            assert_eq!(view.jobs.len(), 1);
+            assert_eq!(view.jobs[0].state, State::Interrupted);
+            worker.finish().unwrap();
+            assert!(!request.exists() && !folder.exists());
+            let saved = std::fs::read_to_string(root.join("operations-history.json")).unwrap();
+            for private in ["private-output-folder", "private-account", "example.org"] {
+                assert!(!saved.contains(private));
+                assert!(!serde_json::to_string(&view).unwrap().contains(private));
+            }
+        }
+    }
+
     #[test]
     fn manual_webdav_records_only_the_reviewed_archive_and_destination() {
         let dir = tempfile::tempdir().unwrap();

@@ -101,6 +101,9 @@ pub(crate) fn anonymize(
     .chain(crate::patron_list_privacy::ANONYMIZED)
     // Their new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
     .chain([crate::serial_alerts::ANONYMIZED])
+    // The card batches that name them: an anonymized patron gets no card
+    // (docs/specs/circulation/patron-cards.md, item 33).
+    .chain([crate::card_batches::ANONYMIZED])
     {
         connection
             .execute(sql, [patron.0])

@@ -2,14 +2,16 @@
 //! Card designs: what a patron card shows and where (docs/specs/circulation/patron-cards.md,
 //! items 11 to 18, 20 and 21), and the dates a card writes (item 14).
 
+mod order;
 mod plan;
 
 #[cfg(test)]
 mod tests;
 
+pub use order::{CardOrder, OrderKey, ordered};
 pub use plan::{
-    CardPlan, CardValues, CardWarning, Drawn, Grid, ImageSize, PlannedCard, PlannedImage,
-    plan as card_plan,
+    CardPlan, CardPrint, CardValues, CardWarning, Drawn, Grid, ImageSize, PlannedCard,
+    PlannedImage, plan as card_plan, print_plan as card_print_plan,
 };
 
 use jiff::civil::Date;

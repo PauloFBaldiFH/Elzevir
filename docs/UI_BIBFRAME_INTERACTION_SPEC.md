@@ -458,6 +458,13 @@ page in a new tab from an explicit link so the manual form keeps its edits.
 Ask before leaving changed choices. Keep horizontal scrolling inside the
 comparison table on narrow screens. Back and Escape never grant approval.
 
+Where the institution enables suggestions, show an explicit request button
+only for properties absent from both descriptions. Explain what the provider
+will receive. Mark each returned value as an unverified suggestion, keep the
+current choices and edits, and let the cataloger select it explicitly. Keyboard
+users can leave the comparison while waiting. An empty answer or failure
+leaves the ordinary field controls usable.
+
 ## 18. Catalog ↔ Patrons boundary and checkout
 
 Catalog and patron sit on opposite sides of a visual **boundary** on the catalog's right edge. The boundary is enforced **on the server** as well as in CSS.

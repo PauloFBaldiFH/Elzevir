@@ -184,7 +184,7 @@ impl LabelPrinter for TypstPrinter {
     fn card_pdf(&self, plan: &CardPlan, art: &CardArt<'_>) -> Result<Vec<u8>, PrintError> {
         let files = card_plan::files(art.images);
         let path = |image: i64| path_among(&files, art.images, image);
-        let data = card_plan::data(plan, plan.outlines, &path, art.separator);
+        let data = card_plan::data(plan, false, &path, art.separator);
         let document = self.compile_with(CARD_PLAN, &data, &files)?;
         typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default())
             .map_err(|errors| PrintError::Template(messages(&errors)))

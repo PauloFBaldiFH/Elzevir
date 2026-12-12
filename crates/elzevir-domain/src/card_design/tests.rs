@@ -328,6 +328,7 @@ fn a_text_wraps_in_its_width_and_aligns_in_it() {
         plan.warnings,
         [CardWarning::Cut {
             card: 0,
+            back: false,
             element: 0
         }]
     );
@@ -408,6 +409,7 @@ fn a_card_number_the_symbology_refuses_prints_no_bars() {
         plan.warnings.as_slice(),
         [CardWarning::Barcode {
             card: 0,
+            back: false,
             refusal: SymbolRefusal::Code39Character { character: 'o' }
         }]
     ));
@@ -437,7 +439,13 @@ fn an_image_keeps_its_proportions() {
             height: mm(8),
         })]
     );
-    assert_eq!(plan.warnings, [CardWarning::NoImage { element: 1 }]);
+    assert_eq!(
+        plan.warnings,
+        [CardWarning::NoImage {
+            back: false,
+            element: 1
+        }]
+    );
 }
 
 #[test]
@@ -474,8 +482,14 @@ fn an_element_wholly_outside_the_card_is_reported_once() {
     assert_eq!(
         outside,
         [
-            CardWarning::Outside { element: 0 },
-            CardWarning::Outside { element: 1 }
+            CardWarning::Outside {
+                back: false,
+                element: 0
+            },
+            CardWarning::Outside {
+                back: false,
+                element: 1
+            }
         ]
     );
     // What is off the card is not drawn; the element partly on it is.
@@ -513,21 +527,19 @@ fn cards_fill_the_sheet_from_the_starting_position_onto_new_pages() {
 
 #[test]
 fn the_grid_follows_the_unit() {
+    let grid = |design: &CardDesign| planned(design, 1, &[patron("1")]).cards[0].grid;
     let mut design = CardDesign::new_default();
-    assert_eq!(planned(&design, 1, &[]).grid, None);
+    assert_eq!(grid(&design), None);
     design.grid = true;
     assert_eq!(
-        planned(&design, 1, &[]).grid,
+        grid(&design),
         Some(Grid {
             step: mm(1),
             unit: LengthUnit::Millimetre
         })
     );
     design.unit = LengthUnit::Point;
-    assert_eq!(
-        planned(&design, 1, &[]).grid.unwrap().step,
-        Length::from_micrometres(2_540)
-    );
+    assert_eq!(grid(&design).unwrap().step, Length::from_micrometres(2_540));
 }
 
 #[test]
@@ -562,5 +574,228 @@ proptest! {
             prop_assert_eq!(x.micrometres() - left, across);
             prop_assert_eq!(y.micrometres() - top, down);
         }
+    }
+}
+
+fn two_sided(
+    front: &CardDesign,
+    back: Option<&CardDesign>,
+    start: u16,
+    cards: &[CardValues],
+) -> CardPlan {
+    let sheet = sheet();
+    let print = CardPrint {
+        sheet: &sheet,
+        adjustment: &Adjustment::NONE,
+        front,
+        back,
+        start,
+    };
+    card_print_plan(&print, cards, &no_images, &Fixed).unwrap()
+}
+
+fn back_design(elements: Vec<CardElement>) -> CardDesign {
+    CardDesign {
+        side: Side::Back,
+        outlines: false,
+        ..design(elements)
+    }
+}
+
+/// Where each card of a plan lands: page, column and left edge.
+fn landed(plan: &CardPlan) -> Vec<(usize, u8, Length)> {
+    plan.cards
+        .iter()
+        .map(|card| (card.page, card.frame.column, card.frame.x))
+        .collect()
+}
+
+#[test]
+fn each_page_of_fronts_is_followed_by_its_backs_reflected() {
+    let front = CardDesign {
+        outlines: true,
+        ..design(vec![CardElement::Barcode(barcode())])
+    };
+    let back = back_design(vec![CardElement::Barcode(barcode())]);
+    let cards = [patron("1"), patron("2"), patron("3")];
+    let plan = two_sided(&front, Some(&back), 2, &cards);
+    // The sheet's columns start 10 and 100 mm in and end 20 mm before the right edge, so
+    // a back sits 200 − x − 80 mm in.
+    assert_eq!(
+        landed(&plan),
+        [
+            (0, 2, mm(100)),
+            (1, 1, mm(20)),
+            (0, 1, mm(10)),
+            (1, 2, mm(110)),
+            (0, 2, mm(100)),
+            (1, 1, mm(20)),
+        ]
+    );
+    assert_eq!(plan.pages, 2);
+    let outlines: Vec<bool> = plan.cards.iter().map(|card| card.outline).collect();
+    assert_eq!(outlines, [true, false, true, false, true, false]);
+    let five: Vec<CardValues> = (1..=5).map(|n| patron(&n.to_string())).collect();
+    let plan = two_sided(&front, Some(&back), 1, &five);
+    assert_eq!(plan.pages, 4);
+    let pages: Vec<usize> = plan.cards.iter().map(|card| card.page).collect();
+    assert_eq!(pages, [0, 1, 0, 1, 0, 1, 0, 1, 2, 3]);
+}
+
+#[test]
+fn a_back_design_printed_alone_is_reflected() {
+    let back = back_design(vec![CardElement::Barcode(barcode())]);
+    let plan = two_sided(&back, None, 1, &[patron("1"), patron("2")]);
+    assert_eq!(landed(&plan), [(0, 2, mm(110)), (0, 1, mm(20))]);
+    assert_eq!(plan.pages, 1);
+    let front = design(vec![CardElement::Barcode(barcode())]);
+    let plan = planned(&front, 1, &[patron("1"), patron("2")]);
+    assert_eq!(landed(&plan), [(0, 1, mm(10)), (0, 2, mm(100))]);
+}
+
+#[test]
+fn on_a_one_card_sheet_fronts_and_backs_alternate() {
+    let sheet = Sheet::new(SheetDraft {
+        page_width: mm(86),
+        page_height: mm(54),
+        label_width: mm(86),
+        label_height: mm(54),
+        top_margin: Length::ZERO,
+        left_margin: Length::ZERO,
+        top_padding: Length::ZERO,
+        left_padding: Length::ZERO,
+        columns: 1,
+        rows: 1,
+        column_gap: Length::ZERO,
+        row_gap: Length::ZERO,
+    })
+    .unwrap();
+    let front = design(vec![CardElement::Barcode(barcode())]);
+    let back = back_design(vec![CardElement::Barcode(barcode())]);
+    let print = CardPrint {
+        sheet: &sheet,
+        adjustment: &Adjustment::NONE,
+        front: &front,
+        back: Some(&back),
+        start: 1,
+    };
+    let plan = card_print_plan(&print, &[patron("1"), patron("2")], &no_images, &Fixed).unwrap();
+    assert_eq!(
+        landed(&plan),
+        [
+            (0, 1, Length::ZERO),
+            (1, 1, Length::ZERO),
+            (2, 1, Length::ZERO),
+            (3, 1, Length::ZERO)
+        ]
+    );
+    assert_eq!(plan.pages, 4);
+}
+
+#[test]
+fn warnings_say_which_side_they_come_from() {
+    let front = design(vec![CardElement::Barcode(barcode())]);
+    let text = text(
+        CardPart::FixedText("far away".to_owned()),
+        10,
+        Position {
+            across: mm(500),
+            down: mm(5),
+        },
+    );
+    let back = back_design(vec![
+        CardElement::Text(text),
+        CardElement::Barcode(barcode()),
+    ]);
+    let plan = two_sided(&front, Some(&back), 1, &[patron("ok")]);
+    assert_eq!(
+        plan.warnings,
+        [
+            CardWarning::Barcode {
+                card: 0,
+                back: false,
+                refusal: SymbolRefusal::Code39Character { character: 'o' }
+            },
+            CardWarning::Outside {
+                back: true,
+                element: 0
+            },
+            CardWarning::Barcode {
+                card: 0,
+                back: true,
+                refusal: SymbolRefusal::Code39Character { character: 'o' }
+            },
+        ]
+    );
+    let sheet = sheet();
+    let print = CardPrint {
+        sheet: &sheet,
+        adjustment: &Adjustment::NONE,
+        front: &front,
+        back: Some(&back),
+        start: 5,
+    };
+    assert_eq!(
+        card_print_plan(&print, &[patron("OK")], &no_images, &Fixed),
+        Err(NoSuchPosition(5))
+    );
+}
+
+#[test]
+fn cards_are_ordered_ignoring_case_and_accents_and_ties_keep_their_place() {
+    let keys = [
+        OrderKey {
+            card_number: "B2",
+            given_name: "Íris",
+            surname: "Zélia",
+        },
+        OrderKey {
+            card_number: "a10",
+            given_name: "bia",
+            surname: "Álvares",
+        },
+        OrderKey {
+            card_number: "A1",
+            given_name: "Bia",
+            surname: "alvares",
+        },
+        OrderKey {
+            card_number: "b2",
+            given_name: "",
+            surname: "Mota",
+        },
+    ];
+    assert_eq!(ordered(&keys, CardOrder::AsListed), [0, 1, 2, 3]);
+    assert_eq!(ordered(&keys, CardOrder::CardNumber), [2, 1, 0, 3]);
+    assert_eq!(ordered(&keys, CardOrder::GivenName), [3, 1, 2, 0]);
+    assert_eq!(ordered(&keys, CardOrder::Surname), [1, 2, 3, 0]);
+    for order in CardOrder::ALL {
+        assert_eq!(CardOrder::from_code(order.code()), Some(order));
+    }
+    assert_eq!(CardOrder::from_code("borrowernumber"), None);
+}
+
+proptest! {
+    /// Item 41: with a back design every card has a front and a back on the next page, in
+    /// the same row, their left edges as far from the page's two sides.
+    #[test]
+    fn every_back_lands_behind_its_front(count in 0_usize..12, start in 1_u16..=4) {
+        let front = design(vec![CardElement::Barcode(barcode())]);
+        let back = back_design(vec![CardElement::Barcode(barcode())]);
+        let cards: Vec<CardValues> = (0..count).map(|n| patron(&n.to_string())).collect();
+        let plan = two_sided(&front, Some(&back), start, &cards);
+        prop_assert_eq!(plan.cards.len(), count * 2);
+        for pair in plan.cards.chunks(2) {
+            let [front, back] = pair else { continue };
+            prop_assert_eq!(front.page % 2, 0);
+            prop_assert_eq!(back.page, front.page + 1);
+            prop_assert_eq!(back.frame.y, front.frame.y);
+            prop_assert_eq!(
+                front.frame.x.micrometres() + front.frame.width.micrometres() + back.frame.x.micrometres(),
+                200_000
+            );
+        }
+        let sheets = (usize::from(start) - 1 + count).div_ceil(4);
+        prop_assert_eq!(plan.pages, if count == 0 { 0 } else { sheets * 2 });
     }
 }

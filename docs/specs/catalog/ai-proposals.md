@@ -379,3 +379,27 @@ Successful preparation replaces the reading with the existing session
 revision. Return its private URL, also available by reopening the station
 after a lost response. Only the separate approval page can dispatch the
 command. Neither matching nor preparation contacts the model or draft sources.
+
+### Staff requests for missing values
+
+With a separately configured text reader and a reviewable edition, offer
+one explicit request when the [gap rule](#optional-suggestions-for-gaps-ia3d)
+finds a missing Work title or missing contributions. Show which ISBN would
+be shared. Comparing, editing and preparing a preview never ask for suggestions.
+
+POST an empty body to `/equipe/acervo/captura/fotos/{comparison}/sugerir`
+with the catalog CSRF header. Resolve the exact comparison in the operator's
+session. Pass the actor to the server adapter for authorization and accounting.
+The only bibliographic input is the typed gap request. Reserve the station
+slot and consume this comparison's opportunity before awaiting the reader
+outside the session lock. A disconnected client cannot cause an automatic
+retry. Recheck access, institution, comparison and expiry after the exchange.
+
+Return 404 when disabled, 429 for a busy station, 409 for stale or already
+used comparisons, 422 for a comparison without gaps and 503 for an unusable
+exchange. A successful abstention carries no values. Keep validated values
+only with the comparison. Reject a reply containing an ISBN or a property
+outside the request as a whole. Allow the choice `suggestion` only for a
+returned property. Resolve it on the server through both paths to preview,
+including the distinct-edition decision. A request invalidates a pending
+duplicate decision. Normal manual choices remain available on failure.

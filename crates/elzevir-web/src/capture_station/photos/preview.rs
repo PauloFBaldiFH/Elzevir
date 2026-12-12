@@ -25,7 +25,7 @@ impl AppState {
     /// The reader validates images and transcription as in [`Self::with_capture_photos`].
     #[must_use]
     pub fn with_capture_photo_review<C, R>(
-        mut self,
+        self,
         institution: [u8; 16],
         store: Arc<C>,
         reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
@@ -34,7 +34,48 @@ impl AppState {
         C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
         R: Future<Output = ResultFields> + Send + 'static,
     {
+        self.photo_review(institution, store, reader, None)
+    }
+
+    /// Enable staff review with an additional opt-in reader for missing Work values.
+    /// Both readers belong to this institution. The text reader authorizes the
+    /// actor, sends only the typed request and returns validated suggestions.
+    #[must_use]
+    pub fn with_capture_photo_suggestions<C, R, S>(
+        self,
+        institution: [u8; 16],
+        store: Arc<C>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+        suggest: impl Fn(StaffId, super::GapRequest) -> S + Send + Sync + 'static,
+    ) -> Self
+    where
+        C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
+        R: Future<Output = ResultFields> + Send + 'static,
+        S: Future<Output = super::Suggestion> + Send + 'static,
+    {
+        self.photo_review(
+            institution,
+            store,
+            reader,
+            Some(Box::new(move |actor, request| {
+                Box::pin(suggest(actor, request))
+            })),
+        )
+    }
+
+    fn photo_review<C, R>(
+        mut self,
+        institution: [u8; 16],
+        store: Arc<C>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+        suggest: Option<Box<super::Suggest>>,
+    ) -> Self
+    where
+        C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
+        R: Future<Output = ResultFields> + Send + 'static,
+    {
         let mut photos = Photos::new(institution, Some(Arc::<C>::clone(&store)), reader);
+        photos.suggest = suggest;
         photos.matches = Some(Arc::<C>::clone(&store));
         self.photos = Some(Arc::new(photos));
         self.with_capture_writer(store)
@@ -46,6 +87,7 @@ impl AppState {
 enum Pick<T> {
     Photograph,
     Edition,
+    Suggestion,
     Omit,
     Replace(T),
 }
@@ -55,6 +97,7 @@ impl<T> From<Pick<T>> for Choice<T> {
         match value {
             Pick::Photograph => Self::Photograph,
             Pick::Edition => Self::Edition,
+            Pick::Suggestion => Self::Suggestion,
             Pick::Omit => Self::Omit,
             Pick::Replace(v) => Self::Replace(v),
         }

@@ -120,6 +120,9 @@ const LISTS: &[(&str, &str)] = &[
     ),
     // The new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
     ("serial_alerts", crate::serial_alerts::EXPORTED),
+    // The card batches that name them, by number, description and position
+    // (docs/specs/circulation/patron-cards.md, item 33).
+    ("card_batches", crate::card_batches::EXPORTED),
     // The numbers of replaced cards (patrons.md, item 30).
     (
         "former_cards",

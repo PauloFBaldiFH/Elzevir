@@ -393,7 +393,7 @@ fn a_koha_branch_code_becomes_the_prefix_when_it_fits_and_is_free() {
 }
 
 #[test]
-fn migration_180_gives_koha_branches_their_code_as_prefix() {
+fn migration_181_gives_koha_branches_their_code_as_prefix() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let named = |code: &str| elzevir_app::codes::NamedCode {
@@ -414,7 +414,7 @@ fn migration_180_gives_koha_branches_their_code_as_prefix() {
     drop(store);
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     connection
-        .execute_batch("DROP TABLE branch_barcode_prefixes; PRAGMA user_version = 179;")
+        .execute_batch("DROP TABLE branch_barcode_prefixes; PRAGMA user_version = 180;")
         .unwrap();
     drop(connection);
     let store = self::store(&dir);

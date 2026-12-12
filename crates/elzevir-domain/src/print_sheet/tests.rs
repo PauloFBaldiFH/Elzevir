@@ -196,6 +196,35 @@ fn an_adjustment_stays_within_50_mm() {
     assert_eq!(Adjustment::default(), Adjustment::NONE);
 }
 
+/// Patron cards, item 41: the back of a card lands where its front's box lands with the
+/// sheet turned over on its long edge, even when the margins differ, and the adjustment
+/// then moves and grows the back's columns from the back's left edge.
+#[test]
+fn a_back_is_its_fronts_box_reflected_then_adjusted() {
+    let sheet = Sheet::new(SheetDraft {
+        left_margin: um(10_000),
+        ..a4_cards()
+    })
+    .unwrap();
+    let first = sheet.reflected_box(&Adjustment::NONE, 1).unwrap();
+    assert_eq!((first.row, first.column), (1, 2));
+    assert_eq!(first.x, um(114_400));
+    assert_eq!(first.y, um(7_500));
+    let second = sheet.reflected_box(&Adjustment::NONE, 2).unwrap();
+    assert_eq!((second.row, second.column), (1, 1));
+    assert_eq!(second.x, um(18_800));
+    let adjustment = Adjustment::new(um(1_000), um(-500), um(500), um(100)).unwrap();
+    let moved = sheet.reflected_box(&adjustment, 3).unwrap();
+    let front = sheet.label_box(&adjustment, 3).unwrap();
+    assert_eq!((moved.position, moved.row, moved.column), (3, 2, 2));
+    assert_eq!(moved.x, um(114_400 + 1_000 + 500));
+    assert_eq!(
+        (moved.y, moved.width, moved.height),
+        (front.y, front.width, front.height)
+    );
+    assert_eq!(sheet.reflected_box(&Adjustment::NONE, 11), None);
+}
+
 fn length(range: std::ops::RangeInclusive<i64>) -> impl Strategy<Value = Length> {
     range.prop_map(Length::from_micrometres)
 }
@@ -300,6 +329,26 @@ proptest! {
                 plain.y.micrometres() + offset.micrometres() + above * creep.micrometres()
             );
             prop_assert_eq!(moved.width.micrometres(), plain.width.micrometres() + creep.micrometres());
+        }
+    }
+}
+
+proptest! {
+    /// Patron cards, item 41: without an adjustment a back and its front share their row
+    /// and size, and their left edges are as far from the page's two sides.
+    #[test]
+    fn a_back_mirrors_its_front_across_the_page(draft in draft()) {
+        let Ok(sheet) = Sheet::new(draft) else { return Ok(()) };
+        for position in 1..=sheet.positions() {
+            let front = sheet.label_box(&Adjustment::NONE, position).unwrap();
+            let back = sheet.reflected_box(&Adjustment::NONE, position).unwrap();
+            prop_assert_eq!((back.position, back.row), (front.position, front.row));
+            prop_assert_eq!(back.column, draft.columns + 1 - front.column);
+            prop_assert_eq!((back.y, back.width, back.height), (front.y, front.width, front.height));
+            prop_assert_eq!(
+                front.x.micrometres() + front.width.micrometres() + back.x.micrometres(),
+                draft.page_width.micrometres()
+            );
         }
     }
 }

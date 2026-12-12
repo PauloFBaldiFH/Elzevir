@@ -444,14 +444,18 @@ const INDEX_BATCH: NonZeroUsize = NonZeroUsize::new(8192).unwrap();
 
 /// Opens the search index in `data_dir/index`.
 fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
-    let directory = data_dir.join("index");
-    std::fs::create_dir_all(&directory)
-        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
     let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
     let switch = std::env::var("ELZEVIR_SERIAL").ok();
     let parallelism = Parallelism::from_serial_switch(switch.as_deref(), "index", cores);
-    let index = TantivyIndex::open(&directory, parallelism).map_err(|e| e.to_string())?;
-    Ok((index, parallelism))
+    Ok((open_index_with(data_dir, parallelism)?, parallelism))
+}
+
+/// Opens the search index in `data_dir/index`, written with `parallelism`.
+fn open_index_with(data_dir: &Path, parallelism: Parallelism) -> Result<TantivyIndex, String> {
+    let directory = data_dir.join("index");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    TantivyIndex::open(&directory, parallelism).map_err(|e| e.to_string())
 }
 
 /// Opens the acquisitions' search index in `data_dir/index/acquisitions`, inside the
