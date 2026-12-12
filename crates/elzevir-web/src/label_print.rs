@@ -181,12 +181,12 @@ struct Printed {
 }
 
 /// What one print lays out: the sheet, adjustment, design, start and values.
-struct Print {
-    sheet: Sheet,
-    adjustment: Adjustment,
-    design: Design,
-    start: u16,
-    values: Vec<LabelValues>,
+pub(crate) struct Print {
+    pub(crate) sheet: Sheet,
+    pub(crate) adjustment: Adjustment,
+    pub(crate) design: Design,
+    pub(crate) start: u16,
+    pub(crate) values: Vec<LabelValues>,
 }
 
 /// The plan of `print` and its report; `None` when the start is not on the sheet.
@@ -548,10 +548,13 @@ async fn print_page(
 }
 
 /// The response header that counts the print report's lines (item 62).
-const WARNINGS: &str = "x-elzevir-label-warnings";
+pub(crate) const WARNINGS: &str = "x-elzevir-label-warnings";
 
 /// The PDF of `print` and its report, or `None` when the program fails.
-async fn pdf_of(printer: Arc<dyn LabelPrinter>, print: Print) -> Option<(Vec<u8>, PrintReport)> {
+pub(crate) async fn pdf_of(
+    printer: Arc<dyn LabelPrinter>,
+    print: Print,
+) -> Option<(Vec<u8>, PrintReport)> {
     let done = tokio::task::spawn_blocking(move || {
         let (planned, report) = planned(&print, printer.measure())?;
         let pdf = printer.label_pdf(&planned).ok()?;

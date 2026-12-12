@@ -11,6 +11,7 @@ use elzevir_app::batch::{ItemSet, ItemsChange, instances_of, selection};
 use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::{ExportOptions, RecordFormat, export_selection};
+use elzevir_app::listing::FamilyHead;
 use elzevir_app::printing::{self, PrintError};
 use elzevir_app::worklist::{SavedList, SavedListChange, SavedListId, WorkList};
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
@@ -19,6 +20,8 @@ use serde::Deserialize;
 
 use crate::AppState;
 use crate::editing::{apply, authorize};
+use crate::label_print::WARNINGS;
+use crate::quick_labels::{QuickRefusal, defaults_pdf};
 use crate::staff::current_session;
 
 /// Response header naming the Instances left out of an export (lote.md, item 8).
@@ -120,6 +123,12 @@ pub(crate) async fn spine_labels(
     if heads.is_empty() {
         return (StatusCode::BAD_REQUEST, "no family selected").into_response();
     }
+    // The library's own template prints instead of the defaults (labels.md, item 66).
+    if !printer.custom_spine_labels()
+        && let Some(response) = through_defaults(&state, heads.clone()).await
+    {
+        return response;
+    }
     let listing = Arc::clone(&state.inner.staff_ports.listing);
     let typeset = tokio::task::spawn_blocking(move || {
         let families = listing.families(&heads).ok()?;
@@ -156,6 +165,60 @@ pub(crate) async fn spine_labels(
             (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response()
         }
     }
+}
+
+/// The spine labels of the families `heads` through the library's default design and
+/// sheet (labels.md, item 66), with the rules of items 1 to 3; `None` when the defaults
+/// cannot print, so the built-in template does.
+async fn through_defaults(state: &AppState, heads: Vec<FamilyHead>) -> Option<Response> {
+    let listing = Arc::clone(&state.inner.staff_ports.listing);
+    let read = tokio::task::spawn_blocking(move || {
+        listing
+            .families(&heads)
+            .map(|families| printing::call_numbered(&families))
+    })
+    .await;
+    let Ok(Ok((items, without))) = read else {
+        return Some((StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response());
+    };
+    if items.is_empty() {
+        return Some((StatusCode::BAD_REQUEST, "no Item with a call number").into_response());
+    }
+    if items.len() > printing::MAX_LABELS {
+        let error = PrintError::TooMany {
+            count: items.len(),
+            max: printing::MAX_LABELS,
+        };
+        return Some((StatusCode::PAYLOAD_TOO_LARGE, error.to_string()).into_response());
+    }
+    let printed = match defaults_pdf(state, items, 1).await {
+        Ok(printed) => printed,
+        Err(QuickRefusal::NoDefaults) => return None,
+        Err(QuickRefusal::Failed) => {
+            return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        }
+    };
+    Some(
+        (
+            [
+                (header::CONTENT_TYPE, "application/pdf".to_owned()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    "attachment; filename=\"etiquetas.pdf\"".to_owned(),
+                ),
+                (
+                    header::HeaderName::from_static(WITHOUT_CALL_NUMBER),
+                    without.to_string(),
+                ),
+                (
+                    header::HeaderName::from_static(WARNINGS),
+                    printed.warnings.to_string(),
+                ),
+            ],
+            printed.pdf,
+        )
+            .into_response(),
+    )
 }
 
 /// The body of a batch change: the selected families and, per column, `""` to leave it,
