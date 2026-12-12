@@ -268,3 +268,83 @@ fn check_conflicts(db: &Connection, refused: impl Fn() -> bool) {
     assert!(refused());
     db.execute("DELETE FROM loans", []).unwrap();
 }
+
+#[test]
+fn movements_defer_the_whole_item_and_revalidate_incomplete_timelines() {
+    use elzevir_app::{
+        commands::{WriteCommand, WriteRefusal},
+        import::{
+            independent::source_digest,
+            movements::{self, Plan},
+        },
+    };
+    use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, review_movements};
+    let dir = tempfile::tempdir().unwrap();
+    let db = institution(dir.path());
+    let path = dir.path().join("elzevir.db");
+    let command = |source: &str| {
+        let mut plan = Plan::parse(PLAN.as_bytes()).unwrap();
+        plan.source_sha256 = source_digest(source.as_bytes());
+        plan.defer_missing_references = true;
+        movements::Command {
+            origin: "example".into(),
+            document: movements::prepare(source.as_bytes(), plan).unwrap(),
+            zone: jiff::tz::TimeZone::UTC,
+            history_days: None,
+            stamp: String::new(),
+        }
+    };
+    let source = std::str::from_utf8(CSV)
+        .unwrap()
+        .replace("002,0008", "099,0008")
+        .replace("001,0008,back", "001,0008,lent")
+        .replace("2001-03-30T12:00Z[UTC]", "");
+    db.execute(
+        "INSERT INTO item_origins VALUES('example','accession','alias',2)",
+        [],
+    )
+    .unwrap();
+    let aliased = source.replace("001,0008", "001,alias");
+    let mut cmd = command(&aliased);
+    let review = review_movements(&path, 2, &cmd).unwrap();
+    assert_eq!((review.pending.patron, review.pending.same_item), (1, 1));
+    assert_eq!(
+        (review.open, review.identified, review.anonymous),
+        (1, 0, 0)
+    );
+    cmd.stamp = review.stamp;
+    db.execute("UPDATE items SET row_version=row_version+1 WHERE id=2", [])
+        .unwrap();
+    assert_ne!(cmd.stamp, review_movements(&path, 2, &cmd).unwrap().stamp);
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let result = store
+        .submit_as(2, WriteCommand::ImportMovements(Box::new(cmd)))
+        .unwrap()
+        .wait();
+    assert!(matches!(
+        result,
+        Err(elzevir_store::CommandFailed::Rejected(
+            WriteRefusal::MovementImport
+        ))
+    ));
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM movement_receipts", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+
+    let overlaps = |s: &str| {
+        let cmd = command(&s.replace("2001-03-02", "2001-01-12"));
+        assert!(matches!(review_movements(&path, 2, &cmd),Err(e) if e.contains("overlapping")));
+    };
+    overlaps(&aliased);
+    db.execute_batch("INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,returned_at,return_branch_id)
+        VALUES(2,1,'2001-01-12T12:00Z[UTC]','2001-03-03T12:00Z[UTC]',0,'2001-01-13T12:00Z[UTC]',1);").unwrap();
+    assert!(
+        matches!(review_movements(&path, 2, &command(&aliased)), Err(e) if e.contains("overlaps native"))
+    );
+    db.execute("DELETE FROM item_origins WHERE item_id=2", [])
+        .unwrap();
+    overlaps(&source);
+}
