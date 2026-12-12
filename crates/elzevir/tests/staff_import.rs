@@ -1013,6 +1013,12 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool/MARCXML-sample.sql");
     let first = dir.path().join("a");
     let second = dir.path().join("b");
+    let table = dir.path().join("opaque");
+    std::fs::write(
+        &table,
+        b"secret,q\n9780306406157,secret\n9780140328721,a\n9780321496942,b\n",
+    )
+    .unwrap();
     std::fs::write(&first, b"INSERT INTO same VALUES (NULL);").unwrap();
     std::fs::write(&second, b"INSERT INTO same VALUES ('secret'),('001');").unwrap();
     let import = |step| {
@@ -1029,6 +1035,7 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../elzevir-store/tests/data/import-v4/authorities.xml"),
         )
+        .arg(table)
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -1046,6 +1053,7 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
         (0, "sql-values"),
         (1, "marcxml-report"),
         (4, "authority-marcxml"),
+        (5, "columns-csv"),
     ] {
         let digest = manifest["members"][i]["sha256"].as_str().unwrap();
         let output = import("inspect")
@@ -1072,19 +1080,7 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
         let page = submit(&bia, token, 1);
         assert_status(&page, 200);
         assert_eq!(header(&page, "cache-control"), "no-store");
-        let raw = page
-            .split_once("<pre>")
-            .unwrap()
-            .1
-            .split_once("</pre>")
-            .unwrap()
-            .0
-            .replace("&#34;", "\"");
-        assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&raw).unwrap(),
-            cli
-        );
-        assert!(!page.contains("secret"));
+        assert_inspection_page(&page, &cli);
     }
     let dup = manifest["members"][2]["sha256"].as_str().unwrap();
     let run = |digest: &str| {
@@ -1107,10 +1103,42 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     );
 }
 
+fn assert_inspection_page(page: &str, cli: &serde_json::Value) {
+    if cli
+        .pointer("/report/reader")
+        .and_then(serde_json::Value::as_str)
+        == Some("columns")
+    {
+        assert!(!page.contains("9780306406157"));
+        assert!(page.contains("Instance.catalog.isbn"));
+        assert!(
+            page.contains(
+                &elzevir_web_templates::I18n::english()
+                    .unwrap()
+                    .get("import-evidence-likely")
+            )
+        );
+    }
+    let raw = page
+        .split_once("<pre>")
+        .unwrap()
+        .1
+        .split_once("</pre>")
+        .unwrap()
+        .0
+        .replace("&#34;", "\"");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&raw).unwrap(),
+        *cli
+    );
+    assert!(!page.contains("secret"));
+}
+
 fn assert_inspection_counts(cli: &serde_json::Value, i: usize, reader: &str) {
     let (expected_reader, pointer, count) = match i {
         0 => (reader, "/report/tables/same/rows", 2),
         1 => (reader, "/report/proposals", 30),
+        5 => ("columns", "/report/columns/0/valid_isbns", 3),
         _ => ("marc21-authorities", "/report/resolved", 2),
     };
     assert_eq!(

@@ -10,6 +10,7 @@ pub mod batches;
 pub mod biblivre;
 pub mod containers;
 pub mod edits;
+pub mod evidence;
 pub mod independent;
 pub mod inspection;
 pub mod joint_catalog;

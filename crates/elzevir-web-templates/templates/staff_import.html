@@ -84,7 +84,7 @@
       <label for="inspect-source">{{ t.get("import-file") }}</label>
       <select id="inspect-source" name="digest">{% for member in members %}<option value="{{ member.sha256 }}">{{ member.position }} · {{ member.name }}</option>{% endfor %}</select>
       <label for="inspect-reader">{{ t.get("import-inspect-reader") }}</label>
-      <select id="inspect-reader" name="reader"><option value="sql-values">SQL VALUES</option><option value="marcxml-report">{{ t.get("import-inspect-xml") }}</option><option value="authority-marcxml">{{ t.get("import-authority-records") }} · MARCXML</option><option value="authority-iso">{{ t.get("import-authority-records") }} · ISO 2709</option><option value="authority-mrk">{{ t.get("import-authority-records") }} · MRK</option></select>
+      <select id="inspect-reader" name="reader"><option value="sql-values">SQL VALUES</option><option value="columns-csv">{{ t.get("import-evidence-csv") }}</option><option value="columns-semicolon">{{ t.get("import-evidence-semicolon") }}</option><option value="columns-tsv">{{ t.get("import-evidence-tsv") }}</option><option value="marcxml-report">{{ t.get("import-inspect-xml") }}</option><option value="authority-marcxml">{{ t.get("import-authority-records") }} · MARCXML</option><option value="authority-iso">{{ t.get("import-authority-records") }} · ISO 2709</option><option value="authority-mrk">{{ t.get("import-authority-records") }} · MRK</option></select>
       <button type="submit">{{ t.get("import-inspect") }}</button>
     </form>
     <form method="post" action="/equipe/acervo/importar/{{ id }}/leitores">

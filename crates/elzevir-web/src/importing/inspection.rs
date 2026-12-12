@@ -8,6 +8,7 @@ use axum::{
 };
 use elzevir_app::import::{
     batches::{BatchCommand, BatchError, BatchReply, InspectedMember, SourceReview},
+    evidence::{Assessment, Column},
     inspection::{Decision, Reader, Report},
 };
 use elzevir_web_templates::ImportView;
@@ -72,6 +73,13 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
     let mut rows = Vec::new();
     let (counts, headers) = match data.report.inventory {
         Report::Authorities { inventory, .. } => (authority_counts(&inventory, t), Vec::new()),
+        Report::Columns { inventory, .. } => {
+            rows.extend(inventory.columns.iter().take(50).map(|c| column_row(c, t)));
+            (
+                vec![(t.get("import-evidence-data"), inventory.rows)],
+                COLUMN_HEADERS.to_vec(),
+            )
+        }
         Report::SqlValues { tables } => {
             let mut counts = Vec::new();
             for (name, table) in tables {
@@ -148,6 +156,38 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
         rows,
         json,
     })
+}
+
+const COLUMN_HEADERS: [&str; 8] = [
+    "import-columns-header",
+    "import-evidence-filled",
+    "import-evidence-distinct",
+    "import-evidence-zeroes",
+    "import-evidence-label",
+    "import-evidence-isbn",
+    "import-evidence-targets",
+    "import-rel-outcome",
+];
+
+fn column_row(c: &Column, t: &super::I18n) -> Vec<String> {
+    let key = match c.assessment {
+        Assessment::Likely => "import-evidence-likely",
+        Assessment::Ambiguous if c.competing => "import-evidence-competing",
+        Assessment::Ambiguous => "import-evidence-ambiguous",
+        Assessment::Incompatible => "import-evidence-incompatible",
+        Assessment::Unmapped => "import-evidence-unmapped",
+    };
+    vec![
+        c.position.to_string(),
+        c.filled.to_string(),
+        c.distinct
+            .map_or_else(|| t.get("import-evidence-capped"), |n| n.to_string()),
+        c.leading_zeroes.to_string(),
+        c.header_target.clone().unwrap_or_default(),
+        c.valid_isbns.to_string(),
+        c.candidates.join(", "),
+        t.get(key),
+    ]
 }
 
 fn authority_counts(
