@@ -18,6 +18,221 @@ function bindRecentStrip() {
 bindRecentStrip();
 document.addEventListener("elzevir:navigate", bindRecentStrip);
 
+// The cover carousel (cover-carousel.md, items 7 to 13). The server draws every model as a
+// row of links that scrolls; this script shows the buttons, turns Coverflow and Spotlight
+// on, and moves the carousel by buttons, arrow keys, swipes and, when the library asks,
+// by itself every 5 seconds.
+function bindCarousel() {
+  "use strict";
+  const root = document.querySelector("[data-carousel]");
+  const track = root?.querySelector(".carousel-track");
+  const items = track ? [...track.querySelectorAll(".carousel-item")] : [];
+  if (!root || root.dataset.bound || items.length === 0) return;
+  root.dataset.bound = "1";
+  const model = root.dataset.model;
+  const staged = model === "coverflow" || model === "spotlight";
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const status = root.querySelector("[data-carousel-status]");
+  const link = (index) => items[index]?.querySelector(".carousel-link");
+  let current = 0;
+  let picks = [];
+  root.querySelector(".carousel-controls").hidden = false;
+  if (staged) root.classList.add("is-live");
+
+  // The larger picture for the cover in the middle (item 6).
+  const enlarge = (item) => {
+    const img = item?.querySelector("img[data-large]");
+    if (!img) return;
+    img.src = img.dataset.large;
+    img.removeAttribute("data-large");
+  };
+  // Coverflow: the middle cover, with the others turned at its sides; on phones only half
+  // of each neighbour shows (item 13).
+  const place = (item, offset) => {
+    const distance = Math.abs(offset);
+    const side = Math.sign(offset);
+    const narrow = track.clientWidth < 640;
+    const first = narrow ? track.clientWidth / 2 : 130;
+    const shift = distance === 0 ? 0 : side * (first + (distance - 1) * 70);
+    item.style.setProperty("--shift", `${shift}px`);
+    item.style.setProperty("--turn", `${side * -45}deg`);
+    item.style.setProperty("--scale", distance === 0 ? "1" : "0.8");
+    item.style.setProperty("--layer", String(50 - distance));
+    item.classList.toggle("is-far", distance > (narrow ? 1 : 4));
+  };
+  const draw = () => {
+    items.forEach((item, index) => {
+      const here = index === current;
+      item.classList.toggle("is-current", here);
+      if (here) link(index)?.setAttribute("aria-current", "true");
+      else link(index)?.removeAttribute("aria-current");
+      // The covers loop: the last titles wait at the left of the first.
+      let offset = index - current;
+      if (offset > items.length / 2) offset -= items.length;
+      else if (offset < -items.length / 2) offset += items.length;
+      if (model === "coverflow") place(item, offset);
+    });
+    picks.forEach((pick, index) => pick.classList.toggle("is-current", index === current));
+    picks[current]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    enlarge(items[current]);
+  };
+  // `said`: the reader moved it, so the live region tells where it is (item 10).
+  const go = (index, said, focus) => {
+    current = (index + items.length) % items.length;
+    if (staged) draw();
+    else track.scrollTo({ left: items[current].offsetLeft, behavior: reduced.matches ? "auto" : "smooth" });
+    if (focus) link(current)?.focus({ preventScroll: staged });
+    if (said && status) status.textContent = items[current].dataset.position;
+  };
+  // Strip: the first cover in view, since the reader may have scrolled it.
+  const firstShown = () => Math.max(0, items.findIndex((item) => item.offsetLeft >= track.scrollLeft - 4));
+  const atEnd = () => track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+  // `screen`: Strip moves by one screen (item 7); otherwise by one cover. `focus`: the
+  // focus is on a cover, which Strip moves from and which follows the move.
+  const step = (by, said, screen, focus) => {
+    if (staged) {
+      go(current + by, said, focus);
+      return;
+    }
+    const focused = items.findIndex((item) => item.contains(document.activeElement));
+    const first = focus && focused >= 0 ? focused : firstShown();
+    const width = items[0].getBoundingClientRect().width + 16;
+    const count = screen ? Math.max(1, Math.floor(track.clientWidth / width)) : 1;
+    let target = first + by * count;
+    const last = focus && focused >= 0 ? first === items.length - 1 : atEnd();
+    if (by > 0 && last) target = 0;
+    else if (target < 0) target = first === 0 ? items.length - 1 : 0;
+    go(Math.min(target, items.length - 1), said, focus);
+  };
+
+  if (model === "spotlight") {
+    // The row of small covers to pick another (item 7); the links already reach each
+    // title by keyboard, so the row is for pointers only.
+    const row = document.createElement("div");
+    row.className = "carousel-picks";
+    row.setAttribute("aria-hidden", "true");
+    picks = items.map((item, index) => {
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.tabIndex = -1;
+      pick.className = "carousel-pick";
+      const cover = item.querySelector(".cover-stack").cloneNode(true);
+      cover.querySelector("img")?.removeAttribute("data-large");
+      cover.querySelector("img")?.setAttribute("alt", "");
+      pick.append(cover);
+      pick.addEventListener("click", () => go(index, true, false));
+      return pick;
+    });
+    row.append(...picks);
+    track.after(row);
+  }
+
+  root.querySelector(".carousel-controls").addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-carousel-step]") : null;
+    if (button) step(Number(button.dataset.carouselStep), true, true, false);
+  });
+  root.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const onCover = event.target instanceof Element && event.target.closest(".carousel-link");
+    step(event.key === "ArrowRight" ? 1 : -1, true, false, Boolean(onCover));
+  });
+
+  // Coverflow and Spotlight: a cover reached by Tab comes to the middle; a click on a
+  // cover at the side brings it there before its link is followed; a swipe moves.
+  let pressed = false;
+  let swiped = false;
+  let startX = null;
+  if (staged) {
+    track.addEventListener("dragstart", (event) => event.preventDefault());
+    track.addEventListener("pointerdown", (event) => {
+      pressed = true;
+      startX = event.clientX;
+    });
+    track.addEventListener("pointerup", (event) => {
+      const moved = startX === null ? 0 : event.clientX - startX;
+      startX = null;
+      if (Math.abs(moved) < 40) return;
+      swiped = true;
+      step(moved < 0 ? 1 : -1, true, false, false);
+    });
+    track.addEventListener("pointercancel", () => {
+      startX = null;
+      pressed = false;
+    });
+    // A press that ended elsewhere must not keep Tab from bringing covers to the middle.
+    document.addEventListener("keydown", () => {
+      pressed = false;
+    }, true);
+    track.addEventListener("focusin", (event) => {
+      const index = items.findIndex((item) => item.contains(event.target));
+      if (!pressed && index >= 0 && index !== current) go(index, false, false);
+    });
+    track.addEventListener("click", (event) => {
+      pressed = false;
+      const index = items.findIndex((item) => item.contains(event.target));
+      if (swiped || (index >= 0 && index !== current)) event.preventDefault();
+      if (!swiped && index >= 0 && index !== current) go(index, true, false);
+      swiped = false;
+    });
+    window.addEventListener("resize", draw);
+    draw();
+  }
+
+  // Turning by itself (item 9): a Pause button first, kept for the visit; stopped while
+  // the pointer is over the carousel or the focus is inside it; never with reduced motion.
+  if (!("moves" in root.dataset)) return;
+  const pause = root.querySelector("[data-carousel-pause]");
+  const key = "elzevir-carousel-paused";
+  let paused = false;
+  try {
+    paused = sessionStorage.getItem(key) === "1";
+  } catch {
+    // Without storage the choice lasts until the page changes.
+  }
+  let hovered = false;
+  let inside = false;
+  const label = () => {
+    if (!pause) return;
+    pause.textContent = paused ? root.dataset.play : root.dataset.pause;
+    pause.hidden = reduced.matches;
+  };
+  pause?.addEventListener("click", () => {
+    paused = !paused;
+    try {
+      sessionStorage.setItem(key, paused ? "1" : "0");
+    } catch {
+      // As above: the choice still holds on this page.
+    }
+    label();
+  });
+  reduced.addEventListener("change", label);
+  label();
+  root.addEventListener("mouseenter", () => {
+    hovered = true;
+  });
+  root.addEventListener("mouseleave", () => {
+    hovered = false;
+  });
+  root.addEventListener("focusin", () => {
+    inside = true;
+  });
+  root.addEventListener("focusout", (event) => {
+    inside = event.relatedTarget instanceof Node && root.contains(event.relatedTarget);
+  });
+  const timer = window.setInterval(() => {
+    if (!root.isConnected) {
+      window.clearInterval(timer);
+      return;
+    }
+    if (paused || hovered || inside || reduced.matches || document.hidden) return;
+    step(1, false, false, false);
+  }, 5000);
+}
+bindCarousel();
+document.addEventListener("elzevir:navigate", bindCarousel);
+
 // The address of the advanced search of `scope`.
 function advancedUrl(scope) {
   return scope === "repositorios" ? "/search?escopo=repositorios&advanced=1" : "/search?advanced=1";
@@ -136,6 +351,8 @@ function coverLoaded(img) {
 }
 function coverFailed(img) {
   "use strict";
+  // A picture that names its link leaves its text behind (cover-carousel.md, item 8).
+  if (img.alt && img.closest(".carousel-link")) img.before(Object.assign(document.createElement("span"), { className: "visually-hidden", textContent: img.alt }));
   const sketched = img.closest(".cover-stack.has-sketch");
   if (sketched) {
     sketched.classList.add("is-failed");

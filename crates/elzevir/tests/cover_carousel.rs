@@ -1,23 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The titles of the home carousel, from the store through the index
 //! (docs/specs/opac/cover-carousel.md, items 1 to 5 and edge cases 1 to 3): which
-//! Instances count, and that covers, outside addresses and Item statuses reindex them.
-//! The catalog is fictional and the covers are drawn here.
+//! Instances count, and that covers, outside addresses and Item statuses reindex them;
+//! and the carousel the OPAC home draws (items 6 to 11). The catalog is fictional and
+//! the covers are drawn here.
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
 )]
 
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use elzevir_app::appearance::{AppearanceCommand, AppearanceSettings};
 use elzevir_app::carousel::{
-    Carousel, CarouselCount, CarouselRead, CarouselSettings, CarouselSource, ReadSource,
+    Carousel, CarouselCount, CarouselModel, CarouselRead, CarouselSettings, CarouselSource,
+    HomeCarousel, ReadSource,
 };
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::cover_lookup::{CoverLink, FoundCover, LinkSource, Looked};
 use elzevir_app::covers::{CoverCommand, CoverLibrary, CoverOutput, CoverSource, prepare};
 use elzevir_app::item_status::{ItemStatusChange, StatusKind};
+use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::record_lists::ListId;
 use elzevir_app::search::{IndexOptions, index_pending};
@@ -25,9 +32,13 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_search::TantivyIndex;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
+use elzevir_web_templates::I18n;
+use http_body_util::BodyExt;
 use image::codecs::png::PngEncoder;
 use image::{DynamicImage, ImageBuffer, Rgb};
 use jiff::Timestamp;
+use tower::ServiceExt;
 
 const CATALOGUER: StaffId = StaffId(1);
 
@@ -42,7 +53,7 @@ fn library() -> (tempfile::TempDir, ElzevirStore, TantivyIndex) {
     db.execute_batch(
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture');
          INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'cataloguing'),
-                                              (1, 'circulation');
+                                              (1, 'circulation'), (1, 'administration');
          INSERT INTO branches (id, name) VALUES (1, 'Central');
          INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
          WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM n WHERE id < 8)
@@ -197,26 +208,26 @@ fn a_cover_or_an_item_that_changes_moves_its_title_after_the_index_commits() {
     assert_eq!(read(), [7, 4, 3, 2]);
     // Removing the only kept cover takes the title out too.
     let cover = store.covers(InstanceId(3)).unwrap()[0].id;
-    store
-        .change(
-            CATALOGUER,
-            CoverCommand::Remove {
-                instance: InstanceId(3),
-                cover,
-            },
-        )
-        .unwrap();
+    CoverLibrary::change(
+        &store,
+        CATALOGUER,
+        CoverCommand::Remove {
+            instance: InstanceId(3),
+            cover,
+        },
+    )
+    .unwrap();
     catch_up(&store, &index);
     assert_eq!(read(), [7, 4, 2]);
     // And removing an outside address.
-    store
-        .change(
-            CATALOGUER,
-            CoverCommand::RemoveLink {
-                instance: InstanceId(2),
-            },
-        )
-        .unwrap();
+    CoverLibrary::change(
+        &store,
+        CATALOGUER,
+        CoverCommand::RemoveLink {
+            instance: InstanceId(2),
+        },
+    )
+    .unwrap();
     catch_up(&store, &index);
     assert_eq!(read(), [7, 4]);
 }
@@ -261,4 +272,189 @@ fn a_published_list_gives_its_titles_in_its_order_and_a_hidden_one_is_skipped() 
     let draft = from(2, 4);
     assert_eq!(draft.source, ReadSource::ListGone(ListId(2)));
     assert_eq!(titles(&draft), [7, 4, 2, 1]);
+}
+
+struct NoCounters;
+
+impl MemoryProbe for NoCounters {
+    fn report(&self) -> MemoryReport {
+        MemoryReport {
+            allocator: "system",
+            counters: None,
+        }
+    }
+}
+
+/// The OPAC home of `store`, with the outside sources `links` turned on.
+fn home(store: &Arc<ElzevirStore>, index: &Arc<TantivyIndex>, links: Vec<LinkSource>) -> String {
+    let config = WebConfig {
+        cover_links: links,
+        ..WebConfig::default()
+    };
+    let state = AppState::new(
+        Arc::clone(store) as _,
+        Arc::new(NoCounters),
+        OpacPorts {
+            catalog: Arc::clone(store) as _,
+            index: Arc::clone(index) as _,
+        },
+        StaffPorts {
+            listing: Arc::clone(store) as _,
+            records: Arc::clone(store) as _,
+            editor: Arc::clone(store) as _,
+            suggestions: Arc::clone(store) as _,
+            items: Arc::clone(store) as _,
+            statements: Arc::clone(store) as _,
+            history: Arc::clone(store) as _,
+            authorities: Arc::clone(store) as _,
+            work_lists: Arc::clone(store) as _,
+        },
+        I18n::english().unwrap(),
+        config,
+    )
+    .with_library_lists(Arc::clone(store) as _)
+    .with_covers(Arc::clone(store) as _)
+    .with_appearance(Arc::clone(store) as _);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let response = router(state)
+            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        String::from_utf8(bytes.to_vec()).unwrap()
+    })
+}
+
+/// The Instances the carousel links to, in order.
+fn linked_titles(page: &str) -> Vec<i64> {
+    page.split("class=\"carousel-link\" href=\"/record/")
+        .skip(1)
+        .map(|rest| rest.split_once('"').unwrap().0.parse().unwrap())
+        .collect()
+}
+
+/// Every address the page loads a picture or script from, or keeps for a larger cover.
+fn loaded(page: &str) -> Vec<&str> {
+    ["src=\"", "data-large=\""]
+        .into_iter()
+        .flat_map(|attribute| page.split(attribute).skip(1))
+        .map(|rest| rest.split_once('"').unwrap().0)
+        .collect()
+}
+
+#[test]
+fn the_home_draws_the_carousel_from_the_server_and_the_sources_turned_on() {
+    let (_dir, store, index) = library();
+    covered(&store, &index);
+    let (store, index) = (Arc::new(store), Arc::new(index));
+    let page = home(&store, &index, vec![LinkSource::Google, LinkSource::Amazon]);
+    assert!(
+        page.contains("data-carousel data-model=\"strip\" data-pause"),
+        "{page}"
+    );
+    assert!(!page.contains("data-moves"), "{page}");
+    assert!(page.contains("aria-roledescription=\"carousel\""), "{page}");
+    assert!(page.contains(">New on the shelves</h2>"), "{page}");
+    assert!(!page.contains("recent-strip"), "{page}");
+    assert_eq!(linked_titles(&page), [7, 4, 2, 1]);
+    // Item 8: the title is the picture's text; item 10: where each cover is.
+    assert!(page.contains("alt=\"Obra fictícia 7\""), "{page}");
+    assert!(page.contains("data-position=\"Title 1 of 4\""), "{page}");
+    assert!(page.contains("data-position=\"Title 4 of 4\""), "{page}");
+    // Item 6: the server's own thumbnail and image, and the outside addresses at both
+    // sizes, loaded without a referrer, over the sketch.
+    let cover = store.covers(InstanceId(7)).unwrap()[0].id;
+    assert!(
+        page.contains(&format!("src=\"{}\"", cover.thumbnail_url())),
+        "{page}"
+    );
+    assert!(
+        page.contains(&format!("data-large=\"{}\"", cover.url())),
+        "{page}"
+    );
+    assert!(page.contains("zoom=5"), "{page}");
+    assert!(page.contains("zoom=1"), "{page}");
+    assert!(page.contains("8571647593.01.MZZZZZZZ.jpg"), "{page}");
+    assert_eq!(
+        page.matches("referrerpolicy=\"no-referrer\" data-cover")
+            .count(),
+        4
+    );
+    assert_eq!(
+        page.matches("class=\"cover-stack carousel-cover").count(),
+        4
+    );
+    // Doc 03, 9.12: no picture comes from a host other than the server and the sources
+    // turned on.
+    for address in loaded(&page) {
+        assert!(
+            address.starts_with('/')
+                || address.starts_with("https://books.google.com/")
+                || address.starts_with("https://images-na.ssl-images-amazon.com/"),
+            "{address}"
+        );
+    }
+    // Item 5 and edge case 11: with Amazon off, 3 titles leave the text strip, and the
+    // home asks Amazon for nothing.
+    let strip = home(&store, &index, vec![LinkSource::Google]);
+    assert!(!strip.contains("data-carousel"), "{strip}");
+    assert!(strip.contains("id=\"recent-strip\""), "{strip}");
+    assert!(!strip.contains("amazon"), "{strip}");
+}
+
+#[test]
+fn the_home_carousel_follows_the_model_source_and_motion_the_library_set() {
+    let (dir, store, index) = library();
+    covered(&store, &index);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    // Added last first: 1, 4, 2, 7; 6 is hidden and 3 has no cover.
+    db.execute_batch(
+        "INSERT INTO record_lists (id, name, sort, published, created_at, changed_at)
+             VALUES (1, 'Leituras de verão', 'added', 1, 1800000000, 1800000600);
+         INSERT INTO record_list_entries (list_id, instance_id, added_at)
+             VALUES (1, 7, 1800000050), (1, 3, 1800000100), (1, 2, 1800000200),
+                    (1, 4, 1800000400), (1, 1, 1800000500), (1, 6, 1800000600);",
+    )
+    .unwrap();
+    let row_version = AppearanceSettings::appearance(&store).unwrap().row_version;
+    let carousel = HomeCarousel {
+        model: CarouselModel::Coverflow,
+        settings: CarouselSettings {
+            source: CarouselSource::List(ListId(1)),
+            count: CarouselCount::new(4).unwrap(),
+        },
+        moves: true,
+    };
+    AppearanceSettings::change(
+        &store,
+        CATALOGUER,
+        AppearanceCommand::Carousel {
+            carousel,
+            row_version,
+        },
+    )
+    .unwrap();
+    let (store, index) = (Arc::new(store), Arc::new(index));
+    let page = home(&store, &index, vec![LinkSource::Google, LinkSource::Amazon]);
+    assert!(
+        page.contains("data-carousel data-model=\"coverflow\" data-moves data-pause=\"Pause\" data-play=\"Play\""),
+        "{page}"
+    );
+    assert!(page.contains(">Leituras de verão</h2>"), "{page}");
+    assert_eq!(linked_titles(&page), [1, 4, 2, 7]);
+    // Item 9: the Pause button comes first, before previous and next.
+    let pause = page.find("data-carousel-pause>Pause</button>").unwrap();
+    assert!(
+        pause < page.find("data-carousel-step=\"-1\"").unwrap(),
+        "{page}"
+    );
+    // Item 11: the buttons wait for the script.
+    assert!(
+        page.contains("<div class=\"carousel-controls\" hidden>"),
+        "{page}"
+    );
 }

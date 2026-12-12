@@ -57,6 +57,7 @@ mod history;
 mod hold_history;
 mod hold_reasons;
 mod holds_to_pull;
+mod home_carousel;
 mod host_choice;
 mod host_field;
 mod host_parts;
