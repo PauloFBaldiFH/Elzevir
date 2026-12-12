@@ -915,6 +915,14 @@ items-add-count = Rows
 items-add-inventory = First inventory number
 items-add-step = Step
 items-add-rows = Add rows
+items-copies-skipped = { $count ->
+    [one] One barcode was taken by another Item and was passed over.
+   *[other] { $count } barcodes were taken by other Items and were passed over.
+}
+items-copies-error-bad-start = Type the barcode of the first new copy, up to 64 characters.
+items-copies-error-bad-count = Add between 1 and 500 rows at once.
+items-copies-error-no-number = This barcode has no number at its end to continue.
+items-copies-error-too-many-taken = 10,000 barcodes from this one on were tried and too many are taken. Start from another barcode.
 items-save = Save
 items-describe = Full description of the item
 items-close = Close

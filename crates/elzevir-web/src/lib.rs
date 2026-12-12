@@ -73,6 +73,7 @@ mod inventory_snapshot;
 mod item_batch_change;
 mod item_batch_delete;
 mod item_batches;
+mod item_copies;
 mod item_delete;
 mod item_move;
 mod item_status;

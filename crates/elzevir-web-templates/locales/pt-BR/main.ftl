@@ -3115,6 +3115,15 @@ items-add-count = Linhas
 items-add-inventory = Primeiro número de tombo
 items-add-step = Incremento
 items-add-rows = Adicionar linhas
+items-copies-skipped = { $count ->
+    [0] Nenhum código de barras estava em uso.
+    [one] Um código de barras já era de outro exemplar e foi pulado.
+   *[other] { $count } códigos de barras já eram de outros exemplares e foram pulados.
+}
+items-copies-error-bad-start = Digite o código de barras do primeiro exemplar novo, com até 64 caracteres.
+items-copies-error-bad-count = Adicione de 1 a 500 linhas de uma vez.
+items-copies-error-no-number = Este código de barras não tem número no fim para continuar.
+items-copies-error-too-many-taken = Foram tentados 10.000 códigos a partir deste e muitos já estão em uso. Comece de outro código.
 items-save = Salvar
 items-describe = Descrição completa do exemplar
 items-close = Fechar

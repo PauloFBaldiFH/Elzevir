@@ -106,7 +106,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
 34. In the grid, "+N rows" ([items](items.md), item 22) gets a starting barcode with an increment, next to the starting accession number. The new rows inherit from the last row, as today.
 35. **The next barcode** follows Koha's rule for its default `autoBarcode` format (`C4::Barcodes::next_value`): the last run of digits is the counter. It grows by one and keeps its width (`ABC0099` gives `ABC0100`); a run of nines widens (`ABC99` gives `ABC100`). A barcode with no digit at the end cannot be continued and is refused, as Koha refuses with `no_next_barcode`.
-36. **Barcodes already used** are skipped, as Koha does: the next free barcode is taken, and the grid says how many it skipped. The server gives the free barcodes, `GET /equipe/acervo/exemplares/codigos?de=ABC0099&quantos=20`, so the grid never saves a taken one. It tries at most 10,000 barcodes, and refuses past that.
+36. **Barcodes already used** are skipped, as Koha does: the starting barcode is the first new copy's when it is free (Koha's `additem.pl` puts the typed barcode on the first copy), a taken one is passed over and the count goes on from it, and the grid says how many it skipped. A barcode is taken when an Item has it in any case, as Koha's database finds it. The server gives the free barcodes, `GET /equipe/acervo/exemplares/codigos?de=ABC0099&quantos=20`, to staff with the cataloguing permission, so the grid never saves a taken one: `200` with the barcodes, the number skipped and the message, or `422` with the reason (`bad-start`, `bad-count`, `no-number`, `too-many-taken`). It tries at most 10,000 barcodes, and refuses past that (Koha keeps trying and can loop for ever).
 37. The copy number also grows when it holds digits only (Koha: `$copynumber++` when it matches `^\d+$`).
 38. At most 500 copies at once, the grid's batch limit ([items](items.md), item 11). Koha caps at 1,000.
 
@@ -136,7 +136,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 10. Deleting both Items of a record that has a record-level hold deletes the first and refuses the second (`last_item_for_hold`).
 11. A deleted Item's ended loans still show its barcode and title in the reports, read from `deleted_items`.
 12. With "Also delete records" ticked, an Instance with a subscription loses its Items and is kept, listed with "has a subscription".
-13. `ABC0099` with 3 copies, when `ABC0101` is taken, gives `ABC0100`, `ABC0102` and `ABC0103`, and says one barcode was skipped.
+13. `ABC0099` with 3 copies, when `ABC0100` is taken, gives `ABC0099`, `ABC0101` and `ABC0102`, and says one barcode was skipped. When `ABC0099` itself is taken, the copies start at `ABC0100`.
 14. `ABC` with 2 copies is refused: "this barcode has no number at its end to continue".
 
 ## 3. Origin in Koha

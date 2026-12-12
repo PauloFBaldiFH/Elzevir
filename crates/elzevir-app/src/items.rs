@@ -327,6 +327,14 @@ pub trait ItemGridSource: Send + Sync {
         &self,
         list: &crate::item_list::ItemList,
     ) -> Result<Vec<crate::item_list::ListLine>, CatalogReadError>;
+
+    /// The stored barcodes that start with `head`, regardless of case; it may give more
+    /// (docs/specs/catalog/item-batches.md, item 36).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn barcodes_starting(&self, head: &str) -> Result<Vec<String>, CatalogReadError>;
 }
 
 /// A cell that names a registry row by its id: empty is `None`, anything but a positive
