@@ -447,10 +447,16 @@ where
 }
 
 async fn reading(app: &Router, cookie: &str, csrf: &str) -> String {
+    #[derive(serde::Deserialize)]
+    struct Reading {
+        id: String,
+        lookup: bool,
+    }
     let response = send(app, upload(cookie, csrf, &[b"\xff\xd8\xffphoto"])).await;
-    let data: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
-    assert_eq!(data["lookup"], true);
-    data["id"].as_str().unwrap().to_owned()
+    assert_eq!(response.status(), StatusCode::OK);
+    let data: Reading = serde_json::from_str(&body(response).await).unwrap();
+    assert!(data.lookup);
+    data.id
 }
 
 #[tokio::test]
@@ -458,7 +464,7 @@ async fn staff_check_only_the_selected_isbn_in_their_own_reading() {
     use elzevir_app::capture_lookup::LocalCandidate;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let calls = Arc::new(AtomicUsize::new(0));
-    let count = calls.clone();
+    let count = Arc::clone(&calls);
     let catalog = Catalog(move |key: &str| {
         count.fetch_add(1, Ordering::Relaxed);
         assert_eq!(key, "9780306406157");
@@ -591,7 +597,7 @@ async fn discarding_during_a_lookup_prevents_a_late_result() {
     let (release, wait) = std::sync::mpsc::channel();
     let wait = std::sync::Mutex::new(wait);
     let started = Arc::new(tokio::sync::Notify::new());
-    let signal = started.clone();
+    let signal = Arc::clone(&started);
     let catalog = Catalog(move |_: &str| {
         signal.notify_one();
         wait.lock().unwrap().recv().unwrap();
