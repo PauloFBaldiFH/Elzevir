@@ -405,10 +405,21 @@ pub enum WorkRelation {
     Subject,
     /// Agents credited through any contribution to the Work.
     Agent,
+    /// Agents credited through a primary contribution to the Work.
+    PrimaryAgent,
 }
 
 impl WorkRelation {
-    const ALL: [Self; 2] = [Self::Subject, Self::Agent];
+    const ALL: [Self; 3] = [Self::Subject, Self::Agent, Self::PrimaryAgent];
+
+    /// Identifier domain of the list edited for this relationship.
+    #[must_use]
+    pub const fn target(self) -> Field {
+        match self {
+            Self::Subject => Field::SubjectId,
+            Self::Agent | Self::PrimaryAgent => Field::AgentId,
+        }
+    }
 
     /// Stable SQL function and saved block name.
     #[must_use]
@@ -416,6 +427,7 @@ impl WorkRelation {
         match self {
             Self::Subject => "has_any_subject",
             Self::Agent => "has_any_agent",
+            Self::PrimaryAgent => "has_any_primary_agent",
         }
     }
 
@@ -433,6 +445,7 @@ impl WorkRelation {
         match self {
             Self::Subject => Predicate::HasAnySubject(list),
             Self::Agent => Predicate::HasAnyAgent(list),
+            Self::PrimaryAgent => Predicate::HasAnyPrimaryAgent(list),
         }
     }
 }
