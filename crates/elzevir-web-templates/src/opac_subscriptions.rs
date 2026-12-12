@@ -2,7 +2,7 @@
 //! A subscription in the "Subscriptions" section of an OPAC record
 //! (docs/specs/serials/history-and-alerts.md, item 10).
 
-use crate::{I18n, IssueRow, SubscriptionFact};
+use crate::{AlertOffer, I18n, IssueRow, SubscriptionFact};
 
 /// A subscription as the OPAC record shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +19,8 @@ pub struct OpacSubscriptionView {
     pub latest_text: String,
     /// Its latest issues, newest first.
     pub latest: Vec<IssueRow>,
+    /// The alert button, when it offers alerts (item 20).
+    pub alert: Option<AlertOffer>,
 }
 
 /// `GET /record/{id}/issues`: a title's subscriptions in short, then every issue by year
@@ -49,6 +51,8 @@ pub struct OpacIssueSummary {
     pub library: String,
     /// Shelving place, note, dates, lists and the issues summary, those it has.
     pub facts: Vec<SubscriptionFact>,
+    /// The alert button, when it offers alerts (item 20).
+    pub alert: Option<AlertOffer>,
 }
 
 /// One year of issues (Koha's full view).

@@ -1,0 +1,29 @@
+{# Confirming a new-issue alert (docs/specs/serials/history-and-alerts.md, item 20). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-serial-alert-ask-title") }}{% endblock %}
+{% block content %}
+<div class="content-reading opac-serial-alert-ask">
+<p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a> · <a href="/conta/avisos-de-fasciculos">{{ t.get("opac-serial-alerts-title") }}</a></p>
+<h1>{{ t.get("opac-serial-alert-ask-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<dl class="account-facts">
+  <dt>{{ t.get("opac-serial-alerts-record") }}</dt><dd><a href="{{ record_url }}">{{ title }}</a></dd>
+  <dt>{{ t.get("subscription-page-branch") }}</dt><dd>{{ library }}</dd>
+</dl>
+{% if asked %}
+<form class="panel opac-own-form" method="post" action="/conta/avisos-de-fasciculos/parar">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="assinatura" value="{{ subscription }}"><input type="hidden" name="voltar" value="{{ back }}">
+  <p>{{ t.get("opac-serial-alert-asked") }}</p>
+  <button type="submit">{{ t.get("opac-serial-alert-stop") }}</button> <a href="{{ back }}">{{ t.get("opac-serial-alert-back") }}</a>
+</form>
+{% else if offered %}
+<form class="panel opac-own-form" method="post" action="/conta/avisos-de-fasciculos/pedir">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="assinatura" value="{{ subscription }}"><input type="hidden" name="voltar" value="{{ back }}">
+  <p>{{ t.get("opac-serial-alert-ask-question") }}</p>
+  <button type="submit">{{ t.get("opac-serial-alert-confirm") }}</button> <a href="{{ back }}">{{ t.get("opac-serial-alert-cancel") }}</a>
+</form>
+{% else %}
+<p><a href="{{ back }}">{{ t.get("opac-serial-alert-back") }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

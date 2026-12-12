@@ -1,0 +1,9 @@
+{# A subscription's alert button (docs/specs/serials/history-and-alerts.md, item 20). #}
+<div class="subscription-alert">{% match offer %}
+{% when AlertOffer::SignIn { url } %}<a class="tool-btn" href="{{ url }}">{{ t.get("opac-serial-alert-sign-in") }}</a>
+{% when AlertOffer::Ask { url } %}<a class="tool-btn" href="{{ url }}">{{ t.get("opac-serial-alert-ask") }}</a>
+{% when AlertOffer::Asked { subscription, back, csrf } %}<form class="subscription-alert-stop" method="post" action="/conta/avisos-de-fasciculos/parar">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="assinatura" value="{{ subscription }}"><input type="hidden" name="voltar" value="{{ back }}">
+  <span class="subscription-alert-asked">{{ t.get("opac-serial-alert-asked") }}</span> <button type="submit">{{ t.get("opac-serial-alert-stop") }}</button>
+</form>
+{% endmatch %}</div>

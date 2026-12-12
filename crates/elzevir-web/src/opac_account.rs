@@ -211,6 +211,8 @@ pub(crate) async fn account(
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
+        serial_alerts: (state.serial_alerts.is_some() && state.subscriptions.is_some())
+            .then_some("/conta/avisos-de-fasciculos"),
     }))
 }
 

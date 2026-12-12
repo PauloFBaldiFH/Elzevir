@@ -571,21 +571,29 @@ fn results_page<'a>(
 }
 
 /// `GET /record/{id}`.
-pub(crate) async fn record(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+pub(crate) async fn record(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
     let Ok(id) = id.parse::<i64>().map(InstanceId) else {
         return not_found(&state);
     };
-    record_page(state, id, None).await
+    record_page(state, &headers, id, None).await
 }
 
 /// The record page of `id` with the "Digital files" block of `deposit`, or, without one,
 /// of the Instance's published deposit read now (docs/specs/repository/deposit.md, stage
-/// 5, items 9 and 10).
+/// 5, items 9 and 10). The request's `headers` say who reads it, for the alert buttons of
+/// its subscriptions (docs/specs/serials/history-and-alerts.md, item 20).
 pub(crate) async fn record_page(
     state: AppState,
+    headers: &HeaderMap,
     id: InstanceId,
     deposit: Option<DepositPage>,
 ) -> Response {
+    let reader = crate::serials::opac_alerts::Reader::of(&state, headers);
+    let signed_in = reader.signed_in();
     let worker_state = state.clone();
     let rendered = tokio::task::spawn_blocking(move || {
         let Some((record, items, family)) = rendered_record(&worker_state, id)? else {
@@ -595,7 +603,7 @@ pub(crate) async fn record_page(
         let covers = record_covers(&worker_state, id);
         let hosts = crate::opac_hosts::record_hosts(&worker_state, id);
         let subscriptions =
-            crate::serials::opac_subscriptions::record_subscriptions(&worker_state, id);
+            crate::serials::opac_subscriptions::record_subscriptions(&worker_state, id, reader);
         let family = family
             .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
         Ok::<_, ()>(Some((
@@ -610,7 +618,7 @@ pub(crate) async fn record_page(
     match rendered {
         Ok(Ok(Some((record, items, family, deposit, (covers, hosts, subscriptions))))) => {
             let t = &state.inner.i18n;
-            render(&OpacRecord {
+            let page = render(&OpacRecord {
                 t,
                 title: &record.title,
                 work_id: record.work.0,
@@ -639,7 +647,13 @@ pub(crate) async fn record_page(
                 hosts: hosts.hosts,
                 parts: hosts.parts,
                 subscriptions,
-            })
+            });
+            // A patron's own alert buttons are never kept by a cache.
+            if signed_in {
+                crate::patron_login::no_store(page)
+            } else {
+                page
+            }
         }
         Ok(Ok(None)) => not_found(&state),
         _ => unavailable(),
