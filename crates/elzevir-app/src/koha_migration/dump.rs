@@ -356,6 +356,8 @@ pub(super) enum Table {
     PrintProfiles,
     /// `creator_layouts`, the label and card layouts (labels.md, item 50).
     LabelLayouts,
+    /// `creator_batches`, the label and card batches (labels.md, item 67).
+    LabelBatches,
     /// `virtualshelves`, the lists (lists.md, item 30).
     Lists,
     /// `virtualshelfcontents`, their titles.
@@ -416,6 +418,17 @@ const LABEL_LAYOUTS: &[&str] = &[
     "callnum_split",
     "text_justify",
     "format_string",
+    "creator",
+];
+
+/// The columns of `creator_batches` the switch reads (labels.md, item 67): `branch_code` is
+/// not brought, and `borrower_number` is the card batches' (part e).
+const LABEL_BATCHES: &[&str] = &[
+    "label_id",
+    "batch_id",
+    "description",
+    "item_number",
+    "timestamp",
     "creator",
 ];
 
@@ -718,6 +731,7 @@ impl Table {
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
+            Self::LabelBatches => LABEL_BATCHES,
             Self::Lists => LISTS,
             Self::ListEntries => &["shelfnumber", "biblionumber", "dateadded", "borrowernumber"],
             Self::ListShares => &[
@@ -799,6 +813,7 @@ impl Table {
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
+            Self::LabelBatches => "label_id",
             Self::Lists | Self::ListEntries => "shelfnumber",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
@@ -961,6 +976,7 @@ impl Target for KohaTables {
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
+            "creator_batches" => Some(Table::LabelBatches),
             "virtualshelves" => Some(Table::Lists),
             "virtualshelfcontents" => Some(Table::ListEntries),
             "virtualshelfshares" => Some(Table::ListShares),
