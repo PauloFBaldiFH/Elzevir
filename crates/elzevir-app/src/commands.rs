@@ -777,6 +777,13 @@ impl WriteCommand {
                 granted.contains(&Permission::Cataloguing)
                     && granted.contains(&Permission::Circulation)
             }
+            // Deleting the records left without Items needs the cataloguing permission too,
+            // as Koha shows `del_records` only with `edit_catalogue` (item-batches.md,
+            // item 31).
+            Self::Catalog(CatalogCommand::DeleteItems(deletion)) if deletion.delete_empty => {
+                granted.contains(&Permission::DeleteItems)
+                    && granted.contains(&Permission::Cataloguing)
+            }
             _ => granted.contains(&self.permission()),
         }
     }
@@ -861,6 +868,28 @@ mod tests {
             permissions: BTreeSet::new(),
         });
         assert_eq!(account.permission(), Permission::StaffAccounts);
+    }
+
+    #[test]
+    fn deleting_the_empty_records_needs_cataloguing_as_well() {
+        use crate::item_deletion::ItemDeletion;
+        let deletion = ItemDeletion::new(vec![elzevir_domain::catalog::ItemId(1)]).unwrap();
+        let items = WriteCommand::Catalog(CatalogCommand::DeleteItems(deletion.clone()));
+        let records = WriteCommand::Catalog(CatalogCommand::DeleteItems(deletion.deleting_empty()));
+        let deleter: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::DeleteItems].into();
+        let both: BTreeSet<Permission> = [
+            Permission::StaffInterface,
+            Permission::DeleteItems,
+            Permission::Cataloguing,
+        ]
+        .into();
+        let cataloguer: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::Cataloguing].into();
+        assert!(items.allowed(&deleter));
+        assert!(!records.allowed(&deleter));
+        assert!(records.allowed(&both));
+        assert!(!records.allowed(&cataloguer));
     }
 
     #[test]

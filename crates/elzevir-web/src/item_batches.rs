@@ -226,7 +226,7 @@ async fn shown_list(state: &AppState, session: &ActiveSession, posted: &Posted) 
     let shown = Shown {
         report: Some(report),
         change,
-        deletion: crate::item_batch_delete::form_of(t, session, &found, false),
+        deletion: crate::item_batch_delete::form_of(t, session, &found, false, false),
         ..Shown::default()
     };
     page(state, session, posted, shown, StatusCode::OK)

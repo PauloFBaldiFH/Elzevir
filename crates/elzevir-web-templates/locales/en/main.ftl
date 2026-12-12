@@ -5239,6 +5239,28 @@ item-batches-refusals-last-item-for-hold = { $count ->
    *[other] { $count } last Items of records with holds
 }
 item-batches-refusals-in-transit = { $count } in transit
+item-batches-delete-empty = Also delete records left without Items
+item-batches-delete-empty-hint = A record whose last Item this list deletes goes too, with its Work when nothing else is left of it. A record with a subscription, a host or part link, a deposit in the repository, or that another description links to is kept, and the result says why.
+item-batches-records = Records left without Items
+item-batches-record = Record
+item-batches-record-detail = What happened
+item-batches-records-deleted-count = { $count ->
+    [one] 1 record deleted
+   *[other] { $count } records deleted
+}
+item-batches-records-kept-count = { $count ->
+    [one] 1 record kept
+   *[other] { $count } records kept
+}
+item-batches-records-summary = { $deleted }, { $kept }
+item-batches-record-deleted = Deleted
+item-batches-record-deleted-detail = Kept among the deleted records, with its MARC.
+item-batches-record-work-deleted = Kept among the deleted records, with its MARC. Its Work went too, as nothing else was left of it.
+item-batches-record-kept = Kept
+item-batches-keep-subscription = It has a subscription
+item-batches-keep-host-or-part = It hosts parts or is a part of another record
+item-batches-keep-deposit = It has a deposit in the digital repository
+item-batches-keep-linked = Another description links to this record
 
 capture-photos-open = Read photographs
 capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.

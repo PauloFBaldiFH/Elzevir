@@ -27,6 +27,28 @@
     </tbody>
   </table>
   </div>
+  {% if !done.records.is_empty() %}
+  <h3 id="item-batch-records-title">{{ t.get("item-batches-records") }}</h3>
+  <p class="codes-alert codes-saved" role="status">{{ done.records_summary }}</p>
+  <div class="item-batch-scroll">
+  <table class="currency-table item-batch-table" aria-labelledby="item-batch-records-title">
+    <thead><tr>
+      <th scope="col">{{ t.get("item-batches-record") }}</th>
+      <th scope="col">{{ t.get("item-batches-outcome") }}</th>
+      <th scope="col">{{ t.get("item-batches-record-detail") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in done.records %}
+    <tr class="item-batch-{{ row.kind }}">
+      <th scope="row">{{ row.label }}</th>
+      <td><span class="currency-state item-batch-state-{{ row.kind }}">{{ row.outcome }}</span></td>
+      <td>{{ row.detail }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
 </section>
 {% endif %}
 <section class="currency-form item-batch-list" aria-labelledby="item-batch-list-title">
@@ -163,8 +185,14 @@
   <h2 id="item-batch-delete-title">{{ t.get("item-batches-delete") }}</h2>
   <p class="form-hint">{{ t.get("item-batches-delete-hint") }}</p>
   {% if form.confirming %}<p class="codes-alert codes-refused" role="alert">{{ form.question }}</p>{% endif %}
+  {% if form.offers_records %}
+  <p class="item-batch-delete-empty">
+    <label><input type="checkbox" name="delete_empty" value="1" form="item-batch-delete-form" aria-describedby="item-batch-delete-empty-hint"{% if form.delete_empty %} checked{% endif %}> {{ t.get("item-batches-delete-empty") }}</label>
+    <span class="form-hint" id="item-batch-delete-empty-hint">{{ t.get("item-batches-delete-empty-hint") }}</span>
+  </p>
+  {% endif %}
   <div class="item-batch-delete-actions">
-  <form method="post" action="/equipe/acervo/exemplares/lote/exclusao">
+  <form method="post" action="/equipe/acervo/exemplares/lote/exclusao" id="item-batch-delete-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
     <input type="hidden" name="list" value="{{ list }}">
