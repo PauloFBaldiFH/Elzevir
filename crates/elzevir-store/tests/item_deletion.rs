@@ -434,3 +434,40 @@ fn a_deletion_made_by_hand_is_checked_again() {
         )))
     );
 }
+
+/// A number a deleted Instance had, or its Work, is never given again (item 32).
+#[test]
+fn a_new_record_takes_numbers_above_the_deleted_instances() {
+    let dir = tempfile::tempdir().unwrap();
+    library(dir.path());
+    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let (instance, work): (i64, i64) = connection
+        .query_row(
+            "SELECT (SELECT max(id) FROM instances), (SELECT max(id) FROM works)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO deleted_instances (id, work_id, title, marcxml, deleted_at)
+             VALUES (?1, ?2, 'Registro apagado', '<record/>', '2026-12-12T00:00:00Z')",
+            [instance + 5, work + 7],
+        )
+        .unwrap();
+    drop(connection);
+    let store = open(dir.path());
+    let file = record("9640004", "Registro quatro", &["FICT-N1"]);
+    let report = import_marc21(file.as_slice(), &store, &ImportOptions::default()).unwrap();
+    assert!(report.failures.is_empty());
+    drop(store);
+    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let (new_instance, new_work): (i64, i64) = connection
+        .query_row(
+            "SELECT id, work_id FROM instances WHERE title = 'Registro quatro'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((new_instance, new_work), (instance + 6, work + 8));
+}

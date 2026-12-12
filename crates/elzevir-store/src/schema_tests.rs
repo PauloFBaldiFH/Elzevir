@@ -894,3 +894,50 @@ fn migration_167_sets_the_factory_design_and_sheet_as_printing_defaults() {
         "the defaults are one row"
     );
 }
+
+#[test]
+fn migration_169_keeps_the_ended_holds_of_a_deleted_instance() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 168, false).unwrap();
+    connection
+        .execute_batch("INSERT INTO branches (id, name) VALUES (1, 'Central');")
+        .unwrap();
+    let ended = |connection: &Connection, instance: i64| {
+        connection.execute(
+            "INSERT INTO ended_holds (instance_id, pickup_id, placed_on, ended_at, outcome)
+             VALUES (?1, 1, '2026-12-01', '2026-12-02', 'CANCELLED')",
+            [instance],
+        )
+    };
+    // Before, an ended hold must name an Instance that exists.
+    assert!(ended(&connection, 999).is_err());
+    migrate_range(&mut connection, 168, 169, false).unwrap();
+    // Now it keeps the number of an Instance that is gone (item-batches.md, item 32).
+    ended(&connection, 999).unwrap();
+    connection
+        .execute(
+            "INSERT INTO deleted_instances (id, work_id, title, marcxml, deleted_at)
+             VALUES (999, 7, 'Registro fictício', '<record/>', '2026-12-12T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    // Every step can run again, keeping what the tables hold.
+    migrate_range(&mut connection, 168, 169, false).unwrap();
+    let counts: (i64, i64) = connection
+        .query_row(
+            "SELECT (SELECT count(*) FROM ended_holds), (SELECT count(*) FROM deleted_instances)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(counts, (1, 1));
+    let index: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'ended_holds_by_patron'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(index, 1);
+}
