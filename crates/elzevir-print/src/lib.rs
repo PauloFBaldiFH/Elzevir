@@ -7,18 +7,22 @@
 
 #![forbid(unsafe_code)]
 
+mod card_plan;
 mod fonts;
 mod label_plan;
 
+pub use card_plan::CARD_PLAN;
 pub use label_plan::LABEL_PLAN;
 
 use std::sync::Arc;
 
 use elzevir_app::citation::CatalogCard;
+use elzevir_app::print_settings::LibraryImageId;
 use elzevir_app::printing::{
-    CardTexts, LabelPrinter, MAX_CARDS, MAX_LABELS, PatronCard, PrintError, Printer, Receipt,
-    SpineLabel,
+    CardArt, CardTexts, LabelPrinter, MAX_CARDS, MAX_LABELS, PatronCard, PrintError, Printer,
+    Receipt, SpineLabel,
 };
+use elzevir_domain::card_design::CardPlan;
 use elzevir_domain::label_design::{Measure, Plan};
 use serde_json::json;
 use typst::diag::{FileError, FileResult};
@@ -26,6 +30,7 @@ use typst::foundations::{Bytes, Datetime, Dict, Duration, IntoValue};
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 use typst::text::{Font, FontBook};
 
+use crate::card_plan::ImageFile;
 use crate::fonts::Fonts;
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
@@ -98,10 +103,29 @@ impl TypstPrinter {
         template: &str,
         data: &serde_json::Value,
     ) -> Result<PagedDocument, PrintError> {
-        let world = Document::new(template, data, Arc::clone(&self.fonts))?;
+        self.compile_with(template, data, &[])
+    }
+
+    /// The pages of `template` with `data`, which may read `files` as images.
+    fn compile_with(
+        &self,
+        template: &str,
+        data: &serde_json::Value,
+        files: &[ImageFile],
+    ) -> Result<PagedDocument, PrintError> {
+        let world = Document::new(template, data, Arc::clone(&self.fonts))?.with_files(files)?;
         typst::compile(&world)
             .output
             .map_err(|errors| PrintError::Template(messages(&errors)))
+    }
+
+    /// The first page of `document` as SVG.
+    fn first_svg(document: &PagedDocument) -> Result<String, PrintError> {
+        let page = document
+            .pages()
+            .first()
+            .ok_or_else(|| PrintError::Template("the plan has no page".to_owned()))?;
+        Ok(typst_svg::svg(page, &typst_svg::SvgOptions::default()))
     }
 }
 
@@ -154,11 +178,34 @@ impl LabelPrinter for TypstPrinter {
     fn label_svg(&self, plan: &Plan) -> Result<String, PrintError> {
         // The preview always shows each label's edge (labels.md, item 32.7).
         let document = self.compile(LABEL_PLAN, &label_plan::data(plan, true))?;
-        let page = document
-            .pages()
-            .first()
-            .ok_or_else(|| PrintError::Template("the plan has no page".to_owned()))?;
-        Ok(typst_svg::svg(page, &typst_svg::SvgOptions::default()))
+        Self::first_svg(&document)
+    }
+
+    fn card_pdf(&self, plan: &CardPlan, art: &CardArt<'_>) -> Result<Vec<u8>, PrintError> {
+        let files = card_plan::files(art.images);
+        let path = |image: i64| path_among(&files, art.images, image);
+        let data = card_plan::data(plan, plan.outlines, &path, art.separator);
+        let document = self.compile_with(CARD_PLAN, &data, &files)?;
+        typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default())
+            .map_err(|errors| PrintError::Template(messages(&errors)))
+    }
+
+    fn card_svg(
+        &self,
+        plan: &CardPlan,
+        urls: &[(LibraryImageId, String)],
+        separator: char,
+    ) -> Result<String, PrintError> {
+        let stand_ins = card_plan::stand_ins(urls);
+        let files: Vec<ImageFile> = stand_ins.iter().map(|(file, _)| file.clone()).collect();
+        let path = |image: i64| {
+            let own = format!("/images/{image}.png");
+            files.iter().any(|file| file.path == own).then_some(own)
+        };
+        // The preview always shows each card's edge, as label previews do (item 26).
+        let data = card_plan::data(plan, true, &path, separator);
+        let document = self.compile_with(CARD_PLAN, &data, &files)?;
+        Ok(card_plan::linked(Self::first_svg(&document)?, &stand_ins))
     }
 }
 
@@ -167,6 +214,16 @@ impl Default for TypstPrinter {
     fn default() -> Self {
         Self::new(Templates::default())
     }
+}
+
+/// The path of library image `image`'s file among `files`, made from `images` in order.
+fn path_among(
+    files: &[ImageFile],
+    images: &[(LibraryImageId, elzevir_app::print_settings::ServedImage)],
+    image: i64,
+) -> Option<String> {
+    let index = images.iter().position(|(id, _)| id.0 == image)?;
+    files.get(index).map(|file| file.path.clone())
 }
 
 /// The diagnostics of a failed run, one per line.
@@ -183,6 +240,8 @@ struct Document {
     library: LazyHash<Library>,
     main: Source,
     fonts: Arc<Fonts>,
+    /// The only other files it reads: images, by their ids.
+    files: Vec<(FileId, Bytes)>,
 }
 
 impl Document {
@@ -200,7 +259,28 @@ impl Document {
             library: LazyHash::new(Library::builder().with_inputs(inputs).build()),
             main: Source::new(main, template.to_owned()),
             fonts,
+            files: Vec::new(),
         })
+    }
+
+    /// The document with `files` it may read, each by its path.
+    fn with_files(mut self, files: &[ImageFile]) -> Result<Self, PrintError> {
+        for file in files {
+            let path = VirtualPath::new(&file.path)
+                .map_err(|error| PrintError::Template(format!("{error:?}")))?;
+            let id = RootedPath::new(VirtualRoot::Project, path).intern();
+            self.files.push((id, Bytes::new(file.bytes.clone())));
+        }
+        Ok(self)
+    }
+
+    /// The bytes of a file it may read besides the template.
+    fn image(&self, id: FileId) -> FileResult<Bytes> {
+        self.files
+            .iter()
+            .find(|(each, _)| *each == id)
+            .map(|(_, bytes)| bytes.clone())
+            .ok_or(FileError::AccessDenied)
     }
 }
 
@@ -229,7 +309,7 @@ impl World for Document {
         if id == self.main.id() {
             Ok(Bytes::from_string(self.main.text().to_owned()))
         } else {
-            Err(FileError::AccessDenied)
+            self.image(id)
         }
     }
 
