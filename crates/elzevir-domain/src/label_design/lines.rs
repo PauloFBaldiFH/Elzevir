@@ -44,7 +44,7 @@ pub fn element_lines(
     width: Length,
     measure: &(impl Measure + ?Sized),
 ) -> Vec<String> {
-    let text = joined(element, value);
+    let text = element_text(element, value);
     if text.is_empty() {
         return Vec::new();
     }
@@ -66,9 +66,10 @@ pub fn element_lines(
     lines
 }
 
-/// The parts of `element` with a value, joined with a space; a trailing slash is removed
-/// from every value but the call number (item 33).
-fn joined(element: &Element, value: impl Fn(&Part) -> Option<String>) -> String {
+/// The parts of `element` with a value, joined with a space on one line; a trailing slash
+/// is removed from every value but the call number (item 33). The CSV writes this text
+/// (item 64).
+pub fn element_text(element: &Element, value: impl Fn(&Part) -> Option<String>) -> String {
     let mut values = Vec::with_capacity(element.parts.len());
     for part in &element.parts {
         let Some(text) = value(part) else { continue };

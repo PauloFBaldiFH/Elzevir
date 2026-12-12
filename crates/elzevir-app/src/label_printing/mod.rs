@@ -6,8 +6,11 @@
 //! These are pure functions over rows already read, so the web layer only draws what they
 //! decide.
 
+mod csv;
 #[cfg(test)]
 mod tests;
+
+pub use csv::{csv, csv_row, prints_barcode};
 
 use elzevir_domain::label_design::{Arrangement, LabelValues, Part, Plan, PlanWarning};
 use elzevir_domain::print_sheet::SheetKind;

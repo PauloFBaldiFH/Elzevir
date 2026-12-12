@@ -16,7 +16,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::label_batches::{LabelBatchId, LabelBatches, MAX_ENTRIES};
 use elzevir_app::label_printing::{
-    AdjustmentChoice, PrintAsked, PrintOffers, PrintReport, Spot, print_offers,
+    AdjustmentChoice, PrintAsked, PrintOffers, PrintReport, Spot, csv, csv_row, print_offers,
+    prints_barcode,
 };
 use elzevir_app::label_reading::{LabelReader, LabelSource, label_values};
 use elzevir_app::print_settings::{AdjustmentId, DesignId, PrintSettings, SheetId};
@@ -29,6 +30,7 @@ use elzevir_web_templates::{I18n, PrintChoice, StaffLabelPrint, StartPosition};
 
 use crate::label_batch_ways::listed_items;
 use crate::label_batches::{LIST, open, page_of};
+use crate::label_design_form::part_name;
 use crate::label_designs::{sheet_name, shown_name};
 use crate::print_adjustments::tabs;
 use crate::session::ActiveSession;
@@ -41,6 +43,8 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/etiquetas/lotes/{id}/impressao/pdf", get(pdf))
         .route(LISTED, get(listed_form))
         .route("/equipe/etiquetas/impressao/pdf", get(listed_pdf))
+        .route("/equipe/etiquetas/lotes/{id}/impressao/csv", get(csv_file))
+        .route("/equipe/etiquetas/impressao/csv", get(listed_csv))
 }
 
 /// The print form of Items chosen on the spot (item 61): the checked entries of a batch,
@@ -69,12 +73,21 @@ impl Source {
         }
     }
 
-    /// The PDF's file name (item 63).
-    fn file_name(&self) -> String {
+    /// The file's name with `extension` (items 63 and 64).
+    fn file_name(&self, extension: &str) -> String {
         match self {
-            Self::Batch(id) => format!("etiquetas-lote-{}.pdf", id.0),
-            Self::Listed { .. } => "etiquetas.pdf".to_owned(),
+            Self::Batch(id) => format!("etiquetas-lote-{}.{extension}", id.0),
+            Self::Listed { .. } => format!("etiquetas.{extension}"),
         }
+    }
+
+    /// The form's address with `query`, where a download with nothing to give goes back.
+    fn back_to_form(&self, query: Option<String>) -> Response {
+        let back = match query {
+            Some(query) => format!("{}?{query}", self.form_url()),
+            None => self.form_url(),
+        };
+        Redirect::to(&back).into_response()
     }
 }
 
@@ -566,11 +579,7 @@ async fn pdf_answer(
         return StatusCode::NOT_FOUND.into_response();
     };
     let Some(print) = prepared(&read, params).print else {
-        let back = match query {
-            Some(query) => format!("{}?{query}", source.form_url()),
-            None => source.form_url(),
-        };
-        return Redirect::to(&back).into_response();
+        return source.back_to_form(query);
     };
     let Some((pdf, report)) = pdf_of(printer, print).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -580,7 +589,7 @@ async fn pdf_answer(
             (header::CONTENT_TYPE, "application/pdf".to_owned()),
             (
                 header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{}\"", source.file_name()),
+                format!("attachment; filename=\"{}\"", source.file_name("pdf")),
             ),
             (
                 header::HeaderName::from_static(WARNINGS),
@@ -619,6 +628,92 @@ async fn listed_pdf(
     };
     let params = PrintParams::of(&pairs);
     pdf_answer(&state, &headers, &source, query, &params).await
+}
+
+/// The CSV of `source` with the chosen design (item 64): a header row with the
+/// elements' names, one row per Item, and the encoded barcode when the design prints one.
+/// Nothing to write, or no design, goes back to the form with the same `query`.
+async fn csv_answer(
+    state: &AppState,
+    headers: &HeaderMap,
+    source: &Source,
+    query: Option<String>,
+    params: &PrintParams,
+) -> Response {
+    let read = match opened(state, headers, source, params).await {
+        Ok((_, read)) => read,
+        Err(response) => return *response,
+    };
+    let offers = &read.offers;
+    let design = offers
+        .designs
+        .iter()
+        .find(|row| Some(row.id) == offers.design)
+        .map(|row| &row.fields.design);
+    let Some(design) = design.filter(|_| !read.sources.is_empty()) else {
+        return source.back_to_form(query);
+    };
+    let t = &state.inner.i18n;
+    let mut header: Vec<String> = design
+        .elements
+        .iter()
+        .map(|element| {
+            let names: Vec<String> = element
+                .parts
+                .iter()
+                .map(|part| part_name(t, part))
+                .collect();
+            names.join(" ")
+        })
+        .collect();
+    if prints_barcode(design) {
+        header.push(t.get("label-print-csv-barcode"));
+    }
+    let rows: Vec<Vec<String>> = read
+        .sources
+        .iter()
+        .map(|each| csv_row(design, &label_values(each)))
+        .collect();
+    (
+        [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{}\"", source.file_name("csv")),
+            ),
+        ],
+        csv(&header, &rows),
+    )
+        .into_response()
+}
+
+/// `GET /equipe/etiquetas/lotes/{id}/impressao/csv`: the batch as CSV (item 64).
+async fn csv_file(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    RawQuery(query): RawQuery,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let source = Source::Batch(LabelBatchId(id));
+    let params = PrintParams::of(&pairs);
+    csv_answer(&state, &headers, &source, query, &params).await
+}
+
+/// `GET /equipe/etiquetas/impressao/csv?head=…&item=…`: Items chosen on the spot as CSV
+/// (item 64).
+async fn listed_csv(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    RawQuery(query): RawQuery,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let source = match listed_source(&state, &headers, &pairs).await {
+        Ok(source) => source,
+        Err(response) => return *response,
+    };
+    let params = PrintParams::of(&pairs);
+    csv_answer(&state, &headers, &source, query, &params).await
 }
 
 #[cfg(test)]
