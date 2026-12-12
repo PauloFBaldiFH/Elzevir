@@ -89,6 +89,131 @@ fn full_catalog_cutover() {
         (18_919, 30_034, 24),
         (421, 3, 6),
     );
+    reconcile_authorities(root.path(), &path, &sha);
+}
+
+#[test]
+#[ignore = "requires the pinned sanitized Koha snapshot and a disposable full catalog"]
+fn full_catalog_authorities_after_independent_import() {
+    use elzevir_app::import::{
+        ImportOptions,
+        authority::{koha::koha_authorities, koha_headings::NotFollowed},
+        import_koha_database,
+    };
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path();
+    let (path, sha) = snapshot(data);
+    let catalog = read_database_catalog(BufReader::new(File::open(&path).unwrap())).unwrap();
+    assert!(catalog.unreadable.is_empty());
+    // The switch has a separate, installation-specific interpretation of local references.
+    let authorities = koha_authorities(&catalog.authorities, None);
+    assert_eq!(authorities.units.len(), 1);
+    let (local, records) = catalog.follow_headings(&authorities.headings());
+    assert_eq!((local.linked, records, local.other_text), (1, 1, 0));
+    assert_eq!(local.not_followed, [(NotFollowed::NoRecord, 21)].into());
+
+    account(data);
+    let db = data.join("elzevir.db");
+    registries(&db, &catalog.koha_records());
+    let store = ElzevirStore::open(&db, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let report = import_koha_database(
+        catalog,
+        &store,
+        &ImportOptions {
+            origin: Some("matrix".into()),
+            ..ImportOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        (report.read, report.imported, report.items),
+        (18_919, 18_919, 30_034)
+    );
+    assert!(report.failures.is_empty() && report.item_failures.is_empty());
+    store.shutdown().unwrap();
+    reconcile_authorities(data, &path, &sha);
+}
+
+fn reconcile_authorities(data: &Path, path: &Path, sha: &str) {
+    let db = Connection::open_with_flags(
+        data.join("elzevir.db"),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    let contributions = count(
+        "SELECT count(*) FROM (SELECT DISTINCT work_id, contribution FROM contribution_identifiers)",
+    );
+    let subjects =
+        count("SELECT count(*) FROM (SELECT DISTINCT work_id, subject FROM subject_identifiers)");
+    assert_eq!((contributions, subjects), (348, 73));
+    let (id, _) = stage_catalog_file(data, path, sha.to_owned());
+    let plan = data.join("authority.json");
+    let binding = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,
+        "mariadb":{"table":"auth_header","column":"marcxml"}});
+    std::fs::write(&plan, binding.to_string()).unwrap();
+    let register = |stamp: Option<&str>| {
+        let mut cli = command(data, "register-selected");
+        cli.args([&id, "1", "--authority-plan"]).arg(&plan);
+        if let Some(approved) = stamp {
+            cli.args(["--confirm", approved]);
+        }
+        let output = cli.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    for (create, unchanged) in [(1, 0), (0, 1)] {
+        let review = register(None);
+        let a = review.get("authorities").unwrap();
+        assert_eq!(a["create"], create);
+        assert_eq!(a["unchanged"], unchanged);
+        assert_eq!(a["linked"], 0);
+        assert_eq!(
+            a["reconciliation"],
+            json!({
+                "linked_contributions":0, "linked_subjects":0,
+                "pending_contributions":contributions, "pending_subjects":subjects
+            })
+        );
+        assert_eq!(
+            register(Some(review.get("stamp").unwrap().as_str().unwrap())),
+            review
+        );
+        assert_eq!(count("SELECT count(*) FROM authority_nodes"), 1);
+        assert_eq!(count("SELECT count(*) FROM authority_evidence"), 1);
+        assert_eq!(
+            count(
+                "SELECT count(*) FROM contributions c JOIN authority_nodes n ON n.agent_id=c.agent_id"
+            ),
+            0
+        );
+        assert_eq!(
+            count(
+                "SELECT count(*) FROM work_subjects s JOIN authority_nodes n ON n.subject_id=s.subject_id"
+            ),
+            0
+        );
+        assert_eq!(count("SELECT count(*) FROM pragma_foreign_key_check"), 0);
+    }
+    let bytes: Vec<u8> = db
+        .query_row(
+            "SELECT d.original FROM authority_documents d
+         JOIN authority_evidence e ON d.sha256=e.document
+         JOIN authority_nodes n ON n.id=e.node_id WHERE n.origin='matrix'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let (length, cell) = bytes.split_at(4);
+    assert_eq!(length, u32::try_from(cell.len()).unwrap().to_be_bytes());
+    assert_eq!(
+        digest(cell),
+        "c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7"
+    );
 }
 
 const ITEMS: &str = "CREATE TABLE items (itemnumber int,biblionumber int,barcode text,homebranch text,holdingbranch text,itype text);";

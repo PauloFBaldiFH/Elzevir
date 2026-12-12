@@ -81,6 +81,7 @@ fn observe<'a>(
     let mut seen = BTreeMap::new();
     let mut states = Vec::new();
     let mut budget = 16384;
+    let mut unprojected_fields = 0;
     let mut claims = BTreeSet::new();
     let mut evidence = Vec::new();
     for (position, unit) in doc.prepared().units.iter().enumerate() {
@@ -94,6 +95,7 @@ fn observe<'a>(
                 position + 1
             ));
         }
+        unprojected_fields += unit.unprojected.len();
         let projection = projection(unit).map_err(|_| UNAVAILABLE)?;
         let existing=c.query_row("SELECT n.id,n.projection,n.subject_version=s.row_version AND n.agent_version IS a.row_version
              FROM authority_nodes n JOIN subjects s ON s.id=n.subject_id LEFT JOIN agents a ON a.id=n.agent_id
@@ -145,20 +147,29 @@ fn observe<'a>(
         });
     }
     let targets = related_observations(c, origin, doc, &seen)?;
-    let stamp =
-        fingerprint(&(1, actor, origin, doc.plan(), evidence, targets)).map_err(|_| UNAVAILABLE)?;
+    let reconciliation = authority_occurrences::reconciliation(
+        c,
+        origin,
+        states.iter().flat_map(|state| &state.occurrences),
+    )?;
+    let stamp = fingerprint(&(
+        2,
+        actor,
+        origin,
+        doc.plan(),
+        evidence,
+        targets,
+        reconciliation,
+    ))
+    .map_err(|_| UNAVAILABLE)?;
     let create = states.iter().filter(|s| s.id.is_none()).count();
     Ok((
         Review {
             create,
             unchanged: states.len() - create,
-            linked: 16384 - budget,
-            unprojected_fields: doc
-                .prepared()
-                .units
-                .iter()
-                .map(|u| u.unprojected.len())
-                .sum(),
+            linked: reconciliation.linked_contributions + reconciliation.linked_subjects,
+            reconciliation: Some(reconciliation),
+            unprojected_fields,
             stamp,
         },
         states,
