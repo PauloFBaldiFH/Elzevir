@@ -22,6 +22,7 @@ use elzevir_app::matching::{identifier_key, koha_biblionumber_key};
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
+use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
 use crate::catalog::{
@@ -1066,6 +1067,7 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
+    stable_plans(&connection)?;
     connection.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA synchronous = NORMAL;
@@ -1083,8 +1085,20 @@ pub(crate) fn open_reader(path: &Path) -> Result<Connection, StoreError> {
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
+    stable_plans(&connection)?;
     connection.execute_batch("PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;")?;
     Ok(connection)
+}
+
+/// Plans that do not depend on the values bound (SQLite's query planner stability
+/// guarantee), so that a statement kept in the connection's cache stays prepared (task
+/// 9.9). Otherwise SQLite marks a statement whose plan looked at a bound value (an
+/// `x = ?` it estimates, a `LIKE ?`, a `LIMIT ?`), and rusqlite clearing the bindings
+/// when the statement goes back to its cache makes SQLite prepare it again on the next
+/// use: more than half of the search index's time in an import went there.
+fn stable_plans(connection: &Connection) -> Result<(), StoreError> {
+    connection.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
+    Ok(())
 }
 
 /// Newest schema version this build knows.
