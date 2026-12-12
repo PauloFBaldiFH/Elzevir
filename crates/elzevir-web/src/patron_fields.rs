@@ -92,6 +92,7 @@ fn field_change(pairs: &[(String, String)]) -> Option<FieldChange> {
             .map(PatronCategoryId),
         opac_shown: checked("opac_shown"),
         searchable: checked("searchable"),
+        printed_on_cards: checked("printed_on_cards"),
     };
     match action {
         "create" => Some(FieldChange::Create(spec)),
@@ -122,6 +123,10 @@ pub(crate) async fn change(
     let Some(change) = field_change(&pairs) else {
         return (StatusCode::BAD_REQUEST, "unknown change").into_response();
     };
+    let field = match &change {
+        FieldChange::Update { field, .. } | FieldChange::Delete(field) => Some(*field),
+        FieldChange::Create(_) => None,
+    };
     let actor = session.identity.id;
     let writer = Arc::clone(&desk);
     let outcome = tokio::task::spawn_blocking(move || {
@@ -131,8 +136,11 @@ pub(crate) async fn change(
     match outcome {
         Ok(Ok(_)) => Redirect::to(&format!("{FIELDS}?saved=1")).into_response(),
         Ok(Err(PatronDeskError::Refused(refusal))) => {
-            let mut response =
-                fields_page(&state, &session, desk, false, Some(refusal.message_key())).await;
+            let text = match refusal {
+                PatronRefusal::FieldPrintedOnCards { .. } => printing_designs(&state, field).await,
+                _ => state.inner.i18n.get(refusal.message_key()),
+            };
+            let mut response = fields_page(&state, &session, desk, false, Some(text)).await;
             if response.status() == StatusCode::OK {
                 *response.status_mut() = status_of(refusal);
             }
@@ -150,10 +158,40 @@ const fn status_of(refusal: PatronRefusal) -> StatusCode {
         | PatronRefusal::FieldHasShared
         | PatronRefusal::FieldOptionInUse
         | PatronRefusal::FieldInUse
+        | PatronRefusal::FieldPrintedOnCards { .. }
         | PatronRefusal::FieldKindInUse => StatusCode::CONFLICT,
         PatronRefusal::UnknownField | PatronRefusal::UnknownCategory => StatusCode::NOT_FOUND,
         _ => StatusCode::UNPROCESSABLE_ENTITY,
     }
+}
+
+/// Why a field keeps being printed on cards: the card designs that print it, by name
+/// (patron-cards.md, item 15).
+async fn printing_designs(state: &AppState, field: Option<PatronFieldId>) -> String {
+    let t = &state.inner.i18n;
+    let designs = match (state.print_settings.clone(), field) {
+        (Some(settings), Some(field)) => {
+            tokio::task::spawn_blocking(move || settings.card_designs())
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|design| design.fields.design.additional_fields().contains(&field.0))
+                .map(|design| match (design.fields.name, design.factory) {
+                    (Some(name), _) => name,
+                    (None, Some(factory)) => t.get(factory.name_key()),
+                    (None, None) => String::new(),
+                })
+                .collect::<Vec<_>>()
+        }
+        _ => Vec::new(),
+    };
+    t.get_with(
+        "patron-field-error-printed-on-cards",
+        "designs",
+        &designs.join(", "),
+    )
 }
 
 async fn fields_page(
@@ -161,7 +199,7 @@ async fn fields_page(
     session: &ActiveSession,
     desk: Arc<dyn PatronDesk>,
     saved: bool,
-    refused: Option<&'static str>,
+    refused: Option<String>,
 ) -> Response {
     let read = tokio::task::spawn_blocking(move || Ok((desk.fields()?, desk.categories()?))).await;
     let (fields, categories) = match read {
@@ -198,6 +236,7 @@ async fn fields_page(
                     category: line.spec.category.map_or(0, |category| category.0),
                     opac_shown: line.spec.opac_shown,
                     searchable: line.spec.searchable,
+                    printed_on_cards: line.spec.printed_on_cards,
                     patrons: t.get_numbers("patron-category-patrons", &[("count", line.patrons)]),
                 }
             })

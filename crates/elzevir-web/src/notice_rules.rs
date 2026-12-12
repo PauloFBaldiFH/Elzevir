@@ -373,12 +373,14 @@ async fn page(
             .collect(),
         // The decisions on purchase suggestions only while the library takes them
         // (suggestions.md, item 24), and the claim only while it can send one
-        // (late-issues.md, item 19).
+        // (late-issues.md, item 19), and the alert of a new serial issue only with serials
+        // (history-and-alerts.md, item 27).
         texts: NoticeTextKind::ALL
             .iter()
             .filter(|kind| match kind {
                 NoticeTextKind::Suggestion(_) => state.suggestion_settings.is_some(),
                 NoticeTextKind::Claim => state.claim_mail.is_some(),
+                NoticeTextKind::SerialAlert => state.serial_alerts.is_some(),
                 _ => true,
             })
             .map(|kind| {

@@ -64,6 +64,17 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         NoticeTextKind::AutoRenewal => "notice-mobile-renewal",
         NoticeTextKind::Checkout => "notice-mobile-checkout",
         NoticeTextKind::Checkin => "notice-mobile-checkin",
+        NoticeTextKind::SerialAlert => {
+            return t.get_texts(
+                "notice-mobile-serial-alert",
+                &[
+                    ("library", "{library}"),
+                    ("title", "{title}"),
+                    ("issue", "{issue}"),
+                    ("branch", "{branch}"),
+                ],
+            );
+        }
         NoticeTextKind::Suggestion(decision) => {
             return t.get_texts(
                 &format!("notice-mobile-suggestion-{}", decision.as_str()),
@@ -247,6 +258,53 @@ mod tests {
         assert_eq!(
             short_notice_text(&english, &own, &zone),
             "Central: Rios do interior (not given)"
+        );
+    }
+
+    #[test]
+    fn a_serial_alert_names_the_issue_and_its_branch() {
+        use elzevir_app::notices::SerialIssueAbout;
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let english = I18n::english().unwrap();
+        let alert = |published| {
+            notice(
+                NoticeAbout::SerialIssue(SerialIssueAbout {
+                    title: "Revista Fictícia".to_owned(),
+                    issue: "v. 3, n. 2".to_owned(),
+                    published,
+                    branch: "Anexo".to_owned(),
+                }),
+                Vec::new(),
+            )
+        };
+        let day = jiff::civil::date(2026, 11, 30);
+        let dated = alert(Some(day));
+        assert_eq!(
+            short_notice_text(&english, &dated, &zone),
+            "Central: new issue of Revista Fictícia: v. 3, n. 2, at Anexo."
+        );
+        let (subject, body) = crate::notice_text(&english, &dated, &zone);
+        assert_eq!(subject, "New issue available: Revista Fictícia");
+        assert!(body.starts_with("Dear Ana Silva,"), "{body}");
+        assert!(
+            body.contains(&format!(
+                "Revista Fictícia\nIssue: v. 3, n. 2\nPublished: {}\nWhere: Anexo",
+                shown(&english, day)
+            )),
+            "{body}"
+        );
+        assert!(body.ends_with("Central"), "{body}");
+        let (_, body) = crate::notice_text(&english, &alert(None), &zone);
+        assert!(body.contains("Published: not given"), "{body}");
+        // The library's own text uses the same placeholders.
+        let mut own = alert(None);
+        own.text = Some(NoticeText {
+            subject: String::new(),
+            body: "{name}: {title} {issue} ({published}) {branch}".to_owned(),
+        });
+        assert_eq!(
+            short_notice_text(&english, &own, &zone),
+            "Ana Silva: Revista Fictícia v. 3, n. 2 (not given) Anexo"
         );
     }
 

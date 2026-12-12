@@ -2,7 +2,7 @@
 //! A label plan as the data of the built-in program that draws it
 //! (docs/specs/catalog/labels.md, item 47).
 
-use elzevir_domain::label_design::{Plan, PlannedBarcode, PlannedLabel, Style};
+use elzevir_domain::label_design::{Plan, PlannedBarcode, PlannedLabel, PlannedLine, Style};
 use serde_json::{Value, json};
 
 use crate::fonts::family_name;
@@ -31,17 +31,7 @@ fn entry(label: &PlannedLabel, outlines: bool) -> Value {
     let lines: Vec<Value> = label
         .lines
         .iter()
-        .map(|line| {
-            json!({
-                "font": family_name(line.face.family),
-                "bold": matches!(line.face.style, Style::Bold | Style::BoldItalic),
-                "italic": matches!(line.face.style, Style::Italic | Style::BoldItalic),
-                "size": line.size,
-                "x": line.x.micrometres() - left,
-                "y": line.baseline.micrometres() - top,
-                "text": line.text,
-            })
-        })
+        .map(|each| line(each, left, top))
         .collect();
     json!({
         "page": label.page,
@@ -55,7 +45,21 @@ fn entry(label: &PlannedLabel, outlines: bool) -> Value {
     })
 }
 
-fn barcode(code: &PlannedBarcode, left: i64, top: i64) -> Value {
+/// A line relative to the corner at `left` and `top`, placed by its baseline.
+pub(crate) fn line(line: &PlannedLine, left: i64, top: i64) -> Value {
+    json!({
+        "font": family_name(line.face.family),
+        "bold": matches!(line.face.style, Style::Bold | Style::BoldItalic),
+        "italic": matches!(line.face.style, Style::Italic | Style::BoldItalic),
+        "size": line.size,
+        "x": line.x.micrometres() - left,
+        "y": line.baseline.micrometres() - top,
+        "text": line.text,
+    })
+}
+
+/// A barcode's bars and number relative to the corner at `left` and `top`.
+pub(crate) fn barcode(code: &PlannedBarcode, left: i64, top: i64) -> Value {
     let bars: Vec<[i64; 2]> = code
         .bars
         .iter()

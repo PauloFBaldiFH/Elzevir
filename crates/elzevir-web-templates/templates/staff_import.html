@@ -160,11 +160,12 @@
       <input type="hidden" name="plan" value="{{ plan }}"><input type="hidden" name="confirm" value="{{ stamp }}">
       <button>{% if authorities %}{{ t.get("import-authority-confirm") }}{% else %}{{ t.get("import-patron-confirm") }}{% endif %}</button>
     </form>{% endif %}
-  {% when ImportView::Movements with { id, revision, plan, stamp, counts, confirmed } %}
+  {% when ImportView::Movements with { id, revision, plan, stamp, counts, confirmed, pending, can_confirm } %}
     <p><a href="/equipe/acervo/importar/{{ id }}">{{ t.get("import-source-set") }}</a></p>
-    <h2>{% if confirmed %}{{ t.get("import-movement-done") }}{% else %}{{ t.get("import-movement-review") }}{% endif %}</h2>
+    <h2>{% if confirmed && pending %}{{ t.get("import-movement-partial") }}{% else if confirmed %}{{ t.get("import-movement-done") }}{% else %}{{ t.get("import-movement-review") }}{% endif %}</h2>
     <dl>{% for (key,count) in counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
-    {% if !confirmed %}<form method="post" action="/equipe/acervo/importar/{{ id }}/circulacao">
+    {% if pending %}<p>{{ t.get("import-movement-pending") }}</p>{% endif %}
+    {% if can_confirm %}<form method="post" action="/equipe/acervo/importar/{{ id }}/circulacao">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <input type="hidden" name="plan" value="{{ plan }}">
       <button name="confirm" value="{{ stamp }}">{{ t.get("import-movement-confirm") }}</button>

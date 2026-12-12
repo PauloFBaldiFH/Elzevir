@@ -663,6 +663,18 @@ fn issue_count(values: &mut Values, name: &str) -> Option<Setting> {
 }
 
 /// `[serials]`: only what differs from the Elzevir's defaults is written.
+/// The `[catalog] auto_barcode` of Koha's `autoBarcode` (automatic-barcodes.md, item 19):
+/// `None` for `OFF`, the default on both sides, and for a format Koha does not have.
+fn auto_barcode(koha: &str) -> Option<&'static str> {
+    match koha {
+        "incremental" => Some("incremental"),
+        "annual" => Some("annual"),
+        "hbyymmincr" => Some("branch_year_month"),
+        "EAN13" => Some("ean13"),
+        _ => None,
+    }
+}
+
 fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
     let mut serials = Vec::new();
     if let Some(count) = issue_count(values, "StaffSerialIssueDisplayCount") {
@@ -723,10 +735,10 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         let settings = vec![("complete_words", Setting::Boolean(false))];
         sections.push(Section::new("search", settings));
     }
-    // Koha's other formats (`annual`, `hbyymmincr`, `EAN13`) stay in `[koha_legacy]`.
-    if values.get("autoBarcode").trim() == "incremental" {
+    // `OFF` is the default on both sides; an unknown format stays in `[koha_legacy]`.
+    if let Some(format) = auto_barcode(values.get("autoBarcode").trim()) {
         values.place("autoBarcode");
-        let settings = vec![("auto_barcode", Setting::Text("incremental".to_owned()))];
+        let settings = vec![("auto_barcode", Setting::Text(format.to_owned()))];
         sections.push(Section::new("catalog", settings));
     }
     let serials = serials(&mut values);
@@ -1061,6 +1073,27 @@ mod tests {
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
         assert_eq!(config.report.placed.len(), 21);
         assert!(!toml.contains_key("koha_legacy"));
+    }
+
+    #[test]
+    fn every_koha_barcode_format_has_a_setting() {
+        // automatic-barcodes.md, item 19.
+        for (koha, elzevir) in [
+            ("incremental", "incremental"),
+            ("annual", "annual"),
+            ("hbyymmincr", "branch_year_month"),
+            ("EAN13", "ean13"),
+        ] {
+            let config = prefs_config(&preferences(&[("autoBarcode", koha)]));
+            let toml = table(&config.toml);
+            assert_eq!(toml["catalog"]["auto_barcode"], elzevir.into());
+            assert!(!toml.contains_key("koha_legacy"));
+        }
+        let off = table(&prefs_config(&preferences(&[("autoBarcode", "OFF")])).toml);
+        assert!(!off.contains_key("catalog") && !off.contains_key("koha_legacy"));
+        let unknown = table(&prefs_config(&preferences(&[("autoBarcode", "yearly")])).toml);
+        assert!(!unknown.contains_key("catalog"));
+        assert_eq!(unknown["koha_legacy"]["autoBarcode"], "yearly".into());
     }
 
     #[test]

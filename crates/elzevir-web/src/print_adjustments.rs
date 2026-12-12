@@ -40,6 +40,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/etiquetas/ajustes/{id}", get(show).post(change))
         .merge(crate::print_sheets::routes())
         .merge(crate::label_designs::routes())
+        .merge(crate::card_designs::routes())
         .merge(crate::print_images::routes())
         .merge(crate::label_batches::routes())
 }

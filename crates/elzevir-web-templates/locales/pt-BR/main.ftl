@@ -457,6 +457,7 @@ patron-field-unique = Único
 patron-field-required = Obrigatório
 patron-field-opac-shown = Aparece no OPAC
 patron-field-searchable = Pesquisável
+patron-field-printed-on-cards = Impresso na carteirinha
 patron-field-options = Opções
 patron-field-option = Opção
 patron-field-new-options = Opções novas, uma por linha
@@ -468,6 +469,7 @@ patron-field-error-repeats = Um leitor tem mais de um valor neste campo, por iss
 patron-field-error-shared = Dois leitores têm o mesmo valor neste campo, por isso ele não pode ser único.
 patron-field-error-option-in-use = Um leitor tem uma opção que você removeu, por isso ela fica.
 patron-field-error-in-use = Há leitores com valores neste campo, por isso ele fica.
+patron-field-error-printed-on-cards = Modelos de carteirinha imprimem este campo: { $designs }. Tire-o deles antes.
 patron-field-error-unknown = Esse campo ou opção não existe mais.
 patron-group-extra = Campos adicionais
 patron-extra-only-for = só para
@@ -604,6 +606,7 @@ notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-claim = Reclamação de fascículos ao fornecedor
+notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-subject = Assunto
@@ -998,6 +1001,60 @@ card-design-error-image-retired = Essa imagem está aposentada; reative-a para c
 card-design-error-unknown = Este modelo de carteirinha não existe mais.
 card-design-error-sheet-kind = A folha preferida de um modelo de carteirinha precisa ser uma folha de carteirinhas.
 card-design-error-field = Um campo adicional não é impresso na carteirinha ou não existe mais.
+card-design-error-no-image = Escolha uma imagem.
+card-designs-title = Modelos de carteirinha
+card-designs-hint = Um modelo de carteirinha diz o que a carteirinha do leitor mostra e onde: textos lidos do cadastro do leitor, o código de barras do número do cartão e as imagens da biblioteca, cada um posicionado a partir do canto superior esquerdo do cartão. Ele não descreve o papel, então imprime em qualquer folha de carteirinhas.
+card-designs-new = Novo modelo de carteirinha
+card-designs-empty = Nenhum modelo de carteirinha ainda.
+card-designs-elements = { $texts ->
+    [0] nenhum texto
+    [one] 1 texto
+   *[other] { $texts } textos
+}, { $barcodes ->
+    [0] sem código de barras
+   *[other] 1 código de barras
+}, { $images ->
+    [0] sem imagens
+    [one] 1 imagem
+   *[other] { $images } imagens
+}
+card-design-group-card = Cartão
+card-design-side = Lado
+card-design-side-front = Frente
+card-design-side-back = Verso
+card-design-unit-hint = Posições, larguras e alturas são escritas nesta unidade.
+card-design-date-language = Datas escritas em
+card-design-date-printer = O idioma de quem imprime
+card-design-date-en = Inglês (3/12/2027)
+card-design-date-pt-BR = Português (12/03/2027)
+card-design-outlines = Desenhar a borda de cada cartão (para impressões de teste)
+card-design-grid = Desenhar uma grade de referência sobre cada cartão (para posicionar elementos numa impressão de teste)
+card-design-elements-hint = Os elementos são impressos nesta ordem, então um elemento posterior sai por cima de um anterior. Cada um é posicionado a partir do canto superior esquerdo do cartão: um texto pela linha de base da primeira linha, o código de barras e uma imagem pelo canto superior esquerdo. O que cair fora do cartão não é impresso.
+card-design-element = Elemento { $number }: { $kind }
+card-design-kind-text = texto
+card-design-kind-barcode = código de barras
+card-design-kind-image = imagem
+card-design-add-text = Adicionar um texto
+card-design-add-barcode = Adicionar o código de barras
+card-design-add-image = Adicionar uma imagem
+card-design-across = Horizontal
+card-design-down = Vertical
+card-design-width = Largura (vazio: até a borda direita)
+card-design-align = Alinhamento
+card-design-barcode-width = Largura (milésimos do cartão)
+card-design-bar-height = Altura das barras (milésimos do cartão)
+card-design-number = Imprimir o número sob as barras
+card-design-image = Imagem
+card-design-image-none = (escolha uma imagem)
+card-design-height = Altura
+card-part-full-name = Nome completo
+card-part-given-name = Nome
+card-part-surname = Sobrenome
+card-part-card-number = Número do cartão
+card-part-category = Categoria
+card-part-home-branch = Unidade
+card-part-enrolled-on = Inscrito em
+card-part-expires-on = Válido até
 label-batches-title = Lotes
 label-batches-hint = Um lote guarda exemplares para imprimir as etiquetas depois: os livros catalogados na semana, uma doação, uma estante que vai ganhar etiquetas novas. Montar e imprimir lotes exige a permissão de catalogação.
 label-batches-new = Novo lote
@@ -1667,6 +1724,20 @@ notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi a
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
 notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
+notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $title }, em { $branch }.
+notice-serial-alert-subject = Novo fascículo disponível: { $title }
+notice-serial-alert-body =
+    Olá, { $name }.
+
+    Chegou um novo fascículo de um periódico do qual você pediu aviso:
+
+    { $title }
+    Fascículo: { $issue }
+    Publicado em: { $published }
+    Onde: { $branch }
+
+    { $library }
+notice-serial-alert-no-date = não informado
 due-notices-title = Avisos sobre empréstimos
 due-notices-hint = E-mails sobre empréstimos e reservas: empréstimos perto de vencer ou que vencem hoje, o resultado das renovações automáticas, a reserva que aguarda retirada e cada empréstimo e devolução. "Um e-mail para todos" manda um só e-mail do dia, em vez de um por empréstimo ou reserva.
 due-notices-advance = E-mail antes do vencimento
@@ -3286,6 +3357,12 @@ import-movement-open = Empréstimos ativos a incluir
 import-movement-identified = Devoluções com identificação do leitor
 import-movement-anonymous = Devoluções com histórico anônimo
 import-movement-existing = Movimentações já importadas
+import-movement-missing-patron = Pendentes por falta do leitor
+import-movement-missing-item = Pendentes por falta do exemplar
+import-movement-missing-both = Pendentes por falta do leitor e do exemplar
+import-movement-same-item = Pendentes por outra movimentação do mesmo exemplar
+import-movement-partial = Circulação importada com pendências
+import-movement-pending = Só é possível importar o histórico de exemplares com todos os vínculos resolvidos. Guarde este lote e o mapeamento. Após importar os leitores ou exemplares que faltam, revise o mesmo lote novamente.
 import-mixed-descriptions = Descrições
 import-mixed-items = Exemplares
 import-mixed-patrons = Leitores

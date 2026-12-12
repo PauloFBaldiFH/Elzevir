@@ -141,7 +141,12 @@ impl<'a> ItemsForm<'a> {
         let codes = &self.found.codes;
         let barcode_hint = match self.auto_barcode {
             AutoBarcode::Incremental => "receive-items-barcode-auto",
-            AutoBarcode::Off => "receive-items-barcode-none",
+            // Only `incremental` numbers a serial issue's Items until automatic-barcodes.md,
+            // part d4, as Koha's `serials-edit.pl` does.
+            AutoBarcode::Off
+            | AutoBarcode::Annual
+            | AutoBarcode::BranchYearMonth
+            | AutoBarcode::Ean13 => "receive-items-barcode-none",
         };
         entry.items = Some(ReceiveItemFields {
             shown: state == Some(IssueState::Arrived.as_str()),

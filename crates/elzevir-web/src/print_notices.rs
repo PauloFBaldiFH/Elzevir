@@ -39,7 +39,8 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         NoticeAbout::Overdue(_)
         | NoticeAbout::HoldWaiting(_)
         | NoticeAbout::Checkin
-        | NoticeAbout::Suggestion(_) => "notice-overdue-item",
+        | NoticeAbout::Suggestion(_)
+        | NoticeAbout::SerialIssue(_) => "notice-overdue-item",
     };
     let item_line = |item: &NoticeItem| match &item.due {
         Some(due) => {
@@ -91,12 +92,15 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::Checkout => NoticeTextKind::Checkout,
         NoticeAbout::Checkin => NoticeTextKind::Checkin,
         NoticeAbout::Suggestion(about) => NoticeTextKind::Suggestion(about.decision),
+        NoticeAbout::SerialIssue(_) => NoticeTextKind::SerialAlert,
     }
 }
 
 /// The value of each placeholder of a notice, with `items` already written: a hold's last
-/// day, and a suggestion's title, author and reason, the last two said as not given when
-/// empty (docs/specs/acquisitions/suggestions.md, item 24).
+/// day, a suggestion's title, author and reason, the last two said as not given when
+/// empty (docs/specs/acquisitions/suggestions.md, item 24), and a serial issue's title,
+/// number, published date, said as not given when unknown, and branch
+/// (docs/specs/serials/history-and-alerts.md, item 27).
 pub(crate) fn values_of(
     t: &I18n,
     notice: &PendingNotice,
@@ -122,6 +126,15 @@ pub(crate) fn values_of(
                 "reason",
                 given(&about.reason, "notice-suggestion-no-reason"),
             ));
+        }
+        NoticeAbout::SerialIssue(about) => {
+            let published = about
+                .published
+                .map_or_else(|| t.get("notice-serial-alert-no-date"), |day| shown(t, day));
+            values.push(("title", about.title.clone()));
+            values.push(("issue", about.issue.clone()));
+            values.push(("published", published));
+            values.push(("branch", about.branch.clone()));
         }
         _ => values.push(("date", String::new())),
     }
@@ -190,6 +203,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
             return built_in_suggestion_text(t, decision);
         }
         NoticeTextKind::Claim => return built_in_claim_text(t),
+        NoticeTextKind::SerialAlert => return built_in_serial_alert_text(t),
     };
     let placeholders =
         ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));
@@ -214,6 +228,24 @@ fn built_in_claim_text(t: &I18n) -> NoticeText {
     NoticeText {
         subject: t.get_texts("notice-claim-subject", &values),
         body: t.get_texts("notice-claim-body", &values),
+    }
+}
+
+/// The built-in text of the alert of a new serial issue, written after Koha's
+/// `SERIAL_ALERT` letter (docs/specs/serials/history-and-alerts.md, item 27).
+fn built_in_serial_alert_text(t: &I18n) -> NoticeText {
+    let placeholders: Vec<(&str, String)> = NoticeTextKind::SerialAlert
+        .placeholders()
+        .iter()
+        .map(|name| (*name, format!("{{{name}}}")))
+        .collect();
+    let values: Vec<(&str, &str)> = placeholders
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    NoticeText {
+        subject: t.get_texts("notice-serial-alert-subject", &values),
+        body: t.get_texts("notice-serial-alert-body", &values),
     }
 }
 

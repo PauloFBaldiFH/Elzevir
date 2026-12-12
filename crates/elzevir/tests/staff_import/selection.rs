@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Independent fixture expectations for the seven native class selections.
+#[path = "combined_oracle.rs"]
+mod combined_oracle;
 #[path = "cutover.rs"]
 mod cutover;
 use super::{registration::*, *};
@@ -29,6 +31,7 @@ fn relational_copy_seven_selections_then_separate_circulation() {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
+    Combined,
     CopyTables,
     Members,
     Dump,
@@ -43,7 +46,7 @@ impl Source {
             Self::Dump => {
                 cmd.arg("--catalog-copy").arg(path);
             }
-            Self::CopyTables | Self::MariaDb => {
+            Self::Combined | Self::CopyTables | Self::MariaDb => {
                 cmd.arg("--catalog-mapping").arg(path);
             }
         }
@@ -54,7 +57,7 @@ impl Source {
             Self::Members => "",
             Self::Dump => CATALOG_COPY,
             Self::MariaDb => CATALOG_VALUES,
-            Self::CopyTables => CATALOG_TABLES,
+            Self::Combined | Self::CopyTables => CATALOG_TABLES,
         }
     }
 }
@@ -123,12 +126,12 @@ fn stage_sources(source: Source, data: &Path, db: &Connection) -> Sources {
                 "mariadb":{"table":"headings","column":"payload"}});
             (sha, authority)
         }
-        Source::Dump | Source::CopyTables => {
+        Source::Dump | Source::CopyTables | Source::Combined => {
             add_catalog_registries(db);
-            let dump = if source == Source::Dump {
-                DUMP
-            } else {
-                COPY_TABLES
+            let dump = match source {
+                Source::Dump => DUMP,
+                Source::Combined => combined_oracle::SQL,
+                _ => COPY_TABLES,
             };
             let path = data.join("one.sql");
             std::fs::write(&path, dump).unwrap();
@@ -218,7 +221,13 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
     };
     assert!(!cli(false, false, false, None).status.success());
     let first = review();
-    verify_review(&first, catalog, patrons, authorities);
+    let size = if source == Source::Combined { 2 } else { 1 };
+    let verify = if source == Source::Combined {
+        combined_oracle::rows
+    } else {
+        verify_native_rows
+    };
+    verify_review(&first, catalog, patrons, authorities, size);
     let stamp = first.get("stamp").unwrap().as_str().unwrap();
     // Change the selection without authorizing a new review.
     assert!(
@@ -226,7 +235,7 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
             .status
             .success()
     );
-    verify_native_rows(&db, false, false, false);
+    verify(&db, false, false, false);
     if source != Source::Members && catalog && patrons && authorities {
         let confirm = || cli(true, true, true, Some(stamp));
         if source == Source::Dump {
@@ -245,12 +254,12 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
         stamp,
         if catalog { binding } else { ("", "") },
     );
-    verify_native_rows(&db, catalog, patrons, authorities);
-    if authorities && matches!(source, Source::Dump | Source::CopyTables) {
+    verify(&db, catalog, patrons, authorities);
+    if authorities && matches!(source, Source::Dump | Source::CopyTables | Source::Combined) {
         verify_copy_evidence(&db, &catalog_digest);
     }
     let replay = review();
-    verify_replay(&replay, catalog, patrons, authorities);
+    verify_replay(&replay, catalog, patrons, authorities, size);
     let result = cli(
         catalog,
         patrons,
@@ -258,33 +267,47 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
         replay.get("stamp").unwrap().as_str(),
     );
     assert!(result.status.success(), "{result:?}");
-    verify_native_rows(&db, catalog, patrons, authorities);
+    verify(&db, catalog, patrons, authorities);
+    if source == Source::Combined {
+        let classes = (catalog, patrons, authorities);
+        combined_oracle::circulation(data, &db, &id, &catalog_digest, classes);
+    }
     if source == Source::CopyTables && catalog && patrons && authorities {
         verify_separate_loan(data, &db, &id, &catalog_digest);
     }
     // Catalog-only selection can resolve authorities already present in the institution.
     if authorities && !patrons && !catalog {
-        let result = cli(true, false, false, None);
-        assert!(result.status.success(), "{result:?}");
-        let review: Value = serde_json::from_slice(&result.stdout).unwrap();
-        assert_eq!(*review.pointer("/catalog/pending_headings").unwrap(), 1);
-        assert!(
-            cli(true, false, false, review.get("stamp").unwrap().as_str())
-                .status
-                .success()
-        );
-        verify_native_rows(&db, true, false, true);
+        add_catalog_to_authorities(cli);
+        verify(&db, true, false, true);
     }
 }
 
-fn verify_separate_loan(data: &Path, db: &Connection, id: &str, sha: &str) {
-    let path = data.join("movement.json");
-    let plan = json!({"version":1,"source_sha256":sha,"loan_agency":"desk",
+fn add_catalog_to_authorities(
+    cli: impl Fn(bool, bool, bool, Option<&str>) -> std::process::Output,
+) {
+    let result = cli(true, false, false, None);
+    assert!(result.status.success(), "{result:?}");
+    let review: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(*review.pointer("/catalog/pending_headings").unwrap(), 1);
+    assert!(
+        cli(true, false, false, review.get("stamp").unwrap().as_str())
+            .status
+            .success()
+    );
+}
+
+fn loan_plan(sha: &str) -> Value {
+    json!({"version":1,"source_sha256":sha,"loan_agency":"desk",
         "patron_agency":"legacy","item_system":"relational.item","branch":1,"return_branch":1,
         "open_status":"lent","returned_status":"back",
         "copy":{"table":"loans_archive","columns":["event","reader","copy","state","checkout",
             "due","checkin","renewals","renewed","on_site","private_note"]},
-        "columns":["loan","patron","item","status","issued","due","returned","renewals","renewed","on_site","omit"]});
+        "columns":["loan","patron","item","status","issued","due","returned","renewals","renewed","on_site","omit"]})
+}
+
+fn verify_separate_loan(data: &Path, db: &Connection, id: &str, sha: &str) {
+    let path = data.join("movement.json");
+    let plan = loan_plan(sha);
     std::fs::write(&path, plan.to_string()).unwrap();
     let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
     assert_eq!(count("SELECT count(*) FROM loans"), 0);
@@ -345,7 +368,7 @@ fn verify_copy_mapping(
 }
 
 fn verify_joint_rollback(db: &Connection, confirm: impl Fn() -> std::process::Output) {
-    db.execute_batch("CREATE TRIGGER injected BEFORE INSERT ON items WHEN NEW.barcode='copy2' BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    db.execute_batch("CREATE TRIGGER injected BEFORE INSERT ON items WHEN NEW.barcode IN ('copy2','000012') BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
     assert!(!confirm().status.success());
     assert_rolled_back(db);
     db.execute_batch("DROP TRIGGER injected").unwrap();
@@ -423,10 +446,10 @@ fn verify_native_rows(db: &Connection, catalog: bool, patrons: bool, authorities
     assert_eq!(count("SELECT count(*) FROM authority_documents"), a);
 }
 
-fn verify_review(first: &Value, catalog: bool, patrons: bool, authorities: bool) {
+fn verify_review(first: &Value, catalog: bool, patrons: bool, authorities: bool, size: usize) {
     for (class, selected, count) in [
-        ("catalog", catalog, 1),
-        ("patrons", patrons, 1),
+        ("catalog", catalog, size),
+        ("patrons", patrons, size),
         ("authorities", authorities, 2),
     ] {
         assert_eq!(
@@ -443,10 +466,10 @@ fn verify_review(first: &Value, catalog: bool, patrons: bool, authorities: bool)
     }
 }
 
-fn verify_replay(replay: &Value, catalog: bool, patrons: bool, authorities: bool) {
+fn verify_replay(replay: &Value, catalog: bool, patrons: bool, authorities: bool, size: usize) {
     for (class, selected, count, field) in [
-        ("catalog", catalog, 1, "previously_imported"),
-        ("patrons", patrons, 1, "unchanged"),
+        ("catalog", catalog, size, "previously_imported"),
+        ("patrons", patrons, size, "unchanged"),
         ("authorities", authorities, 2, "unchanged"),
     ] {
         if selected {

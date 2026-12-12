@@ -59,6 +59,20 @@ pub struct SuggestionAbout {
     pub reason: Option<String>,
 }
 
+/// The serial issue an alert is about, as it was when queued
+/// (docs/specs/serials/history-and-alerts.md, item 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SerialIssueAbout {
+    /// The subscription's title.
+    pub title: String,
+    /// The issue's number, as the list of issues reads it.
+    pub issue: String,
+    /// When the issue was published, when known.
+    pub published: Option<Date>,
+    /// The subscription's branch.
+    pub branch: String,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -79,6 +93,9 @@ pub enum NoticeAbout {
     /// The library's decision on a purchase suggestion
     /// (docs/specs/acquisitions/suggestions.md, item 24).
     Suggestion(SuggestionAbout),
+    /// A new issue of a subscription the patron asked to be told about
+    /// (docs/specs/serials/history-and-alerts.md, item 26).
+    SerialIssue(SerialIssueAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

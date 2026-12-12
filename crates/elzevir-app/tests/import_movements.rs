@@ -187,3 +187,27 @@ fn copy_budget_counts_even_omitted_fields_of_selected_rows() {
     let excess = sql.replacen("l-0", "l-00", 1);
     assert!(read(&excess).unwrap_err().contains("COPY input limit"));
 }
+
+#[test]
+fn deferral_requires_explicit_approval_and_changes_no_reader_evidence() {
+    for (source, mut recipe) in [
+        (CSV, serde_json::from_slice(RECIPE).unwrap()),
+        (COPY, sql_recipe("copy", COPY)),
+        (VALUES, sql_recipe("mariadb", VALUES)),
+    ] {
+        let parse =
+            |recipe: &serde_json::Value| Plan::parse(recipe.to_string().as_bytes()).unwrap();
+        let strict = parse(&recipe);
+        recipe["defer_missing_references"] = false.into();
+        assert_eq!(strict, parse(&recipe));
+        recipe["defer_missing_references"] = true.into();
+        let deferred = parse(&recipe);
+        let digest =
+            |p: &Plan| elzevir_app::import::independent::fingerprint(&("movements-v1", p)).unwrap();
+        assert_ne!(digest(&strict), digest(&deferred));
+        assert_eq!(
+            prepare(source.as_bytes(), strict).unwrap().rows(),
+            prepare(source.as_bytes(), deferred).unwrap().rows()
+        );
+    }
+}

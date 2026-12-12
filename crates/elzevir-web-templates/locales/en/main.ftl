@@ -1389,6 +1389,7 @@ patron-field-unique = Unique
 patron-field-required = Required
 patron-field-opac-shown = Shown on the OPAC
 patron-field-searchable = Searchable
+patron-field-printed-on-cards = Printed on cards
 patron-field-options = Options
 patron-field-option = Option
 patron-field-new-options = New options, one per line
@@ -1400,6 +1401,7 @@ patron-field-error-repeats = A patron holds more than one value of this field, s
 patron-field-error-shared = Two patrons share a value of this field, so it cannot be unique.
 patron-field-error-option-in-use = A patron holds an option you removed, so it stays.
 patron-field-error-in-use = Patrons hold values of this field, so it stays.
+patron-field-error-printed-on-cards = Card designs print this field: { $designs }. Remove it from them first.
 patron-field-error-unknown = That field or option no longer exists.
 patron-group-extra = Additional fields
 patron-extra-only-for = only for
@@ -1530,6 +1532,7 @@ notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
 notices-text-claim = Claim of serial issues to a vendor
+notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
 notices-text-subject = Subject
@@ -1924,6 +1927,60 @@ card-design-error-image-retired = That image is retired; bring it back to place 
 card-design-error-unknown = This card design does not exist any more.
 card-design-error-sheet-kind = A card design's preferred sheet must be a cards sheet.
 card-design-error-field = An additional field is not printed on cards or does not exist any more.
+card-design-error-no-image = Choose an image.
+card-designs-title = Card designs
+card-designs-hint = A card design says what a patron card shows and where: texts read from the patron, the card number's barcode and the library's images, each placed from the card's top-left corner. It describes no paper, so it prints on any cards sheet.
+card-designs-new = New card design
+card-designs-empty = No card designs yet.
+card-designs-elements = { $texts ->
+    [0] no texts
+    [one] 1 text
+   *[other] { $texts } texts
+}, { $barcodes ->
+    [0] no barcode
+   *[other] 1 barcode
+}, { $images ->
+    [0] no images
+    [one] 1 image
+   *[other] { $images } images
+}
+card-design-group-card = Card
+card-design-side = Side
+card-design-side-front = Front
+card-design-side-back = Back
+card-design-unit-hint = Positions, widths and heights are written in this unit.
+card-design-date-language = Dates written in
+card-design-date-printer = The language of whoever prints
+card-design-date-en = English (3/12/2027)
+card-design-date-pt-BR = Portuguese (12/03/2027)
+card-design-outlines = Draw each card's edge (for trial prints)
+card-design-grid = Draw a guide grid over each card (for placing elements on a trial print)
+card-design-elements-hint = Elements are printed in this order, so a later one prints over an earlier one. Each is placed from the card's top-left corner: a text by its first line's baseline, the barcode and an image by their top-left corner. What falls outside the card is not printed.
+card-design-element = Element { $number }: { $kind }
+card-design-kind-text = text
+card-design-kind-barcode = barcode
+card-design-kind-image = image
+card-design-add-text = Add a text
+card-design-add-barcode = Add the barcode
+card-design-add-image = Add an image
+card-design-across = Across
+card-design-down = Down
+card-design-width = Width (empty: up to the right edge)
+card-design-align = Alignment
+card-design-barcode-width = Width (thousandths of the card)
+card-design-bar-height = Bar height (thousandths of the card)
+card-design-number = Print the number under the bars
+card-design-image = Image
+card-design-image-none = (choose an image)
+card-design-height = Height
+card-part-full-name = Full name
+card-part-given-name = Given name
+card-part-surname = Surname
+card-part-card-number = Card number
+card-part-category = Category
+card-part-home-branch = Home branch
+card-part-enrolled-on = Enrolled on
+card-part-expires-on = Expires on
 label-batches-title = Batches
 label-batches-hint = A batch keeps Items to print their labels later: the books catalogued this week, a donation, a shelf being relabelled. Building and printing batches needs the cataloguing permission.
 label-batches-new = New batch
@@ -2586,6 +2643,20 @@ notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
 notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan.
+notice-mobile-serial-alert = { $library }: new issue of { $title }: { $issue }, at { $branch }.
+notice-serial-alert-subject = New issue available: { $title }
+notice-serial-alert-body =
+    Dear { $name },
+
+    A new issue of a periodical you asked to be told about has arrived:
+
+    { $title }
+    Issue: { $issue }
+    Published: { $published }
+    Where: { $branch }
+
+    { $library }
+notice-serial-alert-no-date = not given
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and check-in. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
 due-notices-advance = E-mail before the due date
@@ -3293,6 +3364,12 @@ import-movement-open = Open loans to add
 import-movement-identified = Returns retaining the reader
 import-movement-anonymous = Returns with anonymous history
 import-movement-existing = Events already imported
+import-movement-missing-patron = Pending for a missing reader
+import-movement-missing-item = Pending for a missing item
+import-movement-missing-both = Pending for both reader and item
+import-movement-same-item = Pending for another event on the same item
+import-movement-partial = Circulation imported with pending events
+import-movement-pending = Only resolved item histories can be imported. Keep this batch and its mapping. After importing missing readers or items, review the same batch again.
 import-mixed-descriptions = Descriptions
 import-mixed-items = Items
 import-mixed-patrons = Patrons

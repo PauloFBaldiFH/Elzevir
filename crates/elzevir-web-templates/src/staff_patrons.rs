@@ -376,8 +376,8 @@ pub struct StaffPatronFields<'a> {
     pub categories: Vec<(i64, String)>,
     /// Whether the last change was stored.
     pub saved: bool,
-    /// Message key of why the last change was refused.
-    pub refused: Option<&'static str>,
+    /// Why the last change was refused, as shown.
+    pub refused: Option<String>,
 }
 
 /// One field as its form shows it.
@@ -407,6 +407,8 @@ pub struct PatronFieldForm {
     pub opac_shown: bool,
     /// Whether the patron search finds patrons by it.
     pub searchable: bool,
+    /// Whether card designs may print it.
+    pub printed_on_cards: bool,
     /// How many patrons hold a value, as a sentence.
     pub patrons: String,
 }
