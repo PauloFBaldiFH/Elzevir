@@ -777,6 +777,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         on_site_checkouts: loaded.on_site_checkouts,
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
+        issue_counts: loaded.issue_counts,
         auto_barcode: loaded.auto_barcode,
         record_local_use: loaded.record_local_use,
         enrolment_renewal_base: loaded.enrolment_renewal_base,
