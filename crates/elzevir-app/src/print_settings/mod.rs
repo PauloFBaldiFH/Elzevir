@@ -247,6 +247,8 @@ pub enum PrintSettingsCommand {
         /// The default labels sheet.
         sheet: SheetId,
     },
+    /// Adds, changes or deletes a library image (patron-cards.md, items 7 to 9).
+    Image(ImageCommand),
 }
 
 impl PrintSettingsCommand {
@@ -268,6 +270,7 @@ impl PrintSettingsCommand {
             Self::SetDesignState { .. } => "labels.set_design_state",
             Self::DeleteDesign { .. } => "labels.delete_design",
             Self::SetPrintDefaults { .. } => "labels.set_print_defaults",
+            Self::Image(command) => command.kind(),
         }
     }
 }
@@ -352,6 +355,15 @@ pub enum PrintSettingsOutput {
     DesignDeleted(DesignId),
     /// The printing defaults are saved.
     DefaultsSaved,
+    /// The library image is saved, at this version.
+    ImageSaved {
+        /// The image.
+        id: LibraryImageId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The library image is gone.
+    ImageDeleted(LibraryImageId),
 }
 
 /// A problem with one field of a sheet or adjustment form (items 10, 12 and 15).
@@ -450,6 +462,12 @@ pub enum PrintSettingsRefusal {
     /// retired or deleted (item 65).
     #[error("the row is a printing default")]
     PrintDefault,
+    /// No library image has this number.
+    #[error("there is no library image {}", .0.0)]
+    UnknownImage(LibraryImageId),
+    /// The library keeps [`MAX_LIBRARY_IMAGES`] images already (patron-cards.md, item 8).
+    #[error("the library keeps {MAX_LIBRARY_IMAGES} images already")]
+    TooManyImages,
 }
 
 impl PrintSettingsRefusal {
@@ -470,6 +488,8 @@ impl PrintSettingsRefusal {
             Self::RetiredSheet(_) => "label-design-error-sheet-retired",
             Self::SheetInUse { .. } => "print-sheet-error-in-use",
             Self::PrintDefault => "print-settings-error-default",
+            Self::UnknownImage(_) => "library-image-error-unknown",
+            Self::TooManyImages => "library-image-error-too-many",
         }
     }
 }
@@ -651,6 +671,25 @@ pub trait PrintSettings: Send + Sync {
     /// [`PrintSettingsError::Unavailable`] when storage fails.
     fn design(&self, id: DesignId) -> Result<Option<StoredDesign>, PrintSettingsError>;
 
+    /// Every library image, without its bytes, by name without regard to case, then by
+    /// number (patron-cards.md, item 10).
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn images(&self) -> Result<Vec<StoredImage>, PrintSettingsError>;
+
+    /// One library image without its bytes, or `None` when there is no such image.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn image(&self, id: LibraryImageId) -> Result<Option<StoredImage>, PrintSettingsError>;
+
+    /// A library image's file, or `None` when there is no such image (item 10).
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn image_file(&self, id: LibraryImageId) -> Result<Option<ServedImage>, PrintSettingsError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors
@@ -663,8 +702,14 @@ pub trait PrintSettings: Send + Sync {
 }
 
 mod designs;
+mod images;
 
 pub use designs::{DesignFields, DesignId, FactoryDesign, StoredDesign};
+pub use images::{
+    AuditedFile, ImageCommand, ImageFile, ImageFileProblem, LibraryImageId, LibraryImageType,
+    MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, MAX_LIBRARY_IMAGES, ServedImage, StoredImage,
+    checked_image_name,
+};
 
 #[cfg(test)]
 mod tests;

@@ -143,6 +143,9 @@ enum AuditPayload<'a> {
         previous_revision: i64,
     },
     Repository(serde_json::Value),
+    /// A command carrying a library image file, without its bytes (patron-cards.md,
+    /// item 9).
+    LibraryImage(serde_json::Value),
     Staff {
         target: &'a str,
     },
@@ -555,6 +558,11 @@ impl WriteCommand {
                 sha256: image.image().sha256(),
                 bytes: image.image().bytes().len(),
             },
+            Self::PrintSettings(crate::print_settings::PrintSettingsCommand::Image(command))
+                if let Some(payload) = command.audited() =>
+            {
+                AuditPayload::LibraryImage(payload)
+            }
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(

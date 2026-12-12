@@ -961,6 +961,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("deleted_instances.sql"),
     include_str!("koha_label_batch_keys.sql"),
     include_str!("serial_alerts.sql"),
+    include_str!("print_images.sql"),
 ];
 
 /// The migration that creates `match_keys`.
