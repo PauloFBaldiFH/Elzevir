@@ -7,7 +7,9 @@
 <nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
 <form class="currency-form print-form label-print" method="get" action="{{ action }}" aria-labelledby="label-print-title">
   <h2 id="label-print-title">{{ title }}</h2>
-  {% if empty %}<p class="currency-empty">{{ t.get("label-batch-empty") }}</p>{% endif %}
+  {% if let Some(empty) = empty %}<p class="currency-empty">{{ empty }}</p>{% endif %}
+  {% if let Some(too_many) = too_many %}<p class="codes-alert codes-refused" role="alert">{{ too_many }}</p>{% endif %}
+  {% for (name, value) in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% if missing %}<p class="codes-alert codes-refused" role="alert">{{ t.get("label-print-missing") }}</p>{% endif %}
   <div class="currency-fields">
     <label class="currency-field">
@@ -40,8 +42,8 @@
   {% endif %}
   <div class="currency-buttons">
     <button type="submit">{{ t.get("print-sheets-preview-update") }}</button>
-    {% if !empty && !missing %}<button type="submit" formaction="{{ action }}/pdf">{{ t.get("label-print-pdf") }}</button>{% endif %}
-    <a class="currency-link" href="{{ back }}">{{ t.get("label-print-back") }}</a>
+    {% if empty.is_none() && too_many.is_none() && !missing %}<button type="submit" formaction="{{ action }}/pdf">{{ t.get("label-print-pdf") }}</button>{% endif %}
+    <a class="currency-link" href="{{ back.0 }}">{{ back.1 }}</a>
   </div>
 </form>
 {% if let Some(summary) = summary %}

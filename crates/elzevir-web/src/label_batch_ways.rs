@@ -43,6 +43,34 @@ fn named_items(pairs: &[(String, String)]) -> Option<Vec<ItemId>> {
         .collect()
 }
 
+/// The Items of the selected families (`head` fields), families in selection order, then
+/// the Items named by `item` fields, in order (item 56). 400 when an `item` is not a
+/// number.
+pub(crate) async fn listed_items(
+    state: &AppState,
+    pairs: &[(String, String)],
+) -> Result<Vec<ItemId>, Box<Response>> {
+    let Some(named) = named_items(pairs) else {
+        return Err(Box::new(StatusCode::BAD_REQUEST.into_response()));
+    };
+    let heads = selection(
+        pairs
+            .iter()
+            .filter(|(name, _)| name == "head")
+            .map(|(_, value)| value.as_str()),
+    );
+    let mut items = Vec::new();
+    if !heads.is_empty() {
+        let listing = Arc::clone(&state.inner.staff_ports.listing);
+        match tokio::task::spawn_blocking(move || selected_items(&*listing, &heads)).await {
+            Ok(Ok(found)) => items = found,
+            _ => return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+        }
+    }
+    items.extend(named);
+    Ok(items)
+}
+
 /// The chooser with `items`, the batch `chosen` (none for a new one) and `notices`.
 async fn chooser(
     state: &AppState,
@@ -109,24 +137,10 @@ async fn choose(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some(named) = named_items(&pairs) else {
-        return StatusCode::BAD_REQUEST.into_response();
+    let items = match listed_items(&state, &pairs).await {
+        Ok(items) => items,
+        Err(response) => return *response,
     };
-    let heads = selection(
-        pairs
-            .iter()
-            .filter(|(name, _)| name == "head")
-            .map(|(_, value)| value.as_str()),
-    );
-    let mut items = Vec::new();
-    if !heads.is_empty() {
-        let listing = Arc::clone(&state.inner.staff_ports.listing);
-        match tokio::task::spawn_blocking(move || selected_items(&*listing, &heads)).await {
-            Ok(Ok(found)) => items = found,
-            _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-        }
-    }
-    items.extend(named);
     let t = &state.inner.i18n;
     let notices = match within_limit(0, &items) {
         _ if items.is_empty() => vec![refused(t.get("label-batch-choose-none"))],

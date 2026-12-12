@@ -2554,6 +2554,8 @@ function showSelection() {
   if (itemBatch) itemBatch.href = `/equipe/acervo/exemplares/lote?${heads}`;
   const labelBatch = bar.querySelector("a.selection-label-batch");
   if (labelBatch) labelBatch.href = `/equipe/etiquetas/lotes/adicionar?${heads}`;
+  const labelPrint = bar.querySelector("a.selection-label-print");
+  if (labelPrint) labelPrint.href = `/equipe/etiquetas/impressao?${heads}`;
 }
 
 document.addEventListener("click", (event) => {

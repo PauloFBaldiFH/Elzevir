@@ -873,3 +873,68 @@ fn a_batch_downloads_as_a_pdf_with_its_warnings_counted() {
     assert_status(&back, 303);
     assert_eq!(location(&back), format!("{empty}/impressao?inicio=2"));
 }
+
+#[test]
+fn checked_entries_and_listed_items_print_on_their_own() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, page, token) = batch_with(address, &session, "FICT-E1 FICT-E2 FICT-E3");
+    let entries = format!("{batch}/entradas");
+    let print = |checked: &[&str]| {
+        let mut fields = vec![
+            ("csrf", token.as_str()),
+            ("pagina", "1"),
+            ("action", "print"),
+        ];
+        fields.extend(checked.iter().map(|entry| ("entry", *entry)));
+        post(address, &session, &entries, &fields)
+    };
+    let nothing = print(&[]);
+    assert_status(&nothing, 200);
+    assert!(nothing.contains("Choose at least one entry first."));
+
+    let chosen = print(&[entry(&page, 2), entry(&page, 0)]);
+    assert_status(&chosen, 303);
+    let listed = location(&chosen);
+    assert!(
+        listed.starts_with("/equipe/etiquetas/impressao?item="),
+        "{listed}"
+    );
+    assert_eq!(listed.matches("item=").count(), 2, "in batch order");
+    let form = request(address, "GET", &listed, &session, "");
+    assert_status(&form, 200);
+    assert!(form.contains("<h2 id=\"label-print-title\">Print labels</h2>"));
+    assert!(form.contains("Items: 2. Labels: 2. Pages: 1."));
+    assert_eq!(
+        form.matches("<input type=\"hidden\" name=\"item\"").count(),
+        2
+    );
+    assert!(form.contains("formaction=\"/equipe/etiquetas/impressao/pdf\""));
+
+    let query = listed.split_once('?').unwrap().1;
+    let pdf = request(
+        address,
+        "GET",
+        &format!("/equipe/etiquetas/impressao/pdf?{query}"),
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    assert!(pdf.contains("filename=\"etiquetas.pdf\""));
+
+    let none = request(address, "GET", "/equipe/etiquetas/impressao", &session, "");
+    assert!(none.contains("No Item was chosen"));
+    assert!(!none.contains("/impressao/pdf\""), "nothing to download");
+    assert_status(
+        &request(
+            address,
+            "GET",
+            "/equipe/etiquetas/impressao?item=x",
+            &session,
+            "",
+        ),
+        400,
+    );
+}

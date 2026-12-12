@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The print form of a label batch (docs/specs/catalog/labels.md, items 61 and 62): the
-//! design, sheet, printer adjustment and starting position, the first page drawn as SVG
-//! from the same plan as the PDF, and the print report.
+//! The print form of a label batch or of a few Items chosen on the spot
+//! (docs/specs/catalog/labels.md, items 61 to 63): the design, sheet, printer adjustment
+//! and starting position, the first page drawn as SVG from the same plan as the PDF, the
+//! print report, and the PDF.
 //!
 //! The form is a plain `GET` form: choosing again redraws the page, so it works without
 //! script, and its address can be kept.
@@ -13,19 +14,20 @@ use axum::extract::{Path, Query, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
-use elzevir_app::label_batches::{LabelBatchId, LabelBatches};
+use elzevir_app::label_batches::{LabelBatchId, LabelBatches, MAX_ENTRIES};
 use elzevir_app::label_printing::{
     AdjustmentChoice, PrintAsked, PrintOffers, PrintReport, Spot, print_offers,
 };
 use elzevir_app::label_reading::{LabelReader, LabelSource, label_values};
 use elzevir_app::print_settings::{AdjustmentId, DesignId, PrintSettings, SheetId};
 use elzevir_app::printing::LabelPrinter;
+use elzevir_domain::catalog::ItemId;
 use elzevir_domain::label_design::{Design, LabelValues, Measure, Plan, PlanWarning, plan};
 use elzevir_domain::print_sheet::{Adjustment, Sheet};
 use elzevir_domain::symbology::SymbolRefusal;
 use elzevir_web_templates::{I18n, PrintChoice, StaffLabelPrint, StartPosition};
-use serde::Deserialize;
 
+use crate::label_batch_ways::listed_items;
 use crate::label_batches::{LIST, open, page_of};
 use crate::label_designs::{sheet_name, shown_name};
 use crate::print_adjustments::tabs;
@@ -37,6 +39,43 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/etiquetas/lotes/{id}/impressao", get(form))
         .route("/equipe/etiquetas/lotes/{id}/impressao/pdf", get(pdf))
+        .route(LISTED, get(listed_form))
+        .route("/equipe/etiquetas/impressao/pdf", get(listed_pdf))
+}
+
+/// The print form of Items chosen on the spot (item 61): the checked entries of a batch,
+/// or the catalog selection's Items, named by `item` and `head` fields.
+pub(crate) const LISTED: &str = "/equipe/etiquetas/impressao";
+
+/// What a print takes its Items from.
+#[derive(Debug, Clone)]
+enum Source {
+    /// A batch's entries, in order.
+    Batch(LabelBatchId),
+    /// Items chosen on the spot, and the `head` and `item` fields that named them, which
+    /// the form sends again.
+    Listed {
+        items: Vec<ItemId>,
+        fields: Vec<(String, String)>,
+    },
+}
+
+impl Source {
+    /// Where the form asks again.
+    fn form_url(&self) -> String {
+        match self {
+            Self::Batch(id) => print_page_of(*id),
+            Self::Listed { .. } => LISTED.to_owned(),
+        }
+    }
+
+    /// The PDF's file name (item 63).
+    fn file_name(&self) -> String {
+        match self {
+            Self::Batch(id) => format!("etiquetas-lote-{}.pdf", id.0),
+            Self::Listed { .. } => "etiquetas.pdf".to_owned(),
+        }
+    }
 }
 
 /// The address of a batch's print form.
@@ -46,7 +85,7 @@ pub(crate) fn print_page_of(id: LabelBatchId) -> String {
 
 /// What the form asks for. A missing field takes the preferred choice; `ajuste` empty
 /// prints without an adjustment.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default)]
 pub(crate) struct PrintParams {
     desenho: Option<i64>,
     folha: Option<i64>,
@@ -55,6 +94,22 @@ pub(crate) struct PrintParams {
 }
 
 impl PrintParams {
+    /// The choices among the query's fields; a number that does not read is no choice.
+    fn of(pairs: &[(String, String)]) -> Self {
+        let field = |name: &str| {
+            pairs
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.trim())
+        };
+        Self {
+            desenho: field("desenho").and_then(|value| value.parse().ok()),
+            folha: field("folha").and_then(|value| value.parse().ok()),
+            ajuste: field("ajuste").map(str::to_owned),
+            inicio: field("inicio").and_then(|value| value.parse().ok()),
+        }
+    }
+
     fn asked(&self) -> PrintAsked {
         let adjustment = match self.ajuste.as_deref().map(str::trim) {
             None => AdjustmentChoice::SheetDefault,
@@ -77,16 +132,23 @@ struct Read {
     sources: Vec<LabelSource>,
 }
 
-/// Reads a batch's Items and the rows of the form, or `None` when there is no batch.
+/// Reads the Items of `source` and the rows of the form, or `None` when there is no such
+/// batch.
 fn read_all(
     batches: &dyn LabelBatches,
     settings: &dyn PrintSettings,
     reader: &dyn LabelReader,
-    id: LabelBatchId,
+    source: Source,
     asked: PrintAsked,
 ) -> Result<Option<Read>, String> {
-    let Some(items) = batches.label_batch_items(id).map_err(|e| e.to_string())? else {
-        return Ok(None);
+    let items = match source {
+        Source::Batch(id) => match batches.label_batch_items(id).map_err(|e| e.to_string())? {
+            Some(items) => items,
+            None => return Ok(None),
+        },
+        // One print takes at most MAX_ENTRIES Items (item 63): more are not read.
+        Source::Listed { items, .. } if items.len() > MAX_ENTRIES => Vec::new(),
+        Source::Listed { items, .. } => items,
     };
     let defaults = batches.label_print_defaults().map_err(|e| e.to_string())?;
     let designs = settings.designs().map_err(|e| e.to_string())?;
@@ -264,12 +326,12 @@ fn positions(sheet: Option<&Sheet>, start: u16) -> Vec<StartPosition> {
         .collect()
 }
 
-/// The signed-in operator and everything a print of batch `id` reads, or the answer that
+/// The signed-in operator and everything a print of `source` reads, or the answer that
 /// ends the request.
 async fn opened(
     state: &AppState,
     headers: &HeaderMap,
-    id: LabelBatchId,
+    source: &Source,
     params: &PrintParams,
 ) -> Result<(ActiveSession, Read), Box<Response>> {
     let (session, batches) = open(state, headers)?;
@@ -278,12 +340,13 @@ async fn opened(
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     let asked = params.asked();
+    let source = source.clone();
     let read = tokio::task::spawn_blocking(move || {
         read_all(
             batches.as_ref(),
             settings.as_ref(),
             reader.as_ref(),
-            id,
+            source,
             asked,
         )
     })
@@ -353,11 +416,45 @@ async fn form(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Query(params): Query<PrintParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    let id = LabelBatchId(id);
-    match opened(&state, &headers, id, &params).await {
-        Ok((session, read)) => print_page(&state, &session, id, &params, &read).await,
+    let source = Source::Batch(LabelBatchId(id));
+    let params = PrintParams::of(&pairs);
+    match opened(&state, &headers, &source, &params).await {
+        Ok((session, read)) => print_page(&state, &session, &source, &params, &read).await,
+        Err(response) => *response,
+    }
+}
+
+/// The Items a listed print names, once the operator may print (item 61).
+async fn listed_source(
+    state: &AppState,
+    headers: &HeaderMap,
+    pairs: &[(String, String)],
+) -> Result<Source, Box<Response>> {
+    open(state, headers)?;
+    let items = listed_items(state, pairs).await?;
+    let fields = pairs
+        .iter()
+        .filter(|(name, _)| name == "head" || name == "item")
+        .cloned()
+        .collect();
+    Ok(Source::Listed { items, fields })
+}
+
+/// `GET /equipe/etiquetas/impressao?head=…&item=…` (item 61).
+async fn listed_form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let source = match listed_source(&state, &headers, &pairs).await {
+        Ok(source) => source,
+        Err(response) => return *response,
+    };
+    let params = PrintParams::of(&pairs);
+    match opened(&state, &headers, &source, &params).await {
+        Ok((session, read)) => print_page(&state, &session, &source, &params, &read).await,
         Err(response) => *response,
     }
 }
@@ -366,7 +463,7 @@ async fn form(
 async fn print_page(
     state: &AppState,
     session: &ActiveSession,
-    id: LabelBatchId,
+    source: &Source,
     params: &PrintParams,
     read: &Read,
 ) -> Response {
@@ -386,15 +483,38 @@ async fn print_page(
     render(&StaffLabelPrint {
         t,
         tabs: tabs(t, session, LIST),
-        title: t.get_with("label-print-title", "number", &id.0.to_string()),
-        back: page_of(id),
-        action: print_page_of(id),
+        title: match source {
+            Source::Batch(id) => t.get_with("label-print-title", "number", &id.0.to_string()),
+            Source::Listed { .. } => t.get("label-print-listed-title"),
+        },
+        back: match source {
+            Source::Batch(id) => (page_of(*id), t.get("label-print-back")),
+            Source::Listed { .. } => (LIST.to_owned(), t.get("label-print-back-batches")),
+        },
+        action: source.form_url(),
+        fields: match source {
+            Source::Batch(_) => Vec::new(),
+            Source::Listed { fields, .. } => fields.clone(),
+        },
+        too_many: match source {
+            Source::Listed { items, .. } if items.len() > MAX_ENTRIES => Some(t.get_numbers(
+                "label-print-too-many",
+                &[("count", count(items.len())), ("limit", count(MAX_ENTRIES))],
+            )),
+            _ => None,
+        },
         designs,
         sheets,
         adjustments,
         columns: sheet.map_or(1, |sheet| sheet.geometry().columns),
         positions: positions(sheet.as_ref(), start),
-        empty: items == 0,
+        empty: match source {
+            Source::Batch(_) if items == 0 => Some(t.get("label-batch-empty")),
+            Source::Listed { items, .. } if items.is_empty() => {
+                Some(t.get("label-batch-choose-none"))
+            }
+            _ => None,
+        },
         missing: read.offers.design.is_none() || read.offers.sheet.is_none(),
         summary: done.as_ref().map(|done| {
             t.get_numbers(
@@ -428,28 +548,27 @@ async fn pdf_of(printer: Arc<dyn LabelPrinter>, print: Print) -> Option<(Vec<u8>
     done.ok().flatten()
 }
 
-/// `GET /equipe/etiquetas/lotes/{id}/impressao/pdf` (item 63): the batch's labels as a
-/// PDF, with the report's count in [`WARNINGS`]. A batch with nothing to print, or no
-/// design or sheet, goes back to the form, which says why.
-async fn pdf(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-    RawQuery(query): RawQuery,
-    Query(params): Query<PrintParams>,
+/// The PDF of `source` as `params` ask (item 63), with the report's count in
+/// [`WARNINGS`]. Nothing to print, or no design or sheet, goes back to the form with the
+/// same `query`, and the form says why.
+async fn pdf_answer(
+    state: &AppState,
+    headers: &HeaderMap,
+    source: &Source,
+    query: Option<String>,
+    params: &PrintParams,
 ) -> Response {
-    let id = LabelBatchId(id);
-    let read = match opened(&state, &headers, id, &params).await {
+    let read = match opened(state, headers, source, params).await {
         Ok((_, read)) => read,
         Err(response) => return *response,
     };
     let Some(printer) = state.label_printer.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Some(print) = prepared(&read, &params).print else {
+    let Some(print) = prepared(&read, params).print else {
         let back = match query {
-            Some(query) => format!("{}?{query}", print_page_of(id)),
-            None => print_page_of(id),
+            Some(query) => format!("{}?{query}", source.form_url()),
+            None => source.form_url(),
         };
         return Redirect::to(&back).into_response();
     };
@@ -461,7 +580,7 @@ async fn pdf(
             (header::CONTENT_TYPE, "application/pdf".to_owned()),
             (
                 header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"etiquetas-lote-{}.pdf\"", id.0),
+                format!("attachment; filename=\"{}\"", source.file_name()),
             ),
             (
                 header::HeaderName::from_static(WARNINGS),
@@ -471,6 +590,35 @@ async fn pdf(
         pdf,
     )
         .into_response()
+}
+
+/// `GET /equipe/etiquetas/lotes/{id}/impressao/pdf`: the batch's labels (item 63).
+async fn pdf(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    RawQuery(query): RawQuery,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let source = Source::Batch(LabelBatchId(id));
+    let params = PrintParams::of(&pairs);
+    pdf_answer(&state, &headers, &source, query, &params).await
+}
+
+/// `GET /equipe/etiquetas/impressao/pdf?head=…&item=…`: the labels of Items chosen on the
+/// spot, as `etiquetas.pdf` (item 63).
+async fn listed_pdf(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    RawQuery(query): RawQuery,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let source = match listed_source(&state, &headers, &pairs).await {
+        Ok(source) => source,
+        Err(response) => return *response,
+    };
+    let params = PrintParams::of(&pairs);
+    pdf_answer(&state, &headers, &source, query, &params).await
 }
 
 #[cfg(test)]

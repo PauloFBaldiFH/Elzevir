@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Adding Items to a label batch by list, and removing, de-duplicating and moving its
-//! entries (docs/specs/catalog/labels.md, items 55 and 57).
+//! Adding Items to a label batch by list, removing, de-duplicating and moving its
+//! entries, and printing the checked ones (docs/specs/catalog/labels.md, items 55, 57 and
+//! 61).
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -10,7 +11,7 @@ use axum::Router;
 use axum::extract::multipart::MultipartRejection;
 use axum::extract::{DefaultBodyLimit, Multipart, Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::post;
 use elzevir_app::item_list::{ItemList, ListKind, ListLine};
 use elzevir_app::label_batches::{
@@ -226,7 +227,43 @@ fn removed_notice(t: &I18n, changed: BatchChanged, duplicates: bool) -> Notice {
     }
 }
 
-/// `POST /equipe/etiquetas/lotes/{id}/entradas`: removes the checked entries, removes
+/// Opens the print form with the Items of the checked entries of page `page`, in batch
+/// order (item 61); with none checked, the page says to check some first.
+async fn print_checked(
+    state: &AppState,
+    session: &ActiveSession,
+    batches: Arc<dyn LabelBatches>,
+    id: LabelBatchId,
+    page: usize,
+    entries: &BTreeSet<EntryId>,
+) -> Response {
+    let shown = match read(Arc::clone(&batches), id, page).await {
+        Ok(shown) => shown,
+        Err(response) => return *response,
+    };
+    let query: Vec<String> = shown
+        .entries
+        .iter()
+        .filter(|entry| entries.contains(&entry.entry))
+        .map(|entry| format!("item={}", entry.item.0))
+        .collect();
+    if query.is_empty() {
+        let notice = refused(state.inner.i18n.get("label-batches-error-nothing"));
+        let shown = Shown {
+            notices: vec![notice],
+            ..Shown::default()
+        };
+        return page_with(state, session, batches, id, page, shown).await;
+    }
+    Redirect::to(&format!(
+        "{}?{}",
+        crate::label_print::LISTED,
+        query.join("&")
+    ))
+    .into_response()
+}
+
+/// `POST /equipe/etiquetas/lotes/{id}/entradas`: prints the checked entries, removes the checked entries, removes
 /// the repeated ones, or moves the checked ones one place up or down (item 57).
 async fn change(
     State(state): State<AppState>,
@@ -251,6 +288,9 @@ async fn change(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let batch = LabelBatchId(id);
+    if field("action") == Some("print") {
+        return print_checked(&state, &session, batches, batch, page, &entries).await;
+    }
     let listed = || entries.iter().copied().collect::<Vec<_>>();
     let command = match field("action") {
         Some("remove") => LabelBatchCommand::Remove {
