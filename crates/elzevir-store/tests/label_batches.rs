@@ -572,3 +572,43 @@ fn the_batches_tab_lists_newest_first_and_the_batch_screen_reads_pages_of_a_hund
         )))
     );
 }
+
+#[test]
+fn a_print_reads_every_item_of_a_batch_in_order_and_the_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, cataloguer, items) = library(dir.path());
+    let [one, two] = ["FICT-B1", "FICT-B2"].map(|barcode| items[barcode]);
+    let order = vec![two, one, two];
+    let batch = changed(
+        store
+            .change_label_batch(
+                cataloguer,
+                LabelBatchCommand::Create {
+                    description: None,
+                    items: order.clone(),
+                },
+            )
+            .unwrap(),
+    )
+    .batch;
+    assert_eq!(store.label_batch_items(batch).unwrap(), Some(order));
+    assert_eq!(store.label_batch_items(LabelBatchId(999)).unwrap(), None);
+
+    let defaults = store.label_print_defaults().unwrap();
+    let design = store
+        .designs()
+        .unwrap()
+        .into_iter()
+        .find(|design| design.factory == Some(FactoryDesign::Spine))
+        .unwrap();
+    let sheet = store
+        .sheets()
+        .unwrap()
+        .into_iter()
+        .find(|sheet| sheet.factory == Some(FactorySheet::A4Labels65))
+        .unwrap();
+    assert_eq!(
+        (defaults.design, defaults.sheet),
+        (Some(design.id), Some(sheet.id))
+    );
+}

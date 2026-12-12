@@ -73,6 +73,7 @@ pub mod koha_prefs;
 pub mod koha_types;
 pub mod koha_verify;
 pub mod label_batches;
+pub mod label_printing;
 pub mod label_reading;
 pub mod listing;
 pub mod loans;
