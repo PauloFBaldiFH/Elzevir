@@ -1031,8 +1031,12 @@ label-batch-already-gone = { $count ->
    *[other] { $count } entradas já não existiam.
 }
 label-print-open = Imprimir etiquetas…
+label-print-selected = Imprimir selecionadas
 label-print-title = Imprimir o lote { $number }
 label-print-back = Voltar ao lote
+label-print-listed-title = Imprimir etiquetas
+label-print-back-batches = Voltar aos lotes
+label-print-too-many = { $count } exemplares passam do que uma impressão leva ({ $limit }). Imprima em partes, ou por lotes.
 label-print-missing = Nenhum desenho de etiqueta ou nenhuma folha de etiquetas está em uso. Acrescente ou volte a usar um em Desenhos de etiqueta ou Folhas antes.
 label-print-design = Desenho de etiqueta
 label-print-sheet = Folha de etiquetas
