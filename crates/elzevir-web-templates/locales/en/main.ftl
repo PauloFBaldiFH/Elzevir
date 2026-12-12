@@ -1867,6 +1867,7 @@ label-batch-item-type = Item type
 label-batch-branch = Home branch
 label-batch-pages = Pages of the batch
 label-batch-add-to = Add to label batch
+label-batch-add-new-items = Add the new Items to a label batch
 label-batch-choose-items = { $count ->
     [one] { $count } Item will be added at the end of the batch.
    *[other] { $count } Items will be added at the end of the batch.

@@ -19,6 +19,9 @@ pub struct ItemGrid<'a> {
     /// Whether the session may delete Items, which shows "Delete Item"
     /// (docs/specs/catalog/item-batches.md, item 30).
     pub can_delete: bool,
+    /// Whether the confirmation of new Items offers them to a label batch
+    /// (docs/specs/catalog/labels.md, item 56).
+    pub can_label: bool,
     /// The columns, in order.
     pub columns: &'static [GridColumn],
     /// The stored Items, in creation order.
