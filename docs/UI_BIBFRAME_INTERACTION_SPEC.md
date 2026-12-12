@@ -450,6 +450,14 @@ and ISBNs side by side with a text verdict for each field. Returning from
 comparison focuses the chosen candidate. Discard releases the reading.
 Comparison never fills the form or grants approval.
 
+When preview is enabled, require an explicit choice for each property.
+Offer available sources, manual entry and omission of optional lists.
+Preserve entered values on validation errors. Show final ISBN matches
+before offering to review a distinct edition. Open the existing approval
+page in a new tab from an explicit link so the manual form keeps its edits.
+Ask before leaving changed choices. Keep horizontal scrolling inside the
+comparison table on narrow screens. Back and Escape never grant approval.
+
 ## 18. Catalog ↔ Patrons boundary and checkout
 
 Catalog and patron sit on opposite sides of a visual **boundary** on the catalog's right edge. The boundary is enforced **on the server** as well as in CSS.
