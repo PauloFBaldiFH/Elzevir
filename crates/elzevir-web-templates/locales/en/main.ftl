@@ -1927,6 +1927,60 @@ card-design-error-image-retired = That image is retired; bring it back to place 
 card-design-error-unknown = This card design does not exist any more.
 card-design-error-sheet-kind = A card design's preferred sheet must be a cards sheet.
 card-design-error-field = An additional field is not printed on cards or does not exist any more.
+card-design-error-no-image = Choose an image.
+card-designs-title = Card designs
+card-designs-hint = A card design says what a patron card shows and where: texts read from the patron, the card number's barcode and the library's images, each placed from the card's top-left corner. It describes no paper, so it prints on any cards sheet.
+card-designs-new = New card design
+card-designs-empty = No card designs yet.
+card-designs-elements = { $texts ->
+    [0] no texts
+    [one] 1 text
+   *[other] { $texts } texts
+}, { $barcodes ->
+    [0] no barcode
+   *[other] 1 barcode
+}, { $images ->
+    [0] no images
+    [one] 1 image
+   *[other] { $images } images
+}
+card-design-group-card = Card
+card-design-side = Side
+card-design-side-front = Front
+card-design-side-back = Back
+card-design-unit-hint = Positions, widths and heights are written in this unit.
+card-design-date-language = Dates written in
+card-design-date-printer = The language of whoever prints
+card-design-date-en = English (3/12/2027)
+card-design-date-pt-BR = Portuguese (12/03/2027)
+card-design-outlines = Draw each card's edge (for trial prints)
+card-design-grid = Draw a guide grid over each card (for placing elements on a trial print)
+card-design-elements-hint = Elements are printed in this order, so a later one prints over an earlier one. Each is placed from the card's top-left corner: a text by its first line's baseline, the barcode and an image by their top-left corner. What falls outside the card is not printed.
+card-design-element = Element { $number }: { $kind }
+card-design-kind-text = text
+card-design-kind-barcode = barcode
+card-design-kind-image = image
+card-design-add-text = Add a text
+card-design-add-barcode = Add the barcode
+card-design-add-image = Add an image
+card-design-across = Across
+card-design-down = Down
+card-design-width = Width (empty: up to the right edge)
+card-design-align = Alignment
+card-design-barcode-width = Width (thousandths of the card)
+card-design-bar-height = Bar height (thousandths of the card)
+card-design-number = Print the number under the bars
+card-design-image = Image
+card-design-image-none = (choose an image)
+card-design-height = Height
+card-part-full-name = Full name
+card-part-given-name = Given name
+card-part-surname = Surname
+card-part-card-number = Card number
+card-part-category = Category
+card-part-home-branch = Home branch
+card-part-enrolled-on = Enrolled on
+card-part-expires-on = Expires on
 label-batches-title = Batches
 label-batches-hint = A batch keeps Items to print their labels later: the books catalogued this week, a donation, a shelf being relabelled. Building and printing batches needs the cataloguing permission.
 label-batches-new = New batch

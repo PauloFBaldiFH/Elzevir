@@ -110,7 +110,8 @@ pub(crate) struct ListParams {
     apagado: Option<String>,
 }
 
-/// `GET /equipe/etiquetas/desenhos` (item 48).
+/// `GET /equipe/etiquetas/desenhos` (item 48), with the card designs under the label
+/// designs (patron-cards.md, item 25).
 async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -120,7 +121,15 @@ async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Ok(Ok(stored)) = tokio::task::spawn_blocking(move || settings.designs()).await else {
+    let read = tokio::task::spawn_blocking(move || {
+        Ok::<_, PrintSettingsError>((
+            settings.designs()?,
+            settings.card_designs()?,
+            settings.sheets()?,
+        ))
+    })
+    .await;
+    let Ok(Ok((stored, cards, sheets))) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
@@ -133,6 +142,10 @@ async fn list(
         tabs: tabs(t, &session, LIST),
         notices,
         rows: stored.iter().map(|design| row(t, design)).collect(),
+        card_rows: cards
+            .iter()
+            .map(|design| crate::card_designs::row(t, design, &sheets))
+            .collect(),
     })
 }
 
