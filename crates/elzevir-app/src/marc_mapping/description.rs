@@ -113,6 +113,19 @@ fn record_type(byte: u8) -> (Vec<&'static str>, Option<&'static str>) {
     }
 }
 
+/// Require a consistent MARC21 leader and title proper when inferring the
+/// class of an unknown record. Explicit imports keep their usual fallbacks.
+pub(crate) fn bibliographic_evidence(record: &elzevir_marc::Record) -> bool {
+    let marc = Marc(record);
+    let kind = marc.leader_byte(6);
+    // Manuscript text is bibliographic even though it has no default Work class.
+    (kind == b't' || record_type(kind).1.is_some())
+        && level_class(marc.leader_byte(7)).is_some()
+        && marc.first(b"200").is_none()
+        && marc.data(b"245").count() == 1
+        && marc.first_text(b"245", b'a').is_some()
+}
+
 /// Leader/07: the Work's class for its bibliographic level.
 fn level_class(byte: u8) -> Option<&'static str> {
     match byte {

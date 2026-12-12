@@ -1016,7 +1016,13 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let table = dir.path().join("opaque");
     std::fs::write(
         &table,
-        b"secret,q\n9780306406157,secret\n9780140328721,a\n9780321496942,b\n",
+        br#"secret,q
+9780306406157,"=LDR  00000nam a2200000 a 4500
+=245  10$asecret"
+9780140328721,"=LDR  00000nz  a2200000n  4500
+=100  1\$asecret"
+9780321496942,<secret
+"#,
     )
     .unwrap();
     std::fs::write(&first, b"INSERT INTO same VALUES (NULL);").unwrap();
@@ -1111,12 +1117,19 @@ fn assert_inspection_page(page: &str, cli: &serde_json::Value) {
     {
         assert!(!page.contains("9780306406157"));
         assert!(page.contains("Instance.catalog.isbn"));
-        assert!(
-            page.contains(
-                &elzevir_web_templates::I18n::english()
-                    .unwrap()
-                    .get("import-evidence-likely")
-            )
+        let t = elzevir_web_templates::I18n::english().unwrap();
+        assert!(page.contains(&t.get("import-evidence-likely")));
+        assert!(page.contains(&t.get("import-evidence-mixed")));
+        assert!(page.contains(&t.get("import-evidence-review-records")));
+        assert_eq!(
+            cli.pointer("/report/records/classification")
+                .and_then(serde_json::Value::as_str),
+            Some("mixed")
+        );
+        assert_eq!(
+            cli.pointer("/report/records/rows/unresolved")
+                .and_then(serde_json::Value::as_u64),
+            Some(1)
         );
     }
     let raw = page
