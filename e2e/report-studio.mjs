@@ -74,9 +74,48 @@ try {
     ["Items by Work language","inventory_v2","language"],
   ]) {
     const link = page.getByRole("link",{name,exact:true});
+    const choices = relation === "language"
+      ? page.waitForResponse(base + "/equipe/relatorios/estudio/idiomas") : null;
     await link.focus();
     await page.keyboard.press("Enter");
     const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + relation + " IDs", "i")});
+    if (choices) {
+      const response = await choices;
+      assert.equal(response.status(),200);
+      assert.equal(response.headers()["cache-control"],"no-store");
+      const {languages,limit} = await response.json();
+      const find = page.getByRole("searchbox",{name:"Find a language",exact:true});
+      if (languages.length) {
+        const {code,id,label} = languages[0];
+        assert.match(id,/^[1-9][0-9]*$/);
+        assert.match(code,/^[a-z]{3}$/);
+        await find.fill(code.toUpperCase());
+        const option = page.locator("#language-1-results button").first();
+        await option.waitFor();
+        assert.ok((await option.innerText()).endsWith("(" + code + ")"));
+        await find.press("Enter");
+        assert.ok(await option.evaluate(el => el === document.activeElement));
+        await page.keyboard.press("Enter");
+        assert.equal(await ids.inputValue(),id);
+        assert.ok((await page.locator("#studio-status").innerText()).includes("(" + code + ")"));
+        assert.ok(await find.evaluate(el => el === document.activeElement));
+        await page.locator("#studio-undo").press("Enter");
+        assert.equal(await ids.inputValue(),":value");
+        await page.locator("#studio-redo").press("Enter");
+        assert.equal(await ids.inputValue(),id);
+        await page.getByRole("button",{name:/^Remove language /}).press("Enter");
+        assert.equal(await ids.inputValue(),":value");
+        assert.match(await page.locator("#studio-status").innerText(),/^Removed/);
+        await find.fill(label);
+        await page.locator("#language-1-results button").filter({hasText:"(" + code + ")"}).waitFor();
+        await ids.fill(Array.from({length:limit},(_,i) => String(i + 1)).join(", "));
+        assert.equal(await page.locator("#language-1-results button").count(),0);
+        await ids.fill(":value");
+        await ids.press("Tab");
+      } else {
+        await page.getByText("No matching catalog language.",{exact:true}).waitFor();
+      }
+    }
     await ids.fill("1, 2");
     await page.locator("#studio-undo").click();
     assert.equal(await ids.inputValue(),":value");

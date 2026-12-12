@@ -713,6 +713,17 @@ fn work_language_entries_exclude_the_language_of_the_original() {
         "SELECT DISTINCT work_id, language_id FROM work_languages_v1 ORDER BY work_id, language_id",0
     ).unwrap();
     assert_eq!(ids.rows.len(), 3);
+    let choices = catalog.store.language_choices().unwrap();
+    let portuguese = choices.iter().find(|choice| choice.code == "por").unwrap();
+    assert_eq!(portuguese.label, "Portuguese");
+    let selected = catalog
+        .store
+        .inventory_preview(
+            "SELECT work_id FROM works_v1 WHERE has_any_language(work_id, :value)",
+            portuguese.id.parse().unwrap(),
+        )
+        .unwrap();
+    assert_eq!(selected.rows, [vec![Some(Cell::Integer(work.0))]]);
     for row in ids.rows {
         let [Some(Cell::Integer(parent)), Some(Cell::Integer(language))] = row.as_slice() else {
             panic!("expected a Work and language ID");

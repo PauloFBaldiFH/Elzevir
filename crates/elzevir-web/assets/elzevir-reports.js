@@ -125,6 +125,92 @@
     remember(before);
     paint(focus);
   }
+  let languages;
+  async function loadLanguages() {
+    const response = await fetch("/equipe/relatorios/estudio/idiomas", {cache:"no-store"});
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    const locale = document.documentElement.lang || "en";
+    const names = typeof Intl.DisplayNames === "function"
+      ? new Intl.DisplayNames(locale, {type:"language", fallback:"none"}) : null;
+    const choices = data.languages.map(({id, code, label}) => {
+      const name = names?.of(code) || label;
+      const title = name + " (" + code + ")";
+      return {id, code, title, search:normalize(title + " " + label)};
+    });
+    const order = new Intl.Collator(locale);
+    choices.sort((a,b) => order.compare(a.title,b.title));
+    return {choices, limit:data.limit};
+  }
+  async function languagePicker(region, input, position, update) {
+    const search = node("input");
+    search.type = "search";
+    search.autocomplete = "off";
+    search.maxLength = 80;
+    search.id = "language-" + position;
+    const caption = node("label", label("findLanguage") + " ");
+    caption.append(search);
+    const hint = node("p", label("languageHint"));
+    hint.className = "form-hint";
+    hint.id = search.id + "-hint";
+    search.setAttribute("aria-describedby", hint.id);
+    const selected = node("div"), results = node("div"), status = node("p");
+    selected.className = results.className = "studio-palette";
+    results.id = search.id + "-results";
+    search.setAttribute("aria-controls", results.id);
+    status.setAttribute("role", "status");
+    region.append(selected, caption, hint, results, status);
+    search.addEventListener("keydown", event => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      results.querySelector("button")?.focus();
+    });
+    let data;
+    try {
+      languages ??= loadLanguages();
+      data = await languages;
+    } catch {
+      languages = undefined;
+      search.disabled = true;
+      status.textContent = label("languageUnavailable");
+      return;
+    }
+    if (!region.isConnected) return;
+    function commit(ids, action, choice) {
+      change(() => update(ids.join(", ") || ":value"), search.id);
+      document.getElementById("studio-status").textContent = label(action) + " · " + choice.title;
+    }
+    function refresh() {
+      // Keep IDs as decimal strings, including IDs beyond Number.MAX_SAFE_INTEGER.
+      const ids = input.value.split(",").map(s => s.trim().replace(/^0+(?=\d+$)/, "")).filter(Boolean);
+      const term = normalize(search.value);
+      const matches = [];
+      selected.replaceChildren();
+      for (const choice of data.choices) {
+        if (ids.includes(choice.id)) {
+          const remove = button(choice.title + " ×", () =>
+            commit(ids.filter(id => id !== choice.id), "removedLanguage", choice));
+          remove.setAttribute("aria-label", label("removeLanguage") + " " + choice.title);
+          selected.append(remove);
+        } else if (choice.code === term) matches.unshift(choice);
+        else if (choice.search.includes(term)) matches.push(choice);
+      }
+      results.replaceChildren();
+      if (ids.length >= data.limit) {
+        status.textContent = label("languageLimit");
+        return;
+      }
+      const keep = ids.length === 1 && ids[0] === ":value" ? [] : ids;
+      for (const choice of matches.slice(0, 8)) {
+        results.append(button(choice.title, () => commit([...keep, choice.id], "addedLanguage", choice)));
+      }
+      status.textContent = matches.length > 8 ? label("moreLanguages")
+        : !matches.length && (term || !data.choices.length) ? label("noLanguage") : "";
+    }
+    search.addEventListener("input", refresh);
+    input.addEventListener("input", refresh);
+    refresh();
+  }
   function socket(tree, path, set, remove) {
     const region = node("div");
     region.className = "studio-condition";
@@ -170,6 +256,9 @@
       input.type = "text";
       input.maxLength = 384;
       input.value = arg;
+      if (ops.get(op).dataset.idField === "language_id") {
+        languagePicker(region, input, position, value => set({[op]:value}));
+      }
       const caption = node("label", idsLabel(op) + " ");
       caption.append(input);
       region.append(caption);

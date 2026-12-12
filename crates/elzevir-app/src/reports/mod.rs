@@ -156,6 +156,12 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<Option<studio::History>, ReportError>;
 
+    /// Registered language IDs with public names for the block editor.
+    ///
+    /// # Errors
+    /// Returns an error if the institution's vocabulary cannot be read.
+    fn language_choices(&self) -> Result<Vec<catalog::LanguageChoice>, ReportError>;
+
     /// Checks a SQL definition against an empty isolated inventory before import.
     fn accepts_inventory_sql(&self, sql: &str) -> bool;
 

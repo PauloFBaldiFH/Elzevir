@@ -10,7 +10,9 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::ConversionError;
-use elzevir_app::reports::catalog::{FieldType, IntegerComparison, InventorySource, WorkRelation};
+use elzevir_app::reports::catalog::{
+    FieldType, IntegerComparison, InventorySource, MAX_OPERANDS, WorkRelation,
+};
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
@@ -604,6 +606,35 @@ async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> 
     }
 }
 
+async fn language_choices(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let (_, account) = match access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let Ok(Ok(languages)) = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        reader.language_choices()
+    })
+    .await
+    else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    match access(&state, &headers).await {
+        Ok((_, current)) if current.id == account.id => (
+            [(header::CACHE_CONTROL, "no-store")],
+            axum::Json(serde_json::json!({"languages": languages, "limit": MAX_OPERANDS})),
+        )
+            .into_response(),
+        _ => StatusCode::FORBIDDEN.into_response(),
+    }
+}
+
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
@@ -617,6 +648,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
+        .route("/equipe/relatorios/estudio/idiomas", get(language_choices))
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route(

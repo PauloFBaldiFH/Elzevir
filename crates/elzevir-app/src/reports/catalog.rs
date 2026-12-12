@@ -529,8 +529,35 @@ impl WorkRelation {
     }
 }
 
+/// Public vocabulary data for choosing a local language operand in the editor.
+#[derive(Debug, Serialize)]
+pub struct LanguageChoice {
+    /// Decimal text preserves the full SQLite ID in the browser.
+    pub id: String,
+    /// Three-letter content language code.
+    pub code: &'static str,
+    /// Library of Congress name for display and search.
+    pub label: &'static str,
+}
+
+impl LanguageChoice {
+    /// Only current, recognized codes are offered. Other IDs remain editable by hand.
+    #[must_use]
+    pub fn from_term(id: i64, code: &str) -> Option<Self> {
+        if id <= 0 || !crate::editing::is_language_code(code) {
+            return None;
+        }
+        let concept = elzevir_data::vocabulary::scheme("languages")?.concept(code)?;
+        (!concept.deprecated).then(|| Self {
+            id: id.to_string(),
+            code: concept.code,
+            label: concept.label,
+        })
+    }
+}
+
 /// The combined budget across all relationships in one report.
-const MAX_OPERANDS: usize = 16;
+pub const MAX_OPERANDS: usize = 16;
 
 /// One argument of a Work membership predicate.
 #[derive(Clone, Copy, Eq, PartialEq)]
