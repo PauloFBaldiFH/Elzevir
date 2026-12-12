@@ -113,7 +113,7 @@ A subscription keeps a **history**: when it started and ended for the library, w
 
     The request goes through a confirmation page in the account (`/conta/avisos-de-fasciculos/pedir?assinatura={id}`, Koha's `opac-alert-subscribe.pl`). A visitor signs in first and comes back to it, since the sign-in leads back only to a page under `/conta/` ([OPAC lists](../opac/lists.md), item 19). The forms carry the CSRF token, and after confirming or stopping the patron goes back to the record, its issues page or the account page they came from; any other way back leads to the account page, so the parameter cannot send the patron to another site. A page that shows a patron's own buttons is never kept by a cache. A closed subscription still offers alerts, as Koha's.
 21. **In the patron's account** (`/conta/avisos-de-fasciculos`, Koha's `opac-alert-subscriptions.pl`). The page lists the patron's requests: the title, the branch, when the request was made, and a button to stop each.
-22. **For staff.** The subscription page shows how many patrons asked for alerts. Staff with the patrons permission see them listed, each with name and card number linking to the patron, as Koha's `viewalerts.pl`.
+22. **For staff.** The subscription page shows how many patrons asked for alerts, while it offers them or has requests. Staff with the patrons permission see them listed, each with name and card number linking to the patron, as Koha's `viewalerts.pl`.
 
     The patron's page shows their requests to staff with the patrons permission. Staff may remove one there, as a request the patron no longer wants. That is a command with an audit entry that names no patron data.
 23. **Writes.** One command, `serial_alerts.change`, with three actions:

@@ -109,6 +109,9 @@ pub struct StaffPatron<'a> {
     pub may_hold: bool,
     /// Whether the staff member may take payments and void credits (the fines permission).
     pub may_pay: bool,
+    /// The patron's alert requests, for staff with the patrons permission
+    /// (docs/specs/serials/history-and-alerts.md, item 22).
+    pub serial_alerts: Vec<crate::PatronAlertRow>,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.

@@ -1302,6 +1302,8 @@ fn serial_routes() -> Router<AppState> {
         )
         // The OPAC's alerts of new issues (history-and-alerts.md, items 20 and 21).
         .merge(serials::opac_alerts::routes())
+        // Staff remove a patron's request (history-and-alerts.md, item 22).
+        .merge(serials::staff_alerts::routes())
 }
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
