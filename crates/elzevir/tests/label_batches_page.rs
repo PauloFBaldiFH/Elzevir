@@ -1001,3 +1001,51 @@ fn the_quick_spine_labels_print_through_the_default_design() {
     assert!(head.contains("x-elzevir-label-warnings: 0"), "{head}");
     assert!(pdf.contains("%PDF-"));
 }
+
+#[test]
+fn one_items_label_prints_from_the_batches_tab() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let tab = request(address, "GET", LIST, &session, "");
+    assert!(tab.contains("<form method=\"get\" action=\"/equipe/etiquetas/etiqueta\""));
+
+    let pdf = request(
+        address,
+        "GET",
+        "/equipe/etiquetas/etiqueta?codigo=fict-e1&inicio=12",
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    let head = pdf.split_once("\r\n\r\n").unwrap().0.to_ascii_lowercase();
+    assert!(head.contains("filename=\"etiqueta.pdf\""), "{head}");
+    assert!(head.contains("x-elzevir-label-warnings: 0"), "{head}");
+
+    let missing = request(
+        address,
+        "GET",
+        "/equipe/etiquetas/etiqueta?codigo=NO-SUCH&inicio=1",
+        &session,
+        "",
+    );
+    assert_status(&missing, 303);
+    let back = location(&missing);
+    assert_eq!(back, format!("{LIST}?sem_exemplar=NO-SUCH"));
+    let told = request(address, "GET", &back, &session, "");
+    assert!(told.contains("No Item has the barcode NO-SUCH."));
+    assert!(told.contains("name=\"codigo\" value=\"NO-SUCH\""));
+
+    let labels = sign_in(address, "labels");
+    assert_status(
+        &request(
+            address,
+            "GET",
+            "/equipe/etiquetas/etiqueta?codigo=FICT-E1",
+            &labels,
+            "",
+        ),
+        403,
+    );
+}

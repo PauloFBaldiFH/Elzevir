@@ -1037,6 +1037,11 @@ label-batch-already-gone = { $count ->
     [one] { $count } entrada já não existia.
    *[other] { $count } entradas já não existiam.
 }
+label-one-title = Etiqueta de um exemplar
+label-one-hint = Para o livro que volta com a lombada gasta: só a etiqueta dele, com o desenho padrão na folha padrão, a partir da posição que você escolher.
+label-one-print = Imprimir etiqueta
+label-one-not-found = Nenhum exemplar tem o código de barras { $barcode }.
+label-one-no-defaults = O desenho de etiqueta padrão ou a folha de etiquetas padrão não pode imprimir. Confira em Desenhos de etiqueta e Folhas.
 label-print-open = Imprimir etiquetas…
 label-print-selected = Imprimir selecionadas
 label-print-title = Imprimir o lote { $number }
@@ -2803,6 +2808,9 @@ card-reference = Referência (ABNT NBR 6023)
 card-copy = Copiar
 card-formats = Outros formatos
 card-copied = Copiado.
+card-prepared-by = Ficha catalográfica elaborada por { $name } – { $registration }
+card-prepared-by-name = Ficha catalográfica elaborada por { $name }
+card-cataloguer-missing = Informe o nome e o registro no CRB do bibliotecário que elabora as fichas no elzevir.toml ([printing] cataloguer e cataloguer_registration): a Resolução CFB 184/2017 pede o registro abaixo de cada ficha.
 card-menu = Ficha / Referência
 record-list = Lista
 record-item = Exemplar

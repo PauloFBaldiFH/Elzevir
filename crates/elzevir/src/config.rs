@@ -700,6 +700,10 @@ struct Printing {
     receipts: Option<PathBuf>,
     /// The catalog card template, likewise (catalog-card.md, item 18).
     catalog_card: Option<PathBuf>,
+    /// The librarian named under the catalog card (catalog-card.md, item 19).
+    cataloguer: Option<String>,
+    /// That librarian's registration in the Regional Council of Librarianship.
+    cataloguer_registration: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -887,6 +891,8 @@ pub(crate) struct Loaded {
     pub(crate) phone: Vec<Channel>,
     /// The library's own print templates.
     pub(crate) templates: elzevir_print::Templates,
+    /// The librarian named under the catalog card, if any.
+    pub(crate) cataloguer: Option<elzevir_app::citation::Cataloguer>,
     /// The enabled bibliographic draft sources, in priority order.
     pub(crate) draft_sources: Vec<DraftServer>,
     /// The enabled authority sources, in priority order.
@@ -959,14 +965,10 @@ pub(crate) fn from_text(
             .map_err(|e| format!("{}: library.time_zone: {e}", path.display()))?,
         None => TimeZone::system(),
     };
-    let long_overdue = match &config.circulation.long_overdue {
-        Some(section) => Some(
-            section
-                .settings()
-                .map_err(|e| format!("{}: circulation.long_overdue: {e}", path.display()))?,
-        ),
-        None => None,
-    };
+    let long_overdue = (config.circulation.long_overdue.as_ref())
+        .map(LongOverdue::settings)
+        .transpose()
+        .map_err(|e| format!("{}: circulation.long_overdue: {e}", path.display()))?;
     let retention = elzevir_app::patrons::Retention {
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
@@ -981,7 +983,7 @@ pub(crate) fn from_text(
         .opac
         .settings(mail.is_some())
         .map_err(|e| format!("{}: opac: {e}", path.display()))?;
-    let templates = templates(data_dir, &config.printing)?;
+    let (templates, cataloguer) = printing(data_dir, path, &config.printing)?;
     let (draft_sources, authority_sources) =
         draft_servers(&config.draft_sources).map_err(|e| format!("{}: {e}", path.display()))?;
     let sip2 = config
@@ -1041,6 +1043,7 @@ pub(crate) fn from_text(
         numbers,
         phone,
         templates,
+        cataloguer,
         draft_sources,
         authority_sources,
         sip2,
@@ -1050,6 +1053,27 @@ pub(crate) fn from_text(
         sru,
         z3950,
     })
+}
+
+/// The print templates `printing` names, read from `data_dir`, and the librarian named
+/// under the catalog card (catalog-card.md, item 19).
+fn printing(
+    data_dir: &Path,
+    path: &Path,
+    printing: &Printing,
+) -> Result<
+    (
+        elzevir_print::Templates,
+        Option<elzevir_app::citation::Cataloguer>,
+    ),
+    String,
+> {
+    let cataloguer = elzevir_app::citation::Cataloguer::of(
+        printing.cataloguer.as_deref(),
+        printing.cataloguer_registration.as_deref(),
+    )
+    .map_err(|e| format!("{}: printing: {e}", path.display()))?;
+    Ok((templates(data_dir, printing)?, cataloguer))
 }
 
 /// The templates of printed documents `printing` names, read from `data_dir`.
@@ -1327,6 +1351,37 @@ mod tests {
         assert_eq!(templates.spine_labels.as_deref(), Some("#let x = 1"));
         assert_eq!(templates.patron_cards.as_deref(), Some("#let y = 2"));
         assert_eq!(templates.receipts.as_deref(), Some("#let z = 3"));
+    }
+
+    #[test]
+    fn the_cataloguer_of_the_catalog_card_is_read_from_printing() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(load(dir.path()).unwrap().cataloguer, None);
+        let config = dir.path().join("elzevir.toml");
+        std::fs::write(
+            &config,
+            "[printing]\ncataloguer = \"Maria Fictícia\"\ncataloguer_registration = \"CRB-9/0000\"\n",
+        )
+        .unwrap();
+        let cataloguer = load(dir.path()).unwrap().cataloguer.unwrap();
+        assert_eq!(cataloguer.name(), "Maria Fictícia");
+        assert_eq!(cataloguer.registration(), Some("CRB-9/0000"));
+        std::fs::write(
+            &config,
+            "[printing]\ncataloguer_registration = \"CRB-9/0000\"\n",
+        )
+        .unwrap();
+        assert!(
+            load(dir.path())
+                .unwrap_err()
+                .contains("printing: cataloguer_registration needs cataloguer")
+        );
+        std::fs::write(&config, "[printing]\ncataloguer = \"\"\n").unwrap();
+        assert!(
+            load(dir.path())
+                .unwrap_err()
+                .contains("cataloguer is empty")
+        );
     }
 
     #[test]

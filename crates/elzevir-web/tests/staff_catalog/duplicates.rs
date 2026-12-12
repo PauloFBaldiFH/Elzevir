@@ -18,7 +18,12 @@ fn with_dom_casmurro(editor: Arc<common::Editor>) -> AppState {
         ..hit(1)
     };
     let families = (1..=3).map(|n| family(n, &format!("Livro {n:03}"), false));
-    state_with_hits(editor, families.collect(), vec![found])
+    state_with_hits(
+        editor,
+        families.collect(),
+        vec![found],
+        WebConfig::default(),
+    )
 }
 
 fn new_family(title: &str, author: &str, isbn: Option<&str>, confirmed: bool) -> String {

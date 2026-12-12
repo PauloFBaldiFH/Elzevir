@@ -84,9 +84,11 @@ pub(crate) async fn card_dialog(
         Ok(both) => both,
         Err(refusal) => return staff_refusal(refusal),
     };
+    let cataloguer = state.inner.config.cataloguer.as_ref();
     let page = CardDialog {
         t: &state.inner.i18n,
         id,
+        cataloguer_missing: cataloguer.is_none_or(|named| named.registration().is_none()),
         card_text: card.text(),
         card: CardView {
             call_number: card.call_number,
@@ -95,6 +97,7 @@ pub(crate) async fn card_dialog(
             paragraphs: card.paragraphs,
             tracings: card.tracings,
             classification: card.classification,
+            prepared_by: prepared_by_parts(card.prepared_by, cataloguer),
         },
         reference_text: reference.text(),
         before: reference.before,
@@ -144,10 +147,26 @@ pub(crate) async fn card_pdf(
     }
 }
 
-/// The catalog card and ABNT reference of an Instance, from its staff MARC record.
+/// The cataloguer line split before its registration number, so a narrow screen never
+/// breaks the number at its hyphen (`CRB-` / `9/0000`).
+fn prepared_by_parts(
+    line: Option<String>,
+    cataloguer: Option<&elzevir_app::citation::Cataloguer>,
+) -> Option<(String, String)> {
+    let line = line?;
+    if let Some(number) = cataloguer.and_then(elzevir_app::citation::Cataloguer::registration)
+        && let Some(lead) = line.strip_suffix(number)
+    {
+        return Some((lead.to_owned(), number.to_owned()));
+    }
+    Some((line, String::new()))
+}
+
+/// The catalog card, with the line naming the library's cataloguer (item 19), and the
+/// ABNT reference of an Instance, from its staff MARC record.
 async fn card_of(state: &AppState, id: InstanceId) -> Result<(CatalogCard, Reference), Refusal> {
     let records: Arc<dyn RecordSource + Send + Sync> = Arc::clone(&state.inner.staff_ports.records);
-    tokio::task::spawn_blocking(move || {
+    let (mut card, reference) = tokio::task::spawn_blocking(move || {
         match card_and_reference(&*records, id, &ExportOptions::default().limits) {
             Ok(Some(both)) => Ok(both),
             Ok(None) => Err(Refusal::Missing),
@@ -155,7 +174,18 @@ async fn card_of(state: &AppState, id: InstanceId) -> Result<(CatalogCard, Refer
         }
     })
     .await
-    .unwrap_or(Err(Refusal::Unavailable))
+    .unwrap_or(Err(Refusal::Unavailable))?;
+    card.prepared_by = state.inner.config.cataloguer.as_ref().map(|cataloguer| {
+        let t = &state.inner.i18n;
+        match cataloguer.registration() {
+            Some(registration) => t.get_texts(
+                "card-prepared-by",
+                &[("name", cataloguer.name()), ("registration", registration)],
+            ),
+            None => t.get_with("card-prepared-by-name", "name", cataloguer.name()),
+        }
+    });
+    Ok((card, reference))
 }
 
 fn export_refusal(error: RecordExportError) -> Refusal {

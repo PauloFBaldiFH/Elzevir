@@ -624,6 +624,9 @@ card-reference = Reference (ABNT NBR 6023)
 card-copy = Copy
 card-formats = Other formats
 card-copied = Copied.
+card-prepared-by = Catalog card prepared by { $name } – { $registration }
+card-prepared-by-name = Catalog card prepared by { $name }
+card-cataloguer-missing = Set the name and CRB registration of the librarian who makes the cards in elzevir.toml ([printing] cataloguer and cataloguer_registration): CFB Resolution 184/2017 asks for the registration under each card.
 card-menu = Catalog card / Reference
 record-list = List
 record-item = Item
@@ -1926,6 +1929,11 @@ label-batch-already-gone = { $count ->
     [one] { $count } entry was already gone.
    *[other] { $count } entries were already gone.
 }
+label-one-title = Label for one Item
+label-one-hint = For the book that comes back with a worn spine: its label alone, with the default design on the default sheet, from the position you choose.
+label-one-print = Print label
+label-one-not-found = No Item has the barcode { $barcode }.
+label-one-no-defaults = The default label design or labels sheet cannot print. Check them under Label designs and Sheets.
 label-print-open = Print labels…
 label-print-selected = Print selected
 label-print-title = Print batch { $number }

@@ -21,6 +21,9 @@ pub struct CardView {
     pub tracings: String,
     /// `CDD` and `CDU` with their numbers.
     pub classification: Vec<String>,
+    /// The line naming the librarian who made the card, if the library names one, as
+    /// the text before the registration number and the number (empty without one).
+    pub prepared_by: Option<(String, String)>,
 }
 
 /// The dialog's content.
@@ -31,6 +34,9 @@ pub struct CardDialog<'a> {
     pub t: &'a I18n,
     /// The Instance.
     pub id: i64,
+    /// Whether the cataloguer's name or registration is missing from `elzevir.toml`
+    /// (docs/specs/catalog/catalog-card.md, item 20).
+    pub cataloguer_missing: bool,
     /// The card.
     pub card: CardView,
     /// The card as lines of text, for "Copy text".
