@@ -990,7 +990,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `BarcodeSeparators` | `\s\r\n` | Fixed behavior: Koha default, fixed: item batches split barcodes on spaces, tabs and line breaks (item-batches.md, item 2). |
 | `EmailNoticeCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
 | `EmailNoticeStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `ImageLimit` | `5` | To be decided: Decide for each tool when it is specified. |
+| `ImageLimit` | `5` | Fixed behavior: Replaced by a fixed limit: a library keeps at most 50 library images for card designs (patron-cards.md, item 8). |
 | `MaxItemsToDisplayForBatchDel` | `1000` | Fixed behavior: Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4). |
 | `MaxItemsToDisplayForBatchMod` | `1000` | Fixed behavior: Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4). |
 | `MaxItemsToProcessForBatchMod` | `1000` | Fixed behavior: Koha default, fixed: a list of item batches holds at most 1,000 Items (item-batches.md, item 4). |
