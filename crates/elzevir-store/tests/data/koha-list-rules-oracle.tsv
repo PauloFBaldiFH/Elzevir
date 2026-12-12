@@ -1,0 +1,52 @@
+may	others=0	owner	can_be_viewed	1
+may	others=0	owner	can_be_managed	1
+may	others=0	owner	can_be_deleted	1
+may	others=0	owner	can_biblios_be_added	1
+may	others=0	owner	can_biblios_be_removed	1
+may	others=0	sharee	can_be_viewed	1
+may	others=0	sharee	can_be_managed	0
+may	others=0	sharee	can_be_deleted	0
+may	others=0	sharee	can_biblios_be_added	0
+may	others=0	sharee	can_biblios_be_removed	0
+may	others=0	stranger	can_be_viewed	0
+may	others=0	stranger	can_be_managed	0
+may	others=0	stranger	can_be_deleted	0
+may	others=0	stranger	can_biblios_be_added	0
+may	others=0	stranger	can_biblios_be_removed	0
+may	others=0	visitor	can_be_viewed	0
+may	others=0	visitor	can_be_managed	0
+may	others=0	visitor	can_be_deleted	0
+may	others=0	visitor	can_biblios_be_added	0
+may	others=0	visitor	can_biblios_be_removed	0
+may	others=1	owner	can_be_viewed	1
+may	others=1	owner	can_be_managed	1
+may	others=1	owner	can_be_deleted	1
+may	others=1	owner	can_biblios_be_added	1
+may	others=1	owner	can_biblios_be_removed	1
+may	others=1	sharee	can_be_viewed	1
+may	others=1	sharee	can_be_managed	0
+may	others=1	sharee	can_be_deleted	0
+may	others=1	sharee	can_biblios_be_added	1
+may	others=1	sharee	can_biblios_be_removed	1
+may	others=1	stranger	can_be_viewed	0
+may	others=1	stranger	can_be_managed	0
+may	others=1	stranger	can_be_deleted	0
+may	others=1	stranger	can_biblios_be_added	1
+may	others=1	stranger	can_biblios_be_removed	1
+may	others=1	visitor	can_be_viewed	0
+may	others=1	visitor	can_be_managed	0
+may	others=1	visitor	can_be_deleted	0
+may	others=1	visitor	can_biblios_be_added	0
+may	others=1	visitor	can_biblios_be_removed	0
+transfer	to sharee by owner	ok
+transfer	to stranger by owner	new_owner_has_no_share
+transfer	to sharee by sharee	unauthorized_transfer
+transfer	unshared list	unauthorized_transfer
+name	same account, other case	0
+name	same account, other accent	0
+name	same account, other name	1
+name	another account	1
+name	list shared with the patron	0
+name	public list	1
+expired	a minute before 14 days	0
+expired	a minute after 14 days	1
