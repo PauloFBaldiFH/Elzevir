@@ -353,7 +353,9 @@ fn optional(text: &mut Option<String>) {
     }
 }
 
-fn is_language_code(code: &str) -> bool {
+/// Whether a content language code has the form accepted by the catalog editor.
+#[must_use]
+pub fn is_language_code(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|byte| byte.is_ascii_lowercase())
 }
 

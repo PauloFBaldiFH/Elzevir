@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The titles of the home carousel: the first Instances of its source that the OPAC
 //! shows, with a cover of a counted origin and a usable copy
-//! (docs/specs/opac/cover-carousel.md, items 1 to 4).
+//! (docs/specs/opac/cover-carousel.md, items 1 to 4), and those of a Showcase block
+//! that searches (docs/specs/interface/page-builder.md, item 33).
 
 use elzevir_app::carousel::{CarouselPick, CarouselTitles};
 use elzevir_app::search::{SearchError, SearchHit, SearchScope, Sort};
@@ -26,16 +27,36 @@ impl TantivyIndex {
                 .iter()
                 .map(|origin| Term::from_field_text(self.fields.cover, origin.code())),
         );
-        let usable = TermQuery::new(
+        let usable: Box<dyn Query> = Box::new(TermQuery::new(
             Term::from_field_u64(self.fields.usable, 1),
             IndexRecordOption::Basic,
-        );
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![
-            (Occur::Must, Box::new(covers)),
-            (Occur::Must, Box::new(usable)),
-        ];
-        if let CarouselTitles::Among(instances, _) = pick.titles {
-            clauses.push((Occur::Must, Box::new(self.instances_query(instances))));
+        ));
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![(Occur::Must, Box::new(covers))];
+        match pick.titles {
+            CarouselTitles::Newest => clauses.push((Occur::Must, usable)),
+            CarouselTitles::Among(instances, _) => {
+                clauses.push((Occur::Must, usable));
+                clauses.push((Occur::Must, Box::new(self.instances_query(instances))));
+            }
+            CarouselTitles::Matching(asked) => {
+                // In the repository a published deposit is a copy the reader can open
+                // (page-builder.md, item 33); `filtered` keeps only published deposits
+                // for the OPAC.
+                let copy: Box<dyn Query> = if crate::is_repository(asked) {
+                    let deposit = TermQuery::new(
+                        Term::from_field_text(self.fields.deposit, "published"),
+                        IndexRecordOption::Basic,
+                    );
+                    Box::new(BooleanQuery::new(vec![
+                        (Occur::Should, usable),
+                        (Occur::Should, Box::new(deposit)),
+                    ]))
+                } else {
+                    usable
+                };
+                clauses.push((Occur::Must, copy));
+                clauses.push((Occur::Must, self.filtered(asked, SearchScope::Public)));
+            }
         }
         let query = self.scoped(Box::new(BooleanQuery::new(clauses)), SearchScope::Public);
         let found = match pick.titles {
@@ -43,6 +64,7 @@ impl TantivyIndex {
             CarouselTitles::Among(instances, sort) => {
                 self.in_order(&*query, instances, sort, 0, pick.limit)?
             }
+            CarouselTitles::Matching(asked) => self.run(&*query, asked.order(), 0, pick.limit)?,
         };
         Ok(found.hits)
     }
@@ -84,11 +106,15 @@ mod tests {
     }
 
     fn catalog() -> TantivyIndex {
+        indexed(catalog_documents())
+    }
+
+    fn catalog_documents() -> Vec<SearchDocument> {
         let mut hidden = book(4, Some(CoverOrigin::Kept));
         hidden.opac_hidden = true;
         let mut lost = book(5, Some(CoverOrigin::Kept));
         lost.usable = false;
-        indexed(vec![
+        vec![
             book(1, Some(CoverOrigin::Kept)),
             book(2, Some(CoverOrigin::Link(LinkSource::Google))),
             book(3, None),
@@ -97,7 +123,7 @@ mod tests {
             book(6, Some(CoverOrigin::Link(LinkSource::Amazon))),
             book(7, Some(CoverOrigin::Kept)),
             book(8, Some(CoverOrigin::Link(LinkSource::Google))),
-        ])
+        ]
     }
 
     #[test]
@@ -138,6 +164,63 @@ mod tests {
             [1, 2, 7, 8]
         );
         assert!(picked(&index, CarouselTitles::Among(&[], None), 12).is_empty());
+    }
+
+    #[test]
+    fn a_search_keeps_its_order_and_in_the_repository_a_deposit_is_a_copy() {
+        // page-builder.md, item 33: a saved search or a digital collection.
+        use elzevir_app::repository::{
+            DepositId, DepositState, DigitalCollectionId, PublishedDeposit,
+        };
+        use elzevir_app::search::{Filter, SearchQuery};
+        let theses = DigitalCollectionId(0x2a);
+        let deposited = |instance, state, cover| {
+            let mut book = book(instance, cover);
+            book.usable = false;
+            book.deposit = Some(state);
+            book.repository = Some(PublishedDeposit {
+                id: DepositId(u128::try_from(instance).unwrap()),
+                collections: vec![(theses, "Teses".to_owned())],
+                media_types: vec!["application/pdf".to_owned()],
+                primary_media_type: Some("application/pdf".to_owned()),
+            });
+            book
+        };
+        let mut documents: Vec<SearchDocument> = catalog_documents();
+        documents.push(deposited(
+            9,
+            DepositState::Published,
+            Some(CoverOrigin::Kept),
+        ));
+        documents.push(deposited(10, DepositState::Draft, Some(CoverOrigin::Kept)));
+        documents.push(deposited(11, DepositState::Published, None));
+        let index = indexed(documents);
+        let matching =
+            |asked: &SearchQuery<'_>| picked(&index, CarouselTitles::Matching(asked), 12);
+        // Every catalog title, newest first, with the carousel's rules: the deposits
+        // without an Item are no copy in the catalog.
+        let newest = SearchQuery {
+            sort: Some(Sort::Newest),
+            ..SearchQuery::words("")
+        };
+        assert_eq!(matching(&newest), [8, 7, 2, 1]);
+        let by_title = SearchQuery {
+            sort: Some(Sort::Title),
+            ..SearchQuery::words("")
+        };
+        assert_eq!(matching(&by_title), [1, 2, 7, 8]);
+        // The repository: a published deposit is the copy; a draft is no deposit for the
+        // OPAC, and a title without a cover never shows.
+        let filters = Filter::parse([
+            ("deposit", "published"),
+            ("digital_collection", format!("{:032x}", theses.0).as_str()),
+        ]);
+        let collection = SearchQuery {
+            filters: &filters,
+            sort: Some(Sort::Newest),
+            ..SearchQuery::words("")
+        };
+        assert_eq!(matching(&collection), [9]);
     }
 
     #[test]

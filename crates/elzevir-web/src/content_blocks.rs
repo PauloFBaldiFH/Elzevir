@@ -16,7 +16,6 @@ use elzevir_app::page_document::{
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
 use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
 use elzevir_app::page_showcase::ShowcaseSource;
-use elzevir_app::record_lists::ListId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, EditorTexts, I18n,
@@ -247,13 +246,13 @@ fn choices<const N: usize>(
 }
 
 /// The blocks typed, as the form draws them, with the pages their buttons may go to,
-/// the branches a contact card may show and the public lists a Showcase may show.
+/// the branches a contact card may show and the sources a Showcase may show.
 pub(crate) fn block_forms(
     t: &I18n,
     blocks: &[TypedBlock],
     pages: &[PageChoice],
     branches: &[Named<BranchId>],
-    lists: &[PublicList],
+    offers: &[ShowcaseOffer],
 ) -> Vec<BlockForm> {
     blocks
         .iter()
@@ -330,7 +329,7 @@ pub(crate) fn block_forms(
                     Vec::new()
                 },
                 sources: if kind == BlockType::Showcase {
-                    showcase_sources(t, &block.source, lists)
+                    showcase_sources(t, &block.source, offers)
                 } else {
                     Vec::new()
                 },
@@ -353,40 +352,54 @@ pub(crate) fn block_forms(
         .collect()
 }
 
-/// A public list a Showcase may show (page-builder.md, item 33).
-pub(crate) struct PublicList {
-    /// The list.
-    pub(crate) id: ListId,
+/// A source a Showcase may show besides the new titles, with its name
+/// (page-builder.md, item 33): a public list, a digital collection or a saved search.
+pub(crate) struct ShowcaseOffer {
+    /// The source.
+    pub(crate) source: ShowcaseSource,
     /// Its name.
     pub(crate) name: String,
 }
 
-/// The sources a Showcase offers, `typed` chosen: the new titles, then the public lists.
-/// A list chosen before that is no longer public stays chosen, named as such, so saving
-/// the page keeps it; readers see nothing from it (edge case 18).
-fn showcase_sources(t: &I18n, typed: &str, lists: &[PublicList]) -> Vec<ContentChoice> {
+/// The sources a Showcase offers, `typed` chosen: the new titles, then the public lists,
+/// the digital collections and the saved searches. A source chosen before that is no
+/// longer offered (a list made private, a collection or search deleted) stays chosen,
+/// named as such, so saving the page keeps it; readers see nothing from it (edge case
+/// 18).
+fn showcase_sources(t: &I18n, typed: &str, offers: &[ShowcaseOffer]) -> Vec<ContentChoice> {
     let mut sources = vec![ContentChoice {
         value: ShowcaseSource::NewTitles.value(),
         label: t.get("contents-showcase-new-titles"),
         selected: false,
     }];
-    sources.extend(lists.iter().map(|list| ContentChoice {
-        value: ShowcaseSource::List(list.id).value(),
-        label: t.get_with("contents-showcase-list", "name", &list.name),
-        selected: false,
+    sources.extend(offers.iter().filter_map(|offer| {
+        let key = match offer.source {
+            ShowcaseSource::NewTitles => return None,
+            ShowcaseSource::List(_) => "contents-showcase-list",
+            ShowcaseSource::Collection(_) => "contents-showcase-collection",
+            ShowcaseSource::Search(_) => "contents-showcase-search",
+        };
+        Some(ContentChoice {
+            value: offer.source.value(),
+            label: t.get_with(key, "name", &offer.name),
+            selected: false,
+        })
     }));
-    match sources.iter_mut().find(|source| source.value == typed) {
-        Some(source) => source.selected = true,
-        None => {
-            if let Some(ShowcaseSource::List(_)) = ShowcaseSource::from_value(typed) {
-                sources.push(ContentChoice {
-                    value: typed.to_owned(),
-                    label: t.get("contents-showcase-list-gone"),
-                    selected: true,
-                });
-            }
-        }
+    if let Some(source) = sources.iter_mut().find(|source| source.value == typed) {
+        source.selected = true;
+        return sources;
     }
+    let gone = match ShowcaseSource::from_value(typed) {
+        Some(ShowcaseSource::List(_)) => "contents-showcase-list-gone",
+        Some(ShowcaseSource::Collection(_)) => "contents-showcase-collection-gone",
+        Some(ShowcaseSource::Search(_)) => "contents-showcase-search-gone",
+        Some(ShowcaseSource::NewTitles) | None => return sources,
+    };
+    sources.push(ContentChoice {
+        value: typed.to_owned(),
+        label: t.get(gone),
+        selected: true,
+    });
     sources
 }
 
@@ -654,10 +667,10 @@ pub(crate) fn new_blocks(
     taken: &[BlockType],
     pages: &[PageChoice],
     branches: &[Named<BranchId>],
-    lists: &[PublicList],
+    offers: &[ShowcaseOffer],
 ) -> Vec<BlockForm> {
     let empty: Vec<TypedBlock> = taken.iter().copied().map(TypedBlock::empty).collect();
-    block_forms(t, &empty, pages, branches, lists)
+    block_forms(t, &empty, pages, branches, offers)
         .into_iter()
         .map(|block| BlockForm { number: 0, ..block })
         .collect()
@@ -1054,5 +1067,57 @@ mod tests {
         for op in ["add-3", "jump-1", "up", "up-x"] {
             assert_eq!(edit(op, &adding), Err(StatusCode::BAD_REQUEST), "{op}");
         }
+    }
+
+    #[test]
+    fn a_showcase_offers_its_sources_by_kind_and_keeps_one_gone() {
+        // page-builder.md, item 33 and edge case 18.
+        use elzevir_app::record_lists::ListId;
+        use elzevir_app::repository::DigitalCollectionId;
+        use elzevir_app::saved_searches::SavedSearchId;
+        let t = I18n::english().unwrap();
+        let offers = [
+            ShowcaseOffer {
+                source: ShowcaseSource::List(ListId(3)),
+                name: "Verão".to_owned(),
+            },
+            ShowcaseOffer {
+                source: ShowcaseSource::Collection(DigitalCollectionId(0x2a)),
+                name: "Teses".to_owned(),
+            },
+            ShowcaseOffer {
+                source: ShowcaseSource::Search(SavedSearchId(5)),
+                name: "Poesia".to_owned(),
+            },
+        ];
+        let labels = |typed: &str| -> Vec<(String, bool)> {
+            showcase_sources(&t, typed, &offers)
+                .into_iter()
+                .map(|choice| (choice.label, choice.selected))
+                .collect()
+        };
+        assert_eq!(
+            labels("search-5"),
+            [
+                ("New titles".to_owned(), false),
+                ("List: Verão".to_owned(), false),
+                ("Digital collection: Teses".to_owned(), false),
+                ("Saved search: Poesia".to_owned(), true),
+            ]
+        );
+        assert_eq!(
+            labels("search-6").last().unwrap(),
+            &("A saved search that no longer exists".to_owned(), true)
+        );
+        assert_eq!(
+            labels("collection-0000000000000000000000000000002b")
+                .last()
+                .unwrap(),
+            &(
+                "A digital collection that no longer exists".to_owned(),
+                true
+            )
+        );
+        assert_eq!(labels("shelf-1").len(), 4, "no source is not kept");
     }
 }

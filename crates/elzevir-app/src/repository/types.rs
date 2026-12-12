@@ -9,7 +9,7 @@ pub struct DepositId(pub u128);
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub struct FileId(pub u128);
 /// Digital collection identity, independent of item collections.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct DigitalCollectionId(pub u128);
 /// Institution-wide idempotency key.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]

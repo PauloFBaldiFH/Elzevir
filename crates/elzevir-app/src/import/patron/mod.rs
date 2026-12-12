@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Explicit private projection onto the native patron model.
-mod copy;
 mod marc;
-mod mariadb;
 use super::table::{Delimiter, Encoding, TableReader};
 use crate::patrons::{PatronFields, ReadingHistory, checked_patron};
 use elzevir_domain::{
@@ -55,7 +53,7 @@ pub struct Plan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     marc: Option<marc::Mapping>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    copy: Option<copy::Mapping>,
+    copy: Option<super::sql_rows::CopyColumns>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mariadb: Option<super::inspection::MariaDbColumns>,
     branch: BranchId,
@@ -225,10 +223,16 @@ pub fn prepare(input: impl BufRead, plan: &Plan) -> Result<Vec<Row>, String> {
         batch.push(row);
         Ok(())
     };
+    let keep = || {
+        plan.columns
+            .iter()
+            .map(|c| *c != Column::Omit)
+            .collect::<Vec<_>>()
+    };
     if let Some(mapping) = &plan.mariadb {
-        mariadb::read(input, mapping, plan, accept)?;
+        mapping.read_text(input, &plan.source_sha256, &keep(), MAX_BYTES, accept)?;
     } else if let Some(mapping) = &plan.copy {
-        mapping.read(input, &plan.columns, accept)?;
+        mapping.read_text(input, &plan.source_sha256, &keep(), MAX_BYTES, accept)?;
     } else if let Some(mapping) = &plan.marc {
         mapping.read(input, &plan.columns, accept)?;
     } else {

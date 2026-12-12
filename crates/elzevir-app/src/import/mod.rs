@@ -23,6 +23,7 @@ pub mod preview;
 pub mod relations;
 pub mod sheet;
 mod sql_lexer;
+mod sql_rows;
 pub mod table;
 mod unimarc;
 

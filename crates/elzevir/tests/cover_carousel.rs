@@ -539,3 +539,46 @@ fn the_see_all_of_new_titles_lists_the_catalog_newest_first() {
     listed.dedup();
     assert_eq!(listed, ["8", "7", "5", "4", "2", "1"], "{page}");
 }
+
+#[test]
+fn a_showcase_of_a_saved_search_reads_it_as_the_opac_does() {
+    // page-builder.md, item 33: a saved search, in its own sort, read as the OPAC reads
+    // it; one that asks nothing the OPAC reads, or is deleted, is left out.
+    let (dir, store, index) = library();
+    covered(&store, &index);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let body = r#"{"v":1,"blocks":[
+        {"type":"showcase","heading":"De A a Z","source":{"kind":"search","search":1},"count":4},
+        {"type":"showcase","heading":"Na estante","source":{"kind":"search","search":2},"count":4}]}"#;
+    db.execute(
+        "INSERT INTO contents (id, kind, title, body, audience, updated_at, slug, state,
+                               on_home, in_footer, format)
+         VALUES (1, 'page', 'Vitrine', ?1, 'opac', 1800000000, 'vitrine', 'published', 0, 0,
+                 'blocks')",
+        [body],
+    )
+    .unwrap();
+    db.execute_batch(
+        "INSERT INTO saved_searches (id, name, address)
+             VALUES (1, 'Obras de A a Z', 'q=obra&sort=title'),
+                    (2, 'Pela estante', 'sort=call-number');",
+    )
+    .unwrap();
+    let (store, index) = (Arc::new(store), Arc::new(index));
+    let links = vec![LinkSource::Google, LinkSource::Amazon];
+    let page = opac_page(&store, &index, links.clone(), "/page/vitrine");
+    assert!(page.contains("De A a Z"), "{page}");
+    assert_eq!(linked_titles(&page), [1, 2, 4, 7]);
+    // Askama writes `&` as `&#38;`.
+    assert!(
+        page.contains("href=\"/search?q=obra&#38;sort=title\""),
+        "{page}"
+    );
+    // The shelf order is the staff's: the OPAC reads nothing in the second search.
+    assert!(!page.contains("Na estante"), "{page}");
+    db.execute("DELETE FROM saved_searches WHERE id = 1", [])
+        .unwrap();
+    let page = opac_page(&store, &index, links, "/page/vitrine");
+    assert!(!page.contains("De A a Z"), "{page}");
+    assert!(linked_titles(&page).is_empty(), "{page}");
+}

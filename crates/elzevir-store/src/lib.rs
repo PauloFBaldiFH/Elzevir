@@ -24,6 +24,7 @@ mod authority_unlink;
 mod authority_unused;
 mod authority_works;
 mod availability;
+mod card_designs;
 mod joint_catalog;
 mod koha_authorities;
 pub use joint_catalog::{

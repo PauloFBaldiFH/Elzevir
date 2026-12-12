@@ -11,7 +11,6 @@ use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::carousel::CarouselSettings;
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::contents::{
     BOARD_NEWS, BlockPlace, Content, ContentAudience, ContentBody, ContentDates, ContentId,
@@ -35,7 +34,7 @@ use elzevir_web_templates::{
 };
 use jiff::civil::Date;
 
-use crate::content_showcase::{self, ShownTitles};
+use crate::content_showcase::{self, ShowcaseKey, ShownTitles};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
 use crate::staff::current_session;
@@ -217,7 +216,7 @@ pub(crate) struct PageAddresses {
     /// unless the page has such a card.
     branches: HashMap<BranchId, (String, BranchContact)>,
     /// The titles of the Showcases, by their settings; empty unless the page has one.
-    showcases: HashMap<CarouselSettings, ShownTitles>,
+    showcases: HashMap<ShowcaseKey, ShownTitles>,
     /// Whether this is an editor's preview, where a Showcase with no title says so.
     preview: bool,
 }
@@ -371,7 +370,7 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses, drawn: Dra
             PageBlock::Showcase(showcase) => content_showcase::drawn(
                 t,
                 showcase,
-                pages.showcases.get(&showcase.settings()),
+                pages.showcases.get(&ShowcaseKey::of(showcase)),
                 pages.preview,
             ),
             PageBlock::Hero(hero) => Some(DrawnBlock::Hero {

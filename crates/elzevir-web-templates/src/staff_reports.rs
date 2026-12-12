@@ -98,8 +98,8 @@ pub struct ReportStudio<'a> {
     pub default_field: &'static str,
     /// Description of the source population.
     pub grain_label: &'static str,
-    /// Stable field identifiers and their Fluent description keys.
-    pub fields: Vec<(&'static str, &'static str, bool)>,
+    /// Field identifiers, Fluent keys, nullability and integer comparison support.
+    pub fields: Vec<(&'static str, &'static str, bool, bool)>,
     /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
     pub membership_filters: Vec<(&'static str, &'static str, &'static str, &'static str)>,
     /// Block identifiers, Fluent labels and SQL symbols for integer comparisons.
@@ -212,6 +212,11 @@ impl SourceCounts {
 
     fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
         let (caption, zero, one) = match dimension {
+            "is_first" => (
+                "studio-language-chart",
+                "studio-language-subsequent",
+                "studio-language-first",
+            ),
             "has_assignments" => (
                 "studio-subject-chart",
                 "studio-subjects-unassigned",

@@ -338,7 +338,8 @@ impl Marks {
                 // A sheet's or a design's problems never come from this form.
                 FieldProblem::DescriptionTooLong
                 | FieldProblem::Geometry(_)
-                | FieldProblem::Design(_) => {
+                | FieldProblem::Design(_)
+                | FieldProblem::Card(_) => {
                     marks.notice = Some(text);
                 }
             }

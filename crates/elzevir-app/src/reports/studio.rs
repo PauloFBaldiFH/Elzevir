@@ -130,9 +130,9 @@ impl Definition {
 /// Exclusive key of the last visited source row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PageCursor {
-    /// Entity ID, or the Work ID for a contribution.
+    /// Entity ID, or the Work ID for an ordered relationship.
     pub id: i64,
-    /// Contribution position for sources keyed within a Work.
+    /// Relationship position for sources keyed within a Work.
     pub position: Option<i64>,
 }
 

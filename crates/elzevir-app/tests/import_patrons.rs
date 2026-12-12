@@ -71,8 +71,10 @@ fn registration_in_a_mixed_copy_source_uses_only_the_approved_table_and_layout()
     fields.remove("encoding");
     fields.remove("delimiter");
     fields.insert("copy".into(),serde_json::json!({"table":"registrations","columns":["id","card","name","mail","password"]}));
-    let plan = Plan::parse(recipe.to_string().as_bytes()).unwrap();
     let sql = "COPY staff (id,name) FROM stdin;\n01\tPrivateOperator\n\\.\nCOPY registrations (id,card,name,mail,password) FROM stdin;\n01\t00071\tSynthetic\t\\N\tPrivateSecret\n\\.\n";
+    recipe["source_sha256"] =
+        elzevir_app::import::independent::source_digest(sql.as_bytes()).into();
+    let plan = Plan::parse(recipe.to_string().as_bytes()).unwrap();
     let rows = prepare(sql.as_bytes(), &plan).unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].fields.cardnumber, "00071");
@@ -82,7 +84,10 @@ fn registration_in_a_mixed_copy_source_uses_only_the_approved_table_and_layout()
         sql.replace("Synthetic", ""),
         format!("{sql}COPY x (id) FROM stdin;\n"),
     ] {
-        assert!(prepare(bad.as_bytes(), &plan).is_err());
+        recipe["source_sha256"] =
+            elzevir_app::import::independent::source_digest(bad.as_bytes()).into();
+        let invalid_plan = Plan::parse(recipe.to_string().as_bytes()).unwrap();
+        assert!(prepare(bad.as_bytes(), &invalid_plan).is_err());
     }
 }
 
@@ -210,7 +215,7 @@ fn mariadb_counts_kept_bytes_and_rows_across_statements() {
     assert!(
         read(&extra_byte)
             .unwrap_err()
-            .contains("decoded registration bytes")
+            .contains("decoded selection bytes")
     );
     let shorter = sql.replacen(&note, "x", 1);
     let extra_row = format!("{shorter}{header} ('a','b','X',NULL,NULL);");

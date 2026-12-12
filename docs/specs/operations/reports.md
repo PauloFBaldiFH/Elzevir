@@ -144,6 +144,35 @@ full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
 
+**Languages by Work** opens a version 10 block report on `work_languages_v1`.
+Each row represents one ordered content language (`bf:language`), keyed by
+`work_id, language_position`. A Work with no content language contributes no
+rows. Languages qualified by part, including the original of a translation,
+remain separate. The first stored position for each Work has `is_first = 1`.
+The chart counts first and subsequent entries. Order implies no language
+priority. Full JSON uses `full_work_languages`.
+
+`language_id` is the local term ID. `language_code` shows a catalog code such
+as `por` if it consists of three lowercase ASCII letters in the language
+vocabulary. Other values appear as NULL and keep their row and ID.
+Use `language_id` for integer comparisons. Both editors support presence tests
+on the code. The block editor labels the field selector by condition and only
+offers fields compatible with the selected operator. SQL can group by code
+and count entries or distinct Works.
+Repeated entries count separately. A Work with two different languages
+contributes once to each language's distinct Work count. Compute the overall
+distinct count separately. SQL aggregates cover the preview sample only.
+Keep arithmetic and numeric comparisons separate from code expressions.
+For filters combining code presence and integer comparisons, use the
+block-compatible form, including the complete key in `ORDER BY`.
+
+```sql
+SELECT language_code, count(*), count(DISTINCT work_id)
+FROM work_languages_v1
+GROUP BY language_code
+ORDER BY language_code
+```
+
 **Catalog subjects** opens a version 9 block report on `subjects_v1`. Each
 local `subject_id` appears once, including subjects without a Work. Equal
 heading text can refer to different IDs. The `subject_kind` code follows

@@ -18,6 +18,8 @@ use crate::staff::StaffId;
 enum Asked {
     Newest(Vec<CoverOrigin>, usize),
     Among(Vec<i64>, Option<Sort>, usize),
+    /// The words of the search asked.
+    Matching(String, usize),
 }
 
 /// An index that answers each pick with the first `limit` of `shelf` (filtered by the
@@ -116,6 +118,10 @@ impl SearchIndex for Shelf {
                         .collect(),
                 )
             }
+            CarouselTitles::Matching(query) => (
+                Asked::Matching(query.text.to_owned(), pick.limit),
+                self.titles.clone(),
+            ),
         };
         self.asked.lock().unwrap().push(asked);
         Ok(titles.into_iter().take(pick.limit).map(hit).collect())
@@ -373,5 +379,39 @@ fn each_showcase_is_kept_until_the_index_commits() {
         index.asked().len(),
         5,
         "a commit of the index reads both again"
+    );
+}
+
+#[test]
+fn a_showcase_that_searches_is_kept_by_its_address_until_the_index_commits() {
+    // page-builder.md, item 33: a digital collection or a saved search.
+    let index = Shelf::new(&[10, 20, 30, 40, 50]);
+    let carousel = Carousel::new(&[]);
+    let count = CarouselCount::new(4).unwrap();
+    let read = |address: &str, words: &str| {
+        carousel
+            .showcase_matching(address, &SearchQuery::words(words), count, &index)
+            .unwrap()
+            .iter()
+            .map(|hit| hit.instance.0)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(read("q=poesia", "poesia"), [10, 20, 30, 40]);
+    read("q=poesia", "poesia");
+    read("q=contos", "contos");
+    assert_eq!(
+        index.asked(),
+        [
+            Asked::Matching("poesia".to_owned(), 4),
+            Asked::Matching("contos".to_owned(), 4)
+        ],
+        "each address is read once"
+    );
+    index.commit();
+    read("q=poesia", "poesia");
+    assert_eq!(
+        index.asked().len(),
+        3,
+        "a commit of the index reads it again"
     );
 }
