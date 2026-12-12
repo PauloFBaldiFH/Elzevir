@@ -32,7 +32,7 @@ use crate::{AppState, render};
 
 /// Largest body the reading takes: the box and the file, each up to the list's limit,
 /// with room for the other fields.
-const MAX_READING_BODY: usize = 2 * MAX_LIST_BYTES + 64 * 1024;
+pub(crate) const MAX_READING_BODY: usize = 2 * MAX_LIST_BYTES + 64 * 1024;
 
 /// The routes of the screen.
 pub(crate) fn routes() -> Router<AppState> {
@@ -114,7 +114,7 @@ pub(crate) struct Posted {
 }
 
 /// Why a reading cannot be read, before the list is.
-enum Unread {
+pub(crate) enum Unread {
     /// The body is not a form this page sends.
     Malformed,
     /// The box or the file is past [`MAX_LIST_BYTES`].
@@ -125,7 +125,7 @@ enum Unread {
 
 /// The fields of a reading (items 2 and 3). A file, when one is sent, takes the place of
 /// the box, and becomes the box's text so a correction reads it again.
-async fn posted(form: &mut Multipart) -> Result<Posted, Unread> {
+pub(crate) async fn posted(form: &mut Multipart) -> Result<Posted, Unread> {
     let mut csrf = String::new();
     let mut kind = ListKind::Barcodes;
     let mut list = String::new();

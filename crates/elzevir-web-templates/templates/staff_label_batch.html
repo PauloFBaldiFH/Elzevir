@@ -31,13 +31,53 @@
     </div>
   </form>
 </section>
+<section class="currency-form item-batch-list label-batch-add" aria-labelledby="label-batch-add-title">
+  <h2 id="label-batch-add-title">{{ t.get("label-batch-add-title") }}</h2>
+  <form method="post" action="{{ url }}/adicionar" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset class="item-batch-kind">
+      <legend>{{ t.get("item-batches-kind") }}</legend>
+      <label class="currency-check"><input type="radio" name="kind" value="barcodes"{% if !numbers %} checked{% endif %}> {{ t.get("item-batches-kind-barcodes") }}</label>
+      <label class="currency-check"><input type="radio" name="kind" value="numbers"{% if numbers %} checked{% endif %}> {{ t.get("item-batches-kind-numbers") }}</label>
+    </fieldset>
+    <label class="currency-field">
+      <span>{{ t.get("item-batches-list") }}</span>
+      <textarea name="list" rows="5" autocomplete="off" spellcheck="false">{{ list }}</textarea>
+    </label>
+    <label class="currency-field item-batch-file">
+      <span>{{ t.get("item-batches-file") }}</span>
+      <input type="file" name="file" accept=".txt,.csv,text/plain">
+    </label>
+    <div class="currency-buttons"><button type="submit">{{ t.get("label-batch-add") }}</button></div>
+  </form>
+  {% if let Some(added) = added %}
+  <div class="item-batch-report" role="status">
+    <p class="codes-alert codes-saved">{{ added.summary }}</p>
+    {% if let Some(repeated) = added.repeated %}<p>{{ repeated }}</p>{% endif %}
+    {% if !added.not_found.is_empty() %}
+    <p>{{ t.get("label-batch-not-found") }}</p>
+    <ul class="label-batch-not-found">{% for line in added.not_found %}<li><code>{{ line }}</code></li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
 <section class="label-batch-entries" aria-labelledby="label-batch-entries-title">
   <h2 id="label-batch-entries-title">{{ t.get("label-batch-entries") }} <span class="currency-name">{{ count }}</span></h2>
   {% if entries.is_empty() %}
   <p class="currency-empty">{{ t.get("label-batch-empty") }}</p>
   {% else %}
+  <form method="post" action="{{ url }}/entradas">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="pagina" value="{{ page }}">
+  <div class="currency-buttons label-batch-actions">
+    <button type="submit" name="action" value="up">{{ t.get("label-batch-move-up") }}</button>
+    <button type="submit" name="action" value="down">{{ t.get("label-batch-move-down") }}</button>
+    <button type="submit" class="quiet" name="action" value="remove">{{ t.get("label-batch-remove") }}</button>
+    <button type="submit" class="quiet" name="action" value="duplicates">{{ t.get("label-batch-remove-duplicates") }}</button>
+  </div>
   <table class="currency-table print-table">
     <thead><tr>
+      <th scope="col"><span class="visually-hidden">{{ t.get("label-batch-choose") }}</span></th>
       <th scope="col" class="currency-rate">{{ t.get("label-batch-position") }}</th>
       <th scope="col">{{ t.get("label-batch-entry-title") }}</th>
       <th scope="col">{{ t.get("label-batch-call-number") }}</th>
@@ -48,8 +88,9 @@
     <tbody>
     {% for entry in entries %}
     <tr>
+      <td><input type="checkbox" name="entry" value="{{ entry.entry }}" id="label-entry-{{ entry.entry }}"{% if entry.checked %} checked{% endif %}></td>
       <td class="currency-rate">{{ entry.position }}</td>
-      <th scope="row">{{ entry.title }}</th>
+      <th scope="row"><label for="label-entry-{{ entry.entry }}">{{ entry.title }}</label></th>
       <td>{{ entry.call_number }}</td>
       <td>{{ entry.barcode }}</td>
       <td>{{ entry.item_type }}</td>
@@ -58,9 +99,10 @@
     {% endfor %}
     </tbody>
   </table>
+  </form>
   {% endif %}
   {% if !pages.is_empty() %}
-  <nav class="label-batch-pages" aria-label="{{ t.get("label-batch-pages") }}">{% for page in pages %}<a href="{{ page.url }}"{% if page.current %} aria-current="page"{% endif %}>{{ page.number }}</a> {% endfor %}</nav>
+  <nav class="label-batch-pages" aria-label="{{ t.get("label-batch-pages") }}">{% for link in pages %}<a href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.number }}</a> {% endfor %}</nav>
   {% endif %}
 </section>
 </div>

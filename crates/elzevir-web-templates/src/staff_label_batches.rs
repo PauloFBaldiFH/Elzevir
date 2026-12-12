@@ -26,6 +26,10 @@ pub struct BatchRow {
 /// One entry of a batch (item 57).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatchEntryRow {
+    /// The entry's number, sent when it is checked.
+    pub entry: i64,
+    /// Whether its box is checked.
+    pub checked: bool,
     /// Its place in the batch, from 1.
     pub position: usize,
     /// The Instance's title.
@@ -38,6 +42,17 @@ pub struct BatchEntryRow {
     pub item_type: String,
     /// The home branch's name.
     pub branch: String,
+}
+
+/// What an addition by list did (item 55).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchAdded {
+    /// How many entries were added, and how many Items were gone, as a phrase.
+    pub summary: String,
+    /// The lines no Item answers, as typed.
+    pub not_found: Vec<String>,
+    /// How many lines repeated one met before, as a phrase, when any did.
+    pub repeated: Option<String>,
 }
 
 /// A link to one page of a batch.
@@ -117,6 +132,14 @@ pub struct StaffLabelBatch<'a> {
     pub entries: Vec<BatchEntryRow>,
     /// Links to every page, none when the batch fits on one.
     pub pages: Vec<BatchPageLink>,
+    /// The page shown, from 1.
+    pub page: usize,
     /// Whether the second click of a delete is asked for.
     pub confirm_delete: bool,
+    /// The list box (item 55).
+    pub list: String,
+    /// Whether the list holds Item numbers.
+    pub numbers: bool,
+    /// What the last addition by list did.
+    pub added: Option<BatchAdded>,
 }

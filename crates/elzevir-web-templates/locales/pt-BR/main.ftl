@@ -985,6 +985,41 @@ label-batch-barcode = Código de barras
 label-batch-item-type = Tipo de material
 label-batch-branch = Unidade de origem
 label-batch-pages = Páginas do lote
+label-batch-add-title = Adicionar exemplares
+label-batch-add = Adicionar ao lote
+label-batch-not-found = Nenhum exemplar corresponde a estas linhas; elas ficam na caixa para correção:
+label-batch-added = { $count ->
+    [0] Nenhuma entrada foi adicionada.
+    [one] { $count } entrada foi adicionada ao fim do lote.
+   *[other] { $count } entradas foram adicionadas ao fim do lote.
+}
+label-batch-gone = { $count ->
+    [one] { $count } exemplar foi apagado nesse meio tempo e não foi adicionado.
+   *[other] { $count } exemplares foram apagados nesse meio tempo e não foram adicionados.
+}
+label-batch-repeated = { $count ->
+    [one] { $count } linha repetia outra anterior e foi adicionada uma vez.
+   *[other] { $count } linhas repetiam outras anteriores e foram adicionadas uma vez.
+}
+label-batch-choose = Escolher
+label-batch-move-up = Subir
+label-batch-move-down = Descer
+label-batch-remove = Remover selecionadas
+label-batch-remove-duplicates = Remover repetidas
+label-batch-removed = { $count ->
+    [0] Nenhuma entrada foi removida.
+    [one] { $count } entrada foi removida.
+   *[other] { $count } entradas foram removidas.
+}
+label-batch-duplicates-removed = { $count ->
+    [one] { $count } entrada repetida foi removida; fica a primeira entrada de cada exemplar.
+   *[other] { $count } entradas repetidas foram removidas; fica a primeira entrada de cada exemplar.
+}
+label-batch-no-duplicates = O lote não tem exemplares repetidos.
+label-batch-already-gone = { $count ->
+    [one] { $count } entrada já não existia.
+   *[other] { $count } entradas já não existiam.
+}
 label-designs-title = Desenhos de etiqueta
 label-designs-hint = Um desenho de etiqueta diz o que a etiqueta mostra e como: texto, código de barras, fonte e as linhas lidas do catálogo. O desenho não descreve papel, então imprime em qualquer folha de etiquetas.
 label-designs-new = Novo desenho de etiqueta
