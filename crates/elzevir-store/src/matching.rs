@@ -13,6 +13,7 @@ use elzevir_app::matching::{ItemsDecision, MatchResult, RecordAction, decide, ma
 use elzevir_domain::catalog::{InstanceId, ItemId, Vocabulary};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::cached::CachedStatements;
 use crate::catalog::{
     Places, add_work_and_instance, insert_identifiers, insert_notes, item_codes, link_languages,
     optional_term, record_changed, reindex, store_source_and_keys,
@@ -405,7 +406,9 @@ fn import_items(
         };
         // A savepoint per Item, so a refused one leaves nothing behind (a location term
         // created just before its barcode was found taken, for instance).
-        savepoint(connection, "SAVEPOINT import_item")?;
+        connection
+            .execute_cached("SAVEPOINT import_item", [])
+            .map_err(StoreError::from)?;
         let result = match stored {
             Some((id, owner)) => {
                 let replacement = match item {
@@ -441,11 +444,16 @@ fn import_items(
                         sources.get(position),
                     )?;
                 }
-                savepoint(connection, "RELEASE import_item")?;
+                connection
+                    .execute_cached("RELEASE import_item", [])
+                    .map_err(StoreError::from)?;
                 changed.insert(owner);
             }
             Err(CommandFailed::Rejected(WriteRefusal::Catalog(refusal))) => {
-                savepoint(connection, "ROLLBACK TO import_item; RELEASE import_item")?;
+                // Rare, so parsed each time: a refused Item.
+                connection
+                    .execute_batch("ROLLBACK TO import_item; RELEASE import_item")
+                    .map_err(StoreError::from)?;
                 done.refused.push(RefusedItem { position, refusal });
             }
             Err(other) => return Err(other),
@@ -457,10 +465,6 @@ fn import_items(
         }
     }
     Ok(done)
-}
-
-fn savepoint(connection: &Connection, sql: &str) -> Result<(), StoreError> {
-    Ok(connection.execute_batch(sql)?)
 }
 
 /// The stored Item with `barcode`, and its Instance.

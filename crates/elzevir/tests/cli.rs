@@ -46,6 +46,8 @@ fn a_koha_export_goes_in_and_comes_back_out_unchanged() {
     let stdout = text(&first.stdout);
     assert!(stdout.contains("200 records read, 200 stored"), "{stdout}");
     assert!(stdout.contains("253 items stored"), "{stdout}");
+    // The index is built alongside, so the catalog is searchable when the import ends.
+    assert!(stdout.contains("200 records indexed"), "{stdout}");
 
     let output = path(dir.path(), "out.mrc");
     let exported = elzevir(&["export", "--data-dir", &data, "--output", &output]);

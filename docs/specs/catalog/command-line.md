@@ -18,7 +18,8 @@
 
    The final three require `--match`. Without it, the command line rejects them.
 3. `--create-codes`: before importing, reads the file once, collects item branches (home and current) and item types, and creates the missing ones using each code as its name. Existing codes stay as they are. Without the option, an item with an unknown code causes the entire record to be rejected without matching, or just that item to be rejected with matching.
-4. **Report**: two lines on standard output with counts of records read, written, matched, replaced, skipped, and failed, followed by items written, replaced, and rejected. Standard error has a line for each rejected record (1-based position and byte offset) and each rejected item.
+4. **Report**: two lines on standard output with counts of records read, written, matched, replaced, skipped, and failed, followed by items written, replaced, and rejected, then a third with the records indexed. Standard error has a line for each rejected record (1-based position and byte offset) and each rejected item.
+4a. **Search index**: the catalog's search index is built while the records go in, as the server's indexer does ([search](search.md), item 7): a run every second over what the writer committed meanwhile, and a last one when the import ends, so the catalog is searchable as soon as the command ends (task 9.9). When indexing fails, the records stay and a line on standard error says so; the index keeps its cursor and the server finishes it when it starts.
 5. The exit code is **0** when import reaches the end, even with rejected records (they appear in the report). It is **1** if the file or database cannot be opened or if reading stops partway through.
 
 ### `elzevir import ETAPA --data-dir DIR --operator ID ...`
