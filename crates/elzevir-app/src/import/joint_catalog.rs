@@ -7,9 +7,9 @@ use super::{
 use crate::{catalog::NewRecord, koha_types::TypeTranslations};
 use serde::Serialize;
 
-#[path = "joint_catalog_mariadb.rs"]
-mod mariadb;
-pub use mariadb::{Mapping as MariaDbMapping, PageRows};
+#[path = "joint_catalog_relational.rs"]
+mod relational;
+pub use relational::{PageRows, RelationalMapping};
 
 /// Source-key window of a resumable catalog run.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
@@ -69,8 +69,8 @@ pub enum Binding<'a> {
     Direct,
     /// A text COPY column.
     Copy(&'a super::postgres::RecordColumn),
-    /// MARCXML descriptions and external holdings in VALUES tables.
-    MariaDb(&'a MariaDbMapping),
+    /// MARCXML descriptions and external holdings in two SQL tables.
+    Relational(&'a RelationalMapping),
 }
 
 /// Bound the member held for one atomic confirmation.
@@ -174,7 +174,7 @@ pub fn project_units(
         return Err("joint catalog byte limit exceeded".into());
     }
     project_with(origin, translations, |visit| {
-        if let Binding::MariaDb(mapping) = binding {
+        if let Binding::Relational(mapping) = binding {
             mapping.visit(bytes, |raw, keys| {
                 visit(Ok(raw), Some(keys)).map_err(projection_error)
             })?;

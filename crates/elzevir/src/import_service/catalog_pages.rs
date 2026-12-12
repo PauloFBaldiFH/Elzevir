@@ -5,7 +5,7 @@ use elzevir_app::{
     commands::WriteCommand,
     import::{
         independent::{CombinedReview, RegistrationCommand, fingerprint},
-        joint_catalog::{Checkpoint, MariaDbMapping},
+        joint_catalog::{Checkpoint, RelationalMapping},
     },
 };
 use std::path::Path;
@@ -16,7 +16,7 @@ pub(super) fn run(
     live: LiveStore<'_>,
     batches: Batches,
     batch: Batch,
-    (mapping, sha, approval): (&MariaDbMapping, &str, Option<&str>),
+    (mapping, sha, approval): (&RelationalMapping, &str, Option<&str>),
 ) -> Result<BatchReply, BatchError> {
     let id = batch.summary().id;
     let source = batch

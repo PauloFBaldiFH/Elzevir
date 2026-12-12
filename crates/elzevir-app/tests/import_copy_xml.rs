@@ -120,3 +120,122 @@ fn a_copy_cell_contains_exactly_one_record_of_the_approved_class() {
         assert_eq!(authority::document(input, plan).is_ok(), expected_authority);
     }
 }
+
+#[test]
+fn relational_copy_projects_only_reviewed_cells_and_preserves_opaque_keys() {
+    use elzevir_app::{
+        import::{independent::CatalogMember, joint_catalog},
+        koha_types::TypeTranslations,
+    };
+    let sql = include_str!("../../elzevir-store/tests/data/import-v4/native-relational-copy.sql");
+    let plan = json!({"copy":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},
+        "items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}});
+    let read = |sql: &str, plan: &serde_json::Value| {
+        let member = CatalogMember::select(
+            Some(authority::digest(sql.as_bytes())),
+            Some(plan.to_string().as_bytes()),
+        )?
+        .unwrap();
+        joint_catalog::project_units(
+            sql.as_bytes(),
+            member.binding(),
+            "matrix",
+            TypeTranslations::default(),
+        )
+    };
+    let units = read(sql, &plan).unwrap();
+    assert_eq!(units.len(), 1);
+    let unit = units.first().unwrap();
+    let expected = include_str!("../../elzevir-store/tests/data/import-v4/native-values.sql")
+        .split_once("VALUES ('0007','")
+        .unwrap()
+        .1
+        .split_once("');")
+        .unwrap()
+        .0;
+    assert_eq!(
+        unit.record.instance.original.as_ref().unwrap().bytes,
+        expected.as_bytes()
+    );
+    let keys = unit.keys.as_ref().unwrap();
+    assert_eq!(keys.description, "0007");
+    assert_eq!(keys.items, ["01", "02"]);
+    let mut optional = plan.clone();
+    optional["copy"]["items"]["preserve_null_barcodes"] = json!(true);
+    let absent = sql.replace("copy2", r"\N");
+    assert_eq!(
+        read(&absent, &plan).err().unwrap(),
+        "PostgreSQL inventory: line 8: missing mapped item barcode"
+    );
+    assert!(read(&absent, &optional).is_ok());
+    assert!(read(&sql.replace("copy2", ""), &optional).is_err());
+    for bad in [
+        sql.replace("\t01\t", "\t02\t"),
+        sql.replace("\t0007\t", "\t7\t"),
+        sql.replace("\tcopy1\t", "\tbad\\q\t"),
+        sql.replace("payload,eid", "payload,other"),
+        format!("{sql}COPY extra (id) FROM stdin;\n"),
+        format!("{sql}COPY copies (cid) FROM stdin;\n\\.\n"),
+    ] {
+        let error = read(&bad, &plan).err().unwrap();
+        assert!(!error.contains("PrivateSurname") && !error.contains("bad\\q"));
+    }
+    let empty = format!(
+        "COPY copies (location,cid,label,owner,edition,kind) FROM stdin;\n\\.\nCOPY editions {}",
+        sql.split_once("COPY editions ").unwrap().1
+    );
+    assert!(read(&empty, &plan).is_ok());
+    assert!(read(&empty.replace("kind", "missing"), &plan).is_err());
+    assert!(read(&empty.replace("copies", "other"), &plan).is_err());
+    for (field, name) in [("table", "editions"), ("holding", "owner")] {
+        let mut duplicate = plan.clone();
+        duplicate["copy"]["items"][field] = json!(name);
+        assert!(read(&empty, &duplicate).is_err());
+    }
+}
+
+#[test]
+fn table_readers_have_distinct_cursors_and_preserve_existing_mariadb_approvals() {
+    use elzevir_app::import::{
+        independent::{CatalogMember, source_digest},
+        joint_catalog::Binding,
+    };
+    let description = r#"{"table":"books","key":"id","xml":"xml"}"#;
+    let items = r#"{"table":"stock","key":"id","parent":"parent","barcode":"bc","home":"a","holding":"b","policy":"p"}"#;
+    let mapping = format!(r#"{{"page_size":1,"descriptions":{description},"items":{items}}}"#);
+    let member = |reader| {
+        let plan = format!(r#"{{"{reader}":{mapping}}}"#);
+        CatalogMember::select(Some("sha".into()), Some(plan.as_bytes()))
+            .unwrap()
+            .unwrap()
+    };
+    let values = member("mariadb");
+    assert_eq!(
+        serde_json::to_string(&values).unwrap(),
+        format!(r#"{{"source_sha256":"sha","mariadb":{mapping}}}"#)
+    );
+    let Binding::Relational(legacy) = values.binding() else {
+        panic!()
+    };
+    let digest = source_digest(format!("[{description},{items}]").as_bytes());
+    assert_eq!(legacy.bindings_digest().unwrap(), digest);
+    let copy = member("copy");
+    let Binding::Relational(tables) = copy.binding() else {
+        panic!()
+    };
+    assert_ne!(tables.bindings_digest().unwrap(), digest);
+    let ambiguous = format!(r#"{{"copy":{mapping},"mariadb":{mapping}}}"#);
+    assert!(CatalogMember::select(Some("sha".into()), Some(ambiguous.as_bytes())).is_err());
+    let sql = "COPY books (id,xml) FROM stdin;\nA\tone\nB\ttwo\n\\.\nCOPY stock (id,parent,bc,a,b,p) FROM stdin;\ni\tA\tfirst\ta\tb\tp\nj\tB\tsecond\ta\tb\tp\n\\.\n";
+    let read = |s: &str| tables.read_page(|| Ok(s.as_bytes()), 0);
+    let (page, _) = read(sql).unwrap();
+    assert_eq!((page.committed, page.end, page.total), (0, 1, 2));
+    for invalid in [
+        sql.replace("second", "first"),
+        sql.replace("j\tB", "i\tB"),
+        sql.replace("j\tB", "j\tC"),
+        sql.replace("B\ttwo", "A\ttwo"),
+    ] {
+        assert!(read(&invalid).is_err());
+    }
+}

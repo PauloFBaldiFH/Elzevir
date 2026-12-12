@@ -2,7 +2,8 @@
 //! Bind opaque source keys at the transport boundary and project one native family at a time.
 use super::{MAX_RECORDS, SourceKeys};
 use crate::import::{
-    RawPlace, RawRecord, encode_source, inspection, koha_sql::DumpProblem, unimarc, xml_records,
+    RawPlace, RawRecord, encode_source, inspection, koha_sql::DumpProblem, postgres,
+    preview::MAX_IMPORT_FILE_BYTES, unimarc, xml_records,
 };
 use elzevir_marc::{Field, Limits, Subfield, Tag};
 use serde::{Deserialize, Serialize};
@@ -64,13 +65,51 @@ impl Items {
     }
 }
 
-impl Mapping {
+/// Transport and reviewed description and item columns for one SQL member.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RelationalMapping {
+    /// Named VALUES tuples.
+    MariaDb(Mapping),
+    /// Named text COPY blocks.
+    Copy(Mapping),
+}
+
+impl RelationalMapping {
+    fn columns(&self) -> &Mapping {
+        match self {
+            Self::MariaDb(mapping) | Self::Copy(mapping) => mapping,
+        }
+    }
+
+    /// Whether this selection requests a durable catalog cursor.
+    #[must_use]
+    pub fn paged(&self) -> bool {
+        self.columns().page_size.is_some()
+    }
+
+    fn rows(
+        &self,
+        input: impl std::io::BufRead,
+        bindings: &[(&str, &[&str])],
+        mut visit: impl FnMut(&mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
+    ) -> Result<(), String> {
+        match self {
+            Self::MariaDb(_) => {
+                inspection::mariadb_rows(input, bindings, |_, cells| visit(cells)).map(|_| ())
+            }
+            Self::Copy(_) => postgres::read_rows(input, MAX_IMPORT_FILE_BYTES, bindings, |cells| {
+                visit(cells).map_err(|e| e.to_string())
+            }),
+        }
+    }
+
     pub(super) fn visit(
         &self,
         input: &[u8],
         visit: impl FnMut(RawRecord, SourceKeys) -> Result<(), String>,
     ) -> Result<(), String> {
-        if self.page_size.is_some() {
+        if self.paged() {
             return Err("paged catalog requires a resumable selection".into());
         }
         self.read(input, None)?.visit(visit)
@@ -81,13 +120,13 @@ impl Mapping {
         input: impl std::io::BufRead,
         selected: Option<&BTreeSet<String>>,
     ) -> Result<PageRows, String> {
-        let d = &self.descriptions;
-        let h = &self.items;
+        let d = &self.columns().descriptions;
+        let h = &self.columns().items;
         let mut bytes = 0usize;
         let mut descriptions = BTreeMap::new();
         let mut holdings = BTreeMap::<String, BTreeMap<String, Field>>::new();
         let mut item_keys = BTreeSet::new();
-        inspection::mariadb_rows(
+        self.rows(
             input,
             &[
                 (&d.table, &[&d.key, &d.xml]),
@@ -98,7 +137,7 @@ impl Mapping {
                     ],
                 ),
             ],
-            |_, cells| {
+            |cells| {
                 let row_bytes = cells.iter().flatten().map(Vec::len).sum::<usize>();
                 match cells {
                     [id, xml] => {
@@ -218,12 +257,18 @@ impl PageRows {
     }
 }
 
-impl Mapping {
+impl RelationalMapping {
     /// Bind the selected table and column semantics independently of the page size.
     /// # Errors
     /// Returns a serialization error if the typed mapping cannot be fingerprinted.
     pub fn bindings_digest(&self) -> Result<String, serde_json::Error> {
-        crate::import::independent::fingerprint(&(&self.descriptions, &self.items))
+        use crate::import::independent::fingerprint;
+        let mapping = self.columns();
+        // Preserve the pre-COPY fingerprint of existing VALUES cursors.
+        match self {
+            Self::MariaDb(_) => fingerprint(&(&mapping.descriptions, &mapping.items)),
+            Self::Copy(_) => fingerprint(&("copy", &mapping.descriptions, &mapping.items)),
+        }
     }
 
     /// Read the complete key inventory, then extract only the families in the next window.
@@ -236,23 +281,24 @@ impl Mapping {
         committed: usize,
     ) -> Result<(super::Page, PageRows), String> {
         let size = self
+            .columns()
             .page_size
             .filter(|n| (1..=MAX_RECORDS).contains(n))
             .ok_or("invalid catalog page size")?;
-        let d = &self.descriptions;
-        let h = &self.items;
+        let d = &self.columns().descriptions;
+        let h = &self.columns().items;
         let mut descriptions = BTreeSet::new();
         let mut items = BTreeSet::new();
         let mut barcodes = BTreeSet::new();
         let mut parents = BTreeSet::new();
         let mut bytes = 0usize;
-        inspection::mariadb_rows(
+        self.rows(
             open()?,
             &[
                 (&d.table, &[&d.key]),
                 (&h.table, &[&h.key, &h.parent, &h.barcode]),
             ],
-            |_, cells| {
+            |cells| {
                 bytes += cells.iter().flatten().map(Vec::len).sum::<usize>();
                 if descriptions.len() + items.len() >= 500_000 || bytes > 48 * 1024 * 1024 {
                     return Err(DumpProblem::Limit("catalog key inventory"));
@@ -349,6 +395,7 @@ mod tests {
     fn windows_span_the_atomic_record_limit_and_validate_keys_outside_the_window() {
         use std::fmt::Write;
         let mapping: Mapping = serde_json::from_str(r#"{"page_size":1024,"descriptions":{"table":"editions","key":"id","xml":"xml"},"items":{"table":"stock","key":"id","parent":"parent","barcode":"barcode","home":"a","holding":"b","policy":"p"}}"#).unwrap();
+        let mapping = RelationalMapping::MariaDb(mapping);
         let mut sql = String::from(
             "CREATE TABLE stock (id text,parent text,barcode text,a text,b text,p text);\n",
         );

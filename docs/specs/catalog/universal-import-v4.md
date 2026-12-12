@@ -409,8 +409,8 @@ Stage a single PostgreSQL text COPY dump under its installation origin. The
 patron recipe selects a COPY table with the existing positional mapping.
 For bibliographic records and authorities, select a table and column holding
 MARCXML. Each selected cell must contain exactly one record of its class.
-The catalog projection includes items present in that record. A separate item
-inventory needs its own reconciliation before it can be treated as imported.
+The single-column catalog projection includes items present in that record.
+For a separate item inventory, use the [two-table binding](#confirming-a-catalog-and-external-items-from-sql-tables).
 
 Supply the dump's digest with `--catalog-sha256` and add `--catalog-copy FILE`
 where FILE contains e.g. `{"table":"editions","column":"payload"}`. The
@@ -496,7 +496,7 @@ The review reports counts and binds them to staged source digests. It performs
 no native writes. Native catalog confirmation with external items is a
 separate step.
 
-### Confirming a catalog and external items from MariaDB VALUES
+### Confirming a catalog and external items from SQL tables
 
 In a staged source set, `register-selected --catalog-sha256 SHA --catalog-mapping FILE`
 and the Staff registration form accept this explicit mapping of two tables.
@@ -506,6 +506,16 @@ and the Staff registration form accept this explicit mapping of two tables.
 "items":{"table":"copies","key":"cid","parent":"edition","barcode":"label",
 "home":"owner","holding":"location","policy":"kind"}}}
 ```
+
+For PostgreSQL text COPY replace the outer `mariadb` key with `copy`. The
+single-column `{"table":"editions","column":"payload"}` form continues to
+select embedded holdings. For external holdings require two distinct tables
+and distinct named columns within each, including on empty COPY blocks.
+Use exact inventory names, including any schema. Select by column name in
+any initial order and require the same layout on subsequent blocks. Scan
+the entire member, including unrelated tables, for structural errors. Only
+decode mapped fields, with the same escape rules as XML cells. Preserve
+the distinction between empty text and the whole-field `\N` null marker.
 
 Keys are opaque text scoped to the import origin. Rows can arrive in either
 order. By default each item needs a distinct key, a barcode, a single selected description
@@ -543,9 +553,20 @@ MARC export, transaction rollback and CLI replay with this command.
 cargo test --locked -p elzevir --test staff_import mariadb_relational_catalog
 ```
 
+The synthetic `native-relational-copy.sql` exercises all seven selections.
+A separate movement confirmation can then resolve the selected patron agency
+and `item_system` of `relational.item` in the same installation. Registration
+alone never creates a loan. Reader choice is part of the approval and page
+cursor. Existing MariaDB cursor identities remain valid.
+
+```sh
+cargo test --locked -p elzevir-app --test import_copy_xml
+cargo test --locked -p elzevir --test staff_import relational_copy
+```
+
 ### Resuming a large relational catalog
 
-For catalog-only registration, add `"page_size":100` inside the `mariadb`
+For catalog-only registration, add `"page_size":100` inside the `mariadb` or `copy`
 mapping to review and confirm up to 100 descriptions at a time (1–1,024).
 The staged member can be up to the SQL reader's 512 MiB limit. Each page contains
 whole families in ascending source-key order and keeps the existing per-write
