@@ -144,6 +144,18 @@ full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
 
+**Catalog subjects** opens a version 9 block report on `subjects_v1`. Each
+local `subject_id` appears once, including subjects without a Work. Equal
+heading text can refer to different IDs. The `subject_kind` code follows
+the catalog (1 topic, 2 place, 3 person, 4 title, 5 genre or form, 6 temporal
+term, 7 organization, 8 meeting, 9 family). The optional `thesaurus_id` and
+the `is_uncontrolled` flag have the same meaning as in subject assignments.
+`has_assignments` is 1 when at least one Work uses this ID as a subject.
+Filter on 0 to find unused subjects. A contribution by a related Agent
+does not count as a subject assignment. The full-count chart groups subjects
+by this flag and full JSON uses `full_subjects`. Heading text and authority
+record identifiers stay outside the projection.
+
 **Subject assignments by Work** opens a version 8 block report on
 `work_subjects_v1`. One row is one stored `bf:subject` assignment, keyed by
 `work_id, subject_position`. Repeated assignments of the same subject retain

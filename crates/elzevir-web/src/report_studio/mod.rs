@@ -109,6 +109,7 @@ fn screen<'a>(
         revision: input.revision,
         name: &input.name,
         source: source.name(),
+        sql_sources: InventorySource::ALL.map(InventorySource::name).join(", "),
         source_version: source as u8,
         default_field: source.count_dimension().name(),
         grain_label: match source {
@@ -117,6 +118,7 @@ fn screen<'a>(
             InventorySource::Agents => "studio-agent-grain",
             InventorySource::Hubs => "studio-hub-grain",
             InventorySource::WorkSubjects => "studio-assignment-grain",
+            InventorySource::Subjects => "studio-subject-grain",
             InventorySource::Works => "studio-work-grain",
             InventorySource::Instances => "studio-instance-grain",
             InventorySource::Contributions => "studio-contribution-grain",

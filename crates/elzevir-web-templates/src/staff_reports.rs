@@ -90,6 +90,8 @@ pub struct ReportTemplates<'a> {
 pub struct ReportStudio<'a> {
     /// Public analytical source and its dictionary in presentation order.
     pub source: &'static str,
+    /// Published analytical sources for the SQL editor hint.
+    pub sql_sources: String,
     /// Block version used by this source dictionary.
     pub source_version: u8,
     /// Field used to initialize comparisons and group the full count.
@@ -210,6 +212,11 @@ impl SourceCounts {
 
     fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
         let (caption, zero, one) = match dimension {
+            "has_assignments" => (
+                "studio-subject-chart",
+                "studio-subjects-unassigned",
+                "studio-subjects-assigned",
+            ),
             "is_uncontrolled" => (
                 "studio-assignment-chart",
                 "studio-subject-headings",

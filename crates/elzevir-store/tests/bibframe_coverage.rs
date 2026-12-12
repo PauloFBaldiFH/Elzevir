@@ -717,6 +717,19 @@ fn two_native_subject_assignments_match_the_same_report_work_once() {
     let [first, second] = ids.as_slice() else {
         panic!("expected two subjects")
     };
+    let subjects = catalog.store.inventory_preview(
+        "SELECT subject_id FROM subjects_v1 WHERE subject_kind=:value AND has_assignments=1 ORDER BY subject_id",
+        i64::from(SubjectKind::Topic.code()),
+    ).unwrap();
+    let mut expected = ids.clone();
+    expected.sort_unstable();
+    assert_eq!(
+        subjects.rows,
+        expected
+            .into_iter()
+            .map(|id| vec![Some(Cell::Integer(id))])
+            .collect::<Vec<_>>()
+    );
     let result = catalog
         .store
         .inventory_preview(
