@@ -683,7 +683,7 @@ fn two_native_subject_assignments_match_the_same_report_work_once() {
             identifiers: Vec::new(),
         })
         .to_vec();
-    let CatalogOutput::Record { work, .. } = run(
+    let CatalogOutput::Record { work, instance, .. } = run(
         &catalog.store,
         CatalogCommand::AddRecord(Box::new(description)),
     )
@@ -727,4 +727,21 @@ fn two_native_subject_assignments_match_the_same_report_work_once() {
         )
         .unwrap();
     assert_eq!(result.rows, [vec![Some(Cell::Integer(work.0))]]);
+    let instances = catalog
+        .store
+        .inventory_preview(
+            &format!(
+                "SELECT instance_id, has_items FROM instances_v1
+            WHERE has_any_subject(work_id, :value, {second}) ORDER BY instance_id"
+            ),
+            *first,
+        )
+        .unwrap();
+    assert_eq!(
+        instances.rows,
+        [vec![
+            Some(Cell::Integer(instance.0)),
+            Some(Cell::Integer(0))
+        ]]
+    );
 }

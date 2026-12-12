@@ -6,7 +6,7 @@ use rusqlite::Connection;
 use super::studio;
 
 #[test]
-fn matching_two_subjects_keeps_each_parent_once_in_both_sources() {
+fn matching_two_subjects_keeps_each_work_instance_and_item_once() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
@@ -15,12 +15,19 @@ fn matching_two_subjects_keeps_each_parent_once_in_both_sources() {
          CREATE TABLE work_subjects(work_id,position,subject_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
          CREATE INDEX by_subject ON work_subjects(subject_id);
          INSERT INTO works VALUES (1,NULL),(2,NULL),(3,NULL),(4,NULL);
-         INSERT INTO instances VALUES (10,1),(20,3);
+         INSERT INTO instances VALUES (10,1),(11,1),(20,3);
          INSERT INTO items VALUES (100,10,1,1,0),(101,10,1,1,1),(102,20,2,2,0);
          INSERT INTO work_subjects VALUES (1,0,17),(1,1,23),(1,2,17),(1,3,99),(2,0,23),(3,0,99);",
     ).unwrap();
     for (source, key, table, work, expected) in [
         ("works_v1", "work_id", "works e", "e.id", vec![1, 2]),
+        (
+            "instances_v1",
+            "instance_id",
+            "instances e",
+            "e.work_id",
+            vec![10, 11],
+        ),
         (
             "inventory_v2",
             "item_id",
@@ -115,7 +122,12 @@ fn subject_filter_crosses_an_empty_parent_sample() {
 fn both_editors_refuse_unavailable_sources_and_invalid_subject_lists() {
     for (source, args, key) in [
         ("inventory_v1", "work_id,1", "item_id"),
-        ("instances_v1", "work_id,1", "instance_id"),
+        ("instances_v1", "instance_id,1", "instance_id"),
+        (
+            "contributions_v1",
+            "work_id,1",
+            "work_id,contribution_position",
+        ),
         ("works_v1", "work_id", "work_id"),
         ("works_v1", "work_id,0", "work_id"),
         ("works_v1", "work_id,agent_id", "work_id"),
@@ -158,6 +170,12 @@ fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
         assert_eq!(preview.rows, [vec![Some(Cell::Integer(102))]]);
     }
     for (source, key, filter, ids) in [
+        (
+            "instances_v1",
+            "instance_id",
+            "has_any_primary_agent(work_id, :value) AND has_any_subject(work_id, 7)",
+            vec![11, 12],
+        ),
         (
             "works_v1",
             "work_id",
@@ -228,11 +246,45 @@ fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
 }
 
 #[test]
+fn instance_export_pages_by_instance_when_only_work_ids_are_visible() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id);
+         CREATE TABLE contributions(work_id,position,agent_id,is_primary,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO works VALUES (7,NULL),(8,NULL);
+         INSERT INTO contributions VALUES (7,0,31,1),(8,0,31,0),(8,1,31,0);
+         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1120)
+         INSERT INTO instances SELECT n,CASE WHEN n<=1000 THEN 7 ELSE 8 END FROM seq;",
+    ).unwrap();
+    let blocks = Definition::try_from_sql(
+        "SELECT work_id FROM instances_v1 WHERE has_any_agent(work_id, :value)
+         AND NOT (has_any_primary_agent(work_id, :value)) ORDER BY instance_id",
+    )
+    .unwrap();
+    let mut pages = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 31, &mut |page, last| {
+        assert_eq!(page.columns, ["work_id"]);
+        assert!(
+            page.rows
+                .iter()
+                .all(|row| row.as_slice() == [Some(Cell::Integer(8))])
+        );
+        pages.push((page.rows.len(), last));
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(pages, [(0, false), (100, false), (20, true)]);
+}
+
+#[test]
 fn membership_budget_counts_each_relationship_separately() {
     for sql in [
         "SELECT work_id FROM works_v1 WHERE has_any_agent(work_id,1,2,3,4,5,6,7,8) AND has_any_primary_agent(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_primary_agent(work_id,-1) ORDER BY work_id",
-        "SELECT instance_id FROM instances_v1 WHERE has_any_primary_agent(work_id,1) ORDER BY instance_id",
+        "SELECT instance_id FROM instances_v1 WHERE has_any_primary_agent(instance_id,1) ORDER BY instance_id",
+        "SELECT work_id FROM work_subjects_v1 WHERE has_any_primary_agent(work_id,1) ORDER BY work_id,subject_position",
         "SELECT work_id FROM works_v1 WHERE has_any_agent(work_id,1,2,3,4,5,6,7,8) AND has_any_subject(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_agent(hub_id,1) ORDER BY work_id",
         "SELECT agent_id FROM agents_v1 WHERE has_any_agent(work_id,1) ORDER BY agent_id",

@@ -155,25 +155,33 @@ uncontrolled index term. An ordinary heading can also have no thesaurus.
 The full-count chart groups assignments by this flag. Full JSON uses
 `full_work_subjects`. The source contains only integer identifiers and the flag.
 
-**Works by subject** and **Items by Work subject** start with a membership filter.
+**Works by subject**, **Instances by Work subject** and **Items by Work subject**
+start with a membership filter.
 Enter a local catalog subject ID (`subjects.id`) in the integer parameter, or edit the filter to
 list IDs separated by commas. A list can also include `:value`. Literal IDs
 are saved with the report. There are up to 16 operands per list and 16 distinct
 operands per query. Matching any selected ID includes the parent once, even
 when several subject assignments match. An unassigned Work fails this test.
-The SQL equivalent on `works_v1` and `inventory_v2` is
+The SQL equivalent on `works_v1`, `instances_v1` and `inventory_v2` is
 `has_any_subject(work_id, 17, 23)`. Use the same expression in Boolean filters
 or aggregate queries. Preview examines the usual first 1,000 parent rows.
 Full block counts and exports apply the filter across the complete source.
 
-**Works by Agent** and **Items by Work Agent** accept catalog Agent IDs
+**Works by Agent**, **Instances by Work Agent** and **Items by Work Agent**
+accept catalog Agent IDs
 (`agents.id`) through the same list editor. The predicate
 `has_any_agent(work_id, :value, 23)` checks all contributions to the Work,
 including secondary contributions and those without a controlled role.
 A Work with several matching credits appears once. At Item grain each of its
 Items appears once. A Work without contributions fails the predicate.
 
-In either Agent template, apply **Work credits any selected Agent as primary**
+On `instances_v1`, each filter follows `bf:instanceOf` to the Instance’s Work.
+A matching Work with two Instances contributes two rows, even if one has no
+Items and the other has several. A Work without Instances contributes zero
+rows. Use `work_id` as the first argument and order by `instance_id` when
+converting the SQL to blocks.
+
+In any Agent template, apply **Work credits any selected Agent as primary**
 to the existing condition to restrict the search to `bf:PrimaryContribution`.
 The editor keeps the Agent IDs when switching between the two Agent filters
 and initializes a different identifier type with `:value`. The SQL predicate
