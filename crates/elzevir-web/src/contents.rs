@@ -691,7 +691,7 @@ async fn form(
         Vec::new()
     };
     let branches = branches(state).await;
-    let lists = crate::content_showcase::offered_lists(state, in_blocks, taken).await;
+    let offers = crate::content_showcase::offered(state, in_blocks, taken).await;
     let (history, history_title) = content_history::of_form(state, kind, id).await;
     let t = &state.inner.i18n;
     let branch_choices = branch_choices(t, &branches, fields.branch.trim());
@@ -761,12 +761,12 @@ async fn form(
         } else {
             ContentFormat::Markdown.as_str()
         },
-        blocks: content_blocks::block_forms(t, &blocks, &pages, &branches, &lists),
+        blocks: content_blocks::block_forms(t, &blocks, &pages, &branches, &offers),
         editor: content_blocks::editor_texts(t, fields.open),
         block_types: content_blocks::block_types(t, taken),
         block_kinds: content_blocks::block_kinds(t, taken),
         new_blocks: if in_blocks {
-            content_blocks::new_blocks(t, taken, &pages, &branches, &lists)
+            content_blocks::new_blocks(t, taken, &pages, &branches, &offers)
         } else {
             Vec::new()
         },

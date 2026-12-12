@@ -46,4 +46,12 @@ pub trait DiscoveryReader: Send + Sync {
         &self,
         collections: &[DigitalCollectionId],
     ) -> Result<BTreeMap<DigitalCollectionId, String>>;
+    /// Every digital collection with its name, by name, which a Showcase block may show
+    /// (docs/specs/interface/page-builder.md, item 33); none where the store keeps none.
+    ///
+    /// # Errors
+    /// The metadata store could not read them.
+    fn collections(&self) -> Result<Vec<(DigitalCollectionId, String)>> {
+        Ok(Vec::new())
+    }
 }
