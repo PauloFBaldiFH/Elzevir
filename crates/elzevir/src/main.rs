@@ -777,6 +777,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         on_site_checkouts: loaded.on_site_checkouts,
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
+        issue_counts: loaded.issue_counts,
         auto_barcode: loaded.auto_barcode,
         record_local_use: loaded.record_local_use,
         enrolment_renewal_base: loaded.enrolment_renewal_base,
@@ -895,6 +896,7 @@ fn web_app(
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
+    .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages);
     let printer = Arc::new(printer);

@@ -52,7 +52,7 @@ A subscription keeps a **history**: when it started and ended for the library, w
 
 ### The staff record and the OPAC (a2)
 
-9. **The staff record.** For staff with the staff interface, an Instance page (`/equipe/acervo/instancia/{id}`) with subscriptions shows a "Subscriptions" section (Koha's `catalogue/detail.pl` subscriptions tab). Each subscription shows:
+9. **The staff record.** Elzevir's staff catalog has no Instance page: an Instance is a block of the catalog screen. For staff with the staff interface, an Instance block with subscriptions shows how many it has, and that count opens a "Subscriptions" dialog (`/equipe/acervo/instancia/{id}/assinaturas`), as the part count of a host opens its parts ([parts and host](../catalog/parts-and-host.md), item 20). The dialog stands for Koha's `catalogue/detail.pl` subscriptions tab. Each subscription shows:
    - its branch, shelving place and call number;
    - whether it is closed;
    - its staff note and the history's staff note;

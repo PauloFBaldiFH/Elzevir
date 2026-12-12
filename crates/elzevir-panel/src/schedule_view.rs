@@ -61,8 +61,33 @@ pub(super) fn edit(panel: &mut Panel, id: u128, pause: bool) {
     panel.access_notice = None;
 }
 
+fn daily_action(panel: &Panel) -> Option<Operation> {
+    let ops = &sample(panel).filter(|s| online(s))?.operations;
+    ops.keep?;
+    let (destination, binding) = ops.object_destination.clone()?;
+    Some(Operation::Cloud(CloudOperation::DailyWebdav {
+        destination,
+        binding,
+        enabled: ops.daily_webdav.is_none(),
+    }))
+}
+
+pub(super) fn review_daily(panel: &mut Panel) {
+    if !panel.diagnostics.pending
+        && let Some(action) = daily_action(panel)
+    {
+        panel.form = Some(Form::new(action));
+        panel.access_notice = None;
+    }
+}
+
 pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
     match op {
+        Operation::Cloud(CloudOperation::DailyWebdav { .. })
+            if daily_action(panel).as_ref() != Some(op) =>
+        {
+            Some("dav-changed")
+        }
         Operation::Policy { .. } if policy(panel).as_ref() != Some(op) => Some("schedule-reopen"),
         Operation::Cloud(cloud @ CloudOperation::Plan { id, .. }) if !id.is_empty() => {
             let current = sample(panel)
@@ -118,7 +143,60 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Op
             .areas(area);
         (a, b)
     };
-    block(ui.f, local, ui.m.get("schedule-local"));
+    local_schedule(ui, local, ops, wide);
+    let m = ui.m;
+    cloud_plans(ui, cloud, panel, ops);
+    if available.height > area.height + 4 {
+        let top = area.height + 1;
+        let activity = row(available, top, available.height.saturating_sub(top).min(8));
+        block(ui.f, activity, m.get("schedule-activity"));
+        if let Some(ops) = ops.filter(|o| o.keep.is_some()) {
+            let mut jobs = ops
+                .jobs
+                .iter()
+                .filter(|j| {
+                    matches!(
+                        j.action,
+                        "op-backup-now" | "cloud-backup" | "schedule-webdav-copy"
+                    )
+                })
+                .peekable();
+            if jobs.peek().is_none() {
+                fyi(ui, row(inner(activity), 1, 2), "schedule-no-runs");
+            }
+            for (i, j) in jobs
+                .take(usize::from(activity.height.saturating_sub(1)))
+                .enumerate()
+            {
+                line(
+                    ui.f,
+                    row(inner(activity), 1 + u16::try_from(i).unwrap_or(0), 1),
+                    format!(
+                        "{}  ·  {}  ·  {}",
+                        text(&j.at),
+                        m.get(j.action),
+                        m.get(j.state)
+                    ),
+                    theme::TEXT,
+                    false,
+                );
+            }
+        } else {
+            fyi(ui, row(inner(activity), 1, 2), "schedule-activity-unknown");
+        }
+    }
+}
+
+fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operations>, wide: bool) {
+    block(
+        ui.f,
+        local,
+        ui.m.get(if ops.is_some_and(|o| o.daily_webdav.is_some()) {
+            "schedule-local-webdav"
+        } else {
+            "schedule-local"
+        }),
+    );
     let d = inner(local);
     let m = ui.m;
     if let Some((ops, keep)) = ops.and_then(|o| Some((o, o.keep?))) {
@@ -157,43 +235,11 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Op
             false,
         );
     }
+    if let Some(name) = ops.and_then(|o| o.daily_webdav.as_ref()) {
+        line(ui.f, row(d, 4, 1), text(name), theme::MUTED, false);
+    }
     if wide {
         fyi(ui, row(d, 6, 4), "schedule-local-help");
-    }
-    cloud_plans(ui, cloud, panel, ops);
-    if available.height > area.height + 4 {
-        let top = area.height + 1;
-        let activity = row(available, top, available.height.saturating_sub(top).min(8));
-        block(ui.f, activity, m.get("schedule-activity"));
-        if let Some(ops) = ops.filter(|o| o.keep.is_some()) {
-            let mut jobs = ops
-                .jobs
-                .iter()
-                .filter(|j| matches!(j.action, "op-backup-now" | "cloud-backup"))
-                .peekable();
-            if jobs.peek().is_none() {
-                fyi(ui, row(inner(activity), 1, 2), "schedule-no-runs");
-            }
-            for (i, j) in jobs
-                .take(usize::from(activity.height.saturating_sub(1)))
-                .enumerate()
-            {
-                line(
-                    ui.f,
-                    row(inner(activity), 1 + u16::try_from(i).unwrap_or(0), 1),
-                    format!(
-                        "{}  ·  {}  ·  {}",
-                        text(&j.at),
-                        m.get(j.action),
-                        m.get(j.state)
-                    ),
-                    theme::TEXT,
-                    false,
-                );
-            }
-        } else {
-            fyi(ui, row(inner(activity), 1, 2), "schedule-activity-unknown");
-        }
     }
 }
 
@@ -468,6 +514,41 @@ mod tests {
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
         crate::cloud_view::choose_connection(&mut panel, 1);
         assert!(panel.form.is_none());
+    }
+
+    #[test]
+    fn daily_review_expires_when_the_folder_or_authorization_changes() {
+        let mut panel = observed(CloudView::default());
+        let operations = &mut live(&mut panel)
+            .unwrap()
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .operations;
+        operations.keep = Some(7);
+        operations.object_destination = Some(("Library".into(), "first".into()));
+        review_daily(&mut panel);
+        let review = panel.form.as_ref().unwrap().operation.clone();
+        assert_eq!(obsolete(&panel, &review), None);
+        let operations = &mut live(&mut panel)
+            .unwrap()
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .operations;
+        operations.daily_webdav = Some("Library".into());
+        assert_eq!(obsolete(&panel, &review), Some("dav-changed"));
+        let operations = &mut live(&mut panel)
+            .unwrap()
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .operations;
+        operations.daily_webdav = None;
+        operations.object_destination = Some(("Library".into(), "second".into()));
+        panel.submit_form();
+        assert_eq!(panel.access_notice, Some("dav-changed"));
+        assert!(panel.diagnostics.requested.is_none());
     }
 
     #[test]

@@ -69,7 +69,16 @@ impl RemotePage {
 /// Confirmed cloud connection intention; sensitive values have no debug representation.
 #[derive(Clone, PartialEq, Eq)]
 pub enum CloudOperation {
-    /// Copy a selected encrypted archive to the reviewed `WebDAV` folder.
+    /// Change the daily copy policy for a reviewed folder.
+    DailyWebdav {
+        /// Account and folder shown on confirmation.
+        destination: String,
+        /// Identity of the reviewed folder.
+        binding: String,
+        /// Desired daily copy setting.
+        enabled: bool,
+    },
+    /// Copy a selected archive to the reviewed `WebDAV` folder.
     StoreObject {
         /// Managed archive identifier.
         id: String,
@@ -176,6 +185,8 @@ impl CloudOperation {
     pub(crate) const fn key(&self) -> &'static str {
         match self {
             Self::RecoverObject { .. } => "storage-recover",
+            Self::DailyWebdav { enabled: true, .. } => "dav-enable",
+            Self::DailyWebdav { enabled: false, .. } => "dav-pause",
             Self::StoreObject { .. } => "storage-copy",
             Self::SendGroup(..) => "cloud-send-group",
             Self::Remote(_, cmd) => match cmd {
@@ -272,7 +283,9 @@ impl CloudOperation {
             Self::RecoverObject { folder, .. } => {
                 (vec!["storage-output-folder"], vec![folder.clone()])
             }
-            Self::Providers | Self::StoreObject { .. } => (vec![], vec![]),
+            Self::Providers | Self::DailyWebdav { .. } | Self::StoreObject { .. } => {
+                (vec![], vec![])
+            }
             Self::Connect { name, provider } => (
                 vec!["cloud-name", "cloud-provider"],
                 vec![name.clone(), provider.clone()],
@@ -319,7 +332,7 @@ impl CloudOperation {
                     folder,
                 }
             }
-            action @ Self::StoreObject { .. } => action,
+            action @ (Self::StoreObject { .. } | Self::DailyWebdav { .. }) => action,
             Self::SendGroup(targets, _) => Self::SendGroup(targets, values.next()?),
             Self::Remote(target, cmd) => Self::Remote(
                 target,

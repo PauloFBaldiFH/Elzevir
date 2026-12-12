@@ -82,6 +82,7 @@ mod label_batches;
 mod label_design_form;
 mod label_design_preview;
 mod label_designs;
+mod label_print;
 mod library_list_adding;
 mod library_lists;
 mod move_search;
@@ -213,6 +214,9 @@ pub struct WebConfig {
     /// Whether receiving an issue makes the issue before it loanable
     /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
     pub previous_issue_loanable: bool,
+    /// How many latest issues the staff and OPAC records show
+    /// (docs/specs/serials/history-and-alerts.md, item 5).
+    pub issue_counts: elzevir_domain::serial::history::IssueCounts,
     /// Whether an Item made without a barcode is numbered automatically
     /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
     pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
@@ -253,6 +257,7 @@ impl Default for WebConfig {
             on_site_checkouts: false,
             carry_notes: true,
             previous_issue_loanable: false,
+            issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
@@ -299,6 +304,8 @@ pub struct AppState {
     print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
     /// Label batches (docs/specs/catalog/labels.md, section 4).
     label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
+    /// What labels print, read from the catalog (docs/specs/catalog/labels.md, item 60).
+    label_reader: Option<Arc<dyn elzevir_app::label_reading::LabelReader>>,
     /// The claims page's reads (docs/specs/serials/late-issues.md, items 11 and 17).
     serial_claims: Option<Arc<dyn elzevir_app::serial_claims::SerialClaims>>,
     /// The mail server of claims of serial issues (docs/specs/serials/late-issues.md,
@@ -397,6 +404,7 @@ impl AppState {
             patron_lists: None,
             print_settings: None,
             label_batches: None,
+            label_reader: None,
             serial_claims: None,
             claim_mail: None,
             suggestion_settings: None,
@@ -634,6 +642,17 @@ impl AppState {
         batches: Arc<dyn elzevir_app::label_batches::LabelBatches>,
     ) -> Self {
         self.label_batches = Some(batches);
+        self
+    }
+
+    /// Connects the reader of what labels print (docs/specs/catalog/labels.md, item 60).
+    /// Without it the print form answers 404.
+    #[must_use]
+    pub fn with_label_reader(
+        mut self,
+        reader: Arc<dyn elzevir_app::label_reading::LabelReader>,
+    ) -> Self {
+        self.label_reader = Some(reader);
         self
     }
 

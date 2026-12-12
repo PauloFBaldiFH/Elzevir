@@ -14,6 +14,53 @@ pub const MAX_LIST_CHARS: usize = 100_000;
 /// (item 5).
 pub const MAX_ISSUE_COUNT: u8 = 100;
 
+/// How many of the latest issues a view shows: 1 to [`MAX_ISSUE_COUNT`] (item 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct IssueCount(u8);
+
+impl IssueCount {
+    /// The count of a view without a setting (Koha's `StaffSerialIssueDisplayCount` and
+    /// `OPACSerialIssueDisplayCount` defaults).
+    pub const DEFAULT: Self = Self(3);
+
+    /// `count`, or none when it is not 1 to [`MAX_ISSUE_COUNT`].
+    #[must_use]
+    pub const fn new(count: u8) -> Option<Self> {
+        if count >= 1 && count <= MAX_ISSUE_COUNT {
+            Some(Self(count))
+        } else {
+            None
+        }
+    }
+
+    /// The number of issues.
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+
+    /// The subscription's own count when it has one, else this one (item 5).
+    #[must_use]
+    pub fn or_own(self, own: Option<u8>) -> Self {
+        own.and_then(Self::new).unwrap_or(self)
+    }
+}
+
+impl Default for IssueCount {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// The counts of the two views, from `elzevir.toml` (item 5).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct IssueCounts {
+    /// `[serials] staff_issue_count`, for the staff record.
+    pub staff: IssueCount,
+    /// `[opac] serial_issue_count`, for the OPAC record.
+    pub opac: IssueCount,
+}
+
 /// A subscription's history (item 1; Koha: `subscriptionhistory`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct History {
@@ -159,6 +206,18 @@ mod tests {
             staff_note: "  ".to_owned(),
             public_note: "; Coleção completa desde 2025".to_owned(),
         }
+    }
+
+    #[test]
+    fn a_count_is_one_to_a_hundred_and_a_subscription_may_set_its_own() {
+        assert_eq!(IssueCount::new(0), None);
+        assert_eq!(IssueCount::new(101), None);
+        assert_eq!(IssueCount::new(100).map(IssueCount::get), Some(100));
+        assert_eq!(IssueCount::default().get(), 3);
+        assert_eq!(IssueCount::DEFAULT.or_own(Some(7)).get(), 7);
+        // A stored count out of range reads as none.
+        assert_eq!(IssueCount::DEFAULT.or_own(Some(0)).get(), 3);
+        assert_eq!(IssueCount::DEFAULT.or_own(None).get(), 3);
     }
 
     #[test]

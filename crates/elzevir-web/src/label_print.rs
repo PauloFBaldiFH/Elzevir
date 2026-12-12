@@ -1,0 +1,540 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The print form of a label batch (docs/specs/catalog/labels.md, items 61 and 62): the
+//! design, sheet, printer adjustment and starting position, the first page drawn as SVG
+//! from the same plan as the PDF, and the print report.
+//!
+//! The form is a plain `GET` form: choosing again redraws the page, so it works without
+//! script, and its address can be kept.
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::{Path, Query, RawQuery, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
+use elzevir_app::label_batches::{LabelBatchId, LabelBatches};
+use elzevir_app::label_printing::{
+    AdjustmentChoice, PrintAsked, PrintOffers, PrintReport, Spot, print_offers,
+};
+use elzevir_app::label_reading::{LabelReader, LabelSource, label_values};
+use elzevir_app::print_settings::{AdjustmentId, DesignId, PrintSettings, SheetId};
+use elzevir_app::printing::LabelPrinter;
+use elzevir_domain::label_design::{Design, LabelValues, Measure, Plan, PlanWarning, plan};
+use elzevir_domain::print_sheet::{Adjustment, Sheet};
+use elzevir_domain::symbology::SymbolRefusal;
+use elzevir_web_templates::{I18n, PrintChoice, StaffLabelPrint, StartPosition};
+use serde::Deserialize;
+
+use crate::label_batches::{LIST, open, page_of};
+use crate::label_designs::{sheet_name, shown_name};
+use crate::print_adjustments::tabs;
+use crate::session::ActiveSession;
+use crate::{AppState, render};
+
+/// The print form's routes (item 61).
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/etiquetas/lotes/{id}/impressao", get(form))
+        .route("/equipe/etiquetas/lotes/{id}/impressao/pdf", get(pdf))
+}
+
+/// The address of a batch's print form.
+pub(crate) fn print_page_of(id: LabelBatchId) -> String {
+    format!("{}/impressao", page_of(id))
+}
+
+/// What the form asks for. A missing field takes the preferred choice; `ajuste` empty
+/// prints without an adjustment.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct PrintParams {
+    desenho: Option<i64>,
+    folha: Option<i64>,
+    ajuste: Option<String>,
+    inicio: Option<u16>,
+}
+
+impl PrintParams {
+    fn asked(&self) -> PrintAsked {
+        let adjustment = match self.ajuste.as_deref().map(str::trim) {
+            None => AdjustmentChoice::SheetDefault,
+            Some("") => AdjustmentChoice::None,
+            Some(text) => text.parse().map_or(AdjustmentChoice::SheetDefault, |id| {
+                AdjustmentChoice::Chosen(AdjustmentId(id))
+            }),
+        };
+        PrintAsked {
+            design: self.desenho.map(DesignId),
+            sheet: self.folha.map(SheetId),
+            adjustment,
+        }
+    }
+}
+
+/// Everything a print reads: the rows to choose from and what each Item prints.
+struct Read {
+    offers: PrintOffers,
+    sources: Vec<LabelSource>,
+}
+
+/// Reads a batch's Items and the rows of the form, or `None` when there is no batch.
+fn read_all(
+    batches: &dyn LabelBatches,
+    settings: &dyn PrintSettings,
+    reader: &dyn LabelReader,
+    id: LabelBatchId,
+    asked: PrintAsked,
+) -> Result<Option<Read>, String> {
+    let Some(items) = batches.label_batch_items(id).map_err(|e| e.to_string())? else {
+        return Ok(None);
+    };
+    let defaults = batches.label_print_defaults().map_err(|e| e.to_string())?;
+    let designs = settings.designs().map_err(|e| e.to_string())?;
+    let sheets = settings.sheets().map_err(|e| e.to_string())?;
+    let adjustments = settings.adjustments().map_err(|e| e.to_string())?;
+    let sources = reader.label_sources(&items).map_err(|e| e.to_string())?;
+    Ok(Some(Read {
+        offers: print_offers(designs, sheets, adjustments, defaults, asked),
+        sources,
+    }))
+}
+
+/// What a plan gave: its first page as SVG, if it could be drawn, and its report.
+struct Printed {
+    svg: Option<String>,
+    report: PrintReport,
+}
+
+/// What one print lays out: the sheet, adjustment, design, start and values.
+struct Print {
+    sheet: Sheet,
+    adjustment: Adjustment,
+    design: Design,
+    start: u16,
+    values: Vec<LabelValues>,
+}
+
+/// The plan of `print` and its report; `None` when the start is not on the sheet.
+fn planned(print: &Print, measure: &dyn Measure) -> Option<(Plan, PrintReport)> {
+    let planned = plan(
+        &print.sheet,
+        &print.adjustment,
+        &print.design,
+        print.start,
+        &print.values,
+        measure,
+    )
+    .ok()?;
+    let report = PrintReport::of(
+        &planned,
+        &print.values,
+        print.design.arrangement,
+        print.start,
+        print.sheet.positions(),
+    );
+    Some((planned, report))
+}
+
+/// Plans `print` and draws its first page; `None` without a program to measure text.
+async fn printed(printer: Option<Arc<dyn LabelPrinter>>, print: Print) -> Option<Printed> {
+    let printer = printer?;
+    let done = tokio::task::spawn_blocking(move || {
+        let (planned, report) = planned(&print, printer.measure())?;
+        // A failed drawing still leaves the report; the PDF answers for itself.
+        let svg = if planned.labels.is_empty() {
+            None
+        } else {
+            printer.label_svg(&planned).ok()
+        };
+        Some(Printed { svg, report })
+    })
+    .await;
+    done.ok().flatten()
+}
+
+/// The words of a barcode refusal (item 40).
+fn refusal_text(t: &I18n, refusal: SymbolRefusal) -> String {
+    let character =
+        |key: &str, character: char| t.get_with(key, "character", &character.to_string());
+    match refusal {
+        SymbolRefusal::Empty => t.get("label-print-refusal-empty"),
+        SymbolRefusal::Code39Character { character: c } => {
+            character("label-print-refusal-code39", c)
+        }
+        SymbolRefusal::Mod10Character { character: c } => character("label-print-refusal-mod10", c),
+        SymbolRefusal::Code128Character { character: c } => {
+            character("label-print-refusal-code128", c)
+        }
+        SymbolRefusal::Ean13Length { length } => t.get_numbers(
+            "label-print-refusal-ean13-length",
+            &[("length", u64::try_from(length).unwrap_or(u64::MAX))],
+        ),
+        SymbolRefusal::Ean13Character { character: c } => {
+            character("label-print-refusal-ean13-character", c)
+        }
+        SymbolRefusal::Ean13CheckDigit { expected, found } => t.get_numbers(
+            "label-print-refusal-ean13-check",
+            &[
+                ("expected", u64::from(expected)),
+                ("found", u64::from(found)),
+            ],
+        ),
+    }
+}
+
+/// The report's lines in words, in the report's order (item 62).
+fn report_lines(t: &I18n, report: &PrintReport) -> Vec<String> {
+    let at = |key: &str, spot: Spot, more: &[(&str, &str)]| {
+        let (page, position) = (spot.page.to_string(), spot.position.to_string());
+        let mut texts = vec![("page", page.as_str()), ("position", position.as_str())];
+        texts.extend_from_slice(more);
+        t.get_texts(key, &texts)
+    };
+    let mut lines: Vec<String> = report
+        .without_barcode
+        .iter()
+        .map(|spot| at("label-print-no-barcode", *spot, &[]))
+        .collect();
+    lines.extend(report.barcodes.iter().map(|problem| {
+        let reason = refusal_text(t, problem.refusal);
+        let barcode = problem.barcode.as_deref().unwrap_or_default();
+        at(
+            "label-print-bad-barcode",
+            problem.spot,
+            &[("barcode", barcode), ("reason", reason.as_str())],
+        )
+    }));
+    lines.extend(
+        report
+            .cut
+            .iter()
+            .map(|spot| at("label-print-cut", *spot, &[])),
+    );
+    lines.extend(report.sheet_wide.iter().map(|warning| match warning {
+        PlanWarning::BarcodeTooTall => t.get("label-design-warning-too-tall"),
+        _ => t.get("label-design-warning-narrow"),
+    }));
+    lines
+}
+
+/// The options of the three selects, the chosen one selected.
+fn choices(t: &I18n, offers: &PrintOffers) -> [Vec<PrintChoice>; 3] {
+    let designs = offers
+        .designs
+        .iter()
+        .map(|row| PrintChoice {
+            value: row.id.0.to_string(),
+            label: shown_name(t, row),
+            selected: Some(row.id) == offers.design,
+        })
+        .collect();
+    let sheets = offers
+        .sheets
+        .iter()
+        .map(|row| PrintChoice {
+            value: row.id.0.to_string(),
+            label: sheet_name(t, row),
+            selected: Some(row.id) == offers.sheet,
+        })
+        .collect();
+    let none = PrintChoice {
+        value: String::new(),
+        label: t.get("label-print-no-adjustment"),
+        selected: offers.adjustment.is_none(),
+    };
+    let adjustments = std::iter::once(none)
+        .chain(offers.adjustments.iter().map(|row| PrintChoice {
+            value: row.id.0.to_string(),
+            label: row.fields.name.clone(),
+            selected: Some(row.id) == offers.adjustment,
+        }))
+        .collect();
+    [designs, sheets, adjustments]
+}
+
+/// The starting positions of `sheet`, in reading order, those before `start` used.
+fn positions(sheet: Option<&Sheet>, start: u16) -> Vec<StartPosition> {
+    let count = sheet.map_or(0, Sheet::positions);
+    (1..=count)
+        .map(|number| StartPosition {
+            number,
+            checked: number == start,
+            used: number < start,
+        })
+        .collect()
+}
+
+/// The signed-in operator and everything a print of batch `id` reads, or the answer that
+/// ends the request.
+async fn opened(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: LabelBatchId,
+    params: &PrintParams,
+) -> Result<(ActiveSession, Read), Box<Response>> {
+    let (session, batches) = open(state, headers)?;
+    let (Some(settings), Some(reader)) = (state.print_settings.clone(), state.label_reader.clone())
+    else {
+        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
+    };
+    let asked = params.asked();
+    let read = tokio::task::spawn_blocking(move || {
+        read_all(
+            batches.as_ref(),
+            settings.as_ref(),
+            reader.as_ref(),
+            id,
+            asked,
+        )
+    })
+    .await;
+    match read {
+        Ok(Ok(Some(read))) => Ok((session, read)),
+        Ok(Ok(None)) => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
+        Ok(Err(_)) | Err(_) => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+    }
+}
+
+/// The chosen sheet and start, how many Items there are, and the print when there is
+/// something to print with a design on a sheet.
+struct Prepared {
+    sheet: Option<Sheet>,
+    start: u16,
+    items: usize,
+    print: Option<Print>,
+}
+
+/// What `read` prints as `params` ask (item 61): a start past the sheet starts at 1.
+fn prepared(read: &Read, params: &PrintParams) -> Prepared {
+    let offers = &read.offers;
+    let sheet = offers
+        .sheets
+        .iter()
+        .find(|row| Some(row.id) == offers.sheet)
+        .and_then(|row| Sheet::new(row.fields.geometry).ok());
+    let design = offers
+        .designs
+        .iter()
+        .find(|row| Some(row.id) == offers.design)
+        .map(|row| row.fields.design.clone());
+    let adjustment = offers
+        .adjustments
+        .iter()
+        .find(|row| Some(row.id) == offers.adjustment)
+        .and_then(|row| row.fields.adjustment().ok())
+        .unwrap_or(Adjustment::NONE);
+    let last = sheet.as_ref().map_or(1, Sheet::positions);
+    let start = params
+        .inicio
+        .filter(|start| (1..=last).contains(start))
+        .unwrap_or(1);
+    let values: Vec<LabelValues> = read.sources.iter().map(label_values).collect();
+    let items = values.len();
+    let print = match (sheet, design) {
+        (Some(sheet), Some(design)) if items > 0 => Some(Print {
+            sheet,
+            adjustment,
+            design,
+            start,
+            values,
+        }),
+        _ => None,
+    };
+    Prepared {
+        sheet,
+        start,
+        items,
+        print,
+    }
+}
+
+/// `GET /equipe/etiquetas/lotes/{id}/impressao` (items 61 and 62).
+async fn form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(params): Query<PrintParams>,
+) -> Response {
+    let id = LabelBatchId(id);
+    match opened(&state, &headers, id, &params).await {
+        Ok((session, read)) => print_page(&state, &session, id, &params, &read).await,
+        Err(response) => *response,
+    }
+}
+
+/// Draws the form for what was read, planning the print when it can.
+async fn print_page(
+    state: &AppState,
+    session: &ActiveSession,
+    id: LabelBatchId,
+    params: &PrintParams,
+    read: &Read,
+) -> Response {
+    let t = &state.inner.i18n;
+    let Prepared {
+        sheet,
+        start,
+        items,
+        print,
+    } = prepared(read, params);
+    let done = match print {
+        Some(print) => printed(state.label_printer.clone(), print).await,
+        None => None,
+    };
+    let [designs, sheets, adjustments] = choices(t, &read.offers);
+    let count = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
+    render(&StaffLabelPrint {
+        t,
+        tabs: tabs(t, session, LIST),
+        title: t.get_with("label-print-title", "number", &id.0.to_string()),
+        back: page_of(id),
+        action: print_page_of(id),
+        designs,
+        sheets,
+        adjustments,
+        columns: sheet.map_or(1, |sheet| sheet.geometry().columns),
+        positions: positions(sheet.as_ref(), start),
+        empty: items == 0,
+        missing: read.offers.design.is_none() || read.offers.sheet.is_none(),
+        summary: done.as_ref().map(|done| {
+            t.get_numbers(
+                "label-print-summary",
+                &[
+                    ("items", count(items)),
+                    ("labels", count(done.report.labels)),
+                    ("pages", count(done.report.pages)),
+                ],
+            )
+        }),
+        preview: done.as_ref().and_then(|done| done.svg.clone()),
+        report: done
+            .as_ref()
+            .map(|done| report_lines(t, &done.report))
+            .unwrap_or_default(),
+    })
+}
+
+/// The response header that counts the print report's lines (item 62).
+const WARNINGS: &str = "x-elzevir-label-warnings";
+
+/// The PDF of `print` and its report, or `None` when the program fails.
+async fn pdf_of(printer: Arc<dyn LabelPrinter>, print: Print) -> Option<(Vec<u8>, PrintReport)> {
+    let done = tokio::task::spawn_blocking(move || {
+        let (planned, report) = planned(&print, printer.measure())?;
+        let pdf = printer.label_pdf(&planned).ok()?;
+        Some((pdf, report))
+    })
+    .await;
+    done.ok().flatten()
+}
+
+/// `GET /equipe/etiquetas/lotes/{id}/impressao/pdf` (item 63): the batch's labels as a
+/// PDF, with the report's count in [`WARNINGS`]. A batch with nothing to print, or no
+/// design or sheet, goes back to the form, which says why.
+async fn pdf(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    RawQuery(query): RawQuery,
+    Query(params): Query<PrintParams>,
+) -> Response {
+    let id = LabelBatchId(id);
+    let read = match opened(&state, &headers, id, &params).await {
+        Ok((_, read)) => read,
+        Err(response) => return *response,
+    };
+    let Some(printer) = state.label_printer.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(print) = prepared(&read, &params).print else {
+        let back = match query {
+            Some(query) => format!("{}?{query}", print_page_of(id)),
+            None => print_page_of(id),
+        };
+        return Redirect::to(&back).into_response();
+    };
+    let Some((pdf, report)) = pdf_of(printer, print).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    (
+        [
+            (header::CONTENT_TYPE, "application/pdf".to_owned()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"etiquetas-lote-{}.pdf\"", id.0),
+            ),
+            (
+                header::HeaderName::from_static(WARNINGS),
+                report.count().to_string(),
+            ),
+        ],
+        pdf,
+    )
+        .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_adjustment_field_tells_none_from_the_sheets_default() {
+        let asked = |ajuste: Option<&str>| {
+            PrintParams {
+                ajuste: ajuste.map(str::to_owned),
+                ..PrintParams::default()
+            }
+            .asked()
+            .adjustment
+        };
+        assert_eq!(asked(None), AdjustmentChoice::SheetDefault);
+        assert_eq!(asked(Some("")), AdjustmentChoice::None);
+        assert_eq!(asked(Some("7")), AdjustmentChoice::Chosen(AdjustmentId(7)));
+        assert_eq!(asked(Some("x")), AdjustmentChoice::SheetDefault);
+    }
+
+    #[test]
+    fn every_refusal_and_report_line_has_words() {
+        let t = I18n::english().unwrap();
+        let report = PrintReport {
+            without_barcode: vec![Spot {
+                page: 1,
+                position: 2,
+            }],
+            barcodes: vec![elzevir_app::label_printing::BarcodeProblem {
+                spot: Spot {
+                    page: 2,
+                    position: 5,
+                },
+                barcode: Some("abc".to_owned()),
+                refusal: SymbolRefusal::Code39Character { character: 'a' },
+            }],
+            cut: vec![Spot {
+                page: 1,
+                position: 3,
+            }],
+            sheet_wide: vec![PlanWarning::NarrowBars],
+            ..PrintReport::default()
+        };
+        let lines = report_lines(&t, &report);
+        assert_eq!(lines.len(), 4);
+        assert!(
+            lines[1].contains("abc") && lines[1].contains('5'),
+            "{lines:?}"
+        );
+        for refusal in [
+            SymbolRefusal::Empty,
+            SymbolRefusal::Mod10Character { character: 'x' },
+            SymbolRefusal::Code128Character { character: 'é' },
+            SymbolRefusal::Ean13Length { length: 5 },
+            SymbolRefusal::Ean13Character { character: 'x' },
+            SymbolRefusal::Ean13CheckDigit {
+                expected: 3,
+                found: 4,
+            },
+        ] {
+            let text = refusal_text(&t, refusal);
+            assert!(!text.starts_with("label-print-"), "{text}");
+        }
+    }
+}

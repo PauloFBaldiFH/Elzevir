@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::catalog::{Field, InventorySource};
+use elzevir_app::reports::catalog::{Field, InventorySource, WorkRelation};
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::Permission;
 use serde::Deserialize;
@@ -23,6 +23,8 @@ enum InventoryTemplate {
     InstancesWithoutItems,
     WorksBySubject,
     ItemsBySubject,
+    WorksByAgent,
+    ItemsByAgent,
     Contributions,
     WorkSubjects,
     Agents,
@@ -88,32 +90,7 @@ pub(super) async fn open(
     let t = &state.inner.i18n;
     let input = match query.template {
         kind @ (InventoryTemplate::OwningBranch | InventoryTemplate::HoldingBranch) => {
-            let Some(branch) = query.branch.filter(|id| *id > 0) else {
-                return StatusCode::BAD_REQUEST.into_response();
-            };
-            match branches(&state).await {
-                Ok(rows) if !rows.iter().any(|(id, _)| *id == branch) => {
-                    return StatusCode::NOT_FOUND.into_response();
-                }
-                Err(status) => return status.into_response(),
-                Ok(_) => {}
-            }
-            let (title, field) = if matches!(kind, InventoryTemplate::OwningBranch) {
-                ("studio-template-owning", Field::HomeBranchId)
-            } else {
-                ("studio-template-holding", Field::HoldingBranchId)
-            };
-            Ok(Input {
-                name: t.get(title),
-                definition: serde_json::json!({
-                    "version": 1,
-                    "columns": Field::ALL,
-                    "filter": {"equal": field}
-                })
-                .to_string(),
-                value: branch,
-                ..Input::default()
-            })
+            branch_template(&state, kind, query.branch).await
         }
         InventoryTemplate::Bibliographic => block_template(
             t.get("studio-template-bibliographic"),
@@ -126,13 +103,25 @@ pub(super) async fn open(
             ],
             None,
         ),
-        InventoryTemplate::WorksBySubject => subject_template(
+        InventoryTemplate::WorksBySubject => membership_template(
             t.get("studio-template-subject-works"),
             InventorySource::Works,
+            WorkRelation::Subject,
         ),
-        InventoryTemplate::ItemsBySubject => subject_template(
+        InventoryTemplate::ItemsBySubject => membership_template(
             t.get("studio-template-subject-items"),
             InventorySource::Bibliographic,
+            WorkRelation::Subject,
+        ),
+        InventoryTemplate::WorksByAgent => membership_template(
+            t.get("studio-template-agent-works"),
+            InventorySource::Works,
+            WorkRelation::Agent,
+        ),
+        InventoryTemplate::ItemsByAgent => membership_template(
+            t.get("studio-template-agent-items"),
+            InventorySource::Bibliographic,
+            WorkRelation::Agent,
         ),
         InventoryTemplate::HubsWithoutWorks => {
             without_children_template(t.get("studio-template-hubs"), InventorySource::Hubs)
@@ -175,6 +164,33 @@ pub(super) async fn open(
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
+async fn branch_template(
+    state: &AppState,
+    kind: InventoryTemplate,
+    branch: Option<i64>,
+) -> Result<Input, StatusCode> {
+    let branch = branch.filter(|id| *id > 0).ok_or(StatusCode::BAD_REQUEST)?;
+    if !branches(state).await?.iter().any(|(id, _)| *id == branch) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let (title, field) = if matches!(kind, InventoryTemplate::OwningBranch) {
+        ("studio-template-owning", Field::HomeBranchId)
+    } else {
+        ("studio-template-holding", Field::HoldingBranchId)
+    };
+    Ok(Input {
+        name: state.inner.i18n.get(title),
+        definition: serde_json::json!({
+            "version": 1,
+            "columns": Field::ALL,
+            "filter": {"equal": field}
+        })
+        .to_string(),
+        value: branch,
+        ..Input::default()
+    })
+}
+
 fn unfiltered_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
     block_template(name, source, source.fields().to_vec(), None)
 }
@@ -188,12 +204,16 @@ fn without_children_template(name: String, source: InventorySource) -> Result<In
     )
 }
 
-fn subject_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
+fn membership_template(
+    name: String,
+    source: InventorySource,
+    relation: WorkRelation,
+) -> Result<Input, StatusCode> {
     block_template(
         name,
         source,
         source.fields().to_vec(),
-        Some(Predicate::HasAnySubject(":value".into())),
+        Some(relation.predicate(":value".into())),
     )
 }
 

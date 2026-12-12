@@ -20,6 +20,9 @@ pub struct Page {
     pub end: usize,
     /// Total descriptions in the verified member.
     pub total: usize,
+    /// Item keys without a barcode across the source when preserving SQL NULL.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_without_barcode: Option<usize>,
 }
 
 /// Cursor transition authorized for the same native transaction as the families.
@@ -36,6 +39,9 @@ pub struct Checkpoint {
 /// Mapped SQL identities alongside a native unit, in its item order.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct SourceKeys {
+    /// The operator approved native items with SQL NULL barcodes in this binding.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub preserve_null_barcodes: bool,
     /// Opaque source description identity.
     pub description: String,
     /// Opaque source item identities.
@@ -117,6 +123,8 @@ pub struct Review {
     pub pending_headings: usize,
     /// Items in new bibliographic descriptions.
     pub items: usize,
+    /// Selected items whose mapped barcode remains absent, including on replay.
+    pub without_barcode: usize,
 }
 
 /// Decode all units with the standard bibliographic readers and mapping.

@@ -29,3 +29,15 @@ is distinct from a configuration failure and from a completed copy.
 For a failed or interrupted cloud plan, the latest attempt also indicates when
 the local archive for that exact request is still present. This observation
 uses the managed file listing and makes no claim about remote delivery.
+
+An institution may opt in to sending its daily local backup to its authorized
+WebDAV folder with `storage configure --copy-daily-backups`. Configuring the
+folder without this option authorizes manual copies only. A due local schedule
+records a separate upload request for the exact archive and destination. The
+worker rechecks authorization and uses the manual OpenDAL size limit and digest
+receipt. A failed upload leaves the local backup result intact.
+
+Schedules lets an operator enable or pause the daily WebDAV copy for an
+already authorized folder. Confirmation shows the account and folder. Changes
+to the destination or its daily setting invalidate an open review. Pausing
+leaves local scheduling and manual copies available.

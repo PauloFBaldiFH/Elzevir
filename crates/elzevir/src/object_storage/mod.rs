@@ -22,6 +22,8 @@ const CREDENTIALS: &str = "webdav-credentials";
 struct Target {
     endpoint: String,
     username: String,
+    #[serde(default)]
+    copy_daily_backups: bool,
 }
 impl Target {
     fn validate(&self) -> Result<(), String> {
@@ -72,9 +74,18 @@ fn target(dir: &Path) -> Result<Target, String> {
     t.validate()?;
     Ok(t)
 }
-pub(crate) fn descriptor(dir: &Path) -> Option<(String, String)> {
+pub(crate) fn daily_binding(dir: &Path) -> Option<String> {
+    // An unavailable destination must never prevent the local backup.
     let t = target(dir).ok()?;
-    Some((format!("{} · {}", t.username, t.endpoint), t.binding()))
+    t.copy_daily_backups.then(|| t.binding())
+}
+
+pub(crate) fn descriptor(dir: &Path) -> Option<((String, String), bool)> {
+    let t = target(dir).ok()?;
+    Some((
+        (format!("{} · {}", t.username, t.endpoint), t.binding()),
+        t.copy_daily_backups,
+    ))
 }
 
 #[derive(clap::Args)]
@@ -88,6 +99,9 @@ pub(crate) struct Args {
 enum Action {
     /// Authorize a `WebDAV` folder. The password is requested privately.
     Configure {
+        /// Also send daily scheduled local backups (up to 8 MiB) to this folder.
+        #[arg(long)]
+        copy_daily_backups: bool,
         #[arg(long)]
         endpoint: String,
         #[arg(long)]
@@ -110,8 +124,16 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
     crate::cloud::require_limited_account()?;
     let dir = &args.data_dir;
     match args.action {
-        Action::Configure { endpoint, username } => {
-            let t = Target { endpoint, username };
+        Action::Configure {
+            endpoint,
+            username,
+            copy_daily_backups,
+        } => {
+            let t = Target {
+                endpoint,
+                username,
+                copy_daily_backups,
+            };
             t.validate()?;
             crate::backup_archive::regular(&dir.join("elzevir.db"))?;
             let password = zeroize::Zeroizing::new(
@@ -146,6 +168,7 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
     }
 }
 fn save_target(dir: &Path, t: &Target, password: &[u8]) -> Result<(), String> {
+    let _guard = settings_lock(dir)?;
     let secret_dir = dir.join(CREDENTIALS);
     crate::backup_cli::make_directory(&secret_dir)?;
     crate::private_record::publish(
@@ -153,6 +176,39 @@ fn save_target(dir: &Path, t: &Target, password: &[u8]) -> Result<(), String> {
         &secret_dir.join(format!("webdav-{}", t.binding())),
         password,
     )?;
+    publish_target(dir, t)
+}
+
+fn settings_lock(dir: &Path) -> Result<File, String> {
+    let path = dir.join("object-storage.lock");
+    if path
+        .try_exists()
+        .map_err(|_| "Cannot inspect the storage lock.")?
+    {
+        crate::backup_archive::regular(&path)?;
+    }
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|_| "Cannot open the storage lock.")?;
+    file.try_lock()
+        .map_err(|_| "Storage settings are being edited.")?;
+    Ok(file)
+}
+
+pub(crate) fn set_daily(dir: &Path, binding: &str, enabled: bool) -> Result<(), String> {
+    let _guard = settings_lock(dir)?;
+    let mut current = target(dir)?;
+    if current.binding() != binding || current.copy_daily_backups == enabled {
+        return Err("Review the updated WebDAV settings.".into());
+    }
+    current.copy_daily_backups = enabled;
+    publish_target(dir, &current)
+}
+
+fn publish_target(dir: &Path, t: &Target) -> Result<(), String> {
     crate::private_record::publish(
         dir,
         &dir.join(PUBLIC),
@@ -401,6 +457,30 @@ pub(crate) fn send_backup(
     progress: Option<&crate::process_runner::Progress>,
 ) -> Result<(), String> {
     let t = target(dir)?;
+    send_to_target(dir, id, binding, progress, &t)
+}
+
+pub(crate) fn send_daily(
+    dir: &Path,
+    id: &str,
+    binding: &str,
+    progress: Option<&crate::process_runner::Progress>,
+) -> Result<(), String> {
+    let t = target(dir)?;
+    if !t.copy_daily_backups {
+        return Err("Daily WebDAV copy authorization was withdrawn.".into());
+    }
+    crate::cloud::require_limited_account()?;
+    send_to_target(dir, id, binding, progress, &t)
+}
+
+fn send_to_target(
+    dir: &Path,
+    id: &str,
+    binding: &str,
+    progress: Option<&crate::process_runner::Progress>,
+    t: &Target,
+) -> Result<(), String> {
     if t.binding() != binding {
         return Err("The destination changed. Select the backup and folder again.".into());
     }
@@ -434,7 +514,7 @@ pub(crate) fn send_backup(
     drop(stage);
     let digest = hash(&data);
     runtime()?.block_on(async {
-        let op = operator(dir, &t)?;
+        let op = operator(dir, t)?;
         let transfer = put(&op, data, &digest);
         let Some(progress) = progress else {
             return transfer.await;
@@ -498,12 +578,40 @@ mod tests {
     }
 
     #[test]
+    fn daily_changes_preserve_credentials_and_reject_a_replaced_destination() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let mut folder = Target {
+            endpoint: "https://example.org/first".into(),
+            username: "library".into(),
+            copy_daily_backups: false,
+        };
+        save_target(root, &folder, b"fixture").unwrap();
+        let binding = folder.binding();
+        set_daily(root, &binding, true).unwrap();
+        assert_eq!(daily_binding(root).as_ref(), Some(&binding));
+        assert!(set_daily(root, &binding, true).is_err());
+        set_daily(root, &binding, false).unwrap();
+        assert!(daily_binding(root).is_none());
+        assert_eq!(
+            std::fs::read(root.join(CREDENTIALS).join(format!("webdav-{binding}"))).unwrap(),
+            b"fixture"
+        );
+        folder.endpoint.push_str("/other");
+        save_target(root, &folder, b"second").unwrap();
+        assert!(set_daily(root, &binding, true).is_err());
+        assert!(daily_binding(root).is_none());
+        assert_eq!(target(root).unwrap().binding(), folder.binding());
+    }
+
+    #[test]
     fn authorizing_a_folder_preserves_full_backup_creation() {
         let dir = tempfile::tempdir().unwrap();
         let store = crate::open_store(dir.path()).unwrap();
         let target = Target {
             endpoint: "https://example.org/dav".into(),
             username: "library".into(),
+            copy_daily_backups: false,
         };
         save_target(dir.path(), &target, b"local-only").unwrap();
         let manifest = crate::backup_archive::create(
@@ -546,6 +654,7 @@ mod tests {
         let t = Target {
             endpoint: "https://user:secret@example.org/files".into(),
             username: "library".into(),
+            copy_daily_backups: false,
         };
         assert!(t.validate().is_err());
         let f = tempfile::tempfile().unwrap();

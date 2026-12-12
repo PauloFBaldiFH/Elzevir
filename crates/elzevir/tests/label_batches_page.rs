@@ -69,9 +69,10 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
         body.len(),
     )
     .unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    response
+    // A PDF body is not text; the tests read its headers and its first bytes.
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).unwrap();
+    String::from_utf8_lossy(&response).into_owned()
 }
 
 /// A cataloguer without the Labels and cards permission, a staff member with only that
@@ -789,4 +790,86 @@ fn the_item_grid_can_offer_new_items_to_a_label_batch() {
         cataloguer.contains("<p class=\"grid-label-batch\" hidden><a href=\"/equipe/etiquetas/lotes/adicionar\">Add the new Items to a label batch</a></p>"),
         "{cataloguer}"
     );
+}
+
+#[test]
+fn a_batch_prints_from_a_chosen_position_with_a_preview_and_a_report() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, page, _) = batch_with(address, &session, "FICT-E1 FICT-E2 FICT-E3");
+    let print = format!("{batch}/impressao");
+    assert!(page.contains(&format!("<a class=\"currency-link\" href=\"{print}\">")));
+
+    let form = request(address, "GET", &print, &session, "");
+    assert_status(&form, 200);
+    // The factory design and sheet are the defaults, so they are chosen.
+    assert!(form.contains("selected>Spine label</option>"), "{form}");
+    assert!(form.contains("selected>A4, 65 labels</option>"));
+    assert!(form.contains("<option value=\"\" selected>None</option>"));
+    assert_eq!(form.matches("name=\"inicio\"").count(), 65);
+    assert!(form.contains("value=\"1\" checked>"));
+    assert!(form.contains("Items: 3. Labels: 3. Pages: 1."));
+    assert!(form.contains("<svg"), "the first page is drawn");
+    assert!(form.contains("Every label prints as the design asks."));
+
+    // From position 64 the third Item starts a second page; the positions before are used.
+    let later = request(address, "GET", &format!("{print}?inicio=64"), &session, "");
+    assert!(later.contains("Items: 3. Labels: 3. Pages: 2."));
+    assert_eq!(later.matches("label-print-position is-used").count(), 63);
+    assert!(later.contains("value=\"64\" checked>"));
+    // A position past the sheet starts at the first.
+    let past = request(address, "GET", &format!("{print}?inicio=66"), &session, "");
+    assert!(past.contains("value=\"1\" checked>"));
+
+    assert_status(
+        &request(
+            address,
+            "GET",
+            &format!("{LIST}/999/impressao"),
+            &session,
+            "",
+        ),
+        404,
+    );
+    let labels = sign_in(address, "labels");
+    assert_status(&request(address, "GET", &print, &labels, ""), 403);
+}
+
+#[test]
+fn a_batch_downloads_as_a_pdf_with_its_warnings_counted() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, _, _) = batch_with(address, &session, "FICT-E1 FICT-E2");
+    let form = request(address, "GET", &format!("{batch}/impressao"), &session, "");
+    assert!(form.contains(&format!("formaction=\"{batch}/impressao/pdf\"")));
+    let pdf = request(
+        address,
+        "GET",
+        &format!("{batch}/impressao/pdf?inicio=3"),
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    let head = pdf.split_once("\r\n\r\n").unwrap().0.to_ascii_lowercase();
+    assert!(head.contains("content-type: application/pdf"), "{head}");
+    let number = batch.rsplit('/').next().unwrap();
+    assert!(head.contains(&format!("filename=\"etiquetas-lote-{number}.pdf\"")));
+    assert!(head.contains("x-elzevir-label-warnings: 0"), "{head}");
+    assert!(pdf.contains("%PDF-"));
+
+    // An empty batch has nothing to print: back to the form, which says so.
+    let (empty, _, _) = batch_with(address, &session, "NOT-THERE");
+    let back = request(
+        address,
+        "GET",
+        &format!("{empty}/impressao/pdf?inicio=2"),
+        &session,
+        "",
+    );
+    assert_status(&back, 303);
+    assert_eq!(location(&back), format!("{empty}/impressao?inicio=2"));
 }

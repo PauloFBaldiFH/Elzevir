@@ -66,6 +66,7 @@
   {% if entries.is_empty() %}
   <p class="currency-empty">{{ t.get("label-batch-empty") }}</p>
   {% else %}
+  <p class="label-batch-print"><a class="currency-link" href="{{ url }}/impressao">{{ t.get("label-print-open") }}</a></p>
   <form method="post" action="{{ url }}/entradas">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="pagina" value="{{ page }}">
