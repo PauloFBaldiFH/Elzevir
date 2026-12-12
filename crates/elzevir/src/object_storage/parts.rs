@@ -18,7 +18,7 @@ pub(super) fn stage(
         .map_err(|_| "Cannot inspect the selected file.")?
         .len();
     if size > limit {
-        return Err("The file exceeds the authorized WebDAV size limit.".into());
+        return Err(super::UPLOAD_LIMIT.into());
     }
     let mut buffer = vec![0; 65536];
     let mut total = 0;

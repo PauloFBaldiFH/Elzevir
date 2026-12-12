@@ -1057,6 +1057,104 @@ fn compact_addresses_only_offers_local_checks() {
     }
 }
 
+fn interrupted_upload() -> Panel {
+    let mut panel = connected();
+    panel.section = elzevir_panel::Section::Backup;
+    let id = "a".repeat(32);
+    if let Mode::Live(state) = &mut panel.mode {
+        let ops = &mut state.snapshot.as_mut().unwrap().operations;
+        ops.keep = Some(7);
+        ops.backup_folder = Some("a long library folder name with spaces/backups".into());
+        ops.manual_job = Some(id.clone());
+        ops.object_destination = Some(("Library".into(), "first".into()));
+        ops.artifacts.push(elzevir_panel::BackupArtifact {
+            format: elzevir_panel::BackupFormat::Zstandard,
+            id: id.clone(),
+            bytes: Some(9 << 20),
+            ..Default::default()
+        });
+        ops.jobs.push(elzevir_panel::Job {
+            id: "job".into(),
+            phase: None,
+            action: "dav-upload",
+            state: "op-interrupted",
+            at: "2026-01-01 08:00 UTC".into(),
+        });
+        ops.recovery_copies.push((id.clone(), "previous".into()));
+        ops.webdav_attempts.push(elzevir_panel::WebdavAttempt {
+            job: "job".into(),
+            archive: id,
+            state: "dav-interrupted",
+        });
+    }
+    panel
+}
+
+#[test]
+fn webdav_retry_is_visible_after_interruption_even_with_an_older_receipt() {
+    let mut panel = interrupted_upload();
+    panel.section = elzevir_panel::Section::Dashboard;
+    let dashboard = sized_screen(&panel, "en", 160, 45);
+    assert!(
+        dashboard.contains("WebDAV") && dashboard.contains("Interrupted"),
+        "{dashboard}"
+    );
+    panel.section = elzevir_panel::Section::Backup;
+    for (width, height) in [(80, 24), (160, 45)] {
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            for (page, key) in [
+                (elzevir_panel::BackupPage::Overview, "dav-selected"),
+                (elzevir_panel::BackupPage::History, "dav-open"),
+                (elzevir_panel::BackupPage::Result, "dav-resend"),
+            ] {
+                panel.backups.page = page;
+                let rendered = sized_screen(&panel, lang, width, height);
+                assert!(rendered.contains(&m.get(key)), "{rendered}");
+                assert!(rendered.contains(&m.get("dav-interrupted")), "{rendered}");
+                if page == elzevir_panel::BackupPage::Result {
+                    assert!(rendered.contains(".elzevir.zst"), "{rendered}");
+                    assert!(rendered.contains(&m.get("bc-keyless")), "{rendered}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn stale_webdav_retry_cannot_send_to_a_different_folder_or_a_busy_worker() {
+    for change in ["folder", "busy", "missing", "failed", "offline", "large"] {
+        let mut panel = interrupted_upload();
+        panel.backups.page = elzevir_panel::BackupPage::Result;
+        panel.form = Some(elzevir_panel::Form::new(elzevir_panel::Operation::Cloud(
+            elzevir_panel::CloudOperation::StoreObject {
+                id: "a".repeat(32),
+                destination: "Library".into(),
+                binding: "first".into(),
+            },
+        )));
+        if let Mode::Live(state) = &mut panel.mode {
+            let snapshot = state.snapshot.as_mut().unwrap();
+            let ops = &mut snapshot.operations;
+            match change {
+                "folder" => ops.object_destination = Some(("Library".into(), "second".into())),
+                "busy" => ops.jobs[0].state = "op-running",
+                "failed" => ops.artifacts[0].recheck = Some("op-failed"),
+                "offline" => snapshot.status = ServerStatus::Stopped,
+                "large" => ops.artifacts[0].bytes = Some(elzevir_panel::WEBDAV_LIMIT + 1),
+                _ => ops.artifacts.clear(),
+            }
+        }
+        panel.submit_form();
+        assert!(
+            panel.form.is_none() && panel.diagnostics.requested.is_none(),
+            "{change}"
+        );
+        let rendered = sized_screen(&panel, "en", 80, 24);
+        assert!(rendered.contains("Review the backup again"), "{rendered}");
+    }
+}
+
 #[test]
 fn compact_restore_shows_the_full_receipt_id_and_time() {
     let mut panel = connected();

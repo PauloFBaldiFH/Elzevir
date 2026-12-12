@@ -74,3 +74,12 @@ When the recovered path does not fit on one line, the panel prioritizes the
 result and the archive filename, including its extension.
 Upload preparation uses an anonymous temporary file so termination during
 a transfer does not strand an extra archive in the institution directory.
+
+The worker records manual and scheduled WebDAV sends by archive ID and
+destination fingerprint. The panel shows the last accepted attempt for that
+archive and account/folder, independently of local verification and folder
+exports. A completed send needs a matching receipt to show confirmation.
+An older receipt never clears a newer interruption or failure. History opens
+the retained archive for review. A retry is a new explicit manual send and
+must recheck the archive, current destination and worker availability. It
+never changes daily authorization or sends to a replacement destination.

@@ -86,7 +86,7 @@ pub(super) fn sample(panel: &Panel) -> Option<&Snapshot> {
     };
     live.snapshot.as_ref().filter(|_| live.age_seconds <= 5)
 }
-fn entry(ops: &Operations, id: u128) -> Option<&BackupArtifact> {
+pub(super) fn entry(ops: &Operations, id: u128) -> Option<&BackupArtifact> {
     let name = format!("{id:032x}");
     ops.artifacts.iter().find(|a| a.id == name)
 }
@@ -283,14 +283,10 @@ fn artifact_action(cmd: Command, id: u128, panel: &mut Panel, access: &mut Actio
             }
         }
         Command::StoreObject(_) => {
-            let Some((destination, binding)) = ops.object_destination.clone() else {
+            let Some(action) = crate::webdav_view::review(panel, &id) else {
                 return;
             };
-            Operation::Cloud(crate::CloudOperation::StoreObject {
-                id,
-                destination,
-                binding,
-            })
+            action
         }
         Command::Cloud(_) => {
             let Some(plan) = ops
@@ -626,7 +622,7 @@ fn navigation(ui: &mut Controls<'_, '_>, area: Rect, page: BackupPage) {
 }
 fn overview(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, s: Option<&Snapshot>) {
     let ops = s.map(|s| &s.operations);
-    summary(ui, r, ops);
+    summary(ui, r, ops, ops.and_then(|o| selected(panel, o)));
     let body = row(r, 4, r.height.saturating_sub(4));
     let wide = body.width >= 100;
     let regions = if wide {
@@ -646,13 +642,23 @@ fn overview(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, s: Option<&Snapsh
     catalogue(ui, table, panel, ops, picked);
     details(ui, detail, s, picked);
 }
-fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>) {
+fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>, picked: Option<u128>) {
     let m = ui.m;
     let tiles = columns(row(r, 0, 3), 3);
-    let local = match ops.map(|o| o.local_backup).unwrap_or_default() {
-        LocalBackup::Verified => ("desk-verified", theme::SUCCESS),
-        LocalBackup::Empty => ("desk-empty", theme::WARNING),
-        LocalBackup::Unknown => ("panel-unknown", theme::MUTED),
+    let local = if let Some(artifact) = ops.and_then(|o| entry(o, picked?)) {
+        if artifact.bytes.is_none() {
+            ("bc-missing", theme::WARNING)
+        } else if artifact.recheck == Some("op-failed") {
+            ("op-failed", theme::WARNING)
+        } else {
+            ("desk-verified", theme::SUCCESS)
+        }
+    } else {
+        match ops.map(|o| o.local_backup).unwrap_or_default() {
+            LocalBackup::Verified => ("desk-verified", theme::SUCCESS),
+            LocalBackup::Empty => ("desk-empty", theme::WARNING),
+            LocalBackup::Unknown => ("panel-unknown", theme::MUTED),
+        }
     };
     let remote = ops
         .and_then(|o| o.cloud.as_ref())
@@ -661,6 +667,18 @@ fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>) {
                 .first()
                 .map_or("home-no-transfer", |(_, _, status)| status)
         });
+    let remote_tile = ops
+        .and_then(|o| {
+            o.object_destination.as_ref()?;
+            let artifact = entry(o, picked?)?;
+            let state = crate::webdav_view::status(o, &artifact.id);
+            Some((
+                "dav-selected",
+                m.get(state),
+                crate::webdav_view::tint(state),
+            ))
+        })
+        .unwrap_or_else(|| ("bc-cloud", m.get(remote), theme::TEXT));
     let policy = ops.and_then(|o| o.daily.clone()).unwrap_or_else(|| {
         m.get(if ops.is_some_and(|o| o.keep.is_some()) {
             "home-unscheduled"
@@ -670,7 +688,7 @@ fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>) {
     });
     for ((title, value, color), tile) in [
         ("bc-local-result", m.get(local.0), local.1),
-        ("bc-cloud", m.get(remote), theme::TEXT),
+        remote_tile,
         ("bc-schedule", policy, theme::TEXT),
     ]
     .into_iter()
@@ -883,7 +901,14 @@ fn artifact_history(
             "bc-recheck",
             m.get(artifact.recheck.unwrap_or("bc-no-receipt")),
         ),
-        ("bc-remote-state", m.get(cloud)),
+        if ops.object_destination.is_some() && cloud == "home-no-transfer" {
+            (
+                "dav-status",
+                m.get(crate::webdav_view::status(ops, &artifact.id)),
+            )
+        } else {
+            ("bc-remote-state", m.get(cloud))
+        },
     ]
     .into_iter()
     .zip(0u16..)
@@ -927,7 +952,12 @@ fn history(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, ops: Option<&Opera
         .filter(|j| {
             matches!(
                 j.action,
-                "op-backup-now" | "op-backup-export" | "op-backup-verify" | "cloud-backup"
+                "op-backup-now"
+                    | "op-backup-export"
+                    | "op-backup-verify"
+                    | "cloud-backup"
+                    | "dav-upload"
+                    | "schedule-webdav-copy"
             )
         })
         .collect();
@@ -943,11 +973,17 @@ fn history(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, ops: Option<&Opera
         );
     }
     for (j, y) in jobs.iter().skip(start).take(page).zip(1u16..) {
+        if let Some(ops) = ops
+            && matches!(j.action, "dav-upload" | "schedule-webdav-copy")
+        {
+            crate::webdav_view::history(ui, row(t, y, 1), ops, j);
+            continue;
+        }
         line(
             ui.f,
             row(t, y, 1),
             format!(
-                "{:20}  {:28}  {:15}  {}",
+                "{:20}  {:18}  {:12}  {}",
                 j.at,
                 m.get(match j.action {
                     "op-backup-verify" => "bc-verify",
@@ -1037,7 +1073,16 @@ fn result_header(
         line(
             ui.f,
             row(inner_head, 2, 1),
-            text(&file.to_string_lossy()),
+            {
+                let full = text(&file.to_string_lossy());
+                if ratatui::text::Line::from(full.as_str()).width() > usize::from(inner_head.width)
+                {
+                    file.file_name()
+                        .map_or(full, |name| text(&name.to_string_lossy()))
+                } else {
+                    full
+                }
+            },
             theme::ACCENT,
             false,
         );
@@ -1133,32 +1178,17 @@ fn transfer_options(
         ],
     );
     let mut y = 2 + 2 * h;
-    if ops.is_some_and(|o| o.object_destination.is_some()) {
-        let fits = artifact
-            .and_then(|a| a.bytes)
-            .is_some_and(|n| n <= crate::WEBDAV_LIMIT);
-        ui.buttons(
-            row(d, y, 1),
-            &[(
-                "storage-copy",
-                Action::Backup(Command::StoreObject(id)),
-                Variant::Secondary,
-                verified && dormant && fits,
-            )],
-        );
-        y += 1;
-        if artifact.and_then(|a| a.bytes).is_some() && !fits {
-            line(
-                ui.f,
-                row(d, y, 1),
-                m.get("storage-large"),
-                theme::MUTED,
-                false,
-            );
-            y += 1;
-        }
+    let export_failed = matches!(export, "op-failed" | "op-interrupted");
+    if let Some(o) = ops.filter(|o| o.object_destination.is_some())
+        && let Some(artifact) = artifact
+    {
+        crate::webdav_view::transfer(ui, row(d, y, 3), panel, o, artifact, id);
+        y += 3;
     }
-    if matches!(export, "op-failed" | "op-interrupted") {
+    let has_plans = ops
+        .and_then(|o| o.cloud.as_ref())
+        .is_some_and(|c| !c.plans.is_empty());
+    if export_failed && (!has_plans || d.height >= y + 4) {
         ui.f.render_widget(
             Paragraph::new(m.get("bc-retry-help"))
                 .style(Style::new().fg(theme::WARNING))
@@ -1194,7 +1224,7 @@ fn cloud_options(
             theme::MUTED,
             false,
         );
-        if d.height > y + 1 {
+        if d.height > y + 1 && !plans.is_empty() {
             ui.buttons(
                 row(d, y + 1, 1),
                 &[

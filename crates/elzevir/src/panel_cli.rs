@@ -309,6 +309,7 @@ impl Collector {
             &view.jobs,
             &mut result,
         );
+        result.webdav_attempts = webdav_attempts(&view.jobs, &result);
         result.cloud_authorization_uri = view.authorization_uri;
         result.keep = Some(view.policy.keep);
         result.plan_attempts = Some(plan_attempts(&view.jobs));
@@ -339,6 +340,7 @@ impl Collector {
                     action: match job.task {
                         crate::operations::Task::Backup { .. } => "op-backup-now",
                         crate::operations::Task::ConfigureCloud => "cloud-operation",
+                        crate::operations::Task::ManualWebdav { .. } => "dav-upload",
                         crate::operations::Task::ScheduledWebdav { .. } => "schedule-webdav-copy",
                         crate::operations::Task::CloudBackup { .. } => "cloud-backup",
                         crate::operations::Task::Verify { .. } => "op-backup-verify",
@@ -874,6 +876,49 @@ fn plan_attempts(
     latest
 }
 
+fn webdav_attempts(
+    jobs: &[crate::operations::Job],
+    ops: &elzevir_panel::Operations,
+) -> Vec<elzevir_panel::WebdavAttempt> {
+    use crate::operations::{State, StorageFailure, Task};
+    let Some((_, current)) = &ops.object_destination else {
+        return Vec::new();
+    };
+    // Keep queue order even if the clock moved backwards between attempts.
+    jobs.iter()
+        .rev()
+        .filter_map(|job| {
+            let (Task::ManualWebdav { archive, binding }
+            | Task::ScheduledWebdav { archive, binding }) = &job.task
+            else {
+                return None;
+            };
+            if current != binding {
+                return None;
+            }
+            let state = match (job.state, job.storage_failure) {
+                (State::Queued, _) => "op-queued",
+                (State::Running, _) => "dav-sending",
+                (State::Completed, _)
+                    if ops.recovery_copies.iter().any(|(id, _)| id == archive) =>
+                {
+                    "dav-confirmed"
+                }
+                (State::Interrupted, _) => "dav-interrupted",
+                (State::Failed, Some(StorageFailure::Integrity)) => "dav-corrupt",
+                (State::Failed, Some(StorageFailure::RemoteDenied)) => "dav-denied-upload",
+                (State::Failed, Some(StorageFailure::UploadLimit)) => "dav-limit",
+                _ => "dav-unconfirmed",
+            };
+            Some(elzevir_panel::WebdavAttempt {
+                job: job.id.clone(),
+                archive: archive.clone(),
+                state,
+            })
+        })
+        .collect()
+}
+
 fn observe_recovery(
     directory: &Path,
     recovery_job: Option<&(String, elzevir_panel::CloudOperation)>,
@@ -992,6 +1037,55 @@ mod tests {
             "backup",
             &observed
         ));
+    }
+
+    #[test]
+    fn webdav_attempts_use_acceptance_order_and_require_a_receipt_in_this_folder() {
+        use crate::operations::{Job, State, Task};
+        let mut ops = elzevir_panel::Operations {
+            object_destination: Some(("Library".into(), "current".into())),
+            ..Default::default()
+        };
+        let first = Job {
+            id: "daily".into(),
+            at: "2026-01-01T08:00:00Z".into(),
+            state: State::Completed,
+            phase: None,
+            storage_failure: None,
+            task: Task::ScheduledWebdav {
+                archive: "backup".into(),
+                binding: "current".into(),
+            },
+        };
+        let jobs = [
+            first.clone(),
+            Job {
+                id: "manual".into(),
+                at: "2026-01-01T07:00:00Z".into(),
+                state: State::Interrupted,
+                task: Task::ManualWebdav {
+                    archive: "backup".into(),
+                    binding: "current".into(),
+                },
+                ..first.clone()
+            },
+            Job {
+                id: "other".into(),
+                task: Task::ManualWebdav {
+                    archive: "backup".into(),
+                    binding: "old".into(),
+                },
+                ..first
+            },
+        ];
+        let attempts = webdav_attempts(&jobs, &ops);
+        assert_eq!(attempts.len(), 2);
+        assert_eq!(attempts[0].state, "dav-interrupted");
+        assert_eq!(attempts[1].state, "dav-unconfirmed");
+        ops.recovery_copies.push(("backup".into(), "prior".into()));
+        let attempts = webdav_attempts(&jobs, &ops);
+        assert_eq!(attempts[0].state, "dav-interrupted");
+        assert_eq!(attempts[1].state, "dav-confirmed");
     }
 
     #[test]

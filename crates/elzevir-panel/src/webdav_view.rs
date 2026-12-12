@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Show the current folder separately from local verification and file exports.
+use crate::{
+    BackupArtifact, CloudOperation, Operation, Operations, Panel, ServerStatus,
+    backup_center::{Command, Controls, entry, line, row, sample},
+    ui::{Action, Button, Variant, theme},
+};
+use ratatui::{
+    layout::{Constraint, Layout, Rect},
+    style::Color,
+};
+
+pub(super) fn status(ops: &Operations, id: &str) -> &'static str {
+    if let Some(attempt) = ops.webdav_attempts.iter().find(|a| a.archive == id) {
+        return attempt.state;
+    }
+    if ops.recovery_copies.iter().any(|(archive, _)| archive == id) {
+        "dav-receipt"
+    } else if ops.keep.is_none() {
+        "panel-unknown"
+    } else {
+        "dav-none"
+    }
+}
+
+pub(super) fn tint(state: &str) -> Color {
+    match state {
+        "dav-confirmed" => theme::SUCCESS,
+        "op-queued" | "dav-sending" => theme::ACCENT,
+        "dav-none" | "dav-receipt" | "panel-unknown" => theme::MUTED,
+        _ => theme::WARNING,
+    }
+}
+
+fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
+    let Some(snapshot) = sample(panel).filter(|s| {
+        s.operations.keep.is_some()
+            && matches!(
+                s.status,
+                ServerStatus::Running(_) | ServerStatus::Degraded(_)
+            )
+    }) else {
+        return Some("dav-help-offline");
+    };
+    if artifact.bytes.is_none() || artifact.recheck == Some("op-failed") {
+        return Some("dav-not-ready");
+    }
+    if artifact.bytes.is_some_and(|n| n > crate::WEBDAV_LIMIT) {
+        return Some("storage-large");
+    }
+    if panel.diagnostics.pending
+        || snapshot
+            .operations
+            .jobs
+            .iter()
+            .any(|job| matches!(job.state, "op-running" | "op-queued"))
+    {
+        return Some("dav-help-busy");
+    }
+    None
+}
+
+pub(super) fn review(panel: &Panel, id: &str) -> Option<Operation> {
+    let ops = &sample(panel)?.operations;
+    let archive = ops.artifacts.iter().find(|a| a.id == id)?;
+    if blocked(panel, archive).is_some() {
+        return None;
+    }
+    let (destination, binding) = ops.object_destination.clone()?;
+    Some(Operation::Cloud(CloudOperation::StoreObject {
+        id: id.into(),
+        destination,
+        binding,
+    }))
+}
+
+pub(super) fn obsolete_upload(panel: &Panel, op: &Operation) -> Option<&'static str> {
+    let Operation::Cloud(CloudOperation::StoreObject { id, .. }) = op else {
+        return None;
+    };
+    (review(panel, id).as_ref() != Some(op)).then_some("dav-review-again")
+}
+
+pub(super) fn transfer(
+    ui: &mut Controls<'_, '_>,
+    area: Rect,
+    panel: &Panel,
+    ops: &Operations,
+    artifact: &BackupArtifact,
+    id: u128,
+) {
+    let state = status(ops, &artifact.id);
+    let blocked = blocked(panel, artifact);
+    let retry = matches!(
+        state,
+        "dav-unconfirmed" | "dav-interrupted" | "dav-denied-upload" | "dav-limit"
+    );
+    let label = if retry && blocked.is_none() {
+        "dav-resend"
+    } else {
+        "storage-copy"
+    };
+    ui.buttons(
+        row(area, 0, 1),
+        &[(
+            label,
+            Action::Backup(Command::StoreObject(id)),
+            Variant::Secondary,
+            blocked.is_none(),
+        )],
+    );
+    line(
+        ui.f,
+        row(area, 1, 1),
+        ui.m.values("dav-status", &[("value", ui.m.get(state))]),
+        tint(state),
+        true,
+    );
+    let help = blocked.or(match state {
+        "dav-confirmed" => Some("dav-help-sent"),
+        "dav-receipt" => Some("dav-help-receipt"),
+        "dav-denied-upload" => Some("dav-help-denied"),
+        "dav-limit" => Some("dav-help-limit"),
+        "dav-corrupt" => Some("dav-help-corrupt"),
+        "dav-unconfirmed" | "dav-interrupted" => Some("dav-help-unconfirmed"),
+        "dav-none" => Some("dav-help-idle"),
+        _ => None,
+    });
+    if let Some(key) = help {
+        line(ui.f, row(area, 2, 1), ui.m.get(key), theme::MUTED, false);
+    }
+}
+
+pub(super) fn history(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations, job: &crate::Job) {
+    let attempt = ops.webdav_attempts.iter().find(|a| a.job == job.id);
+    let state = attempt.map_or(job.state, |a| a.state);
+    let action = if job.action == "schedule-webdav-copy" {
+        "dav-daily"
+    } else {
+        "dav-upload"
+    };
+    let [info, link] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(20)])
+        .spacing(1)
+        .areas(area);
+    line(
+        ui.f,
+        info,
+        format!("{}  {:14}  {}", job.at, ui.m.get(action), ui.m.get(state)),
+        tint(state),
+        false,
+    );
+    if let Some(attempt) = attempt {
+        if let Ok(id) = u128::from_str_radix(&attempt.archive, 16)
+            && entry(ops, id).is_some()
+        {
+            Button::new(
+                format!(
+                    "{} {}",
+                    ui.m.get("dav-open"),
+                    attempt.archive.get(..6).unwrap_or_default()
+                ),
+                Action::Backup(Command::Details(id)),
+                Variant::Secondary,
+            )
+            .draw(ui.f, link, ui.scene);
+        } else {
+            line(ui.f, link, ui.m.get("dav-unavailable"), theme::MUTED, false);
+        }
+    } else {
+        line(ui.f, link, ui.m.get("dav-previous"), theme::MUTED, false);
+    }
+}

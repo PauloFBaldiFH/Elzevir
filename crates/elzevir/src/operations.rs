@@ -19,6 +19,10 @@ pub(crate) enum Task {
         options: elzevir_panel::BackupOptions,
     },
     ConfigureCloud,
+    ManualWebdav {
+        archive: String,
+        binding: String,
+    },
     ScheduledWebdav {
         archive: String,
         binding: String,
@@ -56,6 +60,7 @@ pub(crate) enum StorageFailure {
     ReadInterrupted,
     RemoteMissing,
     RemoteDenied,
+    UploadLimit,
     DestinationUnavailable,
     DestinationUnwritable,
 }
@@ -67,6 +72,7 @@ impl StorageFailure {
             crate::object_storage::CORRUPT => Some(Self::Integrity),
             crate::object_storage::FOLDER_MISSING => Some(Self::DestinationUnavailable),
             crate::object_storage::FOLDER_UNWRITABLE => Some(Self::DestinationUnwritable),
+            crate::object_storage::UPLOAD_LIMIT => Some(Self::UploadLimit),
             crate::object_storage::DENIED => Some(Self::RemoteDenied),
             crate::object_storage::MISSING => Some(Self::RemoteMissing),
             crate::object_storage::INTERRUPTED => Some(Self::ReadInterrupted),
@@ -227,6 +233,19 @@ impl Client {
             return self.submit(Task::CloudBackup {
                 plan: id.clone(),
                 target: None,
+            });
+        }
+        if let crate::cloud::Action::StoreObject { id, binding } = action {
+            // Only a checked archive ID and the current destination fingerprint enter history.
+            if !crate::cloud::valid_id(id)
+                || crate::object_storage::descriptor(&self.0.directory)
+                    .is_none_or(|((_, current), _)| current != *binding)
+            {
+                return Err("Review the backup and WebDAV folder again.".into());
+            }
+            return self.submit(Task::ManualWebdav {
+                archive: id.clone(),
+                binding: binding.clone(),
             });
         }
         self.enqueue(Task::ConfigureCloud, Some(action))
@@ -426,7 +445,9 @@ impl Client {
                 if entry.state == State::Failed
                     && matches!(
                         job.task,
-                        Task::ConfigureCloud | Task::ScheduledWebdav { .. }
+                        Task::ConfigureCloud
+                            | Task::ScheduledWebdav { .. }
+                            | Task::ManualWebdav { .. }
                     )
                 {
                     entry.storage_failure = result
@@ -491,6 +512,18 @@ impl Client {
                     config,
                     store.readers(),
                     Arc::clone(&control),
+                )?;
+            }
+            Task::ManualWebdav { archive, binding } => {
+                let progress: crate::process_runner::Progress =
+                    Arc::new(move |_| crate::cancellation::check(&control));
+                crate::cloud::execute(
+                    &self.0.directory,
+                    &crate::cloud::Action::StoreObject {
+                        id: archive.clone(),
+                        binding: binding.clone(),
+                    },
+                    Some(progress),
                 )?;
             }
             Task::ScheduledWebdav { archive, binding } => {
@@ -599,6 +632,46 @@ fn retain(directory: &Path, history: &History, keep: u16) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn manual_webdav_records_only_the_reviewed_archive_and_destination() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let data = crate::open_store(root).unwrap();
+        std::fs::write(
+            root.join("object-storage.json"),
+            br#"{"endpoint":"https://example.org/dav","username":"private-account"}"#,
+        )
+        .unwrap();
+        let (_, binding) = crate::object_storage::descriptor(root).unwrap().0;
+        let worker = Worker::start(root.to_owned(), String::new(), Arc::new(data.store)).unwrap();
+        let send = |id: &str, target: &str| {
+            worker.client().cloud(&crate::cloud::Action::StoreObject {
+                id: id.into(),
+                binding: target.into(),
+            })
+        };
+        let id = "a".repeat(32);
+        assert!(send("private-input", &binding).is_err());
+        assert!(send(&id, "private-input").is_err());
+        let job = send(&id, &binding).unwrap();
+        worker.finish().unwrap();
+        let history = read_history(root).unwrap();
+        let saved = history.jobs.last().unwrap();
+        assert_eq!(job.id, saved.id);
+        assert_eq!(
+            serde_json::to_value(&saved.task).unwrap(),
+            serde_json::json!({
+                "type":"manual_webdav", "archive":id, "binding":binding
+            })
+        );
+        assert!(
+            !std::fs::read_to_string(root.join("operations-history.json"))
+                .unwrap()
+                .contains("private-")
+        );
+        assert!(!crate::cloud::request_path(root, &job.id).unwrap().exists());
+    }
+
     #[test]
     fn daily_webdav_copy_is_explicit_and_bound_to_the_local_job() {
         let dir = tempfile::tempdir().unwrap();
