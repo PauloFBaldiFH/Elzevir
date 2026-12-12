@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Manual `WebDAV` copies. An object name is its SHA-256; every successful transfer verifies it.
+//! Manual and scheduled `WebDAV` copies checked by SHA-256.
+mod parts;
 use axum::http::{Request, Response, StatusCode};
 use futures_util::io::AsyncReadExt as _;
 use opendal::{
     Buffer, ErrorKind, HttpBody, HttpTransport, HttpTransporter, Operator, services::Webdav,
 };
+use parts::put_file;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use std::{
     fs::File,
-    io::{Read, Write},
+    io::{Read, Seek as _, Write},
     path::{Path, PathBuf},
     time::Duration,
 };
 
-pub(crate) const LIMIT: u64 = 8 * 1024 * 1024;
+const PART: u64 = 8 * 1024 * 1024;
+const LIMIT: u64 = elzevir_panel::WEBDAV_LIMIT;
 const PUBLIC: &str = "object-storage.json";
 const CREDENTIALS: &str = "webdav-credentials";
 #[derive(Clone, Deserialize, Serialize)]
@@ -24,8 +27,20 @@ struct Target {
     username: String,
     #[serde(default)]
     copy_daily_backups: bool,
+    // Older approvals explicitly covered only single-object backups.
+    #[serde(default)]
+    large_daily_backups: bool,
 }
 impl Target {
+    fn daily_limit(&self) -> Option<u64> {
+        self.copy_daily_backups
+            .then_some(if self.large_daily_backups {
+                LIMIT
+            } else {
+                PART
+            })
+    }
+
     fn validate(&self) -> Result<(), String> {
         let u = url::Url::parse(&self.endpoint).map_err(|_| "Enter an HTTPS folder address.")?;
         if u.scheme() != "https"
@@ -80,11 +95,11 @@ pub(crate) fn daily_binding(dir: &Path) -> Option<String> {
     t.copy_daily_backups.then(|| t.binding())
 }
 
-pub(crate) fn descriptor(dir: &Path) -> Option<((String, String), bool)> {
+pub(crate) fn descriptor(dir: &Path) -> Option<((String, String), Option<u64>)> {
     let t = target(dir).ok()?;
     Some((
         (format!("{} · {}", t.username, t.endpoint), t.binding()),
-        t.copy_daily_backups,
+        t.daily_limit(),
     ))
 }
 
@@ -99,7 +114,7 @@ pub(crate) struct Args {
 enum Action {
     /// Authorize a `WebDAV` folder. The password is requested privately.
     Configure {
-        /// Also send daily scheduled local backups (up to 8 MiB) to this folder.
+        /// Also send daily scheduled local backups (up to 8 GiB) to this folder.
         #[arg(long)]
         copy_daily_backups: bool,
         #[arg(long)]
@@ -107,7 +122,7 @@ enum Action {
         #[arg(long)]
         username: String,
     },
-    /// Send a file of up to 8 MiB and verify the stored bytes.
+    /// Send a file of up to 8 GiB and verify the stored bytes.
     Put { input: PathBuf },
     /// Retrieve an object by its SHA-256 into a new local file.
     Get { digest: String, output: PathBuf },
@@ -133,6 +148,7 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
                 endpoint,
                 username,
                 copy_daily_backups,
+                large_daily_backups: copy_daily_backups,
             };
             t.validate()?;
             crate::backup_archive::regular(&dir.join("elzevir.db"))?;
@@ -147,11 +163,15 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
         }
         Action::Put { input } => {
             crate::backup_archive::regular(&input)?;
-            let data = bounded(File::open(input).map_err(|_| "Cannot open selected file.")?)?;
-            let digest = hash(&data);
+            let source = File::open(input).map_err(|_| "Cannot open selected file.")?;
+            let mut file = tempfile::tempfile().map_err(|_| "Cannot prepare a private copy.")?;
+            let control: crate::cancellation::Control = std::sync::Arc::new(|| false);
+            let digest = parts::stage(source, &mut file, LIMIT, &control)?;
             println!("SHA-256: {digest}");
-            runtime()?
-                .block_on(async { put(&operator(dir, &target(dir)?)?, data, &digest).await })?;
+            file.rewind().map_err(|_| "Cannot read the staged file.")?;
+            runtime()?.block_on(async {
+                put_file(&operator(dir, &target(dir)?)?, file, &digest).await
+            })?;
             println!("Remote copy verified.");
             Ok(())
         }
@@ -182,6 +202,7 @@ pub(crate) fn configure_initial(
         endpoint: endpoint.to_owned(),
         username: username.to_owned(),
         copy_daily_backups: false,
+        large_daily_backups: false,
     };
     folder.validate()?;
     if password.is_empty() || password.len() > 4096 {
@@ -257,6 +278,7 @@ pub(crate) fn set_daily(dir: &Path, binding: &str, enabled: bool) -> Result<(), 
         return Err("Review the updated WebDAV settings.".into());
     }
     current.copy_daily_backups = enabled;
+    current.large_daily_backups = enabled;
     publish_target(dir, &current)
 }
 
@@ -324,16 +346,17 @@ fn validate_digest(s: &str) -> Result<(), String> {
         Err("Enter the 64-character SHA-256 from the upload.".into())
     }
 }
+#[cfg(test)]
 fn hash(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
 fn bounded(file: File) -> Result<Vec<u8>, String> {
     let mut data = Vec::new();
-    file.take(LIMIT + 1)
+    file.take(PART + 1)
         .read_to_end(&mut data)
         .map_err(|_| "Cannot read selected file.")?;
-    if data.len() as u64 > LIMIT {
-        return Err("For files larger than 8 MiB, use the existing backup destination.".into());
+    if data.len() as u64 > PART {
+        return Err("The file exceeds the single object limit.".into());
     }
     Ok(data)
 }
@@ -345,15 +368,20 @@ fn message(kind: ErrorKind) -> String {
     }
     .into()
 }
-async fn verify(op: &Operator, digest: &str, mut output: impl Write) -> Result<(), String> {
+async fn read_object(
+    op: &Operator,
+    key: &str,
+    limit: u64,
+    mut output: impl Write,
+    sum: &mut Sha256,
+) -> Result<u64, String> {
     let mut reader = op
-        .reader(digest)
+        .reader(key)
         .await
         .map_err(|e| message(e.kind()))?
         .into_futures_async_read(..)
         .await
         .map_err(|e| message(e.kind()))?;
-    let mut sum = Sha256::new();
     let mut buf = vec![0; 65536];
     let mut total = 0u64;
     loop {
@@ -369,8 +397,8 @@ async fn verify(op: &Operator, digest: &str, mut output: impl Write) -> Result<(
             break;
         }
         total += n as u64;
-        if total > LIMIT {
-            return Err("Remote object exceeds the transfer limit.".into());
+        if total > limit {
+            return Err(CORRUPT.into());
         }
         let bytes = buf.get(..n).ok_or("Invalid remote read length.")?;
         sum.update(bytes);
@@ -378,17 +406,28 @@ async fn verify(op: &Operator, digest: &str, mut output: impl Write) -> Result<(
             .write_all(bytes)
             .map_err(|_| "Cannot save file. Check free space.")?;
     }
+    Ok(total)
+}
+
+fn check_hash(sum: Sha256, digest: &str) -> Result<(), String> {
     if format!("{:x}", sum.finalize()) != digest {
         return Err(CORRUPT.into());
     }
     Ok(())
 }
 async fn put(op: &Operator, data: Vec<u8>, digest: &str) -> Result<(), String> {
-    match op.stat(digest).await {
+    write_missing(op, digest, data).await?;
+    let mut sum = Sha256::new();
+    read_object(op, digest, PART, std::io::sink(), &mut sum).await?;
+    check_hash(sum, digest)
+}
+
+async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), String> {
+    match op.stat(key).await {
         Ok(_) => {}
         Err(e) if e.kind() == ErrorKind::NotFound => {
             // A lost PUT response can hide a committed write. Read it back once.
-            if let Err(error) = op.write(digest, data).await
+            if let Err(error) = op.write(key, data).await
                 && error.kind() != ErrorKind::Unexpected
             {
                 return Err(message(error.kind()));
@@ -396,7 +435,7 @@ async fn put(op: &Operator, data: Vec<u8>, digest: &str) -> Result<(), String> {
         }
         Err(e) => return Err(message(e.kind())),
     }
-    verify(op, digest, std::io::sink()).await
+    Ok(())
 }
 pub(crate) const OCCUPIED: &str =
     "A file or folder already uses this name. Choose another destination.";
@@ -418,7 +457,7 @@ async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let mut stage = tempfile::NamedTempFile::new_in(parent).map_err(|_| FOLDER_UNWRITABLE)?;
-    verify(op, digest, stage.as_file_mut()).await?;
+    parts::download(op, digest, stage.as_file_mut()).await?;
     stage
         .as_file()
         .sync_all()
@@ -491,6 +530,7 @@ pub(crate) fn recover_copy(
     id: &str,
     binding: &str,
     folder: &Path,
+    progress: Option<&crate::process_runner::Progress>,
 ) -> Result<(), String> {
     if !folder.is_absolute() || !folder.is_dir() {
         return Err(FOLDER_MISSING.into());
@@ -502,7 +542,28 @@ pub(crate) fn recover_copy(
     let receipt = recovery_receipt(dir, id, binding)?;
     let digest = receipt.sha256;
     let output = folder.join(receipt.format.filename(id));
-    runtime()?.block_on(async { get(&operator(dir, &t)?, &digest, &output).await })
+    runtime()?
+        .block_on(async { controlled(get(&operator(dir, &t)?, &digest, &output), progress).await })
+}
+
+// Dropping an interrupted transfer also drops its uncommitted local download.
+async fn controlled(
+    transfer: impl Future<Output = Result<(), String>>,
+    progress: Option<&crate::process_runner::Progress>,
+) -> Result<(), String> {
+    let Some(progress) = progress else {
+        return transfer.await;
+    };
+    progress(&[])?;
+    tokio::pin!(transfer);
+    let mut timer = tokio::time::interval(Duration::from_millis(250));
+    timer.reset();
+    loop {
+        tokio::select! {
+            result = &mut transfer => return result,
+            _ = timer.tick() => progress(&[])?,
+        }
+    }
 }
 
 pub(crate) fn send_backup(
@@ -512,7 +573,7 @@ pub(crate) fn send_backup(
     progress: Option<&crate::process_runner::Progress>,
 ) -> Result<(), String> {
     let t = target(dir)?;
-    send_to_target(dir, id, binding, progress, &t)
+    send_to_target(dir, id, binding, progress, &t, LIMIT)
 }
 
 pub(crate) fn send_daily(
@@ -522,11 +583,11 @@ pub(crate) fn send_daily(
     progress: Option<&crate::process_runner::Progress>,
 ) -> Result<(), String> {
     let t = target(dir)?;
-    if !t.copy_daily_backups {
-        return Err("Daily WebDAV copy authorization was withdrawn.".into());
-    }
+    let limit = t
+        .daily_limit()
+        .ok_or("Daily WebDAV copy authorization was withdrawn.")?;
     crate::cloud::require_limited_account()?;
-    send_to_target(dir, id, binding, progress, &t)
+    send_to_target(dir, id, binding, progress, &t, limit)
 }
 
 fn send_to_target(
@@ -535,6 +596,7 @@ fn send_to_target(
     binding: &str,
     progress: Option<&crate::process_runner::Progress>,
     t: &Target,
+    limit: u64,
 ) -> Result<(), String> {
     if t.binding() != binding {
         return Err("The destination changed. Select the backup and folder again.".into());
@@ -549,14 +611,16 @@ fn send_to_target(
         .map_err(|_| "invalid backup path")?;
     let scope = cap_std::fs::Dir::open_ambient_dir(dir, cap_std::ambient_authority())
         .map_err(|_| "Institution unavailable.")?;
-    let data = bounded(crate::backup_archive::scoped_file(&scope, relative)?.into_std())?;
+    let source = crate::backup_archive::scoped_file(&scope, relative)?.into_std();
     // Verify the same bytes that will be uploaded even if the source is replaced.
     let stage = crate::private_temp::directory_in(dir)
         .map_err(|_| "Cannot prepare a private backup check.")?;
     let staged_file = stage.path().join(format.filename(id));
-    crate::backup_archive::write_new(&staged_file, &data)?;
     let cancelled = progress.cloned();
-    let control = std::sync::Arc::new(move || cancelled.as_ref().is_some_and(|p| p(&[]).is_err()));
+    let control: crate::cancellation::Control =
+        std::sync::Arc::new(move || cancelled.as_ref().is_some_and(|p| p(&[]).is_err()));
+    let output = File::create_new(&staged_file).map_err(|_| "Cannot stage the selected file.")?;
+    let digest = parts::stage(source, output, limit, &control)?;
     let manifest = crate::backup_archive::verify_controlled(
         &staged_file,
         &dir.join("backup.key"),
@@ -566,22 +630,10 @@ fn send_to_target(
     if manifest.id != id {
         return Err("The selected backup no longer matches its record.".into());
     }
-    drop(stage);
-    let digest = hash(&data);
+    let file = File::open(&staged_file).map_err(|_| "Cannot read the staged file.")?;
     runtime()?.block_on(async {
         let op = operator(dir, t)?;
-        let transfer = put(&op, data, &digest);
-        let Some(progress) = progress else {
-            return transfer.await;
-        };
-        progress(&[])?;
-        tokio::pin!(transfer);
-        loop {
-            tokio::select! {
-                result = &mut transfer => return result,
-                () = tokio::time::sleep(Duration::from_millis(250)) => progress(&[])?,
-            }
-        }
+        controlled(put_file(&op, file, &digest), progress).await
     })?;
     crate::private_record::publish(
         dir,
@@ -662,6 +714,7 @@ mod tests {
             endpoint: "https://example.org".into(),
             username: "user".into(),
             copy_daily_backups: true,
+            large_daily_backups: false,
         };
         save_target(root, &existing, b"original").unwrap();
         assert!(configure_initial(root, &existing.endpoint, "user", "replacement").is_err());
@@ -680,6 +733,7 @@ mod tests {
             endpoint: "https://example.org/first".into(),
             username: "library".into(),
             copy_daily_backups: false,
+            large_daily_backups: false,
         };
         save_target(root, &folder, b"fixture").unwrap();
         let binding = folder.binding();
@@ -707,6 +761,7 @@ mod tests {
             endpoint: "https://example.org/dav".into(),
             username: "library".into(),
             copy_daily_backups: false,
+            large_daily_backups: false,
         };
         save_target(dir.path(), &target, b"local-only").unwrap();
         let manifest = crate::backup_archive::create(
@@ -750,10 +805,11 @@ mod tests {
             endpoint: "https://user:secret@example.org/files".into(),
             username: "library".into(),
             copy_daily_backups: false,
+            large_daily_backups: false,
         };
         assert!(t.validate().is_err());
         let f = tempfile::tempfile().unwrap();
-        f.set_len(LIMIT + 1).unwrap();
+        f.set_len(PART + 1).unwrap();
         assert!(bounded(f).is_err());
         assert!(validate_digest("../backup").is_err());
     }
@@ -764,3 +820,6 @@ mod interrupted_download;
 
 #[cfg(test)]
 mod interrupted_upload;
+
+#[cfg(test)]
+mod large_tests;

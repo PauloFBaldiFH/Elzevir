@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Terminal administration interface.
 
+/// Maximum size of an archive stored as verified `WebDAV` parts.
+pub const WEBDAV_LIMIT: u64 = 8 * 1024 * 1024 * 1024;
+
 mod access_actions;
 mod access_center;
 mod address_view;

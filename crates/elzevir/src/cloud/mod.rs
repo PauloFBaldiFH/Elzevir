@@ -472,7 +472,13 @@ pub(crate) fn execute(
             folder,
         } => {
             require_limited_account()?;
-            return crate::object_storage::recover_copy(directory, id, binding, folder);
+            return crate::object_storage::recover_copy(
+                directory,
+                id,
+                binding,
+                folder,
+                progress.as_ref(),
+            );
         }
         Action::ConfigureWebdav {
             endpoint,

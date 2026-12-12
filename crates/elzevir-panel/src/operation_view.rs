@@ -303,7 +303,9 @@ pub(crate) fn form(
     let mut rows = header.len();
     if matches!(
         form.operation,
-        crate::Operation::Cloud(crate::CloudOperation::DailyWebdav { .. })
+        crate::Operation::Cloud(
+            crate::CloudOperation::DailyWebdav { .. } | crate::CloudOperation::StoreObject { .. }
+        )
     ) {
         // Allow for word wrapping between the account and the folder URL.
         let width = usize::from(area.width.min(76).saturating_sub(4).max(1));
@@ -480,6 +482,14 @@ fn destination_header(
                 "dav-pause-help"
             })));
             header.push(Line::from(text(destination)));
+            if *enabled {
+                header.push(Line::from(messages.get("storage-parts")));
+            } else if crate::backup_center::sample(panel)
+                .and_then(|s| s.operations.daily_webdav.as_ref())
+                .is_some_and(|(_, limit)| *limit < crate::WEBDAV_LIMIT)
+            {
+                header.push(Line::from(messages.get("dav-raise-limit")));
+            }
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::StoreObject {
@@ -488,6 +498,7 @@ fn destination_header(
             header.push(Line::from(text(id)));
             header.push(Line::from(text(destination)));
             header.push(Line::from(messages.get("storage-review")));
+            header.push(Line::from(messages.get("storage-parts")));
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::SendGroup(targets, _)) => {

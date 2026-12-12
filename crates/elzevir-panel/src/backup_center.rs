@@ -1136,7 +1136,7 @@ fn transfer_options(
     if ops.is_some_and(|o| o.object_destination.is_some()) {
         let fits = artifact
             .and_then(|a| a.bytes)
-            .is_some_and(|n| n <= 8 * 1024 * 1024);
+            .is_some_and(|n| n <= crate::WEBDAV_LIMIT);
         ui.buttons(
             row(d, y, 1),
             &[(
