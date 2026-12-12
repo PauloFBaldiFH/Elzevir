@@ -4202,6 +4202,19 @@ opac-serial-alerts-intro = Você é avisado quando chega um novo fascículo dest
 opac-serial-alerts-none = Você não pediu aviso de novos fascículos. Peça na página de um título com assinatura.
 opac-serial-alerts-record = Título
 opac-serial-alerts-asked-on = Pedido em
+subscription-alerts-title = Avisos de novos fascículos
+subscription-alerts-count = { $count ->
+    [0] Nenhum leitor pediu aviso de novos fascículos.
+    [one] 1 leitor pediu aviso de novos fascículos.
+   *[other] { $count } leitores pediram aviso de novos fascículos.
+}
+subscription-alerts-off = Esta assinatura não oferece avisos agora. Os pedidos ficam guardados e voltam a valer quando a caixa for ligada de novo.
+subscription-alerts-patron = Leitor
+patron-serial-alerts-title = { $count ->
+    [one] 1 aviso de novos fascículos
+   *[other] { $count } avisos de novos fascículos
+}
+patron-serial-alerts-remove = Remover
 subscription-form-staff-count = Últimos fascículos mostrados à equipe
 subscription-form-opac-count = Últimos fascículos mostrados no catálogo público
 subscription-form-count-hint = De 1 a 100. Vazio, vale a configuração da biblioteca.

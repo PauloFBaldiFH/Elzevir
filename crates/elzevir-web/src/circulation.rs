@@ -471,6 +471,7 @@ pub(crate) async fn page(
         Ok(desks) => desks,
         Err(response) => return response,
     };
+    let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let t = &state.inner.i18n;
     let moment = now(state);
     // Only a refusal comes first; an action that went through may still ask for attention.
@@ -520,6 +521,7 @@ pub(crate) async fn page(
             .collect(),
         may_hold: session.identity.can(Permission::Holds),
         may_pay: session.identity.can(Permission::Fines),
+        serial_alerts,
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
