@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A bounded named projection, independent of the native class that consumes it.
 use super::{DumpProblem, scan};
+use crate::import::independent::HashReader;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     io::{self, BufReader, Read},
@@ -17,7 +17,7 @@ pub struct MariaDbColumn {
 }
 
 /// Complete source layout in recipe order. Each column has an explicit keep or omit decision.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct MariaDbColumns {
     table: String,
@@ -31,7 +31,7 @@ impl MariaDbColumns {
             || self.columns.iter().any(|name| !identifier(name))
             || self.names().len() != width
         {
-            return Err("invalid or repeated MariaDB registration column".into());
+            return Err("invalid or repeated MariaDB column".into());
         }
         Ok(())
     }
@@ -58,21 +58,15 @@ impl MariaDbColumns {
             .zip(keep)
             .filter_map(|(name, &keep)| keep.then_some(name.as_str()))
             .collect();
-        let mut hash = Sha256::new();
-        let input = BufReader::new(HashReader {
-            input,
-            hash: &mut hash,
-        });
+        let mut source = HashReader::new(input);
+        let input = BufReader::new(&mut source);
         project_rows(
             input,
             &[(self.table.as_str(), &selected)],
             Some(&self.names()),
             |_, row| visit(row),
         )?;
-        if format!("{:x}", hash.finalize()) != expected {
-            return Err("MariaDB source digest changed".into());
-        }
-        Ok(())
+        source.verify(expected)
     }
 }
 
@@ -113,11 +107,8 @@ impl MariaDbColumn {
         }
         let mut cells = SelectedColumns::default();
         let mut remaining = max_bytes;
-        let mut hash = Sha256::new();
-        let input = BufReader::new(HashReader {
-            input,
-            hash: &mut hash,
-        });
+        let mut source = HashReader::new(input);
+        let input = BufReader::new(&mut source);
         read_rows(input, &[(self.table.as_str(), &columns)], |_, row| {
             let bytes = row
                 .first_mut()
@@ -146,9 +137,7 @@ impl MariaDbColumn {
             cells.values.push(bytes);
             Ok(())
         })?;
-        if format!("{:x}", hash.finalize()) != expected {
-            return Err("MariaDB source digest changed".into());
-        }
+        source.verify(expected)?;
         Ok(cells)
     }
 }
@@ -288,21 +277,6 @@ fn project_rows(
         .filter(|(name, _)| !bindings.iter().any(|(bound, _)| bound == name))
         .map(|(_, t)| t.rows)
         .sum())
-}
-
-struct HashReader<'a, R> {
-    input: R,
-    hash: &'a mut Sha256,
-}
-impl<R: Read> Read for HashReader<'_, R> {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let n = self.input.read(buf)?;
-        self.hash.update(
-            buf.get(..n)
-                .ok_or_else(|| io::Error::other("invalid read count"))?,
-        );
-        Ok(n)
-    }
 }
 
 #[cfg(test)]

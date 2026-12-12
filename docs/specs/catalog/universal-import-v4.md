@@ -737,3 +737,47 @@ rollback, and replay after a desk checkin with the following commands.
 cargo test --locked -p elzevir-app --test import_movements
 cargo test --locked -p elzevir --test staff_import movements_
 ```
+
+### Selecting circulation from a mixed SQL member
+
+An operator may select a single loan table from a previously staged
+PostgreSQL text COPY or MariaDB VALUES member. Circulation is a separate
+opt-in confirmation after the institution has accepted patrons and items.
+Use the same `import movements` command or Staff circulation form. The
+source table and columns are supplied by the recipe. No naming convention
+implies a status, a time zone, a branch or permission to import history.
+
+Keep the version 1 movement bindings, including the whole member SHA-256.
+Replace both `delimiter` and `encoding` with exactly one of `copy` or
+`mariadb`. For example, the following fragment pairs the source names
+with the destination array from `movement-plan.json` in the same order.
+
+```json
+{
+  "mariadb": {
+    "table": "loans_archive",
+    "columns": ["event", "reader", "copy", "state", "checkout", "due",
+                "checkin", "renewals", "renewed", "on_site", "private_note"]
+  }
+}
+```
+
+Use the same named projection as for registrations. COPY blocks must
+match the exact reviewed order. MariaDB resolves each INSERT by name,
+including a declared layout when the statement omits the column list.
+Require a decision for every column, including explicit `omit` for private
+notes. Decode mapped text strictly as UTF-8. COPY escapes in mapped text
+are unsupported except for the whole-field null marker. NULL and empty
+text denote absence only where the event contract permits it. Event
+numbers count selected rows from one across all blocks.
+
+Scan up to 512 MiB of SQL through EOF. Count up to 8 MiB of selected COPY
+row bytes or decoded, retained MariaDB values, and 4,096 events. Reject
+empty selections, duplicate loan IDs, stale layouts, unsupported evidence
+and truncated members before writing anything. Changes even in other
+tables invalidate the source digest. A receipt also binds the named
+projection. Existing delimited recipes retain their serialized form.
+
+The fictional `movements-copy.sql` and `movements-values.sql` fixtures in
+the same directory as `movements.csv` describe the same events. The two
+commands above also exercise SQL parity, confirmation and replay.
