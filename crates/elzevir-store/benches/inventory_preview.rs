@@ -24,6 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 | "--subjects"
                 | "--catalog-subjects"
                 | "--work-subjects"
+                | "--work-languages"
                 | "--agents"
                 | "--hubs"
         )
@@ -63,6 +64,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             if mode.as_deref() == Some("--work-subjects") {
                 populate_work_subjects(&db, items)?;
+            }
+            if mode.as_deref() == Some("--work-languages") {
+                db.execute_batch(
+                    "INSERT INTO terms(id,vocabulary,code,label) VALUES
+                    (1,1,'por','Portuguese'),(2,1,'eng','English');",
+                )?;
+                db.execute(
+                    "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n+1<?1)
+                     INSERT INTO work_languages(work_id,position,language) SELECT 1,n,1+n%2 FROM seq",
+                    [items],
+                )?;
             }
             if mode.as_deref() == Some("--catalog-subjects") {
                 populate_subjects(&db, items)?;
@@ -127,6 +139,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--work-subjects") => {
             "SELECT is_uncontrolled, count(*) FROM work_subjects_v1 GROUP BY is_uncontrolled"
+        }
+        Some("--work-languages") => {
+            "SELECT language_code, count(*), count(DISTINCT work_id) FROM work_languages_v1 GROUP BY language_code"
         }
         Some("--agents") => {
             "SELECT has_contributions, count(*) FROM agents_v1 GROUP BY has_contributions"

@@ -29,6 +29,7 @@ enum InventoryTemplate {
     ItemsByAgent,
     Contributions,
     WorkSubjects,
+    WorkLanguages,
     Subjects,
     Agents,
     OwningBranch,
@@ -145,6 +146,10 @@ pub(super) async fn open(
         InventoryTemplate::WorkSubjects => unfiltered_template(
             t.get("studio-template-assignments"),
             InventorySource::WorkSubjects,
+        ),
+        InventoryTemplate::WorkLanguages => unfiltered_template(
+            t.get("studio-template-languages"),
+            InventorySource::WorkLanguages,
         ),
         InventoryTemplate::Subjects => {
             unfiltered_template(t.get("studio-template-subjects"), InventorySource::Subjects)

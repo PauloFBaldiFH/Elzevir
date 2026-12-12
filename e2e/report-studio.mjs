@@ -164,6 +164,9 @@ try {
     {name:"Subject assignments by Work", scope:"full_work_subjects",
       columns:["work_id","subject_position","subject_id","thesaurus_id","is_uncontrolled"],
       one:"Uncontrolled index terms", zero:"Subject headings"},
+    {name:"Languages by Work", scope:"full_work_languages",
+      columns:["work_id","language_position","language_id","language_code","is_first"],
+      one:"First entries", zero:"Subsequent entries"},
   ]) {
     await page.getByRole("link", {name,exact:true}).focus();
     await page.keyboard.press("Enter");
@@ -183,6 +186,17 @@ try {
     assert.equal(detail.rows.filter(row => row[4] === 1).length, flagged);
     assert.equal(detail.rows.length, flagged + others);
     assert.equal(new Set(detail.rows.map(row => row.slice(0,2).join(","))).size, detail.rows.length);
+    if (scope === "full_work_languages") {
+      assert.equal(flagged, new Set(detail.rows.map(row => row[0])).size);
+      assert.ok(detail.rows.every(row => row[3] === null || /^[a-z]{3}$/.test(row[3])));
+      for (const [op,options] of [["equal",columns.filter(c => c !== "language_code")],["is_null",["language_code"]]]) {
+        await page.locator('[data-op="' + op + '"]').press("Enter");
+        await page.locator("#socket-1").press("Enter");
+        assert.deepEqual(await page.locator("#field-1 option").evaluateAll(nodes => nodes.map(el => el.value)),options);
+        await page.locator("#studio-undo").press("Enter");
+        assert.deepEqual(JSON.parse(await definition.inputValue()),blocks);
+      }
+    }
     await page.locator('button[value="browse"]').click();
     if (detail.rows.length > 100) {
       assert.equal(Number(await page.locator('input[name="after_position"]').inputValue()), detail.rows[99][1]);
