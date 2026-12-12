@@ -15,6 +15,8 @@ use elzevir_app::page_document::{
 };
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
 use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
+use elzevir_app::page_showcase::ShowcaseSource;
+use elzevir_app::record_lists::ListId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, EditorTexts, I18n,
@@ -120,6 +122,8 @@ fn block_field(block: &mut TypedBlock, field: &str, value: String) -> Result<(),
         "style" => &mut block.style,
         "focus" => &mut block.focus,
         "ratio" => &mut block.ratio,
+        "source" => &mut block.source,
+        "count" => &mut block.count,
         _ => return Err(StatusCode::BAD_REQUEST),
     };
     *slot = value;
@@ -200,6 +204,7 @@ pub(crate) const fn type_key(kind: BlockType) -> &'static str {
         BlockType::Links => "contents-block-type-links",
         BlockType::Cards => "contents-block-type-cards",
         BlockType::Columns => "contents-block-type-columns",
+        BlockType::Showcase => "contents-block-type-showcase",
     }
 }
 
@@ -241,13 +246,14 @@ fn choices<const N: usize>(
         .collect()
 }
 
-/// The blocks typed, as the form draws them, with the pages their buttons may go to and
-/// the branches a contact card may show.
+/// The blocks typed, as the form draws them, with the pages their buttons may go to,
+/// the branches a contact card may show and the public lists a Showcase may show.
 pub(crate) fn block_forms(
     t: &I18n,
     blocks: &[TypedBlock],
     pages: &[PageChoice],
     branches: &[Named<BranchId>],
+    lists: &[PublicList],
 ) -> Vec<BlockForm> {
     blocks
         .iter()
@@ -258,7 +264,9 @@ pub(crate) fn block_forms(
             // A Links or Cards block offers one empty slot past its items or cards, and at
             // least three or two, so one is added without scripts (spec, item 18).
             let (slots, legend) = match kind {
-                BlockType::Text | BlockType::Columns => (0, "contents-button-legend"),
+                BlockType::Text | BlockType::Columns | BlockType::Showcase => {
+                    (0, "contents-button-legend")
+                }
                 BlockType::Hero => (
                     MAX_HERO_BUTTONS.max(block.buttons.len()),
                     "contents-button-legend",
@@ -321,6 +329,12 @@ pub(crate) fn block_forms(
                 } else {
                     Vec::new()
                 },
+                sources: if kind == BlockType::Showcase {
+                    showcase_sources(t, &block.source, lists)
+                } else {
+                    Vec::new()
+                },
+                count: block.count.clone(),
                 buttons: (0..slots)
                     .map(|slot| {
                         let mut form = button_form(
@@ -337,6 +351,43 @@ pub(crate) fn block_forms(
             }
         })
         .collect()
+}
+
+/// A public list a Showcase may show (page-builder.md, item 33).
+pub(crate) struct PublicList {
+    /// The list.
+    pub(crate) id: ListId,
+    /// Its name.
+    pub(crate) name: String,
+}
+
+/// The sources a Showcase offers, `typed` chosen: the new titles, then the public lists.
+/// A list chosen before that is no longer public stays chosen, named as such, so saving
+/// the page keeps it; readers see nothing from it (edge case 18).
+fn showcase_sources(t: &I18n, typed: &str, lists: &[PublicList]) -> Vec<ContentChoice> {
+    let mut sources = vec![ContentChoice {
+        value: ShowcaseSource::NewTitles.value(),
+        label: t.get("contents-showcase-new-titles"),
+        selected: false,
+    }];
+    sources.extend(lists.iter().map(|list| ContentChoice {
+        value: ShowcaseSource::List(list.id).value(),
+        label: t.get_with("contents-showcase-list", "name", &list.name),
+        selected: false,
+    }));
+    match sources.iter_mut().find(|source| source.value == typed) {
+        Some(source) => source.selected = true,
+        None => {
+            if let Some(ShowcaseSource::List(_)) = ShowcaseSource::from_value(typed) {
+                sources.push(ContentChoice {
+                    value: typed.to_owned(),
+                    label: t.get("contents-showcase-list-gone"),
+                    selected: true,
+                });
+            }
+        }
+    }
+    sources
 }
 
 /// The two cells of a Columns block as the form draws them; a cell missing from a
@@ -592,6 +643,7 @@ const fn about_key(kind: BlockType) -> &'static str {
         BlockType::Links => "contents-block-about-links",
         BlockType::Cards => "contents-block-about-cards",
         BlockType::Columns => "contents-block-about-columns",
+        BlockType::Showcase => "contents-block-about-showcase",
     }
 }
 
@@ -602,9 +654,10 @@ pub(crate) fn new_blocks(
     taken: &[BlockType],
     pages: &[PageChoice],
     branches: &[Named<BranchId>],
+    lists: &[PublicList],
 ) -> Vec<BlockForm> {
     let empty: Vec<TypedBlock> = taken.iter().copied().map(TypedBlock::empty).collect();
-    block_forms(t, &empty, pages, branches)
+    block_forms(t, &empty, pages, branches, lists)
         .into_iter()
         .map(|block| BlockForm { number: 0, ..block })
         .collect()
@@ -717,6 +770,7 @@ const fn block_error_key(error: BlockFieldError) -> &'static str {
         BlockFieldError::CellTextEmpty => "contents-error-cell-text-empty",
         BlockFieldError::CellTextTooLong => "contents-error-cell-text-long",
         BlockFieldError::NoImage => "contents-error-cell-no-image",
+        BlockFieldError::ShowcaseCount => "contents-error-showcase-count",
         BlockFieldError::Destination(error) => match error {
             // No form sends an unknown kind; it is refused before it is named.
             DestinationError::UnknownKind | DestinationError::NoPage => "contents-error-no-page",
@@ -793,7 +847,13 @@ mod tests {
             buttons: vec![to("3"), to("4")],
             ..TypedBlock::empty(BlockType::Hero)
         };
-        let forms = block_forms(&t, &[hero, TypedBlock::empty(BlockType::Hero)], &pages, &[]);
+        let forms = block_forms(
+            &t,
+            &[hero, TypedBlock::empty(BlockType::Hero)],
+            &pages,
+            &[],
+            &[],
+        );
         let form = &forms[0];
         assert_eq!(forms[1].buttons.len(), MAX_HERO_BUTTONS);
         assert!(form.buttons[0].unavailable.is_none());

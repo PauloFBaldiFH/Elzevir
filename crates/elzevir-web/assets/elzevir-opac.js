@@ -22,9 +22,15 @@ document.addEventListener("elzevir:navigate", bindRecentStrip);
 // row of links that scrolls; this script shows the buttons, turns Coverflow and Spotlight
 // on, and moves the carousel by buttons, arrow keys, swipes and, when the library asks,
 // by itself every 5 seconds.
+// Every carousel of the page: the home's, and each Showcase block of a page or area
+// (page-builder.md, item 33), which is a Strip that never moves by itself.
 function bindCarousel() {
   "use strict";
-  const root = document.querySelector("[data-carousel]");
+  document.querySelectorAll("[data-carousel]").forEach(bindOneCarousel);
+}
+
+function bindOneCarousel(root) {
+  "use strict";
   const track = root?.querySelector(".carousel-track");
   const items = track ? [...track.querySelectorAll(".carousel-item")] : [];
   if (!root || root.dataset.bound || items.length === 0) return;

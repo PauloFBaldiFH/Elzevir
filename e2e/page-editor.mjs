@@ -116,11 +116,11 @@ try {
   await block(3).locator("button[name=op][value='remove-3']").click();
   assert.equal(await announced().then(() => page.locator(".pb-undo span").textContent()), "Text removed.");
 
-  // "Add block" after the first block opens a menu of the four types; a Text block comes
+  // "Add block" after the first block opens a menu of the six types; a Text block comes
   // in second, open, with the focus in its text.
   const gap = page.locator(".pb-editor > .pb-add").nth(1);
   await gap.locator("summary").click();
-  assert.equal(await gap.locator("[data-pb-add]").count(), 5);
+  assert.equal(await gap.locator("[data-pb-add]").count(), 6);
   await gap.locator("[data-pb-add=text]").click();
   assert.equal(await block(2).locator(".pb-edit-toggle").textContent(), "Block 2: Text");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "block-2-text");

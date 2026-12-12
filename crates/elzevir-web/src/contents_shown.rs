@@ -11,6 +11,7 @@ use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::carousel::CarouselSettings;
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::contents::{
     BOARD_NEWS, BlockPlace, Content, ContentAudience, ContentBody, ContentDates, ContentId,
@@ -34,6 +35,7 @@ use elzevir_web_templates::{
 };
 use jiff::civil::Date;
 
+use crate::content_showcase::{self, ShownTitles};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
 use crate::staff::current_session;
@@ -92,6 +94,8 @@ pub(crate) async fn preview_noted(
     let pages = PageAddresses::for_preview(state, content.draft.audience)
         .await
         .with_branches(state, [&content.draft.body])
+        .await
+        .with_showcases(state, [&content.draft.body])
         .await;
     let t = &state.inner.i18n;
     render(&StaffContentPage {
@@ -212,6 +216,10 @@ pub(crate) struct PageAddresses {
     /// The branches contact cards may show, with their names and contact data; empty
     /// unless the page has such a card.
     branches: HashMap<BranchId, (String, BranchContact)>,
+    /// The titles of the Showcases, by their settings; empty unless the page has one.
+    showcases: HashMap<CarouselSettings, ShownTitles>,
+    /// Whether this is an editor's preview, where a Showcase with no title says so.
+    preview: bool,
 }
 
 impl PageAddresses {
@@ -224,7 +232,20 @@ impl PageAddresses {
                 .map(|content| (content.id, side.url(content)))
                 .collect(),
             branches: HashMap::new(),
+            showcases: HashMap::new(),
+            preview: false,
         }
+    }
+
+    /// These addresses with the titles of the Showcases of `bodies`, read now through
+    /// the index (page-builder.md, item 33).
+    pub(crate) async fn with_showcases<'a>(
+        mut self,
+        state: &AppState,
+        bodies: impl IntoIterator<Item = &'a ContentBody>,
+    ) -> Self {
+        self.showcases = content_showcase::titles(state, bodies).await;
+        self
     }
 
     /// These addresses with the branches the contact cards of `bodies` show, read from
@@ -272,7 +293,10 @@ impl PageAddresses {
         } else {
             (ContentReader::Staff, Side::Staff)
         };
-        Self::of(&visible(state, reader).await, side)
+        Self {
+            preview: true,
+            ..Self::of(&visible(state, reader).await, side)
+        }
     }
 }
 
@@ -344,6 +368,12 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses, drawn: Dra
             PageBlock::Links(links) => drawn_links(t, links, pages),
             PageBlock::Cards(cards) => drawn_cards(t, cards, pages),
             PageBlock::Columns(columns) => Some(drawn_columns(t, columns)),
+            PageBlock::Showcase(showcase) => content_showcase::drawn(
+                t,
+                showcase,
+                pages.showcases.get(&showcase.settings()),
+                pages.preview,
+            ),
             PageBlock::Hero(hero) => Some(DrawnBlock::Hero {
                 first: index == 0 && drawn == Drawn::OwnPage,
                 title: hero.title.clone(),
@@ -617,6 +647,8 @@ pub(crate) async fn opac_home(state: &AppState, headers: &HeaderMap) -> HomeCont
     let blocks = blocks(state, BlockPlace::OpacHome, patron).await;
     let pages = PageAddresses::of(&contents, Side::Opac)
         .with_branches(state, blocks.iter().map(|block| &block.draft.body))
+        .await
+        .with_showcases(state, blocks.iter().map(|block| &block.draft.body))
         .await;
     home(
         &state.inner.i18n,
@@ -699,6 +731,8 @@ pub(crate) async fn staff_home(state: &AppState, editor: bool) -> HomeContents {
     let blocks = blocks(state, BlockPlace::StaffHome, None).await;
     let pages = PageAddresses::of(&contents, Side::Staff)
         .with_branches(state, blocks.iter().map(|block| &block.draft.body))
+        .await
+        .with_showcases(state, blocks.iter().map(|block| &block.draft.body))
         .await;
     home(
         &state.inner.i18n,
@@ -848,6 +882,8 @@ pub(crate) async fn opac_page(
         Addressed::Page(page) => {
             let pages = PageAddresses::of(&contents, Side::Opac)
                 .with_branches(&state, [&page.draft.body])
+                .await
+                .with_showcases(&state, [&page.draft.body])
                 .await;
             let content = read(t, page, Side::Opac, false, &pages);
             opac_answer(&state, &headers, render(&OpacContentPage { t, content }))
@@ -982,6 +1018,8 @@ pub(crate) async fn staff_page(
         Addressed::Page(page) => {
             let pages = PageAddresses::of(&contents, Side::Staff)
                 .with_branches(&state, [&page.draft.body])
+                .await
+                .with_showcases(&state, [&page.draft.body])
                 .await;
             render(&StaffContentPage {
                 t,

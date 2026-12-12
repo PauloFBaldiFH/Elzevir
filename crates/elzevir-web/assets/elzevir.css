@@ -1767,6 +1767,10 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 /* The cover carousel (cover-carousel.md, items 7 to 13): the server draws every model as
    a row of covers that scrolls with snapping; the script adds .is-live for Coverflow and
    Spotlight and sets each cover's --shift, --turn and --scale. */
+/* The Showcase block (page-builder.md, item 33): the carousel's Strip inside a page. */
+.pb-showcase-heading { margin: 0; font-size: 1.25rem; }
+.pb-showcase-empty { margin: 10px 0; color: var(--elzevir-color-muted); }
+.pb-showcase-all { margin: 2px 0 0; text-align: end; }
 .carousel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .carousel-controls { display: flex; gap: 8px; }
 .carousel-controls[hidden] { display: none; }

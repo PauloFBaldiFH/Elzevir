@@ -326,3 +326,52 @@ fn the_titles_are_kept_until_the_index_commits_or_what_they_depend_on_changes() 
     assert_eq!(read(from_list).source, ReadSource::ListGone(ListId(1)));
     assert_eq!(index.asked().len(), 6, "unpublishing the list reads again");
 }
+
+#[test]
+fn a_showcase_on_a_list_gone_or_private_shows_nothing() {
+    // page-builder.md, edge case 18: no new titles stand in, unlike the home carousel.
+    let index = Shelf::new(&[9, 8, 7, 6]);
+    let carousel = Carousel::new(&[]);
+    let lists = Lists::new();
+    for list in [2, 99] {
+        let read = carousel
+            .showcase(
+                settings(CarouselSource::List(ListId(list)), 12),
+                &index,
+                &lists,
+            )
+            .unwrap();
+        assert_eq!(read.source, ReadSource::ListGone(ListId(list)));
+        assert!(read.titles.is_empty());
+    }
+    let shown = carousel
+        .showcase(settings(CarouselSource::NewTitles, 4), &index, &lists)
+        .unwrap();
+    assert_eq!(instances(&shown), [9, 8, 7, 6]);
+}
+
+#[test]
+fn each_showcase_is_kept_until_the_index_commits() {
+    let index = Shelf::new(&[10, 20, 30]);
+    let lists = Lists::new();
+    let carousel = Carousel::new(&[]);
+    let read = |settings| carousel.showcase(settings, &index, &lists).unwrap();
+    let new = settings(CarouselSource::NewTitles, 12);
+    let from_list = settings(CarouselSource::List(ListId(1)), 12);
+    read(new);
+    read(from_list);
+    read(new);
+    read(from_list);
+    assert_eq!(index.asked().len(), 2, "two Showcases are read once each");
+    // The home carousel keeps its own read.
+    carousel.read(new, &index, &lists).unwrap();
+    assert_eq!(index.asked().len(), 3);
+    index.commit();
+    read(new);
+    read(from_list);
+    assert_eq!(
+        index.asked().len(),
+        5,
+        "a commit of the index reads both again"
+    );
+}

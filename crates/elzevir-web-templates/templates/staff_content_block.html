@@ -34,6 +34,11 @@
       {% else if block.kind == "cards" %}<label for="block-{{ block.number }}-heading-text">{{ t.get("contents-cards-heading") }}</label>
       <input id="block-{{ block.number }}-heading-text" name="block-{{ block.number }}-heading" type="text" maxlength="120" value="{{ block.links_heading }}">
       <p class="form-hint">{{ t.get("contents-cards-hint") }}</p>
+      {% else if block.kind == "showcase" %}<label for="block-{{ block.number }}-heading-text">{{ t.get("contents-showcase-heading") }}</label>
+      <input id="block-{{ block.number }}-heading-text" name="block-{{ block.number }}-heading" type="text" maxlength="120" required value="{{ block.links_heading }}">
+      <div class="pb-edit-row"><p><label for="block-{{ block.number }}-source">{{ t.get("contents-showcase-source") }}</label><select id="block-{{ block.number }}-source" name="block-{{ block.number }}-source">{% for source in block.sources %}<option value="{{ source.value }}"{% if source.selected %} selected{% endif %}>{{ source.label }}</option>{% endfor %}</select></p>
+      <p><label for="block-{{ block.number }}-count">{{ t.get("contents-showcase-count") }}</label><input id="block-{{ block.number }}-count" name="block-{{ block.number }}-count" type="number" min="4" max="24" step="1" required value="{{ block.count }}"></p></div>
+      <p class="form-hint">{{ t.get("contents-showcase-hint") }}</p>
       {% else if block.kind == "columns" %}<p class="pb-edit-row-single"><label for="block-{{ block.number }}-ratio">{{ t.get("contents-columns-ratio") }}</label><select id="block-{{ block.number }}-ratio" name="block-{{ block.number }}-ratio">{% for ratio in block.ratios %}<option value="{{ ratio.value }}"{% if ratio.selected %} selected{% endif %}>{{ ratio.label }}</option>{% endfor %}</select></p>
       {% for cell in block.cells %}{% let field = format!("block-{}-cell-{}", block.number, cell.number) %}<fieldset class="pb-edit-cell{% if cell.is_image %} is-image{% endif %}">
         <legend>{{ cell.legend }}</legend>

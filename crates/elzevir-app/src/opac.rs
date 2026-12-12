@@ -240,7 +240,9 @@ where
         collections: Vec::new(),
     };
     let refined = asked.refined;
-    if found.query.is_empty() && refined.is_empty() && scoped.is_none() {
+    // An order alone lists the whole catalog in it, as the "See all" of a Showcase of new
+    // titles asks (page-builder.md, item 33).
+    if found.query.is_empty() && refined.is_empty() && refined.sort.is_none() && scoped.is_none() {
         return Ok(found);
     }
     let filters = if scoped.is_some() {

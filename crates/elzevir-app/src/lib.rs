@@ -95,6 +95,7 @@ pub mod page_hero;
 pub mod page_history;
 pub mod page_links;
 pub mod page_search;
+pub mod page_showcase;
 pub mod parallelism;
 pub mod password_recovery;
 pub mod patron_account;
