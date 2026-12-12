@@ -61,6 +61,12 @@ impl Sessions {
         let id = random_id()?;
         let deadline = Instant::now() + REVIEW_LIFE;
         let fields = Arc::new(read().await?);
+        if fields.observed_title().is_none()
+            && fields.contributions.is_empty()
+            && fields.isbns.is_empty()
+        {
+            return Err(Error::Unreadable);
+        }
         self.with_capture(session, csrf, |entry| {
             if entry.capture_generation != generation || Instant::now() >= deadline {
                 return Err(Error::Stale);
@@ -73,6 +79,22 @@ impl Sessions {
                 fields,
             });
             Ok(id)
+        })
+    }
+
+    pub(crate) fn current_reading(
+        &self,
+        session: &str,
+        csrf: &str,
+        institution: [u8; 16],
+    ) -> Result<Option<[u8; 16]>, Error> {
+        self.with_capture(session, csrf, |entry| {
+            editable(entry, None)?;
+            Ok(entry
+                .reading
+                .as_ref()
+                .filter(|r| r.institution == institution)
+                .map(|r| r.id))
         })
     }
 

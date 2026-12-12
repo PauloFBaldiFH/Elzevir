@@ -138,7 +138,7 @@ pub struct NewRecordForm<'a> {
     pub submit_key: &'static str,
     /// The blocks being created, in order.
     pub parts: Vec<FormPart>,
-    /// The capture station, when draft sources are configured
+    /// The capture station, when sources or photo intake are configured
     /// (docs/specs/catalog/capture-station.md, items 1 to 6).
     pub station: Option<DraftStation>,
     /// The approved draft the form was filled from (items 11 and 12).
@@ -197,6 +197,8 @@ pub struct AuthorityApproval {
 /// The capture station of a new family's form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DraftStation {
+    /// The institution has enabled reading title and cataloging pages.
+    pub photos: bool,
     /// The sources' names, in the configured order.
     pub sources: Vec<String>,
     /// The ISBN the search starts with.

@@ -34,6 +34,9 @@ pub enum CaptureApprovalError {
     /// The application refused the proposed selection.
     #[error(transparent)]
     Invalid(PrepareError),
+    /// No usable transcription was returned for the uploaded images.
+    #[error("unreadable catalog photographs")]
+    Unreadable,
     /// Ticket issuance or the institution catalog is temporarily unavailable.
     #[error("capture ticket unavailable")]
     Unavailable,

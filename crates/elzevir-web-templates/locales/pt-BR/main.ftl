@@ -292,6 +292,13 @@ opac-recent = Últimos livros catalogados
 opac-recent-none = Ainda não há títulos catalogados.
 opac-recent-previous = Títulos anteriores
 opac-recent-next = Próximos títulos
+opac-carousel-new-titles = Novidades nas estantes
+opac-carousel-role = carrossel
+opac-carousel-previous = Capa anterior
+opac-carousel-next = Próxima capa
+opac-carousel-pause = Pausar
+opac-carousel-play = Continuar
+opac-carousel-position = Título { $place } de { $total }
 opac-welcome-kind = Boas-vindas
 opac-welcome-text = Seja bem-vindo ao Catálogo Online! Pesquise livros, autores e assuntos e acompanhe os últimos títulos catalogados.
 opac-welcome-author = Biblioteca
@@ -5222,6 +5229,16 @@ item-batches-refusals-in-transit = { $count ->
    *[other] { $count } em trânsito
 }
 
+capture-photos-open = Ler fotografias
+capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.
+capture-photos-files = Selecione de 1 a 3 imagens JPEG, até 2 MiB por imagem e 4 MiB no total
+capture-photos-read = Enviar para transcrição
+capture-photos-wait = Abrindo a transcrição…
+capture-photos-result = Transcrição das fotografias
+capture-photos-invalid = Confira se as imagens estão legíveis, em JPEG e dentro dos limites de tamanho.
+capture-photos-failed = Não foi possível obter a transcrição. Reabra o painel para conferir se há um resultado antes de enviar novamente.
+capture-photos-busy = Há outra leitura em andamento. Tente novamente em instantes.
+capture-photos-discard = Descartar transcrição
 capture-review-title = Revisar captura bibliográfica
 capture-matches = Edições do catálogo com ISBNs correspondentes
 capture-distinct = Revisei as correspondências e quero criar uma edição distinta.
