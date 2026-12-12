@@ -1,0 +1,56 @@
+pref	autoBarcode	incremental
+next	incremental	ABC0099	ABC0100
+next	incremental	99	100
+next	incremental	X-1	X-2
+next	incremental	ABC	
+next	incremental	2026-0009	2026-0010
+next	incremental	0	0000001
+next	incremental	9	10
+next	incremental	00	01
+next	incremental	ab999	ab1000
+next	incremental	x9y19	x9y20
+next	incremental	12a	
+next	incremental	FICT-C0009	FICT-C0010
+next	incremental	A-0999	A-1000
+next	incremental	1-2-3	1-2-4
+next	incremental	LV 0099	LV 0100
+next	OFF	ABC0099	ABC0100
+next	OFF	99	100
+next	OFF	X-1	X-2
+next	OFF	ABC	
+next	OFF	2026-0009	2026-0010
+next	OFF	0	0000001
+next	OFF	9	10
+next	OFF	00	01
+next	OFF	ab999	ab1000
+next	OFF	x9y19	x9y20
+next	OFF	12a	
+next	OFF	FICT-C0009	FICT-C0010
+next	OFF	A-0999	A-1000
+next	OFF	1-2-3	1-2-4
+next	OFF	LV 0099	LV 0100
+copynumber	1	2
+copynumber	09	10
+copynumber	099	100
+copynumber	9	10
+copynumber	0	1
+copies	none taken	FICT-C0099	3	
+copy	none taken	FICT-C0099	1
+copy	none taken	FICT-C0100	2
+copy	none taken	FICT-C0101	3
+copies	one taken	FICT-C0199	3	FICT-C0200
+copy	one taken	FICT-C0199	09
+copy	one taken	FICT-C0201	10
+copy	one taken	FICT-C0202	11
+copies	start taken	FICT-C0299	2	FICT-C0299
+copy	start taken	FICT-C0300	
+copy	start taken	FICT-C0301	
+copies	taken in another case	FICT-C0399	3	fict-c0399 Fict-C0401
+copy	taken in another case	FICT-C0400	
+copy	taken in another case	FICT-C0402	
+copy	taken in another case	FICT-C0403	
+copies	nines widen	FICT-C9	2	
+copy	nines widen	FICT-C9	
+copy	nines widen	FICT-C10	
+copies	no number	FICT-CX	2	
+error	no number	no_next_barcode

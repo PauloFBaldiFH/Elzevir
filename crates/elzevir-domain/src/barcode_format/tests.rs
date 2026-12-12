@@ -153,6 +153,15 @@ fn copies_count_on_by_the_format() {
         Some("ABC0100")
     );
     assert_eq!(next(AutoBarcode::Incremental, "99").as_deref(), Some("100"));
+    // Koha reads the barcode "0" as none; a counter of 0 inside a barcode counts on.
+    assert_eq!(
+        next(AutoBarcode::Incremental, "0").as_deref(),
+        Some("0000001")
+    );
+    assert_eq!(
+        next(AutoBarcode::Annual, "2026-0").as_deref(),
+        Some("2026-1")
+    );
     // Annual: the typed year stays, what stands before it goes.
     assert_eq!(
         next(AutoBarcode::Annual, "2025-0009").as_deref(),
