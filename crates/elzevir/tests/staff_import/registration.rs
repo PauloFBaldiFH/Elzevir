@@ -540,6 +540,17 @@ pub(super) fn confirm_registrations_on_staff(
         ),
         !authority.is_empty()
     );
+    let labels = elzevir_web_templates::I18n::english().unwrap();
+    for key in [
+        "import-authority-local-linked",
+        "import-authority-local-already",
+        "import-authority-local-missing",
+    ] {
+        assert_eq!(
+            page.contains(&labels.get(key)),
+            authority.contains("local_references")
+        );
+    }
     assert_status(
         &form(
             addr,

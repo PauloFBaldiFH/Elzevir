@@ -369,10 +369,10 @@ fn reviewed_mariadb_authority_from_an_operator_named_table() {
     let xml = r#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>     nz  a22     n  4500</leader><controlfield tag="001">01</controlfield><controlfield tag="003">agency</controlfield><datafield tag="100" ind1="1" ind2=" "><subfield code="a">O'Brien</subfield></datafield></record>"#;
     let dump = format!(
         "/*!40101 SET NAMES utf8mb4 */;
-        CREATE TABLE refs (x text);
+        CREATE TABLE refs (x text, ref_code text);
         LOCK TABLES refs WRITE;
         /*!40000 ALTER TABLE refs DISABLE KEYS */;
-        INSERT INTO refs VALUES ('{}');
+        INSERT INTO refs VALUES ('{}','007');
         /*!40000 ALTER TABLE refs ENABLE KEYS */;
         UNLOCK TABLES;
         INSERT INTO accounts (x) VALUES ('private');
@@ -387,6 +387,33 @@ fn reviewed_mariadb_authority_from_an_operator_named_table() {
         "x",
         &digest(dump.as_bytes()),
         &digest(xml.as_bytes()),
+    );
+    // Repeat with a local column in another installation and compare CLI and staff approval.
+    let data = root.path();
+    let (id, sha) = stage_catalog_file(data, &file, digest(dump.as_bytes()));
+    let plan = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,
+        "mariadb":{"table":"refs","column":"x"},"local_references":{"marc21_9":"ref_code"}})
+    .to_string();
+    let path = data.join("local.json");
+    std::fs::write(&path, &plan).unwrap();
+    let output = command(data, "register-selected")
+        .args([&id, "1", "--authority-plan"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let review: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        review["authorities"]["reconciliation"]["local_references"],
+        json!({"linked":0,"already_linked":0,"missing":0})
+    );
+    confirm_registrations_on_staff(
+        data,
+        &id,
+        "",
+        &plan,
+        review["stamp"].as_str().unwrap(),
+        ("", ""),
     );
 }
 

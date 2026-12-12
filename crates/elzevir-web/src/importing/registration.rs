@@ -251,8 +251,8 @@ pub(super) async fn both(
 }
 
 fn class_counts(r: &Review) -> Vec<(&'static str, usize)> {
-    if let Some(a) = r.reconciliation {
-        vec![
+    if let Some(a) = &r.reconciliation {
+        let mut counts = vec![
             ("import-authority-create", r.create),
             ("import-authority-unchanged", r.unchanged),
             ("import-authority-linked", r.linked),
@@ -267,7 +267,15 @@ fn class_counts(r: &Review) -> Vec<(&'static str, usize)> {
             ),
             ("import-authority-pending-subjects", a.pending_subjects),
             ("import-authority-unprojected", r.unprojected_fields),
-        ]
+        ];
+        if let Some(local) = a.local_references {
+            counts.extend([
+                ("import-authority-local-linked", local.linked),
+                ("import-authority-local-already", local.already_linked),
+                ("import-authority-local-missing", local.missing),
+            ]);
+        }
+        counts
     } else {
         vec![
             ("import-patron-create", r.create),

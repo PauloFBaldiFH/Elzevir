@@ -89,7 +89,7 @@ fn full_catalog_cutover() {
         (18_919, 30_034, 24),
         (421, 3, 6),
     );
-    reconcile_authorities(root.path(), &path, &sha);
+    reconcile_authorities(root.path(), &path, &sha, false);
 }
 
 #[test]
@@ -131,10 +131,10 @@ fn full_catalog_authorities_after_independent_import() {
     );
     assert!(report.failures.is_empty() && report.item_failures.is_empty());
     store.shutdown().unwrap();
-    reconcile_authorities(data, &path, &sha);
+    reconcile_authorities(data, &path, &sha, true);
 }
 
-fn reconcile_authorities(data: &Path, path: &Path, sha: &str) {
+fn reconcile_authorities(data: &Path, path: &Path, sha: &str, check_local: bool) {
     let db = Connection::open_with_flags(
         data.join("elzevir.db"),
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
@@ -149,7 +149,7 @@ fn reconcile_authorities(data: &Path, path: &Path, sha: &str) {
     assert_eq!((contributions, subjects), (348, 73));
     let (id, _) = stage_catalog_file(data, path, sha.to_owned());
     let plan = data.join("authority.json");
-    let binding = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,
+    let mut binding = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,
         "mariadb":{"table":"auth_header","column":"marcxml"}});
     std::fs::write(&plan, binding.to_string()).unwrap();
     let register = |stamp: Option<&str>| {
@@ -214,6 +214,34 @@ fn reconcile_authorities(data: &Path, path: &Path, sha: &str) {
         digest(cell),
         "c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7"
     );
+    if check_local {
+        binding["local_references"] = json!({"marc21_9":"authid"});
+        std::fs::write(&plan, binding.to_string()).unwrap();
+        for linked in [1, 0] {
+            let review = register(None);
+            let a = &review["authorities"];
+            assert_eq!(a["linked"], linked);
+            assert_eq!(
+                a["reconciliation"]["local_references"],
+                json!({"linked":linked,"already_linked":1-linked,"missing":21})
+            );
+            assert_eq!(a["reconciliation"]["pending_contributions"], contributions);
+            assert_eq!(a["reconciliation"]["pending_subjects"], subjects);
+            assert_eq!(register(Some(review["stamp"].as_str().unwrap())), review);
+            assert_eq!(count("SELECT count(*) FROM authority_nodes"), 1);
+            assert_eq!(count("SELECT count(*) FROM authority_evidence"), 2);
+            let agents = count(
+                "SELECT count(*) FROM contributions c JOIN authority_nodes n ON n.agent_id=c.agent_id",
+            );
+            let topics = count(
+                "SELECT count(*) FROM work_subjects s JOIN authority_nodes n ON n.subject_id=s.subject_id",
+            );
+            assert_eq!(agents + topics, 1);
+            assert_eq!(a["reconciliation"]["linked_contributions"], agents * linked);
+            assert_eq!(a["reconciliation"]["linked_subjects"], topics * linked);
+            assert_eq!(count("SELECT count(*) FROM pragma_foreign_key_check"), 0);
+        }
+    }
 }
 
 const ITEMS: &str = "CREATE TABLE items (itemnumber int,biblionumber int,barcode text,homebranch text,holdingbranch text,itype text);";

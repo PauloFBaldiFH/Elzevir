@@ -250,3 +250,171 @@ fn mixed_dump_authority_review_and_writer_recheck_full_source_permissions() {
         0
     );
 }
+
+const LOCAL_AUTHORITY: &[u8] = br#"INSERT INTO names (payload, local_id) VALUES ('<record xmlns="http://www.loc.gov/MARC21/slim">
+      <leader>00000nz  a2200000n  4500</leader><controlfield tag="001">A</controlfield><controlfield tag="003">agency</controlfield>
+      <datafield tag="100" ind1="1" ind2=" "><subfield code="a">Authorized</subfield></datafield></record>','007');"#;
+fn local_document(sql: &[u8]) -> Result<authority::Document, String> {
+    let plan = serde_json::json!({"version":1,"reader":"mariadb_marcxml","source_sha256":authority::digest(sql),
+        "mariadb":{"table":"names","column":"payload"}, "local_references":{"marc21_9":"local_id"}});
+    authority::document(sql.to_vec(), Plan::parse(plan.to_string().as_bytes())?)
+}
+
+#[test]
+fn local_keys_are_framed_and_unique_across_statements() {
+    let document = local_document(LOCAL_AUTHORITY).unwrap();
+    assert!(document.original().ends_with(b"\x00\x00\x00\x03007"));
+    let duplicate = [LOCAL_AUTHORITY, LOCAL_AUTHORITY].concat();
+    let error = local_document(&duplicate).unwrap_err();
+    assert!(error.contains("duplicate local authority key"));
+    assert!(!error.contains("007"));
+}
+
+#[test]
+fn explicit_local_keys_reconcile_work_positions_only_in_the_selected_origin() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, db) = local_catalog(dir.path()).unwrap();
+    let document = local_document(LOCAL_AUTHORITY).unwrap();
+    let review = || store.readers().review_authorities(2, "first", &document);
+    let submit = |stamp| {
+        store
+            .submit_as(
+                2,
+                WriteCommand::ImportAuthorities(Box::new(authority::Command {
+                    origin: "first".into(),
+                    document: document.clone(),
+                    stamp,
+                })),
+            )
+            .unwrap()
+            .wait()
+    };
+    let before = review().unwrap();
+    import_local(&store, "second", "").unwrap();
+    assert_eq!(before, review().unwrap());
+    import_local(&store, "first", "").unwrap();
+    let current = review().unwrap();
+    assert_eq!(
+        current.reconciliation.unwrap().local_references.unwrap(),
+        elzevir_app::import::independent::LocalReferenceReview {
+            linked: 2,
+            already_linked: 0,
+            missing: 1
+        }
+    );
+    assert_eq!(current.linked, 2);
+    assert!(submit(before.stamp).is_err());
+    submit(current.stamp).unwrap();
+    let replay = review().unwrap();
+    assert_eq!(replay.linked, 0);
+    assert_eq!(
+        replay
+            .reconciliation
+            .unwrap()
+            .local_references
+            .unwrap()
+            .already_linked,
+        2
+    );
+    submit(replay.stamp).unwrap();
+    let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(
+        count(
+            "SELECT count(*) FROM contributions c JOIN authority_nodes n ON n.agent_id=c.agent_id JOIN terms t ON t.id=c.role WHERE t.code='ill' AND c.position=1"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            "SELECT count(*) FROM work_subjects s JOIN authority_nodes n ON n.subject_id=s.subject_id WHERE s.position=2"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            "SELECT count(*) FROM contributions c JOIN authority_nodes n ON n.agent_id=c.agent_id"
+        ),
+        1
+    );
+    assert_eq!(
+        count("SELECT count(*) FROM subject_identifiers WHERE value='(agency)A'"),
+        2
+    );
+    assert_eq!(count("SELECT count(*) FROM contribution_identifiers"), 0);
+}
+
+fn local_catalog(
+    dir: &std::path::Path,
+) -> Result<(ElzevirStore, rusqlite::Connection), Box<dyn std::error::Error>> {
+    let path = dir.join("db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)?;
+    let db = rusqlite::Connection::open(path)?;
+    db.execute_batch(
+        "INSERT INTO staff_accounts(id,login,password_hash) VALUES(2,'person','disabled');
+         INSERT INTO staff_permissions VALUES(2,'cataloguing'),(2,'staff_interface'),(2,'patrons'),(2,'circulation');"
+    )?;
+    Ok((store, db))
+}
+
+fn import_local(
+    store: &ElzevirStore,
+    origin: &str,
+    extra: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use elzevir_app::import::{ImportOptions, import_marcxml};
+    let xml = format!(
+        r#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader>
+        <datafield tag="245" ind1="0" ind2="0"><subfield code="a">Title</subfield></datafield>
+        <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Shared</subfield><subfield code="9">007</subfield><subfield code="4">ill</subfield>{extra}</datafield>
+        <datafield tag="100" ind1="1" ind2=" "><subfield code="a">Shared</subfield><subfield code="9">7</subfield></datafield>
+        <datafield tag="653" ind1=" " ind2=" "><subfield code="a">One</subfield><subfield code="a">Two</subfield></datafield>
+        <datafield tag="600" ind1="1" ind2="0"><subfield code="a">Shared</subfield><subfield code="9">007</subfield><subfield code="0">(agency)A</subfield></datafield>
+        </record>"#
+    );
+    let options = ImportOptions {
+        origin: Some(origin.into()),
+        ..Default::default()
+    };
+    assert_eq!(import_marcxml(xml.as_bytes(), store, &options)?.imported, 1);
+    Ok(())
+}
+
+#[test]
+fn local_reconciliation_refuses_conflicts_ambiguity_and_edits() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, db) = local_catalog(dir.path()).unwrap();
+    let document = local_document(LOCAL_AUTHORITY).unwrap();
+    import_local(&store, "second", "").unwrap();
+    for (origin, extra, reason) in [
+        (
+            "repeated",
+            r#"<subfield code="9">007</subfield>"#,
+            "repeated",
+        ),
+        (
+            "name-title",
+            r#"<subfield code="t">Title</subfield>"#,
+            "incompatible local contribution",
+        ),
+        (
+            "conflict",
+            r#"<subfield code="0">(agency)B</subfield>"#,
+            "conflicting typed",
+        ),
+    ] {
+        import_local(&store, origin, extra).unwrap();
+        let problem = store
+            .readers()
+            .review_authorities(2, origin, &document)
+            .unwrap_err();
+        assert!(problem.contains(reason));
+        assert!(!problem.contains("007"));
+    }
+    db.execute("UPDATE works SET row_version=row_version+1 WHERE id IN (SELECT i.work_id FROM instances i JOIN original_records o ON i.id=o.instance_id WHERE o.origin='second')",[]).unwrap();
+    assert!(
+        store
+            .readers()
+            .review_authorities(2, "second", &document)
+            .is_err()
+    );
+}
