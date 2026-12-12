@@ -1,0 +1,45 @@
+pref	IndependentBranches	0
+pref	RealTimeHoldsQueue	0
+pref	CataloguingLog	1
+job	free record	FICT-R01	1
+deleted	free record	FICT-R01
+record	free record	Registro ficticio (free record)	deleted
+gone	free record	Registro ficticio (free record)
+metadata	free record	Registro ficticio (free record)	Registro ficticio (free record)
+ended	free record	Registro ficticio (free record)	1	1
+job	one of two listed	FICT-R02	1
+deleted	one of two listed	FICT-R02
+record	one of two listed	Registro ficticio (one of two listed)	kept
+job	both listed	FICT-R05 FICT-R04	1
+deleted	both listed	FICT-R04
+deleted	both listed	FICT-R05
+record	both listed	Registro ficticio (both listed)	deleted
+gone	both listed	Registro ficticio (both listed)
+metadata	both listed	Registro ficticio (both listed)	Registro ficticio (both listed)
+job	one refused	FICT-R06 FICT-R07	1
+deleted	one refused	FICT-R07
+refused	one refused	FICT-R06	book_on_loan
+record	one refused	Registro ficticio (one refused)	kept
+job	two records, listed backwards	FICT-R09 FICT-R08	1
+deleted	two records, listed backwards	FICT-R08
+deleted	two records, listed backwards	FICT-R09
+record	two records, listed backwards	Registro ficticio (two records, listed backwards) X	deleted
+record	two records, listed backwards	Registro ficticio (two records, listed backwards) Y	deleted
+gone	two records, listed backwards	Registro ficticio (two records, listed backwards) X
+metadata	two records, listed backwards	Registro ficticio (two records, listed backwards) X	Registro ficticio (two records, listed backwards) X
+gone	two records, listed backwards	Registro ficticio (two records, listed backwards) Y
+metadata	two records, listed backwards	Registro ficticio (two records, listed backwards) Y	Registro ficticio (two records, listed backwards) Y
+job	with a subscription	FICT-R10	1
+deleted	with a subscription	FICT-R10
+record	with a subscription	Registro ficticio (with a subscription)	deleted
+gone	with a subscription	Registro ficticio (with a subscription)
+metadata	with a subscription	Registro ficticio (with a subscription)	Registro ficticio (with a subscription)
+job	host of a part	FICT-R11	1
+deleted	host of a part	FICT-R11
+record	host of a part	Registro ficticio (host of a part) host	deleted
+record	host of a part	Registro ficticio (host of a part) part	kept
+gone	host of a part	Registro ficticio (host of a part) host
+metadata	host of a part	Registro ficticio (host of a part) host	Registro ficticio (host of a part) host
+job	not asked	FICT-R13	0
+deleted	not asked	FICT-R13
+record	not asked	Registro ficticio (not asked)	kept
