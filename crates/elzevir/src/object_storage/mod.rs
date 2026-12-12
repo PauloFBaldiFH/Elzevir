@@ -168,6 +168,7 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
     }
 }
 fn save_target(dir: &Path, t: &Target, password: &[u8]) -> Result<(), String> {
+    let _guard = settings_lock(dir)?;
     let secret_dir = dir.join(CREDENTIALS);
     crate::backup_cli::make_directory(&secret_dir)?;
     crate::private_record::publish(
@@ -175,6 +176,39 @@ fn save_target(dir: &Path, t: &Target, password: &[u8]) -> Result<(), String> {
         &secret_dir.join(format!("webdav-{}", t.binding())),
         password,
     )?;
+    publish_target(dir, t)
+}
+
+fn settings_lock(dir: &Path) -> Result<File, String> {
+    let path = dir.join("object-storage.lock");
+    if path
+        .try_exists()
+        .map_err(|_| "Cannot inspect the storage lock.")?
+    {
+        crate::backup_archive::regular(&path)?;
+    }
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|_| "Cannot open the storage lock.")?;
+    file.try_lock()
+        .map_err(|_| "Storage settings are being edited.")?;
+    Ok(file)
+}
+
+pub(crate) fn set_daily(dir: &Path, binding: &str, enabled: bool) -> Result<(), String> {
+    let _guard = settings_lock(dir)?;
+    let mut current = target(dir)?;
+    if current.binding() != binding || current.copy_daily_backups == enabled {
+        return Err("Review the updated WebDAV settings.".into());
+    }
+    current.copy_daily_backups = enabled;
+    publish_target(dir, &current)
+}
+
+fn publish_target(dir: &Path, t: &Target) -> Result<(), String> {
     crate::private_record::publish(
         dir,
         &dir.join(PUBLIC),
@@ -541,6 +575,33 @@ mod tests {
         assert!(get(&op, &digest, &second).await.is_err());
         assert!(!second.exists());
         assert!(put(&op, data, &digest).await.is_err());
+    }
+
+    #[test]
+    fn daily_changes_preserve_credentials_and_reject_a_replaced_destination() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let mut folder = Target {
+            endpoint: "https://example.org/first".into(),
+            username: "library".into(),
+            copy_daily_backups: false,
+        };
+        save_target(root, &folder, b"fixture").unwrap();
+        let binding = folder.binding();
+        set_daily(root, &binding, true).unwrap();
+        assert_eq!(daily_binding(root).as_ref(), Some(&binding));
+        assert!(set_daily(root, &binding, true).is_err());
+        set_daily(root, &binding, false).unwrap();
+        assert!(daily_binding(root).is_none());
+        assert_eq!(
+            std::fs::read(root.join(CREDENTIALS).join(format!("webdav-{binding}"))).unwrap(),
+            b"fixture"
+        );
+        folder.endpoint.push_str("/other");
+        save_target(root, &folder, b"second").unwrap();
+        assert!(set_daily(root, &binding, true).is_err());
+        assert!(daily_binding(root).is_none());
+        assert_eq!(target(root).unwrap().binding(), folder.binding());
     }
 
     #[test]

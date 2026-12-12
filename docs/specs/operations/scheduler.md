@@ -36,3 +36,8 @@ folder without this option authorizes manual copies only. A due local schedule
 records a separate upload request for the exact archive and destination. The
 worker rechecks authorization and uses the manual OpenDAL size limit and digest
 receipt. A failed upload leaves the local backup result intact.
+
+Schedules lets an operator enable or pause the daily WebDAV copy for an
+already authorized folder. Confirmation shows the account and folder. Changes
+to the destination or its daily setting invalidate an open review. Pausing
+leaves local scheduling and manual copies available.

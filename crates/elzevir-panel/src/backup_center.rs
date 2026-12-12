@@ -58,6 +58,7 @@ pub(crate) enum Command {
     Provider(crate::provider_picker::Name),
     ClearFilter,
     NewPlan(u128),
+    DailyWebdav,
     SelectSchedule(u128),
     RunSchedule(u128),
     EditSchedule(u128, bool),
@@ -181,6 +182,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
             panel.access_notice = None;
         }
         Command::NewPlan(id) => crate::cloud_view::choose_connection(panel, id),
+        Command::DailyWebdav => crate::schedule_view::review_daily(panel),
         Command::SelectSchedule(id) => {
             panel.backups.schedule = ops.and_then(|o| schedule_target(o, id));
             panel.access_notice = None;
@@ -498,24 +500,30 @@ fn footer(
             ],
         );
     } else if panel.backups.page == BackupPage::Schedules {
-        ui.buttons(
-            area,
-            &[
-                (
-                    "schedule-edit",
-                    key('s'),
-                    Variant::Primary,
-                    online && ops.is_some_and(|o| o.keep.is_some()) && !panel.diagnostics.pending,
-                ),
-                (
-                    "bc-cloud",
-                    go(BackupPage::Connections),
-                    Variant::Secondary,
-                    true,
-                ),
-                back,
-            ],
-        );
+        let writable =
+            online && ops.is_some_and(|o| o.keep.is_some()) && !panel.diagnostics.pending;
+        let mut buttons = vec![("schedule-edit", key('s'), Variant::Primary, writable)];
+        if let Some(o) = ops.filter(|o| o.object_destination.is_some()) {
+            let label = if o.daily_webdav.is_some() {
+                "dav-pause"
+            } else {
+                "dav-enable"
+            };
+            buttons.push((
+                label,
+                Action::Backup(Command::DailyWebdav),
+                Variant::Secondary,
+                writable,
+            ));
+        }
+        buttons.push((
+            "bc-cloud",
+            go(BackupPage::Connections),
+            Variant::Secondary,
+            true,
+        ));
+        buttons.push(back);
+        ui.buttons(area, &buttons);
     } else if panel.backups.page == BackupPage::Result {
         result_footer(ui, area, panel, ops);
     } else {

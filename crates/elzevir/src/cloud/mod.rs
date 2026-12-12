@@ -391,6 +391,10 @@ pub(crate) enum Action {
         binding: String,
         folder: PathBuf,
     },
+    DailyWebdav {
+        binding: String,
+        enabled: bool,
+    },
     StoreObject {
         id: String,
         binding: String,
@@ -461,6 +465,10 @@ pub(crate) fn execute(
             require_limited_account()?;
             return crate::object_storage::recover_copy(directory, id, binding, folder);
         }
+        Action::DailyWebdav { binding, enabled } => {
+            require_limited_account()?;
+            return crate::object_storage::set_daily(directory, binding, *enabled);
+        }
         Action::StoreObject { id, binding } => {
             require_limited_account()?;
             return crate::object_storage::send_backup(directory, id, binding, progress.as_ref());
@@ -496,6 +504,7 @@ fn execute_with(
 ) -> Result<(), String> {
     match action {
         Action::RecoverObject { .. }
+        | Action::DailyWebdav { .. }
         | Action::StoreObject { .. }
         | Action::SendGroup { .. }
         | Action::Remote { .. }
@@ -1127,6 +1136,12 @@ pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Act
             id: id.clone(),
             binding: binding.clone(),
             folder: folder.into(),
+        },
+        Panel::DailyWebdav {
+            binding, enabled, ..
+        } => Action::DailyWebdav {
+            binding: binding.clone(),
+            enabled: *enabled,
         },
         Panel::StoreObject { id, binding, .. } => Action::StoreObject {
             id: id.clone(),
