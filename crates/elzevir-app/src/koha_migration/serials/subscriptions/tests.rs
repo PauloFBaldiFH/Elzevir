@@ -339,14 +339,15 @@ fn irregular_positions_and_languages_are_read_as_koha_writes_them() {
     assert_eq!(length([0, -1, 0]), None);
 }
 
-/// history-and-alerts.md, item 30: requests of type `issue` go to the subscription they
-/// name, in Koha's order; others are listed by `alertid`. A letter turns alerts on, and
+/// history-and-alerts.md, item 30: requests of type `issue` or none (Koha 26.05 writes
+/// none) go to the subscription they name, in Koha's order; others are listed by
+/// `alertid`. A letter turns alerts on, and
 /// one that is not `SERIAL_ALERT` is listed.
 #[test]
 fn alert_requests_and_letters_come_with_their_subscription() {
     let alerts = "CREATE TABLE `alert` (`alertid` int, `borrowernumber` int,
   `type` varchar(10), `externalid` varchar(20));
-INSERT INTO `alert` VALUES (3,1,'issue','1'),(1,2,'issue','1'),(2,1,'issue','2'),
+INSERT INTO `alert` VALUES (3,1,'','1'),(1,2,'issue','1'),(2,1,'issue','2'),
   (4,1,'virtual','1'),(5,1,'issue','77'),(6,1,'issue','9'),(7,1,'issue',''),(8,0,'issue','1');";
     let (batch, read) = read_with(
         &[

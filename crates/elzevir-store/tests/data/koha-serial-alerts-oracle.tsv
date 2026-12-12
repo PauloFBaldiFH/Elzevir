@@ -1,0 +1,133 @@
+biblionumber	22580
+subscription	A	1
+subscription	B	2
+patron	FICAL01	5035	email	A	B
+patron	FICAL02	5036	email	A
+patron	FICAL03	5037	no-email	A
+patron	FICAL04	5038	email	B
+sql	CREATE TABLE `branches` (`branchcode` text, `branchname` text, `branchemail` text);
+sql	INSERT INTO `branches` VALUES ('FIC','Biblioteca Ficticia','biblioteca@example.org');
+sql	CREATE TABLE `categories` (`categorycode` text, `description` text, `enrolmentperiod` text, `category_type` text);
+sql	INSERT INTO `categories` VALUES ('FICAL','Leitor ficticio','12','A');
+sql	CREATE TABLE `borrowers` (`borrowernumber` text, `cardnumber` text, `surname` text, `firstname` text, `email` text, `branchcode` text, `categorycode` text, `dateenrolled` text, `dateexpiry` text);
+sql	INSERT INTO `borrowers` VALUES ('5035','FICAL01','Souza','Ana','ana@example.org','FIC','FICAL','2025-01-01','2027-12-31'),('5036','FICAL02','Lima','Bia','bia@example.org','FIC','FICAL','2025-01-01','2027-12-31'),('5037','FICAL03','Rocha','Caio','','FIC','FICAL','2025-01-01','2027-12-31'),('5038','FICAL04','Dias','Duda','duda@example.org','FIC','FICAL','2025-01-01','2027-12-31');
+sql	CREATE TABLE `subscription_frequencies` (`id` text, `description` text, `displayorder` text, `unit` text, `unitsperissue` text, `issuesperunit` text);
+sql	INSERT INTO `subscription_frequencies` VALUES ('1','1/month','2','month','1','1'),('2','1/week','1','week','1','1'),('3','Every ten days','2','day','10','1'),('4','Twice a month',NULL,'month','1','2'),('5','Irregular','3',NULL,'1','1'),('6','Two every two weeks','4','week','2','2'),('7','Monthly','5','month','1','1');
+sql	CREATE TABLE `subscription_numberpatterns` (`id` text, `label` text, `displayorder` text, `description` text, `numberingmethod` text, `label1` text, `add1` text, `every1` text, `whenmorethan1` text, `setto1` text, `numbering1` text, `label2` text, `add2` text, `every2` text, `whenmorethan2` text, `setto2` text, `numbering2` text, `label3` text, `add3` text, `every3` text, `whenmorethan3` text, `setto3` text, `numbering3` text);
+sql	INSERT INTO `subscription_numberpatterns` VALUES ('10','Volume, Number, Issue','2','Volume Number Issue 1','Vol. {X}, Number {Y}, Issue {Z}','Volume','1','48','99999','1',NULL,'Number','1','4','12','1',NULL,'Issue','1','1','4','1',NULL),('11','Number','1','Simple Numbering method','No. {X}','Number','1','1','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('12','Year, volume and number',NULL,NULL,'Year {Year}, vol. {X}, no. {Y}','Volume','1','6','99999','1',NULL,'Number','1','1','6','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL),('13','Counting down','2','Fewer each time','Issue {X}','Left','-1','1','10','10',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('14','Odd numbers','3',NULL,'No. {X}','Number','2','0','9','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('15','Weekly word','4',NULL,'No. {X} {Week}','Number','1','1','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'Unused','5','1','99999','1',NULL),('16','Blank counter','5',NULL,'Issue {X} of {Month}/{Day}',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('17','Seasonal','4','Season Year','{X} {Y}','Season','1','1','3','0','season','Year','1','4','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+sql	CREATE TABLE `subscription` (`subscriptionid` text, `biblionumber` text, `librarian` text, `branchcode` text, `location` text, `ccode` text, `serialsadditems` text, `callnumber` text, `notes` text, `internalnotes` text, `periodicity` text, `numberpattern` text, `locale` text, `lastvalue1` text, `lastvalue2` text, `lastvalue3` text, `innerloop1` text, `innerloop2` text, `innerloop3` text, `countissuesperunit` text, `firstacquidate` text, `startdate` text, `numberlength` text, `weeklength` text, `monthlength` text, `enddate` text, `graceperiod` text, `irregularity` text, `skip_serialseq` text, `closed` text, `manualhistory` text, `staffdisplaycount` text, `opacdisplaycount` text, `letter` text);
+sql	INSERT INTO `subscription` VALUES ('1','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'7','11','en','1',NULL,NULL,'0','0','0','1','2025-01-15','2025-01-15','12','0','0','2026-01-15','0','','0','0','0',NULL,NULL,'SERIAL_ALERT'),('2','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'7','11','en','1',NULL,NULL,'0','0','0','1','2025-01-15','2025-01-15','12','0','0','2026-01-15','0','','0','0','0',NULL,NULL,NULL);
+sql	CREATE TABLE `serial` (`serialid` text, `biblionumber` text, `subscriptionid` text, `serialseq` text, `serialseq_x` text, `serialseq_y` text, `serialseq_z` text, `status` text, `planneddate` text, `publisheddate` text, `publisheddatetext` text, `notes` text, `claimdate` text, `claims_count` text, `routingnotes` text);
+sql	INSERT INTO `serial` VALUES ('1','22580','1','No. 1','1',NULL,NULL,'1','2025-01-15','2025-01-15',NULL,NULL,NULL,'0',NULL),('2','22580','2','No. 1','1',NULL,NULL,'1','2025-01-15','2025-01-15',NULL,NULL,NULL,'0',NULL);
+sql	CREATE TABLE `subscriptionhistory` (`subscriptionid` text, `histstartdate` text, `histenddate` text, `missinglist` text, `recievedlist` text, `opacnote` text, `librariannote` text);
+sql	INSERT INTO `subscriptionhistory` VALUES ('1','2025-01-15',NULL,'','',NULL,NULL),('2','2025-01-15',NULL,'','',NULL,NULL);
+sql	CREATE TABLE `alert` (`alertid` text, `borrowernumber` text, `type` text, `externalid` text);
+sql	INSERT INTO `alert` VALUES ('1','5035','','1'),('2','5035','','2'),('3','5036','','1'),('4','5037','','1'),('5','5038','','2');
+alert	1	issue	No. 1	SERIAL_ALERT
+mail	1	FICAL01	Novo problema de série já está disponível
+mail	1	FICAL02	Novo problema de série já está disponível
+step	1	A	1	2	No. 1	2025-01-15	2025-01-15
+issue	1	A	No. 1	2	2025-01-15	2025-01-15
+issue	1	A	No. 2	1	2025-02-15	2025-02-15
+step	2	A	1	3	No. 2	2025-02-15	2025-02-15
+issue	2	A	No. 1	2	2025-01-15	2025-01-15
+issue	2	A	No. 2	3	2025-02-15	2025-02-15
+issue	2	A	No. 3	1	2025-03-15	2025-03-15
+alert	3	issue	No. 3	SERIAL_ALERT
+mail	3	FICAL01	Novo problema de série já está disponível
+mail	3	FICAL02	Novo problema de série já está disponível
+step	3	A	1	2	No. 3	2025-03-15	2025-03-15
+issue	3	A	No. 1	2	2025-01-15	2025-01-15
+issue	3	A	No. 2	3	2025-02-15	2025-02-15
+issue	3	A	No. 3	2	2025-03-15	2025-03-15
+issue	3	A	No. 4	1	2025-04-15	2025-04-15
+step	4	A	3	2	No. 2	2025-02-15	2025-02-15
+issue	4	A	No. 1	2	2025-01-15	2025-01-15
+issue	4	A	No. 2	2	2025-02-15	2025-02-15
+issue	4	A	No. 3	2	2025-03-15	2025-03-15
+issue	4	A	No. 4	1	2025-04-15	2025-04-15
+step	5	A	1	41	No. 4	2025-04-15	2025-04-15
+issue	5	A	No. 1	2	2025-01-15	2025-01-15
+issue	5	A	No. 2	2	2025-02-15	2025-02-15
+issue	5	A	No. 3	2	2025-03-15	2025-03-15
+issue	5	A	No. 4	41	2025-04-15	2025-04-15
+issue	5	A	No. 5	1	2025-05-15	2025-05-15
+step	6	A	41	2	No. 4	2025-04-15	2025-04-15
+issue	6	A	No. 1	2	2025-01-15	2025-01-15
+issue	6	A	No. 2	2	2025-02-15	2025-02-15
+issue	6	A	No. 3	2	2025-03-15	2025-03-15
+issue	6	A	No. 4	2	2025-04-15	2025-04-15
+issue	6	A	No. 5	1	2025-05-15	2025-05-15
+step	7	A	new	2	Suplemento 1	2025-05-01	2025-05-01
+issue	7	A	No. 1	2	2025-01-15	2025-01-15
+issue	7	A	No. 2	2	2025-02-15	2025-02-15
+issue	7	A	No. 3	2	2025-03-15	2025-03-15
+issue	7	A	No. 4	2	2025-04-15	2025-04-15
+issue	7	A	No. 5	1	2025-05-15	2025-05-15
+issue	7	A	Suplemento 1	2	2025-05-01	2025-05-01
+generate	8	A	2
+alert	8	issue	No. 5	SERIAL_ALERT
+mail	8	FICAL01	Novo problema de série já está disponível
+mail	8	FICAL02	Novo problema de série já está disponível
+alert	8	issue	No. 6	SERIAL_ALERT
+mail	8	FICAL01	Novo problema de série já está disponível
+mail	8	FICAL02	Novo problema de série já está disponível
+issue	8	A	No. 1	2	2025-01-15	2025-01-15
+issue	8	A	No. 2	2	2025-02-15	2025-02-15
+issue	8	A	No. 3	2	2025-03-15	2025-03-15
+issue	8	A	No. 4	2	2025-04-15	2025-04-15
+issue	8	A	No. 5	2	2025-05-15	2025-05-15
+issue	8	A	Suplemento 1	2	2025-05-01	2025-05-01
+issue	8	A	No. 6	2	2025-06-15	2025-06-15
+issue	8	A	No. 7	1	2025-07-15	2025-07-15
+generate	9	A	
+issue	9	A	No. 1	2	2025-01-15	2025-01-15
+issue	9	A	No. 2	2	2025-02-15	2025-02-15
+issue	9	A	No. 3	2	2025-03-15	2025-03-15
+issue	9	A	No. 4	2	2025-04-15	2025-04-15
+issue	9	A	No. 5	2	2025-05-15	2025-05-15
+issue	9	A	Suplemento 1	2	2025-05-01	2025-05-01
+issue	9	A	No. 6	2	2025-06-15	2025-06-15
+issue	9	A	No. 7	3	2025-07-15	2025-07-15
+issue	9	A	No. 8	1	2025-08-15	2025-08-15
+step	10	A	3	7	No. 7	2025-07-15	2025-07-15
+issue	10	A	No. 1	2	2025-01-15	2025-01-15
+issue	10	A	No. 2	2	2025-02-15	2025-02-15
+issue	10	A	No. 3	2	2025-03-15	2025-03-15
+issue	10	A	No. 4	2	2025-04-15	2025-04-15
+issue	10	A	No. 5	2	2025-05-15	2025-05-15
+issue	10	A	Suplemento 1	2	2025-05-01	2025-05-01
+issue	10	A	No. 6	2	2025-06-15	2025-06-15
+issue	10	A	No. 7	7	2025-07-15	2025-07-15
+issue	10	A	No. 8	1	2025-08-15	2025-08-15
+step	11	A	7	2	No. 7	2025-07-15	2025-07-15
+issue	11	A	No. 1	2	2025-01-15	2025-01-15
+issue	11	A	No. 2	2	2025-02-15	2025-02-15
+issue	11	A	No. 3	2	2025-03-15	2025-03-15
+issue	11	A	No. 4	2	2025-04-15	2025-04-15
+issue	11	A	No. 5	2	2025-05-15	2025-05-15
+issue	11	A	Suplemento 1	2	2025-05-01	2025-05-01
+issue	11	A	No. 6	2	2025-06-15	2025-06-15
+issue	11	A	No. 7	2	2025-07-15	2025-07-15
+issue	11	A	No. 8	1	2025-08-15	2025-08-15
+alert	12	issue	No. 8	SERIAL_ALERT
+mail	12	FICAL01	Novo problema de série já está disponível
+mail	12	FICAL02	Novo problema de série já está disponível
+step	12	A	1	2	No. 8	2025-08-15	2025-08-15
+issue	12	A	No. 1	2	2025-01-15	2025-01-15
+issue	12	A	No. 2	2	2025-02-15	2025-02-15
+issue	12	A	No. 3	2	2025-03-15	2025-03-15
+issue	12	A	No. 4	2	2025-04-15	2025-04-15
+issue	12	A	No. 5	2	2025-05-15	2025-05-15
+issue	12	A	Suplemento 1	2	2025-05-01	2025-05-01
+issue	12	A	No. 6	2	2025-06-15	2025-06-15
+issue	12	A	No. 7	2	2025-07-15	2025-07-15
+issue	12	A	No. 8	2	2025-08-15	2025-08-15
+issue	12	A	No. 9	1	2025-09-15	2025-09-15
+step	13	B	1	2	No. 1	2025-01-15	2025-01-15
+issue	13	B	No. 1	2	2025-01-15	2025-01-15
+issue	13	B	No. 2	1	2025-02-15	2025-02-15
+generate	14	B	1
+issue	14	B	No. 1	2	2025-01-15	2025-01-15
+issue	14	B	No. 2	2	2025-02-15	2025-02-15
+issue	14	B	No. 3	1	2025-03-15	2025-03-15

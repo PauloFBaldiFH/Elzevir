@@ -10,8 +10,9 @@ use serde::{Deserialize, Serialize};
 use super::super::super::dump::{Row, Table};
 use super::super::super::{KohaPlan, number, text};
 
-/// The `type` of a request for new issues of a subscription, the only one Koha 26.05
-/// writes.
+/// The `type` older Koha versions wrote on a request for new issues of a subscription;
+/// Koha 26.05's `add_subscriber` leaves it empty, and its `subscribers` reads every row of
+/// the subscription whatever the type.
 const ISSUE: &str = "issue";
 
 /// A row of `alert` as the dump has it.
@@ -54,9 +55,9 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
     }
 }
 
-/// The requests of type `issue` by the subscription they name, in Koha's order, and the
-/// `alertid`s of the rest, sorted: another type, no patron, or a subscription that is
-/// not among `subscriptions` (item 30).
+/// The requests for new issues (`type` empty or `issue`) by the subscription they name, in
+/// Koha's order, and the `alertid`s of the rest, sorted: another type, no patron, or a
+/// subscription that is not among `subscriptions` (item 30).
 pub(super) fn by_subscription(
     rows: &[KohaAlertRow],
     subscriptions: &BTreeSet<u64>,
@@ -66,7 +67,7 @@ pub(super) fn by_subscription(
     let mut kept: BTreeMap<u64, Vec<KohaAlert>> = BTreeMap::new();
     let mut left = Vec::new();
     for row in sorted {
-        let subscription = (row.kind.as_deref() == Some(ISSUE))
+        let subscription = matches!(row.kind.as_deref(), None | Some(ISSUE))
             .then(|| number(row.external.as_deref()))
             .flatten()
             .filter(|id| subscriptions.contains(id));
