@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/labels.md, items 54 to 58). Building and changing batches needs the
 //! cataloguing permission, not the Labels and cards one (item 58).
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -11,13 +12,13 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::label_batches::{
-    BatchPage, BatchSummary, LabelBatchCommand, LabelBatchError, LabelBatchId, LabelBatchOutput,
-    LabelBatchRefusal, LabelBatches, MAX_DESCRIPTION,
+    BatchPage, BatchSummary, EntryId, LabelBatchCommand, LabelBatchError, LabelBatchId,
+    LabelBatchOutput, LabelBatchRefusal, LabelBatches, MAX_DESCRIPTION,
 };
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{
-    BatchEntryRow, BatchPageLink, BatchRow, I18n, Notice, StaffLabelBatch, StaffLabelBatchNew,
-    StaffLabelBatches,
+    BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, I18n, Notice, StaffLabelBatch,
+    StaffLabelBatchNew, StaffLabelBatches,
 };
 use serde::Deserialize;
 
@@ -37,6 +38,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(LIST, get(list))
         .route("/equipe/etiquetas/lotes/novo", get(new).post(add))
         .route("/equipe/etiquetas/lotes/{id}", get(show).post(change))
+        .merge(crate::label_batch_entries::routes())
 }
 
 /// Whether the operator may build and print batches (item 58).
@@ -46,7 +48,7 @@ pub(crate) fn keeps_batches(state: &AppState, session: &ActiveSession) -> bool {
 
 /// The signed-in operator with cataloguing and the store, or the answer that ends the
 /// request (item 58).
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn LabelBatches>), Box<Response>> {
@@ -62,7 +64,7 @@ fn open(
     Ok((session, batches))
 }
 
-fn page_of(id: LabelBatchId) -> String {
+pub(crate) fn page_of(id: LabelBatchId) -> String {
     format!("{LIST}/{}", id.0)
 }
 
@@ -186,7 +188,7 @@ fn description(posted: &Posted) -> Option<String> {
 }
 
 /// What a refusal says (item 57).
-fn refusal_text(t: &I18n, refusal: LabelBatchRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: LabelBatchRefusal) -> String {
     match refusal {
         LabelBatchRefusal::UnknownBatch(_) => t.get("label-batches-error-gone"),
         LabelBatchRefusal::TooMany { has, adding } => t.get_numbers(
@@ -205,7 +207,7 @@ fn refusal_text(t: &I18n, refusal: LabelBatchRefusal) -> String {
 }
 
 /// Applies `command` as the operator.
-async fn submit(
+pub(crate) async fn submit(
     session: &ActiveSession,
     batches: Arc<dyn LabelBatches>,
     command: LabelBatchCommand,
@@ -282,7 +284,7 @@ pub(crate) struct ShowParams {
 }
 
 /// Reads page `page` of a batch: 404 when there is none.
-async fn read(
+pub(crate) async fn read(
     batches: Arc<dyn LabelBatches>,
     id: LabelBatchId,
     page: usize,
@@ -295,13 +297,23 @@ async fn read(
 }
 
 /// What the batch screen shows besides the batch.
-struct Shown {
-    notices: Vec<Notice>,
-    description: Option<String>,
-    confirm_delete: bool,
+#[derive(Default)]
+pub(crate) struct Shown {
+    pub(crate) notices: Vec<Notice>,
+    /// The description typed before a refusal.
+    pub(crate) description: Option<String>,
+    pub(crate) confirm_delete: bool,
+    /// The entries left checked, after a move (item 57).
+    pub(crate) selected: BTreeSet<EntryId>,
+    /// The list box: the lines no Item answered, for correction (item 55).
+    pub(crate) list: String,
+    /// Whether the list holds Item numbers.
+    pub(crate) numbers: bool,
+    /// What the last addition by list did.
+    pub(crate) added: Option<BatchAdded>,
 }
 
-fn batch_page(
+pub(crate) fn batch_page(
     state: &AppState,
     session: &ActiveSession,
     batch: &BatchPage,
@@ -356,6 +368,8 @@ fn batch_page(
             .entries
             .iter()
             .map(|entry| BatchEntryRow {
+                entry: entry.entry.0,
+                checked: shown.selected.contains(&entry.entry),
                 position: entry.position,
                 title: entry.title.clone(),
                 call_number: entry.call_number.clone().unwrap_or_default(),
@@ -365,7 +379,11 @@ fn batch_page(
             })
             .collect(),
         pages: links,
+        page: batch.page,
         confirm_delete: shown.confirm_delete,
+        list: shown.list,
+        numbers: shown.numbers,
+        added: shown.added,
     })
 }
 
@@ -391,8 +409,7 @@ async fn show(
         .unwrap_or_default();
     let shown = Shown {
         notices,
-        description: None,
-        confirm_delete: false,
+        ..Shown::default()
     };
     batch_page(&state, &session, &batch, shown)
 }
@@ -425,9 +442,8 @@ async fn change(
                 Err(response) => return *response,
             };
             let shown = Shown {
-                notices: Vec::new(),
-                description: None,
                 confirm_delete: true,
+                ..Shown::default()
             };
             return batch_page(&state, &session, &batch, shown);
         }
@@ -450,7 +466,7 @@ async fn change(
             let shown = Shown {
                 notices: vec![refused(refusal_text(t, refusal))],
                 description: Some(posted.description),
-                confirm_delete: false,
+                ..Shown::default()
             };
             batch_page(&state, &session, &batch, shown)
         }

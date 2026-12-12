@@ -76,6 +76,7 @@ mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod label_batch_entries;
 mod label_batches;
 mod label_design_form;
 mod label_design_preview;
