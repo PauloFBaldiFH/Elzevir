@@ -1350,6 +1350,7 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .draft-title { font-weight: 600; }
 .draft-details, .draft-isbns { font-size: 0.82rem; color: var(--text-muted); }
 .draft button[data-action="draft-approve"] { flex: none; font-weight: 700; color: var(--pill-text); }
+.photo-station { min-width: 0; overflow-wrap: anywhere; }
 .photo-station [data-comparison] { overflow-x: auto; margin-block: 12px; }
 .photo-station table { width: 100%; min-width: 28rem; table-layout: fixed; border-collapse: collapse; font-size: 0.88rem; }
 .photo-station caption { padding: 8px; text-align: start; font-weight: 700; }
