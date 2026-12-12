@@ -632,6 +632,7 @@ pub(crate) async fn save(
             auto_barcode,
             previous_loanable: state.inner.config.previous_issue_loanable,
         },
+        at: Some(crate::circulation::now(&state)),
     };
     match tokio::task::spawn_blocking(move || port.change(actor, change)).await {
         Ok(Ok(IssueOutput::Changed { added, items, .. })) => {

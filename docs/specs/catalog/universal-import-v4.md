@@ -238,8 +238,16 @@ dependencies present, M1 is open, M2 returned, and M3 pending because patron
 99 is missing. The operators table has zero targets in every selection.
 Numbers 01 and 02 deliberately appear in different types. The separate XML
 adds a variant, a source, and two reciprocal references between A1 and A2.
-The fixture and bibliographic rejection test can already run. The table
-above is the criterion for future evidence in the writer, CLI, and Staff.
+The sparse `mixed.sql` fixture tests dependency review. Its companion
+`native-combined.sql` supplies fictional names, XML, branch and policy
+codes, event times and statuses for native confirmation. It preserves the
+same identifiers and graph, including M3. The seven selections commit via
+Staff and replay through the CLI. Once registration 99 arrives in a separate
+import, confirming the original movement plan again adds only M3.
+
+```sh
+cargo test --locked -p elzevir --test staff_import combined_oracle
+```
 
 Phase 1d extends review of a private set with SQL tuple counts and item proposals in MARCXML reports. [Member selection, readers, and review criteria](structural-inventory.md)
 
@@ -758,6 +766,37 @@ rollback, and replay after a desk checkin with the following commands.
 cargo test --locked -p elzevir-app --test import_movements
 cargo test --locked -p elzevir --test staff_import movements_
 ```
+
+### Retrying circulation after a complementary import
+
+A missing scoped patron or item still refuses the whole selection by default.
+For a staged source that will be completed later, add
+`"defer_missing_references":true` to the movement plan before the first
+approval. This choice applies to every transport and is part of the receipt
+fingerprint. Review and confirmation report separate counts for events
+missing only a patron, only an item, or both. A fourth count covers other
+events held back for the same native item, including through another source
+key. Keeping an item's timeline together prevents a new open loan from
+blocking a deferred earlier return on replay.
+
+An absent reference grants no permission to guess a match, import an
+anonymous substitute, or suppress conflicts. Check all source intervals
+including those with an unresolved patron, grouping unknown items by their
+exact external key. Check known items against the current ledger and
+availability, even when their patron is missing. Invalid evidence, duplicate
+claims, overlapping intervals, changed receipts and other conflicts still
+refuse the whole selection. Bind the observed side of an incomplete pair
+and its version to the approval and recheck on the writer.
+
+Only events reported as ready enter the ledger and get receipts, together
+in the existing transaction. When pending events remain and nothing new can
+be written, offer review only. Staff must show pending work after a partial
+confirmation. Keep the original staged member and recipe for a new review
+after registering the missing entities under the same installation and
+namespaces. The same selection skips existing receipts and rechecks pending
+events against current permissions, versions and privacy settings. There is
+no automatic write or separate copy of unresolved personal data. Discarding
+the original ends the staged retry.
 
 ### Selecting circulation from a mixed SQL member
 

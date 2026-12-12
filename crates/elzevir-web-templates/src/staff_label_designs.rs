@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice, PrintChoice, PrintTab};
+use crate::{CardDesignRow, I18n, Notice, PrintChoice, PrintTab};
 
 /// One row of the list of designs (item 48).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -145,6 +145,8 @@ pub struct StaffLabelDesigns<'a> {
     pub notices: Vec<Notice>,
     /// The designs.
     pub rows: Vec<DesignRow>,
+    /// The card designs (patron-cards.md, item 25).
+    pub card_rows: Vec<CardDesignRow>,
 }
 
 /// One design's page (item 49).

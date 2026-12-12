@@ -274,6 +274,7 @@ fn settle(
         edit.published_on = Some("março de 2026".to_owned());
     }
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![IssueChange {
             issue: expected.id,

@@ -56,6 +56,8 @@ pub(super) async fn movements(
         Ok(BatchReply::Movements(r)) => session.page(
             &state,
             ImportView::Movements {
+                pending: !r.pending.is_empty(),
+                can_confirm: !confirmed && r.can_confirm(),
                 id,
                 revision: form.revision,
                 plan: form.plan,
@@ -66,6 +68,10 @@ pub(super) async fn movements(
                     ("import-movement-identified", r.identified),
                     ("import-movement-anonymous", r.anonymous),
                     ("import-movement-existing", r.already_imported),
+                    ("import-movement-missing-patron", r.pending.patron),
+                    ("import-movement-missing-item", r.pending.item),
+                    ("import-movement-missing-both", r.pending.both),
+                    ("import-movement-same-item", r.pending.same_item),
                 ],
             },
             StatusCode::OK,

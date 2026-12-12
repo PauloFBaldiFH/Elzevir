@@ -1001,6 +1001,81 @@ card-design-error-image-retired = Essa imagem está aposentada; reative-a para c
 card-design-error-unknown = Este modelo de carteirinha não existe mais.
 card-design-error-sheet-kind = A folha preferida de um modelo de carteirinha precisa ser uma folha de carteirinhas.
 card-design-error-field = Um campo adicional não é impresso na carteirinha ou não existe mais.
+card-design-error-no-image = Escolha uma imagem.
+card-designs-title = Modelos de carteirinha
+card-designs-hint = Um modelo de carteirinha diz o que a carteirinha do leitor mostra e onde: textos lidos do cadastro do leitor, o código de barras do número do cartão e as imagens da biblioteca, cada um posicionado a partir do canto superior esquerdo do cartão. Ele não descreve o papel, então imprime em qualquer folha de carteirinhas.
+card-designs-new = Novo modelo de carteirinha
+card-designs-empty = Nenhum modelo de carteirinha ainda.
+card-designs-elements = { $texts ->
+    [0] nenhum texto
+    [one] 1 texto
+   *[other] { $texts } textos
+}, { $barcodes ->
+    [0] sem código de barras
+   *[other] 1 código de barras
+}, { $images ->
+    [0] sem imagens
+    [one] 1 imagem
+   *[other] { $images } imagens
+}
+card-design-group-card = Cartão
+card-design-side = Lado
+card-design-side-front = Frente
+card-design-side-back = Verso
+card-design-unit-hint = Posições, larguras e alturas são escritas nesta unidade.
+card-design-date-language = Datas escritas em
+card-design-date-printer = O idioma de quem imprime
+card-design-date-en = Inglês (3/12/2027)
+card-design-date-pt-BR = Português (12/03/2027)
+card-design-outlines = Desenhar a borda de cada cartão (para impressões de teste)
+card-design-grid = Desenhar uma grade de referência sobre cada cartão (para posicionar elementos numa impressão de teste)
+card-design-elements-hint = Os elementos são impressos nesta ordem, então um elemento posterior sai por cima de um anterior. Cada um é posicionado a partir do canto superior esquerdo do cartão: um texto pela linha de base da primeira linha, o código de barras e uma imagem pelo canto superior esquerdo. O que cair fora do cartão não é impresso.
+card-design-element = Elemento { $number }: { $kind }
+card-design-kind-text = texto
+card-design-kind-barcode = código de barras
+card-design-kind-image = imagem
+card-design-add-text = Adicionar um texto
+card-design-add-barcode = Adicionar o código de barras
+card-design-add-image = Adicionar uma imagem
+card-design-across = Horizontal
+card-design-down = Vertical
+card-design-width = Largura (vazio: até a borda direita)
+card-design-align = Alinhamento
+card-design-barcode-width = Largura (milésimos do cartão)
+card-design-bar-height = Altura das barras (milésimos do cartão)
+card-design-number = Imprimir o número sob as barras
+card-design-image = Imagem
+card-design-image-none = (escolha uma imagem)
+card-design-height = Altura
+card-part-full-name = Nome completo
+card-part-given-name = Nome
+card-part-surname = Sobrenome
+card-part-card-number = Número do cartão
+card-part-category = Categoria
+card-part-home-branch = Unidade
+card-part-enrolled-on = Inscrito em
+card-part-expires-on = Válido até
+card-design-preview-note = Uma página de { $sheet }, preenchida com leitores fictícios de exemplo. A grade de referência sempre aparece aqui.
+card-design-warning-barcode = Um número de cartão de exemplo não pode ser impresso com este tipo de código de barras.
+card-design-warning-cut = Algum texto não cabe no máximo de linhas e é cortado. Dê mais linhas, mais largura ou um tamanho menor.
+card-design-warning-outside = Um elemento está inteiramente fora do cartão, então não é impresso.
+card-design-warning-no-image = Um elemento de imagem aponta para uma imagem que não existe mais.
+card-sample-field = Exemplo
+card-sample-1-given-name = Beatriz
+card-sample-1-surname = Fictícia Andrade
+card-sample-1-card-number = 900001
+card-sample-1-category = Adulto
+card-sample-1-home-branch = Biblioteca Central
+card-sample-2-given-name = Caio
+card-sample-2-surname = Exemplo
+card-sample-2-card-number = 900002
+card-sample-2-category = Estudante
+card-sample-2-home-branch = Biblioteca Central
+card-sample-3-given-name = Maria Eduarda
+card-sample-3-surname = Lopes Imaginária dos Santos
+card-sample-3-card-number = 900003
+card-sample-3-category = Infantil
+card-sample-3-home-branch = Unidade Norte
 label-batches-title = Lotes
 label-batches-hint = Um lote guarda exemplares para imprimir as etiquetas depois: os livros catalogados na semana, uma doação, uma estante que vai ganhar etiquetas novas. Montar e imprimir lotes exige a permissão de catalogação.
 label-batches-new = Novo lote
@@ -2146,6 +2221,22 @@ import-rel-lineage = Ancestrais
 
 import-inspect = Inspecionar fonte
 import-inspect-reader = Leitor estrutural
+import-evidence-csv = Analisar colunas · CSV UTF-8 (vírgula)
+import-evidence-semicolon = Analisar colunas · CSV UTF-8 (ponto e vírgula)
+import-evidence-tsv = Analisar colunas · TSV UTF-8
+import-evidence-data = Linhas de dados analisadas apenas para sugerir destinos
+import-evidence-filled = Células preenchidas
+import-evidence-distinct = Valores distintos
+import-evidence-capped = Mais de 256
+import-evidence-zeroes = Números com zeros à esquerda
+import-evidence-label = Sugestão pelo cabeçalho
+import-evidence-isbn = ISBNs válidos
+import-evidence-targets = Destinos possíveis
+import-evidence-likely = Provável · revise antes de mapear
+import-evidence-competing = Outra coluna sugere o mesmo destino
+import-evidence-ambiguous = Ambíguo · confira as evidências
+import-evidence-incompatible = Os valores contradizem o cabeçalho
+import-evidence-unmapped = Sem sugestão
 import-inspect-xml = Relatório MARCXML
 import-inspect-measure = Tabela ou medida
 import-inspect-records = Descrições bibliográficas
@@ -3303,6 +3394,12 @@ import-movement-open = Empréstimos ativos a incluir
 import-movement-identified = Devoluções com identificação do leitor
 import-movement-anonymous = Devoluções com histórico anônimo
 import-movement-existing = Movimentações já importadas
+import-movement-missing-patron = Pendentes por falta do leitor
+import-movement-missing-item = Pendentes por falta do exemplar
+import-movement-missing-both = Pendentes por falta do leitor e do exemplar
+import-movement-same-item = Pendentes por outra movimentação do mesmo exemplar
+import-movement-partial = Circulação importada com pendências
+import-movement-pending = Só é possível importar o histórico de exemplares com todos os vínculos resolvidos. Guarde este lote e o mapeamento. Após importar os leitores ou exemplares que faltam, revise o mesmo lote novamente.
 import-mixed-descriptions = Descrições
 import-mixed-items = Exemplares
 import-mixed-patrons = Leitores

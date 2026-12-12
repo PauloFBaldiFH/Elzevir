@@ -395,6 +395,7 @@ async fn generate(state: &AppState, opened: &Opened, posted: Posted) -> Result<S
         today: today(state),
         planned_today: posted.generate.today,
         numbering: numbering_of(state, opened).ok_or_else(no_pattern)?,
+        at: Some(crate::circulation::now(state)),
     };
     send(state, opened, posted, command).await?;
     let after = read_issues(&opened.port, opened.id)

@@ -30,7 +30,7 @@ pub fn review_movements(path: &Path, actor: i64, cmd: &Command) -> Result<Review
         })
 }
 
-#[derive(serde::Serialize)]
+#[derive(Clone, Copy, serde::Serialize)]
 struct Target {
     patron: i64,
     item: i64,
@@ -43,10 +43,32 @@ struct Target {
 #[derive(serde::Serialize)]
 struct Decision {
     key: String,
-    target: Option<Target>,
+    target: Resolution,
 }
 
-fn resolve(c: &Connection, cmd: &Command, r: &Row, cutoff: Option<&str>) -> Result<Target, String> {
+// Keep the existing null and object encodings for strict review fingerprints.
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(untagged)]
+enum Resolution {
+    Recorded,
+    Ready(Target),
+    Deferred(Missing),
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+enum Missing {
+    Patron { item: i64, version: i64 },
+    Item { patron: i64, version: i64 },
+    Both,
+    SameItem(Target),
+}
+
+fn resolve(
+    c: &Connection,
+    cmd: &Command,
+    r: &Row,
+    cutoff: Option<&str>,
+) -> Result<Resolution, String> {
     let patron = c
         .query_row(
             "SELECT p.id,p.row_version,p.category_id,p.reading_history
@@ -56,8 +78,11 @@ fn resolve(c: &Connection, cmd: &Command, r: &Row, cutoff: Option<&str>) -> Resu
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, bool>(3)?)),
         )
         .optional()
-        .map_err(|_| UNAVAILABLE)?
-        .ok_or_else(|| format!("row {}: unresolved patron identity", r.number))?;
+        .map_err(|_| UNAVAILABLE)?;
+    let defer = cmd.document.plan().defer_missing_references;
+    if !defer && patron.is_none() {
+        return Err(format!("row {}: unresolved patron identity", r.number));
+    }
     let item = c
         .query_row(
             "SELECT i.id,i.row_version, i.withdrawn!=0 OR i.lost!=0 OR i.not_for_loan!=0 OR i.holding_branch!=?4
@@ -77,13 +102,25 @@ fn resolve(c: &Connection, cmd: &Command, r: &Row, cutoff: Option<&str>) -> Resu
             },
         )
         .optional()
-        .map_err(|_| UNAVAILABLE)?
-        .ok_or_else(|| format!("row {}: unresolved item identity", r.number))?;
-    let (item_id, item_version, unavailable, on_loan) = item;
-    let (patron_id, patron_version, category, consent) = patron;
+        .map_err(|_| UNAVAILABLE)?;
+    let Some((item_id, item_version, unavailable, on_loan)) = item else {
+        if !defer {
+            return Err(format!("row {}: unresolved item identity", r.number));
+        }
+        return Ok(Resolution::Deferred(match patron {
+            Some((patron, version, _, _)) => Missing::Item { patron, version },
+            None => Missing::Both,
+        }));
+    };
     if on_loan || (unavailable && r.returned.is_none()) {
         return Err(format!("row {}: item circulation conflict", r.number));
     }
+    let Some((patron_id, patron_version, category, consent)) = patron else {
+        return Ok(Resolution::Deferred(Missing::Patron {
+            item: item_id,
+            version: item_version,
+        }));
+    };
     let keep_reader = r.returned.as_ref().is_none_or(|end| {
         consent
             && cutoff.is_none_or(|date| {
@@ -94,19 +131,25 @@ fn resolve(c: &Connection, cmd: &Command, r: &Row, cutoff: Option<&str>) -> Resu
                     >= date
             })
     });
-    Ok(Target {
+    Ok(Resolution::Ready(Target {
         patron: patron_id,
         patron_version,
         category,
         keep_reader,
         item: item_id,
         item_version,
-    })
+    }))
 }
 
-type Intervals = BTreeMap<i64, Vec<(Timestamp, Timestamp)>>;
+#[derive(Eq, PartialEq, Ord, PartialOrd)]
+enum Timeline<'a> {
+    Native(i64),
+    // All rows in a command share one origin and item system.
+    External(&'a str),
+}
+type Intervals<'a> = BTreeMap<Timeline<'a>, Vec<(Timestamp, Timestamp)>>;
 
-fn validate_intervals(c: &Connection, proposals: &mut Intervals) -> Result<(), String> {
+fn validate_intervals(c: &Connection, proposals: &mut Intervals<'_>) -> Result<(), String> {
     let mut history = c
         .prepare_cached("SELECT issued_at,returned_at FROM returned_loans WHERE item_id=?1")
         .map_err(|_| UNAVAILABLE)?;
@@ -120,6 +163,9 @@ fn validate_intervals(c: &Connection, proposals: &mut Intervals) -> Result<(), S
         {
             return Err("overlapping source loan intervals".into());
         }
+        let Timeline::Native(item) = item else {
+            continue;
+        };
         let mut rows = history.query([item]).map_err(|_| UNAVAILABLE)?;
         while let Some(r) = rows.next().map_err(|_| UNAVAILABLE)? {
             scanned += 1;
@@ -169,7 +215,6 @@ fn observe(c: &Connection, actor: i64, cmd: &Command) -> Result<(Review, Vec<Dec
     let selection = fingerprint(&("movements-v1", plan)).map_err(|_| UNAVAILABLE)?;
     let mut proposals = Intervals::new();
     let mut decisions = Vec::new();
-    let mut report = Review::default();
     let mut keys = BTreeSet::new();
     for r in cmd.document.rows() {
         let key = fingerprint(&("loan-v1", &cmd.origin, &plan.loan_agency, &r.loan))
@@ -192,8 +237,10 @@ fn observe(c: &Connection, actor: i64, cmd: &Command) -> Result<(Review, Vec<Dec
                     r.number
                 ));
             }
-            report.already_imported += 1;
-            decisions.push(Decision { key, target: None });
+            decisions.push(Decision {
+                key,
+                target: Resolution::Recorded,
+            });
             continue;
         }
         if std::iter::once(&r.issued)
@@ -204,23 +251,19 @@ fn observe(c: &Connection, actor: i64, cmd: &Command) -> Result<(Review, Vec<Dec
             return Err(format!("row {}: future circulation event", r.number));
         }
         let target = resolve(c, cmd, r, cutoff.as_deref())?;
-        proposals.entry(target.item).or_default().push((
+        let timeline = match target {
+            Resolution::Ready(t) => Timeline::Native(t.item),
+            Resolution::Deferred(Missing::Patron { item, .. }) => Timeline::Native(item),
+            _ => Timeline::External(&r.item),
+        };
+        proposals.entry(timeline).or_default().push((
             r.issued.timestamp(),
             r.returned.as_ref().map_or(Timestamp::MAX, Zoned::timestamp),
         ));
-        if r.returned.is_none() {
-            report.open += 1;
-        } else if target.keep_reader {
-            report.identified += 1;
-        } else {
-            report.anonymous += 1;
-        }
-        decisions.push(Decision {
-            key,
-            target: Some(target),
-        });
+        decisions.push(Decision { key, target });
     }
     validate_intervals(c, &mut proposals)?;
+    let mut report = classify(cmd.document.rows(), &mut decisions);
     report.stamp = fingerprint(&(
         "movement-review-v1",
         actor,
@@ -233,6 +276,37 @@ fn observe(c: &Connection, actor: i64, cmd: &Command) -> Result<(Review, Vec<Dec
     ))
     .map_err(|_| UNAVAILABLE)?;
     Ok((report, decisions))
+}
+
+// A pending earlier return must not be stranded by importing an open
+// loan for the same item. Group by native identity, including aliases.
+fn classify(rows: &[Row], decisions: &mut [Decision]) -> Review {
+    let waiting: BTreeSet<_> = decisions
+        .iter()
+        .filter_map(|d| match d.target {
+            Resolution::Deferred(Missing::Patron { item, .. }) => Some(item),
+            _ => None,
+        })
+        .collect();
+    let mut report = Review::default();
+    for (row, decision) in rows.iter().zip(decisions) {
+        if let Resolution::Ready(t) = decision.target
+            && waiting.contains(&t.item)
+        {
+            decision.target = Resolution::Deferred(Missing::SameItem(t));
+        }
+        match decision.target {
+            Resolution::Recorded => report.already_imported += 1,
+            Resolution::Ready(_) if row.returned.is_none() => report.open += 1,
+            Resolution::Ready(t) if t.keep_reader => report.identified += 1,
+            Resolution::Ready(_) => report.anonymous += 1,
+            Resolution::Deferred(Missing::Patron { .. }) => report.pending.patron += 1,
+            Resolution::Deferred(Missing::Item { .. }) => report.pending.item += 1,
+            Resolution::Deferred(Missing::Both) => report.pending.both += 1,
+            Resolution::Deferred(Missing::SameItem(_)) => report.pending.same_item += 1,
+        }
+    }
+    report
 }
 
 pub(crate) fn apply(
@@ -249,13 +323,13 @@ pub(crate) fn apply(
         )
         .map_err(StoreError::from)?;
     let (review, decisions) = observe(c, actor, cmd).map_err(|_| refuse())?;
-    if review.stamp != cmd.stamp {
+    if !review.can_confirm() || review.stamp != cmd.stamp {
         return Err(refuse());
     }
     let plan = cmd.document.plan();
     let selection = fingerprint(&("movements-v1", plan)).map_err(|_| refuse())?;
     for (r, d) in cmd.document.rows().iter().zip(decisions) {
-        let Some(t) = d.target else {
+        let Resolution::Ready(t) = d.target else {
             continue;
         };
         let native = |time: &Zoned| time.with_time_zone(cmd.zone.clone()).to_string();

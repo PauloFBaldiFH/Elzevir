@@ -1927,6 +1927,81 @@ card-design-error-image-retired = That image is retired; bring it back to place 
 card-design-error-unknown = This card design does not exist any more.
 card-design-error-sheet-kind = A card design's preferred sheet must be a cards sheet.
 card-design-error-field = An additional field is not printed on cards or does not exist any more.
+card-design-error-no-image = Choose an image.
+card-designs-title = Card designs
+card-designs-hint = A card design says what a patron card shows and where: texts read from the patron, the card number's barcode and the library's images, each placed from the card's top-left corner. It describes no paper, so it prints on any cards sheet.
+card-designs-new = New card design
+card-designs-empty = No card designs yet.
+card-designs-elements = { $texts ->
+    [0] no texts
+    [one] 1 text
+   *[other] { $texts } texts
+}, { $barcodes ->
+    [0] no barcode
+   *[other] 1 barcode
+}, { $images ->
+    [0] no images
+    [one] 1 image
+   *[other] { $images } images
+}
+card-design-group-card = Card
+card-design-side = Side
+card-design-side-front = Front
+card-design-side-back = Back
+card-design-unit-hint = Positions, widths and heights are written in this unit.
+card-design-date-language = Dates written in
+card-design-date-printer = The language of whoever prints
+card-design-date-en = English (3/12/2027)
+card-design-date-pt-BR = Portuguese (12/03/2027)
+card-design-outlines = Draw each card's edge (for trial prints)
+card-design-grid = Draw a guide grid over each card (for placing elements on a trial print)
+card-design-elements-hint = Elements are printed in this order, so a later one prints over an earlier one. Each is placed from the card's top-left corner: a text by its first line's baseline, the barcode and an image by their top-left corner. What falls outside the card is not printed.
+card-design-element = Element { $number }: { $kind }
+card-design-kind-text = text
+card-design-kind-barcode = barcode
+card-design-kind-image = image
+card-design-add-text = Add a text
+card-design-add-barcode = Add the barcode
+card-design-add-image = Add an image
+card-design-across = Across
+card-design-down = Down
+card-design-width = Width (empty: up to the right edge)
+card-design-align = Alignment
+card-design-barcode-width = Width (thousandths of the card)
+card-design-bar-height = Bar height (thousandths of the card)
+card-design-number = Print the number under the bars
+card-design-image = Image
+card-design-image-none = (choose an image)
+card-design-height = Height
+card-part-full-name = Full name
+card-part-given-name = Given name
+card-part-surname = Surname
+card-part-card-number = Card number
+card-part-category = Category
+card-part-home-branch = Home branch
+card-part-enrolled-on = Enrolled on
+card-part-expires-on = Expires on
+card-design-preview-note = One page of { $sheet }, filled with fictional sample patrons. The guide grid is always drawn here.
+card-design-warning-barcode = A sample card number cannot be printed with this barcode type.
+card-design-warning-cut = Some text does not fit in its most lines and is cut. Give it more lines, a wider width or a smaller size.
+card-design-warning-outside = An element stands wholly outside the card, so it is not printed.
+card-design-warning-no-image = An image element names an image that does not exist any more.
+card-sample-field = Sample
+card-sample-1-given-name = Beatriz
+card-sample-1-surname = Fictícia Andrade
+card-sample-1-card-number = 900001
+card-sample-1-category = Adult
+card-sample-1-home-branch = Central Library
+card-sample-2-given-name = Caio
+card-sample-2-surname = Exemplo
+card-sample-2-card-number = 900002
+card-sample-2-category = Student
+card-sample-2-home-branch = Central Library
+card-sample-3-given-name = Maria Eduarda
+card-sample-3-surname = Lopes Imaginária dos Santos
+card-sample-3-card-number = 900003
+card-sample-3-category = Child
+card-sample-3-home-branch = North Branch
 label-batches-title = Batches
 label-batches-hint = A batch keeps Items to print their labels later: the books catalogued this week, a donation, a shelf being relabelled. Building and printing batches needs the cataloguing permission.
 label-batches-new = New batch
@@ -3031,6 +3106,22 @@ import-rel-lineage = Ancestors
 
 import-inspect = Inspect source
 import-inspect-reader = Structural reader
+import-evidence-csv = Inspect columns · UTF-8 CSV (comma)
+import-evidence-semicolon = Inspect columns · UTF-8 CSV (semicolon)
+import-evidence-tsv = Inspect columns · UTF-8 TSV
+import-evidence-data = Data rows inspected for suggestions only
+import-evidence-filled = Filled cells
+import-evidence-distinct = Distinct values
+import-evidence-capped = More than 256
+import-evidence-zeroes = Numbers with leading zeroes
+import-evidence-label = Header suggests
+import-evidence-isbn = Valid ISBNs
+import-evidence-targets = Possible destinations
+import-evidence-likely = Likely · review before mapping
+import-evidence-competing = Another column suggests the same destination
+import-evidence-ambiguous = Ambiguous · review the evidence
+import-evidence-incompatible = Values contradict the header
+import-evidence-unmapped = No suggestion
 import-inspect-xml = MARCXML report
 import-inspect-measure = Table or measure
 import-inspect-records = Bibliographic descriptions
@@ -3310,6 +3401,12 @@ import-movement-open = Open loans to add
 import-movement-identified = Returns retaining the reader
 import-movement-anonymous = Returns with anonymous history
 import-movement-existing = Events already imported
+import-movement-missing-patron = Pending for a missing reader
+import-movement-missing-item = Pending for a missing item
+import-movement-missing-both = Pending for both reader and item
+import-movement-same-item = Pending for another event on the same item
+import-movement-partial = Circulation imported with pending events
+import-movement-pending = Only resolved item histories can be imported. Keep this batch and its mapping. After importing missing readers or items, review the same batch again.
 import-mixed-descriptions = Descriptions
 import-mixed-items = Items
 import-mixed-patrons = Patrons

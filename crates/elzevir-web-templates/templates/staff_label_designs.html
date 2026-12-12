@@ -34,5 +34,34 @@
   </tbody>
 </table>
 {% endif %}
+<section class="print-card-designs" id="carteirinhas" aria-labelledby="card-designs-title">
+<h2 id="card-designs-title">{{ t.get("card-designs-title") }}</h2>
+<p class="form-hint">{{ t.get("card-designs-hint") }}</p>
+<p class="print-new"><a class="currency-link" href="/equipe/etiquetas/carteirinhas/nova">{{ t.get("card-designs-new") }}</a></p>
+{% if card_rows.is_empty() %}
+<p class="currency-empty">{{ t.get("card-designs-empty") }}</p>
+{% else %}
+<table class="currency-table print-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("print-settings-name") }}</th>
+    <th scope="col">{{ t.get("card-design-side") }}</th>
+    <th scope="col">{{ t.get("label-design-sheet") }}</th>
+    <th scope="col">{{ t.get("label-design-group-elements") }}</th>
+    <th scope="col">{{ t.get("print-settings-state") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in card_rows %}
+  <tr>
+    <th scope="row"><a href="{{ row.url }}">{{ row.name }}</a></th>
+    <td>{{ row.side }}</td>
+    <td>{{ row.sheet }}</td>
+    <td>{{ row.elements }}</td>
+    <td>{% if row.retired %}<span class="currency-state state-archived">{{ t.get("label-designs-retired") }}</span>{% else %}<span class="currency-state">{{ t.get("print-settings-in-use") }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</section>
 </div>
 {% endblock %}

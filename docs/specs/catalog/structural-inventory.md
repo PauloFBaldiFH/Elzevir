@@ -66,3 +66,51 @@ proposal too, even if the duplicate is on a later page than the one shown.
 Unknown external fields, identity mismatches, and items already present
 in 952 have their own outcomes. A truncated block invalidates the entire
 read. The original preserves values and all three component spans.
+
+## Column evidence without a profile (phase 4a)
+
+Use `import inspect` with `--reader columns-csv`, `columns-semicolon` or
+`columns-tsv` for a staged UTF-8 member with a header. Staff offers the same
+choices. The report identifies the member by digest and the interpretation
+by delimiter and evidence version. The first logical row supplies labels.
+Count columns from one, including repeated and empty labels. An empty file,
+wrong width, decoding failure, interrupted read or exceeded table limit
+invalidates the whole inspection. A header alone supplies no value evidence.
+
+Version 1 consumes complete decoded rows independently of the transport,
+file name, system and database. For each column count nonblank cells, their
+original UTF-8 byte length range, digit strings with leading zeroes and
+distinct nonblank spellings before trimming. Empty and whitespace-only cells
+do not vote. Keep at most 256 distinct SHA-256 digests per column in memory.
+After a 257th distinct spelling report an unknown count (JSON null) and
+continue all other checks to the end. Do not emit labels, samples, cell
+hashes or private decoder errors. The original stays in private staging.
+
+Keep known native sheet targets and aliases as lexical evidence, including
+case, accent and separator variants and additional French and Spanish
+terms. Never suggest discarding a column. Independently test complete
+values for ISBN syntax and check digits with the domain rules. Count
+canonical ISBNs up to three, so an ISBN-10 and its ISBN-13 equivalent
+cannot supply two independent examples. This first detector considers
+`Instance.catalog.isbn` and records competing lexical destinations.
+
+- A label alone, sparse coverage or conflicting signals require review
+  (`ambiguous`). An ISBN label with data but no valid ISBN is `incompatible`.
+  No candidate means `unmapped`.
+- `likely` requires valid ISBNs in every nonblank cell and coverage of at
+  least half the rows. Require either an ISBN label or at least three
+  distinct canonical ISBNs including evidence in ISBN-13 form. These are
+  conservative review thresholds, not calibrated probabilities.
+- A second destination or another column claiming the same destination
+  prevents a likely decision. Preserve alternatives and column positions.
+  Never resolve a tie by input order.
+
+The result is a suggestion for an operator. A valid checksum does not
+establish ownership. Inspection never selects a mapping, creates a recipe
+or authorizes any writes. Tests use synthetic development cases and do
+not constitute an independent generalization benchmark.
+
+```sh
+cargo test --locked -p elzevir-app --test import_evidence
+cargo test --locked -p elzevir --test staff_import inspected_source
+```
