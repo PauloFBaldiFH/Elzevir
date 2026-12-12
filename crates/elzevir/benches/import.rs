@@ -29,8 +29,10 @@ use tempfile::TempDir;
 
 const STAFF_EXPORT: &[u8] =
     include_bytes!("../../elzevir-app/tests/data/koha-staff-bibs-1-200.mrc");
-/// Copies of the 200-record export: 2,000 records per run.
-const COPIES: usize = 10;
+/// Copies of the 200-record export: 20,000 records per run, about the size of the copy
+/// the goal is measured on. With fewer, the import ends before the indexer's first run, and
+/// the bench measures an index built after the import instead of alongside it.
+const COPIES: usize = 100;
 /// The pause between index runs of `elzevir import` (`INDEX_INTERVAL` of the binary).
 const INDEX_PAUSE: Duration = Duration::from_secs(1);
 
@@ -52,18 +54,18 @@ fn whole_import(criterion: &mut Criterion) {
         ..ImportOptions::default()
     };
     let mut group = criterion.benchmark_group("marc21 import");
-    // Each run takes seconds: ten of them, in about a minute.
+    // Each run takes about ten seconds: ten of them, in two or three minutes.
     group.sample_size(10);
-    group.measurement_time(Duration::from_mins(1));
+    group.measurement_time(Duration::from_mins(2));
     group.throughput(Throughput::Elements(records));
     group.bench_function("with index", |bench| {
         bench.iter_batched(
-            || fresh(&export, cores),
+            || fresh(&export),
             |fresh| {
                 // As `elzevir import` does: the index is built alongside, and the run ends
                 // when it holds every record.
                 let index_options = IndexOptions {
-                    parallelism: Parallelism::Threads(cores),
+                    parallelism: Parallelism::Serial,
                     ..IndexOptions::default()
                 };
                 let (report, indexed) = std::thread::scope(|scope| {
@@ -86,7 +88,7 @@ fn whole_import(criterion: &mut Criterion) {
     });
     group.bench_function("import only", |bench| {
         bench.iter_batched(
-            || fresh(&export, cores),
+            || fresh(&export),
             |fresh| {
                 let report = import_marc21(file.as_slice(), &fresh.store, &options).unwrap();
                 assert_eq!(report.imported, records);
@@ -98,7 +100,7 @@ fn whole_import(criterion: &mut Criterion) {
     group.finish();
 }
 
-fn fresh(export: &[u8], cores: NonZeroUsize) -> Fresh {
+fn fresh(export: &[u8]) -> Fresh {
     let directory = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
         &directory.path().join("elzevir.db"),
@@ -108,8 +110,8 @@ fn fresh(export: &[u8], cores: NonZeroUsize) -> Fresh {
     .unwrap();
     create_codes(&store, export);
     std::fs::create_dir(directory.path().join("index")).unwrap();
-    let index =
-        TantivyIndex::open(&directory.path().join("index"), Parallelism::Threads(cores)).unwrap();
+    // On one thread, as `elzevir import` writes it alongside the import.
+    let index = TantivyIndex::open(&directory.path().join("index"), Parallelism::Serial).unwrap();
     Fresh {
         store,
         index,
