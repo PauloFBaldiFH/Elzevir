@@ -46,5 +46,31 @@
     <button type="submit" class="danger">{{ t.get("appearance-logo-remove") }}</button>
   </form>{% endif %}
 </section>
+<section class="appearance-carousel" aria-labelledby="appearance-carousel-title">
+  <h2 id="appearance-carousel-title">{{ t.get("appearance-carousel") }}</h2>
+  <p class="muted">{{ t.get("appearance-carousel-intro") }}</p>
+  {% if let Some(titles) = carousel.titles %}<p class="form-hint" role="status">{{ titles }}</p>{% endif %}
+  {% if let Some(warning) = carousel.warning %}<p class="codes-alert" role="status">{{ warning }}</p>{% endif %}
+  <form method="post" action="/equipe/admin/aparencia/carrossel" id="appearance-carousel-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <fieldset class="carousel-models">
+      <legend>{{ t.get("appearance-carousel-model") }}</legend>
+      {% for choice in carousel.models %}<label class="carousel-model"><input type="radio" name="model" value="{{ choice.value }}"{% if choice.selected %} checked{% endif %}><span class="carousel-model-drawing carousel-model-{{ choice.value }}" aria-hidden="true"><span></span><span></span><span></span></span>{{ choice.label }}</label>{% endfor %}
+    </fieldset>
+    <label for="appearance-carousel-source">{{ t.get("appearance-carousel-source") }}</label>
+    <select id="appearance-carousel-source" name="source">
+      {% for choice in carousel.sources %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+    </select>
+    <label for="appearance-carousel-count">{{ t.get("appearance-carousel-count") }}</label>
+    <input id="appearance-carousel-count" name="count" type="number" min="4" max="24" step="1" required value="{{ carousel.count }}" aria-describedby="appearance-carousel-count-hint">
+    <p class="form-hint" id="appearance-carousel-count-hint">{{ t.get("appearance-carousel-count-hint") }}</p>
+    <label class="check-line"><input type="checkbox" name="moves" value="1"{% if carousel.moves %} checked{% endif %} aria-describedby="appearance-carousel-moves-hint"> {{ t.get("appearance-carousel-moves") }}</label>
+    <p class="form-hint" id="appearance-carousel-moves-hint">{{ t.get("appearance-carousel-moves-hint") }}</p>
+    <div class="form-actions">
+      <button type="submit">{{ t.get("appearance-carousel-save") }}</button>
+    </div>
+  </form>
+</section>
 </div>
 {% endblock %}
