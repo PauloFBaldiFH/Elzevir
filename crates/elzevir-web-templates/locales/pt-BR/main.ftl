@@ -1001,6 +1001,60 @@ card-design-error-image-retired = Essa imagem está aposentada; reative-a para c
 card-design-error-unknown = Este modelo de carteirinha não existe mais.
 card-design-error-sheet-kind = A folha preferida de um modelo de carteirinha precisa ser uma folha de carteirinhas.
 card-design-error-field = Um campo adicional não é impresso na carteirinha ou não existe mais.
+card-design-error-no-image = Escolha uma imagem.
+card-designs-title = Modelos de carteirinha
+card-designs-hint = Um modelo de carteirinha diz o que a carteirinha do leitor mostra e onde: textos lidos do cadastro do leitor, o código de barras do número do cartão e as imagens da biblioteca, cada um posicionado a partir do canto superior esquerdo do cartão. Ele não descreve o papel, então imprime em qualquer folha de carteirinhas.
+card-designs-new = Novo modelo de carteirinha
+card-designs-empty = Nenhum modelo de carteirinha ainda.
+card-designs-elements = { $texts ->
+    [0] nenhum texto
+    [one] 1 texto
+   *[other] { $texts } textos
+}, { $barcodes ->
+    [0] sem código de barras
+   *[other] 1 código de barras
+}, { $images ->
+    [0] sem imagens
+    [one] 1 imagem
+   *[other] { $images } imagens
+}
+card-design-group-card = Cartão
+card-design-side = Lado
+card-design-side-front = Frente
+card-design-side-back = Verso
+card-design-unit-hint = Posições, larguras e alturas são escritas nesta unidade.
+card-design-date-language = Datas escritas em
+card-design-date-printer = O idioma de quem imprime
+card-design-date-en = Inglês (3/12/2027)
+card-design-date-pt-BR = Português (12/03/2027)
+card-design-outlines = Desenhar a borda de cada cartão (para impressões de teste)
+card-design-grid = Desenhar uma grade de referência sobre cada cartão (para posicionar elementos numa impressão de teste)
+card-design-elements-hint = Os elementos são impressos nesta ordem, então um elemento posterior sai por cima de um anterior. Cada um é posicionado a partir do canto superior esquerdo do cartão: um texto pela linha de base da primeira linha, o código de barras e uma imagem pelo canto superior esquerdo. O que cair fora do cartão não é impresso.
+card-design-element = Elemento { $number }: { $kind }
+card-design-kind-text = texto
+card-design-kind-barcode = código de barras
+card-design-kind-image = imagem
+card-design-add-text = Adicionar um texto
+card-design-add-barcode = Adicionar o código de barras
+card-design-add-image = Adicionar uma imagem
+card-design-across = Horizontal
+card-design-down = Vertical
+card-design-width = Largura (vazio: até a borda direita)
+card-design-align = Alinhamento
+card-design-barcode-width = Largura (milésimos do cartão)
+card-design-bar-height = Altura das barras (milésimos do cartão)
+card-design-number = Imprimir o número sob as barras
+card-design-image = Imagem
+card-design-image-none = (escolha uma imagem)
+card-design-height = Altura
+card-part-full-name = Nome completo
+card-part-given-name = Nome
+card-part-surname = Sobrenome
+card-part-card-number = Número do cartão
+card-part-category = Categoria
+card-part-home-branch = Unidade
+card-part-enrolled-on = Inscrito em
+card-part-expires-on = Válido até
 label-batches-title = Lotes
 label-batches-hint = Um lote guarda exemplares para imprimir as etiquetas depois: os livros catalogados na semana, uma doação, uma estante que vai ganhar etiquetas novas. Montar e imprimir lotes exige a permissão de catalogação.
 label-batches-new = Novo lote
