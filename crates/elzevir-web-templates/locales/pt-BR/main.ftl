@@ -606,6 +606,7 @@ notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-claim = Reclamação de fascículos ao fornecedor
+notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-subject = Assunto
@@ -1669,6 +1670,20 @@ notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi a
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
 notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
+notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $title }, em { $branch }.
+notice-serial-alert-subject = Novo fascículo disponível: { $title }
+notice-serial-alert-body =
+    Olá, { $name }.
+
+    Chegou um novo fascículo de um periódico do qual você pediu aviso:
+
+    { $title }
+    Fascículo: { $issue }
+    Publicado em: { $published }
+    Onde: { $branch }
+
+    { $library }
+notice-serial-alert-no-date = não informado
 due-notices-title = Avisos sobre empréstimos
 due-notices-hint = E-mails sobre empréstimos e reservas: empréstimos perto de vencer ou que vencem hoje, o resultado das renovações automáticas, a reserva que aguarda retirada e cada empréstimo e devolução. "Um e-mail para todos" manda um só e-mail do dia, em vez de um por empréstimo ou reserva.
 due-notices-advance = E-mail antes do vencimento

@@ -1532,6 +1532,7 @@ notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
 notices-text-claim = Claim of serial issues to a vendor
+notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
 notices-text-subject = Subject
@@ -2588,6 +2589,20 @@ notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
 notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan.
+notice-mobile-serial-alert = { $library }: new issue of { $title }: { $issue }, at { $branch }.
+notice-serial-alert-subject = New issue available: { $title }
+notice-serial-alert-body =
+    Dear { $name },
+
+    A new issue of a periodical you asked to be told about has arrived:
+
+    { $title }
+    Issue: { $issue }
+    Published: { $published }
+    Where: { $branch }
+
+    { $library }
+notice-serial-alert-no-date = not given
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and check-in. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
 due-notices-advance = E-mail before the due date

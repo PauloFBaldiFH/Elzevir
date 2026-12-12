@@ -633,3 +633,74 @@ fn the_claim_text_is_on_the_screen_only_with_a_mail_server_and_never_for_the_pho
         0
     );
 }
+
+/// History and alerts, item 27: the alert of a new serial issue has a text and a short text
+/// for the phone on the screen, with its placeholders.
+#[test]
+fn the_serial_alert_has_a_text_and_a_short_text() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (url, _gateway) = gateway();
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        format!(
+            "[notices]\narea = \"44\"\n\
+             [notices.whatsapp]\nurl = \"{url}\"\ngateway = \"json\"\ntoken_env = \"PATH\"\n"
+        ),
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let page = request(address, "GET", "/equipe/admin/avisos", &adm, "");
+    assert!(
+        page.contains("New serial issue")
+            && page.contains("value=\"New issue available: {title}\"")
+            && page.contains("Placeholders: {name} {library} {title} {issue} {published} {branch}"),
+        "{page}"
+    );
+    // One form for the e-mail text and one for the phone.
+    assert_eq!(
+        page.matches("name=\"kind\" value=\"SERIAL_ALERT\"").count(),
+        2
+    );
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&page).to_owned();
+    let post = |path: &str, fields: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &headers,
+            &format!("csrf={token}&{fields}"),
+        )
+    };
+    assert_status(
+        &post(
+            "/equipe/admin/avisos/textos",
+            "kind=SERIAL_ALERT&subject=Chegou+%7Btitle%7D&body=%7Bissue%7D+%7Bbranch%7D",
+        ),
+        303,
+    );
+    assert_status(
+        &post(
+            "/equipe/admin/avisos/textos-curtos",
+            "kind=SERIAL_ALERT&text=%7Blibrary%7D%3A+%7Bissue%7D",
+        ),
+        303,
+    );
+    drop(server);
+    assert_eq!(
+        count(
+            data.path(),
+            "SELECT count(*) FROM notice_texts WHERE kind = 'SERIAL_ALERT' AND subject = 'Chegou {title}'"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            data.path(),
+            "SELECT count(*) FROM notice_short_texts WHERE kind = 'SERIAL_ALERT'"
+        ),
+        1
+    );
+}

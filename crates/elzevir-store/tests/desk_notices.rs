@@ -619,3 +619,85 @@ fn a_linked_chat_reaches_every_patron_with_its_number_until_stop() {
         .unwrap();
     assert!(!logged.contains("99876"), "{logged}");
 }
+
+/// History and alerts, items 27 and 28: an alert of a new serial issue reads back with the
+/// title, issue, published date and branch it was queued with, and with the library's text
+/// by e-mail and its short text to the phone; one without a published date reads none.
+#[test]
+fn a_serial_alert_reads_back_with_its_issue() {
+    use elzevir_app::notices::SerialIssueAbout;
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"), DueNotices::default());
+    let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(&format!(
+            "INSERT INTO notices (id, patron_id, kind, branch_id, transport, to_address, day,
+                                  created_at)
+             VALUES (900, {patron}, 'SERIAL_ALERT', {branch}, 'email', 'ana@example.org',
+                     '2026-12-12', '2026-12-12T13:00:00Z'),
+                    (901, {patron}, 'SERIAL_ALERT', {branch}, 'mobile', '+5544998765432',
+                     '2026-12-12', '2026-12-12T13:00:00Z');
+             INSERT INTO notice_serial_issues (notice_id, title, issue, published, branch)
+             VALUES (900, 'Revista Fictícia', 'v. 3, n. 2', '2026-11-30', 'Anexo'),
+                    (901, 'Revista Fictícia', 'v. 3, n. 2', NULL, 'Anexo');
+             INSERT INTO notice_texts (kind, subject, body)
+             VALUES ('SERIAL_ALERT', 'Chegou {{title}}', '{{name}}: {{issue}}');
+             INSERT INTO notice_short_texts (kind, body)
+             VALUES ('SERIAL_ALERT', '{{library}}: {{issue}}');",
+            patron = ana.0,
+            branch = library.central.0,
+        ))
+        .unwrap();
+    drop(connection);
+    let issue = |published| {
+        NoticeAbout::SerialIssue(SerialIssueAbout {
+            title: "Revista Fictícia".to_owned(),
+            issue: "v. 3, n. 2".to_owned(),
+            published,
+            branch: "Anexo".to_owned(),
+        })
+    };
+    let emails = library.store.pending_emails(10).unwrap();
+    assert_eq!(emails.len(), 1);
+    assert_eq!(emails[0].about, issue(Some(date(2026, 11, 30))));
+    assert_eq!(emails[0].library, "Central");
+    assert!(emails[0].items.is_empty());
+    let text = emails[0].text.as_ref().unwrap();
+    assert_eq!(
+        (text.subject.as_str(), text.body.as_str()),
+        ("Chegou {title}", "{name}: {issue}")
+    );
+    let mobiles = library.store.pending_mobiles(10).unwrap();
+    assert_eq!(mobiles.len(), 1);
+    assert_eq!(mobiles[0].about, issue(None));
+    assert_eq!(mobiles[0].text.as_ref().unwrap().body, "{library}: {issue}");
+}
+
+/// History and alerts, item 27: migration 177 rebuilds the notices for the serial alert,
+/// with foreign keys off from a schema past migration 132, and keeps every notice with its
+/// Items.
+#[test]
+fn migration_177_keeps_the_notices_and_their_items() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"), BOTH);
+    library.item("0001");
+    library.lend("0001", ana, "2026-12-01");
+    let before = library.queued();
+    let Library { dir, store, .. } = library;
+    drop(store);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch("DROP TABLE notice_serial_issues; PRAGMA user_version = 176;")
+        .unwrap();
+    drop(connection);
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let pending = store.pending_emails(10).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].about, NoticeAbout::Checkout);
+    assert_eq!(pending[0].items.len(), before.len());
+}
