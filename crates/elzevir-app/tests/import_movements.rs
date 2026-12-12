@@ -48,14 +48,14 @@ const COPY: &str = include_str!("../../elzevir-store/tests/data/import-v4/moveme
 const VALUES: &str = include_str!("../../elzevir-store/tests/data/import-v4/movements-values.sql");
 
 fn sql_recipe(reader: &str, source: &str) -> serde_json::Value {
-    let mut recipe: serde_json::Value = serde_json::from_slice(RECIPE).unwrap();
-    let fields = recipe.as_object_mut().unwrap();
-    fields.remove("delimiter");
-    fields.remove("encoding");
-    recipe["source_sha256"] = source_digest(source.as_bytes()).into();
-    recipe[reader] = serde_json::json!({"table":"loans_archive",
-        "columns":["event","reader","copy","state","checkout","due","checkin","renewals","renewed","on_site","private_note"]});
-    recipe
+    serde_json::json!({
+        "version":1,"source_sha256":source_digest(source.as_bytes()),
+        "loan_agency":"desk","patron_agency":"reader-register","item_system":"accession",
+        "branch":1,"return_branch":1,"open_status":"lent","returned_status":"back",
+        (reader):{"table":"loans_archive",
+            "columns":["event","reader","copy","state","checkout","due","checkin","renewals","renewed","on_site","private_note"]},
+        "columns":["loan","patron","item","status","issued","due","returned","renewals","renewed","on_site","omit"]
+    })
 }
 
 #[test]

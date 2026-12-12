@@ -50,9 +50,12 @@ fn verify_sql(reader: &str, sql: &[u8]) {
     let fields = plan.as_object_mut().unwrap();
     fields.remove("delimiter");
     fields.remove("encoding");
-    plan["source_sha256"] = elzevir_app::import::independent::source_digest(sql).into();
-    plan[reader] = serde_json::json!({"table":"loans_archive",
-        "columns":["event","reader","copy","state","checkout","due","checkin","renewals","renewed","on_site","private_note"]});
+    fields.insert(
+        "source_sha256".into(),
+        elzevir_app::import::independent::source_digest(sql).into(),
+    );
+    fields.insert(reader.into(), serde_json::json!({"table":"loans_archive",
+        "columns":["event","reader","copy","state","checkout","due","checkin","renewals","renewed","on_site","private_note"]}));
     verify_movements(sql, &plan.to_string());
 }
 
@@ -100,7 +103,10 @@ fn verify_movements(source: &[u8], plan: &str) {
     check_conflicts(&db, || !run(None).status.success());
     let first = review();
     assert_eq!(
-        (first["identified"].as_u64(), first["anonymous"].as_u64()),
+        (
+            first.get("identified").unwrap().as_u64(),
+            first.get("anonymous").unwrap().as_u64()
+        ),
         (Some(1), Some(1))
     );
     std::fs::write(
@@ -108,9 +114,13 @@ fn verify_movements(source: &[u8], plan: &str) {
         "[privacy]\nreading_history_days = 1\n",
     )
     .unwrap();
-    assert!(!run(Some(first["stamp"].as_str().unwrap())).status.success());
+    assert!(
+        !run(Some(first.get("stamp").unwrap().as_str().unwrap()))
+            .status
+            .success()
+    );
     let expired = review();
-    assert_eq!(expired["anonymous"], 2);
+    assert_eq!(*expired.get("anonymous").unwrap(), 2);
     // A later run explicitly changes retention back; opt-out must still win.
     std::fs::write(
         data.join("elzevir.toml"),
@@ -118,14 +128,18 @@ fn verify_movements(source: &[u8], plan: &str) {
     )
     .unwrap();
     let fresh = review();
-    let stamp = fresh["stamp"].as_str().unwrap();
-    assert_eq!(fresh["open"], 1);
+    let stamp = fresh.get("stamp").unwrap().as_str().unwrap();
+    assert_eq!(*fresh.get("open").unwrap(), 1);
     db.execute_batch("CREATE TRIGGER injected BEFORE INSERT ON returned_loans BEGIN SELECT RAISE(ABORT,'stop'); END;").unwrap();
     assert!(!run(Some(stamp)).status.success());
     verify_persistence(&db, data, id, stamp, plan);
     let again = review();
-    assert_eq!(again["already_imported"], 3);
-    assert!(run(Some(again["stamp"].as_str().unwrap())).status.success());
+    assert_eq!(*again.get("already_imported").unwrap(), 3);
+    assert!(
+        run(Some(again.get("stamp").unwrap().as_str().unwrap()))
+            .status
+            .success()
+    );
     let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
     assert_eq!(count("SELECT count(*) FROM loans"), 0);
     assert_eq!(count("SELECT count(*) FROM returned_loans"), 3);
