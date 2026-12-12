@@ -143,7 +143,7 @@ Every example in this specification and in its tests is fictional. Nothing from 
 
 ## 4. Parity
 
-`livre` (interface), like [news and pages](news-and-pages.md). Nothing here is proved against the oracle, apart from what 9.1 already proved. The redirects of item 37 are tested with the Koha ids that 9.1d keeps (`koha_keys`, kind 7) and the recorded contents dump of 9.1d; no new recording is needed. Each part is checked in the real binary with fictional pages, on desktop and phone, in light and dark, with screenshots in its PR; part c has a browser test of moving by buttons, keys and drag.
+`livre` (interface), like [news and pages](news-and-pages.md). Nothing here is proved against the oracle, apart from what 9.1 already proved. The redirects of item 37 are tested with the Koha ids that 9.1d keeps (`koha_keys`, kind 7) and the recorded contents dump of 9.1d; no new recording is needed. Each part is checked in the real binary with fictional pages, on desktop and phone, in light and dark, with screenshots in its PR; part c has a browser test of moving by buttons, keys and drag. The criterion's "built from every block type by mouse, touch and keyboard alone" is `e2e/page-editor.mjs` (mouse, keys and drag) and `e2e/page-builder-blocks.mjs`, which adds a Hero, Links, Cards, Columns and Showcase block to a Text block and saves the page once with the keyboard alone (Tab, Enter and the arrow keys) and once by touch alone on a tablet's screen; a phone's screen is left out while the staff pages' top bar is wider than a phone, which moves the taps.
 
 ## 5. Deviations and choices
 
