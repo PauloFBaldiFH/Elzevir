@@ -29,6 +29,7 @@ struct Session<T> {
     last_seen: Instant,
     capture: Option<Box<capture::Held>>,
     capture_generation: u64,
+    reading: Option<capture::Reading>,
 }
 
 /// A live session as seen by a request.
@@ -65,6 +66,7 @@ impl<T: Clone> SessionStore<T> {
                 csrf,
                 last_seen: now,
                 capture: None,
+                reading: None,
                 capture_generation: 0,
             },
         );
@@ -137,6 +139,7 @@ impl Sessions {
             };
             if !permissions.contains(&Permission::Cataloguing) {
                 session.capture = None;
+                session.reading = None;
                 session.capture_generation += 1;
             }
             session.identity.permissions.clone_from(permissions);
@@ -163,6 +166,7 @@ mod operational_tests {
                 csrf: "fictional-csrf".to_owned(),
                 last_seen: now,
                 capture: None,
+                reading: None,
                 capture_generation: 0,
             },
         );

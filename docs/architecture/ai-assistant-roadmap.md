@@ -252,3 +252,11 @@ chosen from its results. The staff intake screen still needs a session-bound
 transcription, a revision check on submitted positions and server composition.
 At preflight, #241 and #770 edit the binary entry point, #767 and #770 edit
 the web router, and other active staff features edit both Fluent packs.
+
+### IA4 staff transcription
+
+Main at `6c60c46d` includes photographic ISBN selection (#772). The
+[staff transcription lifetime](../specs/catalog/ai-proposals.md#staff-transcription-lifetime)
+binds the reading and ISBN lookup to the existing staff session. The upload
+form, provider configuration and startup wiring remain pending. At preflight,
+#241 edits the binary entry point and #692 edits both web Fluent packs.

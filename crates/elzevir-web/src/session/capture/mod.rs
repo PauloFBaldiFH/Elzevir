@@ -8,6 +8,9 @@ use elzevir_app::staff::{Permission, StaffIdentity};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod reading;
+pub(super) use reading::Reading;
+
 const REVIEW_LIFE: Duration = Duration::from_mins(10);
 
 /// Opaque review ID and revision displayed to the cataloger.
@@ -108,6 +111,10 @@ impl Sessions {
         }) {
             entry.capture = None;
         }
+        if entry.reading.as_ref().is_some_and(|r| now >= r.deadline) {
+            entry.reading = None;
+            entry.capture_generation += 1;
+        }
         action(entry)
     }
 
@@ -125,7 +132,39 @@ impl Sessions {
         previous: Option<CaptureRevision>,
         build: impl FnOnce(ApprovalTicket) -> Result<Confirmation, PrepareError>,
     ) -> Result<CaptureRevision, CaptureApprovalError> {
+        self.prepare_revision(session, csrf, institution, previous, None, build)
+    }
+
+    /// Replace this session's exact transcription with its first final preview.
+    ///
+    /// # Errors
+    /// Rejects a stale transcription, permission loss or invalid selection.
+    pub fn prepare_reading(
+        &self,
+        session: &str,
+        csrf: &str,
+        institution: [u8; 16],
+        id: [u8; 16],
+        build: impl FnOnce(ApprovalTicket) -> Result<Confirmation, PrepareError>,
+    ) -> Result<CaptureRevision, CaptureApprovalError> {
+        self.prepare_revision(session, csrf, institution, None, Some(id), build)
+    }
+
+    fn prepare_revision(
+        &self,
+        session: &str,
+        csrf: &str,
+        institution: [u8; 16],
+        previous: Option<CaptureRevision>,
+        reading: Option<[u8; 16]>,
+        build: impl FnOnce(ApprovalTicket) -> Result<Confirmation, PrepareError>,
+    ) -> Result<CaptureRevision, CaptureApprovalError> {
         let (ticket, deadline, generation) = self.with_capture(session, csrf, |entry| {
+            if entry.reading.as_ref().map(|r| (r.institution, r.id))
+                != reading.map(|id| (institution, id))
+            {
+                return Err(CaptureApprovalError::Stale);
+            }
             let held = editable(entry, previous)?;
             let (review, revision, expires, deadline) = if let Some(current) = held {
                 let ticket = current.command.ticket();
@@ -179,6 +218,7 @@ impl Sessions {
                 return Err(CaptureApprovalError::Stale);
             }
             entry.capture_generation += 1;
+            entry.reading = None;
             entry.capture = Some(Box::new(Held {
                 key,
                 deadline,
