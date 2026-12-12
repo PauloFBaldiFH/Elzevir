@@ -4,8 +4,9 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Whether the library numbers an Item without a barcode itself (`[catalog]
-/// auto_barcode`; Koha: `autoBarcode`).
+/// Whether and how the library numbers an Item without a barcode itself (`[catalog]
+/// auto_barcode`; Koha: `autoBarcode`; docs/specs/catalog/automatic-barcodes.md, item 1).
+/// [`crate::barcode_format`] gives each format's barcodes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AutoBarcode {
@@ -14,6 +15,14 @@ pub enum AutoBarcode {
     Off,
     /// The Item takes the highest all-digit barcode plus one (Koha: `incremental`).
     Incremental,
+    /// The year, a hyphen and a counter of at least four digits per year: `2026-0001`
+    /// (Koha: `annual`).
+    Annual,
+    /// The home branch's barcode prefix, the year and month, and a counter of four digits
+    /// per month shared by the branches: `CENTRO26120001` (Koha: `hbyymmincr`).
+    BranchYearMonth,
+    /// Thirteen digits, the last one the EAN-13 check digit (Koha: `EAN13`).
+    Ean13,
 }
 
 /// The barcode after `barcode`: its final run of ASCII digits counted up by one, keeping

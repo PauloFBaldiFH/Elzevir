@@ -386,7 +386,7 @@
     "autoBarcode": {
       "destino": "config",
       "campo": "[catalog] auto_barcode",
-      "nota": "incremental only; other formats stay in [koha_legacy]. See docs/specs/serials/receiving.md, item 22.5."
+      "nota": "incremental, annual, hbyymmincr (branch_year_month) and EAN13 (ean13); an unknown format stays in [koha_legacy]. See docs/specs/catalog/automatic-barcodes.md, item 19."
     },
     "AutoClaimReturnStatusOnCheckin": {
       "destino": "revisar",
