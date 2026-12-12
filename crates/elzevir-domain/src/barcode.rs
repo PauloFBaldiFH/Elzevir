@@ -38,9 +38,21 @@ pub const INITIAL_BARCODE: &str = "0000001";
 /// Koha: `C4::Barcodes::next_value`
 #[must_use]
 pub fn next_barcode(barcode: &str) -> Option<String> {
+    // Koha checks the whole barcode for truth before counting (`unless ($max)`).
     if barcode == "0" {
         return Some(INITIAL_BARCODE.to_owned());
     }
+    count_on(barcode)
+}
+
+/// `barcode`'s final run of ASCII digits counted up by one, as [`next_barcode`] counts
+/// it, without Koha's check of the whole barcode: for a counter inside a longer barcode
+/// (an annual barcode's `2026-0` counts on to `2026-1`). `None` when `barcode` does not
+/// end in a digit.
+///
+/// Koha: `C4::Barcodes::next_value`, its `$incr++`
+#[must_use]
+pub fn count_on(barcode: &str) -> Option<String> {
     let head = barcode.trim_end_matches(|c: char| c.is_ascii_digit());
     let digits = barcode.get(head.len()..).filter(|run| !run.is_empty())?;
     let mut counted = digits.as_bytes().to_vec();
@@ -171,6 +183,7 @@ mod tests {
         assert_eq!(next_barcode("00").as_deref(), Some("01"));
         // Koha reads "0" as no barcode and starts from its first one.
         assert_eq!(next_barcode("0").as_deref(), Some(INITIAL_BARCODE));
+        assert_eq!(count_on("0").as_deref(), Some("1"));
         assert_eq!(next_barcode("x9y19").as_deref(), Some("x9y20"));
     }
 

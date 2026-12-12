@@ -7,7 +7,7 @@ use std::cmp::Ordering;
 
 use jiff::civil::Date;
 
-use crate::barcode::{AutoBarcode, is_all_digits, next_automatic, next_barcode};
+use crate::barcode::{AutoBarcode, count_on, is_all_digits, next_automatic, next_barcode};
 use crate::symbology::ean13_check_digit;
 
 /// A branch's barcode prefix, the start of its barcodes in the branch format: 1 to
@@ -248,7 +248,7 @@ fn next_annual_copy(barcode: &str) -> Option<String> {
     if !is_all_digits(year) || !is_all_digits(counter) {
         return None;
     }
-    Some(format!("{year}-{}", next_barcode(counter)?))
+    Some(format!("{year}-{}", count_on(counter)?))
 }
 
 /// The copy after a branch format barcode: its final run of at least five digits keeps its
@@ -260,7 +260,7 @@ fn next_branch_copy(barcode: &str, prefix: &str) -> Option<String> {
         return None;
     }
     let (month, counter) = run.split_at(4);
-    Some(format!("{prefix}{month}{}", next_barcode(counter)?))
+    Some(format!("{prefix}{month}{}", count_on(counter)?))
 }
 
 /// The copy after an EAN-13 barcode: its first 12 digits plus one, with their check digit.
@@ -270,7 +270,7 @@ fn next_ean13_copy(barcode: &str) -> Option<String> {
     if !is_ean13(barcode) {
         return None;
     }
-    let body = next_barcode(barcode.get(..12)?)?;
+    let body = count_on(barcode.get(..12)?)?;
     (body.len() == 12).then(|| with_check_digit(&body))
 }
 
