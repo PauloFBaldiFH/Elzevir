@@ -37,11 +37,12 @@
   const dictionary = Array.from(form.querySelectorAll("[data-field]"));
   const fieldMap = entries => new Map(entries.map(el => [el.dataset.field, el.textContent]));
   const fields = fieldMap(dictionary);
+  const integerFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-integer")));
   const nullableFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-nullable")));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
   const idsLabel = op => ops.get(op)?.dataset.idsLabel;
   const isPresence = op => ops.get(op).hasAttribute("data-presence");
-  const fieldOptions = op => isPresence(op) ? nullableFields : fields;
+  const fieldOptions = op => isPresence(op) ? nullableFields : integerFields;
   const comparisons = new Map(Array.from(form.querySelectorAll("[data-symbol]"),
     el => [el.dataset.op, el.dataset.symbol]));
   const labels = document.querySelector("#studio-labels").content;

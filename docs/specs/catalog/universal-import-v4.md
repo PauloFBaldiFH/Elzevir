@@ -238,8 +238,16 @@ dependencies present, M1 is open, M2 returned, and M3 pending because patron
 99 is missing. The operators table has zero targets in every selection.
 Numbers 01 and 02 deliberately appear in different types. The separate XML
 adds a variant, a source, and two reciprocal references between A1 and A2.
-The fixture and bibliographic rejection test can already run. The table
-above is the criterion for future evidence in the writer, CLI, and Staff.
+The sparse `mixed.sql` fixture tests dependency review. Its companion
+`native-combined.sql` supplies fictional names, XML, branch and policy
+codes, event times and statuses for native confirmation. It preserves the
+same identifiers and graph, including M3. The seven selections commit via
+Staff and replay through the CLI. Once registration 99 arrives in a separate
+import, confirming the original movement plan again adds only M3.
+
+```sh
+cargo test --locked -p elzevir --test staff_import combined_oracle
+```
 
 Phase 1d extends review of a private set with SQL tuple counts and item proposals in MARCXML reports. [Member selection, readers, and review criteria](structural-inventory.md)
 
@@ -409,8 +417,8 @@ Stage a single PostgreSQL text COPY dump under its installation origin. The
 patron recipe selects a COPY table with the existing positional mapping.
 For bibliographic records and authorities, select a table and column holding
 MARCXML. Each selected cell must contain exactly one record of its class.
-The catalog projection includes items present in that record. A separate item
-inventory needs its own reconciliation before it can be treated as imported.
+The single-column catalog projection includes items present in that record.
+For a separate item inventory, use the [two-table binding](#confirming-a-catalog-and-external-items-from-sql-tables).
 
 Supply the dump's digest with `--catalog-sha256` and add `--catalog-copy FILE`
 where FILE contains e.g. `{"table":"editions","column":"payload"}`. The
@@ -496,7 +504,7 @@ The review reports counts and binds them to staged source digests. It performs
 no native writes. Native catalog confirmation with external items is a
 separate step.
 
-### Confirming a catalog and external items from MariaDB VALUES
+### Confirming a catalog and external items from SQL tables
 
 In a staged source set, `register-selected --catalog-sha256 SHA --catalog-mapping FILE`
 and the Staff registration form accept this explicit mapping of two tables.
@@ -506,6 +514,16 @@ and the Staff registration form accept this explicit mapping of two tables.
 "items":{"table":"copies","key":"cid","parent":"edition","barcode":"label",
 "home":"owner","holding":"location","policy":"kind"}}}
 ```
+
+For PostgreSQL text COPY replace the outer `mariadb` key with `copy`. The
+single-column `{"table":"editions","column":"payload"}` form continues to
+select embedded holdings. For external holdings require two distinct tables
+and distinct named columns within each, including on empty COPY blocks.
+Use exact inventory names, including any schema. Select by column name in
+any initial order and require the same layout on subsequent blocks. Scan
+the entire member, including unrelated tables, for structural errors. Only
+decode mapped fields, with the same escape rules as XML cells. Preserve
+the distinction between empty text and the whole-field `\N` null marker.
 
 Keys are opaque text scoped to the import origin. Rows can arrive in either
 order. By default each item needs a distinct key, a barcode, a single selected description
@@ -543,9 +561,20 @@ MARC export, transaction rollback and CLI replay with this command.
 cargo test --locked -p elzevir --test staff_import mariadb_relational_catalog
 ```
 
+The synthetic `native-relational-copy.sql` exercises all seven selections.
+A separate movement confirmation can then resolve the selected patron agency
+and `item_system` of `relational.item` in the same installation. Registration
+alone never creates a loan. Reader choice is part of the approval and page
+cursor. Existing MariaDB cursor identities remain valid.
+
+```sh
+cargo test --locked -p elzevir-app --test import_copy_xml
+cargo test --locked -p elzevir --test staff_import relational_copy
+```
+
 ### Resuming a large relational catalog
 
-For catalog-only registration, add `"page_size":100` inside the `mariadb`
+For catalog-only registration, add `"page_size":100` inside the `mariadb` or `copy`
 mapping to review and confirm up to 100 descriptions at a time (1–1,024).
 The staged member can be up to the SQL reader's 512 MiB limit. Each page contains
 whole families in ascending source-key order and keeps the existing per-write
@@ -737,3 +766,78 @@ rollback, and replay after a desk checkin with the following commands.
 cargo test --locked -p elzevir-app --test import_movements
 cargo test --locked -p elzevir --test staff_import movements_
 ```
+
+### Retrying circulation after a complementary import
+
+A missing scoped patron or item still refuses the whole selection by default.
+For a staged source that will be completed later, add
+`"defer_missing_references":true` to the movement plan before the first
+approval. This choice applies to every transport and is part of the receipt
+fingerprint. Review and confirmation report separate counts for events
+missing only a patron, only an item, or both. A fourth count covers other
+events held back for the same native item, including through another source
+key. Keeping an item's timeline together prevents a new open loan from
+blocking a deferred earlier return on replay.
+
+An absent reference grants no permission to guess a match, import an
+anonymous substitute, or suppress conflicts. Check all source intervals
+including those with an unresolved patron, grouping unknown items by their
+exact external key. Check known items against the current ledger and
+availability, even when their patron is missing. Invalid evidence, duplicate
+claims, overlapping intervals, changed receipts and other conflicts still
+refuse the whole selection. Bind the observed side of an incomplete pair
+and its version to the approval and recheck on the writer.
+
+Only events reported as ready enter the ledger and get receipts, together
+in the existing transaction. When pending events remain and nothing new can
+be written, offer review only. Staff must show pending work after a partial
+confirmation. Keep the original staged member and recipe for a new review
+after registering the missing entities under the same installation and
+namespaces. The same selection skips existing receipts and rechecks pending
+events against current permissions, versions and privacy settings. There is
+no automatic write or separate copy of unresolved personal data. Discarding
+the original ends the staged retry.
+
+### Selecting circulation from a mixed SQL member
+
+An operator may select a single loan table from a previously staged
+PostgreSQL text COPY or MariaDB VALUES member. Circulation is a separate
+opt-in confirmation after the institution has accepted patrons and items.
+Use the same `import movements` command or Staff circulation form. The
+source table and columns are supplied by the recipe. No naming convention
+implies a status, a time zone, a branch or permission to import history.
+
+Keep the version 1 movement bindings, including the whole member SHA-256.
+Replace both `delimiter` and `encoding` with exactly one of `copy` or
+`mariadb`. For example, the following fragment pairs the source names
+with the destination array from `movement-plan.json` in the same order.
+
+```json
+{
+  "mariadb": {
+    "table": "loans_archive",
+    "columns": ["event", "reader", "copy", "state", "checkout", "due",
+                "checkin", "renewals", "renewed", "on_site", "private_note"]
+  }
+}
+```
+
+Use the same named projection as for registrations. COPY blocks must
+match the exact reviewed order. MariaDB resolves each INSERT by name,
+including a declared layout when the statement omits the column list.
+Require a decision for every column, including explicit `omit` for private
+notes. Decode mapped text strictly as UTF-8. COPY escapes in mapped text
+are unsupported except for the whole-field null marker. NULL and empty
+text denote absence only where the event contract permits it. Event
+numbers count selected rows from one across all blocks.
+
+Scan up to 512 MiB of SQL through EOF. Count up to 8 MiB of selected COPY
+row bytes or decoded, retained MariaDB values, and 4,096 events. Reject
+empty selections, duplicate loan IDs, stale layouts, unsupported evidence
+and truncated members before writing anything. Changes even in other
+tables invalidate the source digest. A receipt also binds the named
+projection. Existing delimited recipes retain their serialized form.
+
+The fictional `movements-copy.sql` and `movements-values.sql` fixtures in
+the same directory as `movements.csv` describe the same events. The two
+commands above also exercise SQL parity, confirmation and replay.

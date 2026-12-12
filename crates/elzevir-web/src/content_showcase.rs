@@ -1,73 +1,118 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Showcase block on pages and areas (docs/specs/interface/page-builder.md, item 33):
-//! the lists the editor offers, the titles read before a page is drawn, and the block as
-//! drawn.
+//! the sources the editor offers, the titles read before a page is drawn, and the block
+//! as drawn.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
-use elzevir_app::carousel::CarouselSettings;
+use elzevir_app::carousel::CarouselCount;
 use elzevir_app::contents::ContentBody;
 use elzevir_app::covers::ShownCover;
 use elzevir_app::page_document::{BlockType, PageBlock};
 use elzevir_app::page_showcase::{Showcase, ShowcaseSource};
+use elzevir_app::repository::{DigitalCollectionId, PublicRepository};
 use elzevir_app::search::SearchHit;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{DrawnBlock, I18n, ShowcaseTexts};
 
 use crate::AppState;
-use crate::content_blocks::PublicList;
+use crate::content_blocks::ShowcaseOffer;
 use crate::home_carousel::drawn_covers;
+use crate::opac::SearchParams;
 
-/// The public lists the editor offers to a Showcase: none unless the content is written
-/// in blocks where a Showcase may go.
-pub(crate) async fn offered_lists(
+/// The sources the editor offers to a Showcase besides the new titles: none unless the
+/// content is written in blocks where a Showcase may go.
+pub(crate) async fn offered(
     state: &AppState,
     in_blocks: bool,
     taken: &[BlockType],
-) -> Vec<PublicList> {
-    if in_blocks && taken.contains(&BlockType::Showcase) {
-        public_lists(state).await
-    } else {
-        Vec::new()
+) -> Vec<ShowcaseOffer> {
+    if !(in_blocks && taken.contains(&BlockType::Showcase)) {
+        return Vec::new();
+    }
+    let lists = state.library_lists.clone();
+    let repository = repository(state);
+    let work_lists = Arc::clone(&state.inner.staff_ports.work_lists);
+    tokio::task::spawn_blocking(move || {
+        // A kind of source that cannot be read is not offered; the others still are.
+        let mut public: Vec<ShowcaseOffer> = lists
+            .and_then(|lists| lists.library_lists().ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|line| line.published)
+            .map(|line| ShowcaseOffer {
+                source: ShowcaseSource::List(line.id),
+                name: line.name,
+            })
+            .collect();
+        public.sort_by_cached_key(|offer| offer.name.to_lowercase());
+        let collections = repository
+            .and_then(|port| port.collections().ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(id, name)| ShowcaseOffer {
+                source: ShowcaseSource::Collection(id),
+                name,
+            });
+        let searches = work_lists
+            .saved_searches()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|search| ShowcaseOffer {
+                source: ShowcaseSource::Search(search.id),
+                name: search.name,
+            });
+        public.extend(collections);
+        public.extend(searches);
+        public
+    })
+    .await
+    // A failed task offers the new titles alone, as above.
+    .unwrap_or_default()
+}
+
+/// The repository's port, when the institution has one.
+fn repository(state: &AppState) -> Option<Arc<dyn PublicRepository>> {
+    state
+        .repository
+        .as_ref()
+        .map(|access| Arc::clone(&access.port))
+}
+
+/// What a Showcase's titles are read and kept by: its source and count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ShowcaseKey {
+    source: ShowcaseSource,
+    count: CarouselCount,
+}
+
+impl ShowcaseKey {
+    /// The key of `showcase`.
+    pub(crate) const fn of(showcase: &Showcase) -> Self {
+        Self {
+            source: showcase.source,
+            count: showcase.count,
+        }
     }
 }
 
-/// The library's public lists, by name, which a Showcase may show (item 33); none when
-/// the lists cannot be read, so the editor offers the new titles alone.
-pub(crate) async fn public_lists(state: &AppState) -> Vec<PublicList> {
-    let Some(lists) = state.library_lists.clone() else {
-        return Vec::new();
-    };
-    let Ok(Ok(lines)) = tokio::task::spawn_blocking(move || lists.library_lists()).await else {
-        return Vec::new();
-    };
-    let mut public: Vec<PublicList> = lines
-        .into_iter()
-        .filter(|line| line.published)
-        .map(|line| PublicList {
-            id: line.id,
-            name: line.name,
-        })
-        .collect();
-    public.sort_by_cached_key(|list| list.name.to_lowercase());
-    public
-}
-
-/// The titles of a Showcase, with their covers.
+/// The titles of a Showcase, with their covers and the address of "See all".
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ShownTitles {
     titles: Vec<SearchHit>,
     covers: BTreeMap<InstanceId, ShownCover>,
+    see_all: String,
 }
 
-/// The titles of every Showcase of `bodies`, by its settings, read through the index
-/// with the OPAC's visibility (item 33). A Showcase whose titles cannot be read is left
-/// with none: it is an extra, and the rest of the page still shows.
+/// The titles of every Showcase of `bodies`, by its source and count, read through the
+/// index with the OPAC's visibility (item 33). A Showcase whose titles cannot be read is
+/// left with none: it is an extra, and the rest of the page still shows.
 pub(crate) async fn titles<'a>(
     state: &AppState,
     bodies: impl IntoIterator<Item = &'a ContentBody>,
-) -> HashMap<CarouselSettings, ShownTitles> {
-    let mut wanted: Vec<CarouselSettings> = Vec::new();
+) -> HashMap<ShowcaseKey, ShownTitles> {
+    let mut wanted: Vec<ShowcaseKey> = Vec::new();
     let showcases = bodies
         .into_iter()
         .filter_map(|body| match body {
@@ -76,18 +121,15 @@ pub(crate) async fn titles<'a>(
         })
         .flatten()
         .filter_map(|block| match block {
-            PageBlock::Showcase(showcase) => Some(showcase.settings()),
+            PageBlock::Showcase(showcase) => Some(ShowcaseKey::of(showcase)),
             _ => None,
         });
     // Two Showcases alike are read once.
-    for settings in showcases {
-        if !wanted.contains(&settings) {
-            wanted.push(settings);
+    for key in showcases {
+        if !wanted.contains(&key) {
+            wanted.push(key);
         }
     }
-    let Some(lists) = state.library_lists.clone() else {
-        return HashMap::new();
-    };
     if wanted.is_empty() {
         return HashMap::new();
     }
@@ -95,14 +137,9 @@ pub(crate) async fn titles<'a>(
     tokio::task::spawn_blocking(move || {
         wanted
             .into_iter()
-            .filter_map(|settings| {
-                let read = worker
-                    .inner
-                    .carousel
-                    .showcase(settings, &*worker.inner.opac.index, &*lists)
-                    .ok()?;
-                let instances: Vec<InstanceId> =
-                    read.titles.iter().map(|hit| hit.instance).collect();
+            .filter_map(|key| {
+                let (titles, see_all) = read(&worker, key)?;
+                let instances: Vec<InstanceId> = titles.iter().map(|hit| hit.instance).collect();
                 // Covers that cannot be read leave the drawings (covers.md, item 9).
                 let covers = worker
                     .covers
@@ -110,10 +147,11 @@ pub(crate) async fn titles<'a>(
                     .and_then(|covers| covers.main_covers(&instances).ok())
                     .unwrap_or_default();
                 Some((
-                    settings,
+                    key,
                     ShownTitles {
-                        titles: read.titles,
+                        titles,
                         covers,
+                        see_all,
                     },
                 ))
             })
@@ -122,6 +160,61 @@ pub(crate) async fn titles<'a>(
     .await
     // A failed task is Showcases that cannot be read, as above.
     .unwrap_or_default()
+}
+
+/// The titles of the Showcase of `key` and the address of its "See all"; `None` when
+/// its source cannot be read or no longer exists.
+fn read(state: &AppState, key: ShowcaseKey) -> Option<(Vec<SearchHit>, String)> {
+    let index = &*state.inner.opac.index;
+    let carousel = &state.inner.carousel;
+    let address = match key.source {
+        ShowcaseSource::NewTitles | ShowcaseSource::List(_) => {
+            let showcase = Showcase {
+                heading: String::new(),
+                source: key.source,
+                count: key.count,
+            };
+            let settings = showcase.settings()?;
+            let lists = state.library_lists.as_deref()?;
+            let read = carousel.showcase(settings, index, lists).ok()?;
+            let see_all = match key.source {
+                ShowcaseSource::List(list) => format!("/listas/{}", list.0),
+                _ => "/search?sort=newest".to_owned(),
+            };
+            return Some((read.titles, see_all));
+        }
+        // Without a repository there are no digital collections to show.
+        ShowcaseSource::Collection(collection) => {
+            repository(state)?;
+            collection_address(collection)
+        }
+        ShowcaseSource::Search(search) => {
+            state
+                .inner
+                .staff_ports
+                .work_lists
+                .saved_searches()
+                .ok()?
+                .into_iter()
+                .find(|saved| saved.id == search)?
+                .address
+        }
+    };
+    let params = SearchParams::of_address(&address, state.repository.is_some());
+    let query = params.showcase_query()?;
+    let titles = carousel
+        .showcase_matching(&address, &query, key.count, index)
+        .ok()?;
+    Some((titles, format!("/search?{address}")))
+}
+
+/// The OPAC search of a digital collection's published deposits, newest first
+/// (page-builder.md, item 33; deposit.md, stage 5, item 6).
+fn collection_address(collection: DigitalCollectionId) -> String {
+    format!(
+        "escopo=repositorios&f=digital_collection:{:032x}&sort=newest",
+        collection.0
+    )
 }
 
 /// A Showcase as drawn with `shown`, its titles: `None` for readers when it has none,
@@ -136,17 +229,13 @@ pub(crate) fn drawn(
     if shown.is_none() && !preview {
         return None;
     }
-    let see_all = match showcase.source {
-        ShowcaseSource::NewTitles => "/search?sort=newest".to_owned(),
-        ShowcaseSource::List(list) => format!("/listas/{}", list.0),
-    };
     Some(DrawnBlock::Showcase {
         heading: showcase.heading.clone(),
         covers: shown.map_or_else(Vec::new, |shown| {
             drawn_covers(t, &shown.titles, &shown.covers)
         }),
         empty: shown.is_none().then(|| t.get("contents-showcase-empty")),
-        see_all: shown.map(|_| (see_all, t.get("contents-showcase-see-all"))),
+        see_all: shown.map(|shown| (shown.see_all.clone(), t.get("contents-showcase-see-all"))),
         texts: ShowcaseTexts {
             role: t.get("opac-carousel-role"),
             previous: t.get("opac-carousel-previous"),
@@ -186,5 +275,54 @@ mod tests {
         assert!(covers.is_empty());
         assert_eq!(empty.as_deref(), Some("No titles to show"));
         assert_eq!(see_all, None);
+    }
+
+    #[test]
+    fn a_digital_collection_is_the_opac_search_of_its_deposits_newest_first() {
+        // page-builder.md, item 33; deposit.md, stage 5, items 6 and 22.
+        use elzevir_app::search::{Facet, Sort};
+        let address = collection_address(DigitalCollectionId(0x2a));
+        assert_eq!(
+            address,
+            "escopo=repositorios&f=digital_collection:0000000000000000000000000000002a\
+             &sort=newest"
+        );
+        let params = SearchParams::of_address(&address, true);
+        let query = params.showcase_query().unwrap();
+        assert_eq!(query.sort, Some(Sort::Newest));
+        let filters: Vec<(Facet, &str)> = query
+            .filters
+            .iter()
+            .map(|filter| (filter.facet, filter.value.as_str()))
+            .collect();
+        assert!(
+            filters.contains(&(Facet::Deposit, "published")),
+            "{filters:?}"
+        );
+        assert!(
+            filters.contains(&(Facet::DigitalCollection, "0000000000000000000000000000002a")),
+            "{filters:?}"
+        );
+        // Without a repository the address is the catalog's, which reads no collection.
+        let catalog = SearchParams::of_address(&address, false);
+        assert!(
+            catalog
+                .showcase_query()
+                .unwrap()
+                .filters
+                .iter()
+                .all(|filter| filter.facet != Facet::DigitalCollection)
+        );
+        // An address that asks nothing the OPAC reads lists nothing.
+        assert!(
+            SearchParams::of_address("sort=call-number", false)
+                .showcase_query()
+                .is_none()
+        );
+        assert!(
+            SearchParams::of_address("%%%", false)
+                .showcase_query()
+                .is_none()
+        );
     }
 }

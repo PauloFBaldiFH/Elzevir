@@ -105,6 +105,14 @@ const LISTS: &[(&str, &str)] = &[
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id",
     ),
+    // What an alert says of the new serial issue (docs/specs/serials/history-and-alerts.md,
+    // item 27).
+    (
+        "notice_serial_issues",
+        "SELECT * FROM notice_serial_issues
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
     // The patron's Telegram chats (message-preferences.md, item 27).
     (
         "telegram_links",

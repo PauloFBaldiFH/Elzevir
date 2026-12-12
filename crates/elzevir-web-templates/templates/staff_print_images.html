@@ -19,6 +19,7 @@
     <th scope="col">{{ t.get("library-images-pixels-title") }}</th>
     <th scope="col" class="currency-rate">{{ t.get("library-images-size") }}</th>
     <th scope="col">{{ t.get("print-settings-state") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("library-images-designs") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}
@@ -29,6 +30,7 @@
     <td>{{ row.pixels }}</td>
     <td class="currency-rate">{{ row.size }}</td>
     <td>{% if row.retired %}<span class="currency-state state-archived">{{ t.get("print-settings-retired") }}</span>{% else %}<span class="currency-state">{{ t.get("print-settings-in-use") }}</span>{% endif %}</td>
+    <td class="currency-rate">{{ row.uses }}</td>
   </tr>
   {% endfor %}
   </tbody>

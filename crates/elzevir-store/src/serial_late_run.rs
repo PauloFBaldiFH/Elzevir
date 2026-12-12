@@ -106,6 +106,8 @@ fn mark(
         today,
         planned_today: false,
         numbering: &numbering,
+        // A late issue sends no alert (history-and-alerts.md, item 26).
+        at: None,
     };
     receiving.mark(&expected, IssueState::Late, &run)?;
     receiving.write_lists(&lists)?;

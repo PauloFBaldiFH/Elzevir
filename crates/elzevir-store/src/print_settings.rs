@@ -7,9 +7,10 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::print_settings::{
-    AdjustmentFields, AdjustmentId, DesignId, FactorySheet, LibraryImageId, PrintSettings,
-    PrintSettingsCommand, PrintSettingsError, PrintSettingsOutput, PrintSettingsRefusal, RowState,
-    ServedImage, SheetFields, SheetId, StoredAdjustment, StoredDesign, StoredImage, StoredSheet,
+    AdjustmentFields, AdjustmentId, CardDesignId, DesignId, FactorySheet, LibraryImageId,
+    PrintSettings, PrintSettingsCommand, PrintSettingsError, PrintSettingsOutput,
+    PrintSettingsRefusal, RowState, ServedImage, SheetFields, SheetId, StoredAdjustment,
+    StoredCardDesign, StoredDesign, StoredImage, StoredSheet,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::length::{Length, LengthUnit};
@@ -58,9 +59,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
         PrintSettingsCommand::DeleteSheet { id, row_version } => {
             current(connection, Table::Sheets, id.0, *row_version)?;
             crate::print_defaults::refuse_default(connection, Default::Sheet, id.0)?;
-            // Label designs name a sheet, and so do the printing defaults (items 19, 38
-            // and 65).
-            let designs = crate::label_designs::naming_sheet(connection, *id).map_err(storage)?;
+            // Label and card designs name a sheet, and so do the printing defaults (items
+            // 19, 38 and 65; patron-cards.md, item 22).
+            let designs = crate::label_designs::naming_sheet(connection, *id).map_err(storage)?
+                + crate::card_designs::naming_sheet(connection, *id).map_err(storage)?;
             if designs > 0 {
                 return Err(refused(PrintSettingsRefusal::SheetInUse { designs }));
             }
@@ -117,6 +119,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
             crate::print_defaults::set(connection, *design, *sheet)?
         }
         PrintSettingsCommand::Image(command) => crate::print_images::apply(connection, command)?,
+        PrintSettingsCommand::CardDesign(command) => {
+            crate::card_designs::apply(connection, command)?
+        }
     };
     Ok(WriteOutput::PrintSettings(output))
 }
@@ -432,6 +437,7 @@ const SHEET_COLUMNS: &str = "id, row_version, kind, factory, state, name, descri
     page_width, page_height, label_width, label_height, top_margin, left_margin, top_padding,
     left_padding, columns, rows, column_gap, row_gap, adjustment_id,
     (SELECT count(*) FROM label_designs WHERE sheet_id = print_sheets.id)
+        + (SELECT count(*) FROM card_designs WHERE sheet_id = print_sheets.id)
         + (SELECT count(*) FROM label_print_defaults WHERE sheet_id = print_sheets.id)";
 
 /// A stored code the schema's checks allow but this build does not know.
@@ -593,6 +599,21 @@ impl PrintSettings for ElzevirStore {
     fn adjustment(&self, id: AdjustmentId) -> Result<Option<StoredAdjustment>, PrintSettingsError> {
         self.readers()
             .read(|connection| read_adjustment(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn card_designs(&self) -> Result<Vec<StoredCardDesign>, PrintSettingsError> {
+        self.readers()
+            .read(crate::card_designs::read_all)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn card_design(
+        &self,
+        id: CardDesignId,
+    ) -> Result<Option<StoredCardDesign>, PrintSettingsError> {
+        self.readers()
+            .read(|connection| crate::card_designs::read_one(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

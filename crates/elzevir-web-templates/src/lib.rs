@@ -54,6 +54,7 @@ mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod staff_card_designs;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -132,6 +133,9 @@ pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBudgetFunds};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_card_designs::{
+    AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardInput, StaffCardDesign,
+};
 pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{

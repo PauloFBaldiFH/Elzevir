@@ -362,6 +362,23 @@ impl r::DiscoveryReader for crate::ElzevirStore {
             Ok(names)
         })
     }
+
+    fn collections(&self) -> r::Result<Vec<(r::DigitalCollectionId, String)>> {
+        self.readers().read(|c| {
+            let mut statement = c
+                .prepare_cached("SELECT id, name FROM repo_collections ORDER BY name, id")
+                .map_err(db)?;
+            let rows = statement
+                .query_map([], |row| {
+                    Ok((
+                        r::DigitalCollectionId(id(row, 0)?),
+                        row.get::<_, String>(1)?,
+                    ))
+                })
+                .map_err(db)?;
+            rows.map(|row| row.map_err(db)).collect()
+        })
+    }
 }
 
 fn desk_instance(conn: &Connection, instance: r::InstanceId) -> r::Result<r::DeskInstance> {

@@ -9,7 +9,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoti
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notices::{
     NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue, NoticeQueueError, PendingNotice,
-    SuggestionAbout,
+    SerialIssueAbout, SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -450,11 +450,12 @@ fn pending(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
-                g.reason
+                g.reason, a.title, a.issue, a.published, a.branch
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
          LEFT JOIN notice_suggestions g ON g.notice_id = n.id
+         LEFT JOIN notice_serial_issues a ON a.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -473,12 +474,11 @@ fn pending(
             let first: Option<String> = row.get(2)?;
             let surname: String = row.get(3)?;
             let kind: String = row.get(11)?;
-            let suggested = Suggested {
-                title: row.get(14)?,
-                author: row.get(15)?,
-                reason: row.get(16)?,
+            let kept = Kept {
+                suggestion: (row.get(14)?, row.get(15)?, row.get(16)?),
+                serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
             };
-            let about = about(&kind, row.get(6)?, row.get(7)?, suggested).ok_or_else(|| {
+            let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
             })?;
             Ok(PendingNotice {
@@ -516,28 +516,50 @@ fn pending(
         .collect()
 }
 
-/// What a decision notice keeps of its suggestion; all `None` for other notices.
-struct Suggested {
+/// What a notice keeps of what it is about, as it was when queued: a decision notice its
+/// suggestion's title, author and reason, and an alert its serial issue; `None` for
+/// other notices.
+struct Kept {
+    suggestion: (Option<String>, Option<String>, Option<String>),
+    serial: Option<SerialIssueAbout>,
+}
+
+/// The serial issue an alert keeps, when the notice has one.
+fn serial_issue(
     title: Option<String>,
-    author: Option<String>,
-    reason: Option<String>,
+    issue: Option<String>,
+    published: Option<String>,
+    branch: Option<String>,
+) -> Option<SerialIssueAbout> {
+    Some(SerialIssueAbout {
+        title: title?,
+        issue: issue?,
+        // A day the store wrote is always readable; anything else counts as unknown.
+        published: published.and_then(|day| day.parse().ok()),
+        branch: branch?,
+    })
 }
 
 /// What a stored notice is about: an overdue level, the last day of a waiting hold, loans
-/// due soon or today, or a decision on a purchase suggestion.
+/// due soon or today, a decision on a purchase suggestion, or a new serial issue.
 fn about(
     kind: &str,
     level: Option<i64>,
     hold_until: Option<String>,
-    suggested: Suggested,
+    kept: Kept,
 ) -> Option<NoticeAbout> {
-    if let Some(NoticeTextKind::Suggestion(decision)) = NoticeTextKind::from_name(kind) {
-        return Some(NoticeAbout::Suggestion(SuggestionAbout {
-            decision,
-            title: suggested.title?,
-            author: suggested.author,
-            reason: suggested.reason,
-        }));
+    match NoticeTextKind::from_name(kind) {
+        Some(NoticeTextKind::Suggestion(decision)) => {
+            let (title, author, reason) = kept.suggestion;
+            return Some(NoticeAbout::Suggestion(SuggestionAbout {
+                decision,
+                title: title?,
+                author,
+                reason,
+            }));
+        }
+        Some(NoticeTextKind::SerialAlert) => return kept.serial.map(NoticeAbout::SerialIssue),
+        _ => {}
     }
     match (kind, level, hold_until) {
         ("OVERDUE", Some(level), None) => NoticeLevel::from_number(level).map(NoticeAbout::Overdue),

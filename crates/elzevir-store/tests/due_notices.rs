@@ -422,8 +422,10 @@ fn a_new_patron_starts_from_the_category() {
             .due_notices(DueNoticeOwner::Patron(first))
             .unwrap(),
         DueNotices {
-            // Every category starts with it (suggestions.md, item 24).
+            // Every category starts with them (suggestions.md, item 24, and
+            // history-and-alerts.md, item 28).
             suggestion: Some(DueNotice::email(false)),
+            serial: Some(DueNotice::email(false)),
             ..DueNotices::default()
         }
     );
@@ -500,10 +502,11 @@ fn bad_days_and_unknown_owners_are_refused_and_a_category_in_use_stays() {
     );
 }
 
-/// docs/specs/circulation/message-preferences.md, items 1 to 4: the six messages with
-/// their transports, a new patron's copy, and no digest for the checkout or check-in.
+/// docs/specs/circulation/message-preferences.md, items 1 to 4: the eight messages with
+/// their transports, a new patron's copy, and no digest for the checkout, the check-in,
+/// the suggestion or the serial issue.
 #[test]
-fn the_seven_messages_keep_their_transports() {
+fn the_eight_messages_keep_their_transports() {
     let library = library();
     let sms = Transports {
         email: false,
@@ -533,6 +536,13 @@ fn the_seven_messages_keep_their_transports() {
             digest: false,
             by: sms,
         }),
+        serial: Some(DueNotice {
+            digest: false,
+            by: Transports {
+                email: true,
+                sms: true,
+            },
+        }),
     };
     library
         .set(DueNoticeOwner::Category(library.category), all)
@@ -556,6 +566,14 @@ fn the_seven_messages_keep_their_transports() {
         refusal(library.set(DueNoticeOwner::Patron(ana), suggestion_digest)),
         WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
     );
+    let serial_digest = DueNotices {
+        serial: Some(DueNotice::email(true)),
+        ..DueNotices::default()
+    };
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Patron(ana), serial_digest)),
+        WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
+    );
     assert_eq!(read(DueNoticeOwner::Patron(ana)), all);
 }
 
@@ -577,10 +595,10 @@ fn migration_93_turns_the_category_hold_notice_into_preferences() {
             [library.category.0],
         )
         .unwrap();
-    // The suggestion message came after migration 93 (migration 128).
+    // The suggestion and serial messages came after migration 93 (migrations 128, 176).
     connection
         .execute(
-            "DELETE FROM due_notice_preferences WHERE kind = 'SUGGESTION'",
+            "DELETE FROM due_notice_preferences WHERE kind IN ('SUGGESTION', 'SERIAL')",
             [],
         )
         .unwrap();
@@ -620,6 +638,13 @@ fn migration_128_gives_everyone_the_suggestion_message() {
         )
         .unwrap();
     let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    // The serial message came after migration 128 (migration 176).
+    connection
+        .execute(
+            "DELETE FROM due_notice_preferences WHERE kind = 'SERIAL'",
+            [],
+        )
+        .unwrap();
     connection
         .execute_batch(include_str!("../src/suggestion_notices.sql"))
         .unwrap();
@@ -638,4 +663,45 @@ fn migration_128_gives_everyone_the_suggestion_message() {
             ..DueNotices::default()
         }
     );
+}
+
+/// History and alerts, item 28: migration 176 gives every category and every patron the
+/// new serial issue message by e-mail, keeping the others; a new category starts with it.
+#[test]
+fn migration_176_gives_everyone_the_serial_message() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"));
+    let read = |owner| library.store.due_notices(owner).unwrap();
+    let serial = Some(DueNotice::email(false));
+    assert_eq!(read(DueNoticeOwner::Patron(ana)).serial, serial);
+    library
+        .set(DueNoticeOwner::Patron(ana), before(3, false))
+        .unwrap();
+    library
+        .set(
+            DueNoticeOwner::Category(library.category),
+            DueNotices::default(),
+        )
+        .unwrap();
+    let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(include_str!("../src/serial_notices.sql"))
+        .unwrap();
+    drop(connection);
+    assert_eq!(
+        read(DueNoticeOwner::Patron(ana)),
+        DueNotices {
+            serial,
+            ..before(3, false)
+        }
+    );
+    assert_eq!(
+        read(DueNoticeOwner::Category(library.category)),
+        DueNotices {
+            serial,
+            ..DueNotices::default()
+        }
+    );
+    let bia = library.patron("2", None);
+    assert_eq!(read(DueNoticeOwner::Patron(bia)).serial, serial);
 }

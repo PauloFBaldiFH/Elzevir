@@ -1,0 +1,452 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Card designs through the writer (docs/specs/circulation/patron-cards.md, items 11 to
+//! 22).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeSet;
+use std::io::Cursor;
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::patron_fields::{FieldChange, FieldKind, PatronFieldSpec};
+use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
+use elzevir_app::print_settings::{
+    CardDesignCommand, CardDesignFields, CardDesignId, FactoryCardDesign, FactorySheet,
+    FieldProblem, ImageCommand, ImageFile, LibraryImageId, PrintSettings, PrintSettingsCommand,
+    PrintSettingsError, PrintSettingsOutput, PrintSettingsRefusal, RowState, SheetId,
+};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::card_design::{
+    CardDesign, CardElement, CardPart, CardRefusal, ImageElement, Position, text,
+};
+use elzevir_domain::length::Length;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use image::{ImageBuffer, ImageFormat, Rgb};
+
+fn open(dir: &tempfile::TempDir) -> (ElzevirStore, StaffId) {
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "etiquetas".to_owned(),
+            password_hash: String::new(),
+            permissions: BTreeSet::from([Permission::StaffInterface, Permission::LabelsAndCards]),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(staff) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    (store, staff)
+}
+
+fn png() -> ImageFile {
+    let picture: ImageBuffer<Rgb<u8>, Vec<u8>> = ImageBuffer::new(4, 2);
+    let mut bytes = Vec::new();
+    picture
+        .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+        .unwrap();
+    ImageFile::read(bytes).unwrap()
+}
+
+fn change(
+    store: &ElzevirStore,
+    staff: StaffId,
+    command: PrintSettingsCommand,
+) -> Result<PrintSettingsOutput, PrintSettingsRefusal> {
+    match store.change(staff, command) {
+        Ok(output) => Ok(output),
+        Err(PrintSettingsError::Refused(refusal)) => Err(refusal),
+        Err(other) => panic!("storage failed: {other:?}"),
+    }
+}
+
+fn sheet_of(store: &ElzevirStore, which: FactorySheet) -> SheetId {
+    store
+        .sheets()
+        .unwrap()
+        .into_iter()
+        .find(|sheet| sheet.factory == Some(which))
+        .unwrap()
+        .id
+}
+
+fn fields(name: &str, design: CardDesign) -> CardDesignFields {
+    CardDesignFields {
+        name: Some(name.to_owned()),
+        description: None,
+        sheet: None,
+        design,
+    }
+}
+
+fn add(store: &ElzevirStore, staff: StaffId, fields: CardDesignFields) -> CardDesignId {
+    match change(
+        store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Add(Box::new(fields))),
+    )
+    .unwrap()
+    {
+        PrintSettingsOutput::CardDesignSaved { id, row_version: 1 } => id,
+        other => panic!("expected a saved design, got {other:?}"),
+    }
+}
+
+fn add_image(store: &ElzevirStore, staff: StaffId, name: &str) -> LibraryImageId {
+    let command = PrintSettingsCommand::Image(ImageCommand::Add {
+        name: name.to_owned(),
+        file: png(),
+    });
+    match change(store, staff, command).unwrap() {
+        PrintSettingsOutput::ImageSaved { id, .. } => id,
+        other => panic!("expected a saved image, got {other:?}"),
+    }
+}
+
+/// A design placing `image` after the new design's elements.
+fn with_image(image: LibraryImageId) -> CardDesign {
+    let mut design = CardDesign::new_default();
+    design.elements.push(CardElement::Image(ImageElement {
+        position: Position::micrometres(60_000, 3_000),
+        image: image.0,
+        height: Length::from_micrometres(10_000),
+    }));
+    design
+}
+
+#[test]
+fn every_database_has_the_factory_patron_card() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = open(&dir);
+    let designs = store.card_designs().unwrap();
+    let [card] = designs.as_slice() else {
+        panic!("expected one design, got {designs:?}")
+    };
+    assert_eq!(card.factory, Some(FactoryCardDesign::PatronCard));
+    assert_eq!(card.fields.name, None);
+    assert_eq!(card.state, RowState::InUse);
+    assert_eq!(card.fields.design, FactoryCardDesign::PatronCard.design());
+    assert_eq!(
+        card.fields.sheet,
+        Some(sheet_of(&store, FactorySheet::A4Cards10))
+    );
+    // Its sheet is in use now.
+    let sheet = store
+        .sheet(sheet_of(&store, FactorySheet::A4Cards10))
+        .unwrap()
+        .unwrap();
+    assert_eq!(sheet.uses, 1);
+}
+
+#[test]
+fn a_design_is_added_listed_renamed_retired_and_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let cards = sheet_of(&store, FactorySheet::A4Cards10);
+    let id = add(
+        &store,
+        staff,
+        CardDesignFields {
+            description: Some("  Frente para a impressora de cartões ".to_owned()),
+            sheet: Some(cards),
+            ..fields(" Carteirinha infantil ", CardDesign::new_default())
+        },
+    );
+    let stored = store.card_design(id).unwrap().unwrap();
+    assert_eq!(stored.fields.name.as_deref(), Some("Carteirinha infantil"));
+    assert_eq!(
+        stored.fields.description.as_deref(),
+        Some("Frente para a impressora de cartões")
+    );
+    assert_eq!(stored.fields.design, CardDesign::new_default());
+    let names: Vec<Option<String>> = store
+        .card_designs()
+        .unwrap()
+        .into_iter()
+        .map(|design| design.fields.name)
+        .collect();
+    assert_eq!(names, [Some("Carteirinha infantil".to_owned()), None]);
+    let renamed = change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Edit {
+            id,
+            row_version: 1,
+            fields: Box::new(fields("Carteirinha", CardDesign::factory_card())),
+        }),
+    );
+    assert_eq!(
+        renamed,
+        Ok(PrintSettingsOutput::CardDesignSaved { id, row_version: 2 })
+    );
+    let stale = change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::SetState {
+            id,
+            row_version: 1,
+            state: RowState::Retired,
+        }),
+    );
+    assert_eq!(stale, Err(PrintSettingsRefusal::Stale));
+    change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::SetState {
+            id,
+            row_version: 2,
+            state: RowState::Retired,
+        }),
+    )
+    .unwrap();
+    assert_eq!(
+        store.card_design(id).unwrap().unwrap().state,
+        RowState::Retired
+    );
+    let deleted = change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Delete { id, row_version: 3 }),
+    );
+    assert_eq!(deleted, Ok(PrintSettingsOutput::CardDesignDeleted(id)));
+    assert!(store.card_design(id).unwrap().is_none());
+    let gone = change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Delete { id, row_version: 3 }),
+    );
+    assert_eq!(gone, Err(PrintSettingsRefusal::UnknownCardDesign(id)));
+}
+
+#[test]
+fn a_design_breaking_a_rule_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    add(&store, staff, fields("Brasão", CardDesign::new_default()));
+    let add_command =
+        |fields| PrintSettingsCommand::CardDesign(CardDesignCommand::Add(Box::new(fields)));
+    let taken = change(
+        &store,
+        staff,
+        add_command(fields("BRASÃO", CardDesign::new_default())),
+    );
+    assert_eq!(taken, Err(PrintSettingsRefusal::NameTaken));
+    let empty = CardDesign {
+        elements: Vec::new(),
+        ..CardDesign::new_default()
+    };
+    let refused = change(&store, staff, add_command(fields("", empty)));
+    assert_eq!(
+        refused,
+        Err(PrintSettingsRefusal::Invalid(vec![
+            FieldProblem::NameMissing,
+            FieldProblem::Card(CardRefusal::NoElements),
+        ]))
+    );
+    let labels = sheet_of(&store, FactorySheet::A4Labels65);
+    let on_labels = change(
+        &store,
+        staff,
+        add_command(CardDesignFields {
+            sheet: Some(labels),
+            ..fields("Etiquetas", CardDesign::new_default())
+        }),
+    );
+    assert_eq!(on_labels, Err(PrintSettingsRefusal::NotCardsSheet(labels)));
+    let missing = change(
+        &store,
+        staff,
+        add_command(fields("Sem imagem", with_image(LibraryImageId(99)))),
+    );
+    assert_eq!(
+        missing,
+        Err(PrintSettingsRefusal::UnknownImage(LibraryImageId(99)))
+    );
+}
+
+#[test]
+fn a_placed_image_is_in_use_and_a_retired_one_is_not_newly_placed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let logo = add_image(&store, staff, "Logotipo");
+    let id = add(&store, staff, fields("Com logotipo", with_image(logo)));
+    let stored = store.image(logo).unwrap().unwrap();
+    assert_eq!(stored.designs, 1);
+    let delete = change(
+        &store,
+        staff,
+        PrintSettingsCommand::Image(ImageCommand::Delete {
+            id: logo,
+            row_version: 1,
+        }),
+    );
+    assert_eq!(delete, Err(PrintSettingsRefusal::ImageInUse { designs: 1 }));
+    // Retiring keeps the design working: saving it again keeps the image.
+    change(
+        &store,
+        staff,
+        PrintSettingsCommand::Image(ImageCommand::SetState {
+            id: logo,
+            row_version: 1,
+            state: RowState::Retired,
+        }),
+    )
+    .unwrap();
+    let saved = change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Edit {
+            id,
+            row_version: 1,
+            fields: Box::new(fields("Com logotipo", with_image(logo))),
+        }),
+    );
+    assert!(saved.is_ok(), "{saved:?}");
+    let newly = change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Add(Box::new(fields(
+            "Outra",
+            with_image(logo),
+        )))),
+    );
+    assert_eq!(newly, Err(PrintSettingsRefusal::RetiredImage(logo)));
+    // Once no design places it, it goes.
+    change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Delete { id, row_version: 2 }),
+    )
+    .unwrap();
+    assert_eq!(store.image(logo).unwrap().unwrap().designs, 0);
+    change(
+        &store,
+        staff,
+        PrintSettingsCommand::Image(ImageCommand::Delete {
+            id: logo,
+            row_version: 2,
+        }),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_named_sheet_cannot_be_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let cards = sheet_of(&store, FactorySheet::A4Cards10);
+    let sheet = store.sheet(cards).unwrap().unwrap();
+    let delete = change(
+        &store,
+        staff,
+        PrintSettingsCommand::DeleteSheet {
+            id: cards,
+            row_version: sheet.row_version,
+        },
+    );
+    assert_eq!(delete, Err(PrintSettingsRefusal::SheetInUse { designs: 1 }));
+}
+
+#[test]
+fn only_fields_printed_on_cards_are_parts() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let created = store
+        .submit(WriteCommand::Patrons(PatronCommand::ChangeField(Box::new(
+            FieldChange::Create(turma()),
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::Patrons(PatronOutput::FieldChanged(Some(field))) = created else {
+        panic!("expected a field, got {created:?}")
+    };
+    let mut design = CardDesign::new_default();
+    design.elements.push(CardElement::Text(text(
+        CardPart::AdditionalField(field.0),
+        8,
+        Position::micrometres(3_000, 20_000),
+    )));
+    let command = || {
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Add(Box::new(fields(
+            "Com turma",
+            design.clone(),
+        ))))
+    };
+    assert_eq!(
+        change(&store, staff, command()),
+        Err(PrintSettingsRefusal::FieldNotPrinted(field.0))
+    );
+    let field_change = |printed_on_cards| {
+        store
+            .submit(WriteCommand::Patrons(PatronCommand::ChangeField(Box::new(
+                FieldChange::Update {
+                    field,
+                    spec: PatronFieldSpec {
+                        printed_on_cards,
+                        ..turma()
+                    },
+                },
+            ))))
+            .unwrap()
+            .wait()
+    };
+    field_change(true).unwrap();
+    let designed = match change(&store, staff, command()).unwrap() {
+        PrintSettingsOutput::CardDesignSaved { id, .. } => id,
+        other => panic!("expected a saved design, got {other:?}"),
+    };
+    // While a design prints it, it stays printed and is not deleted.
+    let off = field_change(false);
+    assert!(
+        matches!(
+            off,
+            Err(elzevir_store::CommandFailed::Rejected(
+                elzevir_app::commands::WriteRefusal::Patrons(PatronRefusal::FieldPrintedOnCards {
+                    designs: 1
+                })
+            ))
+        ),
+        "{off:?}"
+    );
+    let delete = store
+        .submit(WriteCommand::Patrons(PatronCommand::ChangeField(Box::new(
+            FieldChange::Delete(field),
+        ))))
+        .unwrap()
+        .wait();
+    assert!(delete.is_err(), "{delete:?}");
+    change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Delete {
+            id: designed,
+            row_version: 1,
+        }),
+    )
+    .unwrap();
+    field_change(false).unwrap();
+}
+
+fn turma() -> PatronFieldSpec {
+    PatronFieldSpec {
+        name: "Turma".to_owned(),
+        kind: FieldKind::Text,
+        repeatable: false,
+        unique: false,
+        required: false,
+        category: None,
+        opac_shown: false,
+        searchable: false,
+        printed_on_cards: false,
+    }
+}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bounded extraction of record payloads from a named text COPY column.
+//! Bounded extraction of explicitly bound text COPY cells.
 use super::scan;
 use serde::{Deserialize, Serialize};
 use std::io::BufRead;
@@ -44,39 +44,99 @@ impl RecordColumn {
     /// Rejects missing bindings, NULLs, empty cells, unsupported escapes and incomplete dumps.
     pub fn read(&self, input: impl BufRead, max_rows: usize) -> Result<Vec<Vec<u8>>, String> {
         self.validate()?;
-        let position = |columns: &[String]| {
-            columns
-                .iter()
-                .position(|c| c == &self.column)
-                .ok_or("missing mapped record column")
-        };
-        let mut cells = Vec::new();
-        let inventory = scan(input, MAX_SOURCE_BYTES, |name, columns, row| {
-            if name == self.table {
-                if cells.len() >= max_rows {
-                    return Err("COPY record count limit exceeded");
+        let mut records = Vec::new();
+        read_rows(
+            input,
+            MAX_SOURCE_BYTES,
+            &[(&self.table, &[&self.column])],
+            |cells| {
+                if records.len() >= max_rows {
+                    return Err("COPY record count limit exceeded".into());
                 }
-                let i = position(columns)?;
-                let value = row
-                    .split(|&b| b == b'\t')
-                    .nth(i)
-                    .ok_or("missing COPY record")?;
-                if value.is_empty() || value == br"\N" {
-                    return Err("empty or NULL COPY record");
-                }
-                cells.push(decode(value)?);
-            }
-            Ok(())
-        })
-        .map_err(|e| e.to_string())?;
-        position(
-            &inventory
-                .get(&self.table)
-                .ok_or("missing mapped record table")?
-                .columns,
+                let value = cells
+                    .first_mut()
+                    .and_then(Option::take)
+                    .filter(|v| !v.is_empty())
+                    .ok_or("empty or NULL COPY record")?;
+                records.push(value);
+                Ok(())
+            },
         )?;
-        Ok(cells)
+        Ok(records)
     }
+}
+
+// The scanner enforces one layout per table across all COPY blocks. Resolve it
+// once and reuse the slots, even when other tables intervene between blocks.
+struct Projection<'a> {
+    keys: &'a [&'a str],
+    slots: Vec<Option<usize>>,
+    cells: Vec<Option<Vec<u8>>>,
+}
+
+impl Projection<'_> {
+    fn bind(&mut self, columns: &[String]) -> Result<(), &'static str> {
+        if !self.slots.is_empty() {
+            return Ok(());
+        }
+        self.slots = columns
+            .iter()
+            .map(|name| self.keys.iter().position(|k| k == name))
+            .collect();
+        if self.slots.iter().flatten().count() != self.keys.len() {
+            return Err("missing or repeated mapped COPY column");
+        }
+        Ok(())
+    }
+}
+
+/// Decode selected cells in recipe order. An empty block still requires its full layout.
+pub(in crate::import) fn read_rows(
+    input: impl BufRead,
+    byte_limit: usize,
+    bindings: &[(&str, &[&str])],
+    mut visit: impl FnMut(&mut [Option<Vec<u8>>]) -> Result<(), String>,
+) -> Result<(), String> {
+    let mut selected = std::collections::BTreeMap::new();
+    for &(name, keys) in bindings {
+        let projection = Projection {
+            keys,
+            slots: Vec::new(),
+            cells: vec![None; keys.len()],
+        };
+        if selected.insert(name, projection).is_some() {
+            return Err("repeated mapped COPY table".into());
+        }
+    }
+    let mut refusal = None;
+    let inventory = scan(input, byte_limit, |name, columns, row| {
+        let Some(projection) = selected.get_mut(name) else {
+            return Ok(());
+        };
+        projection.bind(columns)?;
+        for (slot, value) in projection.slots.iter().zip(row.split(|&b| b == b'\t')) {
+            if let Some(i) = slot {
+                *projection.cells.get_mut(*i).ok_or("invalid COPY slot")? = if value == br"\N" {
+                    None
+                } else {
+                    Some(decode(value)?)
+                };
+            }
+        }
+        visit(&mut projection.cells).map_err(|error| {
+            refusal = Some(error);
+            "invalid projected COPY row"
+        })
+    })
+    .map_err(|e| match refusal {
+        Some(reason) => format!("PostgreSQL inventory: line {}: {reason}", e.line),
+        None => e.to_string(),
+    })?;
+    for (name, mut projection) in selected {
+        let table = inventory.get(name).ok_or("missing mapped COPY table")?;
+        projection.bind(&table.columns)?;
+    }
+    Ok(())
 }
 
 fn decode(value: &[u8]) -> Result<Vec<u8>, &'static str> {

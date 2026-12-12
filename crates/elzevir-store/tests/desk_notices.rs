@@ -48,6 +48,7 @@ const BOTH: DueNotices = DueNotices {
     checkout: Some(DueNotice::email(false)),
     checkin: Some(DueNotice::email(false)),
     suggestion: None,
+    serial: None,
 };
 
 struct Library {
@@ -381,7 +382,7 @@ fn migration_132_keeps_the_notices_and_their_items() {
     connection
         // Later migrations run again too, so their tables go as well.
         .execute_batch(
-            "DROP TRIGGER appearance_carousel_list_deleted; ALTER TABLE appearance DROP COLUMN carousel_model; ALTER TABLE appearance DROP COLUMN carousel_list_id; ALTER TABLE appearance DROP COLUMN carousel_count; ALTER TABLE appearance DROP COLUMN carousel_moves; DROP TRIGGER cover_index_added; DROP TRIGGER cover_index_removed; DROP TRIGGER cover_index_moved; DROP TRIGGER cover_index_link_added; DROP TRIGGER cover_index_link_removed; DROP TRIGGER cover_index_link_changed; DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
+            "DROP TRIGGER appearance_carousel_list_deleted; ALTER TABLE appearance DROP COLUMN carousel_model; ALTER TABLE appearance DROP COLUMN carousel_list_id; ALTER TABLE appearance DROP COLUMN carousel_count; ALTER TABLE appearance DROP COLUMN carousel_moves; DROP TRIGGER cover_index_added; DROP TRIGGER cover_index_removed; DROP TRIGGER cover_index_moved; DROP TRIGGER cover_index_link_added; DROP TRIGGER cover_index_link_removed; DROP TRIGGER cover_index_link_changed; DROP TABLE card_printed_fields; DROP TABLE card_designs; DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DROP TABLE suggestion_costs; DROP TABLE notice_suggestions; DROP TABLE authority_distinct; DROP TABLE saved_searches;
              DROP TABLE instance_parts; DROP TABLE part_keys; DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers; DROP TABLE fund_users; DROP TABLE funds; DROP TABLE budgets;
              DROP TABLE koha_currencies; DROP TABLE currencies;
@@ -617,4 +618,86 @@ fn a_linked_chat_reaches_every_patron_with_its_number_until_stop() {
         )
         .unwrap();
     assert!(!logged.contains("99876"), "{logged}");
+}
+
+/// History and alerts, items 27 and 28: an alert of a new serial issue reads back with the
+/// title, issue, published date and branch it was queued with, and with the library's text
+/// by e-mail and its short text to the phone; one without a published date reads none.
+#[test]
+fn a_serial_alert_reads_back_with_its_issue() {
+    use elzevir_app::notices::SerialIssueAbout;
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"), DueNotices::default());
+    let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(&format!(
+            "INSERT INTO notices (id, patron_id, kind, branch_id, transport, to_address, day,
+                                  created_at)
+             VALUES (900, {patron}, 'SERIAL_ALERT', {branch}, 'email', 'ana@example.org',
+                     '2026-12-12', '2026-12-12T13:00:00Z'),
+                    (901, {patron}, 'SERIAL_ALERT', {branch}, 'mobile', '+5544998765432',
+                     '2026-12-12', '2026-12-12T13:00:00Z');
+             INSERT INTO notice_serial_issues (notice_id, title, issue, published, branch)
+             VALUES (900, 'Revista Fictícia', 'v. 3, n. 2', '2026-11-30', 'Anexo'),
+                    (901, 'Revista Fictícia', 'v. 3, n. 2', NULL, 'Anexo');
+             INSERT INTO notice_texts (kind, subject, body)
+             VALUES ('SERIAL_ALERT', 'Chegou {{title}}', '{{name}}: {{issue}}');
+             INSERT INTO notice_short_texts (kind, body)
+             VALUES ('SERIAL_ALERT', '{{library}}: {{issue}}');",
+            patron = ana.0,
+            branch = library.central.0,
+        ))
+        .unwrap();
+    drop(connection);
+    let issue = |published| {
+        NoticeAbout::SerialIssue(SerialIssueAbout {
+            title: "Revista Fictícia".to_owned(),
+            issue: "v. 3, n. 2".to_owned(),
+            published,
+            branch: "Anexo".to_owned(),
+        })
+    };
+    let emails = library.store.pending_emails(10).unwrap();
+    assert_eq!(emails.len(), 1);
+    assert_eq!(emails[0].about, issue(Some(date(2026, 11, 30))));
+    assert_eq!(emails[0].library, "Central");
+    assert!(emails[0].items.is_empty());
+    let text = emails[0].text.as_ref().unwrap();
+    assert_eq!(
+        (text.subject.as_str(), text.body.as_str()),
+        ("Chegou {title}", "{name}: {issue}")
+    );
+    let mobiles = library.store.pending_mobiles(10).unwrap();
+    assert_eq!(mobiles.len(), 1);
+    assert_eq!(mobiles[0].about, issue(None));
+    assert_eq!(mobiles[0].text.as_ref().unwrap().body, "{library}: {issue}");
+}
+
+/// History and alerts, item 27: migration 177 rebuilds the notices for the serial alert,
+/// with foreign keys off from a schema past migration 132, and keeps every notice with its
+/// Items.
+#[test]
+fn migration_177_keeps_the_notices_and_their_items() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"), BOTH);
+    library.item("0001");
+    library.lend("0001", ana, "2026-12-01");
+    let before = library.queued();
+    let Library { dir, store, .. } = library;
+    drop(store);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch("DROP TABLE notice_serial_issues; PRAGMA user_version = 176;")
+        .unwrap();
+    drop(connection);
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let pending = store.pending_emails(10).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].about, NoticeAbout::Checkout);
+    assert_eq!(pending[0].items.len(), before.len());
 }

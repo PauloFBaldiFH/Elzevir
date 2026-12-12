@@ -292,6 +292,7 @@ fn settle(
         edit.published_on = Some("março de 2026".to_owned());
     }
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![IssueChange {
             issue: expected.id,
@@ -581,6 +582,7 @@ fn a_refused_change_shows_its_reasons_keeps_what_was_typed_and_writes_nothing() 
 fn receiving_changes_and_adds_issues_and_the_list_says_so() {
     let data = tempfile::tempdir().unwrap();
     let id = library(data.path());
+    asking(data.path(), id);
     let (_server, address) = start(data.path());
     let receiver = sign_in(address, "recebe");
     let path = format!("/equipe/periodicos/assinaturas/{}/receber", id.0);
@@ -617,6 +619,10 @@ fn receiving_changes_and_adds_issues_and_the_list_says_so() {
         "{list}"
     );
     assert!(list.contains("7 issues"), "{list}");
+    // The expected issue that arrived alerts the patron who asked; the issue added by hand
+    // does not (history-and-alerts.md, item 26).
+    assert_eq!(alerts(data.path()).len(), 1);
+    assert!(!alerts(data.path()).contains(&"Suplemento".to_owned()));
     // The next expected issue takes the received issue's note, as `carry_notes` is on
     // unless turned off.
     let next = list.split_once(">No. 12<").unwrap().1;
@@ -701,10 +707,45 @@ fn ticked_issues_open_the_form_or_are_deleted_after_a_question() {
     assert_status(&forged, 403);
 }
 
+/// A fictional patron who asked for the subscription's alerts, which it offers, with the
+/// "new serial issue" message by e-mail (history-and-alerts.md, items 18 and 28).
+fn asking(data: &Path, id: SubscriptionId) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch(&format!(
+        "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (90, 'Leitores', 12);
+         INSERT INTO patrons (id, cardnumber, surname, first_name, email, branch_id,
+                              category_id, enrolled, expires)
+         VALUES (90, 'F090', 'Fictícia', 'Bia', 'bia@example.org', 1, 90, '2026-01-01',
+                 '2027-12-31');
+         INSERT INTO due_notice_preferences (patron_id, kind, digest) VALUES (90, 'SERIAL', 0);
+         UPDATE subscriptions SET offers_alerts = 1 WHERE id = {id};
+         INSERT INTO serial_alerts (patron_id, subscription_id, asked_at) VALUES (90, {id}, 1);",
+        id = id.0
+    ))
+    .unwrap();
+}
+
+/// The issues of the alerts queued, in order (history-and-alerts.md, item 27).
+fn alerts(data: &Path) -> Vec<String> {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let mut statement = db
+        .prepare(
+            "SELECT a.issue FROM notices n JOIN notice_serial_issues a ON a.notice_id = n.id
+             WHERE n.kind = 'SERIAL_ALERT' AND n.to_address = 'bia@example.org' ORDER BY n.id",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap()
+}
+
 #[test]
 fn generate_next_marks_issues_late_or_arrived_and_says_how_many() {
     let data = tempfile::tempdir().unwrap();
     let id = library(data.path());
+    asking(data.path(), id);
     let (_server, address) = start(data.path());
     let receiver = sign_in(address, "recebe");
     let path = format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0);
@@ -725,6 +766,8 @@ fn generate_next_marks_issues_late_or_arrived_and_says_how_many() {
     };
     assert!(row(&list, "No. 11").contains("Late"), "{list}");
     assert!(row(&list, "No. 12").contains("Expected"), "{list}");
+    // A late issue sends no alert (history-and-alerts.md, item 26).
+    assert!(alerts(data.path()).is_empty());
     let wrong = generate(&[("gerar", "recebidos"), ("quantos", "0"), ("skipped", "0")]);
     assert_status(&wrong, 422);
     assert!(wrong.contains("Mark 1 to 99 issues arrived."), "{wrong}");
@@ -740,6 +783,8 @@ fn generate_next_marks_issues_late_or_arrived_and_says_how_many() {
     assert!(row(&list, "No. 12").contains("Arrived"), "{list}");
     assert!(row(&list, "No. 13").contains("Arrived"), "{list}");
     assert!(row(&list, "No. 14").contains("Expected"), "{list}");
+    // One alert for each issue marked arrived (history-and-alerts.md, item 26).
+    assert_eq!(alerts(data.path()), ["No. 12", "No. 13"]);
 }
 
 /// Makes the subscription add Items under a fictional policy, from shelving place

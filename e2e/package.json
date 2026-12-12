@@ -9,8 +9,10 @@
     "repository-view": "node repository-view.mjs",
     "home-carousel": "node home-carousel.mjs",
     "page-editor": "node page-editor.mjs",
+    "page-builder-blocks": "node page-builder-blocks.mjs",
     "print-sheets": "node print-sheets.mjs",
-    "label-designs": "node label-designs.mjs"
+    "label-designs": "node label-designs.mjs",
+    "card-designs": "node card-designs.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"

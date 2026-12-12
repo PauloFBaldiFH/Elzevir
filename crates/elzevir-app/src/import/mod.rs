@@ -10,6 +10,7 @@ pub mod batches;
 pub mod biblivre;
 pub mod containers;
 pub mod edits;
+pub mod evidence;
 pub mod independent;
 pub mod inspection;
 pub mod joint_catalog;
@@ -23,6 +24,7 @@ pub mod preview;
 pub mod relations;
 pub mod sheet;
 mod sql_lexer;
+mod sql_rows;
 pub mod table;
 mod unimarc;
 

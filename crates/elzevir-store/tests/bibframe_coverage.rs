@@ -658,6 +658,48 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
 }
 
 #[test]
+fn work_language_entries_exclude_the_language_of_the_original() {
+    use elzevir_app::reports::{ReportReader, studio::Cell};
+    let catalog = catalog();
+    let mut book = record(
+        "Translation",
+        None,
+        printed_book().0,
+        Description::default(),
+    );
+    book.languages = vec!["por".into(), "eng".into(), "por".into()];
+    book.work_description.statements.push(Statement {
+        property: "language".into(),
+        value: Value::Resource(Resource {
+            class: "Language".into(),
+            label: None,
+            statements: [("part", "original"), ("code", "fre")]
+                .map(|(property, text)| Statement {
+                    property: property.into(),
+                    value: Value::Literal {
+                        text: text.into(),
+                        language: None,
+                    },
+                })
+                .to_vec(),
+        }),
+    });
+    let CatalogOutput::Record { work, .. } =
+        run(&catalog.store, CatalogCommand::AddRecord(Box::new(book))).unwrap()
+    else {
+        panic!("expected a Work");
+    };
+    let preview = catalog.store.inventory_preview(
+        "SELECT work_id,language_code FROM work_languages_v1 ORDER BY work_id,language_position",0
+    ).unwrap();
+    assert_eq!(
+        preview.rows,
+        ["por", "eng", "por"]
+            .map(|code| vec![Some(Cell::Integer(work.0)), Some(Cell::Text(code.into()))])
+    );
+}
+
+#[test]
 fn two_native_subject_assignments_match_the_same_report_work_once() {
     use elzevir_app::catalog::NewSubject;
     use elzevir_app::reports::{ReportReader, studio::Cell};

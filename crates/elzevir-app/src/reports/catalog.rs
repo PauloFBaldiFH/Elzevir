@@ -30,11 +30,13 @@ pub enum InventorySource {
     WorkSubjects = 8,
     /// One row per catalog subject, including those with no Work assignments.
     Subjects = 9,
+    /// One row per ordered content language of a Work.
+    WorkLanguages = 10,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
@@ -44,6 +46,7 @@ impl InventorySource {
         Self::Hubs,
         Self::WorkSubjects,
         Self::Subjects,
+        Self::WorkLanguages,
     ];
 
     /// Source used by a saved block definition.
@@ -59,6 +62,7 @@ impl InventorySource {
             7 => Some(Self::Hubs),
             8 => Some(Self::WorkSubjects),
             9 => Some(Self::Subjects),
+            10 => Some(Self::WorkLanguages),
             _ => None,
         }
     }
@@ -76,6 +80,7 @@ impl InventorySource {
             Self::Hubs => "hubs_v1",
             Self::WorkSubjects => "work_subjects_v1",
             Self::Subjects => "subjects_v1",
+            Self::WorkLanguages => "work_languages_v1",
         }
     }
 
@@ -96,6 +101,7 @@ impl InventorySource {
             Self::Hubs => &[Field::HubId],
             Self::WorkSubjects => &[Field::WorkId, Field::SubjectPosition],
             Self::Subjects => &[Field::SubjectId],
+            Self::WorkLanguages => &[Field::WorkId, Field::LanguagePosition],
             Self::Agents => &[Field::AgentId],
             Self::Instances => &[Field::InstanceId],
             Self::Contributions => &[Field::WorkId, Field::ContributionPosition],
@@ -123,6 +129,7 @@ impl InventorySource {
             Self::Hubs => Field::HasWorks,
             Self::WorkSubjects => Field::IsUncontrolled,
             Self::Subjects => Field::HasAssignments,
+            Self::WorkLanguages => Field::IsFirst,
         }
     }
 
@@ -161,6 +168,13 @@ impl InventorySource {
                 Field::ThesaurusId,
                 Field::IsUncontrolled,
                 Field::HasAssignments,
+            ],
+            Self::WorkLanguages => &[
+                Field::WorkId,
+                Field::LanguagePosition,
+                Field::LanguageId,
+                Field::LanguageCode,
+                Field::IsFirst,
             ],
             Self::Works => &[Field::WorkId, Field::HubId, Field::HasItems],
             Self::Hubs => &[Field::HubId, Field::HasWorks],
@@ -203,6 +217,15 @@ impl InventorySource {
 /// Aggregates permitted over the integer inventory projection.
 pub const INTEGER_AGGREGATES: [&str; 5] = ["count", "sum", "min", "max", "avg"];
 
+/// Values admitted to the isolated reporting projection.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FieldType {
+    /// Integer identifier, position or flag.
+    Integer,
+    /// A validated three-letter language code.
+    LanguageCode,
+}
+
 /// Stable identifiers for inventory columns across supported sources.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -229,6 +252,14 @@ pub enum Field {
     ContributionPosition,
     /// Stored ordinal of a subject assignment within the Work.
     SubjectPosition,
+    /// Stored ordinal of a content language within the Work.
+    LanguagePosition,
+    /// Local language vocabulary term ID.
+    LanguageId,
+    /// Catalog language code, absent for malformed terms.
+    LanguageCode,
+    /// First stored position within the parent, independent of any filters.
+    IsFirst,
     /// Local catalog subject ID.
     SubjectId,
     /// Stable catalog code for what a subject heading names.
@@ -252,8 +283,14 @@ pub enum Field {
 }
 
 impl Field {
-    /// SQLite storage class of the inventory fields, including the optional Hub ID.
-    pub const SQL_TYPE: &str = "INTEGER";
+    /// Type shared by the store projection and predicate validation.
+    #[must_use]
+    pub const fn field_type(self) -> FieldType {
+        match self {
+            Self::LanguageCode => FieldType::LanguageCode,
+            _ => FieldType::Integer,
+        }
+    }
 
     /// Fields in v1 dictionary and snapshot order. All are required integers.
     pub const ALL: [Self; 5] = [
@@ -280,7 +317,10 @@ impl Field {
     /// Whether a relationship can be absent while the source Item remains.
     #[must_use]
     pub const fn nullable(self) -> bool {
-        matches!(self, Self::HubId | Self::RoleId | Self::ThesaurusId)
+        matches!(
+            self,
+            Self::HubId | Self::RoleId | Self::ThesaurusId | Self::LanguageCode
+        )
     }
 
     /// Stable SQL identifier and Fluent description key.
@@ -303,6 +343,10 @@ impl Field {
             Self::HasContributions => ("has_contributions", "studio-has-contributions"),
             Self::IsPrimary => ("is_primary", "studio-primary-flag"),
             Self::SubjectPosition => ("subject_position", "studio-subject-position"),
+            Self::LanguagePosition => ("language_position", "studio-language-position"),
+            Self::LanguageId => ("language_id", "studio-language-id"),
+            Self::LanguageCode => ("language_code", "studio-language-code"),
+            Self::IsFirst => ("is_first", "studio-is-first"),
             Self::SubjectId => ("subject_id", "studio-subject-id"),
             Self::SubjectKind => ("subject_kind", "studio-subject-kind"),
             Self::HasAssignments => ("has_assignments", "studio-has-assignments"),
@@ -400,7 +444,12 @@ impl IntegerComparison {
     /// Checks field membership and the source-specific nullability contract.
     #[must_use]
     pub fn accepts(self, source: InventorySource, field: Field) -> bool {
-        source.fields().contains(&field) && (!self.presence || source.nullable(field))
+        source.fields().contains(&field)
+            && if self.presence {
+                source.nullable(field)
+            } else {
+                field.field_type() == FieldType::Integer
+            }
     }
 
     pub(super) fn parse(symbol: &str, source: InventorySource, field: Field) -> Option<Predicate> {

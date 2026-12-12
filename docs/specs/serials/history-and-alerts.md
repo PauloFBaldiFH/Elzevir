@@ -144,14 +144,14 @@ A subscription keeps a **history**: when it started and ended for the library, w
     - "generate next" that marks the expected issue late sends nothing;
     - a late, claimed or missing issue that later arrives sends nothing, since its old state is not expected;
     - an issue added by hand as arrived sends nothing, since Koha's `NewIssue` sends no alert.
-27. **The text.** One notice text, "New serial issue" (`SERIAL_ALERT`), editable on the Notices screen like the others ([notices](../circulation/notices.md)). Its placeholders are `{name}`, `{library}`, `{title}`, `{issue}` (the number as the list reads it, [receiving](receiving.md), item 16), `{published}` and `{branch}` (the subscription's).
+27. **The text.** One notice text, "New serial issue" (`SERIAL_ALERT`), editable on the Notices screen like the others ([notices](../circulation/notices.md)). Its placeholders are `{name}`, `{library}`, `{title}`, `{issue}` (the number as the list reads it, [receiving](receiving.md), item 16), `{published}` (said as not given when the issue has no published date) and `{branch}` (the subscription's). It has a built-in text after Koha's letter and a short text for the phone (message preferences, items 21 and 23), shown on the screen while the server has serials. Migration 177 adds the kind to the notices and their texts, and each alert keeps its title, issue, published date and branch as they were when it was queued, as suggestion decisions do.
 
     Koha's default letter names `<<items.barcode>>`, which `SendAlerts` never fills, since it passes no `items` table. Elzevir has no barcode placeholder.
 28. **How it goes: message preferences.** Koha sends an e-mail directly to `notice_email_address`, with no message preference. In Elzevir the alert is an eighth message of [message preferences](../circulation/message-preferences.md), "new serial issue" (no digest, no days), with the patron's transports: e-mail, mobile or both.
 
-    Without a preference it goes by e-mail, as Koha's always does. This is the same rule as the purchase suggestion message (item 1 there).
+    Koha e-mails every requester, so migration 176 gives the message by e-mail to every patron and category, the switch gives it by e-mail to every patron and category it brings, and a new category starts with it, so a new patron does too. A patron may turn it off: the requests stay, and no alert goes to that patron. The message shows on the three screens of the preferences (message preferences, item 6) only when the server has serials; otherwise saving keeps what is stored. That message alone does not keep a category from being deleted. This is the same rule as the purchase suggestion message (item 1 there).
 
-    A transport the patron cannot get is queued as failed, as the checkout notice (items 10 and 19 there). The notices go out on the sender's next pass from the subscription's branch, and their short text for the phone follows item 21 there.
+    A transport the patron cannot get is queued as failed, as the checkout notice (items 10 and 19 there). Koha skips a patron with no e-mail address; Elzevir keeps the failed notice so staff see it. The notices go out on the sender's next pass from the patron's branch, as Koha's `SendAlerts` takes the patron's library for the sender and the letter, and their short text for the phone follows item 21 there. The `{branch}` placeholder names the subscription's branch, where the issue is. The receiving form and "generate next" give the command the time of the change; a command logged before the alerts has none and queues none.
 29. **In the writer.** The notices are queued in the same transaction as the change that made the issue arrive, so a refused change queues nothing.
 30. **The switch** brings `alert` rows of type `issue` whose patron and subscription came. Others are counted and listed by Koha number. A subscription with a letter gets the box of item 18 on. The report lists the letter's code when it is not `SERIAL_ALERT`, so the library can copy its text by hand.
 31. **The proof on the oracle.** The recorder subscribes fictional patrons on a fictional subscription. It runs the cases of item 26, with `Koha::Email` overridden to record instead of send. It records who would get a notice at each step, and the replay compares them with Elzevir's queued notices. The rollback and the `AUTO_INCREMENT` restore are the same as in item 16.
@@ -168,7 +168,7 @@ A subscription keeps a **history**: when it started and ended for the library, w
 
 ## 4. Deviations from Koha
 
-- **Alerts by message preference** (item 28), not always by e-mail.
+- **Alerts by message preference** (item 28), not always by e-mail, and a failed notice for a patron without the address, where Koha skips the patron.
 - **Requests removed on anonymization** and carried by the export and the merge (item 24).
 - **One view of all issues** in place of the simplified/full preference, and no OPAC tabs (item 12).
 - **A box offers alerts** in place of choosing a letter per subscription (item 18).
@@ -184,7 +184,7 @@ A subscription keeps a **history**: when it started and ended for the library, w
 ## 6. Tests
 
 1. Domain: a leading `; ` is removed from the lists and the public note, and the end date may not precede the start date (item 4); manual history leaves the lists unchanged on change and delete, but not on an added issue (item 3).
-2. Store: the migration gives every subscription a history; the history form's command, with refusals (item 4); the latest issues' order, with issues that have no published date (item 6); alert requests, with a repeat, a refusal, the 500 limit, and deletion with the subscription (items 19 to 25); anonymization, export and merge (item 24); queued notices on arrival in the cases of item 26, and none after a refused change (item 29).
-3. Server: the subscription page's history block and form (item 8); the staff record's section (item 9); the OPAC section, the issues page with its years and its 404 (items 10, 11 and 13); the alert buttons for a visitor, a patron with and without a request, and the account page (items 20 and 21).
+2. Store: the migration gives every subscription a history; the history form's command, with refusals (item 4); the latest issues' order, with issues that have no published date (item 6); alert requests, with a repeat, a refusal, the 500 limit, and deletion with the subscription (items 19 to 25); anonymization, export and merge (item 24); migration 176 and the eighth message, with no digest (item 28); migration 177 and an alert read back with its issue, its library text and its short text (item 27); queued notices on arrival in the cases of item 26, and none after a refused change (item 29).
+3. Server: the subscription page's history block and form (item 8); the staff record's section (item 9); the OPAC section, the issues page with its years and its 404 (items 10, 11 and 13); the alert buttons for a visitor, a patron with and without a request, and the account page (items 20 and 21); the new serial issue message on the account page (item 28); the alert's text and short text on the notices screen (item 27); alerts queued by the receiving form and by "generate next" (item 26).
 4. Switch: the history's dates, notes and flags, and the cut and capped values (item 14); `alert` rows (item 30).
 5. Oracle: items 16 and 31.

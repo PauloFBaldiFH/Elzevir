@@ -7,6 +7,8 @@
 mod code128;
 mod ean13;
 
+pub(crate) use ean13::check_digit as ean13_check_digit;
+
 #[cfg(test)]
 mod tests;
 

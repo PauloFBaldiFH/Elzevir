@@ -40,3 +40,8 @@
   {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="sugestao_celular{{ due.suffix }}" value="1"{% if due.suggestion.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
 </div>
 {% endif %}
+{% if due.serials %}<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="fasciculo{{ due.suffix }}" value="1"{% if due.serial.chosen %} checked{% endif %}> {{ t.get("due-notices-serial") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="fasciculo_celular{{ due.suffix }}" value="1"{% if due.serial.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
+</div>
+{% endif %}

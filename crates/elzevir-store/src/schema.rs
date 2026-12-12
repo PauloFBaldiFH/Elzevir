@@ -963,6 +963,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_label_batch_keys.sql"),
     include_str!("serial_alerts.sql"),
     include_str!("print_images.sql"),
+    include_str!("card_designs.sql"),
+    include_str!("serial_notices.sql"),
+    include_str!("serial_alert_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1120,22 +1123,30 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
     if current < 60 {
         migrate_range(connection, current, 60, current < POLICIES_VERSION)?;
     }
-    // Migration 132 rebuilds `notices`, which the notices' Items point at, so it runs
-    // with foreign keys off, as SQLite's steps for changing a table ask.
-    if current < NOTICE_KINDS_VERSION {
-        let before = (NOTICE_KINDS_VERSION - 1).min(supported);
+    // Migrations 132 and 177 rebuild `notices`, which the notices' Items point at, so from
+    // the first of them still to run, the rest run with foreign keys off, as SQLite's steps
+    // for changing a table ask.
+    let Some(rebuild) = NOTICE_REBUILDS
+        .into_iter()
+        .find(|version| current < *version)
+    else {
+        return migrate_range(connection, current.max(60), supported, false);
+    };
+    if current.max(60) < rebuild - 1 {
+        let before = (rebuild - 1).min(supported);
         migrate_range(connection, current.max(60), before, current < 61)?;
     }
     migrate_range(
         connection,
-        current.max(60).max(NOTICE_KINDS_VERSION - 1),
+        current.max(60).max(rebuild - 1),
         supported,
-        current < NOTICE_KINDS_VERSION,
+        true,
     )
 }
 
-/// The migration that rebuilds the notices for the decisions on purchase suggestions.
-const NOTICE_KINDS_VERSION: i64 = 132;
+/// The migrations that rebuild `notices`: for the decisions on purchase suggestions, and
+/// for the alerts of new serial issues.
+const NOTICE_REBUILDS: [i64; 2] = [132, 177];
 
 fn migrate_range(
     connection: &mut Connection,

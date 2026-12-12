@@ -96,7 +96,13 @@ fn row(t: &I18n, image: &StoredImage) -> ImageRow {
             &[("kilobytes", kilobytes(image.bytes))],
         ),
         retired: image.state == RowState::Retired,
+        uses: image.designs.to_string(),
     }
+}
+
+/// How many card designs place the image, as the form shows it.
+fn uses_text(t: &I18n, designs: u32) -> String {
+    t.get_numbers("library-images-used-by", &[("designs", u64::from(designs))])
 }
 
 fn facts(t: &I18n, image: &StoredImage) -> ImageFacts {
@@ -112,6 +118,7 @@ fn facts(t: &I18n, image: &StoredImage) -> ImageFacts {
             ],
         ),
         retired: image.state == RowState::Retired,
+        uses: uses_text(t, image.designs),
     }
 }
 
@@ -250,6 +257,13 @@ impl Marks {
             PrintSettingsRefusal::NameTaken => Self {
                 name: Some(t.get(refusal.message_key())),
                 notice: Some(t.get("print-settings-error-invalid")),
+                ..Self::default()
+            },
+            PrintSettingsRefusal::ImageInUse { designs } => Self {
+                notice: Some(t.get_numbers(
+                    refusal.message_key(),
+                    &[("designs", u64::try_from(*designs).unwrap_or(u64::MAX))],
+                )),
                 ..Self::default()
             },
             _ => Self {

@@ -1,0 +1,212 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-card-design.js"></script>{% endblock %}
+{% macro typed(label, input, mode, size) %}
+<label class="currency-field">
+  <span>{{ label }}</span>
+  <input type="text" name="{{ input.name }}" value="{{ input.value }}" inputmode="{{ mode }}" maxlength="{{ size }}"{% if input.invalid %} aria-invalid="true"{% endif %}>
+</label>
+{% endmacro %}
+{% block content %}
+<div class="print-settings">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form method="post" action="{{ form.action }}" class="print-sheet-layout label-design-layout card-design-layout" data-card-design>
+<section class="currency-form print-form" aria-labelledby="print-form-title">
+  <h2 id="print-form-title">{{ title }}{% if form.retired == Some(true) %} <span class="currency-state state-archived">{{ t.get("label-designs-retired") }}</span>{% endif %}</h2>
+    {# Enter in a field saves, as on the other pages, and never moves or removes an element. #}
+    <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ t.get("registries-save") }}</button>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="typed_in" value="{{ form.typed_in }}">
+    {% if let Some(version) = form.row_version %}<input type="hidden" name="row_version" value="{{ version }}">{% endif %}
+    <div class="currency-fields">
+      <label class="currency-field">
+        <span>{{ t.get("print-settings-name") }}</span>
+        <input type="text" name="name" value="{{ form.name }}" maxlength="100"{% if let Some(factory) = form.factory_name %} placeholder="{{ factory }}" aria-describedby="print-name-hint"{% else %} required{% endif %}{% if form.name_error.is_some() %} aria-invalid="true"{% endif %}>
+        {% if form.factory_name.is_some() %}<span class="print-hint" id="print-name-hint">{{ t.get("label-designs-factory-hint") }}</span>{% endif %}
+        {% if let Some(error) = form.name_error %}<span class="print-error">{{ error }}</span>{% endif %}
+      </label>
+      <label class="currency-field print-wide">
+        <span>{{ t.get("print-sheets-description") }}</span>
+        <textarea name="description" rows="2" maxlength="500"{% if form.description_error.is_some() %} aria-invalid="true"{% endif %}>{{ form.description }}</textarea>
+        {% if let Some(error) = form.description_error %}<span class="print-error">{{ error }}</span>{% endif %}
+      </label>
+    </div>
+    <fieldset class="print-group">
+      <legend>{{ t.get("card-design-group-card") }}</legend>
+      <div class="currency-fields print-lengths">
+        <label class="currency-field">
+          <span>{{ t.get("card-design-side") }}</span>
+          <select name="side">
+            {% for choice in form.sides %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="currency-field">
+          <span>{{ t.get("print-settings-unit") }}</span>
+          <select name="unit" aria-describedby="card-unit-hint">
+            {% for choice in form.units %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+          </select>
+          <span class="print-hint" id="card-unit-hint">{{ t.get("card-design-unit-hint") }}</span>
+        </label>
+        <label class="currency-field">
+          <span>{{ t.get("card-design-date-language") }}</span>
+          <select name="date_language">
+            {% for choice in form.date_languages %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="currency-field">
+          <span>{{ t.get("label-design-sheet") }}</span>
+          <select name="sheet"{% if form.sheet_error.is_some() %} aria-invalid="true"{% endif %}>
+            {% for choice in form.sheets %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+          </select>
+          {% if let Some(error) = form.sheet_error %}<span class="print-error">{{ error }}</span>{% endif %}
+        </label>
+        <label class="print-check print-wide">
+          <input type="checkbox" name="outlines" value="1"{% if form.outlines %} checked{% endif %}>
+          <span>{{ t.get("card-design-outlines") }}</span>
+        </label>
+        <label class="print-check print-wide">
+          <input type="checkbox" name="grid" value="1"{% if form.grid %} checked{% endif %}>
+          <span>{{ t.get("card-design-grid") }}</span>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset class="print-group label-elements"{% if form.elements_error.is_some() %} aria-invalid="true"{% endif %}>
+      <legend>{{ t.get("label-design-group-elements") }}</legend>
+      <p class="print-hint">{{ t.get("card-design-elements-hint") }}</p>
+      {% if let Some(error) = form.elements_error %}<p class="print-error">{{ error }}</p>{% endif %}
+      <p class="visually-hidden" id="card-announce" aria-live="polite"></p>
+      <ol class="label-element-list card-element-list" data-legend="{{ t.get_texts("card-design-element", [("number", "{number}"), ("kind", "{kind}")]) }}" data-moved="{{ t.get_texts("label-design-moved", [("element", "{element}"), ("position", "{position}"), ("count", "{count}")]) }}" data-removed="{{ t.get_texts("label-design-removed", [("element", "{element}")]) }}" data-drag="{{ t.get_texts("label-design-drag", [("element", "{element}")]) }}">
+      {% for element in form.elements %}{% let first = loop.first %}{% let last = loop.last %}
+        <li class="label-element card-element" data-kind="{{ element.kind_label }}"{% if !element.errors.is_empty() %} aria-invalid="true"{% endif %}>
+          <input type="hidden" name="element-{{ element.index }}-kind" value="{{ element.kind }}">
+          <fieldset>
+            <legend>{{ element.legend }}</legend>
+            <div class="label-element-options">
+              {% call typed(t.get("card-design-across"), element.across, "decimal", 12) %}{% endcall %}
+              {% call typed(t.get("card-design-down"), element.down, "decimal", 12) %}{% endcall %}
+            {% if element.kind == "text" %}
+              <label class="currency-field">
+                <span>{{ t.get("label-design-font") }}</span>
+                <select name="element-{{ element.index }}-font">
+                  {% for choice in element.fonts %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                </select>
+              </label>
+              <label class="currency-field">
+                <span>{{ t.get("label-design-style") }}</span>
+                <select name="element-{{ element.index }}-style">
+                  {% for choice in element.styles %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                </select>
+              </label>
+              {% call typed(t.get("label-design-size"), element.size, "numeric", 3) %}{% endcall %}
+              {% call typed(t.get("label-design-line_spacing"), element.line_spacing, "numeric", 3) %}{% endcall %}
+              {% call typed(t.get("card-design-width"), element.width, "decimal", 12) %}{% endcall %}
+              <label class="currency-field">
+                <span>{{ t.get("card-design-align") }}</span>
+                <select name="element-{{ element.index }}-align">
+                  {% for choice in element.aligns %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                </select>
+              </label>
+              {% call typed(t.get("label-design-most-lines"), element.lines, "numeric", 2) %}{% endcall %}
+              <label class="print-check">
+                <input type="checkbox" name="element-{{ element.index }}-ellipsis" value="1"{% if element.ellipsis %} checked{% endif %}>
+                <span>{{ t.get("label-design-ellipsis") }}</span>
+              </label>
+            </div>
+            <div class="label-element-parts">
+            {% for slot in element.parts %}
+              <div class="label-part">
+                <label class="currency-field">
+                  <span>{{ t.get_numbers("label-design-part-number", [("number", loop.index as u64)]) }}</span>
+                  <select name="{{ slot.name }}">
+                    {% for choice in slot.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label class="currency-field label-part-text">
+                  <span>{{ t.get("label-design-fixed-text") }}</span>
+                  <input type="text" name="{{ slot.text_name }}" value="{{ slot.text }}" maxlength="200">
+                </label>
+              </div>
+            {% endfor %}
+            {% elif element.kind == "barcode" %}
+              <label class="currency-field">
+                <span>{{ t.get("label-design-symbology") }}</span>
+                <select name="element-{{ element.index }}-symbology">
+                  {% for choice in element.symbologies %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                </select>
+              </label>
+              {% call typed(t.get("card-design-barcode-width"), element.barcode_width, "numeric", 4) %}{% endcall %}
+              {% call typed(t.get("card-design-bar-height"), element.bar_height, "numeric", 4) %}{% endcall %}
+              <label class="print-check">
+                <input type="checkbox" name="element-{{ element.index }}-number" value="1"{% if element.number %} checked{% endif %}>
+                <span>{{ t.get("card-design-number") }}</span>
+              </label>
+            {% else %}
+              <label class="currency-field">
+                <span>{{ t.get("card-design-image") }}</span>
+                <select name="element-{{ element.index }}-image"{% if element.image_invalid %} aria-invalid="true"{% endif %}>
+                  {% for choice in element.images %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                </select>
+              </label>
+              {% call typed(t.get("card-design-height"), element.height, "decimal", 12) %}{% endcall %}
+            {% endif %}
+            </div>
+            {% for error in element.errors %}<p class="print-error">{{ error }}</p>{% endfor %}
+            <div class="label-element-actions">
+              <button type="submit" class="quiet" name="action" value="up-{{ element.index }}" formnovalidate{% if first %} hidden{% endif %}>{{ t.get("label-design-move-up") }}</button>
+              <button type="submit" class="quiet" name="action" value="down-{{ element.index }}" formnovalidate{% if last %} hidden{% endif %}>{{ t.get("label-design-move-down") }}</button>
+              <button type="submit" class="quiet" name="action" value="remove-{{ element.index }}" formnovalidate>{{ t.get("label-design-remove") }}</button>
+            </div>
+          </fieldset>
+        </li>
+      {% endfor %}
+      </ol>
+      <div class="label-element-actions card-element-adds">
+      {% for add in form.adds %}<button type="submit" class="quiet label-element-add" name="action" value="{{ add.action }}" formnovalidate>{{ add.label }}</button>{% endfor %}
+      </div>
+    </fieldset>
+    <div class="currency-buttons">
+      <button type="submit" name="action" value="save">{{ t.get("registries-save") }}</button>
+      <a class="currency-link" href="/equipe/etiquetas/desenhos#carteirinhas">{{ t.get("print-settings-back") }}</a>
+    </div>
+    {% if let Some(retired) = form.retired %}
+    <div class="print-row-actions">
+      {% if retired %}
+      <button type="submit" class="quiet" name="action" value="restore" formnovalidate>{{ t.get("print-settings-restore") }}</button>
+      {% else %}
+      <button type="submit" class="quiet" name="action" value="retire" formnovalidate>{{ t.get("print-settings-retire") }}</button>
+      {% endif %}
+      {% if form.confirm_delete %}
+      <span class="print-confirm" role="alert">{{ t.get("print-settings-delete-confirm") }}</span>
+      <button type="submit" class="quiet danger" name="action" value="delete-confirmed" formnovalidate>{{ t.get("print-settings-delete-yes") }}</button>
+      {% else %}
+      <button type="submit" class="quiet danger" name="action" value="delete" formnovalidate>{{ t.get("print-settings-delete") }}</button>
+      {% endif %}
+    </div>
+    {% endif %}
+</section>
+<section class="print-preview" aria-labelledby="print-preview-title">
+  <h2 id="print-preview-title">{{ t.get("print-sheets-preview") }}</h2>
+  <div class="print-preview-controls">
+    <label class="currency-field">
+      <span>{{ t.get("label-design-preview-sheet") }}</span>
+      <select name="preview_sheet">
+        {% for choice in form.preview_sheets %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="quiet" name="action" value="preview" formnovalidate>{{ t.get("print-sheets-preview-update") }}</button>
+  </div>
+  {% if let Some(note) = form.preview_note %}<p class="print-hint">{{ note }}</p>{% endif %}
+  <div class="print-preview-drawing label-design-drawing card-design-drawing">
+  {% match form.preview %}
+  {% when Some(svg) %}{{ svg|safe }}
+  {% when None %}<p class="currency-empty">{{ t.get("print-sheets-preview-invalid") }}</p>
+  {% endmatch %}
+  </div>
+  {% for warning in form.warnings %}<p class="print-warning" role="status">{{ warning }}</p>{% endfor %}
+</section>
+</form>
+</div>
+{% endblock %}

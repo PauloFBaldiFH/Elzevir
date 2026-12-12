@@ -759,7 +759,16 @@ enum WireBlock {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum WireSource {
     NewTitles {},
-    List { list: i64 },
+    List {
+        list: i64,
+    },
+    /// The collection's 32 hexadecimal digits, as the repository names it.
+    Collection {
+        collection: String,
+    },
+    Search {
+        search: i64,
+    },
 }
 
 /// The stored shape of a Columns cell, named by its `kind`.
@@ -994,6 +1003,10 @@ impl From<&PageBlock> for WireBlock {
                 source: match showcase.source {
                     ShowcaseSource::NewTitles => WireSource::NewTitles {},
                     ShowcaseSource::List(list) => WireSource::List { list: list.0 },
+                    ShowcaseSource::Collection(collection) => WireSource::Collection {
+                        collection: format!("{:032x}", collection.0),
+                    },
+                    ShowcaseSource::Search(search) => WireSource::Search { search: search.0 },
                 },
                 count: showcase.count.get(),
             },
@@ -1102,11 +1115,14 @@ impl From<WireBlock> for TypedBlock {
             } => Self {
                 kind: BlockType::Showcase.as_str().to_owned(),
                 heading,
-                // A stored list number that is not positive is read as no source the
-                // form offers, so the document is refused, as a hand-made one would be.
+                // A stored number that is not positive, or a collection that is not 32
+                // hexadecimal digits, is read as no source the form offers, so the
+                // document is refused, as a hand-made one would be.
                 source: match source {
                     WireSource::NewTitles {} => ShowcaseSource::NewTitles.value(),
                     WireSource::List { list } => format!("list-{list}"),
+                    WireSource::Collection { collection } => format!("collection-{collection}"),
+                    WireSource::Search { search } => format!("search-{search}"),
                 },
                 count: count.to_string(),
                 ..Self::default()

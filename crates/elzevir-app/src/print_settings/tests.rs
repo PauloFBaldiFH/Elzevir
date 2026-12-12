@@ -146,3 +146,40 @@ fn each_problem_has_its_own_message() {
     let keys: std::collections::BTreeSet<_> = all.iter().map(|p| p.message_key()).collect();
     assert_eq!(keys.len(), all.len());
 }
+
+#[test]
+fn a_card_design_form_is_checked() {
+    use elzevir_domain::card_design::{CardDesign, CardRefusal};
+    let fields = CardDesignFields {
+        name: Some("  Infantil ".to_owned()),
+        description: Some(" ".to_owned()),
+        sheet: None,
+        design: CardDesign::new_default(),
+    };
+    let checked = fields.checked(false).unwrap();
+    assert_eq!(checked.name.as_deref(), Some("Infantil"));
+    assert_eq!(checked.description, None);
+    let factory = CardDesignFields {
+        name: None,
+        ..fields.clone()
+    };
+    assert!(factory.checked(true).is_ok());
+    let empty = CardDesignFields {
+        design: CardDesign {
+            elements: Vec::new(),
+            ..CardDesign::new_default()
+        },
+        ..factory
+    };
+    assert_eq!(
+        problems(empty.checked(false).unwrap_err()),
+        [
+            FieldProblem::NameMissing,
+            FieldProblem::Card(CardRefusal::NoElements)
+        ]
+    );
+    for design in FactoryCardDesign::ALL {
+        assert_eq!(FactoryCardDesign::from_code(design.code()), Some(design));
+        assert!(design.design().refusals().is_empty());
+    }
+}

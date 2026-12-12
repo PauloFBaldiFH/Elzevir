@@ -1807,8 +1807,10 @@ dependencies = [
 name = "elzevir-print"
 version = "0.1.0-alpha.2"
 dependencies = [
+ "base64 0.23.1",
  "elzevir-app",
  "elzevir-domain",
+ "image",
  "serde_json",
  "ttf-parser",
  "typst",

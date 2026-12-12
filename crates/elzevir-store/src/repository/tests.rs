@@ -303,3 +303,24 @@ fn staff_verification_only_reindexes_a_current_public_link_when_health_changes()
             .is_err()
     );
 }
+
+#[test]
+fn every_digital_collection_is_listed_by_name() {
+    // docs/specs/interface/page-builder.md, item 33: the Showcase editor's choices.
+    use r::DiscoveryReader;
+    let (_dir, store, _c) = fixture();
+    assert!(store.0.collections().unwrap().is_empty());
+    for (id, name) in [(2, "Teses"), (1, "Atlas"), (3, "Mapas")] {
+        store
+            .create_collection(actor(), 1, r::DigitalCollectionId(id), name.into())
+            .unwrap();
+    }
+    assert_eq!(
+        store.0.collections().unwrap(),
+        [
+            (r::DigitalCollectionId(1), "Atlas".to_owned()),
+            (r::DigitalCollectionId(3), "Mapas".to_owned()),
+            (r::DigitalCollectionId(2), "Teses".to_owned()),
+        ]
+    );
+}

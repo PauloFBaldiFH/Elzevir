@@ -24,6 +24,7 @@ mod authority_unlink;
 mod authority_unused;
 mod authority_works;
 mod availability;
+mod card_designs;
 mod joint_catalog;
 mod koha_authorities;
 pub use joint_catalog::{
@@ -178,6 +179,7 @@ mod saved_lists;
 mod saved_searches;
 mod schema;
 mod self_check;
+mod serial_alert_queue;
 mod serial_alerts;
 mod staff_accounts;
 mod staff_profiles;

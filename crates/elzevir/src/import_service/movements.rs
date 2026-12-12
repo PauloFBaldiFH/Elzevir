@@ -64,6 +64,11 @@ pub(super) fn run(
         &review.stamp,
     )?;
     if approval.is_some() {
+        if !review.can_confirm() {
+            return Err(BatchError::Conflict(
+                "no resolved movements to import".into(),
+            ));
+        }
         registration::submit(
             data,
             live,

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared review evidence for native import classes.
 use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::io::{self, Read};
 
 /// Local references in previously imported Works, including those also carrying typed links.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -63,10 +65,42 @@ pub struct CombinedReview {
     pub stamp: String,
 }
 
+/// Hash the complete stream while a bounded source reader consumes it through EOF.
+pub(super) struct HashReader<R> {
+    input: R,
+    hash: Sha256,
+}
+
+impl<R> HashReader<R> {
+    pub(super) fn new(input: R) -> Self {
+        Self {
+            input,
+            hash: Sha256::new(),
+        }
+    }
+
+    pub(super) fn verify(self, expected: &str) -> Result<(), String> {
+        if format!("{:x}", self.hash.finalize()) != expected {
+            return Err("source digest changed".into());
+        }
+        Ok(())
+    }
+}
+
+impl<R: Read> Read for HashReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.input.read(buf)?;
+        self.hash.update(
+            buf.get(..n)
+                .ok_or_else(|| io::Error::other("invalid read count"))?,
+        );
+        Ok(n)
+    }
+}
+
 /// Hash exact original bytes.
 #[must_use]
 pub fn source_digest(bytes: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
     format!("{:x}", Sha256::digest(bytes))
 }
 
@@ -81,7 +115,6 @@ pub fn fingerprint(value: &impl Serialize) -> Result<String, serde_json::Error> 
 /// # Errors
 /// Reports serialization failure.
 pub fn stamp(source: &[u8], observations: &impl Serialize) -> Result<String, serde_json::Error> {
-    use sha2::{Digest, Sha256};
     let mut hash = Sha256::new();
     hash.update(source);
     serde_json::to_writer(&mut hash, observations)?;
@@ -178,12 +211,13 @@ impl Plan {
 pub enum CatalogMember {
     /// Standalone bibliographic member.
     Direct(String),
-    /// Explicit relational catalog mapping of one VALUES dump.
-    MariaDb {
+    /// Separate descriptions and holdings in one SQL member.
+    Relational {
         /// Digest of the staged dump.
         source_sha256: String,
         /// Selected description and item columns.
-        mariadb: Box<super::joint_catalog::MariaDbMapping>,
+        #[serde(flatten)]
+        mapping: Box<super::joint_catalog::RelationalMapping>,
     },
     /// MARCXML cells in a text COPY table.
     Copy {
@@ -204,9 +238,7 @@ impl CatalogMember {
                 #[derive(serde::Deserialize)]
                 #[serde(untagged, deny_unknown_fields)]
                 enum Mapping {
-                    Values {
-                        mariadb: Box<super::joint_catalog::MariaDbMapping>,
-                    },
+                    Tables(Box<super::joint_catalog::RelationalMapping>),
                     Copy(super::postgres::RecordColumn),
                 }
                 if bytes.len() > 4096 {
@@ -214,9 +246,9 @@ impl CatalogMember {
                 }
                 Some(
                     match serde_json::from_slice(bytes).map_err(|_| "invalid catalog mapping")? {
-                        Mapping::Values { mariadb } => Self::MariaDb {
+                        Mapping::Tables(mapping) => Self::Relational {
                             source_sha256,
-                            mariadb,
+                            mapping,
                         },
                         Mapping::Copy(copy) => {
                             copy.validate()?;
@@ -239,7 +271,7 @@ impl CatalogMember {
     pub fn digest(&self) -> &str {
         match self {
             Self::Direct(sha)
-            | Self::MariaDb {
+            | Self::Relational {
                 source_sha256: sha, ..
             }
             | Self::Copy {
@@ -255,7 +287,7 @@ impl CatalogMember {
         match self {
             Self::Direct(_) => Binding::Direct,
             Self::Copy { copy, .. } => Binding::Copy(copy),
-            Self::MariaDb { mariadb, .. } => Binding::MariaDb(mariadb),
+            Self::Relational { mapping, .. } => Binding::Relational(mapping),
         }
     }
 }

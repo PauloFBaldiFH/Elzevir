@@ -347,6 +347,7 @@ fn send(store: &ElzevirStore, ids: &BTreeMap<String, SubscriptionId>, step: &Ste
                 (vec![change], None)
             };
             let command = IssueCommand::Change {
+                at: None,
                 subscription: id,
                 changes,
                 skipped: 0,

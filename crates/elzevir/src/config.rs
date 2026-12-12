@@ -798,8 +798,8 @@ pub(crate) struct ClaimAddresses {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Catalog {
-    /// Whether an Item made without a barcode is numbered automatically; off when absent
-    /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
+    /// Whether and how an Item made without a barcode is numbered automatically; off when
+    /// absent (docs/specs/catalog/automatic-barcodes.md, item 1; Koha: `autoBarcode`).
     auto_barcode: Option<elzevir_domain::barcode::AutoBarcode>,
 }
 
@@ -1413,7 +1413,16 @@ mod tests {
         assert!(loaded.previous_issue_loanable);
         std::fs::write(
             dir.path().join("elzevir.toml"),
-            "[catalog]\nauto_barcode = \"annual\"\n",
+            "[catalog]\nauto_barcode = \"branch_year_month\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().auto_barcode,
+            AutoBarcode::BranchYearMonth
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[catalog]\nauto_barcode = \"hbyymmincr\"\n",
         )
         .unwrap();
         assert!(load(dir.path()).is_err());

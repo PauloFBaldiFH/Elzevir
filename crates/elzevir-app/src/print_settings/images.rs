@@ -330,6 +330,8 @@ pub struct StoredImage {
     pub width: u32,
     /// Its height in pixels.
     pub height: u32,
+    /// How many card designs place it; deleting it is refused while any does (item 9).
+    pub designs: u32,
 }
 
 /// A library image's file, as served (item 10).

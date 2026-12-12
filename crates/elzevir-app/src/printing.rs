@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/patron-cards.md) and receipts
 //! (docs/specs/circulation/receipts.md).
 
+use elzevir_domain::card_design::CardPlan;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::label_design::{Measure, Plan};
 use elzevir_domain::labels::{code39, split_dewey_call_number};
@@ -10,6 +11,7 @@ use serde::Serialize;
 
 use crate::listing::Family;
 use crate::patrons::Patron;
+use crate::print_settings::{LibraryImageId, ServedImage};
 
 /// Most labels one sheet run prints (etiquetas.md, item 3).
 pub const MAX_LABELS: usize = 5_000;
@@ -231,6 +233,37 @@ pub trait LabelPrinter: Send + Sync {
     ///
     /// When the program that draws plans fails.
     fn label_svg(&self, plan: &Plan) -> Result<String, PrintError>;
+
+    /// The PDF of every page of a card plan, with the files of the images it places
+    /// (patron-cards.md, item 19).
+    ///
+    /// # Errors
+    ///
+    /// When the program that draws plans fails.
+    fn card_pdf(&self, plan: &CardPlan, art: &CardArt<'_>) -> Result<Vec<u8>, PrintError>;
+
+    /// The first page of a card plan as SVG, for the preview: each card's edge always
+    /// drawn, and each image linked from `urls` rather than embedded, so the page stays
+    /// small and loads the files as any other image (item 26).
+    ///
+    /// # Errors
+    ///
+    /// When the program that draws plans fails.
+    fn card_svg(
+        &self,
+        plan: &CardPlan,
+        urls: &[(LibraryImageId, String)],
+        separator: char,
+    ) -> Result<String, PrintError>;
+}
+
+/// What a card plan draws besides the plan itself (patron-cards.md, item 19).
+#[derive(Debug, Clone, Copy)]
+pub struct CardArt<'a> {
+    /// The files of the library images the plan places; an image without one is left out.
+    pub images: &'a [(LibraryImageId, ServedImage)],
+    /// The decimal separator of the card sizes the guide grid writes (item 11.3).
+    pub separator: char,
 }
 
 /// Port: typesetting printed documents as PDF. The print crate implements it.

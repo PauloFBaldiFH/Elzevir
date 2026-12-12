@@ -210,7 +210,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `UseControlNumber` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `UseOCLCEncodingLevels` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `advancedMARCeditor` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
-| `autoBarcode` | `OFF` | **`[catalog] auto_barcode`**. incremental only; other formats stay in [koha_legacy]. See docs/specs/serials/receiving.md, item 22.5. |
+| `autoBarcode` | `OFF` | **`[catalog] auto_barcode`**. incremental, annual, hbyymmincr (branch_year_month) and EAN13 (ean13); an unknown format stays in [koha_legacy]. See docs/specs/catalog/automatic-barcodes.md, item 19. |
 | `autoControlNumber` | `OFF` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `hide_marc` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `item-level_itypes` | `1` | To be decided: Decide in the cataloging spec (Phase 1). |

@@ -26,6 +26,7 @@ mod accounts;
 mod attributes;
 mod budgets;
 mod calendar;
+mod card_layouts;
 mod circulation;
 mod contents;
 mod contents_html;
@@ -76,6 +77,10 @@ pub use circulation::{
     KohaHold, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use card_layouts::{
+    CardImageLeftOut, CardLayoutLeftOut, CardLayoutLeftOutRow, CardLayoutsRead, ImageLeftOut,
+    ImageLeftOutRow, ImagesRead, KohaCardDesign, KohaCardLayoutRow, KohaImage, KohaImageRow,
+};
 pub use contents::{
     ContentLeftover, ContentsRead, KohaContent, KohaContentRow, KohaContentText, KohaContentsBatch,
     KohaContentsMigrated, UNTITLED_CHARS,
@@ -538,8 +543,11 @@ pub struct KohaPlan {
     pub print_profiles: Vec<KohaProfileRow>,
     /// The `Labels` rows of `creator_layouts`, by Koha number (labels.md, item 50).
     pub label_layouts: Vec<KohaLayoutRow>,
-    /// The other rows of `creator_layouts`, the card layouts of part d, only counted.
-    pub card_layouts: usize,
+    /// The `Patroncards` rows of `creator_layouts`, by Koha number (patron-cards.md,
+    /// item 29).
+    pub card_layouts: Vec<KohaCardLayoutRow>,
+    /// The rows of `creator_images`, by Koha number (patron-cards.md, item 28).
+    pub library_images: Vec<KohaImageRow>,
     /// The label batches that come, by Koha number (labels.md, items 67 and 68).
     pub label_batches: Vec<KohaLabelBatch>,
     /// What reading `creator_batches` found (item 68).
@@ -662,6 +670,7 @@ pub fn plan_with(
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
+    card_layouts::read(&tables.rows, &mut plan);
     label_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);

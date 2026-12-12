@@ -317,6 +317,7 @@ pub(crate) async fn form_page(
             let boxes = crate::due_notices::Boxes::of(state);
             section.form.mobile = boxes.mobile;
             section.form.suggestions = boxes.suggestion;
+            section.form.serials = boxes.serial;
             section
         }),
     });

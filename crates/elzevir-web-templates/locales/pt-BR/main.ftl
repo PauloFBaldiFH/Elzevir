@@ -457,6 +457,7 @@ patron-field-unique = Único
 patron-field-required = Obrigatório
 patron-field-opac-shown = Aparece no OPAC
 patron-field-searchable = Pesquisável
+patron-field-printed-on-cards = Impresso na carteirinha
 patron-field-options = Opções
 patron-field-option = Opção
 patron-field-new-options = Opções novas, uma por linha
@@ -468,6 +469,7 @@ patron-field-error-repeats = Um leitor tem mais de um valor neste campo, por iss
 patron-field-error-shared = Dois leitores têm o mesmo valor neste campo, por isso ele não pode ser único.
 patron-field-error-option-in-use = Um leitor tem uma opção que você removeu, por isso ela fica.
 patron-field-error-in-use = Há leitores com valores neste campo, por isso ele fica.
+patron-field-error-printed-on-cards = Modelos de carteirinha imprimem este campo: { $designs }. Tire-o deles antes.
 patron-field-error-unknown = Esse campo ou opção não existe mais.
 patron-group-extra = Campos adicionais
 patron-extra-only-for = só para
@@ -604,6 +606,7 @@ notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-claim = Reclamação de fascículos ao fornecedor
+notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-subject = Assunto
@@ -975,6 +978,104 @@ library-image-error-not-an-image = O arquivo não é uma imagem PNG ou JPEG, ou 
 library-image-error-pixels = A imagem tem { $width } × { $height } pixels; o máximo é 4.000 em cada direção.
 library-image-error-unknown = Esta imagem não existe mais.
 library-image-error-too-many = A biblioteca já guarda 50 imagens, contando as aposentadas. Apague uma antes de adicionar outra.
+library-images-designs = Modelos de carteirinha
+library-images-used-by = { $designs ->
+    [0] Nenhum modelo de carteirinha a usa.
+    [one] Um modelo de carteirinha a usa.
+   *[other] { $designs } modelos de carteirinha a usam.
+}
+library-image-error-in-use = { $designs ->
+    [one] Um modelo de carteirinha usa esta imagem, por isso ela não pode ser apagada. Aposente-a, ou tire-a do modelo antes.
+   *[other] { $designs } modelos de carteirinha usam esta imagem, por isso ela não pode ser apagada. Aposente-a, ou tire-a dos modelos antes.
+}
+card-design-factory-patron_card = Carteirinha do leitor
+card-design-error-no-elements = Um modelo de carteirinha precisa de pelo menos um elemento.
+card-design-error-too-many-elements = Um modelo de carteirinha tem no máximo 20 elementos.
+card-design-error-too-many-of-kind = Um modelo de carteirinha tem no máximo 12 textos, um código de barras e 4 imagens.
+card-design-error-range = Um número está fora da faixa permitida.
+card-design-error-length = Uma medida é negativa ou passa de 1 metro, ou uma largura ou altura é zero.
+card-design-error-no-parts = Um texto precisa de pelo menos uma parte.
+card-design-error-too-many-parts = Um texto tem no máximo 6 partes.
+card-design-error-fixed-text = Um texto fixo precisa de 1 a 200 caracteres.
+card-design-error-image-retired = Essa imagem está aposentada; reative-a para colocá-la num modelo.
+card-design-error-unknown = Este modelo de carteirinha não existe mais.
+card-design-error-sheet-kind = A folha preferida de um modelo de carteirinha precisa ser uma folha de carteirinhas.
+card-design-error-field = Um campo adicional não é impresso na carteirinha ou não existe mais.
+card-design-error-no-image = Escolha uma imagem.
+card-designs-title = Modelos de carteirinha
+card-designs-hint = Um modelo de carteirinha diz o que a carteirinha do leitor mostra e onde: textos lidos do cadastro do leitor, o código de barras do número do cartão e as imagens da biblioteca, cada um posicionado a partir do canto superior esquerdo do cartão. Ele não descreve o papel, então imprime em qualquer folha de carteirinhas.
+card-designs-new = Novo modelo de carteirinha
+card-designs-empty = Nenhum modelo de carteirinha ainda.
+card-designs-elements = { $texts ->
+    [0] nenhum texto
+    [one] 1 texto
+   *[other] { $texts } textos
+}, { $barcodes ->
+    [0] sem código de barras
+   *[other] 1 código de barras
+}, { $images ->
+    [0] sem imagens
+    [one] 1 imagem
+   *[other] { $images } imagens
+}
+card-design-group-card = Cartão
+card-design-side = Lado
+card-design-side-front = Frente
+card-design-side-back = Verso
+card-design-unit-hint = Posições, larguras e alturas são escritas nesta unidade.
+card-design-date-language = Datas escritas em
+card-design-date-printer = O idioma de quem imprime
+card-design-date-en = Inglês (3/12/2027)
+card-design-date-pt-BR = Português (12/03/2027)
+card-design-outlines = Desenhar a borda de cada cartão (para impressões de teste)
+card-design-grid = Desenhar uma grade de referência sobre cada cartão (para posicionar elementos numa impressão de teste)
+card-design-elements-hint = Os elementos são impressos nesta ordem, então um elemento posterior sai por cima de um anterior. Cada um é posicionado a partir do canto superior esquerdo do cartão: um texto pela linha de base da primeira linha, o código de barras e uma imagem pelo canto superior esquerdo. O que cair fora do cartão não é impresso.
+card-design-element = Elemento { $number }: { $kind }
+card-design-kind-text = texto
+card-design-kind-barcode = código de barras
+card-design-kind-image = imagem
+card-design-add-text = Adicionar um texto
+card-design-add-barcode = Adicionar o código de barras
+card-design-add-image = Adicionar uma imagem
+card-design-across = Horizontal
+card-design-down = Vertical
+card-design-width = Largura (vazio: até a borda direita)
+card-design-align = Alinhamento
+card-design-barcode-width = Largura (milésimos do cartão)
+card-design-bar-height = Altura das barras (milésimos do cartão)
+card-design-number = Imprimir o número sob as barras
+card-design-image = Imagem
+card-design-image-none = (escolha uma imagem)
+card-design-height = Altura
+card-part-full-name = Nome completo
+card-part-given-name = Nome
+card-part-surname = Sobrenome
+card-part-card-number = Número do cartão
+card-part-category = Categoria
+card-part-home-branch = Unidade
+card-part-enrolled-on = Inscrito em
+card-part-expires-on = Válido até
+card-design-preview-note = Uma página de { $sheet }, preenchida com leitores fictícios de exemplo. A grade de referência sempre aparece aqui.
+card-design-warning-barcode = Um número de cartão de exemplo não pode ser impresso com este tipo de código de barras.
+card-design-warning-cut = Algum texto não cabe no máximo de linhas e é cortado. Dê mais linhas, mais largura ou um tamanho menor.
+card-design-warning-outside = Um elemento está inteiramente fora do cartão, então não é impresso.
+card-design-warning-no-image = Um elemento de imagem aponta para uma imagem que não existe mais.
+card-sample-field = Exemplo
+card-sample-1-given-name = Beatriz
+card-sample-1-surname = Fictícia Andrade
+card-sample-1-card-number = 900001
+card-sample-1-category = Adulto
+card-sample-1-home-branch = Biblioteca Central
+card-sample-2-given-name = Caio
+card-sample-2-surname = Exemplo
+card-sample-2-card-number = 900002
+card-sample-2-category = Estudante
+card-sample-2-home-branch = Biblioteca Central
+card-sample-3-given-name = Maria Eduarda
+card-sample-3-surname = Lopes Imaginária dos Santos
+card-sample-3-card-number = 900003
+card-sample-3-category = Infantil
+card-sample-3-home-branch = Unidade Norte
 label-batches-title = Lotes
 label-batches-hint = Um lote guarda exemplares para imprimir as etiquetas depois: os livros catalogados na semana, uma doação, uma estante que vai ganhar etiquetas novas. Montar e imprimir lotes exige a permissão de catalogação.
 label-batches-new = Novo lote
@@ -1644,6 +1745,20 @@ notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi a
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
 notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
+notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $title }, em { $branch }.
+notice-serial-alert-subject = Novo fascículo disponível: { $title }
+notice-serial-alert-body =
+    Olá, { $name }.
+
+    Chegou um novo fascículo de um periódico do qual você pediu aviso:
+
+    { $title }
+    Fascículo: { $issue }
+    Publicado em: { $published }
+    Onde: { $branch }
+
+    { $library }
+notice-serial-alert-no-date = não informado
 due-notices-title = Avisos sobre empréstimos
 due-notices-hint = E-mails sobre empréstimos e reservas: empréstimos perto de vencer ou que vencem hoje, o resultado das renovações automáticas, a reserva que aguarda retirada e cada empréstimo e devolução. "Um e-mail para todos" manda um só e-mail do dia, em vez de um por empréstimo ou reserva.
 due-notices-advance = E-mail antes do vencimento
@@ -1657,6 +1772,7 @@ due-notices-hold-digest = Um e-mail para todas as reservas disponíveis no dia
 due-notices-checkout = E-mail a cada empréstimo e renovação no balcão
 due-notices-checkin = E-mail a cada devolução
 due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de aquisição
+due-notices-serial = E-mail quando chegar fascículo novo de um periódico com aviso pedido
 due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente
@@ -2105,6 +2221,22 @@ import-rel-lineage = Ancestrais
 
 import-inspect = Inspecionar fonte
 import-inspect-reader = Leitor estrutural
+import-evidence-csv = Analisar colunas · CSV UTF-8 (vírgula)
+import-evidence-semicolon = Analisar colunas · CSV UTF-8 (ponto e vírgula)
+import-evidence-tsv = Analisar colunas · TSV UTF-8
+import-evidence-data = Linhas de dados analisadas apenas para sugerir destinos
+import-evidence-filled = Células preenchidas
+import-evidence-distinct = Valores distintos
+import-evidence-capped = Mais de 256
+import-evidence-zeroes = Números com zeros à esquerda
+import-evidence-label = Sugestão pelo cabeçalho
+import-evidence-isbn = ISBNs válidos
+import-evidence-targets = Destinos possíveis
+import-evidence-likely = Provável · revise antes de mapear
+import-evidence-competing = Outra coluna sugere o mesmo destino
+import-evidence-ambiguous = Ambíguo · confira as evidências
+import-evidence-incompatible = Os valores contradizem o cabeçalho
+import-evidence-unmapped = Sem sugestão
 import-inspect-xml = Relatório MARCXML
 import-inspect-measure = Tabela ou medida
 import-inspect-records = Descrições bibliográficas
@@ -2210,7 +2342,7 @@ studio-or = Qualquer uma (OU)
 studio-not = Negar (NÃO)
 studio-undo = Desfazer
 studio-redo = Refazer
-studio-language = Use um SELECT com uma única fonte ({ $sources }). Combine campos inteiros, :value, comparações, condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
+studio-language = Use um SELECT com uma única fonte ({ $sources }). Compare campos inteiros com :value. Use condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
 studio-dictionary = Dicionário de dados
 studio-template-agents = Agentes bibliográficos
 studio-agent-grain = Uma linha por agente do catálogo, incluindo agentes sem contribuições para obras.
@@ -2235,6 +2367,15 @@ studio-has-assignments = Atribuído a pelo menos uma obra (1 para sim, 0 para n�
 studio-subject-chart = Assuntos do catálogo por uso nas obras
 studio-subjects-assigned = Atribuídos a obras
 studio-subjects-unassigned = Sem atribuição a obras
+studio-template-languages = Idiomas por obra
+studio-language-grain = Uma linha por ocorrência de idioma do conteúdo, em ordem de work_id e language_position. Repetições mantêm suas posições. O idioma do original é registrado separadamente.
+studio-language-position = Posição do idioma na obra
+studio-language-id = ID local do idioma (use nas comparações com números inteiros)
+studio-language-code = Código do idioma, como por ou eng (NULL se inválido)
+studio-is-first = Primeira ocorrência na ordem do catálogo (1 para sim, 0 para não)
+studio-language-chart = Ocorrências de idiomas do conteúdo por posição em cada obra
+studio-language-first = Primeiras ocorrências
+studio-language-subsequent = Ocorrências seguintes
 studio-template-assignments = Atribuições de assunto por obra
 studio-assignment-grain = Uma linha por atribuição de assunto. A chave é work_id, subject_position. Atribuições repetidas conservam suas posições.
 studio-subject-position = Posição do assunto na obra
@@ -2299,7 +2440,7 @@ studio-down = Mover para baixo
 studio-remove = Remover
 studio-apply = Aplicar operador
 studio-socket = Condição
-studio-field = Campo inteiro
+studio-field = Campo
 studio-empty = Sem filtro
 studio-name = Nome do relatório
 studio-save = Salvar como privado
@@ -2317,7 +2458,7 @@ studio-convert-source = Use FROM com uma única fonte publicada sem aliases ou j
 studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Use parênteses para agrupar condições com AND, OR ou NOT.
 studio-convert-parameter = Use o parâmetro :value em letras minúsculas à direita de cada comparação.
 studio-sql-position = Linha { $line }, coluna { $column }
-studio-convert-order = Para converter este rascunho, use ORDER BY com a chave da fonte em ordem crescente. Para contribuições, use work_id, contribution_position. Para atribuições de assunto, use work_id, subject_position.
+studio-convert-order = Para converter este rascunho, use ORDER BY com a chave da fonte em ordem crescente. Para contribuições, atribuições de assunto ou idiomas, use work_id seguido de contribution_position, subject_position ou language_position, respectivamente.
 studio-convert-extra = O rascunho contém uma cláusula ou instrução adicional. Os blocos aceitam uma única consulta que termine em ORDER BY com a chave completa da fonte em ordem crescente.
 reports-chart = Gráfico
 reports-chart-scope = Maiores grupos do relatório completo, em ordem de contagem. O total é excluído.
@@ -3146,6 +3287,8 @@ items-edit = Editar exemplares
 items-add-count = Linhas
 items-add-inventory = Primeiro número de tombo
 items-add-step = Incremento
+items-add-barcode = Primeiro código de barras
+items-add-barcode-hint = A primeira linha nova recebe este código se estiver livre; as seguintes continuam a contagem do número no fim dele, pulando os códigos que outros exemplares já têm.
 items-add-rows = Adicionar linhas
 items-copies-skipped = { $count ->
     [0] Nenhum código de barras estava em uso.
@@ -3251,6 +3394,12 @@ import-movement-open = Empréstimos ativos a incluir
 import-movement-identified = Devoluções com identificação do leitor
 import-movement-anonymous = Devoluções com histórico anônimo
 import-movement-existing = Movimentações já importadas
+import-movement-missing-patron = Pendentes por falta do leitor
+import-movement-missing-item = Pendentes por falta do exemplar
+import-movement-missing-both = Pendentes por falta do leitor e do exemplar
+import-movement-same-item = Pendentes por outra movimentação do mesmo exemplar
+import-movement-partial = Circulação importada com pendências
+import-movement-pending = Só é possível importar o histórico de exemplares com todos os vínculos resolvidos. Guarde este lote e o mapeamento. Após importar os leitores ou exemplares que faltam, revise o mesmo lote novamente.
 import-mixed-descriptions = Descrições
 import-mixed-items = Exemplares
 import-mixed-patrons = Leitores
@@ -3528,8 +3677,12 @@ contents-showcase-source = Mostra
 contents-showcase-new-titles = Novidades
 contents-showcase-list = Lista: { $name }
 contents-showcase-list-gone = Uma lista que não é mais pública
+contents-showcase-collection = Coleção digital: { $name }
+contents-showcase-collection-gone = Uma coleção digital que não existe mais
+contents-showcase-search = Busca salva: { $name }
+contents-showcase-search-gone = Uma busca salva que não existe mais
 contents-showcase-count = Títulos (4 a 24)
-contents-showcase-hint = Só aparecem títulos que o OPAC mostra, com capa e com um exemplar que não está perdido nem descartado. Uma lista que fica privada ou é removida não mostra nada.
+contents-showcase-hint = Só aparecem títulos que o OPAC mostra, com capa e com um exemplar que não está perdido nem descartado; numa coleção digital, o depósito publicado conta como exemplar. Uma busca salva é lida como o OPAC a lê, sem os campos e filtros próprios da equipe. Uma fonte que fica privada ou é removida não mostra nada.
 contents-showcase-empty = Nenhum título para mostrar
 contents-showcase-see-all = Ver todos
 contents-card-title = Título
@@ -3565,7 +3718,7 @@ contents-error-hero-image = A imagem deve ser uma enviada aqui, com endereço co
 contents-block-type-columns = Colunas
 contents-block-about-columns = Duas células lado a lado, cada uma um texto ou uma imagem, uma sob a outra no celular.
 contents-block-type-showcase = Vitrine
-contents-block-about-showcase = Uma faixa de capas do acervo: as novidades ou uma lista pública.
+contents-block-about-showcase = Uma faixa de capas do acervo: as novidades, uma lista pública, uma coleção digital ou uma busca salva.
 contents-columns-ratio = Larguras
 contents-ratio-even = Metade e metade
 contents-ratio-wide-left = Esquerda mais larga

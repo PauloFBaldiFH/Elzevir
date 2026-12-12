@@ -915,6 +915,8 @@ items-edit = Edit items
 items-add-count = Rows
 items-add-inventory = First inventory number
 items-add-step = Step
+items-add-barcode = First barcode
+items-add-barcode-hint = The first new row gets it when it is free; the next rows count on from its final number, passing over barcodes other Items have.
 items-add-rows = Add rows
 items-copies-skipped = { $count ->
     [one] One barcode was taken by another Item and was passed over.
@@ -1387,6 +1389,7 @@ patron-field-unique = Unique
 patron-field-required = Required
 patron-field-opac-shown = Shown on the OPAC
 patron-field-searchable = Searchable
+patron-field-printed-on-cards = Printed on cards
 patron-field-options = Options
 patron-field-option = Option
 patron-field-new-options = New options, one per line
@@ -1398,6 +1401,7 @@ patron-field-error-repeats = A patron holds more than one value of this field, s
 patron-field-error-shared = Two patrons share a value of this field, so it cannot be unique.
 patron-field-error-option-in-use = A patron holds an option you removed, so it stays.
 patron-field-error-in-use = Patrons hold values of this field, so it stays.
+patron-field-error-printed-on-cards = Card designs print this field: { $designs }. Remove it from them first.
 patron-field-error-unknown = That field or option no longer exists.
 patron-group-extra = Additional fields
 patron-extra-only-for = only for
@@ -1528,6 +1532,7 @@ notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
 notices-text-claim = Claim of serial issues to a vendor
+notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
 notices-text-subject = Subject
@@ -1899,6 +1904,104 @@ library-image-error-not-an-image = The file is not a PNG or JPEG image, or it is
 library-image-error-pixels = The image is { $width } × { $height } pixels; it may have at most 4,000 each way.
 library-image-error-unknown = This image does not exist any more.
 library-image-error-too-many = The library keeps 50 images already, retired ones included. Delete one before adding another.
+library-images-designs = Card designs
+library-images-used-by = { $designs ->
+    [0] No card design places it.
+    [one] One card design places it.
+   *[other] { $designs } card designs place it.
+}
+library-image-error-in-use = { $designs ->
+    [one] A card design places this image, so it cannot be deleted. Retire it instead, or remove it from the design first.
+   *[other] { $designs } card designs place this image, so it cannot be deleted. Retire it instead, or remove it from the designs first.
+}
+card-design-factory-patron_card = Patron card
+card-design-error-no-elements = A card design needs at least one element.
+card-design-error-too-many-elements = A card design has at most 20 elements.
+card-design-error-too-many-of-kind = A card design has at most 12 text elements, one barcode and 4 images.
+card-design-error-range = A number is outside its range.
+card-design-error-length = A length is negative or longer than 1 metre, or a width or height is zero.
+card-design-error-no-parts = A text element needs at least one part.
+card-design-error-too-many-parts = A text element has at most 6 parts.
+card-design-error-fixed-text = A fixed text needs 1 to 200 characters.
+card-design-error-image-retired = That image is retired; bring it back to place it on a design.
+card-design-error-unknown = This card design does not exist any more.
+card-design-error-sheet-kind = A card design's preferred sheet must be a cards sheet.
+card-design-error-field = An additional field is not printed on cards or does not exist any more.
+card-design-error-no-image = Choose an image.
+card-designs-title = Card designs
+card-designs-hint = A card design says what a patron card shows and where: texts read from the patron, the card number's barcode and the library's images, each placed from the card's top-left corner. It describes no paper, so it prints on any cards sheet.
+card-designs-new = New card design
+card-designs-empty = No card designs yet.
+card-designs-elements = { $texts ->
+    [0] no texts
+    [one] 1 text
+   *[other] { $texts } texts
+}, { $barcodes ->
+    [0] no barcode
+   *[other] 1 barcode
+}, { $images ->
+    [0] no images
+    [one] 1 image
+   *[other] { $images } images
+}
+card-design-group-card = Card
+card-design-side = Side
+card-design-side-front = Front
+card-design-side-back = Back
+card-design-unit-hint = Positions, widths and heights are written in this unit.
+card-design-date-language = Dates written in
+card-design-date-printer = The language of whoever prints
+card-design-date-en = English (3/12/2027)
+card-design-date-pt-BR = Portuguese (12/03/2027)
+card-design-outlines = Draw each card's edge (for trial prints)
+card-design-grid = Draw a guide grid over each card (for placing elements on a trial print)
+card-design-elements-hint = Elements are printed in this order, so a later one prints over an earlier one. Each is placed from the card's top-left corner: a text by its first line's baseline, the barcode and an image by their top-left corner. What falls outside the card is not printed.
+card-design-element = Element { $number }: { $kind }
+card-design-kind-text = text
+card-design-kind-barcode = barcode
+card-design-kind-image = image
+card-design-add-text = Add a text
+card-design-add-barcode = Add the barcode
+card-design-add-image = Add an image
+card-design-across = Across
+card-design-down = Down
+card-design-width = Width (empty: up to the right edge)
+card-design-align = Alignment
+card-design-barcode-width = Width (thousandths of the card)
+card-design-bar-height = Bar height (thousandths of the card)
+card-design-number = Print the number under the bars
+card-design-image = Image
+card-design-image-none = (choose an image)
+card-design-height = Height
+card-part-full-name = Full name
+card-part-given-name = Given name
+card-part-surname = Surname
+card-part-card-number = Card number
+card-part-category = Category
+card-part-home-branch = Home branch
+card-part-enrolled-on = Enrolled on
+card-part-expires-on = Expires on
+card-design-preview-note = One page of { $sheet }, filled with fictional sample patrons. The guide grid is always drawn here.
+card-design-warning-barcode = A sample card number cannot be printed with this barcode type.
+card-design-warning-cut = Some text does not fit in its most lines and is cut. Give it more lines, a wider width or a smaller size.
+card-design-warning-outside = An element stands wholly outside the card, so it is not printed.
+card-design-warning-no-image = An image element names an image that does not exist any more.
+card-sample-field = Sample
+card-sample-1-given-name = Beatriz
+card-sample-1-surname = Fictícia Andrade
+card-sample-1-card-number = 900001
+card-sample-1-category = Adult
+card-sample-1-home-branch = Central Library
+card-sample-2-given-name = Caio
+card-sample-2-surname = Exemplo
+card-sample-2-card-number = 900002
+card-sample-2-category = Student
+card-sample-2-home-branch = Central Library
+card-sample-3-given-name = Maria Eduarda
+card-sample-3-surname = Lopes Imaginária dos Santos
+card-sample-3-card-number = 900003
+card-sample-3-category = Child
+card-sample-3-home-branch = North Branch
 label-batches-title = Batches
 label-batches-hint = A batch keeps Items to print their labels later: the books catalogued this week, a donation, a shelf being relabelled. Building and printing batches needs the cataloguing permission.
 label-batches-new = New batch
@@ -2561,6 +2664,20 @@ notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
 notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan.
+notice-mobile-serial-alert = { $library }: new issue of { $title }: { $issue }, at { $branch }.
+notice-serial-alert-subject = New issue available: { $title }
+notice-serial-alert-body =
+    Dear { $name },
+
+    A new issue of a periodical you asked to be told about has arrived:
+
+    { $title }
+    Issue: { $issue }
+    Published: { $published }
+    Where: { $branch }
+
+    { $library }
+notice-serial-alert-no-date = not given
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and check-in. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
 due-notices-advance = E-mail before the due date
@@ -2574,6 +2691,7 @@ due-notices-hold-digest = One e-mail for all holds waiting that day
 due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each check-in
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
+due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -2988,6 +3106,22 @@ import-rel-lineage = Ancestors
 
 import-inspect = Inspect source
 import-inspect-reader = Structural reader
+import-evidence-csv = Inspect columns · UTF-8 CSV (comma)
+import-evidence-semicolon = Inspect columns · UTF-8 CSV (semicolon)
+import-evidence-tsv = Inspect columns · UTF-8 TSV
+import-evidence-data = Data rows inspected for suggestions only
+import-evidence-filled = Filled cells
+import-evidence-distinct = Distinct values
+import-evidence-capped = More than 256
+import-evidence-zeroes = Numbers with leading zeroes
+import-evidence-label = Header suggests
+import-evidence-isbn = Valid ISBNs
+import-evidence-targets = Possible destinations
+import-evidence-likely = Likely · review before mapping
+import-evidence-competing = Another column suggests the same destination
+import-evidence-ambiguous = Ambiguous · review the evidence
+import-evidence-incompatible = Values contradict the header
+import-evidence-unmapped = No suggestion
 import-inspect-xml = MARCXML report
 import-inspect-measure = Table or measure
 import-inspect-records = Bibliographic descriptions
@@ -3093,7 +3227,7 @@ studio-or = Either (OR)
 studio-not = Negate (NOT)
 studio-undo = Undo
 studio-redo = Redo
-studio-language = Use one SELECT with a single source ({ $sources }). Combine integer fields, :value, comparisons, Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
+studio-language = Use one SELECT with a single source ({ $sources }). Compare integer fields with :value. Use Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
 studio-dictionary = Data dictionary
 studio-template-agents = Bibliographic Agents
 studio-agent-grain = One row per catalog Agent, including Agents with no Work contributions.
@@ -3118,6 +3252,15 @@ studio-has-assignments = Assigned to at least one Work (1 for yes, 0 for no)
 studio-subject-chart = Catalog subjects by use in Works
 studio-subjects-assigned = Assigned to Works
 studio-subjects-unassigned = No Work assignments
+studio-template-languages = Languages by Work
+studio-language-grain = One row per content language entry, ordered by work_id and language_position. Repeated entries keep their positions. The language of the original is separate.
+studio-language-position = Language position within the Work
+studio-language-id = Local language term ID (use for integer comparisons)
+studio-language-code = Language code such as por or eng (NULL if invalid)
+studio-is-first = First entry in catalog order (1 for yes, 0 for no)
+studio-language-chart = Content language entries by position within each Work
+studio-language-first = First entries
+studio-language-subsequent = Subsequent entries
 studio-template-assignments = Subject assignments by Work
 studio-assignment-grain = One row per subject assignment. The key is work_id, subject_position. Repeated assignments retain their positions.
 studio-subject-position = Subject position within the Work
@@ -3182,7 +3325,7 @@ studio-down = Move down
 studio-remove = Remove
 studio-apply = Apply operator
 studio-socket = Condition
-studio-field = Integer field
+studio-field = Field
 studio-empty = No filter
 studio-name = Report name
 studio-save = Save privately
@@ -3200,7 +3343,7 @@ studio-convert-source = Use FROM with a single published source without aliases 
 studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Use parentheses to group conditions joined by AND, OR, or NOT.
 studio-convert-parameter = Use the lowercase parameter :value on the right side of each comparison.
 studio-sql-position = Line { $line }, column { $column }
-studio-convert-order = To convert this draft, use ORDER BY with the source key in ascending order. For contributions, use work_id, contribution_position. For subject assignments, use work_id, subject_position.
+studio-convert-order = To convert this draft, use ORDER BY with the source key in ascending order. For contributions, subject assignments or languages, use work_id followed by contribution_position, subject_position or language_position respectively.
 studio-convert-extra = This draft contains an additional clause or statement. Blocks support a single query ending in ORDER BY with the complete source key in ascending order.
 reports-chart = Chart
 reports-chart-scope = Largest groups in the full report, ranked by count. Totals are excluded.
@@ -3258,6 +3401,12 @@ import-movement-open = Open loans to add
 import-movement-identified = Returns retaining the reader
 import-movement-anonymous = Returns with anonymous history
 import-movement-existing = Events already imported
+import-movement-missing-patron = Pending for a missing reader
+import-movement-missing-item = Pending for a missing item
+import-movement-missing-both = Pending for both reader and item
+import-movement-same-item = Pending for another event on the same item
+import-movement-partial = Circulation imported with pending events
+import-movement-pending = Only resolved item histories can be imported. Keep this batch and its mapping. After importing missing readers or items, review the same batch again.
 import-mixed-descriptions = Descriptions
 import-mixed-items = Items
 import-mixed-patrons = Patrons
@@ -3535,8 +3684,12 @@ contents-showcase-source = Shows
 contents-showcase-new-titles = New titles
 contents-showcase-list = List: { $name }
 contents-showcase-list-gone = A list that is no longer public
+contents-showcase-collection = Digital collection: { $name }
+contents-showcase-collection-gone = A digital collection that no longer exists
+contents-showcase-search = Saved search: { $name }
+contents-showcase-search-gone = A saved search that no longer exists
 contents-showcase-count = Titles (4 to 24)
-contents-showcase-hint = Only titles the OPAC shows, with a cover and a copy that is not lost or withdrawn, appear. A list that becomes private or is removed shows nothing.
+contents-showcase-hint = Only titles the OPAC shows, with a cover and a copy that is not lost or withdrawn, appear; in a digital collection the published deposit counts as the copy. A saved search is read as the OPAC reads it, without the staff's own fields and filters. A source that becomes private or is removed shows nothing.
 contents-showcase-empty = No titles to show
 contents-showcase-see-all = See all
 contents-card-title = Title
@@ -3572,7 +3725,7 @@ contents-error-hero-image = The image must be one sent here, with an address suc
 contents-block-type-columns = Columns
 contents-block-about-columns = Two cells side by side, each a text or an image, one under the other on phones.
 contents-block-type-showcase = Showcase
-contents-block-about-showcase = A strip of covers from the catalog: the new titles or a public list.
+contents-block-about-showcase = A strip of covers from the catalog: the new titles, a public list, a digital collection or a saved search.
 contents-columns-ratio = Widths
 contents-ratio-even = Half and half
 contents-ratio-wide-left = Wider left

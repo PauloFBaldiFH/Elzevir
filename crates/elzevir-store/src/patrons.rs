@@ -152,13 +152,14 @@ fn set_password(
     Ok(PatronOutput::PasswordSet(patron))
 }
 
-/// Gives a new category the suggestion message by e-mail: Koha sends the suggestion
-/// letters by e-mail to every reader (docs/specs/acquisitions/suggestions.md, item 24).
+/// Gives a new category the suggestion and serial messages by e-mail: Koha sends the
+/// suggestion letters and the new-issue alerts by e-mail to every reader
+/// (docs/specs/acquisitions/suggestions.md, item 24; history-and-alerts.md, item 28).
 fn suggestion_message(connection: &Connection, category: i64) -> rusqlite::Result<()> {
     connection
         .execute(
             "INSERT INTO due_notice_preferences (category_id, kind, digest)
-             VALUES (?1, 'SUGGESTION', 0)",
+             VALUES (?1, 'SUGGESTION', 0), (?1, 'SERIAL', 0)",
             [category],
         )
         .map(drop)
@@ -233,7 +234,7 @@ fn change_category(
                           + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM due_notice_preferences
-                             WHERE category_id = ?1 AND kind <> 'SUGGESTION')
+                             WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL'))
                           + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
                     [category.0],
                     |row| row.get(0),
@@ -249,8 +250,9 @@ fn change_category(
                     [category.0],
                 )
                 .map_err(StoreError::from)?;
-            // Every category starts with the suggestion message (suggestions.md, item 24),
-            // so that one alone does not keep it; it goes with the category.
+            // Every category starts with the suggestion and serial messages (suggestions.md,
+            // item 24, and history-and-alerts.md, item 28), so those alone do not keep it;
+            // they go with the category.
             connection
                 .execute(
                     "DELETE FROM due_notice_preferences WHERE category_id = ?1",

@@ -369,12 +369,13 @@ fn additional_fields_are_defined_by_who_manages_patrons() {
         )
     };
     let created = post(
-        "action=create&name=Shift&kind=list&category=1&unique=1&new_options=Morning%0D%0AEvening",
+        "action=create&name=Shift&kind=list&category=1&unique=1&printed_on_cards=1&new_options=Morning%0D%0AEvening",
     );
     assert_status(&created, 303);
     let page = request(address, "GET", "/equipe/leitores/campos", &lei, "");
     assert!(page.contains("value=\"Shift\"") && page.contains("value=\"Evening\""));
     assert!(page.contains("name=\"unique\" value=\"1\" checked"));
+    assert!(page.contains("name=\"printed_on_cards\" value=\"1\" checked"));
     let empty = post("action=create&name=Grade&kind=list&category=0");
     assert_status(&empty, 422);
     assert!(empty.contains("1 to 200 options"));
@@ -2586,6 +2587,7 @@ fn check_inventory_templates(
     assert!(chooser(analyst).contains("template=withdrawn"));
     assert_status(&chooser(cataloguer), 403);
     assert_status(&get("template=subjects", cataloguer), 403);
+    assert_status(&get("template=work_languages", cataloguer), 403);
     let subjects = get("template=subjects", designer);
     assert_status(&subjects, 200);
     assert!(subjects.contains("Catalog subjects") && subjects.contains("has_assignments"));
@@ -2930,13 +2932,8 @@ fn check_full_inventory_exports(
     assert_status(&count(r#"definition={"version":1,"columns":[]}"#), 422);
     assert_status(&count("mode=sql"), 400);
     let run = |format: &str, extras: &str| {
-        request(
-            addr,
-            "POST",
-            path,
-            form,
-            &format!("csrf={token}&format=full_{format}&{extras}"),
-        )
+        let body = format!("csrf={token}&format=full_{format}&{extras}");
+        request(addr, "POST", path, form, &body)
     };
     for (format, separator, options, prefix) in [
         ("csv", ',', "", ""),
@@ -2982,13 +2979,22 @@ fn check_full_inventory_exports(
     for format in ["csv", "tsv", "json"] {
         assert_status(&run(format, "mode=sql"), 400);
     }
-    let subjects = r#"definition={"version":9,"columns":["subject_id"]}"#;
-    let response = run("json", subjects);
-    assert_status(&response, 200);
-    assert!(response.contains(r#""scope":"full_subjects""#));
+    let reports = [
+        (9, "subject_id", "full_subjects"),
+        (10, "language_code", "full_work_languages"),
+    ]
+    .map(|(version, field, scope)| {
+        let definition = format!(r#"definition={{"version":{version},"columns":["{field}"]}}"#);
+        let response = run("json", &definition);
+        assert_status(&response, 200);
+        assert!(response.contains(&format!(r#""scope":"{scope}""#)));
+        definition
+    });
     db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
-    assert_status(&run("json", subjects), 403);
     for format in ["csv", "tsv", "json"] {
         assert_status(&run(format, ""), 403);
+        for definition in &reports {
+            assert_status(&run(format, definition), 403);
+        }
     }
 }

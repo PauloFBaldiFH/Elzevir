@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![no_main]
-use elzevir_app::import::independent::source_digest;
+use elzevir_app::import::independent::{CatalogMember, source_digest};
 use elzevir_app::import::inspection::{Reader, read};
-use elzevir_app::import::patron;
 use elzevir_app::import::postgres::RecordColumn;
+use elzevir_app::import::{joint_catalog::Binding, movements, patron};
 use libfuzzer_sys::fuzz_target;
 use std::io::{BufReader, Cursor, Read};
 
@@ -27,6 +27,28 @@ fuzz_target!(|data: &[u8]| {
         .replace("HASH", &source_digest(&sql));
     let plan = patron::Plan::parse(recipe.as_bytes()).expect("valid fixed mapping");
     let _ = patron::prepare(sql.as_slice(), &plan);
+    let digest = source_digest(data);
+    let mapping =
+        br#"{"copy":{"page_size":1,"descriptions":{"table":"editions","key":"eid","xml":"payload"},
+        "items":{"table":"copies","key":"cid","parent":"edition","barcode":"label",
+        "home":"owner","holding":"location","policy":"kind"}}}"#;
+    let catalog = CatalogMember::select(Some(digest.clone()), Some(mapping))
+        .expect("valid fixed catalog mapping")
+        .expect("selected catalog");
+    if let Binding::Relational(tables) = catalog.binding() {
+        let _ = tables.read_page(|| Ok(data), 0);
+    }
+    for reader in ["copy", "mariadb"] {
+        let recipe = r#"{"version":1,"source_sha256":"HASH","loan_agency":"desk","patron_agency":"readers",
+            "item_system":"copies","branch":1,"return_branch":1,"open_status":"lent","returned_status":"back",
+            "READER":{"table":"loans_archive","columns":["event","reader","copy","state","checkout",
+                "due","checkin","renewals","renewed","on_site","private_note"]},
+            "columns":["loan","patron","item","status","issued","due","returned","renewals","renewed","on_site","omit"]}"#
+            .replace("HASH", &digest)
+            .replace("READER", reader);
+        let plan = movements::Plan::parse(recipe.as_bytes()).expect("valid fixed movement plan");
+        let _ = movements::prepare(data, plan);
+    }
     for reader in [Reader::SqlValues, Reader::MarcXmlReport] {
         let _ = read(Cursor::new(data), reader);
     }

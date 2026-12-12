@@ -5,15 +5,23 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::catalog::{
-    INTEGER_AGGREGATES, InventorySource, MembershipOperand, WorkRelation,
+    FieldType, INTEGER_AGGREGATES, InventorySource, MembershipOperand, WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
+use elzevir_domain::catalog::Vocabulary;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
-use rusqlite::types::ValueRef;
+use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Error, PrepFlags, Result};
 
-type SourceRow = Vec<Option<i64>>;
+type SourceRow = Vec<Value>;
+
+fn integer_at(row: &SourceRow, index: usize) -> Option<i64> {
+    match row.get(index) {
+        Some(Value::Integer(n)) => Some(*n),
+        _ => None,
+    }
+}
 
 const SOURCE_LIMIT: usize = 1000;
 const ROW_LIMIT: usize = 100;
@@ -52,28 +60,47 @@ pub(super) fn sample_after(
             EXISTS(SELECT 1 FROM work_subjects w WHERE w.subject_id=e.id) FROM subjects e",
         InventorySource::WorkSubjects => "SELECT e.work_id, e.position, e.subject_id, s.thesaurus, s.uncontrolled
             FROM work_subjects e JOIN subjects s ON s.id=e.subject_id",
+        InventorySource::WorkLanguages => "SELECT e.work_id, e.position, e.language,
+            CASE WHEN octet_length(t.code)=3 THEN t.code END,
+            NOT EXISTS(SELECT 1 FROM work_languages earlier
+                       WHERE earlier.work_id=e.work_id AND earlier.position<e.position)
+            FROM work_languages e LEFT JOIN terms t ON t.id=e.language AND t.vocabulary=?",
         InventorySource::Contributions => "SELECT e.work_id, e.position, e.agent_id, e.role, e.is_primary FROM contributions e",
     };
-    let (order, seek) = if matches!(
-        source,
-        InventorySource::Contributions | InventorySource::WorkSubjects
-    ) {
+    let (order, seek) = if source.row_key().len() == 2 {
         (
             "e.work_id, e.position",
-            " WHERE (e.work_id, e.position) > (?1, ?2)",
+            " WHERE (e.work_id, e.position) > (?, ?)",
         )
     } else {
-        ("e.id", " WHERE e.id > ?1")
+        ("e.id", " WHERE e.id > ?")
     };
     let range = if after.is_some() { seek } else { "" };
     let mut stmt = db.prepare(&format!("{projection}{range} ORDER BY {order} LIMIT 1001"))?;
-    let params = after
+    let cursor = after
         .into_iter()
         .flat_map(|cursor| std::iter::once(cursor.id).chain(cursor.position));
+    let params = (source == InventorySource::WorkLanguages)
+        .then_some(i64::from(Vocabulary::Language.code()))
+        .into_iter()
+        .chain(cursor);
+    let fields = source.fields();
     stmt.query_map(rusqlite::params_from_iter(params), |row| {
-        (0..source.fields().len())
-            .map(|index| row.get(index))
-            .collect()
+        let mut values = Vec::with_capacity(fields.len());
+        for (index, field) in fields.iter().enumerate() {
+            values.push(match (field.field_type(), row.get_ref(index)?) {
+                (_, ValueRef::Null) => Value::Null,
+                (FieldType::Integer, ValueRef::Integer(n)) => Value::Integer(n),
+                (FieldType::LanguageCode, value) => match value.as_str() {
+                    Ok(code) if elzevir_app::editing::is_language_code(code) => {
+                        Value::Text(code.into())
+                    }
+                    _ => Value::Null,
+                },
+                _ => return Err(Error::InvalidQuery),
+            });
+        }
+        Ok(values)
     })?
     .collect()
 }
@@ -117,7 +144,7 @@ impl QueryPlan {
             let works: BTreeSet<_> = rows
                 .iter()
                 .take(SOURCE_LIMIT)
-                .filter_map(|row| row.get(work_column).copied().flatten())
+                .filter_map(|row| integer_at(row, work_column))
                 .collect();
             let parents = serde_json::json!(works).to_string();
             for &relation in self.source.work_relations() {
@@ -233,7 +260,7 @@ pub(super) fn matched_page(
         let last = items
             .get(SOURCE_LIMIT - 1)
             .ok_or(PreviewError::Unavailable)?;
-        Some(page_cursor(source, |i| last.get(i).copied().flatten())?)
+        Some(page_cursor(source, |i| integer_at(last, i))?)
     } else {
         None
     };
@@ -317,7 +344,11 @@ fn isolate(
             } else {
                 "NOT NULL"
             };
-            format!("{} {} {constraint}", field.name(), Field::SQL_TYPE)
+            let storage = match field.field_type() {
+                FieldType::Integer => "INTEGER",
+                FieldType::LanguageCode => "TEXT",
+            };
+            format!("{} {storage} {constraint}", field.name())
         })
         .collect::<Vec<_>>()
         .join(", ");
@@ -364,6 +395,19 @@ fn isolate(
     Ok(db)
 }
 
+fn membership_arguments(tail: &[u8]) -> Option<(Vec<MembershipOperand>, &[u8])> {
+    let suffix = std::str::from_utf8(tail)
+        .ok()?
+        .trim_ascii_start()
+        .strip_prefix('(')?;
+    let (args, rest) = suffix.split_once(')')?;
+    let (field, list) = args.split_once(',')?;
+    if !field.trim_ascii().eq_ignore_ascii_case("work_id") {
+        return None;
+    }
+    Some((MembershipOperand::parse(list)?, rest.as_bytes()))
+}
+
 // Accept one SELECT over exactly one versioned inventory source.
 // This conservative vocabulary also caps preparation complexity before SQLite runs.
 // SQLite validates the syntax and independently enforces the isolated read policy.
@@ -376,6 +420,10 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
     let mut fields = Vec::new();
     let mut operands = Vec::new();
     let mut tokens = 0;
+    let mut numeric_expression = false;
+    let mut text_field = false;
+    let mut mixed = false;
+    let mut depth = 0_usize;
     let mut chars = sql.as_bytes();
     while let Some((&first, rest)) = chars.split_first() {
         if first.is_ascii_alphanumeric() || first == b'_' {
@@ -385,20 +433,23 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
                 .count();
             let (word, tail) = chars.split_at(len);
             let identifier = std::str::from_utf8(word).ok()?;
+            // Keep a numeric WHERE or HAVING independent of a grouped code.
+            if ["from", "where", "group", "having", "order", "limit"]
+                .iter()
+                .any(|clause| identifier.eq_ignore_ascii_case(clause))
+            {
+                numeric_expression = false;
+                text_field = false;
+            }
+            numeric_expression |= word.iter().all(u8::is_ascii_digit)
+                || ["sum", "avg", "abs", "round", "between", "value"]
+                    .iter()
+                    .any(|function| identifier.eq_ignore_ascii_case(function));
             if let Some(relation) = WorkRelation::from_name(identifier) {
-                let suffix = std::str::from_utf8(tail)
-                    .ok()?
-                    .trim_ascii_start()
-                    .strip_prefix('(')?;
-                let (args, rest) = suffix.split_once(')')?;
-                let (field, list) = args.split_once(',')?;
-                if !field.trim_ascii().eq_ignore_ascii_case("work_id") {
-                    return None;
-                }
-                let parsed = MembershipOperand::parse(list)?;
+                let (parsed, rest) = membership_arguments(tail)?;
                 tokens += 4 + parsed.len() * 2;
                 MembershipOperand::include(&mut operands, relation, &parsed)?;
-                chars = rest.as_bytes();
+                chars = rest;
                 continue;
             }
             if identifier.eq_ignore_ascii_case("select") {
@@ -411,6 +462,7 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
                 .iter()
                 .find_map(|s| s.field(identifier))
             {
+                text_field |= field.field_type() != FieldType::Integer;
                 fields.push(field);
             } else if !word.iter().all(u8::is_ascii_digit)
                 && !allowed_function(identifier)
@@ -426,14 +478,29 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
             }
             chars = tail;
         } else {
+            // Separate projection columns, but keep arguments of one function together.
+            match first {
+                b'(' => depth += 1,
+                b')' => depth = depth.checked_sub(1)?,
+                b',' if depth == 0 => (numeric_expression, text_field) = (false, false),
+                _ => {}
+            }
+            numeric_expression |= b"+-=<>!".contains(&first)
+                || (first == b'*' && !rest.trim_ascii_start().starts_with(b")"));
             if !first.is_ascii_whitespace() && !b"(),:=<>!+-*.;".contains(&first) {
                 return None;
             }
             chars = rest;
         }
+        mixed |= numeric_expression && text_field;
         if !first.is_ascii_whitespace() {
             tokens += 1;
         }
+    }
+    // SQLite would silently coerce codes to numbers. Mixed comparisons must
+    // pass the same typed predicate checks as the block editor.
+    if mixed && Definition::from_sql(sql).is_none() {
+        return None;
     }
     source
         .filter(|relation| {
@@ -554,7 +621,7 @@ mod tests {
     fn connection_itself_enforces_the_boundary() {
         let db = isolate(
             InventorySource::Inventory,
-            &[[1, 2, 3, 3, 0].map(Some).to_vec()],
+            &[[1, 2, 3, 3, 0].map(Value::Integer).to_vec()],
             MembershipMatches::new(),
         )
         .unwrap();
@@ -578,7 +645,7 @@ mod tests {
     #[test]
     fn computation_budget_interrupts_only_its_disposable_connection() {
         let rows: Vec<_> = (1..=1000)
-            .map(|id| [id, 1, 1, 1, 0].map(Some).to_vec())
+            .map(|id| [id, 1, 1, 1, 0].map(Value::Integer).to_vec())
             .collect();
         let db = isolate(InventorySource::Inventory, &rows, MembershipMatches::new()).unwrap();
         // Drive the VM with trusted fixture SQL to test the inner execution budget
