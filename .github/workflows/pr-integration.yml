@@ -1,18 +1,21 @@
 # Deterministic pull request integration (docs/development/pr-integration.md).
 #
 # - Turns auto-merge on for every ready pull request from this repository to main.
-# - Keeps one pull request at a time up to date with main, so CI runs only for the
-#   pull request that merges next, and explains in one comment why others cannot merge.
+# - When the ruleset requires branches to be up to date, keeps one pull request at a
+#   time up to date with main, so CI runs only for the pull request that merges next.
+# - Explains in one comment why a pull request cannot merge.
 #
-# Safety: no job checks out or runs pull request code. `pull_request_target` runs this
-# file as it is on main, and the only checkout is of main itself, for the script.
-# GitHub's rulesets (four required checks, up to date before merging, no force push)
-# still decide every merge; nothing here can bypass them. Conflicts are left to a
-# coding agent or a person (CLAUDE.md, "Concurrent work and integration").
+# Safety: no job checks out or runs pull request code; the only checkout is of main,
+# for the script. The auto-merge job uses `pull_request`, not `pull_request_target`
+# (blocked by default in public repositories since 2026-12-02): fork pull requests get
+# no secrets and a read-only token, and the job skips them anyway. GitHub's rulesets
+# (required checks, no force push) still decide every merge, and the script checks the
+# required checks itself before its one direct merge. Conflicts are left to a coding
+# agent or a person (CLAUDE.md, "Concurrent work and integration").
 name: PR integration
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, reopened, ready_for_review, converted_to_draft, labeled, unlabeled]
   push:
@@ -44,7 +47,7 @@ jobs:
   auto-merge:
     name: auto-merge
     if: >-
-      (github.event_name == 'pull_request_target'
+      (github.event_name == 'pull_request'
         && github.event.pull_request.head.repo.full_name == github.repository
         && (github.event.action != 'labeled' && github.event.action != 'unlabeled'
           || github.event.label.name == 'hold'))
@@ -74,7 +77,7 @@ jobs:
           fi
 
   advance:
-    name: keep the next pull request up to date
+    name: explain blocked pull requests and update the next one
     if: >-
       github.event_name == 'push' || github.event_name == 'schedule'
       || github.event_name == 'workflow_run'

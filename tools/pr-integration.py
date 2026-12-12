@@ -6,16 +6,17 @@ Usage:
   pr-integration.py enable <number>    turn auto-merge on for one pull request
   pr-integration.py hold <number>      turn auto-merge off (draft or `hold` label)
   pr-integration.py advance [--dry-run]
-                                       bring the next pull request up to date with main
-                                       and explain the ones that cannot merge
+                                       explain blocked pull requests and, when main
+                                       requires it, bring the next one up to date
   pr-integration.py overlaps <path>... list the open pull requests that change these
                                        paths (a path ending in / covers its folder)
 
 The script never checks out or runs pull request code: it only reads and writes
 pull request metadata through the GitHub API, with the `gh` command that every
 GitHub-hosted runner has. GitHub itself enforces the rulesets of `main`: the
-required checks, "up to date before merging" and conflicts. Nothing here can
-merge a pull request that those rules would refuse.
+required checks, "up to date before merging" when it is on, and conflicts. The
+one direct merge below also checks the required checks itself, because a token
+of an account that may bypass the rulesets would otherwise not be held to them.
 
 Environment: GH_TOKEN (the token), GITHUB_REPOSITORY (owner/name),
 CAN_UPDATE_BRANCHES ("true" when GH_TOKEN is not the workflow's own token, so
@@ -138,6 +139,15 @@ def finished_at(required, runs):
     return max((time for time in times if time), default=None)
 
 
+def up_to_date_required(rules):
+    """Whether a ruleset requires branches to be up to date with `main` before merging."""
+    return any(
+        rule.get("parameters", {}).get("strict_required_status_checks_policy", False)
+        for rule in rules
+        if rule.get("type") == "required_status_checks"
+    )
+
+
 def check_state(required, runs):
     """Sums up the required checks of one commit: passed, failed, running or missing."""
     latest = latest_runs(required, runs)
@@ -156,7 +166,7 @@ def check_state(required, runs):
     return "passed", []
 
 
-def plan(prs, can_update):
+def plan(prs, can_update, strict=True):
     """Chooses at most one branch update and the status note of every pull request.
 
     Each entry of `prs` has number, behind (bool), mergeable (True, False or None while
@@ -165,7 +175,8 @@ def plan(prs, can_update):
     overlap (files changed on both sides).
     Only one pull request runs CI against the current `main` at a time: with "up to date
     before merging", every merge makes the others stale again, so updating them all would
-    run CI for results that the next merge throws away.
+    run CI for results that the next merge throws away. Without that rule (`strict`
+    false) a stale branch can merge as it is, so nothing is updated or waited for.
     """
     notes = {}
     for pr in prs:
@@ -174,12 +185,14 @@ def plan(prs, can_update):
             notes[pr["number"]] = conflict_note(pr["overlap"])
         elif state == "failed":
             notes[pr["number"]] = failed_note(names)
-        elif state == "missing" and not pr["behind"] and not pr["recent"]:
+        elif state == "missing" and (not pr["behind"] or not strict) and not pr["recent"]:
             notes[pr["number"]] = missing_note(names)
-        elif pr["behind"] and not can_update:
+        elif strict and pr["behind"] and not can_update:
             notes[pr["number"]] = behind_note()
         else:
             notes[pr["number"]] = None
+    if not strict:
+        return None, [], notes
     in_flight = [
         pr["number"]
         for pr in prs
@@ -300,9 +313,17 @@ def enable(repository, number):
         )
     except ApiError as error:
         # GitHub refuses auto-merge when every requirement is already met ("clean
-        # status"); the pull request can then merge now, still checked by the rulesets.
+        # status"); the pull request can then merge now. "Clean" is judged for the
+        # token's account, which may bypass the rulesets, so the required checks of
+        # this exact commit are checked here as well before merging.
         if "clean status" not in str(error):
             raise
+        required = required_checks(api(f"repos/{repository}/rules/branches/{BASE}"))
+        head_sha = current["head"]["sha"]
+        runs = list(pages(f"repos/{repository}/commits/{head_sha}/check-runs"))
+        state, names = check_state(required, runs)
+        if state != "passed":
+            return f"#{number}: not merged; required checks are {state}: {', '.join(names)}."
         api(
             f"repos/{repository}/pulls/{number}/merge",
             "PUT",
@@ -338,7 +359,8 @@ def is_recent(timestamp, now):
 
 def gather(repository):
     now = datetime.datetime.now(datetime.timezone.utc)
-    required = required_checks(api(f"repos/{repository}/rules/branches/{BASE}"))
+    rules = api(f"repos/{repository}/rules/branches/{BASE}")
+    required = required_checks(rules)
     prs = []
     for listed in pages(f"repos/{repository}/pulls?state=open&base={BASE}"):
         if eligibility(listed, repository) or not listed.get("auto_merge"):
@@ -363,7 +385,7 @@ def gather(repository):
                 "overlap": overlap(repository, number, head_sha) if mergeable is False else [],
             }
         )
-    return prs
+    return prs, up_to_date_required(rules)
 
 
 def is_ours(comment):
@@ -390,8 +412,8 @@ def set_note(repository, number, note):
 
 
 def advance(repository, can_update, dry_run):
-    prs = gather(repository)
-    update, in_flight, notes = plan(prs, can_update)
+    prs, strict = gather(repository)
+    update, in_flight, notes = plan(prs, can_update, strict)
     lines = [f"Pull requests with auto-merge on: {len(prs)}."]
     if in_flight:
         lines.append(f"Waiting for CI of #{', #'.join(map(str, in_flight))} against `{BASE}`.")
@@ -416,6 +438,8 @@ def advance(repository, can_update, dry_run):
                 lines.append(f"#{update}: branch update refused ({error}).")
                 return "\n".join(lines)
         lines.append(f"#{update}: merged `{BASE}` into the branch; CI starts on the new commit.")
+    elif not strict:
+        lines.append(f"The ruleset does not require branches to be up to date with `{BASE}`.")
     elif not in_flight and not can_update:
         lines.append("Branch updates are off: the PR_INTEGRATION_TOKEN secret is not set.")
     return "\n".join(lines)

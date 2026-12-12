@@ -72,6 +72,15 @@ class RequiredCheckTests(unittest.TestCase):
             {"browser smoke test": ACTIONS, "test (linux-x86_64)": None},
         )
 
+    def test_the_up_to_date_rule_is_read_from_the_rulesets(self):
+        def rules(strict):
+            return [{"type": "required_status_checks", "parameters": {
+                "strict_required_status_checks_policy": strict, "required_status_checks": []}}]
+
+        self.assertTrue(integration.up_to_date_required([{"type": "pull_request"}] + rules(True)))
+        self.assertFalse(integration.up_to_date_required(rules(False)))
+        self.assertFalse(integration.up_to_date_required([{"type": "pull_request"}]))
+
     def test_all_required_checks_passing(self):
         runs = [run(1, "test (linux-x86_64)"), run(2, "browser smoke test", conclusion="skipped")]
         self.assertEqual(integration.check_state(REQUIRED, runs), ("passed", []))
@@ -166,6 +175,71 @@ class PlanTests(unittest.TestCase):
 
     def test_a_clear_pull_request_has_no_note(self):
         self.assertEqual(integration.plan([pr(3)], can_update=True), (None, [], {3: None}))
+
+
+    def test_without_the_up_to_date_rule_nothing_is_updated_or_waited_for(self):
+        prs = [
+            pr(1, checks=("running", [])),
+            pr(2, behind=True),
+            pr(3, behind=True, checks=("missing", ["browser smoke test"])),
+            pr(4, behind=True, mergeable=False),
+        ]
+        update, in_flight, notes = integration.plan(prs, can_update=True, strict=False)
+        self.assertEqual((update, in_flight), (None, []))
+        self.assertEqual((notes[1], notes[2]), (None, None))
+        self.assertIn("never started", notes[3])
+        self.assertIn("Merge conflict", notes[4])
+        self.assertIsNone(integration.plan([pr(5, behind=True)], can_update=False, strict=False)[2][5])
+
+
+class EnableTests(unittest.TestCase):
+    """GitHub judges "clean" for the token's account, which may bypass the rulesets."""
+
+    def setUp(self):
+        self.calls = []
+        self.runs = []
+        self.saved = (integration.api, integration.pages, integration.graphql)
+        integration.api = self.api
+        integration.pages = lambda path: iter(self.runs) if "check-runs" in path else iter([])
+        integration.graphql = self.refuse_as_clean
+
+    def tearDown(self):
+        integration.api, integration.pages, integration.graphql = self.saved
+
+    def api(self, path, method="GET", body=None):
+        self.calls.append((method, path, body))
+        if path.endswith("/pulls/7"):
+            return dict(listed(), node_id="PR_7", head={"repo": {"full_name": REPOSITORY}, "sha": "abc"}, auto_merge=None)
+        if "rules/branches" in path:
+            return [{"type": "required_status_checks", "parameters": {"required_status_checks": [
+                {"context": name, "integration_id": app} for name, app in REQUIRED.items()]}}]
+        return None
+
+    @staticmethod
+    def refuse_as_clean(*_arguments, **_variables):
+        raise integration.ApiError("Pull request Pull request is in clean status")
+
+    def merges(self):
+        return [call for call in self.calls if call[0] == "PUT" and call[1].endswith("/merge")]
+
+    def test_a_clean_pull_request_with_failing_checks_is_not_merged(self):
+        self.runs = [run(1, "test (linux-x86_64)", conclusion="failure"), run(2, "browser smoke test")]
+        report = integration.enable(REPOSITORY, 7)
+        self.assertEqual(self.merges(), [])
+        self.assertIn("not merged", report)
+
+    def test_a_clean_pull_request_with_missing_checks_is_not_merged(self):
+        self.runs = [run(1, "test (linux-x86_64)")]
+        integration.enable(REPOSITORY, 7)
+        self.assertEqual(self.merges(), [])
+
+    def test_a_clean_pull_request_with_passing_checks_merges_its_exact_commit(self):
+        self.runs = [run(1, "test (linux-x86_64)"), run(2, "browser smoke test")]
+        integration.enable(REPOSITORY, 7)
+        self.assertEqual(
+            self.merges(),
+            [("PUT", f"repos/{REPOSITORY}/pulls/7/merge", {"merge_method": "merge", "sha": "abc"})],
+        )
 
 
 class NoteTests(unittest.TestCase):
