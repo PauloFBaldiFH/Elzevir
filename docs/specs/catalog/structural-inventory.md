@@ -156,3 +156,49 @@ mapping, or permission to write. A missing probe proves no absence.
 cargo test --locked -p elzevir-app --test import_evidence
 cargo test --locked -p elzevir --test staff_import inspected_source
 ```
+
+## Discovering single-column relationships (phase 4c)
+
+For a private source set of at least two UTF-8 tables with headers and the
+same delimiter, select a possible child by its unique member digest. Staff
+and `import inspect` offer `keys-csv`, `keys-semicolon` and `keys-tsv`.
+Every other member in the same verified set is a possible parent. The
+operator chooses the direction. The report identifies the revision, origin,
+manifest, members and delimiter. A different export requires a fresh scan.
+
+Version 1 compares every child column with every column of every other
+member. Index the original decoded strings. Whitespace-only cells are blank.
+Preserve significant spaces, leading zeroes, case and Unicode spelling.
+No label, position, filename, system profile or row order establishes a
+match. Report one-based member and column positions, data row counts,
+distinct nonblank values and blanks for both sides. Never emit cell values,
+column names or the private index. For each pair count child rows with
+one parent, multiple parents or no parent. Together with child blanks these
+partition the rows. Locate the first match (child and parent), orphan and
+multiple match by logical row, with the header at row one.
+
+- No common nonblank value gives no proposal. An orphan, duplicate or
+  blank parent key makes the relationship incompatible, even when the
+  offending parent is unreferenced.
+- For complete unique parents and covered references, report observed
+  one-to-one or many-to-one cardinality. Flag competing columns across
+  all members when more than one contains all nonblank child values.
+- Keep one-to-one coincidences, integer references (including signs), blank child
+  cells, fewer than three distinct references and competing alternatives
+  ambiguous. Only the remaining many-to-one patterns are structural
+  candidates for review. These conservative thresholds are provisional.
+  Even a complete match cannot determine role or ownership. No choice,
+  approval, saved mapping, write or identity link follows from inspection.
+
+The decoded-row engine visits each table once. It retains only the child
+and one parent index at a time. Fail the entire request on a malformed
+table, changed member, cancellation or exceeded limit. In addition to
+the existing table and batch limits, allow 400,000 distinct entries and
+48 MiB of key bytes per table, 2,048 column pairs and four million indexed
+lookups over at most 256 MiB of lookup keys per request. Staff shows the
+first 50 overlapping pairs. JSON retains all comparisons.
+
+```sh
+cargo test --locked -p elzevir-app --test import_keys
+cargo test --locked -p elzevir --test staff_import key_evidence
+```

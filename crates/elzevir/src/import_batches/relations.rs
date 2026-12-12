@@ -190,11 +190,17 @@ impl Batches {
         digest: &str,
         reader: inspection::Reader,
     ) -> Result<Box<SourceReview<InspectedMember>>, String> {
-        self.review_member(batch, digest, |member, input| {
+        self.review_sources(batch, |directory, sources| {
+            let member = unique_member(sources, digest)?;
             Ok(InspectedMember {
                 member_sha256: member.sha256.clone(),
                 member: member.position,
-                inventory: inspection::read(input, reader)?,
+                inventory: inspection::read_set(
+                    member.position,
+                    sources.members.len(),
+                    reader,
+                    |pos| member_bytes(directory, sources, pos),
+                )?,
             })
         })
     }
