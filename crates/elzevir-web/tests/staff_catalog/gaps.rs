@@ -12,7 +12,7 @@ impl DraftSource for PartialSource {
 
     fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
         let mut results = Sources.search(query, page);
-        if let SourceOutcome::Found { drafts, .. } = &mut results[0].outcome {
+        if let SourceOutcome::Found { drafts, .. } = &mut results.first_mut().unwrap().outcome {
             let mut record = stored(10).record;
             record.contributions.clear();
             let record = bibframe_to_marc(&record, None);

@@ -91,8 +91,9 @@ pub(super) async fn compare(
             if photos.suggest.is_some()
                 && key.is_some()
                 && let Some(gap) = review.gap_request()
+                && let Value::Object(fields) = &mut result
             {
-                result["suggest"] = json!(gap.isbn());
+                fields.insert("suggest".into(), json!(gap.isbn()));
             }
             Ok(Json(result).into_response())
         }
