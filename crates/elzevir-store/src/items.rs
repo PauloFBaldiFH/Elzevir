@@ -312,6 +312,12 @@ pub(crate) fn add_grid_item(
 }
 
 impl ItemGridSource for ElzevirStore {
+    fn barcodes_starting(&self, head: &str) -> Result<Vec<String>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::item_list::barcodes_starting(c, head))
+            .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
     fn listed_items(
         &self,
         list: &elzevir_app::item_list::ItemList,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The item batches screen: a list read into a report and changed
-//! (docs/specs/catalog/item-batches.md, items 1 to 10, 15 to 18, 22 to 26 and 30).
+//! (docs/specs/catalog/item-batches.md, items 1 to 10, 15 to 18, 22 to 26, 30 and 36).
 
 use super::*;
 
@@ -743,4 +743,61 @@ async fn the_grid_deletes_its_current_item_with_the_batch_command() {
     };
     assert_eq!(actor, StaffId(3));
     assert_eq!(deletion.items, [ItemId(4)]);
+}
+
+const COPIES: &str = "/equipe/acervo/exemplares/codigos";
+
+#[tokio::test]
+async fn the_grid_gets_free_barcodes_for_its_new_copies() {
+    let app = app();
+    let uri = format!("{COPIES}?de=000122&quantos=3");
+    assert_eq!(
+        send(&app, get(&uri, None, None)).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    // Deleting Items alone is not cataloguing.
+    let duda = signed_in_as(&app, "duda").await;
+    assert_eq!(
+        send(&app, get(&uri, Some(&duda), None)).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let ana = signed_in(&app).await;
+    // The stub holds 000123 and 000124, which are passed over (item 36).
+    let response = send(&app, get(&uri, Some(&ana), None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let answer: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
+    assert_eq!(
+        answer["barcodes"],
+        serde_json::json!(["000122", "000125", "000126"])
+    );
+    assert_eq!(answer["skipped"], 2);
+    assert!(
+        answer["message"].as_str().unwrap().contains('2'),
+        "{answer}"
+    );
+    let free = send(
+        &app,
+        get(&format!("{COPIES}?de=X9&quantos=1"), Some(&ana), None),
+    )
+    .await;
+    let answer: serde_json::Value = serde_json::from_str(&body(free).await).unwrap();
+    assert_eq!(answer["skipped"], 0);
+    assert_eq!(answer["message"], "");
+    for (query, reason) in [
+        ("de=ABC&quantos=2", "no-number"),
+        ("de=&quantos=2", "bad-start"),
+        ("de=A1&quantos=0", "bad-count"),
+        ("de=A1&quantos=501", "bad-count"),
+        ("de=A1&quantos=dez", "bad-count"),
+    ] {
+        let response = send(&app, get(&format!("{COPIES}?{query}"), Some(&ana), None)).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{query}"
+        );
+        let answer: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
+        assert_eq!(answer["reason"], reason, "{query}");
+        assert!(!answer["message"].as_str().unwrap().is_empty(), "{query}");
+    }
 }

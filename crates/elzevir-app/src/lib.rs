@@ -60,6 +60,7 @@ pub mod import;
 pub mod import_detection;
 pub mod instance_move;
 pub mod inventory;
+pub mod item_copies;
 pub mod item_deletion;
 pub mod item_list;
 pub mod item_move;
