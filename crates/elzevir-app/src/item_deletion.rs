@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The deletion of the Items of a list, each Item checked alone
-//! (docs/specs/catalog/item-batches.md, items 23 to 29).
+//! The deletion of the Items of a list, each Item checked alone, and of the Instances it
+//! leaves without Items (docs/specs/catalog/item-batches.md, items 23 to 32).
 //!
 //! Koha: `Koha::BackgroundJob::BatchDeleteItem` runs `Koha::Item::safe_delete` for each
 //! Item, which refuses for the first reason `safe_to_delete` finds.
 
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{InstanceId, ItemId, WorkId};
 use serde::{Deserialize, Serialize};
 
 use crate::item_list::{ListRefusal, MAX_LIST};
@@ -15,6 +15,10 @@ use crate::item_list::{ListRefusal, MAX_LIST};
 pub struct ItemDeletion {
     /// The Items the report read, each once, by Item number (item 25).
     pub items: Vec<ItemId>,
+    /// Whether the Instances this deletion leaves without Items go too (item 31). Koha:
+    /// `delete_biblios`. A command logged before part b2 has none, which keeps them.
+    #[serde(default)]
+    pub delete_empty: bool,
 }
 
 impl ItemDeletion {
@@ -37,7 +41,17 @@ impl ItemDeletion {
                 max: MAX_LIST,
             });
         }
-        Ok(Self { items: distinct })
+        Ok(Self {
+            items: distinct,
+            delete_empty: false,
+        })
+    }
+
+    /// This deletion, also deleting the Instances it leaves without Items (item 31).
+    #[must_use]
+    pub const fn deleting_empty(mut self) -> Self {
+        self.delete_empty = true;
+        self
     }
 
     /// This deletion with its rules checked again, as the writer does for a command that
@@ -46,7 +60,10 @@ impl ItemDeletion {
     /// # Errors
     /// As [`ItemDeletion::new`].
     pub fn rechecked(&self) -> Result<Self, ListRefusal> {
-        Self::new(self.items.clone())
+        Ok(Self {
+            delete_empty: self.delete_empty,
+            ..Self::new(self.items.clone())?
+        })
     }
 }
 
@@ -122,6 +139,106 @@ pub struct DeletedOutcome {
     pub result: DeletedResult,
 }
 
+/// Why an Instance left without Items is kept: the first that applies, in this order
+/// (item 31).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeepRecord {
+    /// It has a subscription, as Koha's record page refuses to delete it.
+    Subscription,
+    /// It hosts parts or is a part of another record.
+    HostOrPart,
+    /// It has a deposit in the digital repository.
+    Deposit,
+    /// A statement of another entity has it as its value.
+    Linked,
+}
+
+impl KeepRecord {
+    /// Every reason, in the order the writer checks them.
+    pub const ALL: [Self; 4] = [
+        Self::Subscription,
+        Self::HostOrPart,
+        Self::Deposit,
+        Self::Linked,
+    ];
+
+    /// The reason's name, as Fluent keys use it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Subscription => "subscription",
+            Self::HostOrPart => "host-or-part",
+            Self::Deposit => "deposit",
+            Self::Linked => "linked",
+        }
+    }
+}
+
+/// What the deletion did to an Instance it left without Items (items 31 and 32).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "result")]
+pub enum RecordResult {
+    /// It was deleted, and kept in `deleted_instances`.
+    Deleted {
+        /// Its Work, when no other Instance was left and it went too.
+        work: Option<WorkId>,
+    },
+    /// It was kept, for this reason.
+    Kept {
+        /// The first reason that applied.
+        reason: KeepRecord,
+    },
+}
+
+/// One Instance left without Items, with what happened to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordOutcome {
+    /// The Instance.
+    pub instance: InstanceId,
+    /// Its title, as it was.
+    pub title: String,
+    /// What happened.
+    pub result: RecordResult,
+}
+
+/// What a deletion did: to each Item of its list, and to each Instance it left without
+/// Items when it was asked to delete them (items 26 and 31).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeletedList {
+    /// Each Item, by Item number.
+    pub items: Vec<DeletedOutcome>,
+    /// Each Instance left without Items, in the order of its first deleted Item; none
+    /// without `delete_empty`.
+    pub records: Vec<RecordOutcome>,
+}
+
+impl DeletedList {
+    /// The Instances that lost an Item, each once, in the order of their first deleted
+    /// Item: the ones whose version moved, or that went (items 28 and 31).
+    #[must_use]
+    pub fn instances_losing_items(&self) -> Vec<InstanceId> {
+        let mut instances: Vec<InstanceId> = Vec::new();
+        for outcome in &self.items {
+            if let (DeletedResult::Deleted, Some(instance)) = (outcome.result, outcome.instance)
+                && !instances.contains(&instance)
+            {
+                instances.push(instance);
+            }
+        }
+        instances
+    }
+
+    /// The Instances deleted.
+    #[must_use]
+    pub fn records_deleted(&self) -> usize {
+        self.records
+            .iter()
+            .filter(|record| matches!(record.result, RecordResult::Deleted { .. }))
+            .count()
+    }
+}
+
 /// How many Items a deletion deleted, refused for each reason, and found gone, for the
 /// result's summary (item 26).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -181,8 +298,64 @@ mod tests {
             })
         );
         // A command made by hand is checked again by the writer.
-        let by_hand = ItemDeletion { items: Vec::new() };
+        let by_hand = ItemDeletion {
+            items: Vec::new(),
+            delete_empty: true,
+        };
         assert_eq!(by_hand.rechecked(), Err(ListRefusal::Empty));
+    }
+
+    #[test]
+    fn deleting_the_empty_records_is_asked_and_kept_when_checked_again() {
+        let deletion = ItemDeletion::new(vec![ItemId(2)]).unwrap();
+        assert!(!deletion.delete_empty);
+        let deleting = deletion.deleting_empty();
+        assert!(deleting.delete_empty);
+        assert_eq!(deleting.rechecked(), Ok(deleting.clone()));
+        // A command logged before part b2 has no box, which keeps the records.
+        let logged: ItemDeletion = serde_json::from_str(r#"{"items":[2]}"#).unwrap();
+        assert!(!logged.delete_empty);
+    }
+
+    #[test]
+    fn the_instances_losing_items_are_named_once_each() {
+        let outcome = |item: i64, instance: Option<i64>, result| DeletedOutcome {
+            item: ItemId(item),
+            instance: instance.map(InstanceId),
+            label: item.to_string(),
+            result,
+        };
+        let deleted = DeletedList {
+            items: vec![
+                outcome(1, Some(7), DeletedResult::Refused(DeleteRefusal::OnLoan)),
+                outcome(2, Some(5), DeletedResult::Deleted),
+                outcome(3, Some(7), DeletedResult::Deleted),
+                outcome(4, Some(5), DeletedResult::Deleted),
+                outcome(5, None, DeletedResult::Gone),
+                outcome(6, Some(9), DeletedResult::Refused(DeleteRefusal::OnLoan)),
+            ],
+            records: vec![
+                RecordOutcome {
+                    instance: InstanceId(5),
+                    title: "A".to_owned(),
+                    result: RecordResult::Deleted { work: None },
+                },
+                RecordOutcome {
+                    instance: InstanceId(7),
+                    title: "B".to_owned(),
+                    result: RecordResult::Kept {
+                        reason: KeepRecord::Subscription,
+                    },
+                },
+            ],
+        };
+        assert_eq!(
+            deleted.instances_losing_items(),
+            vec![InstanceId(5), InstanceId(7)]
+        );
+        assert_eq!(deleted.records_deleted(), 1);
+        let json = serde_json::to_string(&deleted.records[1].result).unwrap();
+        assert_eq!(json, r#"{"result":"kept","reason":"subscription"}"#);
     }
 
     #[test]

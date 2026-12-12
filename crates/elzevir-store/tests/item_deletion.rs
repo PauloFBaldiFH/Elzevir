@@ -233,9 +233,12 @@ fn each_item_is_deleted_or_kept_for_the_first_of_kohas_reasons() {
         CatalogCommand::DeleteItems(ItemDeletion::new(listed.clone()).unwrap()),
     )
     .unwrap();
-    let WriteOutput::Catalog(CatalogOutput::ItemsDeleted(outcomes)) = output else {
+    let WriteOutput::Catalog(CatalogOutput::ItemsDeleted(deleted)) = output else {
         panic!("expected the deletion, got {output:?}")
     };
+    // Without the box, no record is looked at (item 31).
+    assert!(deleted.records.is_empty());
+    let outcomes = deleted.items;
     let results: Vec<(String, DeletedResult)> = outcomes
         .iter()
         .map(|outcome| (outcome.label.clone(), outcome.result))
@@ -275,9 +278,10 @@ fn each_item_is_deleted_or_kept_for_the_first_of_kohas_reasons() {
         CatalogCommand::DeleteItems(ItemDeletion::new(listed).unwrap()),
     )
     .unwrap();
-    let WriteOutput::Catalog(CatalogOutput::ItemsDeleted(outcomes)) = again else {
+    let WriteOutput::Catalog(CatalogOutput::ItemsDeleted(deleted)) = again else {
         panic!("expected the deletion, got {again:?}")
     };
+    let outcomes = deleted.items;
     assert_eq!(
         outcomes
             .iter()
@@ -401,7 +405,10 @@ fn a_deletion_made_by_hand_is_checked_again() {
     let refused = submit(
         &store,
         staff,
-        CatalogCommand::DeleteItems(ItemDeletion { items: Vec::new() }),
+        CatalogCommand::DeleteItems(ItemDeletion {
+            items: Vec::new(),
+            delete_empty: false,
+        }),
     );
     assert_eq!(
         refused,

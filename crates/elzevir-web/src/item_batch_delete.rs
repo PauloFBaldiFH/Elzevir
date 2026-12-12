@@ -116,7 +116,8 @@ pub(crate) async fn delete(
     let outcome =
         tokio::task::spawn_blocking(move || editor.apply(actor, Edit::DeleteItems(deletion))).await;
     let outcomes = match outcome {
-        Ok(Ok(CatalogOutput::ItemsDeleted(outcomes))) => outcomes,
+        // The records left without Items come with part b2's box (item 31).
+        Ok(Ok(CatalogOutput::ItemsDeleted(deleted))) => deleted.items,
         Ok(Err(EditFailed::Refused(CatalogRefusal::ItemList(refusal)))) => {
             return asked(&state, &session, &posted, Some(refusal_text(t, refusal))).await;
         }

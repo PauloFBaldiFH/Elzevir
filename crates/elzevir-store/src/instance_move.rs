@@ -142,6 +142,21 @@ pub(crate) fn forget(
     id: i64,
     head: &str,
 ) -> Result<(), StoreError> {
+    forget_description(connection, kind, id)?;
+    connection.execute(
+        "DELETE FROM saved_list_families WHERE head = ?1",
+        params![head],
+    )?;
+    Ok(())
+}
+
+/// Deletes an entity's statements (with their nested statements) and classes, which are
+/// keyed by kind and id.
+pub(crate) fn forget_description(
+    connection: &Connection,
+    kind: EntityKind,
+    id: i64,
+) -> Result<(), StoreError> {
     let kind = kind_number(kind);
     connection.execute(
         "DELETE FROM statements WHERE subject_kind = ?1 AND subject_id = ?2",
@@ -151,11 +166,29 @@ pub(crate) fn forget(
         "DELETE FROM entity_classes WHERE subject_kind = ?1 AND subject_id = ?2",
         params![kind, id],
     )?;
-    connection.execute(
-        "DELETE FROM saved_list_families WHERE head = ?1",
-        params![head],
-    )?;
     Ok(())
+}
+
+/// Deletes a Work that has no Instance left and that no other Work relates to (item 21),
+/// with its statements, classes and saved-list places; its Hub stays, even without Works
+/// (item-batches.md, item 32). Whether it went.
+pub(crate) fn remove_lone_work(connection: &Connection, work: WorkId) -> Result<bool, StoreError> {
+    if exists(
+        connection,
+        "SELECT 1 FROM instances WHERE work_id = ?1",
+        work.0,
+    )? || related(connection, work)?
+    {
+        return Ok(false);
+    }
+    forget(
+        connection,
+        EntityKind::Work,
+        work.0,
+        &format!("w{}", work.0),
+    )?;
+    connection.execute("DELETE FROM works WHERE id = ?1", params![work.0])?;
+    Ok(true)
 }
 
 /// The Instance as the move dialog shows it, with its Items and its Work (item 25).
