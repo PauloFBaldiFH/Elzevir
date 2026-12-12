@@ -16,6 +16,7 @@ use elzevir_domain::length::{Length, LengthUnit};
 use elzevir_domain::print_sheet::{SheetDraft, SheetKind};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::print_defaults::Default;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -45,6 +46,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
             state,
         } => {
             current(connection, Table::Sheets, id.0, *row_version)?;
+            if *state == RowState::Retired {
+                crate::print_defaults::refuse_default(connection, Default::Sheet, id.0)?;
+            }
             set_state(connection, Table::Sheets, id.0, *state)?;
             PrintSettingsOutput::SheetSaved {
                 id: *id,
@@ -53,7 +57,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
         }
         PrintSettingsCommand::DeleteSheet { id, row_version } => {
             current(connection, Table::Sheets, id.0, *row_version)?;
-            // Label designs name a sheet; batches will from part c (items 19 and 38).
+            crate::print_defaults::refuse_default(connection, Default::Sheet, id.0)?;
+            // Label designs name a sheet, and so do the printing defaults (items 19, 38
+            // and 65).
             let designs = crate::label_designs::naming_sheet(connection, *id).map_err(storage)?;
             if designs > 0 {
                 return Err(refused(PrintSettingsRefusal::SheetInUse { designs }));
@@ -421,7 +427,8 @@ fn delete_adjustment(
 const SHEET_COLUMNS: &str = "id, row_version, kind, factory, state, name, description, unit,
     page_width, page_height, label_width, label_height, top_margin, left_margin, top_padding,
     left_padding, columns, rows, column_gap, row_gap, adjustment_id,
-    (SELECT count(*) FROM label_designs WHERE sheet_id = print_sheets.id)";
+    (SELECT count(*) FROM label_designs WHERE sheet_id = print_sheets.id)
+        + (SELECT count(*) FROM label_print_defaults WHERE sheet_id = print_sheets.id)";
 
 /// A stored code the schema's checks allow but this build does not know.
 fn unknown_code(column: usize, code: &str) -> rusqlite::Error {

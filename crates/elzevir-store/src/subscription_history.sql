@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 167: a subscription's history keeps its dates and notes, and a subscription says
+-- 168: a subscription's history keeps its dates and notes, and a subscription says
 -- whether staff keep it by hand and how many latest issues each view shows
 -- (docs/specs/serials/history-and-alerts.md, items 1, 2, 5 and 7).
 ALTER TABLE subscription_history ADD COLUMN start_date TEXT;

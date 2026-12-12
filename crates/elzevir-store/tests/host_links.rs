@@ -444,7 +444,7 @@ fn the_migration_reads_the_hosts_and_parts_of_records_stored_before_it() {
         .unwrap()
         .execute_batch(
             "ALTER TABLE subscriptions DROP COLUMN manual_history; ALTER TABLE subscriptions DROP COLUMN staff_issue_count; ALTER TABLE subscriptions DROP COLUMN opac_issue_count;
-             DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
+             DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DELETE FROM statements WHERE subject_kind = 3 AND parent IS NULL
                AND property = (SELECT id FROM ontology_names WHERE name = 'relation');
              DROP TABLE instance_parts; DROP TABLE part_keys;
@@ -476,7 +476,7 @@ fn the_parts_migration_rebuilds_the_host_index_of_the_step_before() {
             "ALTER TABLE subscriptions DROP COLUMN manual_history; ALTER TABLE subscriptions DROP COLUMN staff_issue_count; ALTER TABLE subscriptions DROP COLUMN opac_issue_count;
              ALTER TABLE subscription_history DROP COLUMN start_date; ALTER TABLE subscription_history DROP COLUMN end_date; ALTER TABLE subscription_history DROP COLUMN staff_note; ALTER TABLE subscription_history DROP COLUMN public_note;
              ALTER TABLE serial_issues DROP COLUMN claims; ALTER TABLE serial_issues DROP COLUMN claimed_on; DELETE FROM staff_permissions WHERE permission = 'claim_issues'; DELETE FROM staff_profile_permissions WHERE permission = 'claim_issues';
-             DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
+             DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DELETE FROM instance_hosts;
              DROP TABLE instance_parts; DROP TABLE part_keys;
              DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 145;",

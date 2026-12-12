@@ -92,7 +92,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // Purchase suggestions are readers' requests, and currencies and vendors are the
         // library's acquisitions settings.
         // Lists of Instances are the library's and its readers' own choices.
-        // Sheets and printer adjustments are the library's printing settings.
+        // Sheets, printer adjustments, label designs and batches are the library's printing
+        // settings.
         // Deleted Items are the library's own history, which no import brings.
         // The availability and suggestion notes are working tables, empty once each command
         // commits.
@@ -125,6 +126,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',
+                            'label_batches', 'label_batch_entries', 'label_print_defaults',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'import_catalog_cursors', 'deleted_items')

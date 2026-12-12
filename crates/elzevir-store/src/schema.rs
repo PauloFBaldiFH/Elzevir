@@ -954,6 +954,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("deleted_items.sql"),
     include_str!("koha_issue_keys.sql"),
     include_str!("koha_list_keys.sql"),
+    include_str!("label_batches.sql"),
     include_str!("subscription_history.sql"),
 ];
 

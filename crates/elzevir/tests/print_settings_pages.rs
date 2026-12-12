@@ -706,14 +706,15 @@ fn a_factory_sheet_keeps_its_name_until_renamed_and_takes_an_adjustment() {
 }
 
 #[test]
-fn a_sheet_a_label_design_names_cannot_be_deleted() {
+fn the_default_labels_sheet_cannot_be_deleted() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     let (_server, address) = start(data.path());
     let labels = sign_in(address, "labels");
     let factory = format!("{SHEETS}/1");
     let token = csrf(&request(address, "GET", &factory, &labels, ""));
-    // The factory spine design names the factory labels sheet (labels.md, item 38).
+    // The factory labels sheet is the printing default (labels.md, item 65); the store
+    // tests cover a sheet that only label designs name (item 38).
     let refused = send(
         address,
         &labels,
@@ -722,7 +723,7 @@ fn a_sheet_a_label_design_names_cannot_be_deleted() {
         &[("row_version", "1"), ("action", "delete-confirmed")],
     );
     assert!(
-        refused.contains("A label design uses this sheet, so it cannot be deleted."),
+        refused.contains("default for printing labels, so it cannot be retired or deleted"),
         "{refused}"
     );
     let listed = request(address, "GET", SHEETS, &labels, "");

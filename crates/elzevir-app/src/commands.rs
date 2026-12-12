@@ -92,6 +92,9 @@ pub enum WriteCommand {
     /// Adds, edits, retires or deletes a sheet or a printer adjustment
     /// (docs/specs/catalog/labels.md, section 2).
     PrintSettings(crate::print_settings::PrintSettingsCommand),
+    /// Creates, changes or deletes a label batch (docs/specs/catalog/labels.md, items 54 to
+    /// 57).
+    LabelBatches(crate::label_batches::LabelBatchCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
 }
@@ -246,6 +249,8 @@ pub enum WriteOutput {
     PatronLists(crate::patron_lists::PatronListOutput),
     /// A sheet or printer adjustment command succeeded.
     PrintSettings(crate::print_settings::PrintSettingsOutput),
+    /// A label batch command succeeded.
+    LabelBatches(crate::label_batches::LabelBatchOutput),
     /// A budget or fund command succeeded.
     Budgets(crate::budgets::BudgetOutput),
     /// A subscription command succeeded.
@@ -336,6 +341,9 @@ pub enum WriteRefusal {
     /// A sheet or printer adjustment command was refused.
     #[error(transparent)]
     PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
+    /// A label batch command was refused.
+    #[error(transparent)]
+    LabelBatches(#[from] crate::label_batches::LabelBatchRefusal),
     /// A budget or fund command was refused.
     #[error(transparent)]
     Budgets(#[from] crate::budgets::BudgetChangeRefusal),
@@ -617,6 +625,7 @@ impl WriteCommand {
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
+            Self::LabelBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
@@ -714,8 +723,11 @@ impl WriteCommand {
                 Permission::Administration
             }
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
-            // (covers.md, section 5).
+            // (covers.md, section 5). Koha: `catalogue` to build a label batch and
+            // `tools.label_creator` to print it; here cataloguing for both, as spine labels
+            // need today (labels.md, item 58).
             Self::Catalog(_)
+            | Self::LabelBatches(_)
             | Self::Cover(_)
             | Self::ConfirmCapture(_)
             | Self::Repository(_)

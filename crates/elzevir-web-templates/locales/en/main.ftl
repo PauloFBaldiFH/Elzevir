@@ -1690,6 +1690,7 @@ print-settings-error-description-too-long = The description takes at most 500 ch
 print-settings-error-tray-too-long = The tray note takes at most 40 characters.
 print-settings-error-name-taken = Another one already has this name.
 print-settings-error-stale = Someone changed this while you were editing it. Open it again to see the changes.
+print-settings-error-default = This is the library's default for printing labels, so it cannot be retired or deleted. Choose another default on the Batches tab first.
 print-sheet-error-zero = This size must be more than zero.
 print-sheet-error-too-long = This length takes at most one metre.
 print-sheet-error-negative = This length cannot be negative.

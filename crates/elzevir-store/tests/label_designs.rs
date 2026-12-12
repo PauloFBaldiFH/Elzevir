@@ -103,12 +103,12 @@ fn every_database_has_the_factory_spine_design() {
         Some(sheet_of(&store, FactorySheet::A4Labels65))
     );
     assert_eq!(spine.state, RowState::InUse);
-    // The factory sheet counts the design that names it.
+    // The factory sheet counts the design that names it and the printing defaults (item 65).
     let sheet = store
         .sheet(sheet_of(&store, FactorySheet::A4Labels65))
         .unwrap()
         .unwrap();
-    assert_eq!(sheet.uses, 1);
+    assert_eq!(sheet.uses, 2);
 }
 
 #[test]
@@ -227,11 +227,29 @@ fn the_preferred_sheet_is_a_labels_sheet_in_use_and_keeps_its_designs() {
         )),
         PrintSettingsRefusal::NotLabelsSheet(cards)
     );
-    let labels = sheet_of(&store, FactorySheet::A4Labels65);
+    // The factory sheet is a printing default (item 65), so a library sheet shows the rule.
+    let factory = store
+        .sheet(sheet_of(&store, FactorySheet::A4Labels65))
+        .unwrap()
+        .unwrap();
+    let PrintSettingsOutput::SheetSaved { id: labels, .. } = change(
+        &store,
+        staff,
+        PrintSettingsCommand::AddSheet {
+            kind: SheetKind::Labels,
+            fields: SheetFields {
+                name: Some("Folha da biblioteca".to_owned()),
+                ..factory.fields.clone()
+            },
+        },
+    )
+    .unwrap() else {
+        panic!("expected a sheet")
+    };
     let (id, version) = add(&store, staff, fields("Tombo", Some(labels)));
-    // The factory design and this one name the sheet, so it cannot be deleted.
+    // A design names the sheet, so it cannot be deleted.
     let sheet = store.sheet(labels).unwrap().unwrap();
-    assert_eq!(sheet.uses, 2);
+    assert_eq!(sheet.uses, 1);
     assert_eq!(
         refusal(change(
             &store,
@@ -241,7 +259,7 @@ fn the_preferred_sheet_is_a_labels_sheet_in_use_and_keeps_its_designs() {
                 row_version: sheet.row_version,
             },
         )),
-        PrintSettingsRefusal::SheetInUse { designs: 2 }
+        PrintSettingsRefusal::SheetInUse { designs: 1 }
     );
     // Retired, it keeps working for the design that names it, and is not newly chosen.
     change(
