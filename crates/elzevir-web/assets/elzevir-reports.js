@@ -39,6 +39,7 @@
   const fields = fieldMap(dictionary);
   const nullableFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-nullable")));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
+  const idsLabel = op => ops.get(op)?.dataset.idsLabel;
   const isPresence = op => ops.get(op).hasAttribute("data-presence");
   const fieldOptions = op => isPresence(op) ? nullableFields : fields;
   const comparisons = new Map(Array.from(form.querySelectorAll("[data-symbol]"),
@@ -106,7 +107,7 @@
   function valid(tree, depth, count) {
     if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
     const [[op, arg]] = Object.entries(tree);
-    if (op === "has_any_subject") return ops.has(op) && typeof arg === "string";
+    if (idsLabel(op)) return typeof arg === "string";
     if (comparisons.has(op)) return fieldOptions(op).has(arg);
     if (op === "not") return valid(arg, depth + 1, count);
     return (op === "and" || op === "or") && Array.isArray(arg) && arg.length === 2 && arg.every(p => valid(p, depth + 1, count));
@@ -137,7 +138,7 @@
     const focusId = "socket-" + position;
     const apply = operator => change(() => {
       const leaf = () => ({equal:form.dataset.defaultField});
-      if (operator === "has_any_subject") set({has_any_subject:":value"});
+      if (idsLabel(operator)) set({[operator]:":value"});
       else if (operator === "not") set({not:tree || leaf()});
       else if (operator === "and" || operator === "or") set({[operator]:[tree || leaf(), leaf()]});
       else {
@@ -161,12 +162,12 @@
       for (const [f, title] of fieldOptions(op)) select.add(new Option(title, f, false, f === arg));
       select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
       region.append(select, " " + comparisons.get(op) + (isPresence(op) ? "" : " :value"));
-    } else if (op === "has_any_subject") {
+    } else if (idsLabel(op)) {
       const input = node("input");
       input.type = "text";
       input.maxLength = 384;
       input.value = arg;
-      const caption = node("label", label("subjects") + " ");
+      const caption = node("label", idsLabel(op) + " ");
       caption.append(input);
       region.append(caption);
       // Keep focus and make one undo step for this editing session.
@@ -175,7 +176,7 @@
       input.addEventListener("input", () => {
         if (!edited) remember(JSON.stringify(model));
         edited = true;
-        set({has_any_subject:input.value});
+        set({[op]:input.value});
         syncDefinition();
       });
     } else if (op === "not") region.append(socket(arg, [...path, 0], v => {tree.not = v;}, remove));

@@ -119,10 +119,13 @@ impl InventorySource {
         }
     }
 
-    /// The two parent populations that support filtering by the Work's subjects.
+    /// Work relationships available at the current parent grain.
     #[must_use]
-    pub const fn supports_subject_filter(self) -> bool {
-        matches!(self, Self::Works | Self::Bibliographic)
+    pub const fn work_relations(self) -> &'static [WorkRelation] {
+        match self {
+            Self::Works | Self::Bibliographic => &WorkRelation::ALL,
+            _ => &[],
+        }
     }
 
     /// Available columns in snapshot order.
@@ -395,25 +398,64 @@ impl IntegerComparison {
     }
 }
 
-/// Subject membership uses at most this many distinct authority IDs per query.
-pub const MAX_SUBJECTS: usize = 16;
+/// A repeated relationship tested without expanding the parent rows.
+#[derive(Clone, Copy, Eq, PartialEq, Hash)]
+pub enum WorkRelation {
+    /// Subject assignments on the Work.
+    Subject,
+    /// Agents credited through any contribution to the Work.
+    Agent,
+}
 
-/// One operand of the subject membership predicate.
+impl WorkRelation {
+    const ALL: [Self; 2] = [Self::Subject, Self::Agent];
+
+    /// Stable SQL function and saved block name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Subject => "has_any_subject",
+            Self::Agent => "has_any_agent",
+        }
+    }
+
+    /// Recognize a membership function using SQLite identifier case rules.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|relation| relation.name().eq_ignore_ascii_case(name))
+    }
+
+    /// Build a block from the list edited by staff.
+    #[must_use]
+    pub fn predicate(self, list: String) -> Predicate {
+        match self {
+            Self::Subject => Predicate::HasAnySubject(list),
+            Self::Agent => Predicate::HasAnyAgent(list),
+        }
+    }
+}
+
+/// The combined budget across all relationships in one report.
+const MAX_OPERANDS: usize = 16;
+
+/// One argument of a Work membership predicate.
 #[derive(Clone, Copy, Eq, PartialEq)]
-pub enum SubjectOperand {
+pub enum MembershipOperand {
     /// The report's runtime integer parameter.
     Parameter,
-    /// Local catalog subject identifier.
+    /// Local identifier in the selected relationship.
     Id(i64),
 }
 
-impl SubjectOperand {
+impl MembershipOperand {
     /// Parse the shared SQL and visual-editor operand list.
     #[must_use]
     pub fn parse(list: &str) -> Option<Vec<Self>> {
         let mut result = Vec::new();
         for word in list.split(',').map(str::trim_ascii) {
-            if result.len() == MAX_SUBJECTS {
+            if result.len() == MAX_OPERANDS {
                 return None;
             }
             let operand = if word == ":value" {
@@ -434,13 +476,17 @@ impl SubjectOperand {
     }
 
     /// Keep the union of referenced operands within the per-query budget.
-    pub fn include(all: &mut Vec<Self>, operands: &[Self]) -> Option<()> {
+    pub fn include(
+        all: &mut Vec<(WorkRelation, Self)>,
+        relation: WorkRelation,
+        operands: &[Self],
+    ) -> Option<()> {
         for operand in operands {
-            if !all.contains(operand) {
-                if all.len() == MAX_SUBJECTS {
+            if !all.contains(&(relation, *operand)) {
+                if all.len() == MAX_OPERANDS {
                     return None;
                 }
-                all.push(*operand);
+                all.push((relation, *operand));
             }
         }
         Some(())
@@ -448,9 +494,17 @@ impl SubjectOperand {
 
     /// Render the validated arguments of the analytical function.
     #[must_use]
-    pub fn sql(list: &str, all: &mut Vec<Self>) -> Option<String> {
+    pub(super) fn sql(
+        source: InventorySource,
+        relation: WorkRelation,
+        list: &str,
+        all: &mut Vec<(WorkRelation, Self)>,
+    ) -> Option<String> {
+        if !source.work_relations().contains(&relation) {
+            return None;
+        }
         let args = Self::parse(list)?;
-        Self::include(all, &args)?;
+        Self::include(all, relation, &args)?;
         let operands = args
             .into_iter()
             .map(|operand| match operand {
@@ -458,6 +512,10 @@ impl SubjectOperand {
                 Self::Id(id) => id.to_string(),
             })
             .collect::<Vec<_>>();
-        Some(format!("has_any_subject(work_id, {})", operands.join(", ")))
+        Some(format!(
+            "{}(work_id, {})",
+            relation.name(),
+            operands.join(", ")
+        ))
     }
 }

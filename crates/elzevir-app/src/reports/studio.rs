@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
-use super::catalog::{IntegerComparison, InventorySource, SubjectOperand};
+use super::catalog::{IntegerComparison, InventorySource, MembershipOperand, WorkRelation};
 
 /// A field predicate or a Boolean combination of child predicates.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -28,6 +28,8 @@ pub enum Predicate {
     IsNotNull(Field),
     /// Whether the Work has any of the listed catalog subject IDs.
     HasAnySubject(String),
+    /// Whether any contribution credits one of the listed catalog Agents.
+    HasAnyAgent(String),
     /// Both children are true.
     And(Box<[Self; 2]>),
     /// At least one child is true.
@@ -42,7 +44,7 @@ impl Predicate {
         source: InventorySource,
         depth: usize,
         nodes: &mut usize,
-        subjects: &mut Vec<SubjectOperand>,
+        operands: &mut Vec<(WorkRelation, MembershipOperand)>,
     ) -> Option<String> {
         *nodes += 1;
         if depth > 8 || *nodes > 32 {
@@ -50,10 +52,10 @@ impl Predicate {
         }
         Some(match self {
             Self::HasAnySubject(list) => {
-                if !source.supports_subject_filter() {
-                    return None;
-                }
-                SubjectOperand::sql(list, subjects)?
+                MembershipOperand::sql(source, WorkRelation::Subject, list, operands)?
+            }
+            Self::HasAnyAgent(list) => {
+                MembershipOperand::sql(source, WorkRelation::Agent, list, operands)?
             }
             Self::Equal(field) => IntegerComparison::EQ.sql(*field, source)?,
             Self::Greater(field) => IntegerComparison::GT.sql(*field, source)?,
@@ -64,7 +66,7 @@ impl Predicate {
             Self::IsNull(field) => IntegerComparison::IS_NULL.sql(*field, source)?,
             Self::IsNotNull(field) => IntegerComparison::IS_NOT_NULL.sql(*field, source)?,
             Self::Not(child) => {
-                format!("NOT ({})", child.emit(source, depth + 1, nodes, subjects)?)
+                format!("NOT ({})", child.emit(source, depth + 1, nodes, operands)?)
             }
             Self::And(pair) | Self::Or(pair) => {
                 let op = if matches!(self, Self::And(_)) {
@@ -73,8 +75,8 @@ impl Predicate {
                     "OR"
                 };
                 let [left, right] = pair.as_ref();
-                let left = left.emit(source, depth + 1, nodes, subjects)?;
-                let right = right.emit(source, depth + 1, nodes, subjects)?;
+                let left = left.emit(source, depth + 1, nodes, operands)?;
+                let right = right.emit(source, depth + 1, nodes, operands)?;
                 format!("({left}) {op} ({right})")
             }
         })

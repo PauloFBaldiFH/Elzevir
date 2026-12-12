@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff SQL is prepared only on a disposable, in-memory analytical database.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::catalog::{INTEGER_AGGREGATES, InventorySource, SubjectOperand};
+use elzevir_app::reports::catalog::{
+    INTEGER_AGGREGATES, InventorySource, MembershipOperand, WorkRelation,
+};
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
@@ -74,17 +76,17 @@ pub(super) fn sample_after(
     .collect()
 }
 
-type SubjectMatches = HashSet<(i64, i64)>;
+type MembershipMatches = HashMap<WorkRelation, HashSet<(i64, i64)>>;
 
-/// Only references in validated calls may cause subject relationships to be copied.
+/// Only references in validated calls may cause Work relationships to be copied.
 pub(super) struct QueryPlan {
     pub(super) source: InventorySource,
-    operands: Vec<SubjectOperand>,
+    operands: Vec<(WorkRelation, MembershipOperand)>,
 }
 
 pub(super) struct Sample {
     rows: Vec<SourceRow>,
-    subjects: SubjectMatches,
+    matches: MembershipMatches,
 }
 
 impl QueryPlan {
@@ -102,7 +104,7 @@ impl QueryPlan {
             None
         };
         let rows = sample_after(db, self.source, after)?;
-        let mut subjects = HashSet::new();
+        let mut matches = MembershipMatches::new();
         if !self.operands.is_empty() && !rows.is_empty() {
             let work_column = self
                 .source
@@ -115,32 +117,40 @@ impl QueryPlan {
                 .take(SOURCE_LIMIT)
                 .filter_map(|row| row.get(work_column).copied().flatten())
                 .collect();
-            let ids: BTreeSet<_> = self
-                .operands
-                .iter()
-                .map(|operand| match operand {
-                    SubjectOperand::Parameter => value,
-                    SubjectOperand::Id(id) => *id,
-                })
-                .collect();
-            // At most 1,000 distinct parents x 16 requested IDs. EXISTS short-circuits
-            // repeated assignments. No free-form SQL is prepared on this connection.
-            let mut stmt = db.prepare("SELECT w.value,s.value FROM json_each(?1) w CROSS JOIN json_each(?2) s
-                WHERE EXISTS(SELECT 1 FROM work_subjects ws WHERE ws.work_id=w.value AND ws.subject_id=s.value)")?;
-            subjects = stmt
-                .query_map(
-                    [
-                        serde_json::json!(works).to_string(),
-                        serde_json::json!(ids).to_string(),
-                    ],
+            let parents = serde_json::json!(works).to_string();
+            for &relation in self.source.work_relations() {
+                let ids: BTreeSet<_> = self
+                    .operands
+                    .iter()
+                    .filter(|(kind, _)| *kind == relation)
+                    .map(|(_, operand)| match operand {
+                        MembershipOperand::Parameter => value,
+                        MembershipOperand::Id(id) => *id,
+                    })
+                    .collect();
+                if ids.is_empty() {
+                    continue;
+                }
+                // Across both relationships, at most 1,000 parents x 16 requested IDs.
+                // Only fixed existence probes run on the catalog connection.
+                let sql = match relation {
+                    WorkRelation::Subject => "SELECT w.value,s.value FROM json_each(?1) w CROSS JOIN json_each(?2) s
+                        WHERE EXISTS(SELECT 1 FROM work_subjects ws WHERE ws.work_id=w.value AND ws.subject_id=s.value)",
+                    WorkRelation::Agent => "SELECT w.value,a.value FROM json_each(?1) w CROSS JOIN json_each(?2) a
+                        WHERE EXISTS(SELECT 1 FROM contributions c WHERE c.work_id=w.value AND c.agent_id=a.value)",
+                };
+                let mut stmt = db.prepare(sql)?;
+                let pairs = stmt.query_map(
+                    rusqlite::params![parents, serde_json::json!(ids).to_string()],
                     |row| Ok((row.get(0)?, row.get(1)?)),
-                )?
-                .collect::<Result<_>>()?;
+                )?;
+                matches.insert(relation, pairs.collect::<Result<_>>()?);
+            }
         }
         if let Some(tx) = tx {
             tx.commit()?;
         }
-        Ok(Sample { rows, subjects })
+        Ok(Sample { rows, matches })
     }
 }
 
@@ -196,8 +206,8 @@ pub(super) fn matched_page(
     }
     let query = definition.sql().ok_or(PreviewError::Refused)?;
     let items = &sample.rows;
-    let mut result = execute(items, &query, value, source, sample.subjects)
-        .map_err(|_| PreviewError::Refused)?;
+    let mut result =
+        execute(items, &query, value, source, sample.matches).map_err(|_| PreviewError::Refused)?;
     let next = if result.partial_result {
         let last = result.rows.last().ok_or(PreviewError::Unavailable)?;
         Some(page_cursor(source, |i| {
@@ -246,8 +256,10 @@ fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
         }
         AuthAction::Function { function_name } => {
             allowed_function(function_name)
-                || (source.supports_subject_filter()
-                    && function_name.eq_ignore_ascii_case("has_any_subject"))
+                || source
+                    .work_relations()
+                    .iter()
+                    .any(|relation| relation.name().eq_ignore_ascii_case(function_name))
         }
         _ => false,
     };
@@ -261,18 +273,19 @@ fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
 fn isolate(
     source: InventorySource,
     items: &[SourceRow],
-    subjects: SubjectMatches,
+    mut matches: MembershipMatches,
 ) -> Result<Connection> {
     let mut db = Connection::open_in_memory()?;
-    if source.supports_subject_filter() {
+    for &relation in source.work_relations() {
+        let pairs = matches.remove(&relation).unwrap_or_default();
         db.create_scalar_function(
-            "has_any_subject",
+            relation.name(),
             -1,
             rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             move |ctx| {
                 let work: i64 = ctx.get(0)?;
                 for index in 1..ctx.len() {
-                    if subjects.contains(&(work, ctx.get(index)?)) {
+                    if pairs.contains(&(work, ctx.get(index)?)) {
                         return Ok(true);
                     }
                 }
@@ -359,7 +372,7 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
                 .count();
             let (word, tail) = chars.split_at(len);
             let identifier = std::str::from_utf8(word).ok()?;
-            if identifier.eq_ignore_ascii_case("has_any_subject") {
+            if let Some(relation) = WorkRelation::from_name(identifier) {
                 let suffix = std::str::from_utf8(tail)
                     .ok()?
                     .trim_ascii_start()
@@ -369,9 +382,9 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
                 if !field.trim_ascii().eq_ignore_ascii_case("work_id") {
                     return None;
                 }
-                let parsed = SubjectOperand::parse(list)?;
+                let parsed = MembershipOperand::parse(list)?;
                 tokens += 4 + parsed.len() * 2;
-                SubjectOperand::include(&mut operands, &parsed)?;
+                MembershipOperand::include(&mut operands, relation, &parsed)?;
                 chars = rest.as_bytes();
                 continue;
             }
@@ -414,13 +427,16 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
             selects == 1
                 && tokens <= 256
                 && fields.iter().all(|field| relation.fields().contains(field))
-                && (operands.is_empty() || relation.supports_subject_filter())
+                && operands
+                    .iter()
+                    .all(|(kind, _)| relation.work_relations().contains(kind))
         })
         .map(|source| QueryPlan { source, operands })
 }
 
 pub(super) fn accepts_sql(sql: &str) -> bool {
-    query_plan(sql).is_some_and(|plan| execute(&[], sql, 0, plan.source, HashSet::new()).is_ok())
+    query_plan(sql)
+        .is_some_and(|plan| execute(&[], sql, 0, plan.source, MembershipMatches::new()).is_ok())
 }
 
 pub(super) fn run_sample(
@@ -429,13 +445,13 @@ pub(super) fn run_sample(
     value: i64,
     plan: &QueryPlan,
 ) -> Result<Preview> {
-    execute(&sample.rows, sql, value, plan.source, sample.subjects)
+    execute(&sample.rows, sql, value, plan.source, sample.matches)
 }
 
 #[cfg(test)]
 pub(super) fn preview(items: &[SourceRow], sql: &str, value: i64) -> Result<Preview> {
     let plan = query_plan(sql).ok_or(Error::InvalidQuery)?;
-    execute(items, sql, value, plan.source, HashSet::new())
+    execute(items, sql, value, plan.source, MembershipMatches::new())
 }
 
 #[cfg(test)]
@@ -447,7 +463,7 @@ pub(super) fn block_page(
     matched_page(
         Sample {
             rows: items.to_vec(),
-            subjects: HashSet::new(),
+            matches: MembershipMatches::new(),
         },
         definition,
         value,
@@ -459,9 +475,9 @@ fn execute(
     sql: &str,
     value: i64,
     source: InventorySource,
-    subjects: SubjectMatches,
+    matches: MembershipMatches,
 ) -> Result<Preview> {
-    let db = isolate(source, items, subjects)?;
+    let db = isolate(source, items, matches)?;
     let mut stmt = db.prepare_with_flags(sql.trim(), PrepFlags::SQLITE_PREPARE_NO_VTAB)?;
     if !stmt.readonly() || stmt.is_explain() != 0 || stmt.column_count() == 0 {
         return Err(Error::InvalidQuery);
@@ -526,7 +542,7 @@ mod tests {
         let db = isolate(
             InventorySource::Inventory,
             &[[1, 2, 3, 3, 0].map(Some).to_vec()],
-            HashSet::new(),
+            MembershipMatches::new(),
         )
         .unwrap();
         for statement in [
@@ -551,7 +567,7 @@ mod tests {
         let rows: Vec<_> = (1..=1000)
             .map(|id| [id, 1, 1, 1, 0].map(Some).to_vec())
             .collect();
-        let db = isolate(InventorySource::Inventory, &rows, HashSet::new()).unwrap();
+        let db = isolate(InventorySource::Inventory, &rows, MembershipMatches::new()).unwrap();
         // Drive the VM with trusted fixture SQL to test the inner execution budget
         // independently of the smaller vocabulary of the public editor.
         let result = db.query_row(

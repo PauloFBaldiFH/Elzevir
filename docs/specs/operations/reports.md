@@ -164,6 +164,16 @@ The SQL equivalent on `works_v1` and `inventory_v2` is
 or aggregate queries. Preview examines the usual first 1,000 parent rows.
 Full block counts and exports apply the filter across the complete source.
 
+**Works by Agent** and **Items by Work Agent** accept catalog Agent IDs
+(`agents.id`) through the same list editor. The predicate
+`has_any_agent(work_id, :value, 23)` checks all contributions to the Work,
+including secondary contributions and those without a controlled role.
+A Work with several matching credits appears once. At Item grain each of its
+Items appears once. A Work without contributions fails the predicate.
+Combine Agent and subject filters with AND, OR or NOT. Both filters share
+the 16-operand query budget. The same numeric ID or parameter in the two
+relationships counts as two operands because the identifiers are independent.
+
 **Bibliographic Agents** opens a version 6 block report over `agents_v1`. Each
 row represents one stored catalog Agent, ordered by `agent_id`, including Agents
 with no Work contribution. `agent_kind` is the catalog's stable integer code

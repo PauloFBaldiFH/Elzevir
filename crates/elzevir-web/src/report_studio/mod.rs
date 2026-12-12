@@ -10,7 +10,7 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::ConversionError;
-use elzevir_app::reports::catalog::{IntegerComparison, InventorySource};
+use elzevir_app::reports::catalog::{IntegerComparison, InventorySource, WorkRelation};
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
@@ -130,9 +130,17 @@ fn screen<'a>(
                 (name, label, source.nullable(field))
             })
             .collect(),
-        subject_filter: source
-            .supports_subject_filter()
-            .then_some(("has_any_subject", "studio-has-any-subject")),
+        membership_filters: source
+            .work_relations()
+            .iter()
+            .map(|relation| {
+                let (label, ids) = match relation {
+                    WorkRelation::Subject => ("studio-has-any-subject", "studio-subject-ids"),
+                    WorkRelation::Agent => ("studio-has-any-agent", "studio-agent-ids"),
+                };
+                (relation.name(), label, ids)
+            })
+            .collect(),
         comparisons: IntegerComparison::ALL
             .into_iter()
             .filter(|op| {

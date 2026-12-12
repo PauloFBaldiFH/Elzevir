@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::catalog::{Field, InventorySource};
+use elzevir_app::reports::catalog::{Field, InventorySource, WorkRelation};
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::Permission;
 use serde::Deserialize;
@@ -23,6 +23,8 @@ enum InventoryTemplate {
     InstancesWithoutItems,
     WorksBySubject,
     ItemsBySubject,
+    WorksByAgent,
+    ItemsByAgent,
     Contributions,
     WorkSubjects,
     Agents,
@@ -126,13 +128,25 @@ pub(super) async fn open(
             ],
             None,
         ),
-        InventoryTemplate::WorksBySubject => subject_template(
+        InventoryTemplate::WorksBySubject => membership_template(
             t.get("studio-template-subject-works"),
             InventorySource::Works,
+            WorkRelation::Subject,
         ),
-        InventoryTemplate::ItemsBySubject => subject_template(
+        InventoryTemplate::ItemsBySubject => membership_template(
             t.get("studio-template-subject-items"),
             InventorySource::Bibliographic,
+            WorkRelation::Subject,
+        ),
+        InventoryTemplate::WorksByAgent => membership_template(
+            t.get("studio-template-agent-works"),
+            InventorySource::Works,
+            WorkRelation::Agent,
+        ),
+        InventoryTemplate::ItemsByAgent => membership_template(
+            t.get("studio-template-agent-items"),
+            InventorySource::Bibliographic,
+            WorkRelation::Agent,
         ),
         InventoryTemplate::HubsWithoutWorks => {
             without_children_template(t.get("studio-template-hubs"), InventorySource::Hubs)
@@ -188,12 +202,16 @@ fn without_children_template(name: String, source: InventorySource) -> Result<In
     )
 }
 
-fn subject_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
+fn membership_template(
+    name: String,
+    source: InventorySource,
+    relation: WorkRelation,
+) -> Result<Input, StatusCode> {
     block_template(
         name,
         source,
         source.fields().to_vec(),
-        Some(Predicate::HasAnySubject(":value".into())),
+        Some(relation.predicate(":value".into())),
     )
 }
 
