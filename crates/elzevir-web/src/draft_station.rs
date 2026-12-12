@@ -46,6 +46,11 @@ impl Drafts {
         }
     }
 
+    /// Borrow the configured readers without adding results to the approval queue.
+    pub(crate) fn port(&self) -> &dyn DraftSource {
+        self.source.as_ref()
+    }
+
     /// The sources' names, in the configured order.
     pub(crate) fn sources(&self) -> Vec<String> {
         self.source.sources()

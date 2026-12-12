@@ -345,6 +345,11 @@ async fn photos_resume_only_in_the_owning_session_until_discard() {
     let reading: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(reading["title"], "<img src=x>");
     let id = reading["id"].as_str().unwrap();
+    assert_eq!(reading["lookup"], false);
+    assert_eq!(
+        send(&app, check_isbn(&cookie, &csrf, id, 0)).await.status(),
+        StatusCode::NOT_FOUND
+    );
     let (other, token) = login(&app).await;
     assert_eq!(
         send(&app, photo_action(&other, &token, None))
@@ -418,4 +423,205 @@ async fn photo_reader_is_exclusive_and_an_empty_result_can_be_retried() {
             .status(),
         StatusCode::NO_CONTENT
     );
+}
+
+fn check_isbn(cookie: &str, csrf: &str, id: &str, index: usize) -> Request<Body> {
+    Request::post(format!("{PHOTOS}/{id}/isbn/{index}"))
+        .header(header::COOKIE, cookie)
+        .header("x-elzevir-csrf", csrf)
+        .body(Body::empty())
+        .unwrap()
+}
+
+struct Catalog<F>(F);
+impl<F> elzevir_app::capture_lookup::CaptureCatalog for Catalog<F>
+where
+    F: Fn(&str) -> Result<LocalCandidates, elzevir_app::catalog::CatalogReadError>,
+{
+    fn isbn_candidates(
+        &self,
+        isbn: &str,
+    ) -> Result<LocalCandidates, elzevir_app::catalog::CatalogReadError> {
+        (self.0)(isbn)
+    }
+}
+
+async fn reading(app: &Router, cookie: &str, csrf: &str) -> String {
+    let response = send(app, upload(cookie, csrf, &[b"\xff\xd8\xffphoto"])).await;
+    let data: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
+    assert_eq!(data["lookup"], true);
+    data["id"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn staff_check_only_the_selected_isbn_in_their_own_reading() {
+    use elzevir_app::capture_lookup::LocalCandidate;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let calls = Arc::new(AtomicUsize::new(0));
+    let count = calls.clone();
+    let catalog = Catalog(move |key: &str| {
+        count.fetch_add(1, Ordering::Relaxed);
+        assert_eq!(key, "9780306406157");
+        Ok(LocalCandidates {
+            records: vec![LocalCandidate {
+                instance: InstanceId(i64::MAX),
+                title: "<img src=x>".into(),
+            }],
+            has_more: true,
+        })
+    });
+    let app = router(
+        state().with_capture_photo_lookup([1; 16], Arc::new(catalog), |_, _| async {
+            Ok(CaptureFields {
+                isbns: vec!["9780140328721".into(), "0306406152".into()],
+                ..Default::default()
+            })
+        }),
+    );
+    let (cookie, csrf) = login(&app).await;
+    let (other, token) = login(&app).await;
+    let id = reading(&app, &cookie, &csrf).await;
+    for (request, expected) in [
+        (check_isbn(&cookie, "wrong", &id, 1), StatusCode::FORBIDDEN),
+        (check_isbn(&other, &token, &id, 1), StatusCode::CONFLICT),
+        (check_isbn(&cookie, &csrf, &id, 2), StatusCode::CONFLICT),
+        (check_isbn(&cookie, &csrf, "bad", 1), StatusCode::NOT_FOUND),
+    ] {
+        assert_eq!(send(&app, request).await.status(), expected);
+    }
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    let result = send(&app, check_isbn(&cookie, &csrf, &id, 1)).await;
+    assert_eq!(result.status(), StatusCode::OK);
+    assert_eq!(result.headers()[header::CACHE_CONTROL], "private, no-store");
+    let page: serde_json::Value = serde_json::from_str(&body(result).await).unwrap();
+    assert_eq!(page["isbn"], "9780306406157");
+    assert_eq!(page["local"][0]["id"], i64::MAX.to_string());
+    assert_eq!(page["local"][0]["title"], "<img src=x>");
+    assert_eq!(page["more"], true);
+    assert_eq!(page["sources"], serde_json::json!([]));
+    assert_eq!(
+        send(&app, photo_action(&cookie, &csrf, Some(&id)))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(&app, check_isbn(&cookie, &csrf, &id, 1))
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+struct Sources;
+impl elzevir_app::drafts::DraftSource for Sources {
+    fn sources(&self) -> Vec<String> {
+        vec!["North".into(), "South".into()]
+    }
+    fn search(&self, query: &elzevir_app::drafts::DraftQuery, page: u32) -> Vec<SourceResult> {
+        assert_eq!(
+            query,
+            &elzevir_app::drafts::DraftQuery {
+                isbn: Some("9780306406157".into()),
+                ..Default::default()
+            }
+        );
+        assert_eq!(page, 1);
+        vec![
+            SourceResult {
+                source: "North".into(),
+                outcome: SourceOutcome::Refused("private diagnostic".into()),
+            },
+            SourceResult {
+                source: "South".into(),
+                outcome: SourceOutcome::NoResponse,
+            },
+        ]
+    }
+    fn search_one(
+        &self,
+        _: usize,
+        _: &elzevir_app::drafts::DraftQuery,
+        _: u32,
+    ) -> Option<SourceResult> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn catalog_failure_keeps_the_reading_and_source_diagnostics_stay_private() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let offline = AtomicBool::new(true);
+    let catalog = Catalog(move |_: &str| {
+        if offline.swap(false, Ordering::Relaxed) {
+            return Err(elzevir_app::catalog::CatalogReadError(
+                "private error".into(),
+            ));
+        }
+        Ok(LocalCandidates::default())
+    });
+    let app = router(
+        state()
+            .with_draft_sources(Arc::new(Sources))
+            .with_capture_photo_lookup([1; 16], Arc::new(catalog), |_, _| async {
+                Ok(CaptureFields {
+                    work_title: Some("private title".into()),
+                    isbns: vec!["0306406152".into()],
+                    ..Default::default()
+                })
+            }),
+    );
+    let (cookie, csrf) = login(&app).await;
+    let id = reading(&app, &cookie, &csrf).await;
+    let check = || check_isbn(&cookie, &csrf, &id, 0);
+    let failure = send(&app, check()).await;
+    assert_eq!(failure.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(!body(failure).await.contains("private"));
+    let data = body(send(&app, check()).await).await;
+    assert!(!data.contains("private"));
+    let page: serde_json::Value = serde_json::from_str(&data).unwrap();
+    assert_eq!(page["sources"][0]["name"], "North");
+    assert_ne!(page["sources"][0]["status"], page["sources"][1]["status"]);
+    assert_eq!(page["local"], serde_json::json!([]));
+}
+
+#[tokio::test]
+async fn discarding_during_a_lookup_prevents_a_late_result() {
+    let (release, wait) = std::sync::mpsc::channel();
+    let wait = std::sync::Mutex::new(wait);
+    let started = Arc::new(tokio::sync::Notify::new());
+    let signal = started.clone();
+    let catalog = Catalog(move |_: &str| {
+        signal.notify_one();
+        wait.lock().unwrap().recv().unwrap();
+        Ok(LocalCandidates::default())
+    });
+    let app = router(
+        state().with_capture_photo_lookup([1; 16], Arc::new(catalog), |_, _| async {
+            Ok(CaptureFields {
+                isbns: vec!["0306406152".into()],
+                ..Default::default()
+            })
+        }),
+    );
+    let (cookie, csrf) = login(&app).await;
+    let id = reading(&app, &cookie, &csrf).await;
+    let check = || check_isbn(&cookie, &csrf, &id, 0);
+    let concurrent = async {
+        started.notified().await;
+        assert_eq!(
+            send(&app, check()).await.status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(
+            send(&app, photo_action(&cookie, &csrf, Some(&id)))
+                .await
+                .status(),
+            StatusCode::NO_CONTENT
+        );
+        release.send(()).unwrap();
+    };
+    let (late, ()) = tokio::join!(send(&app, check()), concurrent);
+    assert_eq!(late.status(), StatusCode::CONFLICT);
 }
