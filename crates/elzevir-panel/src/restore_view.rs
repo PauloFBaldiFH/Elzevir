@@ -221,6 +221,15 @@ fn webdav(
         && let Ok(token) = u128::from_str_radix(id, 16)
     {
         let blocked = crate::webdav_view::worker_blocked(panel);
+        let result = ops.recovery_result.as_ref().filter(|r| &r.archive == id);
+        let previous = ops
+            .webdav_recoveries
+            .iter()
+            .find(|a| &a.archive == id)
+            .filter(|_| result.is_none() && ops.result != Some("storage-recovered-changed"))
+            .map(|a| a.state);
+        let retry = previous
+            .is_some_and(|state| !matches!(state, "op-completed" | "op-queued" | "op-running"));
         line(
             ui.f,
             row(r, top, 1),
@@ -241,7 +250,11 @@ fn webdav(
                     ops.recovery_copies.len() > 1,
                 ),
                 (
-                    "storage-recover",
+                    if retry {
+                        "storage-download-again"
+                    } else {
+                        "storage-recover"
+                    },
                     Action::Backup(Command::RecoverObject(token)),
                     Variant::Primary,
                     blocked.is_none(),
@@ -259,51 +272,80 @@ fn webdav(
             line(ui.f, row(r, top, 1), m.get(reason), theme::MUTED, false);
             top += 1;
         }
-        if let Some(result) = ops.recovery_result.as_ref().filter(|r| &r.archive == id) {
-            let state = result.state;
+        if let Some(state) = previous {
+            let hint = match state {
+                "op-interrupted" => "storage-download-interrupted",
+                "op-completed" => "storage-download-completed",
+                "op-failed" => "storage-recovery-retry",
+                other => other,
+            };
             line(
                 ui.f,
                 row(r, top, 1),
-                recovery_line(&m.get(state), &result.path, r.width),
-                theme::TEXT,
+                m.get(hint),
+                if retry { theme::WARNING } else { theme::TEXT },
                 true,
             );
             top += 1;
-            if state == "op-failed" {
-                line(
-                    ui.f,
-                    row(r, top, 1),
-                    m.get("storage-recovery-retry"),
-                    theme::TEXT,
-                    true,
-                );
-                top += 1;
-            }
-            if result.retry.is_some() {
-                ui.buttons(
-                    row(r, top, 1),
-                    &[(
-                        "storage-review-retry",
-                        Action::Backup(Command::RetryRecovery(token)),
-                        Variant::Secondary,
-                        blocked.is_none(),
-                    )],
-                );
-                top += 1;
-            }
-            if state == "op-completed" {
-                ui.buttons(
-                    row(r, top, 1),
-                    &[(
-                        "storage-open-recovered",
-                        Action::Backup(Command::OpenRecovered(token)),
-                        Variant::Secondary,
-                        !panel.diagnostics.pending,
-                    )],
-                );
-                top += 1;
-            }
         }
+        if let Some(result) = result {
+            return current_download(ui, r, top, panel, token, result);
+        }
+    }
+    top
+}
+
+fn current_download(
+    ui: &mut Controls<'_, '_>,
+    r: Rect,
+    mut top: u16,
+    panel: &Panel,
+    token: u128,
+    result: &crate::WebdavRecovery,
+) -> u16 {
+    let m = ui.m;
+    let state = result.state;
+    line(
+        ui.f,
+        row(r, top, 1),
+        recovery_line(&m.get(state), &result.path, r.width),
+        theme::TEXT,
+        true,
+    );
+    top += 1;
+    if state == "op-failed" {
+        line(
+            ui.f,
+            row(r, top, 1),
+            m.get("storage-recovery-retry"),
+            theme::TEXT,
+            true,
+        );
+        top += 1;
+    }
+    if result.retry.is_some() {
+        ui.buttons(
+            row(r, top, 1),
+            &[(
+                "storage-review-retry",
+                Action::Backup(Command::RetryRecovery(token)),
+                Variant::Secondary,
+                crate::webdav_view::worker_blocked(panel).is_none(),
+            )],
+        );
+        top += 1;
+    }
+    if state == "op-completed" {
+        ui.buttons(
+            row(r, top, 1),
+            &[(
+                "storage-open-recovered",
+                Action::Backup(Command::OpenRecovered(token)),
+                Variant::Secondary,
+                !panel.diagnostics.pending,
+            )],
+        );
+        top += 1;
     }
     top
 }
@@ -335,6 +377,53 @@ fn selected_receipt<'a>(
 #[cfg(test)]
 mod tests {
     use super::selected_receipt;
+
+    #[test]
+    fn history_opens_the_exact_receipt_and_cannot_follow_a_stale_link() {
+        use crate::{BackupPage, Institution, Mode, Panel, Snapshot, WebdavAttempt};
+        fn operations(panel: &mut Panel) -> Option<&mut crate::Operations> {
+            let Mode::Live(state) = &mut panel.mode else {
+                return None;
+            };
+            Some(
+                &mut state
+                    .snapshot
+                    .get_or_insert_with(Snapshot::default)
+                    .operations,
+            )
+        }
+        let mut panel = Panel::live(Institution::default());
+        panel.backups.page = BackupPage::History;
+        let ops = operations(&mut panel).unwrap();
+        let selected = "b".repeat(32);
+        ops.recovery_copies = vec![
+            ("a".repeat(32), String::new()),
+            (selected.clone(), String::new()),
+        ];
+        ops.webdav_recoveries.push(WebdavAttempt {
+            job: format!("{:032x}", 7),
+            archive: selected.clone(),
+            state: "op-interrupted",
+        });
+        let open = |panel: &mut Panel| {
+            crate::backup_center::apply(
+                super::Command::RecoveryDetails(7),
+                panel,
+                &mut crate::access_actions::Actions::default(),
+                0,
+            );
+        };
+        open(&mut panel);
+        assert_eq!(panel.backups.page, BackupPage::Restore);
+        assert_eq!(panel.backups.recovery_id, Some(selected));
+        assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+        panel.backups.page = BackupPage::History;
+        operations(&mut panel).unwrap().recovery_copies.pop();
+        open(&mut panel);
+        assert_eq!(panel.backups.page, BackupPage::History);
+        assert_eq!(panel.access_notice, Some("dav-review-again"));
+        assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+    }
 
     #[test]
     fn compact_recovery_preserves_the_status_and_archive_extension() {

@@ -342,6 +342,7 @@ impl Collector {
                     action: match job.task {
                         crate::operations::Task::Backup { .. } => "op-backup-now",
                         crate::operations::Task::ConfigureCloud => "cloud-operation",
+                        crate::operations::Task::RecoverWebdav { .. } => "dav-download",
                         crate::operations::Task::ManualWebdav { .. } => "dav-upload",
                         crate::operations::Task::ScheduledWebdav { .. } => "schedule-webdav-copy",
                         crate::operations::Task::CloudBackup { .. } => "cloud-backup",
@@ -938,6 +939,22 @@ fn observe_recovery(
     jobs: &[crate::operations::Job],
     result: &mut elzevir_panel::Operations,
 ) {
+    // Keep local paths in the requesting panel. After restart only the original
+    // account and its receipts can identify an attempt in the worker history.
+    result.webdav_recoveries = jobs
+        .iter()
+        .rev()
+        .filter_map(|job| {
+            let crate::operations::Task::RecoverWebdav { archive, binding } = &job.task else {
+                return None;
+            };
+            has_receipt(result, binding, archive).then(|| elzevir_panel::WebdavAttempt {
+                job: job.id.clone(),
+                archive: archive.clone(),
+                state: recovery_state(job, None),
+            })
+        })
+        .collect();
     result.recovery_result = recovery_job.and_then(|(job_id, action)| {
         let elzevir_panel::CloudOperation::RecoverObject {
             id,
@@ -948,14 +965,20 @@ fn observe_recovery(
         else {
             return None;
         };
-        if !has_receipt(result, binding, id) {
+        if !has_receipt(result, binding, id)
+            || result
+                .webdav_recoveries
+                .iter()
+                .find(|a| a.archive == *id)
+                .is_some_and(|latest| latest.job != *job_id)
+        {
             return None;
         }
         // Never substitute a directory if the receipt disappeared between observations.
         let receipt = crate::object_storage::recovery_receipt(directory, id, binding).ok()?;
         let path = Path::new(folder).join(receipt.format.filename(id));
         let job = jobs.iter().find(|job| &job.id == job_id)?;
-        let state = recovery_state(job, &path);
+        let state = recovery_state(job, Some(&path));
         Some(elzevir_panel::WebdavRecovery {
             archive: id.clone(),
             path: path.display().to_string(),
@@ -969,10 +992,10 @@ fn observe_recovery(
     });
 }
 
-fn recovery_state(job: &crate::operations::Job, path: &Path) -> &'static str {
+fn recovery_state(job: &crate::operations::Job, path: Option<&Path>) -> &'static str {
     use crate::operations::{State, StorageFailure};
     match (job.state, job.storage_failure) {
-        (State::Completed, _) if !matches!(regular_size(path), Some(1..)) => {
+        (State::Completed, _) if path.is_some_and(|p| !matches!(regular_size(p), Some(1..))) => {
             "storage-recovered-unavailable"
         }
         (State::Failed, Some(StorageFailure::DestinationUnavailable)) => {
@@ -1095,6 +1118,57 @@ mod tests {
         }
         ops.recovery_copies.clear();
         assert_eq!(observe(&mut ops, &jobs), None);
+    }
+
+    #[test]
+    fn recovered_history_uses_queue_order_and_only_current_receipts() {
+        use crate::operations::{Job, State, Task};
+        let mut ops = elzevir_panel::Operations {
+            object_destination: Some(("Library".into(), "current".into())),
+            recovery_copies: vec![("copy".into(), "previous".into())],
+            ..Default::default()
+        };
+        let first = Job {
+            id: "older".into(),
+            at: "2026-12-02T10:00:00Z".into(),
+            state: State::Completed,
+            phase: None,
+            storage_failure: None,
+            task: Task::RecoverWebdav {
+                archive: "copy".into(),
+                binding: "current".into(),
+            },
+        };
+        let jobs = [
+            first.clone(),
+            Job {
+                id: "newer".into(),
+                at: "2026-12-02T09:00:00Z".into(),
+                state: State::Interrupted,
+                ..first.clone()
+            },
+            Job {
+                task: Task::ConfigureCloud,
+                ..first.clone()
+            },
+            Job {
+                task: Task::RecoverWebdav {
+                    archive: "copy".into(),
+                    binding: "other".into(),
+                },
+                ..first
+            },
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        observe_recovery(dir.path(), None, &jobs, &mut ops);
+        assert!(ops.recovery_result.is_none());
+        assert_eq!(ops.webdav_recoveries.len(), 2);
+        assert_eq!(ops.webdav_recoveries[0].job, "newer");
+        assert_eq!(ops.webdav_recoveries[0].state, "op-interrupted");
+        assert_eq!(ops.webdav_recoveries[1].state, "op-completed");
+        ops.recovery_copies.clear();
+        observe_recovery(dir.path(), None, &jobs, &mut ops);
+        assert!(ops.webdav_recoveries.is_empty());
     }
 
     #[test]
