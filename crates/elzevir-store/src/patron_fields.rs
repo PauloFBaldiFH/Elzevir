@@ -45,6 +45,7 @@ pub(crate) fn change(connection: &Connection, change: &FieldChange) -> Changed {
                 .map_err(StoreError::from)?;
             let field = PatronFieldId(connection.last_insert_rowid());
             write_options(connection, field, &spec.kind)?;
+            write_printed(connection, field, spec.printed_on_cards)?;
             Ok(PatronOutput::FieldChanged(Some(field)))
         }
         FieldChange::Update { field, spec } => {
@@ -61,6 +62,7 @@ pub(crate) fn change(connection: &Connection, change: &FieldChange) -> Changed {
             {
                 return Err(refused(PatronRefusal::FieldInUse));
             }
+            refuse_printed(connection, *field)?;
             connection
                 .execute(
                     "DELETE FROM patron_field_options WHERE field_id = ?1",
@@ -166,7 +168,52 @@ fn update(
             ],
         )
         .map_err(StoreError::from)?;
-    write_options(connection, field, &spec.kind)
+    write_options(connection, field, &spec.kind)?;
+    if stored.printed_on_cards && !spec.printed_on_cards {
+        refuse_printed(connection, field)?;
+    }
+    write_printed(connection, field, spec.printed_on_cards)
+}
+
+/// Marks `field` printed on cards, or not (patron-cards.md, item 15).
+fn write_printed(
+    connection: &Connection,
+    field: PatronFieldId,
+    printed: bool,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let sql = if printed {
+        "INSERT OR IGNORE INTO card_printed_fields (field_id) VALUES (?1)"
+    } else {
+        "DELETE FROM card_printed_fields WHERE field_id = ?1"
+    };
+    connection
+        .execute(sql, [field.0])
+        .map_err(StoreError::from)?;
+    Ok(())
+}
+
+/// Refuses to stop printing, or to delete, a field card designs print, read from their
+/// documents (patron-cards.md, item 15). A part is a JSON string (`"FullName"`) or an
+/// object (`{"AdditionalField": 3}`), and only an object is read as JSON.
+fn refuse_printed(
+    connection: &Connection,
+    field: PatronFieldId,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let designs = count(
+        connection,
+        "SELECT count(*) FROM card_designs d
+         WHERE EXISTS (SELECT 1 FROM json_each(d.design, '$.elements') e,
+                           json_each(e.value, '$.Text.parts') p
+                       WHERE CASE WHEN p.type = 'object'
+                             THEN json_extract(p.value, '$.AdditionalField') END = ?1)",
+        field.0,
+    )?;
+    if designs > 0 {
+        return Err(refused(PatronRefusal::FieldPrintedOnCards {
+            designs: u32::try_from(designs).unwrap_or(u32::MAX),
+        }));
+    }
+    Ok(())
 }
 
 /// Makes the stored options those of `kind`: kept ones renamed and moved, new ones added,
@@ -266,7 +313,8 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
         "SELECT f.id, f.name, f.kind, f.repeatable, f.is_unique, f.required, f.category_id,
                 f.opac_shown, f.searchable,
                 (SELECT count(DISTINCT v.patron_id) FROM patron_field_values v
-                 WHERE v.field_id = f.id)
+                 WHERE v.field_id = f.id),
+                EXISTS (SELECT 1 FROM card_printed_fields c WHERE c.field_id = f.id)
          FROM patron_fields f ORDER BY f.name, f.id",
     )?;
     let rows = statement.query_map([], |row| {
@@ -283,6 +331,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
             ],
             row.get::<_, Option<i64>>(6)?.map(PatronCategoryId),
             u64::try_from(row.get::<_, i64>(9)?).unwrap_or(0),
+            row.get::<_, bool>(10)?,
         ))
     })?;
     let rows = rows.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -297,6 +346,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
         [repeatable, unique, required, opac_shown, searchable],
         category,
         patrons,
+        printed_on_cards,
     ) in rows
     {
         let kind = match kind {
@@ -324,6 +374,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
                 category,
                 opac_shown,
                 searchable,
+                printed_on_cards,
             },
             patrons,
         });

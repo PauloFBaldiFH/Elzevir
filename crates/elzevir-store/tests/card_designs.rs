@@ -12,7 +12,7 @@ use std::io::Cursor;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patron_fields::{FieldChange, FieldKind, PatronFieldSpec};
-use elzevir_app::patrons::{PatronCommand, PatronOutput};
+use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
 use elzevir_app::print_settings::{
     CardDesignCommand, CardDesignFields, CardDesignId, FactoryCardDesign, FactorySheet,
     FieldProblem, ImageCommand, ImageFile, LibraryImageId, PrintSettings, PrintSettingsCommand,
@@ -362,16 +362,7 @@ fn only_fields_printed_on_cards_are_parts() {
     let (store, staff) = open(&dir);
     let created = store
         .submit(WriteCommand::Patrons(PatronCommand::ChangeField(Box::new(
-            FieldChange::Create(PatronFieldSpec {
-                name: "Turma".to_owned(),
-                kind: FieldKind::Text,
-                repeatable: false,
-                unique: false,
-                required: false,
-                category: None,
-                opac_shown: false,
-                searchable: false,
-            }),
+            FieldChange::Create(turma()),
         ))))
         .unwrap()
         .wait()
@@ -395,11 +386,67 @@ fn only_fields_printed_on_cards_are_parts() {
         change(&store, staff, command()),
         Err(PrintSettingsRefusal::FieldNotPrinted(field.0))
     );
-    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
-    db.execute(
-        "INSERT INTO card_printed_fields (field_id) VALUES (?1)",
-        [field.0],
+    let field_change = |printed_on_cards| {
+        store
+            .submit(WriteCommand::Patrons(PatronCommand::ChangeField(Box::new(
+                FieldChange::Update {
+                    field,
+                    spec: PatronFieldSpec {
+                        printed_on_cards,
+                        ..turma()
+                    },
+                },
+            ))))
+            .unwrap()
+            .wait()
+    };
+    field_change(true).unwrap();
+    let designed = match change(&store, staff, command()).unwrap() {
+        PrintSettingsOutput::CardDesignSaved { id, .. } => id,
+        other => panic!("expected a saved design, got {other:?}"),
+    };
+    // While a design prints it, it stays printed and is not deleted.
+    let off = field_change(false);
+    assert!(
+        matches!(
+            off,
+            Err(elzevir_store::CommandFailed::Rejected(
+                elzevir_app::commands::WriteRefusal::Patrons(PatronRefusal::FieldPrintedOnCards {
+                    designs: 1
+                })
+            ))
+        ),
+        "{off:?}"
+    );
+    let delete = store
+        .submit(WriteCommand::Patrons(PatronCommand::ChangeField(Box::new(
+            FieldChange::Delete(field),
+        ))))
+        .unwrap()
+        .wait();
+    assert!(delete.is_err(), "{delete:?}");
+    change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::Delete {
+            id: designed,
+            row_version: 1,
+        }),
     )
     .unwrap();
-    assert!(change(&store, staff, command()).is_ok());
+    field_change(false).unwrap();
+}
+
+fn turma() -> PatronFieldSpec {
+    PatronFieldSpec {
+        name: "Turma".to_owned(),
+        kind: FieldKind::Text,
+        repeatable: false,
+        unique: false,
+        required: false,
+        category: None,
+        opac_shown: false,
+        searchable: false,
+        printed_on_cards: false,
+    }
 }
