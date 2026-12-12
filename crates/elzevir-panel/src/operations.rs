@@ -272,8 +272,8 @@ pub struct Operations {
     pub recovery_result: Option<(String, &'static str)>,
     /// Last failed recovery still eligible for explicit review and retry.
     pub recovery_retry: Option<crate::CloudOperation>,
-    /// Authorized destination for copies of daily local backups.
-    pub daily_webdav: Option<String>,
+    /// Authorized destination and byte limit for daily local backups.
+    pub daily_webdav: Option<(String, u64)>,
     /// Optional manual `WebDAV` destination (display name and identity).
     pub object_destination: Option<(String, String)>,
     /// Completed validation awaiting review.

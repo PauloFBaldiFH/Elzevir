@@ -60,3 +60,17 @@ For initial WebDAV setup in Schedules, the limited worker checks folder metadata
 over HTTPS before publishing the account and private credential. It refuses to
 replace existing settings. A successful read check enables manual use only.
 Daily copies require separate confirmation and uploads require digest verification.
+
+OpenDAL WebDAV copies up to 8 MiB retain their original SHA-256 object name.
+Larger files up to 8 GiB use ordered 8 MiB objects named
+`<sha256>.v1.<zero-based index>`. After reading the parts back in order and
+matching the full SHA-256, the sender publishes and checks `<sha256>.parts-v1`
+containing the decimal byte count. A retry of the same file reads existing
+parts and sends only missing ones. A partial transfer can leave parts on the
+server. Recovery checks the count and the complete digest before publishing
+the local file. Existing daily authorizations keep their 8 MiB limit until the
+operator pauses and enables WebDAV again. Remote cleanup remains manual.
+When the recovered path does not fit on one line, the panel prioritizes the
+result and the archive filename, including its extension.
+Upload preparation uses an anonymous temporary file so termination during
+a transfer does not strand an extra archive in the institution directory.
