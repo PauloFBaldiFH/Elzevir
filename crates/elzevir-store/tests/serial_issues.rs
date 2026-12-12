@@ -89,6 +89,7 @@ fn subscribe(library: &Library, frequency: FrequencyId) -> SubscriptionId {
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     };
     let command = SubscriptionCommand::Create {
         draft: Box::new(draft),
@@ -553,7 +554,10 @@ fn the_migration_keeps_the_issues_and_lets_subscription_editors_receive() {
              VALUES (5, 1, 'expected', '2026-01-15', '2026-01-15', 1, 0, 0);
          DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
          DROP TABLE subscription_history; DROP TABLE instance_parts; DROP TABLE part_keys;
-         DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 143;",
+         DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs;
+         ALTER TABLE subscriptions DROP COLUMN manual_history;
+         ALTER TABLE subscriptions DROP COLUMN staff_issue_count;
+         ALTER TABLE subscriptions DROP COLUMN opac_issue_count; PRAGMA user_version = 143;",
     )
     .unwrap();
     drop(db);
@@ -934,4 +938,47 @@ fn a_change_adds_its_unexpected_issue_after_the_others_or_writes_nothing() {
         panic!("expected an added issue");
     };
     assert_eq!(lists(&library, id).1, "Especial");
+}
+
+#[test]
+fn manual_history_keeps_the_lists_but_an_added_issue_still_joins_them() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    receive(&library, id, "No. 1");
+    library
+        .db
+        .execute(
+            "UPDATE subscriptions SET manual_history = 1 WHERE id = ?1",
+            [id.0],
+        )
+        .unwrap();
+    // Changing and deleting issues leave the lists (Koha: `ModSerialStatus`, `DelIssue`).
+    receive(&library, id, "No. 2");
+    let current = expected(&library, id);
+    change_one(
+        &library,
+        id,
+        &current,
+        edit(
+            "No. 3",
+            current.planned,
+            IssueState::Missing(Missing::Plain),
+        ),
+        0,
+    )
+    .unwrap();
+    assert_eq!(lists(&library, id), ("No. 1".to_owned(), String::new()));
+    // An issue added by hand still joins them, as Koha's `NewIssue` ignores the flag.
+    send(
+        &library,
+        IssueCommand::Add {
+            subscription: id,
+            edit: edit("Suplemento", Some(date(2026, 4, 2)), IssueState::Arrived),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        lists(&library, id),
+        ("No. 1; Suplemento".to_owned(), String::new())
+    );
 }

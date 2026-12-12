@@ -96,6 +96,7 @@ fn draft() -> SubscriptionDraft {
         pattern: NUMBER,
         language: Some(SubscriptionLanguage::Portuguese),
         terms: terms(date(2026, 1, 15)),
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     }
 }
 

@@ -700,7 +700,10 @@ impl WriteCommand {
             Self::Subscriptions(
                 SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. },
             ) => Permission::CreateSubscriptions,
-            Self::Subscriptions(SubscriptionCommand::Edit { .. }) => Permission::EditSubscriptions,
+            // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4).
+            Self::Subscriptions(
+                SubscriptionCommand::Edit { .. } | SubscriptionCommand::EditHistory { .. },
+            ) => Permission::EditSubscriptions,
             Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
                 Permission::DeleteSubscriptions
             }

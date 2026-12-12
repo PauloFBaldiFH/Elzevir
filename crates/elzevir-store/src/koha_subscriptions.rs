@@ -7,8 +7,8 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::KohaSubscription;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscriptions::{
-    SubscriptionDraft, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, SwitchMissing,
-    UnmappedTypes,
+    HistorySettings, SubscriptionDraft, SubscriptionId, SubscriptionOutput, SubscriptionRefusal,
+    SwitchMissing, UnmappedTypes,
 };
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
@@ -108,6 +108,7 @@ fn draft(connection: &Connection, koha: &KohaSubscription) -> Written<Subscripti
         pattern: PatternId(pattern),
         language: koha.language,
         terms: koha.terms.clone(),
+        history: HistorySettings::default(),
     })
 }
 

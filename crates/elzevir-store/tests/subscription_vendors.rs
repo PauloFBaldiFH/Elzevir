@@ -74,6 +74,7 @@ fn draft(vendor: Option<VendorId>) -> SubscriptionDraft {
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     }
 }
 
