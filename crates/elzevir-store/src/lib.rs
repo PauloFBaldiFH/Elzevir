@@ -81,6 +81,7 @@ mod host_links;
 mod host_view;
 mod hub_series;
 mod import;
+mod instance_deletion;
 mod instance_move;
 mod inventory;
 mod item_deletion;
