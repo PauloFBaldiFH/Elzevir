@@ -6,7 +6,7 @@
 use super::{Across, Arrangement, Design, Down, Face, FontFamily, Measure, Part, Style};
 use crate::length::Length;
 use crate::print_sheet::{Adjustment, LabelBox, Sheet};
-use crate::symbology::{QUIET_ZONE, SymbolRefusal};
+use crate::symbology::{QUIET_ZONE, Symbol, SymbolRefusal};
 
 /// The narrowest bar most scanners read, 0.19 mm (item 44).
 pub const NARROWEST_BAR: Length = Length::from_micrometres(190);
@@ -281,21 +281,10 @@ impl<'a, M: Measure + ?Sized> Layout<'a, M> {
             Across::Centre => left + (right - left - width) / 2,
             Across::Right => right - width,
         };
-        let modules = i64::from(symbol.modules());
-        let at = |module: i64| x + rounded(width * module, modules);
-        if width < NARROWEST_BAR.micrometres() * modules {
+        if width < NARROWEST_BAR.micrometres() * i64::from(symbol.modules()) {
             warnings.push(PlanWarning::NarrowBars);
         }
-        let mut bars = Vec::new();
-        let mut module = i64::from(QUIET_ZONE);
-        for (element, run) in symbol.widths.iter().enumerate() {
-            let end = module + i64::from(*run);
-            if element % 2 == 0 {
-                let start = at(module);
-                bars.push((micrometres(start), micrometres(at(end) - start)));
-            }
-            module = end;
-        }
+        let bars = lay_bars(&symbol, x, width);
         let (height, _) = self.barcode_heights();
         // The ascent at 72 points is one inch of size; scaled to the text's size.
         let ascent = rounded(
@@ -386,13 +375,31 @@ impl<'a, M: Measure + ?Sized> Layout<'a, M> {
     }
 }
 
+/// Each bar of `symbol` in a block `width` wide starting at `x`, quiet zones included:
+/// its start across the page and its width, every edge rounded to the micrometre.
+pub(crate) fn lay_bars(symbol: &Symbol, x: i64, width: i64) -> Vec<(Length, Length)> {
+    let modules = i64::from(symbol.modules());
+    let at = |module: i64| x + rounded(width * module, modules);
+    let mut bars = Vec::new();
+    let mut module = i64::from(QUIET_ZONE);
+    for (element, run) in symbol.widths.iter().enumerate() {
+        let end = module + i64::from(*run);
+        if element % 2 == 0 {
+            let start = at(module);
+            bars.push((micrometres(start), micrometres(at(end) - start)));
+        }
+        module = end;
+    }
+    bars
+}
+
 /// `thousandths` of `length`, rounded half away from zero.
-fn share(length: i64, thousandths: u16) -> i64 {
+pub(crate) fn share(length: i64, thousandths: u16) -> i64 {
     rounded(length * i64::from(thousandths), 1_000)
 }
 
 /// `numerator / denominator` rounded half away from zero, for a positive denominator.
-fn rounded(numerator: i64, denominator: i64) -> i64 {
+pub(crate) fn rounded(numerator: i64, denominator: i64) -> i64 {
     let half = denominator / 2;
     if numerator >= 0 {
         (numerator + half) / denominator

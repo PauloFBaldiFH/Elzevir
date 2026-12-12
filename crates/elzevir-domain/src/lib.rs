@@ -10,6 +10,7 @@ pub mod barcode;
 pub mod calendar;
 pub mod call_number;
 pub mod capture;
+pub mod card_design;
 pub mod catalog;
 pub mod checkin;
 pub mod checkout;
