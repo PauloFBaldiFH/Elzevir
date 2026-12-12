@@ -131,7 +131,8 @@ pub use serials::issues::{
     KohaSerialItemRow, KohaSerialRow,
 };
 pub use serials::subscriptions::{
-    KohaHistoryCells, KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
+    KohaAlert, KohaAlertRow, KohaHistoryCells, KohaSubscription, KohaSubscriptionRow,
+    SubscriptionLeftOut, SubscriptionsRead,
 };
 pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
@@ -513,6 +514,8 @@ pub struct KohaPlan {
     pub serial_patterns: Vec<KohaPatternRow>,
     /// The serial subscriptions (subscriptions.md, item 25).
     pub subscriptions: Vec<KohaSubscriptionRow>,
+    /// The patrons' new-issue alert requests (history-and-alerts.md, item 30).
+    pub serial_alerts: Vec<KohaAlertRow>,
     /// The issues of the subscriptions (receiving.md, item 24).
     pub serials: Vec<KohaSerialRow>,
     /// The links of Items to issues (receiving.md, item 24.3).
@@ -662,6 +665,7 @@ pub fn plan_with(
     uploads::read(&tables.rows, &mut plan);
     serials::read(&tables.rows, &mut plan);
     serials::subscriptions::read(&tables.rows, &mut plan);
+    serials::subscriptions::alerts::read(&tables.rows, &mut plan);
     serials::issues::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
     currencies::read(&tables.rows, &mut plan);

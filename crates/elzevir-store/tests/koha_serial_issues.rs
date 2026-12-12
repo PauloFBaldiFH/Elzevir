@@ -128,6 +128,7 @@ fn institution(plan: &KohaPlan) -> (tempfile::TempDir, ElzevirStore, Connection,
             .submit(WriteCommand::Subscriptions(
                 SubscriptionCommand::MigrateKoha {
                     subscription: Box::new(subscription),
+                    at: jiff::Timestamp::UNIX_EPOCH,
                 },
             ))
             .unwrap()

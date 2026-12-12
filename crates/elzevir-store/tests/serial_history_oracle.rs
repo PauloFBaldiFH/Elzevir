@@ -248,6 +248,7 @@ fn library(
             &store,
             WriteCommand::Subscriptions(SubscriptionCommand::MigrateKoha {
                 subscription: Box::new(subscription),
+                at: jiff::Timestamp::UNIX_EPOCH,
             }),
         ) else {
             panic!("subscription {label} did not come")
