@@ -975,6 +975,29 @@ library-image-error-not-an-image = O arquivo não é uma imagem PNG ou JPEG, ou 
 library-image-error-pixels = A imagem tem { $width } × { $height } pixels; o máximo é 4.000 em cada direção.
 library-image-error-unknown = Esta imagem não existe mais.
 library-image-error-too-many = A biblioteca já guarda 50 imagens, contando as aposentadas. Apague uma antes de adicionar outra.
+library-images-designs = Modelos de carteirinha
+library-images-used-by = { $designs ->
+    [0] Nenhum modelo de carteirinha a usa.
+    [one] Um modelo de carteirinha a usa.
+   *[other] { $designs } modelos de carteirinha a usam.
+}
+library-image-error-in-use = { $designs ->
+    [one] Um modelo de carteirinha usa esta imagem, por isso ela não pode ser apagada. Aposente-a, ou tire-a do modelo antes.
+   *[other] { $designs } modelos de carteirinha usam esta imagem, por isso ela não pode ser apagada. Aposente-a, ou tire-a dos modelos antes.
+}
+card-design-factory-patron_card = Carteirinha do leitor
+card-design-error-no-elements = Um modelo de carteirinha precisa de pelo menos um elemento.
+card-design-error-too-many-elements = Um modelo de carteirinha tem no máximo 20 elementos.
+card-design-error-too-many-of-kind = Um modelo de carteirinha tem no máximo 12 textos, um código de barras e 4 imagens.
+card-design-error-range = Um número está fora da faixa permitida.
+card-design-error-length = Uma medida é negativa ou passa de 1 metro, ou uma largura ou altura é zero.
+card-design-error-no-parts = Um texto precisa de pelo menos uma parte.
+card-design-error-too-many-parts = Um texto tem no máximo 6 partes.
+card-design-error-fixed-text = Um texto fixo precisa de 1 a 200 caracteres.
+card-design-error-image-retired = Essa imagem está aposentada; reative-a para colocá-la num modelo.
+card-design-error-unknown = Este modelo de carteirinha não existe mais.
+card-design-error-sheet-kind = A folha preferida de um modelo de carteirinha precisa ser uma folha de carteirinhas.
+card-design-error-field = Um campo adicional não é impresso na carteirinha ou não existe mais.
 label-batches-title = Lotes
 label-batches-hint = Um lote guarda exemplares para imprimir as etiquetas depois: os livros catalogados na semana, uma doação, uma estante que vai ganhar etiquetas novas. Montar e imprimir lotes exige a permissão de catalogação.
 label-batches-new = Novo lote

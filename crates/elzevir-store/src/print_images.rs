@@ -173,13 +173,17 @@ fn set_state(
     })
 }
 
-/// Deletes an image (item 9).
+/// Deletes an image no card design places (item 9).
 fn delete(
     connection: &Connection,
     id: LibraryImageId,
     row_version: i64,
 ) -> Checked<PrintSettingsOutput> {
     current(connection, id, row_version)?;
+    let designs = crate::card_designs::placing_image(connection, id).map_err(storage)?;
+    if designs > 0 {
+        return Err(refused(PrintSettingsRefusal::ImageInUse { designs }));
+    }
     connection
         .execute("DELETE FROM print_images WHERE id = ?1", [id.0])
         .map_err(storage)?;
@@ -199,11 +203,22 @@ fn kind_at(row: &Row<'_>, column: usize) -> Result<LibraryImageType, rusqlite::E
     LibraryImageType::from_media_type(&code).ok_or_else(|| unknown_code(column, &code))
 }
 
-const ALL: &str = "SELECT id, row_version, name, state, media_type, length(bytes), width, height
-     FROM print_images ORDER BY name, id";
+/// The columns of a listed image; the last counts the card designs that place it, with
+/// the query of [`crate::card_designs::PLACING_IMAGE`] on this row.
+macro_rules! image_columns {
+    () => {
+        "SELECT i.id, i.row_version, i.name, i.state, i.media_type, length(i.bytes), i.width,
+             i.height,
+             (SELECT count(*) FROM card_designs d
+              WHERE EXISTS (SELECT 1 FROM json_each(d.design, '$.elements') e
+                            WHERE json_extract(e.value, '$.Image.image') = i.id))
+         FROM print_images i"
+    };
+}
 
-const ONE: &str = "SELECT id, row_version, name, state, media_type, length(bytes), width, height
-     FROM print_images WHERE id = ?1";
+const ALL: &str = concat!(image_columns!(), " ORDER BY i.name, i.id");
+
+const ONE: &str = concat!(image_columns!(), " WHERE i.id = ?1");
 
 fn image_row(row: &Row<'_>) -> Result<StoredImage, rusqlite::Error> {
     let state: String = row.get(3)?;
@@ -216,6 +231,7 @@ fn image_row(row: &Row<'_>) -> Result<StoredImage, rusqlite::Error> {
         bytes: row.get(5)?,
         width: row.get(6)?,
         height: row.get(7)?,
+        designs: row.get(8)?,
     })
 }
 

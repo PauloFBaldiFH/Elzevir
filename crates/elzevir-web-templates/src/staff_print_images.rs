@@ -23,6 +23,8 @@ pub struct ImageRow {
     pub size: String,
     /// Whether it is retired.
     pub retired: bool,
+    /// How many card designs place it.
+    pub uses: String,
 }
 
 /// What a stored image's form shows of its file (item 10).
@@ -34,6 +36,8 @@ pub struct ImageFacts {
     pub summary: String,
     /// Whether it is retired.
     pub retired: bool,
+    /// How many card designs place it, as shown; deleting is refused while any does.
+    pub uses: String,
 }
 
 /// The form of one library image (items 8 and 9).

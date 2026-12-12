@@ -6,6 +6,7 @@
 //! text are checked here, and the writer checks what needs the store: names already taken,
 //! the version read, and rows in use.
 
+use elzevir_domain::card_design::CardRefusal;
 use elzevir_domain::label_design::DesignRefusal;
 use elzevir_domain::length::{Length, LengthUnit};
 use elzevir_domain::print_sheet::{
@@ -249,6 +250,8 @@ pub enum PrintSettingsCommand {
     },
     /// Adds, changes or deletes a library image (patron-cards.md, items 7 to 9).
     Image(ImageCommand),
+    /// Adds, changes or deletes a card design (patron-cards.md, items 11 to 22).
+    CardDesign(CardDesignCommand),
 }
 
 impl PrintSettingsCommand {
@@ -271,6 +274,7 @@ impl PrintSettingsCommand {
             Self::DeleteDesign { .. } => "labels.delete_design",
             Self::SetPrintDefaults { .. } => "labels.set_print_defaults",
             Self::Image(command) => command.kind(),
+            Self::CardDesign(command) => command.kind(),
         }
     }
 }
@@ -364,6 +368,15 @@ pub enum PrintSettingsOutput {
     },
     /// The library image is gone.
     ImageDeleted(LibraryImageId),
+    /// The card design is saved, at this version.
+    CardDesignSaved {
+        /// The design.
+        id: CardDesignId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The card design is gone.
+    CardDesignDeleted(CardDesignId),
 }
 
 /// A problem with one field of a sheet or adjustment form (items 10, 12 and 15).
@@ -390,6 +403,9 @@ pub enum FieldProblem {
     /// A label design breaks a rule of item 35.
     #[error("the design breaks a rule: {0:?}")]
     Design(DesignRefusal),
+    /// A card design breaks a rule of patron-cards.md, item 18.
+    #[error("the card design breaks a rule: {0:?}")]
+    Card(CardRefusal),
 }
 
 impl FieldProblem {
@@ -409,6 +425,7 @@ impl FieldProblem {
             Self::Geometry(SheetRefusal::PaddingTooLarge(_)) => "print-sheet-error-padding",
             Self::Adjustment(AdjustmentRefusal(_)) => "print-adjustment-error-range",
             Self::Design(refusal) => designs::refusal_key(refusal),
+            Self::Card(refusal) => cards::refusal_key(refusal),
         }
     }
 }
@@ -452,8 +469,9 @@ pub enum PrintSettingsRefusal {
     /// The sheet is retired and was not the design's already (item 18).
     #[error("the sheet {} is retired", .0.0)]
     RetiredSheet(SheetId),
-    /// Label designs name the sheet, so it cannot be deleted (items 19 and 38).
-    #[error("{designs} label designs name the sheet")]
+    /// Label or card designs name the sheet, so it cannot be deleted (items 19 and 38;
+    /// patron-cards.md, item 22).
+    #[error("{designs} designs name the sheet")]
     SheetInUse {
         /// How many designs name it.
         designs: usize,
@@ -468,6 +486,26 @@ pub enum PrintSettingsRefusal {
     /// The library keeps [`MAX_LIBRARY_IMAGES`] images already (patron-cards.md, item 8).
     #[error("the library keeps {MAX_LIBRARY_IMAGES} images already")]
     TooManyImages,
+    /// Card designs place the image, so it cannot be deleted (patron-cards.md, item 9).
+    #[error("{designs} card designs place the image")]
+    ImageInUse {
+        /// How many designs place it.
+        designs: usize,
+    },
+    /// The image is retired and the design did not place it already (patron-cards.md,
+    /// item 9).
+    #[error("the library image {} is retired", .0.0)]
+    RetiredImage(LibraryImageId),
+    /// No card design has this number.
+    #[error("there is no card design {}", .0.0)]
+    UnknownCardDesign(CardDesignId),
+    /// A card design's preferred sheet must be a cards sheet (patron-cards.md, item 18).
+    #[error("the sheet {} is not a cards sheet", .0.0)]
+    NotCardsSheet(SheetId),
+    /// A part names an additional patron field that is not printed on cards or no longer
+    /// exists (patron-cards.md, items 15 and 18).
+    #[error("the additional patron field {0} is not printed on cards")]
+    FieldNotPrinted(i64),
 }
 
 impl PrintSettingsRefusal {
@@ -490,6 +528,11 @@ impl PrintSettingsRefusal {
             Self::PrintDefault => "print-settings-error-default",
             Self::UnknownImage(_) => "library-image-error-unknown",
             Self::TooManyImages => "library-image-error-too-many",
+            Self::ImageInUse { .. } => "library-image-error-in-use",
+            Self::RetiredImage(_) => "card-design-error-image-retired",
+            Self::UnknownCardDesign(_) => "card-design-error-unknown",
+            Self::NotCardsSheet(_) => "card-design-error-sheet-kind",
+            Self::FieldNotPrinted(_) => "card-design-error-field",
         }
     }
 }
@@ -612,7 +655,7 @@ pub struct StoredSheet {
     pub state: RowState,
     /// Its fields; a `None` name means the factory name.
     pub fields: SheetFields,
-    /// How many label designs name it as their preferred sheet (batches come in part c).
+    /// How many label and card designs name it as their preferred sheet.
     pub uses: u32,
 }
 
@@ -671,6 +714,20 @@ pub trait PrintSettings: Send + Sync {
     /// [`PrintSettingsError::Unavailable`] when storage fails.
     fn design(&self, id: DesignId) -> Result<Option<StoredDesign>, PrintSettingsError>;
 
+    /// Every card design, by name without regard to case (a factory name sorts by its
+    /// code), then by number (patron-cards.md, item 25).
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn card_designs(&self) -> Result<Vec<StoredCardDesign>, PrintSettingsError>;
+
+    /// One card design, or `None` when there is no such design.
+    ///
+    /// # Errors
+    /// [`PrintSettingsError::Unavailable`] when storage fails.
+    fn card_design(&self, id: CardDesignId)
+    -> Result<Option<StoredCardDesign>, PrintSettingsError>;
+
     /// Every library image, without its bytes, by name without regard to case, then by
     /// number (patron-cards.md, item 10).
     ///
@@ -701,9 +758,13 @@ pub trait PrintSettings: Send + Sync {
     ) -> Result<PrintSettingsOutput, PrintSettingsError>;
 }
 
+mod cards;
 mod designs;
 mod images;
 
+pub use cards::{
+    CardDesignCommand, CardDesignFields, CardDesignId, FactoryCardDesign, StoredCardDesign,
+};
 pub use designs::{DesignFields, DesignId, FactoryDesign, StoredDesign};
 pub use images::{
     AuditedFile, ImageCommand, ImageFile, ImageFileProblem, LibraryImageId, LibraryImageType,
