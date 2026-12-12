@@ -19,6 +19,10 @@ pub(crate) enum Task {
         options: elzevir_panel::BackupOptions,
     },
     ConfigureCloud,
+    ScheduledWebdav {
+        archive: String,
+        binding: String,
+    },
     CloudBackup {
         plan: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -419,7 +423,12 @@ impl Client {
                 } else {
                     State::Failed
                 };
-                if entry.state == State::Failed && matches!(job.task, Task::ConfigureCloud) {
+                if entry.state == State::Failed
+                    && matches!(
+                        job.task,
+                        Task::ConfigureCloud | Task::ScheduledWebdav { .. }
+                    )
+                {
                     entry.storage_failure = result
                         .as_ref()
                         .err()
@@ -484,6 +493,16 @@ impl Client {
                     Arc::clone(&control),
                 )?;
             }
+            Task::ScheduledWebdav { archive, binding } => {
+                let progress: crate::process_runner::Progress =
+                    Arc::new(move |_| crate::cancellation::check(&control));
+                crate::object_storage::send_daily(
+                    &self.0.directory,
+                    archive,
+                    binding,
+                    Some(&progress),
+                )?;
+            }
             Task::ConfigureCloud => {
                 crate::cloud::execute_queued(&self.0.directory, &job.id, Arc::clone(&control))?;
             }
@@ -539,17 +558,27 @@ fn claim_due(
         None
     };
     if let Some(task) = task {
-        push(
-            history,
-            Job {
-                id: archive::identifier()?,
-                task,
-                phase: None,
-                storage_failure: None,
-                state: State::Queued,
-                at: at.to_string(),
-            },
-        );
+        let id = archive::identifier()?;
+        let upload = if matches!(task, Task::Backup { .. }) {
+            crate::object_storage::daily_binding(directory).map(|binding| Task::ScheduledWebdav {
+                archive: id.clone(),
+                binding,
+            })
+        } else {
+            None
+        };
+        let queued = |id, task| Job {
+            id,
+            task,
+            phase: None,
+            storage_failure: None,
+            state: State::Queued,
+            at: at.to_string(),
+        };
+        push(history, queued(id, task));
+        if let Some(upload) = upload {
+            push(history, queued(archive::identifier()?, upload));
+        }
         save_history(directory, history)?;
     }
     Ok(())
@@ -570,6 +599,52 @@ fn retain(directory: &Path, history: &History, keep: u16) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn daily_webdav_copy_is_explicit_and_bound_to_the_local_job() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = "2026-12-11T08:00:00Z".parse().unwrap();
+        let policy = Policy {
+            daily: Some(crate::operations_config::Daily {
+                hour: 7,
+                minute: 0,
+                time_zone: "UTC".into(),
+            }),
+            ..Policy::default()
+        };
+        for enabled in [false, true] {
+            let mut settings =
+                serde_json::json!({"endpoint":"https://example.org/dav","username":"library"});
+            if enabled {
+                settings["copy_daily_backups"] = true.into();
+            }
+            std::fs::write(dir.path().join("object-storage.json"), settings.to_string()).unwrap();
+            let mut history = History::default();
+            claim_due(dir.path(), &mut history, &policy, at).unwrap();
+            let mut history = read_history(dir.path()).unwrap();
+            claim_due(dir.path(), &mut history, &policy, at).unwrap();
+            assert_eq!(history.jobs.len(), if enabled { 2 } else { 1 });
+            assert!(matches!(history.jobs[0].task, Task::Backup { .. }));
+            if enabled {
+                let Task::ScheduledWebdav { archive, binding } = &history.jobs[1].task else {
+                    panic!("expected an independent upload request");
+                };
+                assert_eq!(archive, &history.jobs[0].id);
+                assert_eq!(
+                    Some(binding.clone()),
+                    crate::object_storage::daily_binding(dir.path())
+                );
+                settings["copy_daily_backups"] = false.into();
+                std::fs::write(dir.path().join("object-storage.json"), settings.to_string())
+                    .unwrap();
+                assert!(
+                    crate::object_storage::send_daily(dir.path(), archive, binding, None)
+                        .unwrap_err()
+                        .contains("authorization")
+                );
+            }
+        }
+    }
+
     #[test]
     fn storage_failure_history_uses_only_known_codes() {
         let record = serde_json::json!({"id":"test", "task":{"type":"configure_cloud"},
