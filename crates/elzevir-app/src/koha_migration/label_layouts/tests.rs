@@ -145,7 +145,7 @@ fn every_column_is_fitted() {
             bold_italic(vec![Part::Title, Part::MainContributor]),
         ]
     );
-    assert_eq!(read.card_layouts, 1);
+    assert_eq!(read.left.iter().filter(|row| row.koha_id == 9).count(), 0);
 }
 
 #[test]
