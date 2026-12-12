@@ -1,0 +1,206 @@
+pref	item-level_itypes	1
+name	branch	FICA	Biblioteca Fictícia A
+name	branch	FICB	Biblioteca Fictícia B
+name	itemtype	FICL	Livro fictício
+name	itemtype	FICR	Referência fictícia
+name	LOC	FICEST	Estante fictícia
+name	CCODE	FICCOL	Coleção fictícia
+item	FICT-T1	FICL
+item	FICT-T2	FICR
+marcxml	 <record xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.loc.gov/MARC21/slim http://www.loc.gov/standards/marcxml/schema/MARC21slim.xsd" xmlns="http://www.loc.gov/MARC21/slim"><leader>00452nam a2200157 a 4500</leader><controlfield tag="001">22580</controlfield><controlfield tag="005">20261212092016.0</controlfield><datafield tag="020" ind1=" " ind2=" "><subfield code="a">9788500000000</subfield></datafield><datafield tag="100" ind1="1" ind2=" "><subfield code="a">Silva, Ana Fictícia,</subfield><subfield code="d">1950-</subfield></datafield><datafield tag="245" ind1="1" ind2="0"><subfield code="a">Livro fictício de etiquetas :</subfield><subfield code="b">um estudo inventado /</subfield><subfield code="c">Ana Fictícia Silva.</subfield></datafield><datafield tag="260" ind1=" " ind2=" "><subfield code="a">Curitiba :</subfield><subfield code="b">Editora Fictícia,</subfield><subfield code="c">2020.</subfield></datafield><datafield tag="300" ind1=" " ind2=" "><subfield code="a">120 p. :</subfield><subfield code="b">il. ;</subfield><subfield code="c">21 cm.</subfield></datafield><datafield tag="490" ind1="1" ind2=" "><subfield code="a">Coleção Fictícia ;</subfield><subfield code="v">3</subfield></datafield><datafield tag="650" ind1=" " ind2="0"><subfield code="a">Etiquetas.</subfield></datafield><datafield tag="942" ind1=" " ind2=" "><subfield code="c">FICL</subfield></datafield><datafield tag="999" ind1=" " ind2=" "><subfield code="c">22580</subfield><subfield code="d">22580</subfield></datafield><datafield tag="952" ind1=" " ind2=" "><subfield code="0">0</subfield><subfield code="1">0</subfield><subfield code="4">0</subfield><subfield code="6">869_300000000000000_S586L</subfield><subfield code="7">0</subfield><subfield code="8">FICCOL</subfield><subfield code="9">31961</subfield><subfield code="a">FICA</subfield><subfield code="b">FICA</subfield><subfield code="c">FICEST</subfield><subfield code="d">2026-01-15</subfield><subfield code="i">T-1</subfield><subfield code="l">0</subfield><subfield code="o">869.3 S586l</subfield><subfield code="p">FICT-T1</subfield><subfield code="r">2026-12-12 09:20:16</subfield><subfield code="t">ex. 1</subfield><subfield code="w">2026-12-12</subfield><subfield code="y">FICL</subfield></datafield><datafield tag="952" ind1=" " ind2=" "><subfield code="0">0</subfield><subfield code="1">0</subfield><subfield code="4">0</subfield><subfield code="6">869_300000000000000_S586L</subfield><subfield code="7">0</subfield><subfield code="9">31962</subfield><subfield code="a">FICB</subfield><subfield code="b">FICB</subfield><subfield code="d">2026-01-15</subfield><subfield code="l">0</subfield><subfield code="o">869.3 S586l</subfield><subfield code="p">FICT-T2</subfield><subfield code="r">2026-12-12 09:20:16</subfield><subfield code="t">ex. 2</subfield><subfield code="w">2026-12-12</subfield><subfield code="y">FICR</subfield></datafield></record> 
+item	FICT-T3	FICR
+marcxml	 <record xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.loc.gov/MARC21/slim http://www.loc.gov/standards/marcxml/schema/MARC21slim.xsd" xmlns="http://www.loc.gov/MARC21/slim"><leader>00305nam a2200133 a 4500</leader><controlfield tag="001">22581</controlfield><controlfield tag="005">20261212092016.0</controlfield><datafield tag="022" ind1=" " ind2=" "><subfield code="a">0000-0000</subfield></datafield><datafield tag="110" ind1="2" ind2=" "><subfield code="a">Sociedade Fictícia de Leitura.</subfield></datafield><datafield tag="245" ind1="0" ind2="0"><subfield code="a">Boletim fictício</subfield></datafield><datafield tag="264" ind1=" " ind2="1"><subfield code="a">Londrina</subfield><subfield code="b">Sociedade Fictícia</subfield><subfield code="c">2024</subfield></datafield><datafield tag="300" ind1=" " ind2=" "><subfield code="a">48 p.</subfield></datafield><datafield tag="942" ind1=" " ind2=" "><subfield code="c">FICR</subfield></datafield><datafield tag="999" ind1=" " ind2=" "><subfield code="c">22581</subfield><subfield code="d">22581</subfield></datafield><datafield tag="952" ind1=" " ind2=" "><subfield code="0">0</subfield><subfield code="1">0</subfield><subfield code="4">0</subfield><subfield code="6">050_000000000000000_S678B</subfield><subfield code="7">0</subfield><subfield code="9">31963</subfield><subfield code="a">FICA</subfield><subfield code="b">FICA</subfield><subfield code="d">2026-01-15</subfield><subfield code="l">0</subfield><subfield code="o">050 S678b</subfield><subfield code="p">FICT-T3</subfield><subfield code="r">2026-12-12 09:20:16</subfield><subfield code="w">2026-12-12</subfield><subfield code="y">FICR</subfield></datafield></record> 
+item	FICT-T4	FICL
+marcxml	 <record xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.loc.gov/MARC21/slim http://www.loc.gov/standards/marcxml/schema/MARC21slim.xsd" xmlns="http://www.loc.gov/MARC21/slim"><leader>00133nam a2200073 a 4500</leader><controlfield tag="001">22582</controlfield><controlfield tag="005">20261212092016.0</controlfield><datafield tag="245" ind1="0" ind2="0"><subfield code="a">Só um título</subfield></datafield><datafield tag="999" ind1=" " ind2=" "><subfield code="c">22582</subfield><subfield code="d">22582</subfield></datafield><datafield tag="952" ind1=" " ind2=" "><subfield code="0">0</subfield><subfield code="1">0</subfield><subfield code="4">0</subfield><subfield code="7">0</subfield><subfield code="9">31964</subfield><subfield code="a">FICA</subfield><subfield code="b">FICA</subfield><subfield code="d">2026-01-15</subfield><subfield code="l">0</subfield><subfield code="p">FICT-T4</subfield><subfield code="r">2026-12-12 09:20:16</subfield><subfield code="w">2026-12-12</subfield><subfield code="y">FICL</subfield></datafield></record> 
+token	FICT-T1	branchname	Biblioteca Fictícia A	Biblioteca Fictícia A
+token	FICT-T1	homebranch_description	Biblioteca Fictícia A	Biblioteca Fictícia A
+token	FICT-T1	title	Livro fictício de etiquetas :	Livro fictício de etiquetas :
+token	FICT-T1	245a	Livro fictício de etiquetas :	Livro fictício de etiquetas :
+token	FICT-T1	subtitle	um estudo inventado 	um estudo inventado /
+token	FICT-T1	245b	um estudo inventado 	um estudo inventado /
+token	FICT-T1	author	Silva, Ana Fictícia,	Silva, Ana Fictícia,
+token	FICT-T1	100a	Silva, Ana Fictícia,	Silva, Ana Fictícia,
+token	FICT-T1	110a		
+token	FICT-T1	100d	1950-	1950-
+token	FICT-T1	itemcallnumber	869.3 S586l	869.3 S586l
+token	FICT-T1	callnumber	869.3 S586l	869.3 S586l
+token	FICT-T1	952o		
+token	FICT-T1	seriestitle	Coleção Fictícia ;	Coleção Fictícia ;
+token	FICT-T1	490a	Coleção Fictícia ;	Coleção Fictícia ;
+token	FICT-T1	volume	3	3
+token	FICT-T1	490v	3	3
+token	FICT-T1	place	Curitiba :	Curitiba :
+token	FICT-T1	260a	Curitiba :	Curitiba :
+token	FICT-T1	264a		
+token	FICT-T1	publishercode	Editora Fictícia,	Editora Fictícia,
+token	FICT-T1	260b	Editora Fictícia,	Editora Fictícia,
+token	FICT-T1	264b		
+token	FICT-T1	publicationyear		
+token	FICT-T1	copyrightdate	2020	2020
+token	FICT-T1	260c	2020.	2020.
+token	FICT-T1	264c		
+token	FICT-T1	pages	120 p. :	120 p. :
+token	FICT-T1	300a	120 p. :	120 p. :
+token	FICT-T1	illus	il. ;	il. ;
+token	FICT-T1	300b	il. ;	il. ;
+token	FICT-T1	size	21 cm.	21 cm.
+token	FICT-T1	300c	21 cm.	21 cm.
+token	FICT-T1	isbn	9788500000000	9788500000000
+token	FICT-T1	020a	9788500000000	9788500000000
+token	FICT-T1	issn		
+token	FICT-T1	022a		
+token	FICT-T1	650a	Etiquetas.	Etiquetas.
+token	FICT-T1	itemtype	Livro fictício	Livro fictício
+token	FICT-T1	itype	Livro fictício	Livro fictício
+token	FICT-T1	location	FICEST	FICEST
+token	FICT-T1	location_description	Estante fictícia	Estante fictícia
+token	FICT-T1	permanent_location_description	Estante fictícia	Estante fictícia
+token	FICT-T1	ccode	FICCOL	FICCOL
+token	FICT-T1	ccode_description	Coleção fictícia	Coleção fictícia
+token	FICT-T1	copynumber	ex. 1	ex. 1
+token	FICT-T1	stocknumber	T-1	T-1
+token	FICT-T1	barcode	FICT-T1	FICT-T1
+token	FICT-T2	branchname	Biblioteca Fictícia B	Biblioteca Fictícia B
+token	FICT-T2	homebranch_description	Biblioteca Fictícia B	Biblioteca Fictícia B
+token	FICT-T2	title	Livro fictício de etiquetas :	Livro fictício de etiquetas :
+token	FICT-T2	245a	Livro fictício de etiquetas :	Livro fictício de etiquetas :
+token	FICT-T2	subtitle	um estudo inventado 	um estudo inventado /
+token	FICT-T2	245b	um estudo inventado 	um estudo inventado /
+token	FICT-T2	author	Silva, Ana Fictícia,	Silva, Ana Fictícia,
+token	FICT-T2	100a	Silva, Ana Fictícia,	Silva, Ana Fictícia,
+token	FICT-T2	110a		
+token	FICT-T2	100d	1950-	1950-
+token	FICT-T2	itemcallnumber	869.3 S586l	869.3 S586l
+token	FICT-T2	callnumber	869.3 S586l	869.3 S586l
+token	FICT-T2	952o		
+token	FICT-T2	seriestitle	Coleção Fictícia ;	Coleção Fictícia ;
+token	FICT-T2	490a	Coleção Fictícia ;	Coleção Fictícia ;
+token	FICT-T2	volume	3	3
+token	FICT-T2	490v	3	3
+token	FICT-T2	place	Curitiba :	Curitiba :
+token	FICT-T2	260a	Curitiba :	Curitiba :
+token	FICT-T2	264a		
+token	FICT-T2	publishercode	Editora Fictícia,	Editora Fictícia,
+token	FICT-T2	260b	Editora Fictícia,	Editora Fictícia,
+token	FICT-T2	264b		
+token	FICT-T2	publicationyear		
+token	FICT-T2	copyrightdate	2020	2020
+token	FICT-T2	260c	2020.	2020.
+token	FICT-T2	264c		
+token	FICT-T2	pages	120 p. :	120 p. :
+token	FICT-T2	300a	120 p. :	120 p. :
+token	FICT-T2	illus	il. ;	il. ;
+token	FICT-T2	300b	il. ;	il. ;
+token	FICT-T2	size	21 cm.	21 cm.
+token	FICT-T2	300c	21 cm.	21 cm.
+token	FICT-T2	isbn	9788500000000	9788500000000
+token	FICT-T2	020a	9788500000000	9788500000000
+token	FICT-T2	issn		
+token	FICT-T2	022a		
+token	FICT-T2	650a	Etiquetas.	Etiquetas.
+token	FICT-T2	itemtype	Livro fictício	Livro fictício
+token	FICT-T2	itype	Livro fictício	Livro fictício
+token	FICT-T2	location		
+token	FICT-T2	location_description		
+token	FICT-T2	permanent_location_description		
+token	FICT-T2	ccode		
+token	FICT-T2	ccode_description		
+token	FICT-T2	copynumber	ex. 2	ex. 2
+token	FICT-T2	stocknumber		
+token	FICT-T2	barcode	FICT-T2	FICT-T2
+token	FICT-T3	branchname	Biblioteca Fictícia A	Biblioteca Fictícia A
+token	FICT-T3	homebranch_description	Biblioteca Fictícia A	Biblioteca Fictícia A
+token	FICT-T3	title	Boletim fictício	Boletim fictício
+token	FICT-T3	245a	Boletim fictício	Boletim fictício
+token	FICT-T3	subtitle		
+token	FICT-T3	245b		
+token	FICT-T3	author	Sociedade Fictícia de Leitura.	Sociedade Fictícia de Leitura.
+token	FICT-T3	100a		
+token	FICT-T3	110a	Sociedade Fictícia de Leitura.	Sociedade Fictícia de Leitura.
+token	FICT-T3	100d		
+token	FICT-T3	itemcallnumber	050 S678b	050 S678b
+token	FICT-T3	callnumber	050 S678b	050 S678b
+token	FICT-T3	952o		
+token	FICT-T3	seriestitle		
+token	FICT-T3	490a		
+token	FICT-T3	volume		
+token	FICT-T3	490v		
+token	FICT-T3	place	Londrina	Londrina
+token	FICT-T3	260a		
+token	FICT-T3	264a	Londrina	Londrina
+token	FICT-T3	publishercode	Sociedade Fictícia	Sociedade Fictícia
+token	FICT-T3	260b		
+token	FICT-T3	264b	Sociedade Fictícia	Sociedade Fictícia
+token	FICT-T3	publicationyear		
+token	FICT-T3	copyrightdate	2024	2024
+token	FICT-T3	260c		
+token	FICT-T3	264c	2024	2024
+token	FICT-T3	pages	48 p.	48 p.
+token	FICT-T3	300a	48 p.	48 p.
+token	FICT-T3	illus		
+token	FICT-T3	300b		
+token	FICT-T3	size		
+token	FICT-T3	300c		
+token	FICT-T3	isbn		
+token	FICT-T3	020a		
+token	FICT-T3	issn	0000-0000	0000-0000
+token	FICT-T3	022a	0000-0000	0000-0000
+token	FICT-T3	650a		
+token	FICT-T3	itemtype	Referência fictícia	Referência fictícia
+token	FICT-T3	itype	Referência fictícia	Referência fictícia
+token	FICT-T3	location		
+token	FICT-T3	location_description		
+token	FICT-T3	permanent_location_description		
+token	FICT-T3	ccode		
+token	FICT-T3	ccode_description		
+token	FICT-T3	copynumber		
+token	FICT-T3	stocknumber		
+token	FICT-T3	barcode	FICT-T3	FICT-T3
+token	FICT-T4	branchname	Biblioteca Fictícia A	Biblioteca Fictícia A
+token	FICT-T4	homebranch_description	Biblioteca Fictícia A	Biblioteca Fictícia A
+token	FICT-T4	title	Só um título	Só um título
+token	FICT-T4	245a	Só um título	Só um título
+token	FICT-T4	subtitle		
+token	FICT-T4	245b		
+token	FICT-T4	author		
+token	FICT-T4	100a		
+token	FICT-T4	110a		
+token	FICT-T4	100d		
+token	FICT-T4	itemcallnumber		
+token	FICT-T4	callnumber		
+token	FICT-T4	952o		
+token	FICT-T4	seriestitle		
+token	FICT-T4	490a		
+token	FICT-T4	volume		
+token	FICT-T4	490v		
+token	FICT-T4	place		
+token	FICT-T4	260a		
+token	FICT-T4	264a		
+token	FICT-T4	publishercode		
+token	FICT-T4	260b		
+token	FICT-T4	264b		
+token	FICT-T4	publicationyear		
+token	FICT-T4	copyrightdate		
+token	FICT-T4	260c		
+token	FICT-T4	264c		
+token	FICT-T4	pages		
+token	FICT-T4	300a		
+token	FICT-T4	illus		
+token	FICT-T4	300b		
+token	FICT-T4	size		
+token	FICT-T4	300c		
+token	FICT-T4	isbn		
+token	FICT-T4	020a		
+token	FICT-T4	issn		
+token	FICT-T4	022a		
+token	FICT-T4	650a		
+token	FICT-T4	itemtype		
+token	FICT-T4	itype		
+token	FICT-T4	location		
+token	FICT-T4	location_description		
+token	FICT-T4	permanent_location_description		
+token	FICT-T4	ccode		
+token	FICT-T4	ccode_description		
+token	FICT-T4	copynumber		
+token	FICT-T4	stocknumber		
+token	FICT-T4	barcode	FICT-T4	FICT-T4
