@@ -20,12 +20,14 @@ use elzevir_domain::serial::receiving::{
     next_expected,
 };
 use elzevir_domain::serial::subscription::MAX_NOTE_CHARS;
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::catalog::record_changed;
 use crate::item_deletion;
+use crate::serial_alert_queue::{self, ArrivedIssue};
 use crate::serial_item_making;
 use crate::serial_settings::numbering_pattern;
 use crate::subscription_reads::{frequency_rule, read_subscription};
@@ -85,6 +87,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             carry_notes,
             added,
             items,
+            at,
         } => {
             let receiving = Receiving::open(connection, *subscription)?;
             let run = ChangeRun {
@@ -93,6 +96,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
                 carry_notes: *carry_notes,
                 added: added.as_ref(),
                 previous_loanable: items.previous_loanable,
+                at: at.as_ref(),
             };
             let (next, touched) = receiving.change(&run)?;
             let arriving =
@@ -146,6 +150,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             today,
             planned_today,
             numbering,
+            at,
         } => {
             let receiving = Receiving::open(connection, *subscription)?;
             let run = GenerateRun {
@@ -155,6 +160,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
                 today: *today,
                 planned_today: *planned_today,
                 numbering,
+                at: at.as_ref(),
             };
             IssueOutput::Generated {
                 next: receiving.generate(&run)?,
@@ -184,6 +190,8 @@ struct ChangeRun<'a> {
     carry_notes: bool,
     added: Option<&'a IssueEdit>,
     previous_loanable: bool,
+    /// When the change is made; without it no alert is queued.
+    at: Option<&'a Zoned>,
 }
 
 /// What receiving reads of a subscription: its prediction and numbering pattern.
@@ -388,14 +396,23 @@ impl<'c> Receiving<'c> {
         let mut next = None;
         let mut touched = BTreeSet::new();
         for (change, current) in run.changes.iter().zip(currents) {
+            let mut arrived = None;
             let carried = match &change.action {
                 IssueAction::Edit(edit) => {
                     self.write_issue(change.issue, edit)?;
                     lists = lists.after_change(&edit.number, current.state, edit.state);
                     // The expected issue is the only one (the unique index), so no
                     // other is.
-                    makes_next(current.state, edit.state, false)
-                        .then_some((edit.published, edit.note.as_deref()))
+                    let next = makes_next(current.state, edit.state, false);
+                    // Koha sends the alerts only where it makes the next issue, and only
+                    // for an arrival (history-and-alerts.md, item 26).
+                    if next && edit.state == IssueState::Arrived {
+                        arrived = Some(ArrivedIssue {
+                            number: &edit.number,
+                            published: edit.published,
+                        });
+                    }
+                    next.then_some((edit.published, edit.note.as_deref()))
                 }
                 IssueAction::Delete {
                     number,
@@ -410,6 +427,9 @@ impl<'c> Receiving<'c> {
             if let Some((published, note)) = carried {
                 let note = note.filter(|_| run.carry_notes);
                 next = Some(self.add_next(published, run.skipped, note)?);
+            }
+            if let (Some(issue), Some(at)) = (arrived, run.at) {
+                serial_alert_queue::queue(self.connection, self.id, &issue, at).map_err(storage)?;
             }
             // Koha applies `makePreviousSerialAvailable` after each listed issue is
             // written, before any Item is made (item 23).
