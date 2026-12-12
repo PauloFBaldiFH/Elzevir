@@ -275,6 +275,17 @@ Review observes catalog versions and links. Confirmation revalidates the
 observation on the writer thread and makes two passes in the same transaction,
 identifying authorities first and linking qualified targets second. A matching
 name never authorizes a merge. An ambiguous or stale review must be repeated.
+For each authority selection, the CLI and Staff report the impact on previously
+imported Works from the same origin. Separate contributions from subjects.
+Count each occurrence once by Work and position, even when multiple typed
+identifiers agree. For each use, distinguish links made by this approval from
+identified occurrences still pending afterwards. Exclude unqualified names,
+previously linked nodes and other installations. The current native authority
+record takes precedence even if a merge retained an imported heading's identity. The approval digest covers
+these counts as well as the exact link targets and their versions. A change
+in a pending count invalidates confirmation. A joint catalog selection
+reports new occurrences separately. Patron-only reviews omit reconciliation.
+
 A tabular row receives targets by position and can supply multiple variants
 and references without adopting one installation's header or file names.
 
@@ -535,9 +546,23 @@ zero new descriptions and Items across all 19 pages.
 With both options explicit, the pinned snapshot retains six claims on three
 shared control numbers and 24 absent barcodes. The 421 contribution and subject
 occurrences with unresolved identifiers keep their links for later review.
-No standalone authority document is selected. This rehearsal covers the
-mapped catalog columns and original XML. It makes no completeness claim for
-other columns or for other classes of data in the dump.
+After replay, stage the authority XML separately under the same origin.
+The independent rehearsal also exercises this selection after loading the
+same catalog through the Koha dump reader with local link translation off.
+Both paths check the following outcomes against the native database.
+
+| Previously imported occurrences | Linked by this selection | Still pending |
+|---|---:|---:|
+| Contributions | 0 | 348 |
+| Subjects | 0 | 73 |
+
+The mapped XML creates one authority. No typed identifier in those
+occurrences resolves to it. Repeating the approval must leave one node and
+one copy of the original XML evidence. The Koha switch separately recognizes
+one local `$9` reference and reports 21 with no record. These are a different
+namespace. The universal mapping retains the original XML and does not
+interpret local references without a binding. These counts do not certify
+other columns or classes in the dump.
 
 ```sh
 cargo test --locked -p elzevir-app --lib windows_span_the_atomic_record_limit
@@ -546,6 +571,9 @@ cargo test --locked -p elzevir --test staff_import relational_null_barcodes
 cargo test --locked -p elzevir --test staff_import selection::cutover
 ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import catalog_pages_report_the_missing_barcode -- --ignored
 ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import full_catalog_cutover -- --ignored
+ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import full_catalog_authorities_after_independent_import -- --ignored
+cargo test --locked -p elzevir-store --test import_authorities
+cargo test --locked -p elzevir --test staff_import registration::
 ```
 
 ### Reviewing authority XML from MariaDB VALUES

@@ -44,6 +44,10 @@ pub enum WriteCommand {
     /// `catalog.migrate_koha_list`: one Koha list, the library's or a patron's, with its
     /// titles and shares (docs/specs/opac/lists.md, items 30 to 35).
     MigrateKohaList(Box<crate::koha_migration::KohaList>),
+    /// `labels.migrate_koha_batches`: Koha's label batches, all in one transaction so that
+    /// the batches whose number is free keep it (docs/specs/catalog/labels.md, items 67 and
+    /// 68).
+    MigrateKohaLabelBatches(Vec<crate::koha_migration::KohaLabelBatch>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -213,6 +217,8 @@ pub enum WriteOutput {
     KohaAuthoritiesMigrated(usize),
     /// What the switch did with one Koha list.
     KohaListMigrated(crate::koha_migration::KohaListWritten),
+    /// What the switch did with each Koha label batch, in Koha's order.
+    KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// Reviewed circulation events committed.
@@ -459,6 +465,8 @@ impl WriteCommand {
             // Headings stay at the edge, as the authority import keeps them (item 43 of
             // authority-merge.md).
             Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
+            // A batch's description and Items stay at the edge, as the lists' do.
+            Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
             // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
             Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
                 Some(batch.suggestions.len())
@@ -571,6 +579,7 @@ impl WriteCommand {
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
+            Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::ImportPatrons(_) => "patrons.import",
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
@@ -728,6 +737,7 @@ impl WriteCommand {
             // need today (labels.md, item 58).
             Self::Catalog(_)
             | Self::LabelBatches(_)
+            | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::ConfirmCapture(_)
             | Self::Repository(_)

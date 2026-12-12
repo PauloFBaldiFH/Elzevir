@@ -113,6 +113,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
         PrintSettingsCommand::DeleteDesign { id, row_version } => {
             crate::label_designs::delete(connection, *id, *row_version)?
         }
+        PrintSettingsCommand::SetPrintDefaults { design, sheet } => {
+            crate::print_defaults::set(connection, *design, *sheet)?
+        }
     };
     Ok(WriteOutput::PrintSettings(output))
 }

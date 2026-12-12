@@ -140,6 +140,9 @@ fn dispatch(
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),
+        WriteCommand::MigrateKohaLabelBatches(batches) => {
+            crate::koha_label_batches::apply(tx, batches)
+        }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),

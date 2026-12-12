@@ -1,6 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared review evidence for native import classes.
 use serde::Serialize;
+
+/// Effect of an authority selection on identified occurrences already in the catalog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Reconciliation {
+    /// Contributions linked by this approval.
+    pub linked_contributions: usize,
+    /// Subjects linked by this approval.
+    pub linked_subjects: usize,
+    /// Contributions from the same installation still awaiting an authority.
+    pub pending_contributions: usize,
+    /// Subjects from the same installation still awaiting an authority.
+    pub pending_subjects: usize,
+}
+
 /// Value-free snapshot shown for confirmation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Review {
@@ -10,6 +24,9 @@ pub struct Review {
     pub unchanged: usize,
     /// Bibliographic occurrences linked to a scoped authority.
     pub linked: usize,
+    /// Breakdown for authority selections only, excluding newly submitted Works.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reconciliation: Option<Reconciliation>,
     /// Source fields retained in the authority document with incomplete semantic projection.
     pub unprojected_fields: usize,
     /// Digest binding the private row projections and native observations.

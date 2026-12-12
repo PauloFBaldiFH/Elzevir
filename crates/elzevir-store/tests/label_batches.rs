@@ -21,11 +21,12 @@ use elzevir_app::label_batches::{
     LabelBatchOutput, LabelBatchRefusal, LabelBatches, MAX_ENTRIES,
 };
 use elzevir_app::print_settings::{
-    FactoryDesign, FactorySheet, PrintSettings, PrintSettingsCommand, PrintSettingsError,
-    PrintSettingsRefusal, RowState,
+    DesignFields, DesignId, FactoryDesign, FactorySheet, PrintSettings, PrintSettingsCommand,
+    PrintSettingsError, PrintSettingsOutput, PrintSettingsRefusal, RowState, SheetId,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::ItemId;
+use elzevir_domain::label_design::Design;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use rusqlite::Connection;
@@ -610,5 +611,99 @@ fn a_print_reads_every_item_of_a_batch_in_order_and_the_defaults() {
     assert_eq!(
         (defaults.design, defaults.sheet),
         (Some(design.id), Some(sheet.id))
+    );
+}
+
+#[test]
+fn the_printing_defaults_name_an_in_use_design_and_labels_sheet() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let designer = staff(&store, "padroes", &[Permission::LabelsAndCards]);
+    let saved = store
+        .change(
+            designer,
+            PrintSettingsCommand::AddDesign(Box::new(DesignFields {
+                name: Some("Lombada larga".to_owned()),
+                description: None,
+                sheet: None,
+                design: Design::factory_spine(),
+            })),
+        )
+        .unwrap();
+    let PrintSettingsOutput::DesignSaved { id: design, .. } = saved else {
+        panic!("{saved:?}")
+    };
+    let sheets = store.sheets().unwrap();
+    let factory = |which| {
+        sheets
+            .iter()
+            .find(|sheet| sheet.factory == Some(which))
+            .unwrap()
+            .id
+    };
+    let (labels, cards) = (
+        factory(FactorySheet::A4Labels65),
+        factory(FactorySheet::A4Cards10),
+    );
+    let set = |design: DesignId, sheet: SheetId| {
+        store.change(
+            designer,
+            PrintSettingsCommand::SetPrintDefaults { design, sheet },
+        )
+    };
+    let refusal = |result: Result<PrintSettingsOutput, PrintSettingsError>| match result {
+        Err(PrintSettingsError::Refused(refusal)) => refusal,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        refusal(set(design, cards)),
+        PrintSettingsRefusal::NotLabelsSheet(cards)
+    );
+    assert_eq!(
+        refusal(set(DesignId(999), labels)),
+        PrintSettingsRefusal::UnknownDesign(DesignId(999))
+    );
+    store
+        .change(
+            designer,
+            PrintSettingsCommand::SetDesignState {
+                id: design,
+                row_version: 1,
+                state: RowState::Retired,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        refusal(set(design, labels)),
+        PrintSettingsRefusal::RetiredDesign(design)
+    );
+    store
+        .change(
+            designer,
+            PrintSettingsCommand::SetDesignState {
+                id: design,
+                row_version: 2,
+                state: RowState::InUse,
+            },
+        )
+        .unwrap();
+    assert_eq!(set(design, labels), Ok(PrintSettingsOutput::DefaultsSaved));
+    let defaults = store.label_print_defaults().unwrap();
+    assert_eq!(
+        (defaults.design, defaults.sheet),
+        (Some(design), Some(labels))
+    );
+    // The new default is now the one that cannot be retired (item 65).
+    assert_eq!(
+        store.change(
+            designer,
+            PrintSettingsCommand::DeleteDesign {
+                id: design,
+                row_version: 3,
+            },
+        ),
+        Err(PrintSettingsError::Refused(
+            PrintSettingsRefusal::PrintDefault
+        ))
     );
 }

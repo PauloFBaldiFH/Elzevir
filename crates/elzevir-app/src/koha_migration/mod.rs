@@ -37,6 +37,7 @@ mod ended_holds;
 mod guarantors;
 mod history;
 mod item_statuses;
+mod label_batches;
 mod label_layouts;
 mod lists;
 mod local_uses;
@@ -101,6 +102,7 @@ pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
     STATUS_DATES_PER_COMMAND, numbered_label,
 };
+pub use label_batches::{KohaBatchOutcome, KohaBatchWritten, KohaLabelBatch, LabelBatchesRead};
 pub use label_layouts::{KohaDesign, KohaLayoutRow, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead};
 pub use lists::{
     KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
@@ -118,11 +120,11 @@ pub use search_filters::{
     KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
 };
 pub use serials::issues::{
-    IssueLeftOut, IssuesRead, KohaHistoryRow, KohaIssue, KohaIssues, KohaSerialItemRow,
-    KohaSerialRow,
+    IssueLeftOut, IssuesRead, KohaHistoryExtras, KohaHistoryRow, KohaIssue, KohaIssues,
+    KohaSerialItemRow, KohaSerialRow,
 };
 pub use serials::subscriptions::{
-    KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
+    KohaHistoryCells, KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
 };
 pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
@@ -536,6 +538,10 @@ pub struct KohaPlan {
     pub label_layouts: Vec<KohaLayoutRow>,
     /// The other rows of `creator_layouts`, the card layouts of part d, only counted.
     pub card_layouts: usize,
+    /// The label batches that come, by Koha number (labels.md, items 67 and 68).
+    pub label_batches: Vec<KohaLabelBatch>,
+    /// What reading `creator_batches` found (item 68).
+    pub label_batches_read: LabelBatchesRead,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -654,6 +660,7 @@ pub fn plan_with(
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
+    label_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);

@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
+use elzevir_domain::serial::history::IssueCount;
 
 use crate::cover_lookup::OutsideSource;
 use crate::import::koha_sql::{self, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
@@ -554,6 +555,9 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
         opac.settings
             .push(("approve_details", Setting::Boolean(true)));
     }
+    if let Some(count) = issue_count(values, "OPACSerialIssueDisplayCount") {
+        opac.settings.push(("serial_issue_count", count));
+    }
     opac.sharing = list_sharing(values);
     if opac.sharing {
         opac.settings.push(("list_sharing", Setting::Boolean(true)));
@@ -648,9 +652,22 @@ fn circulation(values: &mut Values) -> Vec<(&'static str, Setting)> {
     circulation
 }
 
+/// A Koha count of latest issues to show, when it is a whole number from 1 to 100 that
+/// differs from the Elzevir's default; any other value stays in `[koha_legacy]`
+/// (docs/specs/serials/history-and-alerts.md, item 15).
+fn issue_count(values: &mut Values, name: &str) -> Option<Setting> {
+    let count = values.get(name).trim().parse::<u8>().ok()?;
+    let count = IssueCount::new(count).filter(|count| *count != IssueCount::DEFAULT)?;
+    values.place(name);
+    Some(Setting::Integer(i64::from(count.get())))
+}
+
 /// `[serials]`: only what differs from the Elzevir's defaults is written.
 fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
     let mut serials = Vec::new();
+    if let Some(count) = issue_count(values, "StaffSerialIssueDisplayCount") {
+        serials.push(("staff_issue_count", count));
+    }
     if values.get("PreserveSerialNotes").trim() == "0" {
         values.place("PreserveSerialNotes");
         serials.push(("carry_notes", Setting::Boolean(false)));
@@ -998,6 +1015,8 @@ mod tests {
             ("SerialsDefaultEmailAddress", " periodicos@example.org "),
             ("SerialsDefaultReplyTo", "respostas@example.org"),
             ("autoBarcode", "incremental"),
+            ("StaffSerialIssueDisplayCount", "10"),
+            ("OPACSerialIssueDisplayCount", " 100 "),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1038,7 +1057,9 @@ mod tests {
             "respostas@example.org".into()
         );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
-        assert_eq!(config.report.placed.len(), 19);
+        assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
+        assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
+        assert_eq!(config.report.placed.len(), 21);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -1054,6 +1075,28 @@ mod tests {
             toml["koha_legacy"]["SerialsDefaultEmailAddress"],
             "not an address".into()
         );
+        assert!(config.report.placed.is_empty());
+    }
+
+    #[test]
+    fn an_issue_count_outside_one_to_one_hundred_stays_for_review() {
+        let config = prefs_config(&preferences(&[
+            ("StaffSerialIssueDisplayCount", "0"),
+            ("OPACSerialIssueDisplayCount", "101"),
+        ]));
+        let toml = table(&config.toml);
+        assert!(!toml.contains_key("serials") && !toml.contains_key("opac"));
+        assert_eq!(
+            toml["koha_legacy"]["StaffSerialIssueDisplayCount"],
+            "0".into()
+        );
+        assert_eq!(
+            toml["koha_legacy"]["OPACSerialIssueDisplayCount"],
+            "101".into()
+        );
+        // Koha's default is the Elzevir's too, so nothing is written.
+        let config = prefs_config(&preferences(&[("StaffSerialIssueDisplayCount", "3")]));
+        assert_eq!(table(&config.toml), toml::Table::new());
         assert!(config.report.placed.is_empty());
     }
 

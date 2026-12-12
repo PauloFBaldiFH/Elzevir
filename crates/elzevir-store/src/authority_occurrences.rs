@@ -6,7 +6,10 @@ use crate::{
 };
 use elzevir_app::{
     catalog::AuthorityLink,
-    import::authority::{ControlKey, Unit},
+    import::{
+        authority::{ControlKey, Unit},
+        independent::Reconciliation,
+    },
 };
 use elzevir_domain::catalog::{AuthorityLinkKind, InstanceId};
 use rusqlite::{Connection, params};
@@ -24,14 +27,18 @@ pub(crate) struct Occurrence {
     heading_version: i64,
 }
 
-const CONTRIBUTIONS:&str="SELECT c.work_id,c.position,c.agent_id,w.row_version,a.row_version,a.identity,a.kind,''
+// A merge can move a native authority record onto a heading that still has
+// its two-part import identity. Only unbound headings can enter either query.
+const CONTRIBUTIONS: &str = "SELECT c.work_id,c.position,c.agent_id,w.row_version,a.row_version,a.identity,a.kind,''
     FROM contribution_identifiers i JOIN contributions c ON c.work_id=i.work_id AND c.position=i.contribution
     JOIN works w ON w.id=c.work_id JOIN agents a ON a.id=c.agent_id
-    WHERE i.kind=?1 AND i.value=?2 AND json_valid(a.identity) AND json_array_length(a.identity)=2 AND json_extract(a.identity,'$[0]')=?3 LIMIT 16385";
-const SUBJECTS:&str="SELECT c.work_id,c.position,c.subject_id,w.row_version,a.row_version,a.identity,a.kind,a.subdivisions
+    WHERE NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id=a.id)
+    AND json_valid(a.identity) AND json_array_length(a.identity)=2 AND json_extract(a.identity,'$[0]')=?1";
+const SUBJECTS: &str = "SELECT c.work_id,c.position,c.subject_id,w.row_version,a.row_version,a.identity,a.kind,a.subdivisions
     FROM subject_identifiers i JOIN work_subjects c ON c.work_id=i.work_id AND c.position=i.subject
     JOIN works w ON w.id=c.work_id JOIN subjects a ON a.id=c.subject_id
-    WHERE i.kind=?1 AND i.value=?2 AND json_valid(a.identity) AND json_array_length(a.identity)=2 AND json_extract(a.identity,'$[0]')=?3 LIMIT 16385";
+    WHERE NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id=a.id)
+    AND json_valid(a.identity) AND json_array_length(a.identity)=2 AND json_extract(a.identity,'$[0]')=?1";
 
 pub(crate) fn find(
     c: &Connection,
@@ -48,10 +55,12 @@ pub(crate) fn find(
     let mut results = BTreeSet::new();
     let unavailable = |_: rusqlite::Error| "cannot review previous occurrences";
     for (subject, sql) in [(false, CONTRIBUTIONS), (true, SUBJECTS)] {
-        let mut query = c.prepare_cached(sql).map_err(unavailable)?;
+        let mut query = c
+            .prepare_cached(&format!("{sql} AND i.kind=?2 AND i.value=?3 LIMIT 16385"))
+            .map_err(unavailable)?;
         for link in &accepted {
             let mut rows = query
-                .query(params![link.kind.code(), link.value, origin])
+                .query(params![origin, link.kind.code(), link.value])
                 .map_err(unavailable)?;
             while let Some(row) = rows.next().map_err(unavailable)? {
                 let kind: u8 = row.get(6).map_err(unavailable)?;
@@ -95,6 +104,42 @@ pub(crate) fn find(
         }
     }
     Ok(results)
+}
+
+/// Each identified occurrence has one first identifier. Use the same origin and
+/// two-part identity as `find`, excluding headings already bound to native nodes.
+pub(crate) fn reconciliation<'a>(
+    c: &Connection,
+    origin: &str,
+    links: impl Iterator<Item = &'a Occurrence>,
+) -> Result<Reconciliation, String> {
+    let mut linked_contributions = 0;
+    let mut linked_subjects = 0;
+    for link in links {
+        if link.subject {
+            linked_subjects += 1;
+        } else {
+            linked_contributions += 1;
+        }
+    }
+    let pending = |sql: &str, linked| {
+        let count = format!("SELECT count(*) FROM ({sql} AND i.position=0)");
+        let total: i64 = c
+            .query_row(&count, [origin], |row| row.get(0))
+            .map_err(|_| "cannot count previous occurrences")?;
+        usize::try_from(total)
+            .map_err(|_| "authority occurrence count out of range")?
+            .checked_sub(linked)
+            .ok_or("inconsistent authority occurrence counts")
+    };
+    let pending_contributions = pending(CONTRIBUTIONS, linked_contributions)?;
+    let pending_subjects = pending(SUBJECTS, linked_subjects)?;
+    Ok(Reconciliation {
+        linked_contributions,
+        linked_subjects,
+        pending_contributions,
+        pending_subjects,
+    })
 }
 
 pub(crate) fn apply(tx: &WriteTx<'_>, links: &BTreeMap<Occurrence, i64>) -> Result<(), StoreError> {

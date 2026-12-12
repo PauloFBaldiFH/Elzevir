@@ -1037,6 +1037,12 @@ label-batch-already-gone = { $count ->
     [one] { $count } entrada já não existia.
    *[other] { $count } entradas já não existiam.
 }
+label-print-defaults-title = Padrões de impressão
+label-print-defaults-hint = As impressões rápidas usam estes padrões: as etiquetas de lombada da seleção e a etiqueta de um exemplar. O formulário de impressão os escolhe primeiro.
+label-print-defaults-save = Salvar padrões
+label-print-defaults-saved = Os padrões de impressão foram salvos.
+label-print-defaults-none = Nenhum
+label-print-defaults-error-design-retired = Este desenho de etiqueta foi aposentado; escolha um em uso.
 label-one-title = Etiqueta de um exemplar
 label-one-hint = Para o livro que volta com a lombada gasta: só a etiqueta dele, com o desenho padrão na folha padrão, a partir da posição que você escolher.
 label-one-print = Imprimir etiqueta
@@ -2145,6 +2151,10 @@ import-authority-create = Novas autoridades
 import-authority-unchanged = Autoridades inalteradas
 import-authority-confirm = Confirmar autoridades
 import-authority-linked = Ocorrências bibliográficas vinculadas
+import-authority-linked-contributions = Contribuições vinculadas em obras já importadas
+import-authority-linked-subjects = Assuntos vinculados em obras já importadas
+import-authority-pending-contributions = Contribuições desta origem ainda pendentes após a confirmação (obras já importadas)
+import-authority-pending-subjects = Assuntos desta origem ainda pendentes após a confirmação (obras já importadas)
 
 studio-title = Estúdio de relatórios
 studio-scope = Consulte as primeiras 1.000 linhas da fonte selecionada em ordem de chave em toda a instituição. A prévia exibe até 100 linhas. Contagens e filtros se aplicam à amostra.

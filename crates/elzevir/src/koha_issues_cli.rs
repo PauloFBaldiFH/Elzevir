@@ -140,11 +140,11 @@ pub(crate) fn report(done: &IssuesMigrated, read: &IssuesRead) -> String {
         )
         .unwrap_or_default();
     }
-    for (koha_id, columns) in &read.history_later {
+    if read.shortened_notes > 0 {
         writeln!(
             text,
-            "serial subscription {koha_id}: history not kept yet (task 10.5): {}",
-            columns.join(", ")
+            "serial subscriptions: {} histories with a note cut to fit",
+            read.shortened_notes
         )
         .unwrap_or_default();
     }
@@ -168,6 +168,7 @@ mod tests {
             left_out: vec![(7, IssueLeftOut::Deleted)],
             unlinked_items: vec![3],
             odd_counters: 1,
+            shortened_notes: 2,
             ..IssuesRead::default()
         };
         let report = report(&done, &read);
@@ -181,6 +182,7 @@ mod tests {
                 "serial subscription 4: issues left out: the subscription did not come",
                 "serial issues: Items not linked, as they or their issue did not come: 3, 9",
                 "serial issues: 1 with a counter that is not a whole number, read as 0",
+                "serial subscriptions: 2 histories with a note cut to fit",
             ]
         );
     }

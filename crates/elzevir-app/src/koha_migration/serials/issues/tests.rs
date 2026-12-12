@@ -232,16 +232,19 @@ fn items_follow_their_issue_and_the_rest_are_listed() {
 }
 
 #[test]
-fn lists_come_as_written_and_later_columns_are_listed() {
+fn lists_dates_and_notes_come_as_written_and_long_notes_are_cut() {
+    let long = "n".repeat(2_001);
     let (batch, read) = read(
         &[
             serial(&[]),
             serial(&[("serialid", "2"), ("routingnotes", "'Circular'")]),
         ],
         "",
-        "(1,'2026-01-15',NULL,' No. 3; No. 5 ','No. 7; No. 8',NULL,''),\
-         (2,'2026-01-15','2026-12-31','','','Doação',NULL),\
-         (9,NULL,NULL,'No. 1','',NULL,NULL)",
+        &format!(
+            "(1,'2026-01-15',NULL,' No. 3; No. 5 ','No. 7; No. 8',NULL,''),\
+             (2,'2026-01-15','2026-12-31','','',' Doação ','{long}'),\
+             (9,NULL,NULL,'No. 1','',NULL,NULL)"
+        ),
     );
     let lists: Vec<(u64, &str, &str, usize)> = batch
         .iter()
@@ -260,12 +263,23 @@ fn lists_come_as_written_and_later_columns_are_listed() {
         lists,
         [(1, "No. 7; No. 8", "No. 3; No. 5", 2), (2, "", "", 0)]
     );
+    let january = Some(day(2026, 1, 15));
     assert_eq!(
-        read.history_later,
-        [
-            (1, vec!["histstartdate"]),
-            (2, vec!["histstartdate", "histenddate", "opacnote"]),
-        ]
+        batch[0].history,
+        KohaHistoryExtras {
+            start: january,
+            ..KohaHistoryExtras::default()
+        }
     );
+    assert_eq!(
+        batch[1].history,
+        KohaHistoryExtras {
+            start: january,
+            end: Some(day(2026, 12, 31)),
+            public_note: Some("Doação".to_owned()),
+            staff_note: Some("n".repeat(2_000)),
+        }
+    );
+    assert_eq!(read.shortened_notes, 1);
     assert_eq!(read.routing_notes, [2]);
 }

@@ -1948,6 +1948,12 @@ label-batch-already-gone = { $count ->
     [one] { $count } entry was already gone.
    *[other] { $count } entries were already gone.
 }
+label-print-defaults-title = Printing defaults
+label-print-defaults-hint = The quick prints use them: the selection's spine labels and the label for one Item. The print form chooses them first.
+label-print-defaults-save = Save defaults
+label-print-defaults-saved = The printing defaults were saved.
+label-print-defaults-none = None
+label-print-defaults-error-design-retired = This label design is retired; choose one in use.
 label-one-title = Label for one Item
 label-one-hint = For the book that comes back with a worn spine: its label alone, with the default design on the default sheet, from the position you choose.
 label-one-print = Print label
@@ -3019,6 +3025,10 @@ import-authority-create = New authorities
 import-authority-unchanged = Unchanged authorities
 import-authority-confirm = Confirm authorities
 import-authority-linked = Linked bibliographic occurrences
+import-authority-linked-contributions = Contributions linked in previously imported works
+import-authority-linked-subjects = Subjects linked in previously imported works
+import-authority-pending-contributions = Pending contributions from this origin after approval (previous works)
+import-authority-pending-subjects = Pending subjects from this origin after approval (previous works)
 
 studio-title = Report Studio
 studio-scope = Preview the first 1,000 rows of the selected source in source key order across this institution. Results show up to 100 rows. Counts and filters apply to this sample.

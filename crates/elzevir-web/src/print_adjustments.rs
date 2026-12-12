@@ -513,7 +513,7 @@ async fn show(
 }
 
 /// Sends `command` as the operator, waiting for the writer.
-async fn submit(
+pub(crate) async fn submit(
     session: &ActiveSession,
     settings: Arc<dyn PrintSettings>,
     command: PrintSettingsCommand,
