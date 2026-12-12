@@ -72,6 +72,15 @@ the local file. Existing daily authorizations keep their 8 MiB limit until the
 operator pauses and enables WebDAV again. Remote cleanup remains manual.
 When the recovered path does not fit on one line, the panel prioritizes the
 result and the archive filename, including its extension.
+The recovery form stays on the selected receipt across refreshes. A change
+of account or folder, a missing receipt or an unavailable or busy worker
+prevents submission. Only the selected copy can offer a retry or open its
+recovered file for validation. A missing file, directory or link cannot
+stand in for that file. Validation rejects a different archive ID at the
+recovered path before offering a restore review. Compact validation forms
+keep the end of long archive names visible. Local path and write failures
+direct the operator to the destination folder, independently of remote
+access failures. A recovery outcome takes precedence over submission feedback.
 Upload preparation uses an anonymous temporary file so termination during
 a transfer does not strand an extra archive in the institution directory.
 

@@ -89,6 +89,8 @@ struct PreparedRestore {
     review: elzevir_panel::RestoreReview,
     task: crate::host_jobs::Task,
 }
+const RECOVERED_CHANGED: &str = "The recovered file has a different archive ID.";
+
 struct Collector {
     restore: Option<PreparedRestore>,
     directory: PathBuf,
@@ -507,6 +509,7 @@ impl Collector {
                         crate::backup_archive::INVALID_KEY => "restore-invalid-key",
                         crate::backup_archive::PRIVATE_KEY_REQUIRED => "restore-private-key",
                         crate::backup_archive::KEY_REFUSED => "restore-refused-key",
+                        RECOVERED_CHANGED => "storage-recovered-changed",
                         _ => "restore-invalid",
                     }
                 }
@@ -519,7 +522,8 @@ impl Collector {
 
     fn validate_restore(&mut self, input: &str, key: &str) -> Result<(), String> {
         self.restore = None;
-        let input = crate::installation::absolute(Path::new(input))?;
+        let selected = Path::new(input);
+        let input = crate::installation::absolute(selected)?;
         let key = if key.is_empty() {
             PathBuf::new()
         } else {
@@ -532,6 +536,15 @@ impl Collector {
             elzevir_panel::BackupFormat::Age
         };
         let m = extracted.manifest.clone();
+        // A valid archive may have replaced the download before validation.
+        if let Some((_, elzevir_panel::CloudOperation::RecoverObject { id, folder, .. })) =
+            &self.recovery_job
+            && m.id != *id
+            && selected == Path::new(folder).join(format.filename(id))
+        {
+            self.recovery_job = None;
+            return Err(RECOVERED_CHANGED.into());
+        }
         if input.parent()
             == self
                 .directory
@@ -935,62 +948,51 @@ fn observe_recovery(
         else {
             return None;
         };
-        jobs.iter().find(|j| &j.id == job_id).map(|j| {
-            use crate::operations::StorageFailure;
-            let label = match (j.state, j.storage_failure) {
-                (
-                    crate::operations::State::Failed,
-                    Some(StorageFailure::DestinationUnavailable),
-                ) => "storage-folder-unavailable",
-                (crate::operations::State::Failed, Some(StorageFailure::DestinationUnwritable)) => {
-                    "storage-folder-unwritable"
-                }
-                (crate::operations::State::Failed, Some(StorageFailure::Occupied)) => {
-                    "storage-failed-occupied"
-                }
-                (crate::operations::State::Failed, Some(StorageFailure::Integrity)) => {
-                    "storage-failed-integrity"
-                }
-                (crate::operations::State::Failed, Some(StorageFailure::RemoteDenied)) => {
-                    "storage-failed-denied"
-                }
-                (crate::operations::State::Failed, Some(StorageFailure::RemoteMissing)) => {
-                    "storage-failed-missing"
-                }
-                (crate::operations::State::Failed, Some(StorageFailure::ReadInterrupted)) => {
-                    "storage-failed-read"
-                }
-                _ => job_state(j.state),
-            };
-            if can_retry_recovery(j.state, binding, id, result) {
-                result.recovery_retry = Some(action.clone());
-            }
-            (
-                crate::object_storage::recovery_receipt(directory, id, binding)
-                    .map_or_else(
-                        |_| PathBuf::from(folder),
-                        |receipt| Path::new(folder).join(receipt.format.filename(id)),
-                    )
-                    .display()
-                    .to_string(),
-                label,
+        if !has_receipt(result, binding, id) {
+            return None;
+        }
+        // Never substitute a directory if the receipt disappeared between observations.
+        let receipt = crate::object_storage::recovery_receipt(directory, id, binding).ok()?;
+        let path = Path::new(folder).join(receipt.format.filename(id));
+        let job = jobs.iter().find(|job| &job.id == job_id)?;
+        let state = recovery_state(job, &path);
+        Some(elzevir_panel::WebdavRecovery {
+            archive: id.clone(),
+            path: path.display().to_string(),
+            state,
+            retry: matches!(
+                job.state,
+                crate::operations::State::Failed | crate::operations::State::Interrupted
             )
+            .then(|| action.clone()),
         })
     });
 }
 
-fn can_retry_recovery(
-    state: crate::operations::State,
-    binding: &str,
-    id: &str,
-    observed: &elzevir_panel::Operations,
-) -> bool {
-    use crate::operations::State;
-    matches!(state, State::Failed | State::Interrupted)
-        && observed
-            .object_destination
-            .as_ref()
-            .is_some_and(|(_, current)| current == binding)
+fn recovery_state(job: &crate::operations::Job, path: &Path) -> &'static str {
+    use crate::operations::{State, StorageFailure};
+    match (job.state, job.storage_failure) {
+        (State::Completed, _) if !matches!(regular_size(path), Some(1..)) => {
+            "storage-recovered-unavailable"
+        }
+        (State::Failed, Some(StorageFailure::DestinationUnavailable)) => {
+            "storage-folder-unavailable"
+        }
+        (State::Failed, Some(StorageFailure::DestinationUnwritable)) => "storage-folder-unwritable",
+        (State::Failed, Some(StorageFailure::Occupied)) => "storage-failed-occupied",
+        (State::Failed, Some(StorageFailure::Integrity)) => "storage-failed-integrity",
+        (State::Failed, Some(StorageFailure::RemoteDenied)) => "storage-failed-denied",
+        (State::Failed, Some(StorageFailure::RemoteMissing)) => "storage-failed-missing",
+        (State::Failed, Some(StorageFailure::ReadInterrupted)) => "storage-failed-read",
+        _ => job_state(job.state),
+    }
+}
+
+fn has_receipt(observed: &elzevir_panel::Operations, binding: &str, id: &str) -> bool {
+    observed
+        .object_destination
+        .as_ref()
+        .is_some_and(|(_, current)| current == binding)
         && observed.recovery_copies.iter().any(|(copy, _)| copy == id)
 }
 
@@ -1015,28 +1017,84 @@ mod tests {
     use super::*;
 
     #[test]
-    fn retry_requires_a_finished_failure_and_the_original_receipt_and_binding() {
+    fn recovery_requires_the_original_receipt_and_only_retries_finished_failures() {
         use crate::operations::State;
-        let mut observed = elzevir_panel::Operations {
-            object_destination: Some(("WebDAV".into(), "account".into())),
-            recovery_copies: vec![("backup".into(), String::new())],
+        let dir = tempfile::tempdir().unwrap();
+        let id = "a".repeat(32);
+        let folder = dir.path().join("São José");
+        std::fs::create_dir(&folder).unwrap();
+        let path = folder.join(elzevir_panel::BackupFormat::Zstandard.filename(&id));
+        let request = (
+            "job".into(),
+            elzevir_panel::CloudOperation::RecoverObject {
+                id: id.clone(),
+                binding: "one".into(),
+                destination: "WebDAV".into(),
+                folder: folder.to_str().unwrap().into(),
+            },
+        );
+        let mut jobs = [crate::operations::Job {
+            id: "job".into(),
+            task: crate::operations::Task::ConfigureCloud,
+            at: String::new(),
+            state: State::Completed,
+            phase: None,
+            storage_failure: None,
+        }];
+        let mut ops = elzevir_panel::Operations {
+            object_destination: Some(("WebDAV".into(), "one".into())),
+            recovery_copies: vec![(id.clone(), "previous".into())],
             ..Default::default()
         };
-        for state in [State::Queued, State::Running, State::Completed] {
-            assert!(!can_retry_recovery(state, "account", "backup", &observed));
-        }
-        for state in [State::Failed, State::Interrupted] {
-            assert!(can_retry_recovery(state, "account", "backup", &observed));
-            assert!(!can_retry_recovery(state, "changed", "backup", &observed));
-            assert!(!can_retry_recovery(state, "account", "other", &observed));
-        }
-        observed.recovery_copies.clear();
-        assert!(!can_retry_recovery(
+        let observe = |ops: &mut elzevir_panel::Operations, jobs: &[crate::operations::Job]| {
+            observe_recovery(dir.path(), Some(&request), jobs, ops);
+            ops.recovery_result.as_ref().map(|result| result.state)
+        };
+        assert_eq!(observe(&mut ops, &jobs), None);
+        let receipt = serde_json::json!({
+            "binding":"one", "sha256":"f".repeat(64), "format":elzevir_panel::BackupFormat::Zstandard
+        });
+        std::fs::write(
+            dir.path().join(format!("webdav-copy-{id}.json")),
+            receipt.to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            observe(&mut ops, &jobs),
+            Some("storage-recovered-unavailable")
+        );
+        std::fs::create_dir(&path).unwrap();
+        assert_eq!(
+            observe(&mut ops, &jobs),
+            Some("storage-recovered-unavailable")
+        );
+        std::fs::remove_dir(&path).unwrap();
+        std::fs::write(&path, b"fixture").unwrap();
+        assert_eq!(observe(&mut ops, &jobs), Some("op-completed"));
+        assert_eq!(Path::new(&ops.recovery_result.as_ref().unwrap().path), path);
+        for state in [
+            State::Completed,
+            State::Queued,
+            State::Running,
             State::Failed,
-            "account",
-            "backup",
-            &observed
-        ));
+            State::Interrupted,
+        ] {
+            jobs[0].state = state;
+            assert_eq!(observe(&mut ops, &jobs), Some(job_state(state)));
+            let retry = ops.recovery_result.as_ref().unwrap().retry.as_ref();
+            assert_eq!(
+                retry,
+                matches!(state, State::Failed | State::Interrupted).then_some(&request.1)
+            );
+            ops.object_destination = Some(("WebDAV".into(), "two".into()));
+            assert_eq!(observe(&mut ops, &jobs), None);
+            ops.object_destination = Some(("WebDAV".into(), "one".into()));
+            ops.recovery_copies[0].0 = "b".repeat(32);
+            assert_eq!(observe(&mut ops, &jobs), None);
+            ops.recovery_copies[0].0 = id.clone();
+        }
+        ops.recovery_copies.clear();
+        assert_eq!(observe(&mut ops, &jobs), None);
     }
 
     #[test]
@@ -1135,6 +1193,50 @@ mod tests {
         assert_eq!(attempts["p"].at, "2026-01-01 12:01 UTC");
         assert_eq!(attempts["p"].target.as_ref(), Some(&target));
         assert_eq!(attempts["other"].target, None);
+    }
+
+    #[test]
+    fn a_different_valid_archive_cannot_replace_the_recovered_copy_during_review() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = crate::open_store(dir.path()).unwrap();
+        let mut collector = Collector::new(dir.path().into());
+        let id = "a".repeat(32);
+        let path = dir
+            .path()
+            .join(elzevir_panel::BackupFormat::Zstandard.filename(&id));
+        let other = dir
+            .path()
+            .join(elzevir_panel::BackupFormat::Zstandard.filename(&"b".repeat(32)));
+        let manifest =
+            crate::backup_archive::create(dir.path(), "", &other, Some(data.store.readers()))
+                .unwrap();
+        assert_ne!(manifest.id, id);
+        std::fs::rename(other, &path).unwrap();
+        let input = path.to_str().unwrap();
+        collector.validate_restore(input, "").unwrap();
+        collector.recovery_job = Some((
+            "job".into(),
+            elzevir_panel::CloudOperation::RecoverObject {
+                id,
+                destination: "WebDAV".into(),
+                binding: "one".into(),
+                folder: dir.path().to_str().unwrap().into(),
+            },
+        ));
+        collector.observe_request(&ObservationRequest::Operate(
+            elzevir_panel::Operation::Restore {
+                input: input.into(),
+                key: String::new(),
+            },
+        ));
+        assert!(collector.restore.is_none());
+        assert_eq!(
+            collector.operation_result,
+            Some("storage-recovered-changed")
+        );
+        assert!(collector.recovery_job.is_none());
+        assert!(!dir.path().join("host-jobs").exists());
+        data.store.shutdown().unwrap();
     }
 
     #[test]

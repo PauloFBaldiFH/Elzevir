@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Explicit field choices for the existing staff approval page.
+use super::{AppState, Photos, ResultFields, access, failed};
+use crate::{CaptureRevision, session::capture::PreviewStep};
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+};
+use elzevir_app::{
+    capture_confirmation::CaptureWriter,
+    capture_lookup::CaptureCatalog,
+    capture_matches::CaptureMatches,
+    capture_selection::{Choice, FieldChoices},
+    staff::StaffId,
+};
+use elzevir_domain::catalog::AgentKind;
+use serde::Deserialize;
+use serde_json::json;
+use std::sync::Arc;
+
+impl AppState {
+    /// Enable photo review with one institution's lookup, duplicate reader and writer.
+    /// The reader validates images and transcription as in [`Self::with_capture_photos`].
+    #[must_use]
+    pub fn with_capture_photo_review<C, R>(
+        mut self,
+        institution: [u8; 16],
+        store: Arc<C>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+    ) -> Self
+    where
+        C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
+        R: Future<Output = ResultFields> + Send + 'static,
+    {
+        let mut photos = Photos::new(institution, Some(Arc::<C>::clone(&store)), reader);
+        photos.matches = Some(Arc::<C>::clone(&store));
+        self.photos = Some(Arc::new(photos));
+        self.with_capture_writer(store)
+    }
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Pick<T> {
+    Photograph,
+    Edition,
+    Omit,
+    Replace(T),
+}
+
+impl<T> From<Pick<T>> for Choice<T> {
+    fn from(value: Pick<T>) -> Self {
+        match value {
+            Pick::Photograph => Self::Photograph,
+            Pick::Edition => Self::Edition,
+            Pick::Omit => Self::Omit,
+            Pick::Replace(v) => Self::Replace(v),
+        }
+    }
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Fields {
+    title: Pick<String>,
+    contributions: Pick<Vec<(AgentKind, String)>>,
+    isbns: Pick<Vec<String>>,
+}
+
+impl From<Fields> for FieldChoices {
+    fn from(f: Fields) -> Self {
+        Self {
+            title: f.title.into(),
+            contributions: f.contributions.into(),
+            isbns: f.isbns.into(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Request {
+    Choose(Fields),
+    Distinct(String),
+}
+
+pub(super) fn ready(key: CaptureRevision) -> Response {
+    Json(json!({"url":super::super::url(key)})).into_response()
+}
+
+pub(super) async fn prepare(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(key): Path<String>,
+    Json(request): Json<Request>,
+) -> Result<Response, StatusCode> {
+    let (photos, session, active) = access(&state, &headers)?;
+    let scope = photos.institution;
+    let matches = photos.matches.clone().ok_or(StatusCode::NOT_FOUND)?;
+    let key = super::super::parse_id(&key)?;
+    let inner = Arc::clone(&state.inner);
+    let permit = Arc::clone(&photos.slot)
+        .try_acquire_owned()
+        .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
+    let result = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        let sessions = &inner.sessions;
+        match request {
+            Request::Choose(fields) => {
+                sessions.choose_fields(&session, &active.csrf, scope, key, fields, matches.as_ref())
+            }
+            Request::Distinct(id) => {
+                let decision =
+                    super::super::parse_id(&id).map_err(|_| super::CaptureApprovalError::Stale)?;
+                sessions.distinct_edition(&session, &active.csrf, scope, key, decision)
+            }
+        }
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok(match result {
+        Ok(PreviewStep::Ready(key)) => ready(key),
+        Ok(PreviewStep::Matches(decision, snapshot)) => {
+            let matches: Vec<_> = snapshot
+                .candidates
+                .iter()
+                .map(|m| json!({"id":m.instance.0.to_string(),"title":m.title}))
+                .collect();
+            Json(json!({"decision":format!("{:032x}",u128::from_be_bytes(decision)),"matches":matches})).into_response()
+        }
+        Err(e) => failed(&state.inner.i18n, &e),
+    })
+}

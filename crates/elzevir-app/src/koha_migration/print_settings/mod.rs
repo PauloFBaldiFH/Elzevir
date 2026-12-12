@@ -256,8 +256,9 @@ pub struct KohaAdjustment {
     pub adjustment: Adjustment,
 }
 
-/// The templates, profiles and label layouts of one switch. The writer brings the
-/// adjustments first, so a sheet finds its default adjustment.
+/// The templates, profiles, label layouts, images and card layouts of one switch. The writer
+/// brings the adjustments first, so a sheet finds its default adjustment, and the images
+/// before the card layouts that place them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaPrintBatch {
     /// The profiles, by Koha number.
@@ -268,6 +269,13 @@ pub struct KohaPrintBatch {
     /// before part b, brings none.
     #[serde(default)]
     pub designs: Vec<super::KohaDesign>,
+    /// The Koha images, by Koha number (patron-cards.md, item 28); written after the
+    /// sheets, so the card designs find them.
+    #[serde(default)]
+    pub images: Vec<super::KohaImage>,
+    /// The card layouts, by Koha number (patron-cards.md, item 29).
+    #[serde(default)]
+    pub card_designs: Vec<super::KohaCardDesign>,
 }
 
 /// Why a template or profile is left out (item 29).

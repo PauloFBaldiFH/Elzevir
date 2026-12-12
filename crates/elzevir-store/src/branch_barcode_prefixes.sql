@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 179: the barcode prefix of a branch, for the branch, year and month format of
+-- 180: the barcode prefix of a branch, for the branch, year and month format of
 -- automatic barcodes (docs/specs/catalog/automatic-barcodes.md, item 6): 1 to 10 ASCII
 -- letters or digits, no two branches with the same one, case ignored. A branch that came
 -- from Koha takes its Koha code when the code fits, the first branch winning where two

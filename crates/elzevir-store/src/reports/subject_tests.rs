@@ -279,8 +279,134 @@ fn instance_export_pages_by_instance_when_only_work_ids_are_visible() {
 }
 
 #[test]
+fn language_membership_matches_distinct_parents_at_each_grain() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+         CREATE TABLE terms(id INTEGER PRIMARY KEY, vocabulary, code);
+         CREATE TABLE work_languages(work_id,position,language,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         CREATE TABLE work_subjects(work_id,subject_id);
+         INSERT INTO works VALUES (1,NULL),(2,NULL),(3,NULL),(4,NULL),(5,NULL);
+         INSERT INTO instances VALUES (10,1),(11,1),(20,3),(30,4);
+         INSERT INTO items VALUES (100,10,1,1,0),(101,10,1,1,1),(102,20,2,2,0);
+         INSERT INTO terms VALUES (7,1,'por'),(8,1,'eng'),(9,2,'aut'),(10,1,'=xx');
+         INSERT INTO work_languages VALUES (1,0,7),(1,1,7),(1,2,8),(2,0,8),(3,0,9),(5,0,10);
+         INSERT INTO work_subjects VALUES (2,7),(3,7);",
+    ).unwrap();
+    for (source, key, table, work, ids) in [
+        ("works_v1", "work_id", "works e", "e.id", vec![1, 2]),
+        (
+            "instances_v1",
+            "instance_id",
+            "instances e",
+            "e.work_id",
+            vec![10, 11],
+        ),
+        (
+            "inventory_v2",
+            "item_id",
+            "items e JOIN instances n ON n.id=e.instance_id",
+            "n.work_id",
+            vec![100, 101],
+        ),
+    ] {
+        let sql = format!(
+            "SELECT {key} FROM {source} WHERE has_any_language(work_id, :value, 8, 8) ORDER BY {key}"
+        );
+        let blocks = Definition::try_from_sql(&sql).unwrap();
+        let plan = studio::query_plan(&sql).unwrap();
+        let reference: Vec<i64> = db
+            .prepare(&format!(
+                "SELECT DISTINCT e.id FROM {table} JOIN work_languages l ON l.work_id={work}
+             WHERE l.language IN (7,8) ORDER BY e.id"
+            ))
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(reference, ids);
+        let expected: Vec<_> = reference
+            .into_iter()
+            .map(|id| vec![Some(Cell::Integer(id))])
+            .collect();
+        let preview =
+            studio::run_sample(plan.sample(&db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
+        assert_eq!(preview.rows, expected);
+        let mut exported = Vec::new();
+        studio::visit_snapshot(&mut db, &blocks, 7, &mut |page, _| {
+            exported.extend_from_slice(&page.rows);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(exported, expected);
+    }
+    for (filter, count) in [
+        (
+            "has_any_language(work_id,7) AND has_any_language(work_id,8)",
+            1,
+        ),
+        (
+            "has_any_language(work_id,7) AND has_any_subject(work_id,7)",
+            0,
+        ),
+        ("has_any_language(work_id,9,99)", 0),
+        ("has_any_language(work_id,10)", 1),
+        ("NOT (has_any_language(work_id,7,8))", 3),
+    ] {
+        let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
+        let plan = studio::query_plan(&sql).unwrap();
+        let result =
+            studio::run_sample(plan.sample(&db, None, 0).unwrap(), &sql, 0, &plan).unwrap();
+        assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
+    }
+}
+
+#[test]
+fn language_filter_pages_items_by_hidden_key_after_an_empty_sample() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,home_branch,holding_branch,withdrawn);
+         CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary);
+         CREATE TABLE work_languages(work_id,position,language,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO works VALUES (1,NULL),(2,NULL);
+         INSERT INTO instances VALUES (10,1),(20,2);
+         INSERT INTO terms VALUES (7,1);
+         INSERT INTO work_languages VALUES (2,0,7),(2,1,7);
+         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1121)
+         INSERT INTO items SELECT n,CASE WHEN n<=1000 THEN 10 ELSE 20 END,1,1,0 FROM seq;",
+    ).unwrap();
+    let blocks = Definition::try_from_sql(
+        "SELECT work_id FROM inventory_v2 WHERE has_any_language(work_id,7) ORDER BY item_id",
+    )
+    .unwrap();
+    let mut pages = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+        assert_eq!(page.columns, ["work_id"]);
+        assert!(
+            page.rows
+                .iter()
+                .all(|row| row.as_slice() == [Some(Cell::Integer(2))])
+        );
+        pages.push((page.rows.len(), last));
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(pages, [(0, false), (100, false), (21, true)]);
+}
+
+#[test]
 fn membership_budget_counts_each_relationship_separately() {
     for sql in [
+        "SELECT work_id FROM works_v1 WHERE has_any_language(work_id,1,2,3,4,5,6,7,8) AND has_any_subject(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
+        "SELECT work_id FROM works_v1 WHERE has_any_language(work_id,por) ORDER BY work_id",
+        "SELECT item_id FROM inventory_v1 WHERE has_any_language(work_id,1) ORDER BY item_id",
+        "SELECT instance_id FROM instances_v1 WHERE has_any_language(instance_id,1) ORDER BY instance_id",
+        "SELECT work_id FROM work_languages_v1 WHERE has_any_language(work_id,1) ORDER BY work_id,language_position",
         "SELECT work_id FROM works_v1 WHERE has_any_agent(work_id,1,2,3,4,5,6,7,8) AND has_any_primary_agent(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_primary_agent(work_id,-1) ORDER BY work_id",
         "SELECT instance_id FROM instances_v1 WHERE has_any_primary_agent(instance_id,1) ORDER BY instance_id",

@@ -63,8 +63,8 @@ pub(crate) enum Command {
     RunSchedule(u128),
     EditSchedule(u128, bool),
     RestoreArchive(u128),
-    OpenRecovered,
-    RetryRecovery,
+    OpenRecovered(u128),
+    RetryRecovery(u128),
     RecoverySelect(u128, bool),
     RecoverObject(u128),
     ReviewRestore(u128),
@@ -211,24 +211,8 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         Command::RestoreDownload(plan, file) => {
             crate::restore_view::open_download(panel, plan, file);
         }
-        Command::RetryRecovery => {
-            if !panel.diagnostics.pending
-                && let Some(action) = ops.and_then(|o| o.recovery_retry.clone())
-            {
-                panel.form = Some(Form::new(Operation::Cloud(action)));
-            }
-        }
-        Command::OpenRecovered => {
-            if !panel.diagnostics.pending
-                && let Some((path, "op-completed")) = ops
-                    .and_then(|o| o.recovery_result.as_ref())
-                    .map(|(p, s)| (p, *s))
-            {
-                panel.form = Some(Form::new(Operation::Restore {
-                    input: path.clone(),
-                    key: String::new(),
-                }));
-            }
+        Command::RetryRecovery(id) | Command::OpenRecovered(id) | Command::RecoverObject(id) => {
+            crate::restore_view::recover(panel, id, cmd);
         }
         Command::RecoverySelect(current, next) => {
             let Some(ops) = ops else { return };
@@ -240,7 +224,6 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
                     .map(|(id, _)| id.clone());
             }
         }
-        Command::RecoverObject(id) => crate::restore_view::recover(panel, id),
         Command::ReviewRestore(token) => crate::restore_view::review(panel, token),
         Command::Verify(id)
         | Command::RestoreArchive(id)
@@ -441,15 +424,17 @@ pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene
             panel
                 .access_notice
                 .or_else(|| {
-                    ops.and_then(|o| o.result).filter(|key| {
-                        !matches!(
-                            panel.backups.page,
-                            BackupPage::Schedules
-                                | BackupPage::Connections
-                                | BackupPage::Providers
-                                | BackupPage::PlanConnection
-                        ) || *key != "op-submitted"
-                    })
+                    let ops = ops?;
+                    let has_feedback = match panel.backups.page {
+                        BackupPage::Schedules
+                        | BackupPage::Connections
+                        | BackupPage::Providers
+                        | BackupPage::PlanConnection => true,
+                        BackupPage::Restore => ops.recovery_result.is_some(),
+                        _ => false,
+                    };
+                    ops.result
+                        .filter(|key| !has_feedback || *key != "op-submitted")
                 })
                 .unwrap_or("desk-help"),
         ),

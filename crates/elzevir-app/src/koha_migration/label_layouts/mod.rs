@@ -168,8 +168,6 @@ pub struct LayoutsRead {
     pub tokens: Vec<(u64, Option<String>, String)>,
     /// Format strings Koha itself cannot parse: Koha number, layout name, format string.
     pub unparsed: Vec<(u64, Option<String>, String)>,
-    /// Patron card layouts, read by [`KohaPlan::card_designs`].
-    pub card_layouts: usize,
 }
 
 /// Reads the `creator_layouts` rows into the plan, by Koha number: the label layouts here,
@@ -443,10 +441,7 @@ impl KohaPlan {
     /// fitted, changed or left out (items 50 and 51).
     #[must_use]
     pub fn label_designs(&self) -> (Vec<KohaDesign>, LayoutsRead) {
-        let mut read = LayoutsRead {
-            card_layouts: self.card_layouts.len(),
-            ..LayoutsRead::default()
-        };
+        let mut read = LayoutsRead::default();
         let mut designs = Vec::new();
         for row in &self.label_layouts {
             match layout_design(row, &mut read) {

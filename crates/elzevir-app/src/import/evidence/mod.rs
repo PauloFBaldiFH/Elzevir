@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Versioned, read-only field evidence for a stream of decoded rows.
 //! See docs/specs/catalog/structural-inventory.md for thresholds and vetoes.
+mod records;
+pub use records::{Classification, Embedded, Location, Outcome, Records, RowCounts};
+
 use super::{
     sheet::suggested_target,
     table::{MAX_TABLE_COLUMNS, MAX_TABLE_ROWS},
@@ -39,6 +42,8 @@ pub struct Inventory {
     pub rows: u64,
     /// One report per position, including empty columns.
     pub columns: Vec<Column>,
+    /// Class evidence from complete records, separate from scalar suggestions.
+    pub records: Records,
 }
 
 /// Evidence for one possible source field.
@@ -70,6 +75,9 @@ pub struct Column {
     pub competing: bool,
     /// Decision after combining column and table evidence.
     pub assessment: Assessment,
+    /// Probed record cells at this position, omitted when no cell was probed.
+    #[serde(skip_serializing_if = "Embedded::is_empty")]
+    pub embedded: Embedded,
 }
 
 #[derive(Default)]
@@ -147,7 +155,8 @@ impl Column {
             Assessment::Unmapped
         } else if labeled && self.filled > 0 && self.valid_isbns == 0 {
             Assessment::Incompatible
-        } else if !self.competing
+        } else if self.embedded.is_empty()
+            && !self.competing
             && self.candidates.len() == 1
             && self.valid_isbns > 0
             && self.valid_isbns == self.filled
@@ -207,6 +216,7 @@ pub fn analyze<E>(
         })
         .collect();
     let mut rows = 0;
+    let mut records = Records::default();
     for row in input {
         rows += 1;
         if rows >= MAX_TABLE_ROWS {
@@ -216,9 +226,12 @@ pub fn analyze<E>(
         if cells.len() != fields.len() {
             return Err(Error::Width(rows + 1));
         }
+        let mut evidence = records::Row::default();
         for (field, cell) in fields.iter_mut().zip(cells) {
             field.observe(&cell);
+            records.observe(&mut evidence, rows + 1, &mut field.column, &cell);
         }
+        records.rows.add(&evidence);
     }
 
     let mut claims = BTreeMap::<String, usize>::new();
@@ -241,8 +254,10 @@ pub fn analyze<E>(
             .any(|t| claims.get(t).is_some_and(|n| *n > 1));
         c.assessment = c.assess(rows);
     }
+    records.classify(&columns, rows);
     Ok(Inventory {
-        version: 1,
+        version: 2,
+        records,
         rows,
         columns,
     })
