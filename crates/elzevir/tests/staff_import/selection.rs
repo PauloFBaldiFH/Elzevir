@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Independent fixture expectations for the seven native class selections.
+#[path = "cutover.rs"]
+mod cutover;
 use super::{registration::*, *};
 use elzevir_app::import::authority::digest;
 use rusqlite::Connection;
@@ -737,20 +739,10 @@ fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
 fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
     use elzevir_app::import::joint_catalog::{MAX_RECORDS, MariaDbMapping, project_page};
     use elzevir_app::koha_types::TypeTranslations;
-    use sha2::{Digest, Sha256};
     use std::collections::BTreeSet;
     let root = tempfile::tempdir().unwrap();
-    let path = unpack_koha_snapshot(root.path()).unwrap();
-    let mut sha = Sha256::new();
-    std::io::copy(&mut std::fs::File::open(&path).unwrap(), &mut sha).unwrap();
-    assert_eq!(
-        format!("{:x}", sha.finalize()),
-        "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
-    );
-    let mut binding = json!({"page_size":MAX_RECORDS,
-        "descriptions":{"table":"biblio_metadata","key":"biblionumber","xml":"metadata"},
-        "items":{"table":"items","key":"itemnumber","parent":"biblionumber","barcode":"barcode","home":"homebranch","holding":"holdingbranch","policy":"itype"}
-    });
+    let (path, _) = cutover::snapshot(root.path());
+    let mut binding = cutover::mapping();
     let mapping: MariaDbMapping = serde_json::from_value(binding.clone()).unwrap();
     let open = || {
         std::fs::File::open(&path)
@@ -798,6 +790,10 @@ fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
 fn stage_relational_catalog(data: &Path, sql: &str) -> (String, String) {
     let path = data.join("selection.sql");
     std::fs::write(&path, sql).unwrap();
+    stage_catalog_file(data, &path, digest(sql.as_bytes()))
+}
+
+fn stage_catalog_file(data: &Path, path: &Path, sha: String) -> (String, String) {
     let output = command(data, "stage-set")
         .args(["--origin", "matrix"])
         .arg(path)
@@ -811,7 +807,7 @@ fn stage_relational_catalog(data: &Path, sql: &str) -> (String, String) {
             .nth(1)
             .unwrap()
             .to_owned(),
-        digest(sql.as_bytes()),
+        sha,
     )
 }
 

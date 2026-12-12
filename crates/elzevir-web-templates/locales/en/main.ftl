@@ -3182,6 +3182,7 @@ import-joint-existing = Records previously imported
 import-joint-items = Items to create
 import-joint-without-barcode = Selected items without a barcode
 import-source-without-barcode = Items without a barcode in the whole source
+import-joint-shared-controls = Shared bibliographic control numbers in this selection
 import-joint-pending = Bibliographic headings with unresolved identifiers
 tool-staff-profiles = Staff profiles
 tool-contents = News and pages

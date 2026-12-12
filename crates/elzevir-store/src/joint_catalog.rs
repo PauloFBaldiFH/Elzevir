@@ -13,7 +13,11 @@ use elzevir_app::{
     matching::source_control_number,
 };
 use rusqlite::{Connection, OptionalExtension, params};
-use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
+    num::NonZeroUsize,
+    path::Path,
+};
 #[path = "joint_catalog_headings.rs"]
 mod headings;
 use elzevir_app::import::authority::Document;
@@ -141,7 +145,8 @@ fn review_selection(
             let translations = crate::koha_types::read(&tx).map_err(|_| UNAVAILABLE)?;
             let records = project(translations)?;
             verify_window(&tx, checkpoint.as_ref(), records.len())?;
-            let (stamp, create, pending) = observe(&tx, origin, &records, authorities)?;
+            let (stamp, create, pending, shared_control_numbers) =
+                observe(&tx, origin, &records, authorities)?;
             let count = create.iter().filter(|v| **v).count();
             let items = records
                 .iter()
@@ -153,6 +158,7 @@ fn review_selection(
                 Review {
                     page: checkpoint.as_ref().map(|c| c.page),
                     pending_headings: pending,
+                    shared_control_numbers,
                     create: count,
                     previously_imported: records.len() - count,
                     items,
@@ -215,11 +221,75 @@ fn existing(
     Ok(Some(id))
 }
 
+// Each entry counts the stored claims and the new claims on this page.
+// A replay contributes only its stored claim.
+#[derive(Default)]
+struct Identities {
+    unique: BTreeSet<(String, String)>,
+    controls: BTreeMap<(String, String), usize>,
+}
+
+impl Identities {
+    fn shared_control(
+        &mut self,
+        c: &Connection,
+        origin: &str,
+        key: (String, String),
+        prior: Option<(i64, i64)>,
+    ) -> Result<(), String> {
+        if let Some((instance, _)) = prior {
+            let present: bool = c.prepare_cached("SELECT EXISTS(SELECT 1 FROM import_identities
+                WHERE origin=?1 AND entity='instance' AND system=?2 AND external_id=?3 AND instance_id=?4)")
+                .and_then(|mut q| q.query_row(params![origin,key.0,key.1,instance], |r| r.get(0)))
+                .map_err(|_| UNAVAILABLE)?;
+            if !present {
+                return Err("relational and MARC identities disagree".into());
+            }
+        }
+        let count = match self.controls.entry(key) {
+            Entry::Occupied(e) => e.into_mut(),
+            Entry::Vacant(e) => {
+                let (system, value) = e.key();
+                let stored: i64 = c
+                    .prepare_cached(
+                        "SELECT count(*) FROM import_identities
+                    WHERE origin=?1 AND entity='instance' AND system=?2 AND external_id=?3",
+                    )
+                    .and_then(|mut q| q.query_row(params![origin, system, value], |r| r.get(0)))
+                    .map_err(|_| UNAVAILABLE)?;
+                if stored > 1 || (stored == 1 && prior.is_none()) {
+                    // A legacy MARC-only claim must still be reconciled explicitly.
+                    let unbound: bool = c
+                        .prepare_cached(
+                            "SELECT EXISTS(
+                        SELECT instance_id FROM import_identities
+                        WHERE origin=?1 AND entity='instance' AND system=?2 AND external_id=?3
+                        EXCEPT SELECT instance_id FROM import_identities
+                        WHERE origin=?1 AND entity='instance' AND system=?4)",
+                        )
+                        .and_then(|mut q| {
+                            q.query_row(params![origin, system, value, DESCRIPTION_SYSTEM], |r| {
+                                r.get(0)
+                            })
+                        })
+                        .map_err(|_| UNAVAILABLE)?;
+                    if unbound {
+                        return Err("control number claimed without a relational key".into());
+                    }
+                }
+                e.insert(usize::try_from(stored).map_err(|_| UNAVAILABLE)?)
+            }
+        };
+        *count += usize::from(prior.is_none());
+        Ok(())
+    }
+}
+
 fn prior_instance(
     c: &Connection,
     origin: &str,
     unit: &Unit,
-    keys: &mut BTreeSet<(String, String)>,
+    keys: &mut Identities,
 ) -> Result<Option<(i64, i64)>, String> {
     let record = &unit.record;
     let control = source_control_number(record);
@@ -232,15 +302,19 @@ fn prior_instance(
         .or(control.as_ref())
         .ok_or("missing bibliographic control number")?;
     let prior = existing(c, origin, key, record, external.is_some())?;
-    if external.is_some()
-        && let Some(control) = &control
-        && existing(c, origin, control, record, true)? != prior
-    {
-        return Err("relational and MARC identities disagree".into());
+    if !keys.unique.insert(key.clone()) {
+        return Err("duplicate bibliographic source identity".into());
     }
-    for key in external.into_iter().chain(control) {
-        if !keys.insert(key) {
-            return Err("duplicate bibliographic source identity".into());
+    if let (Some(binding), Some(control)) = (&unit.keys, control) {
+        if binding.allow_shared_control_numbers {
+            keys.shared_control(c, origin, control, prior)?;
+        } else {
+            if existing(c, origin, &control, record, true)? != prior {
+                return Err("relational and MARC identities disagree".into());
+            }
+            if !keys.unique.insert(control) {
+                return Err("duplicate bibliographic source identity".into());
+            }
         }
     }
     Ok(prior)
@@ -298,10 +372,10 @@ fn observe(
     origin: &str,
     records: &[Unit],
     authorities: Option<&Document>,
-) -> Result<(String, Vec<bool>, usize), String> {
+) -> Result<(String, Vec<bool>, usize, usize), String> {
     let claims = headings::Claims::new(authorities)?;
     let mut pending = 0;
-    let mut keys = BTreeSet::new();
+    let mut keys = Identities::default();
     let mut barcodes = BTreeSet::new();
     let mut observations = Vec::new();
     let mut create = Vec::new();
@@ -378,7 +452,14 @@ fn observe(
     let translations = crate::koha_types::read(c).map_err(|_| UNAVAILABLE)?;
     let stamp = fingerprint(&("catalog-v1", origin, records, translations, observations))
         .map_err(|_| UNAVAILABLE)?;
-    Ok((stamp, create, pending))
+    let shared = keys.controls.values().filter(|n| **n > 1).count();
+    let stamp = if keys.controls.is_empty() {
+        stamp
+    } else {
+        fingerprint(&(stamp, keys.controls.into_iter().collect::<Vec<_>>()))
+            .map_err(|_| UNAVAILABLE)?
+    };
+    Ok((stamp, create, pending, shared))
 }
 
 fn verify_window(
@@ -420,7 +501,7 @@ pub(crate) fn revalidate(
     if command.checkpoint.is_some() && command.records.is_empty() {
         return Err(refused());
     }
-    let (stamp, selection, _) =
+    let (stamp, selection, _, _) =
         observe(tx.connection(), origin, &command.records, authorities).map_err(|_| refused())?;
     verify_window(
         tx.connection(),

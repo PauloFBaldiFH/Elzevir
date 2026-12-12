@@ -3173,6 +3173,7 @@ import-joint-existing = Registros importados anteriormente
 import-joint-items = Exemplares a criar
 import-joint-without-barcode = Exemplares selecionados sem código de barras
 import-source-without-barcode = Exemplares sem código de barras em toda a fonte
+import-joint-shared-controls = Números de controle bibliográfico compartilhados nesta seleção
 import-joint-pending = Cabeçalhos bibliográficos com identificadores pendentes
 tool-staff-profiles = Perfis da equipe
 tool-contents = Notícias e páginas
