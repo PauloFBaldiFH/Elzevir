@@ -300,8 +300,21 @@ pub(crate) fn form(
     let header = form_header(panel, form, messages);
     let personal_review =
         matches!(form.operation, crate::Operation::ApplyRestore(_)) && !panel.managed();
+    let mut rows = header.len();
+    if matches!(
+        form.operation,
+        crate::Operation::Cloud(crate::CloudOperation::DailyWebdav { .. })
+    ) {
+        // Allow for word wrapping between the account and the folder URL.
+        let width = usize::from(area.width.min(76).saturating_sub(4).max(1));
+        rows = header
+            .iter()
+            .map(|line| line.width().div_ceil(width).max(1))
+            .sum::<usize>()
+            + 1;
+    }
     let (popup, header_rows, button_height) =
-        form_layout(area, header.len(), form.field_count(), personal_review);
+        form_layout(area, rows, form.field_count(), personal_review);
     frame.render_widget(Clear, popup);
     let title = if personal_review {
         "restore-review"
@@ -450,6 +463,19 @@ fn destination_header(
             header.push(Line::from(
                 messages.get(form.notice.unwrap_or("storage-recovery-help")),
             ));
+            None
+        }
+        crate::Operation::Cloud(crate::CloudOperation::DailyWebdav {
+            destination,
+            enabled,
+            ..
+        }) => {
+            header.push(Line::from(messages.get(if *enabled {
+                "dav-enable-help"
+            } else {
+                "dav-pause-help"
+            })));
+            header.push(Line::from(text(destination)));
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::StoreObject {

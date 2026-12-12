@@ -61,8 +61,33 @@ pub(super) fn edit(panel: &mut Panel, id: u128, pause: bool) {
     panel.access_notice = None;
 }
 
+fn daily_action(panel: &Panel) -> Option<Operation> {
+    let ops = &sample(panel).filter(|s| online(s))?.operations;
+    ops.keep?;
+    let (destination, binding) = ops.object_destination.clone()?;
+    Some(Operation::Cloud(CloudOperation::DailyWebdav {
+        destination,
+        binding,
+        enabled: ops.daily_webdav.is_none(),
+    }))
+}
+
+pub(super) fn review_daily(panel: &mut Panel) {
+    if !panel.diagnostics.pending
+        && let Some(action) = daily_action(panel)
+    {
+        panel.form = Some(Form::new(action));
+        panel.access_notice = None;
+    }
+}
+
 pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
     match op {
+        Operation::Cloud(CloudOperation::DailyWebdav { .. })
+            if daily_action(panel).as_ref() != Some(op) =>
+        {
+            Some("dav-changed")
+        }
         Operation::Policy { .. } if policy(panel).as_ref() != Some(op) => Some("schedule-reopen"),
         Operation::Cloud(cloud @ CloudOperation::Plan { id, .. }) if !id.is_empty() => {
             let current = sample(panel)
@@ -489,6 +514,41 @@ mod tests {
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
         crate::cloud_view::choose_connection(&mut panel, 1);
         assert!(panel.form.is_none());
+    }
+
+    #[test]
+    fn daily_review_expires_when_the_folder_or_authorization_changes() {
+        let mut panel = observed(CloudView::default());
+        let operations = &mut live(&mut panel)
+            .unwrap()
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .operations;
+        operations.keep = Some(7);
+        operations.object_destination = Some(("Library".into(), "first".into()));
+        review_daily(&mut panel);
+        let review = panel.form.as_ref().unwrap().operation.clone();
+        assert_eq!(obsolete(&panel, &review), None);
+        let operations = &mut live(&mut panel)
+            .unwrap()
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .operations;
+        operations.daily_webdav = Some("Library".into());
+        assert_eq!(obsolete(&panel, &review), Some("dav-changed"));
+        let operations = &mut live(&mut panel)
+            .unwrap()
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .operations;
+        operations.daily_webdav = None;
+        operations.object_destination = Some(("Library".into(), "second".into()));
+        panel.submit_form();
+        assert_eq!(panel.access_notice, Some("dav-changed"));
+        assert!(panel.diagnostics.requested.is_none());
     }
 
     #[test]
