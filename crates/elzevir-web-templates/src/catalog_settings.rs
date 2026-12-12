@@ -38,6 +38,9 @@ pub struct BarcodeFormatChoice {
     pub next: String,
     /// Whether the next line names a problem, such as a branch without a prefix.
     pub warns: bool,
+    /// The text of a link to the branches, where a prefix is typed, when the format
+    /// needs one and no branch has it.
+    pub branches_link: Option<String>,
     /// Whether it is chosen.
     pub selected: bool,
 }

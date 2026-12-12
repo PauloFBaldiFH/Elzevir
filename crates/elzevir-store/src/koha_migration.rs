@@ -102,18 +102,16 @@ fn save_branch(
                 id
             ],
         )?;
+        crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
         done.branches_updated += 1;
     } else {
         connection.execute(
             "INSERT INTO branches (name, address, phone, email, url) VALUES (?1, ?2, ?3, ?4, ?5)",
             values,
         )?;
-        set_code(
-            connection,
-            Coded::Branch,
-            connection.last_insert_rowid(),
-            &branch.code,
-        )?;
+        let id = connection.last_insert_rowid();
+        set_code(connection, Coded::Branch, id, &branch.code)?;
+        crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
         done.branches_created += 1;
     }
     Ok(())

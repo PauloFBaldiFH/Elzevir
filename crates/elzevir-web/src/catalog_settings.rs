@@ -84,15 +84,23 @@ const fn hint_key(format: AutoBarcode) -> &'static str {
     }
 }
 
-/// What a format gives now, as read, and whether it names a problem.
-fn next_text(t: &I18n, next: &Result<Option<String>, AutomaticRefusal>) -> (String, bool) {
-    match next {
-        Ok(Some(barcode)) => (
+/// What a format gives now, as read, and whether it names a problem; the branch
+/// format names the branch whose prefix it used.
+fn next_text(t: &I18n, next: &NextBarcode, branch: Option<&str>) -> (String, bool) {
+    match (&next.next, next.format, branch) {
+        (Ok(Some(barcode)), AutoBarcode::BranchYearMonth, Some(branch)) => (
+            t.get_texts(
+                "catalog-settings-next-branch",
+                &[("barcode", barcode), ("branch", branch)],
+            ),
+            false,
+        ),
+        (Ok(Some(barcode)), ..) => (
             t.get_with("catalog-settings-next", "barcode", barcode),
             false,
         ),
-        Ok(None) => (t.get("catalog-settings-next-none"), false),
-        Err(refusal) => {
+        (Ok(None), ..) => (t.get("catalog-settings-next-none"), false),
+        (Err(refusal), ..) => {
             let key = match refusal {
                 AutomaticRefusal::NoPrefix => "catalog-settings-next-no-prefix",
                 AutomaticRefusal::Exhausted => "catalog-settings-next-exhausted",
@@ -103,16 +111,34 @@ fn next_text(t: &I18n, next: &Result<Option<String>, AutomaticRefusal>) -> (Stri
     }
 }
 
+/// What the page shows: the settings, what each format gives today, and the branch
+/// whose prefix the branch format's preview uses.
+struct Shown {
+    settings: CatalogSettings,
+    next: Vec<NextBarcode>,
+    /// The first branch, in name order, with a barcode prefix (item 17).
+    branch: Option<String>,
+}
+
 /// The settings and what each format gives today, read together.
 async fn read(
     state: &AppState,
     store: &Arc<dyn CatalogSettingsStore>,
-) -> Result<(CatalogSettings, Vec<NextBarcode>), Box<Response>> {
+) -> Result<Shown, Box<Response>> {
     let store = Arc::clone(store);
+    let catalog = Arc::clone(&state.inner.opac.catalog);
     let today = crate::circulation::now(state).date();
-    // The branch format's preview waits for the branches' prefixes (part d3).
     let read = move || -> Result<_, CatalogSettingsError> {
-        Ok((store.catalog_settings()?, store.next_barcodes(today, None)?))
+        let codes = catalog
+            .codes()
+            .map_err(|error| CatalogSettingsError::Unavailable(error.to_string()))?;
+        let first = codes.barcode_prefixes.first();
+        let next = store.next_barcodes(today, first.map(|(_, prefix)| prefix))?;
+        Ok(Shown {
+            settings: store.catalog_settings()?,
+            next,
+            branch: first.map(|(branch, _)| codes.branch(*branch).to_owned()),
+        })
     };
     match tokio::task::spawn_blocking(read).await {
         Ok(Ok(read)) => Ok(read),
@@ -124,18 +150,29 @@ async fn read(
 fn page(
     state: &AppState,
     session: &ActiveSession,
-    (settings, next): &(CatalogSettings, Vec<NextBarcode>),
+    shown: &Shown,
     chosen: AutoBarcode,
     notice: Option<String>,
     refused: Option<(StatusCode, String)>,
 ) -> Response {
     let t = &state.inner.i18n;
     let file = state.inner.config.auto_barcode;
+    let Shown {
+        settings,
+        next,
+        branch,
+    } = shown;
+    // Prefixes are typed on the registries page, which needs cataloguing.
+    let to_branches = session.identity.can(Permission::Cataloguing);
     let formats = next
         .iter()
         .map(|next| {
-            let (text, warns) = next_text(t, &next.next);
+            let (text, warns) = next_text(t, next, branch.as_deref());
             BarcodeFormatChoice {
+                branches_link: (warns
+                    && to_branches
+                    && next.next == Err(AutomaticRefusal::NoPrefix))
+                .then(|| t.get("catalog-settings-to-branches")),
                 value: next.format.as_str(),
                 label: t.get(label_key(next.format)),
                 hint: t.get(hint_key(next.format)),
@@ -188,7 +225,9 @@ pub(crate) async fn form(
         Ok(read) => read,
         Err(response) => return *response,
     };
-    let chosen = read.0.auto_barcode_or(state.inner.config.auto_barcode);
+    let chosen = read
+        .settings
+        .auto_barcode_or(state.inner.config.auto_barcode);
     let notice = (params.feito.as_deref() == Some("salvo"))
         .then(|| state.inner.i18n.get("catalog-settings-saved"));
     page(&state, &session, &read, chosen, notice, None)
@@ -222,7 +261,9 @@ pub(crate) async fn save(
     let Some(format) = AutoBarcode::from_name(&fields.auto_barcode) else {
         return match read(&state, &store).await {
             Ok(read) => {
-                let chosen = read.0.auto_barcode_or(state.inner.config.auto_barcode);
+                let chosen = read
+                    .settings
+                    .auto_barcode_or(state.inner.config.auto_barcode);
                 let message = t.get("catalog-settings-error-format");
                 page(
                     &state,

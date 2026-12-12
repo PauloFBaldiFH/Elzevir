@@ -6,6 +6,7 @@
 //! other vocabulary codes (languages, relators, locations, collections, schemes,
 //! thesauri) are created on first use with the code as their label.
 
+use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, BranchId, CollectionId, HubId, IdentifierKind,
     InstanceId, ItemId, Money, NamePartKind, NoteKind, PolicyId, SubjectId, SubjectKind,
@@ -1569,6 +1570,9 @@ pub struct CodeLists {
     pub branches: Vec<Named<BranchId>>,
     /// The contact data of each branch that has some.
     pub contacts: Vec<(BranchId, BranchContact)>,
+    /// The barcode prefix of each branch that has one, in branch name order
+    /// (docs/specs/catalog/automatic-barcodes.md, item 6).
+    pub barcode_prefixes: Vec<(BranchId, BarcodePrefix)>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
     /// Shelving places of every branch.

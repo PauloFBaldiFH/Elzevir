@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The registries a library keeps for its Items: branches with their contact data,
 //! the shelving places and collections of each branch, and circulation policies
-//! (docs/specs/catalog/complete-bibframe.md, items 23a to 23d and 23f).
+//! (docs/specs/catalog/complete-bibframe.md, items 23a to 23d and 23f), and the barcode
+//! prefix of each branch (docs/specs/catalog/automatic-barcodes.md, item 6).
 
+use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +78,14 @@ pub enum RegistryChange {
         /// Its contact data.
         contact: BranchContact,
     },
+    /// Sets or removes the barcode prefix of a branch, for the branch, year and month
+    /// format of automatic barcodes; empty removes it.
+    BarcodePrefix {
+        /// The branch.
+        branch: BranchId,
+        /// The prefix as typed, or `None` to remove it.
+        prefix: Option<String>,
+    },
 }
 
 /// Why a registry change was refused.
@@ -89,6 +99,10 @@ pub enum RegistryRefusal {
     InUse,
     /// No row has this id.
     Unknown,
+    /// The barcode prefix is not 1 to 10 ASCII letters or digits.
+    BadPrefix,
+    /// Another branch has this barcode prefix, case ignored.
+    PrefixTaken,
 }
 
 impl RegistryRefusal {
@@ -100,16 +114,19 @@ impl RegistryRefusal {
             Self::NameTaken => "registries-error-taken",
             Self::InUse => "registries-error-in-use",
             Self::Unknown => "registries-error-unknown",
+            Self::BadPrefix => "registries-error-prefix",
+            Self::PrefixTaken => "registries-error-prefix-taken",
         }
     }
 }
 
 /// The change trimmed as it is stored: names trimmed and not empty, contact fields
-/// trimmed and empty ones dropped.
+/// trimmed and empty ones dropped, a barcode prefix trimmed and empty meaning none.
 ///
 /// # Errors
 ///
-/// [`RegistryRefusal::BadName`] when a name is empty or a text is too long.
+/// [`RegistryRefusal::BadName`] when a name is empty or a text is too long, and
+/// [`RegistryRefusal::BadPrefix`] when a typed prefix is not one.
 pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal> {
     let name = |name: String| {
         let trimmed = name.trim();
@@ -143,6 +160,18 @@ pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal
                 phone: field(contact.phone)?,
                 email: field(contact.email)?,
                 url: field(contact.url)?,
+            },
+        },
+        RegistryChange::BarcodePrefix { branch, prefix } => RegistryChange::BarcodePrefix {
+            branch,
+            prefix: match prefix.as_deref().map(str::trim) {
+                None | Some("") => None,
+                Some(typed) => Some(
+                    BarcodePrefix::parse(typed)
+                        .map_err(|_| RegistryRefusal::BadPrefix)?
+                        .as_str()
+                        .to_owned(),
+                ),
             },
         },
     })
@@ -189,5 +218,31 @@ mod tests {
         assert_eq!(contact.address.as_deref(), Some("Rua A, 1"));
         assert_eq!(contact.phone, None);
         assert_eq!(contact.url.as_deref(), Some("https://biblioteca.example"));
+    }
+
+    #[test]
+    fn a_barcode_prefix_is_trimmed_checked_or_removed() {
+        let prefix = |typed: Option<&str>| {
+            checked(RegistryChange::BarcodePrefix {
+                branch: BranchId(1),
+                prefix: typed.map(str::to_owned),
+            })
+        };
+        assert_eq!(
+            prefix(Some(" NORTE ")),
+            Ok(RegistryChange::BarcodePrefix {
+                branch: BranchId(1),
+                prefix: Some("NORTE".to_owned()),
+            })
+        );
+        let removed = Ok(RegistryChange::BarcodePrefix {
+            branch: BranchId(1),
+            prefix: None,
+        });
+        assert_eq!(prefix(Some("  ")), removed);
+        assert_eq!(prefix(None), removed);
+        for bad in ["NOR TE", "NORTE-1", "Sé", "ABCDEFGHIJK"] {
+            assert_eq!(prefix(Some(bad)), Err(RegistryRefusal::BadPrefix), "{bad}");
+        }
     }
 }

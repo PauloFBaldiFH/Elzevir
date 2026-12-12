@@ -61,6 +61,7 @@ fn branch(connection: &Connection, entry: &NamedCode) -> Result<Change, StoreErr
         )?;
         let id = connection.last_insert_rowid();
         places::set_code(connection, Coded::Branch, id, &entry.code)?;
+        crate::registries::prefix_from_koha_code(connection, id, &entry.code)?;
         return Ok(Change::Created);
     };
     let current: String = connection.query_row(

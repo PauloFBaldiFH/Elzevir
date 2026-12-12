@@ -94,6 +94,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // Lists of Instances are the library's and its readers' own choices.
         // Sheets, printer adjustments, label designs and batches are the library's printing
         // settings.
+        // The catalog settings and the branches' barcode prefixes say how the library numbers
+        // its barcodes; the prefixes the Koha switch fills must not move an import's digest.
         // Deleted Items are the library's own history, which no import brings.
         // The availability and suggestion notes are working tables, empty once each command
         // commits.
@@ -126,7 +128,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',
-                            'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'card_designs', 'card_printed_fields',
+                            'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'branch_barcode_prefixes', 'card_designs', 'card_printed_fields',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'import_catalog_cursors', 'deleted_items',

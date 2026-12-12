@@ -258,3 +258,168 @@ fn what_items_use_stays_and_its_edge_code_goes_with_it() {
             .any(|entry| entry.code == "UNUSED")
     );
 }
+
+fn branch(store: &ElzevirStore, name: &str) -> BranchId {
+    let Some(RegistryEntry::Branch(branch)) =
+        change(store, create(RegistryList::Branches, name)).unwrap()
+    else {
+        panic!("a branch");
+    };
+    branch
+}
+
+fn set_prefix(
+    store: &ElzevirStore,
+    branch: BranchId,
+    prefix: &str,
+) -> Result<Option<RegistryEntry>, RegistryRefusal> {
+    change(
+        store,
+        RegistryChange::BarcodePrefix {
+            branch,
+            prefix: Some(prefix.to_owned()),
+        },
+    )
+}
+
+fn prefixes(store: &ElzevirStore) -> Vec<(BranchId, String)> {
+    store
+        .codes()
+        .unwrap()
+        .barcode_prefixes
+        .into_iter()
+        .map(|(branch, prefix)| (branch, prefix.as_str().to_owned()))
+        .collect()
+}
+
+#[test]
+fn a_branch_barcode_prefix_is_unique_case_ignored_and_can_be_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let north = branch(&store, "Biblioteca Norte");
+    let central = branch(&store, "Biblioteca Central");
+    set_prefix(&store, central, " CENTRO ").unwrap();
+    assert_eq!(
+        set_prefix(&store, north, "centro"),
+        Err(RegistryRefusal::PrefixTaken)
+    );
+    assert_eq!(
+        set_prefix(&store, north, "NOR-TE"),
+        Err(RegistryRefusal::BadPrefix)
+    );
+    assert_eq!(
+        set_prefix(&store, BranchId(999), "LESTE"),
+        Err(RegistryRefusal::Unknown)
+    );
+    set_prefix(&store, north, "NORTE").unwrap();
+    // Branch name order, whatever order the prefixes came in.
+    assert_eq!(
+        prefixes(&store),
+        [(central, "CENTRO".to_owned()), (north, "NORTE".to_owned())]
+    );
+    // A branch may change its own prefix, to the same one in another case too.
+    set_prefix(&store, north, "Norte").unwrap();
+    change(
+        &store,
+        RegistryChange::BarcodePrefix {
+            branch: central,
+            prefix: Some("  ".to_owned()),
+        },
+    )
+    .unwrap();
+    assert_eq!(prefixes(&store), [(north, "Norte".to_owned())]);
+    // The freed prefix can go to another branch, and a deleted branch frees its own.
+    set_prefix(&store, north, "CENTRO").unwrap();
+    change(&store, RegistryChange::Delete(RegistryEntry::Branch(north))).unwrap();
+    assert_eq!(prefixes(&store), []);
+    set_prefix(&store, central, "centro").unwrap();
+    assert_eq!(prefixes(&store), [(central, "centro".to_owned())]);
+}
+
+#[test]
+fn a_koha_branch_code_becomes_the_prefix_when_it_fits_and_is_free() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let typed = branch(&store, "Anexo");
+    set_prefix(&store, typed, "FFL").unwrap();
+    let named = |code: &str, name: &str| elzevir_app::codes::NamedCode {
+        table: elzevir_app::codes::CodeTable::Branch,
+        code: code.to_owned(),
+        name: name.to_owned(),
+    };
+    let name_codes = |codes: Vec<elzevir_app::codes::NamedCode>| {
+        store
+            .submit(WriteCommand::Catalog(CatalogCommand::NameCodes(codes)))
+            .unwrap()
+            .wait()
+            .unwrap();
+    };
+    name_codes(vec![
+        named("CPL", "Centerville"),
+        named("cpl", "Centerville Annex"),
+        named("FFL", "Fairfield"),
+        named("MAIN-1", "Main"),
+        named("ABCDEFGHIJK", "Long"),
+    ]);
+    let id = |name: &str| {
+        store
+            .codes()
+            .unwrap()
+            .branches
+            .iter()
+            .find(|branch| branch.name == name)
+            .unwrap()
+            .id
+    };
+    // `cpl` differs from `CPL` only in case and `FFL` is the typed prefix of another
+    // branch; a dash or eleven characters are no prefix.
+    assert_eq!(
+        prefixes(&store),
+        [
+            (typed, "FFL".to_owned()),
+            (id("Centerville"), "CPL".to_owned())
+        ]
+    );
+    // The library's own prefix stays when the switch runs again.
+    set_prefix(&store, id("Centerville"), "CENTRO").unwrap();
+    name_codes(vec![named("CPL", "Centerville Library")]);
+    assert_eq!(
+        prefixes(&store),
+        [
+            (typed, "FFL".to_owned()),
+            (id("Centerville Library"), "CENTRO".to_owned())
+        ]
+    );
+}
+
+#[test]
+fn migration_179_gives_koha_branches_their_code_as_prefix() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let named = |code: &str| elzevir_app::codes::NamedCode {
+        table: elzevir_app::codes::CodeTable::Branch,
+        code: code.to_owned(),
+        name: format!("Branch {code}"),
+    };
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+            named("MPL"),
+            named("mpl"),
+            named("MAIN LIB"),
+        ])))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let local = branch(&store, "Local");
+    drop(store);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch("DROP TABLE branch_barcode_prefixes; PRAGMA user_version = 178;")
+        .unwrap();
+    drop(connection);
+    let store = self::store(&dir);
+    let prefixed = prefixes(&store);
+    assert_eq!(prefixed.len(), 1, "{prefixed:?}");
+    assert_eq!(prefixed[0].1, "MPL");
+    assert!(prefixed.iter().all(|(branch, _)| *branch != local));
+}

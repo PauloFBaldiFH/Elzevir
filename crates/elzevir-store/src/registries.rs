@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.change_registry`: branches, shelving places, collections and circulation
 //! policies created, renamed and deleted by the library
-//! (docs/specs/catalog/complete-bibframe.md, items 23d and 23f).
+//! (docs/specs/catalog/complete-bibframe.md, items 23d and 23f), and the barcode prefix
+//! of each branch (docs/specs/catalog/automatic-barcodes.md, item 6).
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::registries::{
     BranchContact, RegistryChange, RegistryEntry, RegistryList, RegistryRefusal, checked,
 };
+use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -144,6 +146,11 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
             set_contact(connection, branch, &contact)?;
             Some(RegistryEntry::Branch(branch))
         }
+        RegistryChange::BarcodePrefix { branch, prefix } => {
+            exists(connection, &BRANCHES, branch.0)?;
+            set_barcode_prefix(connection, branch, prefix.as_deref())?;
+            Some(RegistryEntry::Branch(branch))
+        }
     };
     Ok(CatalogOutput::RegistryChanged(entry))
 }
@@ -222,6 +229,85 @@ fn set_contact(
         ],
     )?;
     Ok(())
+}
+
+/// Sets or removes the barcode prefix of `branch`; a prefix another branch has, case
+/// ignored, is refused (automatic-barcodes.md, item 6).
+fn set_barcode_prefix(
+    connection: &Connection,
+    branch: BranchId,
+    prefix: Option<&str>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(prefix) = prefix else {
+        connection
+            .execute(
+                "DELETE FROM branch_barcode_prefixes WHERE branch_id = ?1",
+                params![branch.0],
+            )
+            .map_err(StoreError::from)?;
+        return Ok(());
+    };
+    let taken = found(
+        connection,
+        "SELECT 1 FROM branch_barcode_prefixes WHERE prefix = ?1 AND branch_id <> ?2",
+        params![prefix, branch.0],
+    )?;
+    if taken {
+        return Err(refuse(RegistryRefusal::PrefixTaken));
+    }
+    connection
+        .execute(
+            "INSERT INTO branch_barcode_prefixes (branch_id, prefix) VALUES (?1, ?2)
+             ON CONFLICT (branch_id) DO UPDATE SET prefix = excluded.prefix",
+            params![branch.0, prefix],
+        )
+        .map_err(StoreError::from)?;
+    Ok(())
+}
+
+/// Gives a branch that came from Koha its Koha code as barcode prefix, when the branch
+/// has none, the code is one, and no other branch has it (automatic-barcodes.md,
+/// item 6).
+pub(crate) fn prefix_from_koha_code(
+    connection: &Connection,
+    branch: i64,
+    code: &str,
+) -> Result<(), StoreError> {
+    let Ok(prefix) = BarcodePrefix::parse(code) else {
+        // A Koha code with a space, a dash or more than ten characters cannot start a
+        // barcode here; the library types a prefix instead.
+        return Ok(());
+    };
+    // Both the branch's own prefix and one taken by another branch keep what is there.
+    connection.execute(
+        "INSERT OR IGNORE INTO branch_barcode_prefixes (branch_id, prefix) VALUES (?1, ?2)",
+        params![branch, prefix.as_str()],
+    )?;
+    Ok(())
+}
+
+/// The barcode prefix of every branch that has one, in branch name order.
+pub(crate) fn barcode_prefixes(
+    c: &Connection,
+) -> Result<Vec<(BranchId, BarcodePrefix)>, rusqlite::Error> {
+    let mut statement = c.prepare(
+        "SELECT p.branch_id, p.prefix FROM branch_barcode_prefixes p
+         JOIN branches b ON b.id = p.branch_id
+         ORDER BY b.name, b.id",
+    )?;
+    let rows = statement.query_map([], |row| {
+        Ok((BranchId(row.get(0)?), row.get::<_, String>(1)?))
+    })?;
+    let mut prefixes = Vec::new();
+    for row in rows {
+        let (branch, text) = row?;
+        // The table's CHECK keeps every stored prefix valid; a row that is not one
+        // anyway is left out rather than failing the page.
+        if let Ok(prefix) = BarcodePrefix::parse(&text) {
+            prefixes.push((branch, prefix));
+        }
+    }
+    Ok(prefixes)
 }
 
 /// The contact data of every branch that has some, by branch id.

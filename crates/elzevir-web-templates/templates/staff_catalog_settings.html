@@ -21,6 +21,7 @@
         <span class="barcode-format-name">{{ format.label }}</span>
         <span class="form-hint" id="barcode-format-{{ format.value }}">{{ format.hint }}</span>
         <span class="barcode-format-next{% if format.warns %} barcode-format-warns{% endif %}">{{ format.next }}</span>
+        {% if let Some(text) = format.branches_link %}<a class="barcode-format-link" href="/equipe/admin/cadastros#registry-branches">{{ text }}</a>{% endif %}
       </span>
     </label>{% endfor %}
   </fieldset>
