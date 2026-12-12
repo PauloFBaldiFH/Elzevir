@@ -1156,6 +1156,95 @@ fn stale_webdav_retry_cannot_send_to_a_different_folder_or_a_busy_worker() {
 }
 
 #[test]
+fn recovery_rechecks_the_selected_copy_before_submitting() {
+    use elzevir_panel::{CloudOperation, Form, Operation};
+    for change in ["folder", "busy", "missing", "offline", "stale", "unchanged"] {
+        let mut panel = interrupted_upload();
+        panel.backups.page = elzevir_panel::BackupPage::Restore;
+        let folder = std::env::temp_dir().join("Biblioteca São José");
+        panel.form = Some(Form::new(Operation::Cloud(CloudOperation::RecoverObject {
+            id: "a".repeat(32),
+            destination: "Library".into(),
+            binding: "first".into(),
+            folder: folder.to_str().unwrap().into(),
+        })));
+        if let Mode::Live(state) = &mut panel.mode {
+            let snapshot = state.snapshot.as_mut().unwrap();
+            let ops = &mut snapshot.operations;
+            match change {
+                "folder" => ops.object_destination = Some(("Library".into(), "second".into())),
+                "busy" => ops.jobs[0].state = "op-running",
+                "missing" => ops.recovery_copies.clear(),
+                "offline" => snapshot.status = ServerStatus::Stopped,
+                "stale" => state.age_seconds = 6,
+                _ => {}
+            }
+        }
+        panel.submit_form();
+        assert_eq!(
+            panel.diagnostics.requested.is_some(),
+            change == "unchanged",
+            "{change}"
+        );
+        if change != "unchanged" {
+            let rendered = sized_screen(&panel, "en", 80, 24);
+            assert!(rendered.contains("Review the backup again"), "{rendered}");
+        }
+    }
+}
+
+#[test]
+fn recovery_only_offers_validation_for_the_displayed_receipt() {
+    let mut panel = interrupted_upload();
+    panel.backups.page = elzevir_panel::BackupPage::Restore;
+    for newer in [false, true] {
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            let filename = elzevir_panel::BackupFormat::Zstandard.filename(&"a".repeat(32));
+            ops.recovery_result = Some(elzevir_panel::WebdavRecovery {
+                archive: "a".repeat(32),
+                path: filename,
+                state: "op-completed",
+                retry: None,
+            });
+            if newer {
+                ops.recovery_copies
+                    .insert(0, ("b".repeat(32), "newer".into()));
+            }
+        }
+        for lang in ["en", "pt-BR"] {
+            let rendered = sized_screen(&panel, lang, 80, 24);
+            let check = Messages::new(lang).unwrap().get("storage-open-recovered");
+            assert_eq!(rendered.contains(&check), !newer, "{rendered}");
+            assert_eq!(rendered.contains(".elzevir.zst"), !newer, "{rendered}");
+        }
+    }
+}
+
+#[test]
+fn compact_validation_keeps_the_archive_identity_and_extension_visible() {
+    let mut panel = connected();
+    let id = "a".repeat(32);
+    let file = elzevir_panel::BackupFormat::Zstandard.filename(&id);
+    for folder in [
+        r"C:\Users\São José\Downloads\",
+        "/home/library/Recovered backups/",
+    ] {
+        panel.form = Some(elzevir_panel::Form::new(
+            elzevir_panel::Operation::Restore {
+                input: format!("{folder}{file}"),
+                key: String::new(),
+            },
+        ));
+        let rendered = sized_screen(&panel, "pt-BR", 80, 24);
+        assert!(
+            rendered.contains(&format!("{id}.elzevir.zst")),
+            "{rendered}"
+        );
+    }
+}
+
+#[test]
 fn compact_restore_shows_the_full_receipt_id_and_time() {
     let mut panel = connected();
     panel.section = elzevir_panel::Section::Backup;
@@ -1183,13 +1272,23 @@ fn failed_recovery_offers_guidance_in_a_compact_terminal() {
     panel.backups.page = elzevir_panel::BackupPage::Restore;
     if let Mode::Live(state) = &mut panel.mode {
         let ops = &mut state.snapshot.as_mut().unwrap().operations;
-        ops.recovery_retry = Some(elzevir_panel::CloudOperation::RecoverObject {
+        ops.keep = Some(7);
+        ops.object_destination = Some(("WebDAV".into(), "binding".into()));
+        ops.result = Some("op-submitted");
+        ops.recovery_copies
+            .push(("a".repeat(32), "previous".into()));
+        let retry = Some(elzevir_panel::CloudOperation::RecoverObject {
             id: "a".repeat(32),
             binding: "binding".into(),
             destination: "WebDAV".into(),
             folder: "/backup".into(),
         });
-        ops.recovery_result = Some(("archive.age".into(), "op-failed"));
+        ops.recovery_result = Some(elzevir_panel::WebdavRecovery {
+            archive: "a".repeat(32),
+            path: "archive.age".into(),
+            state: "op-failed",
+            retry,
+        });
     }
     for (language, hint) in [
         (
@@ -1209,6 +1308,7 @@ fn failed_recovery_offers_guidance_in_a_compact_terminal() {
             "Revisar e tentar novamente"
         };
         assert!(screen.contains(retry), "{screen}");
+        assert!(!screen.contains(&Messages::new(language).unwrap().get("op-submitted")));
         assert!(!screen.contains("Check recovered archive"));
     }
 }

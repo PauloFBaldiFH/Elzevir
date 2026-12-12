@@ -59,7 +59,7 @@ pub use live::{
 pub use messages::Messages;
 pub use operations::{
     BackupArtifact, BackupFormat, Form, Job, LocalBackup, Operation, Operations, PlanAttempt,
-    RestoreReview, ServerAction, WebdavAttempt,
+    RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
 };
 pub use runtime::{inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
@@ -650,7 +650,7 @@ impl Panel {
     /// Confirms the current form using the same validation as its primary button.
     pub fn submit_form(&mut self) {
         if let Some(reason) = self.form.as_ref().and_then(|f| {
-            webdav_view::obsolete_upload(self, &f.operation)
+            webdav_view::obsolete(self, &f.operation)
                 .or_else(|| schedule_view::obsolete(self, &f.operation))
         }) {
             self.form = None;

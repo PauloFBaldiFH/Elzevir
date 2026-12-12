@@ -727,6 +727,14 @@ mod tests {
         assert!(StorageFailure::from_error("private provider response").is_none());
         for (message, code) in [
             (crate::object_storage::OCCUPIED, "occupied"),
+            (
+                crate::object_storage::FOLDER_MISSING,
+                "destination_unavailable",
+            ),
+            (
+                crate::object_storage::FOLDER_UNWRITABLE,
+                "destination_unwritable",
+            ),
             (crate::object_storage::CORRUPT, "integrity"),
             (crate::object_storage::DENIED, "remote_denied"),
             (crate::object_storage::MISSING, "remote_missing"),
