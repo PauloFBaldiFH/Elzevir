@@ -43,6 +43,7 @@ mod koha_appearance_cli;
 mod koha_attributes_cli;
 mod koha_authorities_cli;
 mod koha_budgets_cli;
+mod koha_card_layouts_cli;
 mod koha_codes;
 mod koha_contents_cli;
 mod koha_covers_cli;

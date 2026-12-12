@@ -1170,7 +1170,8 @@ INSERT INTO `subscription` VALUES
 
 #[test]
 fn the_switch_brings_label_templates_printer_profiles_and_layouts_once() {
-    // docs/specs/catalog/labels.md, items 27 to 30 and 50 to 52, with fictional rows.
+    // docs/specs/catalog/labels.md, items 27 to 30 and 50 to 52, and
+    // docs/specs/circulation/patron-cards.md, item 29, with fictional rows.
     let patrons = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
     let print = "
 CREATE TABLE `creator_templates` (`template_id` int(4), `profile_id` int(4),
@@ -1194,7 +1195,8 @@ CREATE TABLE `creator_layouts` (`layout_id` int(4), `barcode_type` char(100),
 INSERT INTO `creator_layouts` VALUES
   (5,'CODE39',1,'BIBBAR','Lombada fictícia',0,1,'TR',7,0.800000,0.010000,'POINT',1,'L',
    'title, itemcallnumber, booksellerid','','Labels'),
-  (9,'CODE39',1,'BAR','Cartão',0,1,'TR',10,0.800000,0.010000,'POINT',0,'L','barcode','',
+  (9,'CODE39',1,'BAR','Cartão',0,1,'TR',10,0.800000,0.010000,'POINT',0,'L','barcode',
+   '<opt units=\"POINT\"><text>&lt;cardnumber&gt; &lt;email&gt;</text><text font=\"TR\" font_size=\"10\" llx=\"10\" lly=\"20\" /></opt>',
    'Patroncards');
 ";
     let dir = tempfile::tempdir().unwrap();
@@ -1224,7 +1226,8 @@ INSERT INTO `creator_layouts` VALUES
             "template 1: the last row ends 1.2 mm past the page's bottom edge (kept, with a warning)",
             "label layouts: 1 brought, 0 updated, 0 already here",
             "layout 5 \"Lombada fictícia\": token booksellerid prints nothing in Elzevir, left out",
-            "patron card layouts: 1 (they come with patron card designs)",
+            "card layouts: 1 brought, 0 updated, 0 already here",
+            "card layout 9: <email> prints nothing in Elzevir, left out",
         ],
     );
     has(
@@ -1233,6 +1236,7 @@ INSERT INTO `creator_layouts` VALUES
             "printer profiles: 0 brought, 0 updated, 1 already here",
             "label and card templates: 0 brought, 0 updated, 1 already here",
             "label layouts: 0 brought, 0 updated, 1 already here",
+            "card layouts: 0 brought, 0 updated, 1 already here",
         ],
     );
 }

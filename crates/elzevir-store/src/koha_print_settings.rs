@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's printer profiles, label and card templates and label layouts written by the
-//! switch (docs/specs/catalog/labels.md, items 27 to 30 and 50). Koha's numbers stay in
-//! `koha_keys`, kind 16 for a sheet, 17 for an adjustment and 18 for a label design, never
-//! in the rows.
+//! Koha's printer profiles, label and card templates, label layouts, images and card layouts
+//! written by the switch (docs/specs/catalog/labels.md, items 27 to 30 and 50;
+//! docs/specs/circulation/patron-cards.md, items 28 and 29). Koha's numbers stay in
+//! `koha_keys`, kind 16 for a sheet, 17 for an adjustment, 18 for a label design, 22 for a
+//! library image and 23 for a card design, never in the rows.
 //!
 //! The plan already fitted each row to the rules of sheets and adjustments; switching again
 //! leaves a row already as Koha has it untouched (its version stays), updates in place a
@@ -10,10 +11,14 @@
 //! went with it.
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::koha_migration::{KohaAdjustment, KohaDesign, KohaPrintBatch, KohaSheet};
-use elzevir_app::print_settings::{
-    MAX_NAME, PrintSettingsOutput, PrintSwitched, SwitchCounts, SwitchRenamed, SwitchedRow,
+use elzevir_app::koha_migration::{
+    KohaAdjustment, KohaCardDesign, KohaDesign, KohaImage, KohaPrintBatch, KohaSheet,
 };
+use elzevir_app::print_settings::{
+    FactorySheet, MAX_LIBRARY_IMAGES, MAX_NAME, PrintSettingsOutput, PrintSwitched, SwitchCounts,
+    SwitchRenamed, SwitchedRow,
+};
+use elzevir_domain::card_design::CardElement;
 use elzevir_domain::print_sheet::SheetKind;
 use rusqlite::types::ToSql;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -30,6 +35,12 @@ pub(crate) const ADJUSTMENT_KEY: i64 = 17;
 /// `koha_keys.kind` of a label design, by `creator_layouts.layout_id`.
 pub(crate) const DESIGN_KEY: i64 = 18;
 
+/// `koha_keys.kind` of a library image, by `creator_images.image_id`.
+pub(crate) const IMAGE_KEY: i64 = 22;
+
+/// `koha_keys.kind` of a card design, by `creator_layouts.layout_id`.
+pub(crate) const CARD_DESIGN_KEY: i64 = 23;
+
 /// The most " (n)" suffixes tried before a name is given up as taken.
 const MAX_SUFFIX: u32 = 999;
 
@@ -39,12 +50,14 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-/// The three tables, whose names are fixed here and never come from outside.
+/// The tables, whose names are fixed here and never come from outside.
 #[derive(Clone, Copy)]
 enum Table {
     Sheets,
     Adjustments,
     Designs,
+    Images,
+    CardDesigns,
 }
 
 impl Table {
@@ -53,6 +66,8 @@ impl Table {
             Self::Sheets => SHEET_KEY,
             Self::Adjustments => ADJUSTMENT_KEY,
             Self::Designs => DESIGN_KEY,
+            Self::Images => IMAGE_KEY,
+            Self::CardDesigns => CARD_DESIGN_KEY,
         }
     }
 }
@@ -71,6 +86,14 @@ fn earlier(connection: &Connection, table: Table, koha_id: u64) -> Checked<Optio
         }
         Table::Designs => {
             "SELECT d.id FROM koha_keys k JOIN label_designs d ON d.id = k.local_id
+             WHERE k.kind = ?1 AND k.koha_key = ?2"
+        }
+        Table::Images => {
+            "SELECT i.id FROM koha_keys k JOIN print_images i ON i.id = k.local_id
+             WHERE k.kind = ?1 AND k.koha_key = ?2"
+        }
+        Table::CardDesigns => {
+            "SELECT c.id FROM koha_keys k JOIN card_designs c ON c.id = k.local_id
              WHERE k.kind = ?1 AND k.koha_key = ?2"
         }
     };
@@ -103,6 +126,14 @@ fn taken(
             "SELECT EXISTS (SELECT 1 FROM label_designs
                  WHERE ?1 IS NOT NULL AND name = ?2 AND id IS NOT ?3)"
         }
+        Table::Images => {
+            let sql = "SELECT name FROM print_images WHERE id IS NOT ?1";
+            return folded_taken(connection, sql, name, except);
+        }
+        Table::CardDesigns => {
+            let sql = "SELECT name FROM card_designs WHERE name IS NOT NULL AND id IS NOT ?1";
+            return folded_taken(connection, sql, name, except);
+        }
     };
     connection
         .query_row(
@@ -111,6 +142,28 @@ fn taken(
             |row| row.get(0),
         )
         .map_err(storage)
+}
+
+/// Whether another row than `except` has `name`, with every letter folded, as the image
+/// and card design commands compare names (`NOCASE` folds only ASCII). `sql` reads the
+/// other rows' names and is fixed here, never from outside.
+fn folded_taken(
+    connection: &Connection,
+    sql: &'static str,
+    name: &str,
+    except: Option<i64>,
+) -> Checked<bool> {
+    let folded = name.to_lowercase();
+    let mut statement = connection.prepare(sql).map_err(storage)?;
+    let names = statement
+        .query_map([except], |row| row.get::<_, String>(0))
+        .map_err(storage)?;
+    for other in names {
+        if other.map_err(storage)?.to_lowercase() == folded {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Koha's name, or the first "name (n)" no other row has, cut to fit (item 29).
@@ -274,7 +327,7 @@ fn sheet(
     koha: &KohaSheet,
     adjustments: &BTreeMap<u64, i64>,
     done: &mut PrintSwitched,
-) -> Checked<()> {
+) -> Checked<i64> {
     let here = earlier(connection, Table::Sheets, koha.koha_id)?;
     let name = free_name(connection, Table::Sheets, koha.kind, &koha.name, here)?;
     let g = koha.sheet.geometry();
@@ -314,7 +367,8 @@ fn sheet(
         });
     }
     count(&mut done.sheets, &outcome);
-    remember(connection, Table::Sheets, koha.koha_id, id)
+    remember(connection, Table::Sheets, koha.koha_id, id)?;
+    Ok(id)
 }
 
 /// The SQL of a label design: the name and the design. A preferred sheet or description the
@@ -349,8 +403,163 @@ fn design(connection: &Connection, koha: &KohaDesign, done: &mut PrintSwitched) 
     remember(connection, Table::Designs, koha.koha_id, id)
 }
 
+/// The SQL of a library image: the name and the file. The state the library gave is kept.
+const IMAGE_SQL: Statements = Statements {
+    same: "SELECT EXISTS (SELECT 1 FROM print_images WHERE id = ?1
+               AND name IS ?2 COLLATE BINARY AND media_type IS ?3 AND bytes IS ?4
+               AND sha256 IS ?5 AND width IS ?6 AND height IS ?7)",
+    update: "UPDATE print_images SET name = ?2, media_type = ?3, bytes = ?4, sha256 = ?5,
+                 width = ?6, height = ?7, row_version = row_version + 1
+             WHERE id = ?1",
+    insert: "INSERT INTO print_images (name, media_type, bytes, sha256, width, height)
+             VALUES (?2, ?3, ?4, ?5, ?6, ?7)",
+};
+
+/// Writes one Koha image; `None` when it is new and the library keeps
+/// [`MAX_LIBRARY_IMAGES`] already (patron-cards.md, item 28).
+fn image(
+    connection: &Connection,
+    koha: &KohaImage,
+    done: &mut PrintSwitched,
+) -> Checked<Option<i64>> {
+    let here = earlier(connection, Table::Images, koha.koha_id)?;
+    if here.is_none() {
+        let kept: i64 = connection
+            .query_row("SELECT count(*) FROM print_images", [], |row| row.get(0))
+            .map_err(storage)?;
+        if usize::try_from(kept).unwrap_or(usize::MAX) >= MAX_LIBRARY_IMAGES {
+            done.images_past_limit.push(koha.koha_id);
+            return Ok(None);
+        }
+    }
+    let name = free_name(
+        connection,
+        Table::Images,
+        SheetKind::Cards,
+        &koha.name,
+        here,
+    )?;
+    let file = &koha.file;
+    let (id, outcome) = write(
+        connection,
+        &IMAGE_SQL,
+        here,
+        params![
+            here,
+            name,
+            file.kind().media_type(),
+            file.bytes(),
+            file.sha256(),
+            file.width(),
+            file.height(),
+        ],
+    )?;
+    if !matches!(outcome, Outcome::Unchanged) && name != koha.name {
+        done.renamed.push(SwitchRenamed {
+            row: SwitchedRow::Image,
+            koha_id: koha.koha_id,
+            name,
+        });
+    }
+    count(&mut done.images, &outcome);
+    remember(connection, Table::Images, koha.koha_id, id)?;
+    Ok(Some(id))
+}
+
+/// The SQL of a card design: the name and the design. The preferred sheet is set when the
+/// design is first written; a sheet or description the library gave is kept.
+const CARD_DESIGN_SQL: Statements = Statements {
+    same: "SELECT EXISTS (SELECT 1 FROM card_designs WHERE id = ?1
+               AND name IS ?2 COLLATE BINARY AND design IS ?3)",
+    update: "UPDATE card_designs SET name = ?2, design = ?3, row_version = row_version + 1
+             WHERE id = ?1",
+    insert: "INSERT INTO card_designs (name, design) VALUES (?2, ?3)",
+};
+
+/// The preferred sheet of a card layout: the Koha card template it names, or the factory
+/// cards sheet (patron-cards.md, item 29).
+fn card_sheet(
+    connection: &Connection,
+    koha: &KohaCardDesign,
+    sheets: &BTreeMap<u64, i64>,
+) -> Checked<Option<i64>> {
+    if let Some(sheet) = koha.sheet.and_then(|sheet| sheets.get(&sheet)) {
+        return Ok(Some(*sheet));
+    }
+    connection
+        .query_row(
+            "SELECT id FROM print_sheets WHERE factory = ?1",
+            [FactorySheet::A4Cards10.code()],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)
+}
+
+fn card_design(
+    connection: &Connection,
+    koha: &KohaCardDesign,
+    sheets: &BTreeMap<u64, i64>,
+    images: &BTreeMap<u64, i64>,
+    done: &mut PrintSwitched,
+) -> Checked<()> {
+    // Image elements hold Koha's image numbers until here.
+    let mut design = koha.design.clone();
+    design.elements.retain_mut(|element| {
+        let CardElement::Image(placed) = element else {
+            return true;
+        };
+        let koha_image = u64::try_from(placed.image).unwrap_or_default();
+        if let Some(id) = images.get(&koha_image) {
+            placed.image = *id;
+            true
+        } else {
+            done.images_not_placed.push((koha.koha_id, koha_image));
+            false
+        }
+    });
+    if !design.refusals().is_empty() {
+        done.card_designs_emptied.push(koha.koha_id);
+        return Ok(());
+    }
+    let here = earlier(connection, Table::CardDesigns, koha.koha_id)?;
+    let name = free_name(
+        connection,
+        Table::CardDesigns,
+        SheetKind::Cards,
+        &koha.name,
+        here,
+    )?;
+    let document = serde_json::to_string(&design)
+        .map_err(|error| storage(rusqlite::Error::ToSqlConversionFailure(Box::new(error))))?;
+    let (id, outcome) = write(
+        connection,
+        &CARD_DESIGN_SQL,
+        here,
+        params![here, name, document],
+    )?;
+    if matches!(outcome, Outcome::Added) {
+        let sheet = card_sheet(connection, koha, sheets)?;
+        connection
+            .execute(
+                "UPDATE card_designs SET sheet_id = ?2 WHERE id = ?1",
+                params![id, sheet],
+            )
+            .map_err(storage)?;
+    }
+    if !matches!(outcome, Outcome::Unchanged) && name != koha.name {
+        done.renamed.push(SwitchRenamed {
+            row: SwitchedRow::CardDesign,
+            koha_id: koha.koha_id,
+            name,
+        });
+    }
+    count(&mut done.card_designs, &outcome);
+    remember(connection, Table::CardDesigns, koha.koha_id, id)
+}
+
 /// Writes Koha's profiles, then its templates, so a sheet finds its adjustment, then its
-/// label layouts.
+/// label layouts, its images and its card layouts, which find their sheet and images.
 pub(crate) fn migrate(
     connection: &Connection,
     batch: &KohaPrintBatch,
@@ -361,18 +570,30 @@ pub(crate) fn migrate(
         let id = adjustment(connection, koha, &mut done)?;
         adjustments.insert(koha.koha_id, id);
     }
+    let mut sheets = BTreeMap::new();
     for koha in &batch.sheets {
-        sheet(connection, koha, &adjustments, &mut done)?;
+        let id = sheet(connection, koha, &adjustments, &mut done)?;
+        sheets.insert(koha.koha_id, id);
     }
     for koha in &batch.designs {
         design(connection, koha, &mut done)?;
+    }
+    let mut images = BTreeMap::new();
+    for koha in &batch.images {
+        if let Some(id) = image(connection, koha, &mut done)? {
+            images.insert(koha.koha_id, id);
+        }
+    }
+    for koha in &batch.card_designs {
+        card_design(connection, koha, &sheets, &images, &mut done)?;
     }
     Ok(PrintSettingsOutput::Switched(done))
 }
 
 /// Forgets the Koha number of a deleted row, so a row that later takes the same id is not
 /// taken for Koha's, and switching again writes Koha's row anew (item 30).
-/// `kind` is one of [`SHEET_KEY`], [`ADJUSTMENT_KEY`] and [`DESIGN_KEY`].
+/// `kind` is one of [`SHEET_KEY`], [`ADJUSTMENT_KEY`], [`DESIGN_KEY`], [`IMAGE_KEY`] and
+/// [`CARD_DESIGN_KEY`].
 pub(crate) fn forget(connection: &Connection, kind: i64, id: i64) -> Result<(), rusqlite::Error> {
     connection.execute(
         "DELETE FROM koha_keys WHERE kind = ?1 AND local_id = ?2",
