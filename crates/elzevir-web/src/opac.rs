@@ -266,6 +266,30 @@ impl SearchParams {
         }
     }
 
+    /// The search of a saved `address` (`q=…&f=…`), as the OPAC reads it: staff-only
+    /// fields, filters and orders are ignored (advanced-search.md, item 35); an address
+    /// that cannot be read asks nothing.
+    pub(crate) fn of_address(address: &str, repository: bool) -> Self {
+        let pairs: Vec<(String, String)> = serde_urlencoded::from_str(address).unwrap_or_default();
+        Self::from_pairs(&pairs, repository)
+    }
+
+    /// What a Showcase that searches asks the index (page-builder.md, item 33): the
+    /// search as the OPAC lists it; `None` where the OPAC lists nothing, that is a browse
+    /// or, in the Catalog scope, an address that asks nothing the OPAC reads.
+    pub(crate) fn showcase_query(&self) -> Option<SearchQuery<'_>> {
+        if self.browse.is_some() {
+            return None;
+        }
+        let query = self.query();
+        let asks = !query.text.trim().is_empty()
+            || query.rows.is_some()
+            || !query.filters.is_empty()
+            || query.years.is_some()
+            || query.sort.is_some();
+        asks.then_some(query)
+    }
+
     /// What the index is asked, as the OPAC's search asks it (item 35), for the counts.
     fn query(&self) -> SearchQuery<'_> {
         // The panel counts the whole catalog while browsing.

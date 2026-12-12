@@ -62,4 +62,7 @@ impl r::DiscoveryReader for Public {
     ) -> r::Result<std::collections::BTreeMap<r::DigitalCollectionId, String>> {
         self.store.collection_names(collections)
     }
+    fn collections(&self) -> r::Result<Vec<(r::DigitalCollectionId, String)>> {
+        self.store.collections()
+    }
 }

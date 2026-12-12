@@ -5,6 +5,8 @@
 use crate::carousel::{CarouselCount, CarouselSettings, CarouselSource};
 use crate::page_document::{BlockFieldError, DocumentProblem, ShortField, TypedBlock, short_text};
 use crate::record_lists::ListId;
+use crate::repository::DigitalCollectionId;
+use crate::saved_searches::SavedSearchId;
 
 /// Where a Showcase takes its titles from (item 33).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -13,15 +15,22 @@ pub enum ShowcaseSource {
     NewTitles,
     /// A public list of the library, in its own order.
     List(ListId),
+    /// The published deposits of a digital collection, newest first (task 9.11).
+    Collection(DigitalCollectionId),
+    /// A saved search of the staff, in its own sort, as the OPAC reads it (task 9.10c).
+    Search(SavedSearchId),
 }
 
 impl ShowcaseSource {
-    /// Its value in the form's `<select>`: `new-titles` or `list-{id}`.
+    /// Its value in the form's `<select>`: `new-titles`, `list-{id}`,
+    /// `collection-{32 hexadecimal digits}` or `search-{id}`.
     #[must_use]
     pub fn value(self) -> String {
         match self {
             Self::NewTitles => NEW_TITLES.to_owned(),
             Self::List(list) => format!("{LIST}{}", list.0),
+            Self::Collection(collection) => format!("{COLLECTION}{:032x}", collection.0),
+            Self::Search(search) => format!("{SEARCH}{}", search.0),
         }
     }
 
@@ -31,20 +40,33 @@ impl ShowcaseSource {
         if value == NEW_TITLES {
             return Some(Self::NewTitles);
         }
-        let id = value.strip_prefix(LIST)?;
-        // Only the digits the form writes: no sign, no spaces.
-        if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
-            return None;
+        if let Some(id) = value.strip_prefix(COLLECTION) {
+            // The 32 digits the form writes, as the repository names a collection.
+            return (id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+                .then(|| u128::from_str_radix(id, 16).ok())
+                .flatten()
+                .map(|id| Self::Collection(DigitalCollectionId(id)));
         }
-        id.parse()
-            .ok()
-            .filter(|id| *id > 0)
-            .map(|id| Self::List(ListId(id)))
+        if let Some(id) = value.strip_prefix(SEARCH) {
+            return positive(id).map(|id| Self::Search(SavedSearchId(id)));
+        }
+        positive(value.strip_prefix(LIST)?).map(|id| Self::List(ListId(id)))
     }
+}
+
+/// The number written in `id`: only the digits the form writes, no sign, no spaces, and
+/// above zero.
+fn positive(id: &str) -> Option<i64> {
+    if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    id.parse().ok().filter(|id| *id > 0)
 }
 
 const NEW_TITLES: &str = "new-titles";
 const LIST: &str = "list-";
+const COLLECTION: &str = "collection-";
+const SEARCH: &str = "search-";
 
 /// A checked Showcase block (item 33).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,16 +105,20 @@ impl Showcase {
         })
     }
 
-    /// What the carousel reads for it.
+    /// What the carousel reads for it, when its source is one the home carousel also
+    /// has: the new titles or a list; `None` for a digital collection or a saved search,
+    /// which are read as searches ([`crate::carousel::Carousel::showcase_matching`]).
     #[must_use]
-    pub const fn settings(&self) -> CarouselSettings {
-        CarouselSettings {
-            source: match self.source {
-                ShowcaseSource::NewTitles => CarouselSource::NewTitles,
-                ShowcaseSource::List(list) => CarouselSource::List(list),
-            },
+    pub const fn settings(&self) -> Option<CarouselSettings> {
+        let source = match self.source {
+            ShowcaseSource::NewTitles => CarouselSource::NewTitles,
+            ShowcaseSource::List(list) => CarouselSource::List(list),
+            ShowcaseSource::Collection(_) | ShowcaseSource::Search(_) => return None,
+        };
+        Some(CarouselSettings {
+            source,
             count: self.count,
-        }
+        })
     }
 }
 
@@ -135,7 +161,7 @@ mod tests {
             typed("Novidades", "list-7", "8")
         );
         let new = Showcase::typed(&typed("New", "new-titles", "12")).unwrap();
-        assert_eq!(new.settings().source, CarouselSource::NewTitles);
+        assert_eq!(new.settings().unwrap().source, CarouselSource::NewTitles);
     }
 
     #[test]
@@ -162,6 +188,46 @@ mod tests {
             new.to_json()
         );
         assert_eq!(new.words(), ["New"]);
+        let hex = "0123456789abcdef0123456789abcdef";
+        let collection =
+            PageDocument::typed(&[typed("Teses", &format!("collection-{hex}"), "6")]).unwrap();
+        let json = collection.to_json();
+        assert!(
+            json.contains(&format!(
+                r#""source":{{"kind":"collection","collection":"{hex}"}}"#
+            )),
+            "{json}"
+        );
+        assert_eq!(PageDocument::from_json(&json).unwrap(), collection);
+        assert!(PageDocument::from_json(&json.replace(hex, "0123")).is_err());
+        let search = PageDocument::typed(&[typed("Poesia", "search-3", "12")]).unwrap();
+        let json = search.to_json();
+        assert!(
+            json.contains(r#""source":{"kind":"search","search":3}"#),
+            "{json}"
+        );
+        assert_eq!(PageDocument::from_json(&json).unwrap(), search);
+        assert!(PageDocument::from_json(&json.replace("\"search\":3", "\"search\":-3")).is_err());
+    }
+
+    #[test]
+    fn a_collection_and_a_saved_search_are_sources_the_form_offers() {
+        let hex = "0000000000000000000000000000002a";
+        assert_eq!(
+            ShowcaseSource::from_value(&format!("collection-{hex}")),
+            Some(ShowcaseSource::Collection(DigitalCollectionId(42)))
+        );
+        assert_eq!(
+            ShowcaseSource::Collection(DigitalCollectionId(42)).value(),
+            format!("collection-{hex}")
+        );
+        assert_eq!(
+            ShowcaseSource::from_value("search-9"),
+            Some(ShowcaseSource::Search(SavedSearchId(9)))
+        );
+        assert_eq!(ShowcaseSource::Search(SavedSearchId(9)).value(), "search-9");
+        let showcase = Showcase::typed(&typed("A", "search-9", "4")).unwrap();
+        assert_eq!(showcase.settings(), None);
     }
 
     #[test]
@@ -189,7 +255,19 @@ mod tests {
             ))
         );
         for source in [
-            "", "list-", "list-0", "list--3", "list-+3", "list- 3", "lists-3", "saved",
+            "",
+            "list-",
+            "list-0",
+            "list--3",
+            "list-+3",
+            "list- 3",
+            "lists-3",
+            "saved",
+            "search-0",
+            "search-x",
+            "collection-2a",
+            "collection-+123456789abcdef0123456789abcdef",
+            "collection-0123456789abcdef0123456789abcdeg",
         ] {
             assert_eq!(
                 problem(&typed("A", source, "12")),

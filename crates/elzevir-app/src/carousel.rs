@@ -14,7 +14,7 @@ use elzevir_domain::record_list::ListSort;
 use crate::cover_lookup::LinkSource;
 use crate::opac_lists::index_order;
 use crate::record_lists::{LibraryList, LibraryLists, LibraryListsError, ListId};
-use crate::search::{SearchError, SearchHit, SearchIndex, Sort};
+use crate::search::{SearchError, SearchHit, SearchIndex, SearchQuery, Sort};
 
 /// Fewer titles than this show the text strip in place of the carousel (item 5).
 pub const FEWEST_TITLES: usize = 4;
@@ -197,6 +197,10 @@ pub enum CarouselTitles<'a> {
     Newest,
     /// The Instances of a list: in `sort`, or in the order given when `None`.
     Among(&'a [InstanceId], Option<Sort>),
+    /// What an OPAC search finds, in its order; in a search of the repository a published
+    /// deposit counts as a usable copy, since its files are open to the reader
+    /// (page-builder.md, item 33).
+    Matching(&'a SearchQuery<'a>),
 }
 
 /// What the index is asked for the carousel: the first `limit` Instances of `titles`
@@ -261,6 +265,14 @@ struct ReadKey {
     list: Option<ListState>,
 }
 
+/// What the titles of a Showcase that searches depend on besides the index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchKey {
+    cursor: i64,
+    address: String,
+    count: CarouselCount,
+}
+
 /// What of the chosen list changes its titles.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ListState {
@@ -280,6 +292,8 @@ pub struct Carousel {
     kept: Mutex<Option<(ReadKey, CarouselRead)>>,
     /// The Showcases' reads (page-builder.md, item 33).
     showcases: Mutex<Vec<(ReadKey, CarouselRead)>>,
+    /// The reads of Showcases that search: a digital collection or a saved search.
+    searches: Mutex<Vec<(SearchKey, Vec<SearchHit>)>>,
     /// The carousel as the library set it, read with the rest of the appearance.
     home: RwLock<HomeCarousel>,
 }
@@ -293,6 +307,7 @@ impl Carousel {
             origins: CoverOrigin::shown(links),
             kept: Mutex::new(None),
             showcases: Mutex::new(Vec::new()),
+            searches: Mutex::new(Vec::new()),
             home: RwLock::new(HomeCarousel::default()),
         }
     }
@@ -369,6 +384,45 @@ impl Carousel {
         }
         kept.push((key, read.clone()));
         Ok(read)
+    }
+
+    /// The titles of a Showcase that searches (page-builder.md, item 33): the first
+    /// `count` titles `query` finds, with the carousel's rules. `address` is the search's
+    /// address, which names `query`: the titles are kept by it until the index commits
+    /// again.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    pub fn showcase_matching(
+        &self,
+        address: &str,
+        query: &SearchQuery<'_>,
+        count: CarouselCount,
+        index: &dyn SearchIndex,
+    ) -> Result<Vec<SearchHit>, CarouselError> {
+        let key = SearchKey {
+            cursor: index.cursor()?,
+            address: address.to_owned(),
+            count,
+        };
+        // A poisoned lock only means an earlier read panicked: what it kept is whole.
+        let mut kept = self.searches.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, titles)) = kept.iter().find(|(at, _)| *at == key) {
+            return Ok(titles.clone());
+        }
+        let titles = index.carousel(&CarouselPick {
+            titles: CarouselTitles::Matching(query),
+            origins: &self.origins,
+            limit: usize::from(count.get()),
+        })?;
+        // As for the other Showcases: reads of an earlier commit are of no more use.
+        kept.retain(|(at, _)| at.cursor == key.cursor);
+        if kept.len() >= KEPT_SHOWCASES {
+            kept.clear();
+        }
+        kept.push((key, titles.clone()));
+        Ok(titles)
     }
 
     /// The titles of `settings` read from the index, `list` being the chosen list as read.
