@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 mod reading;
+pub(crate) use reading::PreviewStep;
 pub(super) use reading::Reading;
 
 const REVIEW_LIFE: Duration = Duration::from_mins(10);

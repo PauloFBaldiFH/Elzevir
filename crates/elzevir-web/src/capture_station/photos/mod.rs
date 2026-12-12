@@ -18,6 +18,7 @@ use tokio::sync::Semaphore;
 
 mod edition;
 mod lookup;
+mod preview;
 
 const PHOTO: usize = 2 * 1024 * 1024;
 const TOTAL: usize = 2 * PHOTO;
@@ -28,6 +29,7 @@ pub(crate) struct Photos {
     institution: [u8; 16],
     slot: Arc<Semaphore>,
     catalog: Option<Arc<dyn CaptureCatalog + Send + Sync>>,
+    matches: Option<Arc<dyn elzevir_app::capture_matches::CaptureMatches + Send + Sync>>,
     read: Box<Reader>,
 }
 
@@ -75,6 +77,7 @@ impl Photos {
             catalog,
             institution,
             slot: Arc::new(Semaphore::new(1)),
+            matches: None,
             read: Box::new(move |actor, images| Box::pin(reader(actor, images))),
         }
     }
@@ -92,6 +95,10 @@ pub(super) fn routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/captura/fotos/{page}/comparar",
             post(edition::compare).layer(DefaultBodyLimit::max(256)),
+        )
+        .route(
+            "/equipe/acervo/captura/fotos/{key}/previa",
+            post(preview::prepare).layer(DefaultBodyLimit::max(16 * 1024)),
         )
 }
 
@@ -171,6 +178,17 @@ async fn current(
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     let (photos, session, active) = access(&state, &headers)?;
+    if photos.matches.is_some() {
+        match state
+            .inner
+            .sessions
+            .pending_preview(&session, &active.csrf, photos.institution)
+        {
+            Ok(Some(key)) => return Ok(preview::ready(key)),
+            Ok(None) => (),
+            Err(e) => return Ok(failed(&state.inner.i18n, &e)),
+        }
+    }
     match state
         .inner
         .sessions
