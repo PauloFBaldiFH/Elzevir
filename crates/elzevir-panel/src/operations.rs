@@ -261,11 +261,24 @@ pub struct PlanAttempt {
     /// Destination captured by the request when available.
     pub target: Option<crate::CloudTarget>,
 }
+/// A manual or daily upload to the currently configured account and folder.
+#[derive(Debug, Clone)]
+pub struct WebdavAttempt {
+    /// Durable request ID, separate from the archive ID.
+    pub job: String,
+    /// Identity of the managed local archive.
+    pub archive: String,
+    /// Observed outcome, using a known translation key.
+    pub state: &'static str,
+}
+
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
     /// A legacy recovery key exists in this institution.
     pub has_legacy_key: bool,
+    /// Uploads to the current folder in reverse acceptance order.
+    pub webdav_attempts: Vec<WebdavAttempt>,
     /// Receipts for the currently authorized folder, newest first.
     pub recovery_copies: Vec<(String, String)>,
     /// Latest recovery requested in this panel and its worker state.

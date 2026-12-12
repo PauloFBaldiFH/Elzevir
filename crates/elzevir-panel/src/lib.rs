@@ -12,6 +12,7 @@ mod backup_center;
 mod backup_options;
 mod manual_backup;
 mod schedule_view;
+mod webdav_view;
 pub use backup_center::{BackupCenter, BackupPage};
 mod cloud;
 mod cloud_view;
@@ -58,7 +59,7 @@ pub use live::{
 pub use messages::Messages;
 pub use operations::{
     BackupArtifact, BackupFormat, Form, Job, LocalBackup, Operation, Operations, PlanAttempt,
-    RestoreReview, ServerAction,
+    RestoreReview, ServerAction, WebdavAttempt,
 };
 pub use runtime::{inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
@@ -648,11 +649,10 @@ impl Panel {
 
     /// Confirms the current form using the same validation as its primary button.
     pub fn submit_form(&mut self) {
-        if let Some(reason) = self
-            .form
-            .as_ref()
-            .and_then(|f| schedule_view::obsolete(self, &f.operation))
-        {
+        if let Some(reason) = self.form.as_ref().and_then(|f| {
+            webdav_view::obsolete_upload(self, &f.operation)
+                .or_else(|| schedule_view::obsolete(self, &f.operation))
+        }) {
             self.form = None;
             self.access_notice = Some(reason);
             return;

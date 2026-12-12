@@ -60,7 +60,20 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
                 .first()
                 .map_or_else(|| m.get("home-no-transfer"), |(_, _, status)| m.get(status))
         });
-        rows.push(row(m, "home-cloud", remote));
+        if ops.object_destination.is_some()
+            && let Some(archive) = ops.artifacts.first()
+        {
+            let state = crate::webdav_view::status(ops, &archive.id);
+            rows.push(emphasis(
+                m.values("dav-status", &[("value", m.get(state))]),
+                crate::webdav_view::tint(state),
+            ));
+            if ops.cloud.as_ref().is_some_and(|c| !c.transfers.is_empty()) {
+                rows.push(row(m, "home-cloud", remote));
+            }
+        } else {
+            rows.push(row(m, "home-cloud", remote));
+        }
         if let Some(cloud) = &ops.cloud {
             let pending = cloud
                 .transfers

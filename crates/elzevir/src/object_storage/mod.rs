@@ -437,6 +437,7 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
     }
     Ok(())
 }
+pub(crate) const UPLOAD_LIMIT: &str = "The file exceeds the authorized WebDAV size limit.";
 pub(crate) const OCCUPIED: &str =
     "A file or folder already uses this name. Choose another destination.";
 
