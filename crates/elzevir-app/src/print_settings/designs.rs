@@ -111,7 +111,7 @@ pub struct StoredDesign {
     pub state: RowState,
     /// Its fields; a `None` name means the factory name.
     pub fields: DesignFields,
-    /// How many records name it: none until printing defaults (part c).
+    /// How many records name it: the printing defaults (item 65).
     pub uses: u32,
 }
 

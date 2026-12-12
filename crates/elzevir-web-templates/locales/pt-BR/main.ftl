@@ -818,6 +818,7 @@ print-settings-error-description-too-long = A descrição tem no máximo 500 car
 print-settings-error-tray-too-long = A observação da bandeja tem no máximo 40 caracteres.
 print-settings-error-name-taken = Já existe outro com este nome.
 print-settings-error-stale = Alguém alterou isto enquanto você editava. Abra de novo para ver as mudanças.
+print-settings-error-default = Este é o padrão da biblioteca para imprimir etiquetas, então não pode ser aposentado nem apagado. Escolha outro padrão na aba Lotes antes.
 print-sheet-error-zero = Esta medida precisa ser maior que zero.
 print-sheet-error-too-long = Esta medida tem no máximo um metro.
 print-sheet-error-negative = Esta medida não pode ser negativa.
