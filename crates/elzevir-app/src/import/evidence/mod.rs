@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Versioned, read-only field evidence for a stream of decoded rows.
 //! See docs/specs/catalog/structural-inventory.md for thresholds and vetoes.
+pub mod keys;
 mod records;
 pub use records::{Classification, Embedded, Location, Outcome, Records, RowCounts};
 
