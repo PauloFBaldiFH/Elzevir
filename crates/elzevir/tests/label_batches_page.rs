@@ -938,3 +938,42 @@ fn checked_entries_and_listed_items_print_on_their_own() {
         400,
     );
 }
+
+#[test]
+fn a_batch_downloads_as_a_csv_with_a_header_row() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, _, _) = batch_with(address, &session, "FICT-E1 FICT-E2 FICT-E3");
+    let form = request(address, "GET", &format!("{batch}/impressao"), &session, "");
+    assert!(form.contains(&format!("formaction=\"{batch}/impressao/csv\"")));
+    let csv = request(
+        address,
+        "GET",
+        &format!("{batch}/impressao/csv"),
+        &session,
+        "",
+    );
+    assert_status(&csv, 200);
+    let (head, body) = csv.split_once("\r\n\r\n").unwrap();
+    let head = head.to_ascii_lowercase();
+    assert!(
+        head.contains("content-type: text/csv; charset=utf-8"),
+        "{head}"
+    );
+    let number = batch.rsplit('/').next().unwrap();
+    assert!(head.contains(&format!("filename=\"etiquetas-lote-{number}.csv\"")));
+    // The factory spine design prints the call number only, which these Items lack.
+    assert_eq!(body, "\u{feff}Call number\r\n\r\n\r\n\r\n");
+
+    let (empty, _, _) = batch_with(address, &session, "NOT-THERE");
+    let back = request(
+        address,
+        "GET",
+        &format!("{empty}/impressao/csv"),
+        &session,
+        "",
+    );
+    assert_status(&back, 303);
+}

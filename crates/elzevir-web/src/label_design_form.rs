@@ -453,6 +453,14 @@ pub(crate) fn part_label(t: &I18n, code: &str) -> String {
     t.get(&format!("label-part-{code}"))
 }
 
+/// The name of `part` in the reader's language; a fixed text is its own (item 64).
+pub(crate) fn part_name(t: &I18n, part: &Part) -> String {
+    match part_code(part) {
+        (_, text) if matches!(part, Part::FixedText(_)) => text,
+        (code, _) => part_label(t, code),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

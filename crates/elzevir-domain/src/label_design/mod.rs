@@ -8,7 +8,7 @@ mod plan;
 #[cfg(test)]
 mod tests;
 
-pub use lines::{Face, Measure, element_lines};
+pub use lines::{Face, Measure, element_lines, element_text};
 pub use plan::{
     BARCODE_TEXT, LabelValues, NARROWEST_BAR, NoSuchPosition, Plan, PlanWarning, PlannedBarcode,
     PlannedLabel, PlannedLine, plan,
