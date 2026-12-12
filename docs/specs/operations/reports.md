@@ -108,7 +108,9 @@ the order of the five fields in the dictionary are stable.
 The item preview uses the `inventory_v1` relation. Each row corresponds
 to one institution item, including withdrawn items. The required integer
 fields are `item_id`, `instance_id`, `home_branch_id`,
-`holding_branch_id`, and `withdrawn` (0 or 1). The sample contains
+`holding_branch_id`, and `withdrawn` (0 or 1). Both Item projections map every
+nonzero withdrawal code to 1, including imported codes, so filters, charts
+and exports use the same flag. The sample contains
 at most the first 1,000 items in ID order. The page reports when the collection
 extends beyond the sample. A run returns up to 100 rows and indicates
 truncation. Aggregates count only the sample.

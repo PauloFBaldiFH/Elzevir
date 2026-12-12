@@ -35,8 +35,8 @@ pub(super) fn sample_after(
     after: Option<PageCursor>,
 ) -> Result<Vec<SourceRow>> {
     let projection = match source {
-        InventorySource::Inventory => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn FROM items e",
-        InventorySource::Bibliographic => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn, n.work_id, w.hub_id
+        InventorySource::Inventory => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn != 0 FROM items e",
+        InventorySource::Bibliographic => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn != 0, n.work_id, w.hub_id
             FROM items e JOIN instances n ON n.id=e.instance_id JOIN works w ON w.id=n.work_id",
         InventorySource::Works => "SELECT e.id, e.hub_id, EXISTS(
             SELECT 1 FROM instances n JOIN items i ON i.instance_id=n.id WHERE n.work_id=e.id)

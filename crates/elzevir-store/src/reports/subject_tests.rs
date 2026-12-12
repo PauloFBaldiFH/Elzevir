@@ -146,10 +146,17 @@ fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
          CREATE TABLE work_subjects(work_id,position,subject_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
          INSERT INTO works VALUES (1,NULL),(2,NULL),(3,NULL),(4,NULL);
          INSERT INTO instances VALUES (11,1),(12,1),(13,2);
-         INSERT INTO items VALUES (101,11,1,1,0),(102,12,1,1,1),(103,13,2,2,0);
+         INSERT INTO items VALUES (101,11,1,1,0),(102,12,1,1,2),(103,13,2,2,0);
          INSERT INTO contributions VALUES (1,0,7),(1,1,7),(1,2,8),(2,0,7),(3,0,9);
          INSERT INTO work_subjects VALUES (1,0,7),(1,1,7),(3,0,7);",
     ).unwrap();
+    for source in ["inventory_v1", "inventory_v2"] {
+        let sql = format!("SELECT item_id FROM {source} WHERE withdrawn = :value ORDER BY item_id");
+        let plan = studio::query_plan(&sql).unwrap();
+        let preview =
+            studio::run_sample(plan.sample(&db, None, 1).unwrap(), &sql, 1, &plan).unwrap();
+        assert_eq!(preview.rows, [vec![Some(Cell::Integer(102))]]);
+    }
     for (source, key, filter, ids) in [
         (
             "works_v1",
