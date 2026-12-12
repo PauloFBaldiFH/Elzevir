@@ -3,7 +3,7 @@
 //! box, and each element's lines, bars or image, from the cards sheet, its adjustment, the
 //! design, the starting position and each card's values.
 
-use super::{CardDesign, CardElement, CardPart, ImageElement, TextElement};
+use super::{CardDesign, CardElement, CardPart, ImageElement, Side, TextElement};
 use crate::label_design::{
     Across, BARCODE_TEXT, Face, Measure, NARROWEST_BAR, NoSuchPosition, PlannedBarcode,
     PlannedLine, Wrapping, lay_bars, rounded, share, wrap,
@@ -94,6 +94,10 @@ pub struct PlannedCard {
     pub page: usize,
     /// Its box on the page; everything drawn is clipped to it.
     pub frame: LabelBox,
+    /// Whether the PDF draws its edge, as its design asks.
+    pub outline: bool,
+    /// The guide grid, when its design asks for it.
+    pub grid: Option<Grid>,
     /// What is drawn on it, in order: a later item over an earlier one.
     pub drawn: Vec<Drawn>,
 }
@@ -130,6 +134,8 @@ pub enum CardWarning {
     Barcode {
         /// The card, counted from 0 among the values given.
         card: usize,
+        /// Whether it is the back design's barcode.
+        back: bool,
         /// Why.
         refusal: SymbolRefusal,
     },
@@ -137,16 +143,22 @@ pub enum CardWarning {
     Cut {
         /// The card, counted from 0 among the values given.
         card: usize,
+        /// Whether the element is the back design's.
+        back: bool,
         /// The element, counted from 0.
         element: usize,
     },
     /// An element stands wholly outside the card.
     Outside {
+        /// Whether the element is the back design's.
+        back: bool,
         /// The element, counted from 0.
         element: usize,
     },
     /// An image element names an image whose size is not known.
     NoImage {
+        /// Whether the element is the back design's.
+        back: bool,
         /// The element, counted from 0.
         element: usize,
     },
@@ -161,11 +173,7 @@ pub struct CardPlan {
     pub page_width: Length,
     /// The page's height.
     pub page_height: Length,
-    /// Whether the PDF draws each card's edge.
-    pub outlines: bool,
-    /// The guide grid, when the design asks for it.
-    pub grid: Option<Grid>,
-    /// Every card, in print order.
+    /// Every card, in print order: with a back design, each card's front then its back.
     pub cards: Vec<PlannedCard>,
     /// How many pages it takes.
     pub pages: usize,
@@ -174,7 +182,9 @@ pub struct CardPlan {
 }
 
 /// The plan of `cards` printed with `design` on `sheet` after `adjustment`, from position
-/// `start` of the first page (item 19). `images` gives a library image's size in pixels.
+/// `start` of the first page (item 19): a print with no back design. A design whose side is
+/// back is laid out reflected, as item 41 says. `images` gives a library image's size in
+/// pixels.
 ///
 /// # Errors
 ///
@@ -188,57 +198,101 @@ pub fn plan(
     images: &impl Fn(i64) -> Option<ImageSize>,
     measure: &(impl Measure + ?Sized),
 ) -> Result<CardPlan, NoSuchPosition> {
-    let positions = sheet.positions();
-    if start == 0 || start > positions {
-        return Err(NoSuchPosition(start));
+    let print = CardPrint {
+        sheet,
+        adjustment,
+        front: design,
+        back: None,
+        start,
+    };
+    print_plan(&print, cards, images, measure)
+}
+
+/// What a print lays out besides the cards' values (items 40 and 41).
+#[derive(Debug, Clone, Copy)]
+pub struct CardPrint<'a> {
+    /// The cards sheet.
+    pub sheet: &'a Sheet,
+    /// The printer adjustment.
+    pub adjustment: &'a Adjustment,
+    /// The design printed first, on the front pages.
+    pub front: &'a CardDesign,
+    /// The design of the backs, printed on a page of its own after each page of fronts.
+    pub back: Option<&'a CardDesign>,
+    /// The first position used on the first page.
+    pub start: u16,
+}
+
+/// The plan of `cards` printed as `print` says (items 19, 40 and 41): each page of fronts
+/// from position `start`, and with a back design a page of the same cards' backs after it,
+/// each back on its front's box reflected across the page's vertical centre line
+/// ([`Sheet::reflected_box`]). A front design whose side is back is reflected too.
+///
+/// Koha: `patroncards/create-pdf.pl`, which alternates pages card by card instead and swaps
+/// neighbouring cards for a back layout printed alone (section 7).
+///
+/// # Errors
+///
+/// [`NoSuchPosition`] when `start` is not a position of the sheet.
+pub fn print_plan(
+    print: &CardPrint<'_>,
+    cards: &[CardValues],
+    images: &impl Fn(i64) -> Option<ImageSize>,
+    measure: &(impl Measure + ?Sized),
+) -> Result<CardPlan, NoSuchPosition> {
+    let positions = print.sheet.positions();
+    if print.start == 0 || print.start > positions {
+        return Err(NoSuchPosition(print.start));
     }
     let mut plan = CardPlan {
-        page_width: sheet.geometry().page_width,
-        page_height: sheet.geometry().page_height,
-        outlines: design.outlines,
-        grid: design.grid.then(|| Grid::for_unit(design.unit)),
+        page_width: print.sheet.geometry().page_width,
+        page_height: print.sheet.geometry().page_height,
         ..CardPlan::default()
     };
     let per_page = usize::from(positions);
+    let designs: Vec<(&CardDesign, bool)> = std::iter::once((print.front, false))
+        .chain(print.back.map(|back| (back, true)))
+        .collect();
+    let sides = designs.len();
     for (index, values) in cards.iter().enumerate() {
-        let slot = usize::from(start - 1) + index;
+        let slot = usize::from(print.start - 1) + index;
         let position = u16::try_from(slot % per_page + 1).unwrap_or(1);
-        let Some(frame) = sheet.label_box(adjustment, position) else {
-            continue;
-        };
-        let card = Card {
-            frame,
-            index,
-            measure,
-        };
-        let mut drawn = Vec::new();
-        let mut warnings = Vec::new();
-        for (element, entry) in design.elements.iter().enumerate() {
-            // Every card has the same size, so an element off one is off all: it is
-            // reported once and drawn on none.
-            if card.outside(entry, images) {
-                if index == 0 {
-                    warnings.push(CardWarning::Outside { element });
-                }
+        for (side, &(design, back)) in designs.iter().enumerate() {
+            let reflected = back || design.side == Side::Back;
+            let frame = if reflected {
+                print.sheet.reflected_box(print.adjustment, position)
+            } else {
+                print.sheet.label_box(print.adjustment, position)
+            };
+            let Some(frame) = frame else {
                 continue;
+            };
+            let card = Card {
+                frame,
+                index,
+                back,
+                measure,
+            };
+            let mut warnings = Vec::new();
+            let drawn = card.all(design, values, images, &mut warnings);
+            plan.cards.push(PlannedCard {
+                page: slot / per_page * sides + side,
+                frame,
+                outline: design.outlines,
+                grid: design.grid.then(|| Grid::for_unit(design.unit)),
+                drawn,
+            });
+            for warning in warnings {
+                let per_card = matches!(
+                    warning,
+                    CardWarning::Barcode { .. } | CardWarning::Cut { .. }
+                );
+                if per_card || !plan.warnings.contains(&warning) {
+                    plan.warnings.push(warning);
+                }
             }
-            card.draw(element, entry, values, images, &mut drawn, &mut warnings);
         }
-        plan.cards.push(PlannedCard {
-            page: slot / per_page,
-            frame,
-            drawn,
-        });
-        for warning in warnings {
-            let per_card = matches!(
-                warning,
-                CardWarning::Barcode { .. } | CardWarning::Cut { .. }
-            );
-            if per_card || !plan.warnings.contains(&warning) {
-                plan.warnings.push(warning);
-            }
-        }
-        plan.pages = slot / per_page + 1;
+        plan.pages = (slot / per_page + 1) * sides;
     }
     Ok(plan)
 }
@@ -247,10 +301,37 @@ pub fn plan(
 struct Card<'a, M: ?Sized> {
     frame: LabelBox,
     index: usize,
+    back: bool,
     measure: &'a M,
 }
 
 impl<M: Measure + ?Sized> Card<'_, M> {
+    /// Everything `design` draws on this card, in order.
+    fn all(
+        &self,
+        design: &CardDesign,
+        values: &CardValues,
+        images: &impl Fn(i64) -> Option<ImageSize>,
+        warnings: &mut Vec<CardWarning>,
+    ) -> Vec<Drawn> {
+        let mut drawn = Vec::new();
+        for (element, entry) in design.elements.iter().enumerate() {
+            // Every card has the same size, so an element off one is off all: it is
+            // reported once and drawn on none.
+            if self.outside(entry, images) {
+                if self.index == 0 {
+                    warnings.push(CardWarning::Outside {
+                        back: self.back,
+                        element,
+                    });
+                }
+                continue;
+            }
+            self.draw(element, entry, values, images, &mut drawn, warnings);
+        }
+        drawn
+    }
+
     fn draw(
         &self,
         element: usize,
@@ -266,6 +347,7 @@ impl<M: Measure + ?Sized> Card<'_, M> {
                 if cut {
                     warnings.push(CardWarning::Cut {
                         card: self.index,
+                        back: self.back,
                         element,
                     });
                 }
@@ -278,6 +360,7 @@ impl<M: Measure + ?Sized> Card<'_, M> {
                     Err(refusal) => {
                         warnings.push(CardWarning::Barcode {
                             card: self.index,
+                            back: self.back,
                             refusal,
                         });
                         return;
@@ -312,7 +395,10 @@ impl<M: Measure + ?Sized> Card<'_, M> {
             }
             CardElement::Image(image) => match self.image(image, images) {
                 Some(placed) => drawn.push(Drawn::Image(placed)),
-                None if self.index == 0 => warnings.push(CardWarning::NoImage { element }),
+                None if self.index == 0 => warnings.push(CardWarning::NoImage {
+                    back: self.back,
+                    element,
+                }),
                 None => {}
             },
         }

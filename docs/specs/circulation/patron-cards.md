@@ -126,7 +126,7 @@ A **card batch** is a numbered list of patrons kept for printing their cards lat
     2. the **back design**: none, or an in-use card design whose side is back;
     3. the **sheet**: in-use cards sheets, the design's preferred sheet first, else the default cards sheet;
     4. the **printer adjustment**: none, or an in-use adjustment, the sheet's default first;
-    5. the **order**: as in the batch (or as listed), by card number, by given name or by surname, as Koha's `order_by` offers; names compare as the patron search compares them (ignoring case and accents), and ties keep the batch order;
+    5. the **order**: as in the batch (or as listed), by card number, by given name or by surname, as Koha's `order_by` offers; values compare ignoring case and accents, as Koha's database collation does, and ties keep the batch order;
     6. the **starting position**, on a picture of the sheet, as for labels ([labels](../catalog/labels.md), item 61.4).
 
     Retired rows already chosen keep working, as [labels](../catalog/labels.md), item 18 says. Cards have no CSV: Koha offers none for cards (its `create-csv.pl` does not exist for the card creator), and a spreadsheet of names and card numbers would leave the access boundary of section 1, item 2.
