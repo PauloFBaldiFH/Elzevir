@@ -40,6 +40,7 @@
   {% endif %}
   <div class="currency-buttons">
     <button type="submit">{{ t.get("print-sheets-preview-update") }}</button>
+    {% if !empty && !missing %}<button type="submit" formaction="{{ action }}/pdf">{{ t.get("label-print-pdf") }}</button>{% endif %}
     <a class="currency-link" href="{{ back }}">{{ t.get("label-print-back") }}</a>
   </div>
 </form>

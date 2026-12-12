@@ -69,9 +69,10 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
         body.len(),
     )
     .unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    response
+    // A PDF body is not text; the tests read its headers and its first bytes.
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).unwrap();
+    String::from_utf8_lossy(&response).into_owned()
 }
 
 /// A cataloguer without the Labels and cards permission, a staff member with only that
@@ -834,4 +835,41 @@ fn a_batch_prints_from_a_chosen_position_with_a_preview_and_a_report() {
     );
     let labels = sign_in(address, "labels");
     assert_status(&request(address, "GET", &print, &labels, ""), 403);
+}
+
+#[test]
+fn a_batch_downloads_as_a_pdf_with_its_warnings_counted() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, _, _) = batch_with(address, &session, "FICT-E1 FICT-E2");
+    let form = request(address, "GET", &format!("{batch}/impressao"), &session, "");
+    assert!(form.contains(&format!("formaction=\"{batch}/impressao/pdf\"")));
+    let pdf = request(
+        address,
+        "GET",
+        &format!("{batch}/impressao/pdf?inicio=3"),
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    let head = pdf.split_once("\r\n\r\n").unwrap().0.to_ascii_lowercase();
+    assert!(head.contains("content-type: application/pdf"), "{head}");
+    let number = batch.rsplit('/').next().unwrap();
+    assert!(head.contains(&format!("filename=\"etiquetas-lote-{number}.pdf\"")));
+    assert!(head.contains("x-elzevir-label-warnings: 0"), "{head}");
+    assert!(pdf.contains("%PDF-"));
+
+    // An empty batch has nothing to print: back to the form, which says so.
+    let (empty, _, _) = batch_with(address, &session, "NOT-THERE");
+    let back = request(
+        address,
+        "GET",
+        &format!("{empty}/impressao/pdf?inicio=2"),
+        &session,
+        "",
+    );
+    assert_status(&back, 303);
+    assert_eq!(location(&back), format!("{empty}/impressao?inicio=2"));
 }

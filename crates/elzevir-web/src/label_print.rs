@@ -9,9 +9,9 @@
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::extract::{Path, Query, RawQuery, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::label_batches::{LabelBatchId, LabelBatches};
 use elzevir_app::label_printing::{
@@ -20,7 +20,7 @@ use elzevir_app::label_printing::{
 use elzevir_app::label_reading::{LabelReader, LabelSource, label_values};
 use elzevir_app::print_settings::{AdjustmentId, DesignId, PrintSettings, SheetId};
 use elzevir_app::printing::LabelPrinter;
-use elzevir_domain::label_design::{Design, LabelValues, PlanWarning, plan};
+use elzevir_domain::label_design::{Design, LabelValues, Measure, Plan, PlanWarning, plan};
 use elzevir_domain::print_sheet::{Adjustment, Sheet};
 use elzevir_domain::symbology::SymbolRefusal;
 use elzevir_web_templates::{I18n, PrintChoice, StaffLabelPrint, StartPosition};
@@ -34,7 +34,9 @@ use crate::{AppState, render};
 
 /// The print form's routes (item 61).
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route("/equipe/etiquetas/lotes/{id}/impressao", get(form))
+    Router::new()
+        .route("/equipe/etiquetas/lotes/{id}/impressao", get(form))
+        .route("/equipe/etiquetas/lotes/{id}/impressao/pdf", get(pdf))
 }
 
 /// The address of a batch's print form.
@@ -112,26 +114,32 @@ struct Print {
     values: Vec<LabelValues>,
 }
 
+/// The plan of `print` and its report; `None` when the start is not on the sheet.
+fn planned(print: &Print, measure: &dyn Measure) -> Option<(Plan, PrintReport)> {
+    let planned = plan(
+        &print.sheet,
+        &print.adjustment,
+        &print.design,
+        print.start,
+        &print.values,
+        measure,
+    )
+    .ok()?;
+    let report = PrintReport::of(
+        &planned,
+        &print.values,
+        print.design.arrangement,
+        print.start,
+        print.sheet.positions(),
+    );
+    Some((planned, report))
+}
+
 /// Plans `print` and draws its first page; `None` without a program to measure text.
 async fn printed(printer: Option<Arc<dyn LabelPrinter>>, print: Print) -> Option<Printed> {
     let printer = printer?;
     let done = tokio::task::spawn_blocking(move || {
-        let planned = plan(
-            &print.sheet,
-            &print.adjustment,
-            &print.design,
-            print.start,
-            &print.values,
-            printer.measure(),
-        )
-        .ok()?;
-        let report = PrintReport::of(
-            &planned,
-            &print.values,
-            print.design.arrangement,
-            print.start,
-            print.sheet.positions(),
-        );
+        let (planned, report) = planned(&print, printer.measure())?;
         // A failed drawing still leaves the report; the PDF answers for itself.
         let svg = if planned.labels.is_empty() {
             None
@@ -256,22 +264,19 @@ fn positions(sheet: Option<&Sheet>, start: u16) -> Vec<StartPosition> {
         .collect()
 }
 
-/// `GET /equipe/etiquetas/lotes/{id}/impressao` (items 61 and 62).
-async fn form(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-    Query(params): Query<PrintParams>,
-) -> Response {
-    let (session, batches) = match open(&state, &headers) {
-        Ok(opened) => opened,
-        Err(response) => return *response,
-    };
+/// The signed-in operator and everything a print of batch `id` reads, or the answer that
+/// ends the request.
+async fn opened(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: LabelBatchId,
+    params: &PrintParams,
+) -> Result<(ActiveSession, Read), Box<Response>> {
+    let (session, batches) = open(state, headers)?;
     let (Some(settings), Some(reader)) = (state.print_settings.clone(), state.label_reader.clone())
     else {
-        return StatusCode::NOT_FOUND.into_response();
+        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
-    let id = LabelBatchId(id);
     let asked = params.asked();
     let read = tokio::task::spawn_blocking(move || {
         read_all(
@@ -284,21 +289,23 @@ async fn form(
     })
     .await;
     match read {
-        Ok(Ok(Some(read))) => print_page(&state, &session, id, &params, read).await,
-        Ok(Ok(None)) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Ok(Ok(Some(read))) => Ok((session, read)),
+        Ok(Ok(None)) => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
+        Ok(Err(_)) | Err(_) => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
     }
 }
 
-/// Draws the form for what was read, planning the print when it can.
-async fn print_page(
-    state: &AppState,
-    session: &ActiveSession,
-    id: LabelBatchId,
-    params: &PrintParams,
-    read: Read,
-) -> Response {
-    let t = &state.inner.i18n;
+/// The chosen sheet and start, how many Items there are, and the print when there is
+/// something to print with a design on a sheet.
+struct Prepared {
+    sheet: Option<Sheet>,
+    start: u16,
+    items: usize,
+    print: Option<Print>,
+}
+
+/// What `read` prints as `params` ask (item 61): a start past the sheet starts at 1.
+fn prepared(read: &Read, params: &PrintParams) -> Prepared {
     let offers = &read.offers;
     let sheet = offers
         .sheets
@@ -323,20 +330,58 @@ async fn print_page(
         .unwrap_or(1);
     let values: Vec<LabelValues> = read.sources.iter().map(label_values).collect();
     let items = values.len();
-    let done = match (sheet, design) {
-        (Some(sheet), Some(design)) if items > 0 => {
-            let print = Print {
-                sheet,
-                adjustment,
-                design,
-                start,
-                values,
-            };
-            printed(state.label_printer.clone(), print).await
-        }
+    let print = match (sheet, design) {
+        (Some(sheet), Some(design)) if items > 0 => Some(Print {
+            sheet,
+            adjustment,
+            design,
+            start,
+            values,
+        }),
         _ => None,
     };
-    let [designs, sheets, adjustments] = choices(t, offers);
+    Prepared {
+        sheet,
+        start,
+        items,
+        print,
+    }
+}
+
+/// `GET /equipe/etiquetas/lotes/{id}/impressao` (items 61 and 62).
+async fn form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(params): Query<PrintParams>,
+) -> Response {
+    let id = LabelBatchId(id);
+    match opened(&state, &headers, id, &params).await {
+        Ok((session, read)) => print_page(&state, &session, id, &params, &read).await,
+        Err(response) => *response,
+    }
+}
+
+/// Draws the form for what was read, planning the print when it can.
+async fn print_page(
+    state: &AppState,
+    session: &ActiveSession,
+    id: LabelBatchId,
+    params: &PrintParams,
+    read: &Read,
+) -> Response {
+    let t = &state.inner.i18n;
+    let Prepared {
+        sheet,
+        start,
+        items,
+        print,
+    } = prepared(read, params);
+    let done = match print {
+        Some(print) => printed(state.label_printer.clone(), print).await,
+        None => None,
+    };
+    let [designs, sheets, adjustments] = choices(t, &read.offers);
     let count = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
     render(&StaffLabelPrint {
         t,
@@ -350,7 +395,7 @@ async fn print_page(
         columns: sheet.map_or(1, |sheet| sheet.geometry().columns),
         positions: positions(sheet.as_ref(), start),
         empty: items == 0,
-        missing: offers.design.is_none() || offers.sheet.is_none(),
+        missing: read.offers.design.is_none() || read.offers.sheet.is_none(),
         summary: done.as_ref().map(|done| {
             t.get_numbers(
                 "label-print-summary",
@@ -367,6 +412,65 @@ async fn print_page(
             .map(|done| report_lines(t, &done.report))
             .unwrap_or_default(),
     })
+}
+
+/// The response header that counts the print report's lines (item 62).
+const WARNINGS: &str = "x-elzevir-label-warnings";
+
+/// The PDF of `print` and its report, or `None` when the program fails.
+async fn pdf_of(printer: Arc<dyn LabelPrinter>, print: Print) -> Option<(Vec<u8>, PrintReport)> {
+    let done = tokio::task::spawn_blocking(move || {
+        let (planned, report) = planned(&print, printer.measure())?;
+        let pdf = printer.label_pdf(&planned).ok()?;
+        Some((pdf, report))
+    })
+    .await;
+    done.ok().flatten()
+}
+
+/// `GET /equipe/etiquetas/lotes/{id}/impressao/pdf` (item 63): the batch's labels as a
+/// PDF, with the report's count in [`WARNINGS`]. A batch with nothing to print, or no
+/// design or sheet, goes back to the form, which says why.
+async fn pdf(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    RawQuery(query): RawQuery,
+    Query(params): Query<PrintParams>,
+) -> Response {
+    let id = LabelBatchId(id);
+    let read = match opened(&state, &headers, id, &params).await {
+        Ok((_, read)) => read,
+        Err(response) => return *response,
+    };
+    let Some(printer) = state.label_printer.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(print) = prepared(&read, &params).print else {
+        let back = match query {
+            Some(query) => format!("{}?{query}", print_page_of(id)),
+            None => print_page_of(id),
+        };
+        return Redirect::to(&back).into_response();
+    };
+    let Some((pdf, report)) = pdf_of(printer, print).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    (
+        [
+            (header::CONTENT_TYPE, "application/pdf".to_owned()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"etiquetas-lote-{}.pdf\"", id.0),
+            ),
+            (
+                header::HeaderName::from_static(WARNINGS),
+                report.count().to_string(),
+            ),
+        ],
+        pdf,
+    )
+        .into_response()
 }
 
 #[cfg(test)]
