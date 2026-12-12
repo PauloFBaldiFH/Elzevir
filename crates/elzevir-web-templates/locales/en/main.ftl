@@ -4219,6 +4219,19 @@ opac-serial-alerts-intro = You are told when a new issue of these titles arrives
 opac-serial-alerts-none = You have not asked to be told of new issues. Ask on the page of a title with a subscription.
 opac-serial-alerts-record = Title
 opac-serial-alerts-asked-on = Asked on
+subscription-alerts-title = Alerts of new issues
+subscription-alerts-count = { $count ->
+    [0] No patron asked to be told of new issues.
+    [one] 1 patron asked to be told of new issues.
+   *[other] { $count } patrons asked to be told of new issues.
+}
+subscription-alerts-off = This subscription does not offer alerts now. The requests are kept and act again when its box is turned back on.
+subscription-alerts-patron = Patron
+patron-serial-alerts-title = { $count ->
+    [one] 1 alert of new issues
+   *[other] { $count } alerts of new issues
+}
+patron-serial-alerts-remove = Remove
 subscription-form-staff-count = Latest issues shown to staff
 subscription-form-opac-count = Latest issues shown in the public catalog
 subscription-form-count-hint = 1 to 100. When empty, the library's setting applies.
