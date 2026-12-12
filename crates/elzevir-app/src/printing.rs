@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/patron-cards.md) and receipts
 //! (docs/specs/circulation/receipts.md).
 
+use elzevir_domain::catalog::ItemId;
 use elzevir_domain::label_design::{Measure, Plan};
 use elzevir_domain::labels::{code39, split_dewey_call_number};
 use serde::Serialize;
@@ -26,6 +27,31 @@ pub struct SpineLabel {
     pub title: String,
     /// The Work's main contributor.
     pub author: Option<String>,
+}
+
+/// The Items of `families` with a call number, in listing order, and how many were left
+/// out for having none (labels.md, items 2 and 66).
+#[must_use]
+pub fn call_numbered(families: &[Family]) -> (Vec<ItemId>, usize) {
+    let items = families
+        .iter()
+        .flat_map(|family| &family.works)
+        .flat_map(|work| &work.instances)
+        .flat_map(|instance| &instance.items);
+    let mut with = Vec::new();
+    let mut without = 0;
+    for item in items {
+        if item
+            .call_number
+            .as_deref()
+            .is_some_and(|number| !number.trim().is_empty())
+        {
+            with.push(item.id);
+        } else {
+            without += 1;
+        }
+    }
+    (with, without)
 }
 
 /// The spine labels of the Items of `families`, in listing order, and how many Items were
@@ -216,6 +242,12 @@ pub trait Printer: Send + Sync {
     /// When there are too many labels or the template fails.
     fn spine_labels(&self, labels: &[SpineLabel]) -> Result<Vec<u8>, PrintError>;
 
+    /// Whether `[printing] spine_labels` names the library's own template, which then
+    /// prints the quick spine labels instead of the default design (labels.md, item 66).
+    fn custom_spine_labels(&self) -> bool {
+        false
+    }
+
     /// A PDF with `cards`, in order, on the sheets of the patron card template.
     ///
     /// # Errors
@@ -311,6 +343,8 @@ mod tests {
                 }],
             }],
         };
+        let (items, skipped) = call_numbered(std::slice::from_ref(&family));
+        assert_eq!((items, skipped), (vec![ItemId(1), ItemId(4)], 2));
         let (labels, without) = spine_labels(&[family]);
         assert_eq!(without, 2);
         assert_eq!(labels.len(), 2);

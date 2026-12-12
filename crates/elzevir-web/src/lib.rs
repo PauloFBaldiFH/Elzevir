@@ -124,6 +124,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod purchase_suggestions;
+mod quick_labels;
 mod record_fields;
 mod record_form;
 mod registries;
