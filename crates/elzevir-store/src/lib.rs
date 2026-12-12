@@ -141,6 +141,7 @@ mod patron_import;
 mod patron_merge;
 mod patron_sheet;
 mod print_defaults;
+mod print_images;
 mod print_settings;
 mod purchase_suggestions;
 mod self_registration;
