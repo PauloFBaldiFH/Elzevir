@@ -613,24 +613,16 @@ fn send_to_target(
         .map_err(|_| "Institution unavailable.")?;
     let source = crate::backup_archive::scoped_file(&scope, relative)?.into_std();
     // Verify the same bytes that will be uploaded even if the source is replaced.
-    let stage = crate::private_temp::directory_in(dir)
-        .map_err(|_| "Cannot prepare a private backup check.")?;
-    let staged_file = stage.path().join(format.filename(id));
+    let mut file =
+        tempfile::tempfile_in(dir).map_err(|_| "Cannot prepare a private backup check.")?;
     let cancelled = progress.cloned();
     let control: crate::cancellation::Control =
         std::sync::Arc::new(move || cancelled.as_ref().is_some_and(|p| p(&[]).is_err()));
-    let output = File::create_new(&staged_file).map_err(|_| "Cannot stage the selected file.")?;
-    let digest = parts::stage(source, output, limit, &control)?;
-    let manifest = crate::backup_archive::verify_controlled(
-        &staged_file,
-        &dir.join("backup.key"),
-        control,
-        Some(dir),
-    )?;
+    let digest = parts::stage(source, &mut file, limit, &control)?;
+    let manifest = crate::backup_archive::verify_staged(&mut file, format, dir, control)?;
     if manifest.id != id {
         return Err("The selected backup no longer matches its record.".into());
     }
-    let file = File::open(&staged_file).map_err(|_| "Cannot read the staged file.")?;
     runtime()?.block_on(async {
         let op = operator(dir, t)?;
         controlled(put_file(&op, file, &digest), progress).await
@@ -772,6 +764,19 @@ mod tests {
         )
         .unwrap();
         assert!(manifest.entries.iter().all(|e| !e.name.contains("webdav")));
+        let source = File::open(dir.path().join("snapshot.age")).unwrap();
+        let mut file = tempfile::tempfile_in(dir.path()).unwrap();
+        let control: crate::cancellation::Control = std::sync::Arc::new(|| false);
+        let digest = parts::stage(source, &mut file, LIMIT, &control).unwrap();
+        let verified = crate::backup_archive::verify_staged(
+            &mut file,
+            elzevir_panel::BackupFormat::Age,
+            dir.path(),
+            control,
+        )
+        .unwrap();
+        assert_eq!(manifest.id, verified.id);
+        assert_eq!(hash(&bounded(file).unwrap()), digest);
     }
 
     #[test]

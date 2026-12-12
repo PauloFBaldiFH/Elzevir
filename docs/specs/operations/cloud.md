@@ -72,3 +72,5 @@ the local file. Existing daily authorizations keep their 8 MiB limit until the
 operator pauses and enables WebDAV again. Remote cleanup remains manual.
 When the recovered path does not fit on one line, the panel prioritizes the
 result and the archive filename, including its extension.
+Upload preparation uses an anonymous temporary file so termination during
+a transfer does not strand an extra archive in the institution directory.
