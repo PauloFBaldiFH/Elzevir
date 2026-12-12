@@ -72,6 +72,11 @@ fn row(changes: &[(&str, &str)]) -> String {
 }
 
 fn read(rows: &[String]) -> (Vec<KohaSubscription>, SubscriptionsRead) {
+    read_with(rows, "")
+}
+
+/// [`read`], with more of the dump after `subscription`.
+fn read_with(rows: &[String], more: &str) -> (Vec<KohaSubscription>, SubscriptionsRead) {
     let columns: Vec<String> = COLUMNS
         .iter()
         .chain(LEFT_OUT_DEFAULTS.iter())
@@ -95,6 +100,7 @@ INSERT INTO `subscription_numberpatterns` VALUES (1,'Number',1,'','No. {{X}}','N
   99999,1,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
 CREATE TABLE `subscription` ({});
 INSERT INTO `subscription` VALUES {};
+{more}
 ",
         columns.join(", "),
         rows.join(",")
@@ -246,6 +252,7 @@ fn values_elzevir_does_not_keep_and_other_locales_are_listed() {
     let (batch, read) = read(&[
         row(&[
             ("aqbooksellerid", "3"),
+            ("cost", "'12.50'"),
             ("letter", "'SERIAL_ALERT'"),
             ("locale", "'fr-FR'"),
             ("internalnotes", &long_note),
@@ -256,8 +263,12 @@ fn values_elzevir_does_not_keep_and_other_locales_are_listed() {
             ("closed", "1"),
         ]),
     ]);
-    // The vendor comes with the subscription (vendors.md, item 13); the alert does not.
-    assert_eq!(read.left_out, [(1, vec!["letter"])]);
+    // The vendor comes with the subscription (vendors.md, item 13), and so does the
+    // letter, as the box of alerts (history-and-alerts.md, item 30); the cost does not.
+    assert_eq!(read.left_out, [(1, vec!["cost"])]);
+    assert!(batch[0].history.offers_alerts);
+    assert!(!batch[1].history.offers_alerts);
+    assert_eq!(read.other_letters, []);
     assert_eq!(batch[0].vendor, Some(3));
     assert_eq!(batch[1].vendor, None);
     assert_eq!(read.other_locales, [(1, "fr-FR".to_owned())]);
@@ -326,4 +337,43 @@ fn irregular_positions_and_languages_are_read_as_koha_writes_them() {
     assert_eq!(language("pt-PT"), None);
     assert_eq!(length([0, 0, 3]), Some((LengthUnit::Months, 3)));
     assert_eq!(length([0, -1, 0]), None);
+}
+
+/// history-and-alerts.md, item 30: requests of type `issue` go to the subscription they
+/// name, in Koha's order; others are listed by `alertid`. A letter turns alerts on, and
+/// one that is not `SERIAL_ALERT` is listed.
+#[test]
+fn alert_requests_and_letters_come_with_their_subscription() {
+    let alerts = "CREATE TABLE `alert` (`alertid` int, `borrowernumber` int,
+  `type` varchar(10), `externalid` varchar(20));
+INSERT INTO `alert` VALUES (3,1,'issue','1'),(1,2,'issue','1'),(2,1,'issue','2'),
+  (4,1,'virtual','1'),(5,1,'issue','77'),(6,1,'issue','9'),(7,1,'issue',''),(8,0,'issue','1');";
+    let (batch, read) = read_with(
+        &[
+            row(&[("letter", "'SERIAL_ALERT'")]),
+            row(&[("subscriptionid", "2"), ("letter", "'MEU_AVISO'")]),
+            row(&[("subscriptionid", "3"), ("letter", "''")]),
+            row(&[("subscriptionid", "9"), ("periodicity", "NULL")]),
+        ],
+        alerts,
+    );
+    let offers: Vec<bool> = batch
+        .iter()
+        .map(|koha| koha.history.offers_alerts)
+        .collect();
+    assert_eq!(offers, [true, true, false]);
+    assert_eq!(read.other_letters, [(2, "MEU_AVISO".to_owned())]);
+    let asked = |koha: &KohaSubscription| -> Vec<(u64, u64)> {
+        koha.alerts
+            .iter()
+            .map(|alert| (alert.koha_id, alert.borrowernumber))
+            .collect()
+    };
+    assert_eq!(asked(&batch[0]), [(1, 2), (3, 1)]);
+    assert_eq!(asked(&batch[1]), [(2, 1)]);
+    assert_eq!(asked(&batch[2]), []);
+    assert_eq!(read.alerts, 3);
+    // Another type, a subscription Koha does not have, one that does not come (9 has no
+    // frequency), no subscription, and no patron.
+    assert_eq!(read.alerts_left, [4, 5, 6, 7, 8]);
 }

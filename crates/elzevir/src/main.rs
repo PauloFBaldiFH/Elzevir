@@ -438,8 +438,9 @@ fn lock_data(data_dir: &Path) -> Result<InstitutionLock, String> {
 /// How often the indexer looks for new effects in the outbox.
 const INDEX_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Effects read per indexing batch.
-const INDEX_BATCH: NonZeroUsize = NonZeroUsize::new(1024).unwrap();
+/// Effects read per indexing batch: each batch is one Tantivy commit, and with 1,024 the
+/// commits took a fifth of an import with its index (task 9.9).
+const INDEX_BATCH: NonZeroUsize = NonZeroUsize::new(8192).unwrap();
 
 /// Opens the search index in `data_dir/index`.
 fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
@@ -830,6 +831,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
+        .with_catalog_settings(Arc::clone(store) as _)
 }
 
 fn web_app(

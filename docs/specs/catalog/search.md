@@ -23,7 +23,7 @@
 
 ### Indexer
 
-7. `index_pending` reads `effect_outbox` in order from the **cursor** saved in the index, in batches (1,024 effects by default). Each `catalog.reindex_instance` rebuilds the document for that Instance. An Instance repeated in the batch is read once. The document for an Instance that no longer exists is removed. Other effects are skipped.
+7. `index_pending` reads `effect_outbox` in order from the **cursor** saved in the index, in batches (8,192 effects by default: each batch is one Tantivy commit, so fewer batches make a bulk run faster; task 9.9). Each `catalog.reindex_instance` rebuilds the document for that Instance. An Instance repeated in the batch is read once. The document for an Instance that no longer exists is removed. Other effects are skipped.
 8. Each batch is committed in Tantivy **together with the cursor** (commit payload). After a crash, the index has both the batch and the cursor, or neither. Running again does not redo anything.
 9. The index has one writer (`IndexWriter` behind a `Mutex`) and one shared reader (`IndexReader`), reloaded after each commit.
 10. **`ELZEVIR_SERIAL=index`**: the batch documents are built on one thread, and the Tantivy writer uses one indexing thread (up to 8 without the switch).

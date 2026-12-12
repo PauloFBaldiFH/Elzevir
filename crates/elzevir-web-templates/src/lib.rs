@@ -14,6 +14,7 @@ pub use staff_repository::{
 };
 mod appearance;
 mod board;
+mod catalog_settings;
 mod contents;
 mod covers;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
@@ -88,6 +89,7 @@ pub use advanced_panel::{
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use catalog_settings::{BarcodeFormatChoice, StaffCatalogSettings};
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,

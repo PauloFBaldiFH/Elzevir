@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 178: kinds 22 and 23 of `koha_keys`: a library image, by `creator_images.image_id`, and a
+-- 179: kinds 22 and 23 of `koha_keys`: a library image, by `creator_images.image_id`, and a
 -- card design, by `creator_layouts.layout_id`, so that switching again finds the rows it
 -- brought (docs/specs/circulation/patron-cards.md, item 28).
 CREATE TABLE koha_keys_new (

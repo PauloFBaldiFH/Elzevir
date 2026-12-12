@@ -25,6 +25,35 @@ pub enum AutoBarcode {
     Ean13,
 }
 
+impl AutoBarcode {
+    /// Every format, in the order of the specification's table (item 1).
+    pub const ALL: [Self; 5] = [
+        Self::Off,
+        Self::Incremental,
+        Self::Annual,
+        Self::BranchYearMonth,
+        Self::Ean13,
+    ];
+
+    /// Its name in `elzevir.toml`, the database and the forms.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Incremental => "incremental",
+            Self::Annual => "annual",
+            Self::BranchYearMonth => "branch_year_month",
+            Self::Ean13 => "ean13",
+        }
+    }
+
+    /// The format named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|format| format.as_str() == name)
+    }
+}
+
 /// The barcode Koha starts from when it has none (Koha: `C4::Barcodes::initial`).
 pub const INITIAL_BARCODE: &str = "0000001";
 
@@ -248,6 +277,18 @@ mod tests {
             "100000000000000000000"
         );
         assert_eq!(next_automatic(Some("a1")), "1");
+    }
+
+    #[test]
+    fn formats_round_trip_by_name_as_serde_writes_them() {
+        for format in AutoBarcode::ALL {
+            assert_eq!(AutoBarcode::from_name(format.as_str()), Some(format));
+            assert_eq!(
+                serde_json::to_string(&format).unwrap(),
+                format!("\"{}\"", format.as_str())
+            );
+        }
+        assert_eq!(AutoBarcode::from_name("EAN13"), None);
     }
 
     #[test]

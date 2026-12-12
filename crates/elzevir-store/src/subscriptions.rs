@@ -60,8 +60,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
         SubscriptionCommand::EditHistory { id, form } => {
             crate::subscription_history::edit_history(tx.connection(), *id, form)?
         }
-        SubscriptionCommand::MigrateKoha { subscription } => {
-            crate::koha_subscriptions::migrate(tx, subscription)?
+        SubscriptionCommand::MigrateKoha { subscription, at } => {
+            crate::koha_subscriptions::migrate(tx, subscription, *at)?
         }
     };
     Ok(WriteOutput::Subscriptions(output))

@@ -200,6 +200,10 @@ pub enum SubscriptionCommand {
     MigrateKoha {
         /// What it becomes, with Koha's numbers and codes.
         subscription: Box<crate::koha_migration::KohaSubscription>,
+        /// When the switch runs, the moment its alert requests record, since Koha keeps
+        /// none (docs/specs/serials/history-and-alerts.md, item 30).
+        #[serde(default)]
+        at: jiff::Timestamp,
     },
 }
 
@@ -218,7 +222,7 @@ impl SubscriptionCommand {
 }
 
 /// What a successful subscription command returns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubscriptionOutput {
     /// The subscription saved, new or changed, with its new version.
     Saved {
@@ -242,6 +246,11 @@ pub enum SubscriptionOutput {
         /// Whether Koha named a vendor the switch did not bring, so the subscription has
         /// none (docs/specs/acquisitions/vendors.md, item 13).
         vendor_missing: bool,
+        /// Koha's alert requests written (docs/specs/serials/history-and-alerts.md,
+        /// item 30).
+        alerts: usize,
+        /// `alertid`s of the requests whose patron the switch did not bring.
+        alerts_left: Vec<u64>,
     },
 }
 

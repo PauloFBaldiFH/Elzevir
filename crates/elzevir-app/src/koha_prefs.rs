@@ -243,6 +243,9 @@ pub struct PrefsReport {
     pub opac_codes: bool,
     /// Koha's `LibraryName` as the library's name (appearance.md, item 8).
     pub library_name: Option<crate::appearance::LibraryName>,
+    /// Koha's `autoBarcode` as the catalog settings' format, `OFF` included; `None` when
+    /// it is empty or not a Koha format (automatic-barcodes.md, item 20).
+    pub auto_barcode: Option<elzevir_domain::barcode::AutoBarcode>,
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
@@ -663,6 +666,16 @@ fn issue_count(values: &mut Values, name: &str) -> Option<Setting> {
 }
 
 /// `[serials]`: only what differs from the Elzevir's defaults is written.
+/// The catalog settings' format of Koha's `autoBarcode` (automatic-barcodes.md, item 20):
+/// `OFF` too, as the switch writes the row whatever the default.
+fn koha_auto_barcode(koha: &str) -> Option<elzevir_domain::barcode::AutoBarcode> {
+    use elzevir_domain::barcode::AutoBarcode;
+    if koha == "OFF" {
+        return Some(AutoBarcode::Off);
+    }
+    auto_barcode(koha).and_then(AutoBarcode::from_name)
+}
+
 /// The `[catalog] auto_barcode` of Koha's `autoBarcode` (automatic-barcodes.md, item 19):
 /// `None` for `OFF`, the default on both sides, and for a format Koha does not have.
 fn auto_barcode(koha: &str) -> Option<&'static str> {
@@ -783,6 +796,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     }
     let mut report = PrefsReport {
         library_name: crate::appearance::LibraryName::from_koha(values.get("LibraryName")),
+        auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
@@ -1077,6 +1091,7 @@ mod tests {
 
     #[test]
     fn every_koha_barcode_format_has_a_setting() {
+        use elzevir_domain::barcode::AutoBarcode;
         // automatic-barcodes.md, item 19.
         for (koha, elzevir) in [
             ("incremental", "incremental"),
@@ -1091,6 +1106,14 @@ mod tests {
         }
         let off = table(&prefs_config(&preferences(&[("autoBarcode", "OFF")])).toml);
         assert!(!off.contains_key("catalog") && !off.contains_key("koha_legacy"));
+        let report = |koha: &str| prefs_config(&preferences(&[("autoBarcode", koha)])).report;
+        assert_eq!(report("OFF").auto_barcode, Some(AutoBarcode::Off));
+        assert_eq!(
+            report("hbyymmincr").auto_barcode,
+            Some(AutoBarcode::BranchYearMonth)
+        );
+        assert_eq!(report("yearly").auto_barcode, None);
+        assert_eq!(report("").auto_barcode, None);
         let unknown = table(&prefs_config(&preferences(&[("autoBarcode", "yearly")])).toml);
         assert!(!unknown.contains_key("catalog"));
         assert_eq!(unknown["koha_legacy"]["autoBarcode"], "yearly".into());

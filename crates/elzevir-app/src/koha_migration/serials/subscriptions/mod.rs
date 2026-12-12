@@ -17,12 +17,19 @@ use super::super::{KohaPlan, date, number, text};
 use super::{cut, integer};
 use crate::subscriptions::{HistorySettings, SubscriptionLanguage};
 
+pub(in crate::koha_migration) mod alerts;
+
+pub use alerts::{KohaAlert, KohaAlertRow};
+
+/// The letter Koha's own alerts use; another code has a text the library copies by hand
+/// (docs/specs/serials/history-and-alerts.md, item 30).
+const SERIAL_ALERT: &str = "SERIAL_ALERT";
+
 /// The columns of `subscription` whose values Elzevir does not keep, in the order the
 /// report lists them (item 26); a value counts when it is not empty and not 0.
-const LEFT_OUT: [&str; 8] = [
+const LEFT_OUT: [&str; 7] = [
     "cost",
     "aqbudgetid",
-    "letter",
     "distributedto",
     "published_on_template",
     "preselect_issues_in_collections_table",
@@ -85,6 +92,8 @@ pub struct KohaSubscriptionRow {
     pub closed: bool,
     /// `aqbooksellerid`, its vendor.
     pub vendor: Option<u64>,
+    /// `letter`, the code of the notice its alerts send; none sends no alert.
+    pub letter: Option<String>,
     /// How it keeps and shows its history.
     pub history: KohaHistoryCells,
     /// The columns of [`LEFT_OUT`] that hold a value.
@@ -141,6 +150,10 @@ pub struct KohaSubscription {
     /// item 14).
     #[serde(default)]
     pub history: HistorySettings,
+    /// Koha's requests for its new issues, in Koha's order
+    /// (docs/specs/serials/history-and-alerts.md, item 30).
+    #[serde(default)]
+    pub alerts: Vec<KohaAlert>,
 }
 
 /// Why a Koha subscription does not come (item 25.3).
@@ -178,6 +191,14 @@ pub struct SubscriptionsRead {
     /// whole number, which became the library's setting
     /// (docs/specs/serials/history-and-alerts.md, item 14).
     pub changed_counts: usize,
+    /// Letters other than `SERIAL_ALERT`, by Koha number, whose text the library copies
+    /// by hand (docs/specs/serials/history-and-alerts.md, item 30).
+    pub other_letters: Vec<(u64, String)>,
+    /// Alert requests read for subscriptions that come.
+    pub alerts: usize,
+    /// `alertid`s of the requests that do not come: another type, no patron, or a
+    /// subscription that does not come (item 30).
+    pub alerts_left: Vec<u64>,
 }
 
 /// Whether a cell holds a value worth listing: not empty, not 0, not a NULL date.
@@ -226,6 +247,7 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             skip_numbers: flag("skip_serialseq"),
             closed: flag("closed"),
             vendor: number(text(row, "aqbooksellerid").as_deref()),
+            letter: text(row, "letter"),
             history: KohaHistoryCells {
                 manual: flag("manualhistory"),
                 staff_count: text(row, "staffdisplaycount"),
@@ -345,6 +367,16 @@ impl KohaPlan {
                 Err(why) => read.refused.push((row.id, why)),
             }
         }
+        let coming = batch
+            .iter()
+            .map(|subscription| subscription.koha_id)
+            .collect();
+        let (mut alerts, left) = alerts::by_subscription(&self.serial_alerts, &coming);
+        for subscription in &mut batch {
+            subscription.alerts = alerts.remove(&subscription.koha_id).unwrap_or_default();
+            read.alerts += subscription.alerts.len();
+        }
+        read.alerts_left = left;
         (batch, read)
     }
 }
@@ -415,9 +447,12 @@ fn subscription(
         manual: row.history.manual,
         staff_count: issue_count(row.history.staff_count.as_deref(), &mut changed),
         opac_count: issue_count(row.history.opac_count.as_deref(), &mut changed),
-        // Koha's `letter` turns alerts on with part 10.5b2 (history-and-alerts.md, item 30).
-        offers_alerts: false,
+        // Koha sends alerts when a letter is named (history-and-alerts.md, item 30).
+        offers_alerts: row.letter.is_some(),
     };
+    if let Some(letter) = row.letter.as_ref().filter(|code| *code != SERIAL_ALERT) {
+        read.other_letters.push((row.id, letter.clone()));
+    }
     read.changed_counts += usize::from(changed);
     let locale = row.locale.as_deref().unwrap_or_default();
     let language = language(locale);
@@ -441,6 +476,7 @@ fn subscription(
         closed: row.closed,
         vendor: row.vendor,
         history,
+        alerts: Vec::new(),
     })
 }
 

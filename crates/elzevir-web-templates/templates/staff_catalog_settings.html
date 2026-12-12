@@ -1,0 +1,32 @@
+{# The catalog settings: the automatic barcode format (docs/specs/catalog/automatic-barcodes.md, item 17). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("catalog-settings-title") }}{% endblock %}
+{% block content %}
+<div class="content-form catalog-settings">
+<h1>{{ t.get("catalog-settings-title") }}</h1>
+<p class="muted">{{ t.get("catalog-settings-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<form method="post" action="/equipe/admin/catalogo" id="catalog-settings-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <fieldset class="barcode-formats" aria-describedby="catalog-settings-barcode-hint">
+    <legend>{{ t.get("catalog-settings-barcode") }}</legend>
+    <p class="form-hint" id="catalog-settings-barcode-hint">{{ t.get("catalog-settings-barcode-hint") }}</p>
+    {% if let Some(message) = from_file %}<p class="form-hint" role="note">{{ message }}</p>{% endif %}
+    {% for format in formats %}<label class="barcode-format">
+      <input type="radio" name="auto_barcode" value="{{ format.value }}"{% if format.selected %} checked{% endif %} aria-describedby="barcode-format-{{ format.value }}">
+      <span class="barcode-format-text">
+        <span class="barcode-format-name">{{ format.label }}</span>
+        <span class="form-hint" id="barcode-format-{{ format.value }}">{{ format.hint }}</span>
+        <span class="barcode-format-next{% if format.warns %} barcode-format-warns{% endif %}">{{ format.next }}</span>
+      </span>
+    </label>{% endfor %}
+  </fieldset>
+  <div class="form-actions">
+    <button type="submit">{{ t.get("catalog-settings-save") }}</button>
+  </div>
+</form>
+</div>
+{% endblock %}

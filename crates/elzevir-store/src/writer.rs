@@ -237,13 +237,13 @@ fn commit_batch<H: CommandHandler>(
     handler: &mut H,
     batch: Vec<Request<H>>,
 ) {
-    let mut tx = match connection.transaction() {
+    let tx = match connection.transaction() {
         Ok(tx) => tx,
         Err(error) => return fail_all(batch, &StoreError::from(error)),
     };
     let mut outcomes = Vec::with_capacity(batch.len());
     for request in batch {
-        let outcome = apply_one(&mut tx, handler, request.actor, &request.command);
+        let outcome = apply_one(&tx, handler, request.actor, &request.command);
         outcomes.push((request.reply, outcome));
     }
     match tx.commit() {
@@ -262,30 +262,71 @@ fn commit_batch<H: CommandHandler>(
 }
 
 fn apply_one<H: CommandHandler>(
-    tx: &mut Transaction<'_>,
+    tx: &Transaction<'_>,
     handler: &mut H,
     actor: Option<i64>,
     command: &H::Command,
 ) -> Outcome<H> {
-    let savepoint = tx.savepoint().map_err(StoreError::from)?;
+    let savepoint = CommandSavepoint::start(tx)?;
     let json = serde_json::to_string(&H::audit_payload(command)).map_err(StoreError::from)?;
-    savepoint
-        .execute(
-            // The time is the database's, in UTC: the history shows when (migration 37).
-            "INSERT INTO audit_log (kind, command, actor, at)
-             VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
-            params![H::kind(command), json, actor],
-        )
-        .map_err(StoreError::from)?;
+    tx.execute_cached(
+        // The time is the database's, in UTC: the history shows when (migration 37).
+        "INSERT INTO audit_log (kind, command, actor, at)
+         VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+        params![H::kind(command), json, actor],
+    )
+    .map_err(StoreError::from)?;
     let write = WriteTx {
-        connection: &savepoint,
-        audit_seq: savepoint.last_insert_rowid(),
+        connection: tx,
+        audit_seq: tx.last_insert_rowid(),
         actor,
     };
     let output = handler.apply(&write, command)?;
-    savepoint.commit().map_err(StoreError::from)?;
+    savepoint.release()?;
     Ok(output)
     // On any `?` above, dropping `savepoint` rolls it back.
+}
+
+/// The savepoint around one command. Its statements come from the connection's statement
+/// cache: rusqlite's `Savepoint` parses its `SAVEPOINT` and `RELEASE` again for every
+/// command, which was a tenth of an import's time (task 9.9). Dropped without
+/// [`CommandSavepoint::release`], it undoes the command, as rusqlite's does.
+struct CommandSavepoint<'a> {
+    connection: &'a Connection,
+    released: bool,
+}
+
+impl<'a> CommandSavepoint<'a> {
+    fn start(connection: &'a Connection) -> Result<Self, StoreError> {
+        connection.execute_cached("SAVEPOINT elzevir_command", [])?;
+        Ok(Self {
+            connection,
+            released: false,
+        })
+    }
+
+    fn release(mut self) -> Result<(), StoreError> {
+        self.released = true;
+        self.connection
+            .execute_cached("RELEASE elzevir_command", [])?;
+        Ok(())
+    }
+}
+
+impl Drop for CommandSavepoint<'_> {
+    fn drop(&mut self) {
+        if !self.released {
+            // A drop cannot report an error. When this rollback fails, the batch's
+            // commit fails too, and every command of the batch reports storage failure.
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "nowhere to report it; see comment"
+            )]
+            let _ = self
+                .connection
+                .execute_batch("ROLLBACK TO elzevir_command; RELEASE elzevir_command");
+        }
+    }
 }
 
 fn fail_all<H: CommandHandler>(batch: Vec<Request<H>>, error: &StoreError) {

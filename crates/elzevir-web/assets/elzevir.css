@@ -2372,6 +2372,18 @@ main:has(.content-reading) { max-width: 46rem; }
 .content-image-status:empty { display: none; }
 .content-image-status.is-error { color: var(--elzevir-color-error); }
 
+/* The catalog settings page (docs/specs/catalog/automatic-barcodes.md, item 17). */
+.barcode-formats { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; border: 0; }
+.barcode-formats legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.barcode-formats > .form-hint { margin: 0 0 4px; }
+.barcode-format { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; background: var(--elzevir-color-surface); cursor: pointer; }
+.barcode-format:has(input:checked) { border-color: var(--elzevir-color-text); box-shadow: 0 0 0 1px var(--elzevir-color-text); }
+.barcode-format input { margin-top: 3px; }
+.barcode-format-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.barcode-format-name { font-weight: 600; }
+.barcode-format .form-hint { margin: 0; }
+.barcode-format-next { font-size: 0.92rem; font-weight: 600; overflow-wrap: anywhere; }
+.barcode-format-warns { font-weight: 400; padding: 2px 8px; border-radius: 6px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
 /* The appearance page (docs/specs/interface/appearance.md, item 6). */
 .appearance-preview { margin: 14px 0 8px; }
 .appearance-preview .eyebrow { margin: 0 0 6px; }
