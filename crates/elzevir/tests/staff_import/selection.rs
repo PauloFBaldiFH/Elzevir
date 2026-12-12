@@ -735,8 +735,10 @@ fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
 #[test]
 #[ignore = "full-size sanitized MariaDB catalog page"]
 fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
-    use elzevir_app::import::joint_catalog::MariaDbMapping;
+    use elzevir_app::import::joint_catalog::{MAX_RECORDS, MariaDbMapping, project_page};
+    use elzevir_app::koha_types::TypeTranslations;
     use sha2::{Digest, Sha256};
+    use std::collections::BTreeSet;
     let root = tempfile::tempdir().unwrap();
     let path = unpack_koha_snapshot(root.path()).unwrap();
     let mut sha = Sha256::new();
@@ -745,7 +747,7 @@ fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
         format!("{:x}", sha.finalize()),
         "6eda6caf001b81b022030f39296a9c5b1f590392a99a109068af81e48bbf67f1"
     );
-    let mut binding = json!({"page_size":1,
+    let mut binding = json!({"page_size":MAX_RECORDS,
         "descriptions":{"table":"biblio_metadata","key":"biblionumber","xml":"metadata"},
         "items":{"table":"items","key":"itemnumber","parent":"biblionumber","barcode":"barcode","home":"homebranch","holding":"holdingbranch","policy":"itype"}
     });
@@ -761,20 +763,36 @@ fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
     );
     binding["items"]["preserve_null_barcodes"] = json!(true);
     let mapping: MariaDbMapping = serde_json::from_value(binding).unwrap();
-    // First affected description in the fixture's lexicographic source-key order.
-    let (page, rows) = mapping.read_page(open, 4179).unwrap();
-    assert_eq!((page.committed, page.end, page.total), (4179, 4180, 18_919));
-    assert_eq!(page.source_without_barcode, Some(24));
-    let units = elzevir_app::import::joint_catalog::project_page(
-        rows,
-        "rehearsal",
-        elzevir_app::koha_types::TypeTranslations::default(),
-    )
-    .unwrap();
-    assert_eq!(units.len(), 1);
-    let items = units[0].record.items.marc();
-    assert_eq!(units[0].keys.as_ref().unwrap().items.len(), items.len());
-    assert!(items.iter().any(|i| i.barcode.is_none()));
+    let mut committed = 0;
+    let mut previous = None;
+    let mut item_keys = BTreeSet::new();
+    let mut missing = Vec::new();
+    while committed < 18_919 {
+        let (page, rows) = mapping.read_page(open, committed).unwrap();
+        assert_eq!(page.total, 18_919);
+        assert_eq!(page.committed, committed);
+        assert_eq!(page.end, (committed + MAX_RECORDS).min(page.total));
+        assert_eq!(page.source_without_barcode, Some(24));
+        let units = project_page(rows, "rehearsal", TypeTranslations::default()).unwrap();
+        assert_eq!(units.len(), page.end - committed);
+        for (index, unit) in units.into_iter().enumerate() {
+            let keys = unit.keys.unwrap();
+            assert!(previous.as_ref().is_none_or(|key| key < &keys.description));
+            previous = Some(keys.description);
+            let items = unit.record.items.marc();
+            assert_eq!(keys.items.len(), items.len());
+            for (key, item) in keys.items.into_iter().zip(items) {
+                assert!(item_keys.insert(key));
+                if item.barcode.is_none() {
+                    missing.push(committed + index);
+                }
+            }
+        }
+        committed = page.end;
+    }
+    assert_eq!(item_keys.len(), 30_034);
+    assert_eq!(missing.len(), 24);
+    assert_eq!(missing.first(), Some(&4179));
 }
 
 fn stage_relational_catalog(data: &Path, sql: &str) -> (String, String) {

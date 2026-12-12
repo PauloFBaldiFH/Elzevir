@@ -507,12 +507,15 @@ The default catalog mapping requires a barcode for each item. Global review repo
 the first missing barcode at byte 137096022, before offering the first page.
 With explicit preservation, each page reports both the source-wide count and
 the count on the selected page. The rehearsal verifies the uncompressed digest,
-counts all 24 absent barcodes, and projects the first affected description and
-its keyed copies at zero-based position 4,179.
+projects all 18,919 descriptions in 19 pages, and checks 30,034 distinct item
+keys. It checks that 24 copies have an absent barcode after projection and
+that the first belongs to the description at zero-based position 4,179.
+The synthetic staff and CLI rehearsal covers confirmation, export and replay.
 
 ```sh
 cargo test --locked -p elzevir-app --lib windows_span_the_atomic_record_limit
 cargo test --locked -p elzevir --test staff_import mariadb_catalog_pages_resume
+cargo test --locked -p elzevir --test staff_import relational_null_barcodes
 ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import catalog_pages_report_the_missing_barcode -- --ignored
 ```
 
