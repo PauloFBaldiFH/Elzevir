@@ -112,6 +112,7 @@ mod koha_vendors;
 mod koha_verify;
 mod label_batches;
 mod label_designs;
+mod label_reading;
 mod listing;
 mod loan_desk;
 mod loans;

@@ -14,10 +14,11 @@ them and the decisions it rests on.
 
 ## What the rulesets already guarantee
 
-The `main` branch has two active rulesets. Together they require a pull request,
-forbid deletion and force pushes, and require four checks with "up to date before
-merging" (`strict_required_status_checks_policy: true`). All four are jobs of the fast,
-Ubuntu-only pull request workflow ([`ci.yml`](../../.github/workflows/ci.yml)):
+The rulesets of `main` require a pull request, forbid deletion and force pushes, and
+require four checks. "Up to date before merging"
+(`strict_required_status_checks_policy`) is a choice of the maintainer, and the
+workflow reads it on every run (it was turned off on 2026-12-11). All four checks are
+jobs of the fast, Ubuntu-only pull request workflow ([`ci.yml`](../../.github/workflows/ci.yml)):
 
 - `fmt, clippy, layers, file size, deny`
 - `Koha extraction is up to date`
@@ -30,26 +31,32 @@ Windows and macOS, release builds and packages run after the merge
 `release.yml`) and do not block merges. A failure there shows on the commit in `main`
 and is fixed with a new pull request.
 
-The strict policy is what makes concurrent merges safe: a pull request can only merge
-when its last CI run tested exactly the result of merging it into the current `main`.
-A merge never invalidates a CI result silently; it makes the other pull requests stale,
-and they must run CI again. The workflow keeps that cost down instead of weakening the
-rule.
+With the strict policy on, a pull request can only merge when its last CI run tested
+exactly the result of merging it into the current `main`. A merge then never
+invalidates a CI result silently; it makes the other pull requests stale, and they must
+run CI again, one at a time (the `advance` job). With it off, a pull request merges with
+the CI result of its own branch: faster, but two pull requests that pass on their own
+can break `main` together (a semantic conflict). `main.yml` then catches it after the
+merge, and the fix is a new pull request. That is why the semantic conflict rules in
+`CLAUDE.md` matter more when the policy is off.
 
 ## The workflow
 
-**`auto-merge` job** (event `pull_request_target`: opened, reopened, ready for review,
+**`auto-merge` job** (event `pull_request`: opened, reopened, ready for review,
 converted to draft, `hold` label added or removed). For a pull request from a branch of
 this repository to `main` that is not a draft and has no `hold` label, it turns
 auto-merge on with a merge commit, pinned to the head commit it saw. When GitHub
-refuses because every requirement is already met ("clean status"), it merges with the
-same head commit pinned; GitHub still applies the rulesets. Converting to draft or
+refuses because every requirement is already met ("clean status"), it reads the
+required checks of that head commit itself and merges it, pinned, only when all of them
+passed. GitHub judges "clean" for the token's account, and an account that may bypass
+the rulesets would otherwise not be held to them. Converting to draft or
 adding `hold` turns auto-merge off. A synchronize event does not turn it back on, so
 when a person turns auto-merge off by hand, it stays off. Pull requests that were open
 before the workflow existed get it with "Run workflow" and their number.
 
 **`advance` job** (events: push to `main`, a finished CI run, every 30 minutes, or
-"Run workflow" without a number). It looks at every pull request with auto-merge on and:
+"Run workflow" without a number). It looks at every pull request with auto-merge on.
+When the ruleset requires branches to be up to date, it:
 
 1. When a pull request that is up to date with `main` is running CI, just passed it, or
    was updated in the last 10 minutes and its checks are about to start, it waits: that
@@ -59,19 +66,24 @@ before the workflow existed get it with "Run workflow" and their number.
    with the head commit pinned): first a branch whose checks passed, then the oldest.
    It never updates a branch with conflicts, failed checks, or mergeability that GitHub
    is still computing.
-3. It keeps one status comment on each blocked pull request (conflict with the files
+Whatever that setting, it keeps one status comment on each blocked pull request (conflict with the files
    changed on both sides, failed checks, checks that never started), edits it when the
-   state changes, and deletes it when the pull request is clear. It never closes a pull
-   request.
+state changes, and deletes it when the pull request is clear. It never closes a pull
+request.
 
 There is no loop: `advance` updates at most one branch per run, the update starts one CI
 run, and only the end of that run, or a merge, starts `advance` again. A branch is only
 updated again after `main` moves.
 
 **Safety.** No job checks out or runs pull request code. The only checkout is of `main`,
-for the script, with credentials not persisted. `pull_request_target` runs the workflow
-as it is on `main`, so a pull request cannot change what runs with write access. Fork
-pull requests are skipped by the job condition and again by the script. Permissions are
+for the script, with credentials not persisted, so the script that runs is always the
+one on `main`. The job uses `pull_request`, not `pull_request_target`: GitHub blocks
+`pull_request_target` by default in public repositories since 2026-12-02, and every run
+of it here failed at startup
+([GitHub changelog](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2)).
+With `pull_request`, the workflow file of the pull request runs, which only people with
+write access can change on a branch of this repository; fork pull requests get a
+read-only token and no secrets, and the job condition and the script skip them. Permissions are
 granted per job: `contents: write` and `pull-requests: write` (and `checks: read` for
 `advance`), nothing at the workflow level. Status comments are only edited or deleted
 when the workflow's bot or a repository collaborator wrote them.
@@ -92,10 +104,16 @@ auto-merge, branch updates and merges act as that account and start CI normally.
 it, the workflow still turns auto-merge on, but it does not update branches: it notes in
 the comment that the branch is behind, and the agent or person updates it.
 
+Without the secret, merges done by auto-merge that the workflow turned on start no
+`main.yml` run, so the other platforms and the build cache of `main` are skipped until
+the next merge made by a person or an agent.
+
 Recommended secret: a fine-grained personal access token of a maintainer, restricted to
 this repository, with "Contents: read and write" and "Pull requests: read and write", and
-an expiry date. It cannot bypass the rulesets: the second ruleset has no bypass list,
-and rulesets combine, so the strictest rule applies to everyone. A GitHub App token is
+an expiry date. Auto-merge never bypasses the rulesets, and the one direct merge checks
+the required checks itself. Still, when a ruleset lets administrators bypass it, an
+administrator's token could merge past the checks through any other path, so remove
+that bypass, or use a token of an account without it, before adding the secret. A GitHub App token is
 the cleaner long-term option but needs an extra action and an App; it can replace the
 secret later without changing the script.
 

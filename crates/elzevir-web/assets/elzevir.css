@@ -1382,6 +1382,12 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .item-grid .form-discard { display: flex; gap: 10px; align-items: center; border-color: var(--elzevir-color-signal-out); background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
 .item-grid .form-discard[hidden], .item-grid .grid-alert[hidden] { display: none; }
 .item-grid .form-discard button { font: inherit; border-radius: 6px; padding: 3px 10px; cursor: pointer; border: 1px solid currentColor; background: transparent; color: inherit; }
+.grid-tools .grid-delete-ask { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.item-grid .grid-delete { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--elzevir-color-error); font-size: 0.85rem; }
+.item-grid .grid-delete[hidden] { display: none; }
+.item-grid .grid-delete button { font: inherit; border-radius: 6px; padding: 3px 10px; cursor: pointer; border: 1px solid var(--card-border); background: transparent; color: var(--text-main); }
+.item-grid .grid-delete button.danger { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); font-weight: 700; }
+.item-grid tr.row-deleting td { background: color-mix(in srgb, var(--elzevir-color-error) 12%, transparent); }
 .grid-scroll { overflow-x: auto; max-height: 60vh; overflow-y: auto; }
 .item-grid table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
 .item-grid th { position: sticky; top: 0; background: var(--card-bg); text-align: left; font-size: 0.66rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); padding: 4px 6px; border-bottom: 1px solid var(--card-border); white-space: nowrap; }

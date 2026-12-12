@@ -129,7 +129,7 @@ Keep PRs small (up to ~500 lines) and focused on one subject. Write Conventional
 
 Several agents and people work on `main` at the same time. Integration has two layers, kept apart on purpose ([pr-integration.md](docs/development/pr-integration.md)):
 
-- **Deterministic (GitHub Actions, [`pr-integration.yml`](.github/workflows/pr-integration.yml)).** Turns auto-merge on for every ready pull request from this repository to `main`, keeps one branch at a time up to date with `main`, and leaves one status comment on each pull request that is blocked by a conflict or failing checks. It never resolves conflicts, changes code, runs pull request code, or bypasses the rulesets (four required Ubuntu checks, up to date before merging, no force push). There is no need to turn auto-merge on by hand, and agents do not copy this logic into their own steps. To keep a pull request from merging, mark it as a draft or add the `hold` label.
+- **Deterministic (GitHub Actions, [`pr-integration.yml`](.github/workflows/pr-integration.yml)).** Turns auto-merge on for every ready pull request from this repository to `main`, keeps one branch at a time up to date with `main` when the ruleset requires it, and leaves one status comment on each pull request that is blocked by a conflict or failing checks. It never resolves conflicts, changes code, runs pull request code, or bypasses the rulesets (four required Ubuntu checks, no force push). There is no need to turn auto-merge on by hand, and agents do not copy this logic into their own steps. To keep a pull request from merging, mark it as a draft or add the `hold` label.
 - **Semantic (coding agents).** Everything below. Only an agent or a person can judge intent.
 
 ### Preventing conflicts

@@ -2031,6 +2031,16 @@ class ItemGridElement extends HTMLElement {
   key(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    // The question before deleting an Item has ordinary buttons; Esc takes it back.
+    if (target.closest(".grid-delete")) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.cancelDelete();
+        this.active?.focus();
+      }
+      event.stopPropagation();
+      return;
+    }
     // The tools (rows to add, first inventory number) are ordinary fields.
     if (target.closest(".grid-tools") && !(event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
       if (event.key === "Escape") this.close();
@@ -2169,6 +2179,13 @@ class ItemGridElement extends HTMLElement {
       this.addRows(count, start, step);
     } else if (action === "describe") {
       this.describe();
+    } else if (action === "delete") {
+      this.askDelete();
+    } else if (action === "delete-confirm") {
+      this.confirmDelete();
+    } else if (action === "delete-cancel") {
+      this.cancelDelete();
+      this.active?.focus();
     } else if (action === "close") {
       this.close();
     } else if (action === "discard") {
@@ -2209,6 +2226,83 @@ class ItemGridElement extends HTMLElement {
     box.dataset.fields = `/equipe/acervo/exemplar/${id}/campos`;
     this.after(box);
     loadFields(box).then(() => box.querySelector("input, select, textarea")?.focus());
+  }
+
+  // "Delete Item" for the current row asks first, naming its barcode; the second click
+  // sends the batch's deletion for that Item alone (item-batches.md, item 30). A row not
+  // saved yet is no Item, and other pending changes are saved or discarded first.
+  askDelete() {
+    const prompt = this.querySelector(".grid-delete");
+    this.commit();
+    const row = this.active?.parentElement;
+    if (!prompt || !row) return;
+    if (!row.dataset.id) {
+      this.alert(prompt.dataset.notSaved);
+      return;
+    }
+    if (this.dirty) {
+      this.alert(prompt.dataset.pending);
+      return;
+    }
+    this.cancelDelete();
+    this.querySelector(".grid-alert").hidden = true;
+    row.classList.add("row-deleting");
+    const barcode = this.cells(row)[this.columns.findIndex((column) => column.name === "barcode")];
+    prompt.querySelector(".grid-delete-label").textContent = barcode?.textContent || `#${row.dataset.id}`;
+    prompt.dataset.item = row.dataset.id;
+    prompt.hidden = false;
+    prompt.querySelector('[data-grid="delete-confirm"]')?.focus();
+  }
+
+  cancelDelete() {
+    const prompt = this.querySelector(".grid-delete");
+    if (prompt) {
+      prompt.hidden = true;
+      delete prompt.dataset.item;
+    }
+    for (const row of this.querySelectorAll("tr.row-deleting")) row.classList.remove("row-deleting");
+  }
+
+  async confirmDelete() {
+    const id = this.querySelector(".grid-delete")?.dataset.item;
+    if (!id) return;
+    const row = this.body.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+    this.cancelDelete();
+    const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
+    let response;
+    try {
+      response = await fetch(`${this.dataset.endpoint}/${encodeURIComponent(id)}/exclusao`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
+        body: JSON.stringify({ version: Number(this.dataset.version) }),
+      });
+    } catch {
+      this.alert(this.dataset.failed);
+      return;
+    }
+    if (response.status === 409) {
+      this.alert(this.dataset.stale);
+      return;
+    }
+    const answer = await response.json().catch(() => null);
+    if (!answer?.result) {
+      this.alert(this.dataset.failed);
+      return;
+    }
+    if (answer.result === "refused") {
+      this.alert(answer.message);
+      if (row) this.place(this.cells(row)[0]);
+      return;
+    }
+    // Deleted, or already gone: the row goes, and closing the grid reads the family again.
+    if (answer.version !== undefined) this.dataset.version = String(answer.version);
+    const next = row?.nextElementSibling ?? row?.previousElementSibling;
+    row?.remove();
+    this.saved = true;
+    this.alert(answer.message);
+    if (next) this.place(this.cells(next)[0]);
+    else this.querySelector('[data-grid="add"]')?.focus();
   }
 
   alert(text) {
