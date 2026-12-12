@@ -277,3 +277,17 @@ for the canonical selected key. Keep the transcription together with the
 result page so selecting a local or external edition compares it with the
 same photographic evidence. A browser action must identify the current staff
 review as well as the position when the intake screen is connected.
+
+### Staff transcription lifetime
+
+A staff session holds one validated transcription for ten minutes, bound to
+the institution and a random reading ID. Keep only the native fields. Require
+both staff grants and the anti-forgery token before starting the asynchronous
+reading and again before accepting its result. A new reading requires explicit
+discard of the old one. Revoke access on logout, permission loss or expiry.
+
+The server checks the reading ID and institution before resolving an ISBN
+position and after the lookup. Neither the provider nor the lookup holds the
+session lock. A late completion cannot undo a discard, a newer reading, a
+permission change or installation of the final review. A failed lookup leaves
+the transcription available within its original lifetime.
