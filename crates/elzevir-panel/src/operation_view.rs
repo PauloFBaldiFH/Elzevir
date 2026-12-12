@@ -784,8 +784,9 @@ fn fields(
                 Paragraph::new(format!(" {shown}{cursor}"))
                     .scroll((
                         0,
-                        if focused {
-                            u16::try_from(Line::from(shown.as_str()).width() + 2)
+                        if focused || *key == "op-input" {
+                            let padding = if focused { 2 } else { 1 };
+                            u16::try_from(Line::from(shown.as_str()).width() + padding)
                                 .unwrap_or(u16::MAX)
                                 .saturating_sub(input.width)
                         } else {
