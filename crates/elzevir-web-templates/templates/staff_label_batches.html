@@ -8,6 +8,21 @@
 <p class="form-hint">{{ t.get("label-batches-hint") }}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 <p class="print-new"><a class="currency-link" href="/equipe/etiquetas/lotes/novo">{{ t.get("label-batches-new") }}</a></p>
+<form method="get" action="/equipe/etiquetas/etiqueta" class="currency-form label-one" aria-labelledby="label-one-title">
+  <h2 id="label-one-title">{{ t.get("label-one-title") }}</h2>
+  <p class="print-hint">{{ t.get("label-one-hint") }}</p>
+  <div class="currency-fields">
+    <label class="currency-field">
+      <span>{{ t.get("label-batch-barcode") }}</span>
+      <input type="text" name="codigo" value="{{ one_barcode }}" required maxlength="100" autocomplete="off">
+    </label>
+    <label class="currency-field">
+      <span>{{ t.get("label-print-start") }}</span>
+      <input type="number" name="inicio" value="1" min="1" max="9801" required>
+    </label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("label-one-print") }}</button></div>
+</form>
 {% if any %}
 <form method="get" action="/equipe/etiquetas/lotes" class="label-batches-filter" role="search">
   <label class="currency-field">

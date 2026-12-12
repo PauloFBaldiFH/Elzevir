@@ -82,6 +82,8 @@ pub struct StaffLabelBatches<'a> {
     pub any: bool,
     /// The batches the filter keeps, newest first.
     pub rows: Vec<BatchRow>,
+    /// The barcode last typed in "Label for one Item", when it did not print.
+    pub one_barcode: String,
 }
 
 /// The form of a new batch (item 58).

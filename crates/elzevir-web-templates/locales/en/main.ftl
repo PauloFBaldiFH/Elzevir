@@ -1926,6 +1926,11 @@ label-batch-already-gone = { $count ->
     [one] { $count } entry was already gone.
    *[other] { $count } entries were already gone.
 }
+label-one-title = Label for one Item
+label-one-hint = For the book that comes back with a worn spine: its label alone, with the default design on the default sheet, from the position you choose.
+label-one-print = Print label
+label-one-not-found = No Item has the barcode { $barcode }.
+label-one-no-defaults = The default label design or labels sheet cannot print. Check them under Label designs and Sheets.
 label-print-open = Print labels…
 label-print-selected = Print selected
 label-print-title = Print batch { $number }

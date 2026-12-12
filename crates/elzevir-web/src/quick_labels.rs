@@ -5,12 +5,28 @@
 
 use std::sync::Arc;
 
+use axum::Router;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
+use elzevir_app::item_list::{ItemList, ListKind, ListLine};
 use elzevir_app::label_reading::label_values;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::print_sheet::{Adjustment, Sheet};
+use serde::Deserialize;
 
 use crate::AppState;
-use crate::label_print::{Print, pdf_of};
+use crate::label_batches::{LIST, open};
+use crate::label_print::{Print, WARNINGS, pdf_of};
+
+/// The "Label for one Item" box of the Batches tab (item 66).
+pub(crate) const ONE: &str = "/equipe/etiquetas/etiqueta";
+
+/// The quick print routes.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route(ONE, get(one_label))
+}
 
 /// A quick print's PDF and how many lines its print report has.
 pub(crate) struct QuickPdf {
@@ -95,4 +111,60 @@ pub(crate) async fn defaults_pdf(
         pdf,
         warnings: report.count(),
     })
+}
+
+/// What the "Label for one Item" box sends.
+#[derive(Debug, Deserialize)]
+pub(crate) struct OneLabel {
+    codigo: String,
+    inicio: Option<u16>,
+}
+
+/// `GET /equipe/etiquetas/etiqueta?codigo=…&inicio=…`: the label of the Item with that
+/// barcode, from that position, through the defaults (item 66). A barcode no Item has,
+/// or defaults that cannot print, go back to the Batches tab, which says why.
+async fn one_label(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(asked): Query<OneLabel>,
+) -> Response {
+    if let Err(response) = open(&state, &headers) {
+        return *response;
+    }
+    let barcode = asked.codigo.trim().to_owned();
+    let back = |reason: &str| {
+        // Serializing one pair of strings cannot fail.
+        let query = serde_urlencoded::to_string([(reason, barcode.as_str())]).unwrap_or_default();
+        Redirect::to(&format!("{LIST}?{query}")).into_response()
+    };
+    let Ok(list) = ItemList::read(ListKind::Barcodes, &barcode) else {
+        return back("sem_exemplar");
+    };
+    let lines = match crate::item_batches::lines_of(&state, list).await {
+        Ok((lines, _, _)) => lines,
+        Err(response) => return *response,
+    };
+    // A barcode is one word, so the list has one line at most.
+    let Some(ListLine::Found { item, .. }) = lines.into_iter().next() else {
+        return back("sem_exemplar");
+    };
+    match defaults_pdf(&state, vec![item.item], asked.inicio.unwrap_or(1)).await {
+        Ok(printed) => (
+            [
+                (header::CONTENT_TYPE, "application/pdf".to_owned()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    "attachment; filename=\"etiqueta.pdf\"".to_owned(),
+                ),
+                (
+                    header::HeaderName::from_static(WARNINGS),
+                    printed.warnings.to_string(),
+                ),
+            ],
+            printed.pdf,
+        )
+            .into_response(),
+        Err(QuickRefusal::NoDefaults) => back("sem_padroes"),
+        Err(QuickRefusal::Failed) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }
