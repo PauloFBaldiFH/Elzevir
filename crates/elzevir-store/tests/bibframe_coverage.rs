@@ -638,14 +638,13 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
     let [Some(Cell::Integer(agent))] = ids.rows[0].as_slice() else {
         panic!("expected an Agent ID");
     };
-    let works = catalog
-        .store
-        .inventory_preview(
-            "SELECT work_id FROM works_v1 WHERE has_any_agent(work_id, :value) ORDER BY work_id",
-            *agent,
-        )
-        .unwrap();
-    assert_eq!(works.rows, [vec![Some(Cell::Integer(work.0))]]);
+    for predicate in ["has_any_agent", "has_any_primary_agent"] {
+        let sql = format!(
+            "SELECT work_id FROM works_v1 WHERE {predicate}(work_id, :value) ORDER BY work_id"
+        );
+        let works = catalog.store.inventory_preview(&sql, *agent).unwrap();
+        assert_eq!(works.rows, [vec![Some(Cell::Integer(work.0))]]);
+    }
     let result = catalog.store.inventory_preview(
         "SELECT count(DISTINCT agent_id),count(*),count(DISTINCT role_id),sum(is_primary) FROM contributions_v1 WHERE work_id=:value",
         work.0).unwrap();

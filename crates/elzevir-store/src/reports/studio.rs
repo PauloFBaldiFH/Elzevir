@@ -131,15 +131,26 @@ impl QueryPlan {
                 if ids.is_empty() {
                     continue;
                 }
-                // Across both relationships, at most 1,000 parents x 16 requested IDs.
+                // Across all relationships, at most 1,000 parents x 16 requested IDs.
                 // Only fixed existence probes run on the catalog connection.
-                let sql = match relation {
-                    WorkRelation::Subject => "SELECT w.value,s.value FROM json_each(?1) w CROSS JOIN json_each(?2) s
-                        WHERE EXISTS(SELECT 1 FROM work_subjects ws WHERE ws.work_id=w.value AND ws.subject_id=s.value)",
-                    WorkRelation::Agent => "SELECT w.value,a.value FROM json_each(?1) w CROSS JOIN json_each(?2) a
-                        WHERE EXISTS(SELECT 1 FROM contributions c WHERE c.work_id=w.value AND c.agent_id=a.value)",
+                let lookup = match relation {
+                    WorkRelation::Subject => {
+                        "SELECT 1 FROM work_subjects
+                        WHERE work_id=w.value AND subject_id=r.value"
+                    }
+                    WorkRelation::Agent => {
+                        "SELECT 1 FROM contributions
+                        WHERE work_id=w.value AND agent_id=r.value"
+                    }
+                    WorkRelation::PrimaryAgent => {
+                        "SELECT 1 FROM contributions
+                        WHERE work_id=w.value AND agent_id=r.value AND is_primary=1"
+                    }
                 };
-                let mut stmt = db.prepare(sql)?;
+                let mut stmt = db.prepare(&format!(
+                    "SELECT w.value,r.value FROM json_each(?1) w CROSS JOIN json_each(?2) r
+                     WHERE EXISTS({lookup})"
+                ))?;
                 let pairs = stmt.query_map(
                     rusqlite::params![parents, serde_json::json!(ids).to_string()],
                     |row| Ok((row.get(0)?, row.get(1)?)),

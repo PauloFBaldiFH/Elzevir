@@ -2188,6 +2188,7 @@ studio-subject-ids = IDs de assunto do catálogo (até 16, separados por vírgul
 studio-template-agent-works = Obras por agente
 studio-template-agent-items = Exemplares por agente da obra
 studio-has-any-agent = A obra tem contribuição de algum dos agentes selecionados
+studio-has-any-primary-agent = A obra tem contribuição principal de algum dos agentes selecionados
 studio-agent-ids = IDs de agente do catálogo (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
 studio-template-hubs = Hubs sem obras
 studio-hub-grain = Uma linha por Hub, incluindo os que ainda não têm obras.

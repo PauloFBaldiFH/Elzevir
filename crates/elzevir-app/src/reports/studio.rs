@@ -30,6 +30,8 @@ pub enum Predicate {
     HasAnySubject(String),
     /// Whether any contribution credits one of the listed catalog Agents.
     HasAnyAgent(String),
+    /// Whether a primary contribution credits one of the listed catalog Agents.
+    HasAnyPrimaryAgent(String),
     /// Both children are true.
     And(Box<[Self; 2]>),
     /// At least one child is true.
@@ -56,6 +58,9 @@ impl Predicate {
             }
             Self::HasAnyAgent(list) => {
                 MembershipOperand::sql(source, WorkRelation::Agent, list, operands)?
+            }
+            Self::HasAnyPrimaryAgent(list) => {
+                MembershipOperand::sql(source, WorkRelation::PrimaryAgent, list, operands)?
             }
             Self::Equal(field) => IntegerComparison::EQ.sql(*field, source)?,
             Self::Greater(field) => IntegerComparison::GT.sql(*field, source)?,

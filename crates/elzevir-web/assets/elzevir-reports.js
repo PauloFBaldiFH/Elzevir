@@ -138,8 +138,10 @@
     const focusId = "socket-" + position;
     const apply = operator => change(() => {
       const leaf = () => ({equal:form.dataset.defaultField});
-      if (idsLabel(operator)) set({[operator]:":value"});
-      else if (operator === "not") set({not:tree || leaf()});
+      if (idsLabel(operator)) {
+        const sameField = ops.get(op)?.dataset.idField === ops.get(operator).dataset.idField;
+        set({[operator]:sameField ? arg : ":value"});
+      } else if (operator === "not") set({not:tree || leaf()});
       else if (operator === "and" || operator === "or") set({[operator]:[tree || leaf(), leaf()]});
       else {
         const options = fieldOptions(operator);

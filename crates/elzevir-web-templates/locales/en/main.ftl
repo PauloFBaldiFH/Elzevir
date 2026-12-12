@@ -3029,6 +3029,7 @@ studio-subject-ids = Catalog subject IDs (up to 16, separated by commas). Use :v
 studio-template-agent-works = Works by Agent
 studio-template-agent-items = Items by Work Agent
 studio-has-any-agent = Work credits any selected Agent
+studio-has-any-primary-agent = Work credits any selected Agent as primary
 studio-agent-ids = Catalog Agent IDs (up to 16, separated by commas). Use :value for the run’s integer parameter.
 studio-template-hubs = Hubs without Works
 studio-hub-grain = One row per Hub, including Hubs without Works.
