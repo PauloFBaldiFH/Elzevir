@@ -7,6 +7,7 @@
     "staff-login": "node staff-login.mjs",
     "import-relations": "node import-relations.mjs",
     "repository-view": "node repository-view.mjs",
+    "home-carousel": "node home-carousel.mjs",
     "page-editor": "node page-editor.mjs",
     "print-sheets": "node print-sheets.mjs",
     "label-designs": "node label-designs.mjs"

@@ -46,8 +46,15 @@ pub(crate) fn brand(appearance: &Appearance) -> Brand {
 /// be read, the pages keep the brand they had: Elzevir's, at start.
 pub(crate) fn refresh(state: &AppState, settings: &dyn AppearanceSettings) {
     if let Ok(appearance) = settings.appearance() {
-        state.inner.i18n.set_brand(brand(&appearance));
+        shown(state, &appearance);
     }
+}
+
+/// Shows `appearance` on every page from now on: the brand, and the home carousel
+/// (cover-carousel.md, item 16).
+fn shown(state: &AppState, appearance: &Appearance) {
+    state.inner.i18n.set_brand(brand(appearance));
+    state.inner.carousel.set_home(appearance.carousel);
 }
 
 /// The signed-in administrator and the settings, or the answer that ends the request
@@ -371,7 +378,7 @@ pub(crate) async fn after(
             let reader = Arc::clone(settings);
             let reread = tokio::task::spawn_blocking(move || reader.appearance()).await;
             if let Ok(Ok(appearance)) = reread {
-                state.inner.i18n.set_brand(brand(&appearance));
+                shown(state, &appearance);
             }
             Redirect::to(&format!("{PAGE}?feito={done}")).into_response()
         }
