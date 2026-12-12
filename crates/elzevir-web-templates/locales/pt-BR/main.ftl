@@ -944,6 +944,47 @@ print-adjustments-creep_across = Desvio horizontal
 print-adjustments-creep_across-hint = Um valor positivo alarga cada etiqueta, e o desvio para a direita cresce a cada coluna.
 print-adjustments-creep_down = Desvio vertical
 print-adjustments-creep_down-hint = Um valor positivo aumenta a altura de cada etiqueta, e o desvio para baixo cresce a cada linha.
+label-batches-title = Lotes
+label-batches-hint = Um lote guarda exemplares para imprimir as etiquetas depois: os livros catalogados na semana, uma doação, uma estante que vai ganhar etiquetas novas. Montar e imprimir lotes exige a permissão de catalogação.
+label-batches-new = Novo lote
+label-batches-filter = Encontrar um lote pelo número ou pela descrição
+label-batches-filter-apply = Encontrar
+label-batches-none-found = Nenhum lote corresponde.
+label-batches-empty = A biblioteca ainda não tem lotes de etiquetas.
+label-batches-number = Número
+label-batches-description = Descrição
+label-batches-count = Entradas
+label-batches-changed = Última alteração
+label-batches-entries = { $entries ->
+    [0] nenhuma entrada
+    [one] { $entries } entrada
+   *[other] { $entries } entradas
+}
+label-batches-deleted = O lote { $number } foi apagado.
+label-batches-error-gone = Este lote não existe mais.
+label-batches-error-too-many = O lote tem { $has } entradas, e mais { $adding } passariam do limite de 5000 entradas.
+label-batches-error-description = A descrição pode ter no máximo { $limit } caracteres.
+label-batches-error-nothing = Escolha pelo menos uma entrada antes.
+label-batch-title = Lote { $number }
+label-batch-created = Criado em { $when } por { $who }.
+label-batch-created-unknown = Criado em { $when }.
+label-batch-changed = Alterado por último em { $when } por { $who }.
+label-batch-changed-unknown = Alterado por último em { $when }.
+label-batch-saved = O lote foi salvo.
+label-batch-new-hint = Opcional. O lote recebe o próximo número; os exemplares são adicionados na página dele.
+label-batch-create = Criar lote
+label-batch-describe = Salvar descrição
+label-batch-delete = Apagar lote
+label-batch-delete-confirm = Apagar este lote e todas as entradas dele? Os exemplares não mudam.
+label-batch-entries = Entradas
+label-batch-empty = Este lote ainda não tem entradas.
+label-batch-position = Posição
+label-batch-entry-title = Título
+label-batch-call-number = Número de chamada
+label-batch-barcode = Código de barras
+label-batch-item-type = Tipo de material
+label-batch-branch = Unidade de origem
+label-batch-pages = Páginas do lote
 label-designs-title = Desenhos de etiqueta
 label-designs-hint = Um desenho de etiqueta diz o que a etiqueta mostra e como: texto, código de barras, fonte e as linhas lidas do catálogo. O desenho não descreve papel, então imprime em qualquer folha de etiquetas.
 label-designs-new = Novo desenho de etiqueta

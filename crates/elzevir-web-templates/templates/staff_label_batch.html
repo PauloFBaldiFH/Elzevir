@@ -1,0 +1,67 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="print-settings">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<section class="currency-form print-form" aria-labelledby="label-batch-title">
+  <h2 id="label-batch-title">{{ title }}</h2>
+  <p class="print-hint">{{ created }}<br>{{ changed }}</p>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="currency-fields">
+      <label class="currency-field">
+        <span>{{ t.get("label-batches-description") }}</span>
+        <input type="text" name="description" value="{{ description }}" maxlength="{{ limit }}">
+      </label>
+    </div>
+    <div class="currency-buttons">
+      <button type="submit" name="action" value="describe">{{ t.get("label-batch-describe") }}</button>
+      <a class="currency-link" href="/equipe/etiquetas/lotes">{{ t.get("print-settings-back") }}</a>
+    </div>
+    <div class="print-row-actions">
+      {% if confirm_delete %}
+      <span class="print-confirm" role="alert">{{ t.get("label-batch-delete-confirm") }}</span>
+      <button type="submit" class="quiet danger" name="action" value="delete-confirmed" formnovalidate>{{ t.get("print-settings-delete-yes") }}</button>
+      {% else %}
+      <button type="submit" class="quiet danger" name="action" value="delete" formnovalidate>{{ t.get("label-batch-delete") }}</button>
+      {% endif %}
+    </div>
+  </form>
+</section>
+<section class="label-batch-entries" aria-labelledby="label-batch-entries-title">
+  <h2 id="label-batch-entries-title">{{ t.get("label-batch-entries") }} <span class="currency-name">{{ count }}</span></h2>
+  {% if entries.is_empty() %}
+  <p class="currency-empty">{{ t.get("label-batch-empty") }}</p>
+  {% else %}
+  <table class="currency-table print-table">
+    <thead><tr>
+      <th scope="col" class="currency-rate">{{ t.get("label-batch-position") }}</th>
+      <th scope="col">{{ t.get("label-batch-entry-title") }}</th>
+      <th scope="col">{{ t.get("label-batch-call-number") }}</th>
+      <th scope="col">{{ t.get("label-batch-barcode") }}</th>
+      <th scope="col">{{ t.get("label-batch-item-type") }}</th>
+      <th scope="col">{{ t.get("label-batch-branch") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for entry in entries %}
+    <tr>
+      <td class="currency-rate">{{ entry.position }}</td>
+      <th scope="row">{{ entry.title }}</th>
+      <td>{{ entry.call_number }}</td>
+      <td>{{ entry.barcode }}</td>
+      <td>{{ entry.item_type }}</td>
+      <td>{{ entry.branch }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if !pages.is_empty() %}
+  <nav class="label-batch-pages" aria-label="{{ t.get("label-batch-pages") }}">{% for page in pages %}<a href="{{ page.url }}"{% if page.current %} aria-current="page"{% endif %}>{{ page.number }}</a> {% endfor %}</nav>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

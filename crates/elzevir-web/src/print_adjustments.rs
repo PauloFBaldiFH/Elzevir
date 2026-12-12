@@ -40,11 +40,18 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/etiquetas/ajustes/{id}", get(show).post(change))
         .merge(crate::print_sheets::routes())
         .merge(crate::label_designs::routes())
+        .merge(crate::label_batches::routes())
 }
 
-/// Whether the operator may keep sheets and adjustments, for the drawer (item 25).
-pub(crate) fn keeps_print_settings(state: &AppState, session: &ActiveSession) -> bool {
+/// Whether the operator may keep sheets and adjustments (item 25).
+fn keeps_settings(state: &AppState, session: &ActiveSession) -> bool {
     state.print_settings.is_some() && session.identity.can(Permission::LabelsAndCards)
+}
+
+/// Whether the operator may open labels and cards, for the drawer: the settings, or the
+/// batches with cataloguing alone (labels.md, item 58).
+pub(crate) fn keeps_print_settings(state: &AppState, session: &ActiveSession) -> bool {
+    keeps_settings(state, session) || crate::label_batches::keeps_batches(state, session)
 }
 
 /// The signed-in operator with the permission and the store, or the answer that ends the
@@ -65,15 +72,20 @@ pub(crate) fn open(
     Ok((session, settings))
 }
 
-/// The tabs of the labels and cards pages, `current` marked.
-pub(crate) fn tabs(t: &I18n, current: &str) -> Vec<PrintTab> {
+/// The tabs of the labels and cards pages the operator may open, `current` marked: the
+/// Batches tab needs cataloguing, the others the Labels and cards permission (item 58).
+pub(crate) fn tabs(t: &I18n, session: &ActiveSession, current: &str) -> Vec<PrintTab> {
+    let batches = session.identity.can(Permission::Cataloguing);
+    let settings = session.identity.can(Permission::LabelsAndCards);
     [
-        (crate::label_designs::LIST, "label-designs-title"),
-        (crate::print_sheets::LIST, "print-sheets-title"),
-        (LIST, "print-adjustments-title"),
+        (crate::label_batches::LIST, "label-batches-title", batches),
+        (crate::label_designs::LIST, "label-designs-title", settings),
+        (crate::print_sheets::LIST, "print-sheets-title", settings),
+        (LIST, "print-adjustments-title", settings),
     ]
     .into_iter()
-    .map(|(url, key)| PrintTab {
+    .filter(|(_, _, shown)| *shown)
+    .map(|(url, key, _)| PrintTab {
         url,
         label: t.get(key),
         current: url == current,
@@ -102,8 +114,14 @@ pub(crate) fn unit_choices(t: &I18n, chosen: LengthUnit) -> Vec<PrintChoice> {
         .collect()
 }
 
-/// `GET /equipe/etiquetas`: the first tab, the label designs (item 48).
+/// `GET /equipe/etiquetas`: the first tab the operator may open, the batches from part c
+/// on (item 58), else the label designs (item 48).
 async fn home(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Some(session) = current_session(&state, &headers)
+        && crate::label_batches::keeps_batches(&state, &session)
+    {
+        return Redirect::to(crate::label_batches::LIST).into_response();
+    }
     match open(&state, &headers) {
         Ok(_) => Redirect::to(crate::label_designs::LIST).into_response(),
         Err(response) => *response,
@@ -166,7 +184,7 @@ async fn list(
     headers: HeaderMap,
     Query(params): Query<ListParams>,
 ) -> Response {
-    let (_, settings) = match open(&state, &headers) {
+    let (session, settings) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -191,7 +209,7 @@ async fn list(
         .unwrap_or_default();
     render(&StaffPrintAdjustments {
         t,
-        tabs: tabs(t, LIST),
+        tabs: tabs(t, &session, LIST),
         notices,
         rows,
     })
@@ -404,7 +422,7 @@ fn adjustment_page(
     let mut response = render(&StaffPrintAdjustment {
         t,
         csrf: &session.csrf,
-        tabs: tabs(t, LIST),
+        tabs: tabs(t, session, LIST),
         notices,
         title,
         form,
