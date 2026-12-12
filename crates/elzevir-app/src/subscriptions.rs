@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Commands on serial subscriptions (docs/specs/serials/subscriptions.md).
 
+use std::collections::BTreeMap;
+
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use elzevir_domain::serial::frequency::Count;
 use elzevir_domain::serial::history::{History, HistoryForm, HistoryRefusal, MAX_ISSUE_COUNT};
@@ -397,6 +399,16 @@ pub trait Subscriptions: Send + Sync {
         &self,
         instance: InstanceId,
     ) -> Result<Vec<Subscription>, SubscriptionsError>;
+
+    /// How many subscriptions each of `instances` has; those with none are left out
+    /// (history-and-alerts.md, item 9).
+    ///
+    /// # Errors
+    /// [`SubscriptionsError::Unavailable`] when storage fails.
+    fn subscription_counts(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, usize>, SubscriptionsError>;
 
     /// The subscriptions `ids` with their Instance's title and ISSNs, in the order given;
     /// those that no longer exist are left out (item 22).

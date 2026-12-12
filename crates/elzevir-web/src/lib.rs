@@ -1241,6 +1241,10 @@ fn serial_routes() -> Router<AppState> {
             get(history::form).post(history::save),
         )
         .route(
+            "/equipe/acervo/instancia/{id}/assinaturas",
+            get(serials::instance_subscriptions::dialog),
+        )
+        .route(
             "/equipe/periodicos/frequencias",
             get(serials::frequency_list).post(frequencies::create),
         )

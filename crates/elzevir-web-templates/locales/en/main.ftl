@@ -5022,6 +5022,21 @@ parts-dialog-more = { $count ->
 }
 parts-dialog-search = Search every part of this record
 parts-dialog-close = Close
+staff-instance-subscriptions = { $count ->
+    [one] Subscription (1)
+   *[other] Subscriptions ({ $count })
+}
+staff-instance-subscriptions-label = See the subscriptions of this record
+instance-subscriptions-title = Subscriptions of the record
+instance-subscriptions-total = { $count ->
+    [0] no subscriptions
+    [one] one subscription
+   *[other] { $count } subscriptions
+}
+instance-subscriptions-none = This record has no subscription any more. Reload the page.
+instance-subscriptions-heading = Subscription { $number }
+instance-subscriptions-latest = Latest issues
+instance-subscriptions-no-issues = No issue has arrived or gone missing yet.
 staff-fields-hosts = Contained in
 hosts-column-host = Host
 hosts-column-title = Title

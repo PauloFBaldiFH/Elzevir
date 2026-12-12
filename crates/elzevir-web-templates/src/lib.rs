@@ -52,6 +52,7 @@ pub use staff_capture::StaffCapture;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
+mod staff_instance_subscriptions;
 mod staff_inventory;
 mod staff_item_batches;
 mod staff_item_grid;
@@ -144,6 +145,7 @@ pub use staff_import::{
     RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
+pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };

@@ -575,6 +575,9 @@ pub struct InstanceLine {
     pub hosts: Vec<HostLine>,
     /// How many records are its parts (parts-and-host.md, item 20).
     pub parts: usize,
+    /// How many subscriptions receive it (docs/specs/serials/history-and-alerts.md,
+    /// item 9).
+    pub subscriptions: usize,
 }
 
 /// One "In:" line of an Instance block (docs/specs/catalog/parts-and-host.md, item 19).
@@ -615,6 +618,19 @@ impl InstanceLine {
         t.get_numbers(
             "staff-host-parts",
             &[("count", u64::try_from(self.parts).unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// "Subscriptions (2)", the label of its subscriptions button (history-and-alerts.md,
+    /// item 9).
+    #[must_use]
+    pub fn subscriptions_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-instance-subscriptions",
+            &[(
+                "count",
+                u64::try_from(self.subscriptions).unwrap_or(u64::MAX),
+            )],
         )
     }
 
@@ -810,6 +826,7 @@ mod tests {
             digital: DigitalFiles::Hidden,
             hosts: Vec::new(),
             parts: 0,
+            subscriptions: 0,
         };
         let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
         assert_eq!(shown, [1, 2, 3]);
