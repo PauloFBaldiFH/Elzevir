@@ -161,6 +161,14 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
+    fn language_choices(
+        &self,
+    ) -> Result<Vec<elzevir_app::reports::catalog::LanguageChoice>, ReportError> {
+        self.readers()
+            .read(studio::language_choices)
+            .map_err(failed)
+    }
+
     fn accepts_inventory_sql(&self, sql: &str) -> bool {
         studio::accepts_sql(sql)
     }

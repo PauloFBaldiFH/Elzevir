@@ -245,6 +245,20 @@ or Item once at the selected source's grain. Use two predicates joined by AND
 to require both languages. Switching from Agent or subject IDs to language IDs
 resets the list to `:value`.
 
+In the block editor, **Find a language** searches by code, by the Library of
+Congress name or by the browser's name in the interface language. Case and
+accents do not affect the search. Choices come from the institution's language
+terms with a current three-letter code in the bundled vocabulary. A term can
+have no matching Works. The list requires Studio access and contains only local
+IDs, codes and public vocabulary names. Search text stays in the browser.
+
+Choose a language to replace a lone `:value` or append to a list. A mixed
+list retains its parameter. Removing the last selection restores `:value`.
+Use the keyboard to search, select, remove, undo and redo. The ID input remains
+available for other terms and when choices cannot load. Saved definitions
+and SQL keep the original integer operands. Names and search text are never
+part of a query or a saved definition.
+
 Combine these filters with AND, OR or NOT. All membership filters share the
 16-operand query budget. Each distinct combination of predicate and operand
 counts once. For example, testing the same ID for any contribution and for

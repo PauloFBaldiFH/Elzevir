@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::catalog::{
-    FieldType, INTEGER_AGGREGATES, InventorySource, MembershipOperand, WorkRelation,
+    FieldType, INTEGER_AGGREGATES, InventorySource, LanguageChoice, MembershipOperand, WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use elzevir_domain::catalog::Vocabulary;
@@ -15,6 +15,24 @@ use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Error, PrepFlags, Result};
 
 type SourceRow = Vec<Value>;
+
+/// The unique vocabulary/code index bounds the result to one ID per public code.
+/// This fixed read never copies local labels or runs a staff query.
+pub(super) fn language_choices(db: &Connection) -> Result<Vec<LanguageChoice>> {
+    let mut stmt = db.prepare_cached(
+        "SELECT id, code FROM terms WHERE vocabulary=?1 AND id>0 AND octet_length(code)=3 ORDER BY code",
+    )?;
+    let mut rows = stmt.query([Vocabulary::Language.code()])?;
+    let mut choices = Vec::new();
+    while let Some(row) = rows.next()? {
+        if let Ok(code) = row.get_ref(1)?.as_str()
+            && let Some(choice) = LanguageChoice::from_term(row.get(0)?, code)
+        {
+            choices.push(choice);
+        }
+    }
+    Ok(choices)
+}
 
 fn integer_at(row: &SourceRow, index: usize) -> Option<i64> {
     match row.get(index) {
