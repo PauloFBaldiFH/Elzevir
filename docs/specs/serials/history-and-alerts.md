@@ -40,11 +40,7 @@ A subscription keeps a **history**: when it started and ended for the library, w
 
    Each is 3 by default (Koha's `StaffSerialIssueDisplayCount` and `OPACSerialIssueDisplayCount`) and may be 1 to 100. A subscription may set its own count for each view, 1 to 100, in its form (Koha's `staffdisplaycount` and `opacdisplaycount`); an empty field uses the setting.
 6. **The latest issues** are the subscription's issues that arrived or are missing in any of the missing states, newest published date first, up to the count. An issue without a published date comes last. Koha: `GetLatestSerials`, whose `ORDER BY publisheddate DESC` also puts `NULL` last in MySQL.
-7. **Storage.** One migration adds to `subscription_history`:
-   - the two dates and the two notes;
-   - a row for every subscription that has none, with empty lists and the subscription's start date.
-
-   It adds to `subscriptions` the manual history flag and the two counts. The history's start date takes the subscription's start date, so no history is left without one.
+7. **Storage.** One migration adds the two dates and the two notes to `subscription_history`, with the subscription's start date as the start of every history it holds, and adds to `subscriptions` the manual history flag and the two counts. A subscription with no history row yet (one that never received an issue) reads an empty history that starts on its start date; the row is written by the first change or edit, so the Koha switch of issues still finds no history to keep ([receiving](receiving.md), item 24).
 8. **The staff screens.** The subscription page (`/equipe/periodicos/assinaturas/{id}`) gets a "History" block:
    - the history's dates, with "to: current" when there is no end date;
    - both lists in full;

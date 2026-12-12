@@ -203,6 +203,7 @@ fn subscribe(library: &Library, scenario: &Scenario) -> SubscriptionId {
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     };
     let command = SubscriptionCommand::Create {
         draft: Box::new(draft),

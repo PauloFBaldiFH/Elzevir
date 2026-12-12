@@ -266,6 +266,8 @@ fn the_migration_reads_the_notes_of_items_stored_before_it() {
              UPDATE statements SET label = 'Só a da equipe'
                WHERE subject_kind = 4
                  AND subject_id = (SELECT id FROM items WHERE barcode = 'FICT-N2');
+             ALTER TABLE subscriptions DROP COLUMN manual_history; ALTER TABLE subscriptions DROP COLUMN staff_issue_count; ALTER TABLE subscriptions DROP COLUMN opac_issue_count;
+             ALTER TABLE subscription_history DROP COLUMN start_date; ALTER TABLE subscription_history DROP COLUMN end_date; ALTER TABLE subscription_history DROP COLUMN staff_note; ALTER TABLE subscription_history DROP COLUMN public_note;
              DROP TABLE label_designs; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees;
              ALTER TABLE serial_issues DROP COLUMN claims; ALTER TABLE serial_issues DROP COLUMN claimed_on; DELETE FROM staff_permissions WHERE permission = 'claim_issues'; DELETE FROM staff_profile_permissions WHERE permission = 'claim_issues';
              PRAGMA user_version = 156;",

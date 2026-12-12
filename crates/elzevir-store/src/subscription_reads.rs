@@ -8,8 +8,8 @@ use std::num::NonZeroU16;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscription_search::{SubscriptionDocument, SubscriptionSource};
 use elzevir_app::subscriptions::{
-    ExpectedIssueRow, InstanceHeading, Subscription, SubscriptionDraft, SubscriptionId,
-    SubscriptionLanguage, SubscriptionLine, SubscriptionsError,
+    ExpectedIssueRow, HistorySettings, InstanceHeading, Subscription, SubscriptionDraft,
+    SubscriptionId, SubscriptionLanguage, SubscriptionLine, SubscriptionsError,
 };
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{
@@ -128,6 +128,7 @@ fn subscription(row: &Row<'_>) -> rusqlite::Result<Subscription> {
             pattern: PatternId(row.get(8)?),
             language,
             terms,
+            history: HistorySettings::default(),
         },
         in_unit: count(row, 16)?,
         end_date: optional_date(row, 23)?,
@@ -171,6 +172,8 @@ fn complete(connection: &Connection, subscription: &mut Subscription) -> rusqlit
         subscription.draft.item_policy = new_items.map(PolicyId);
         subscription.draft.previous_policy = previous.map(PolicyId);
     }
+    subscription.draft.history =
+        crate::subscription_history::read_settings(connection, subscription.id)?;
     subscription.draft.vendor = connection
         .query_row(
             "SELECT vendor_id FROM subscription_vendors WHERE subscription_id = ?1",

@@ -90,6 +90,7 @@ fn subscribe(library: &Library, frequency: FrequencyId, grace_days: u16) -> Subs
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     };
     let command = SubscriptionCommand::Create {
         draft: Box::new(draft),
