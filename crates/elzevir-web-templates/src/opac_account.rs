@@ -210,6 +210,9 @@ pub struct OpacAccount<'a> {
     pub suggestions: Option<&'static str>,
     /// Where the patron's lists are, while the library keeps lists (lists.md, item 15).
     pub lists: Option<&'static str>,
+    /// Where the patron's new-issue alerts are, while the library keeps subscriptions
+    /// (docs/specs/serials/history-and-alerts.md, item 21).
+    pub serial_alerts: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.
