@@ -1,0 +1,49 @@
+{# docs/specs/serials/history-and-alerts.md, item 11. #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-serial-issues-title") }} · {{ title }}{% endblock %}
+{% block content %}
+<div class="content-reading opac-serial-issues">
+<p class="contents-back"><a href="{{ record_url }}">{{ t.get("opac-serial-issues-back") }}</a></p>
+<h1>{{ title }}</h1>
+<section aria-labelledby="serial-summary-title">
+  <h2 id="serial-summary-title">{{ t.get("opac-serial-issues-summary") }}</h2>
+  {% for summary in summaries %}
+  <section class="record-subscription">
+    <h3>{% if several %}{{ summary.heading }} · {% endif %}{{ summary.library }}</h3>
+    <dl class="account-facts subscription-facts">{% for fact in summary.facts %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
+  </section>
+  {% endfor %}
+</section>
+<section aria-labelledby="serial-years-title">
+  <h2 id="serial-years-title">{{ t.get("opac-serial-issues-by-year") }}</h2>
+  {% if years.is_empty() %}<p class="muted">{{ t.get("opac-serial-issues-none") }}</p>{% endif %}
+  {% for year in years %}
+  <details class="serial-year"{% if loop.first %} open{% endif %}>
+    <summary>{{ year.year }} <span class="muted">· {{ t.get_numbers("opac-serial-issues-count", [("count", year.rows.len() as u64)]) }}</span></summary>
+    <div class="contents-scroll"><table class="issue-table serial-year-issues">
+      <thead><tr>
+        <th scope="col">{{ t.get("opac-serial-issues-date") }}</th>
+        <th scope="col">{{ t.get("subscription-issues-number") }}</th>
+        <th scope="col">{{ t.get("subscription-issues-state") }}</th>
+        <th scope="col">{{ t.get("subscription-page-branch") }}</th>
+        <th scope="col">{{ t.get("subscription-page-sublocation") }}</th>
+        <th scope="col">{{ t.get("opac-serial-issues-received") }}</th>
+        <th scope="col">{{ t.get("subscription-issues-note") }}</th>
+        {% if several %}<th scope="col">{{ t.get("opac-serial-issues-subscription") }}</th>{% endif %}
+      </tr></thead>
+      <tbody>{% for row in year.rows %}<tr class="{{ row.state_class }}">
+        <td class="subscription-day" data-label="{{ t.get("opac-serial-issues-date") }}">{{ row.date }}</td>
+        <th scope="row">{{ row.number }}</th>
+        <td data-label="{{ t.get("subscription-issues-state") }}"><span class="contents-status issue-state {{ row.state_class }}">{{ row.state }}</span></td>
+        <td data-label="{{ t.get("subscription-page-branch") }}">{{ row.library }}</td>
+        <td data-label="{{ t.get("subscription-page-sublocation") }}">{{ row.place }}</td>
+        <td class="subscription-day" data-label="{{ t.get("opac-serial-issues-received") }}">{{ row.received }}</td>
+        <td class="issue-note" data-label="{{ t.get("subscription-issues-note") }}">{{ row.note }}</td>
+        {% if several %}<td data-label="{{ t.get("opac-serial-issues-subscription") }}">{{ row.subscription }}</td>{% endif %}
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endfor %}
+</section>
+</div>
+{% endblock %}

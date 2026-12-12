@@ -1252,6 +1252,11 @@ fn serial_routes() -> Router<AppState> {
             "/equipe/acervo/instancia/{id}/assinaturas",
             get(serials::instance_subscriptions::dialog),
         )
+        // The OPAC's issues of a record (history-and-alerts.md, item 11).
+        .route(
+            "/record/{id}/issues",
+            get(serials::opac_subscriptions::issues_page),
+        )
         .route(
             "/equipe/periodicos/frequencias",
             get(serials::frequency_list).post(frequencies::create),
