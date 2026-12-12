@@ -62,11 +62,16 @@ try {
     await newReport.click();
   }
   await templates.click();
-  for (const [name,source] of [["Works by subject","works_v1"],["Items by Work subject","inventory_v2"]]) {
+  for (const [name,source,relation] of [
+    ["Works by subject","works_v1","subject"],
+    ["Items by Work subject","inventory_v2","subject"],
+    ["Works by Agent","works_v1","agent"],
+    ["Items by Work Agent","inventory_v2","agent"],
+  ]) {
     const link = page.getByRole("link",{name,exact:true});
     await link.focus();
     await page.keyboard.press("Enter");
-    const ids = page.getByRole("textbox",{name:/Catalog subject IDs/});
+    const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + relation + " IDs", "i")});
     await ids.fill("1, 2");
     await page.locator("#studio-undo").click();
     assert.equal(await ids.inputValue(),":value");
@@ -74,7 +79,7 @@ try {
     assert.equal(await ids.inputValue(),"1, 2");
     await page.locator('button[value="to_sql"]').click();
     const sql = await page.locator("#studio-sql").inputValue();
-    assert.ok(sql.includes("FROM " + source) && sql.includes("has_any_subject(work_id, 1, 2)"));
+    assert.ok(sql.includes("FROM " + source) && sql.includes("has_any_" + relation + "(work_id, 1, 2)"));
     await page.locator('button[value="to_blocks"]').click();
     assert.equal(await ids.inputValue(),"1, 2");
     await page.locator('button[value="count"]').click();

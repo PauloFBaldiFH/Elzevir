@@ -2,7 +2,9 @@
 //! Lossless import of the canonical inventory block SQL subset.
 //! Other valid SQL remains in the SQL editor and can still be run.
 
-use super::catalog::{Field, INTEGER_AGGREGATES, IntegerComparison, InventorySource};
+use super::catalog::{
+    Field, INTEGER_AGGREGATES, IntegerComparison, InventorySource, MembershipOperand, WorkRelation,
+};
 use super::studio::{Definition, Predicate};
 
 /// Why a SQL draft cannot be represented by the inventory block editor.
@@ -285,17 +287,18 @@ impl<'a> Tokens<'a> {
             self.require(")", ConversionError::Filter)?;
             return Ok(child);
         }
-        if self.consume("has_any_subject") {
-            if !source.supports_subject_filter() {
+        if let Some(relation) = self.peek().and_then(WorkRelation::from_name) {
+            self.next();
+            if !source.work_relations().contains(&relation) {
                 return Err(ConversionError::Filter);
             }
             self.require("(", ConversionError::Filter)?;
             self.require("work_id", ConversionError::Filter)?;
             self.require(",", ConversionError::Filter)?;
             let (list, rest) = self.0.split_once(')').ok_or(ConversionError::Filter)?;
-            super::catalog::SubjectOperand::parse(list).ok_or(ConversionError::Filter)?;
+            MembershipOperand::parse(list).ok_or(ConversionError::Filter)?;
             self.0 = rest;
-            return Ok(Predicate::HasAnySubject(list.trim().to_owned()));
+            return Ok(relation.predicate(list.trim().to_owned()));
         }
         let field = self.peek_field(source).ok_or(ConversionError::Filter)?;
         self.next();
