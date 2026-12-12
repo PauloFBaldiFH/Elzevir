@@ -24,12 +24,16 @@ pub struct StaffLabelPrint<'a> {
     pub t: &'a I18n,
     /// The tabs of the labels and cards pages the operator may open.
     pub tabs: Vec<PrintTab>,
-    /// "Print batch 12".
+    /// "Print batch 12", or "Print labels" for Items chosen on the spot.
     pub title: String,
-    /// The batch's screen.
-    pub back: String,
+    /// Where "back" goes and its words.
+    pub back: (String, String),
     /// Where the form asks again.
     pub action: String,
+    /// The `head` and `item` fields that name Items chosen on the spot, sent again.
+    pub fields: Vec<(String, String)>,
+    /// Why Items chosen on the spot are too many to print, if they are.
+    pub too_many: Option<String>,
     /// The designs offered.
     pub designs: Vec<PrintChoice>,
     /// The labels sheets offered.
@@ -40,8 +44,8 @@ pub struct StaffLabelPrint<'a> {
     pub columns: u8,
     /// The sheet's positions.
     pub positions: Vec<StartPosition>,
-    /// Whether the batch has no Item to print.
-    pub empty: bool,
+    /// Why there is no Item to print, if there is none.
+    pub empty: Option<String>,
     /// Whether no design or no labels sheet is in use.
     pub missing: bool,
     /// How many Items, labels and pages the print takes, once planned.

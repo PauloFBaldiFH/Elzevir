@@ -71,6 +71,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="pagina" value="{{ page }}">
   <div class="currency-buttons label-batch-actions">
+    <button type="submit" name="action" value="print">{{ t.get("label-print-selected") }}</button>
     <button type="submit" name="action" value="up">{{ t.get("label-batch-move-up") }}</button>
     <button type="submit" name="action" value="down">{{ t.get("label-batch-move-down") }}</button>
     <button type="submit" class="quiet" name="action" value="remove">{{ t.get("label-batch-remove") }}</button>

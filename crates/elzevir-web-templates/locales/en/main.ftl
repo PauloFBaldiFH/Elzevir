@@ -1909,8 +1909,12 @@ label-batch-already-gone = { $count ->
    *[other] { $count } entries were already gone.
 }
 label-print-open = Print labels…
+label-print-selected = Print selected
 label-print-title = Print batch { $number }
 label-print-back = Back to the batch
+label-print-listed-title = Print labels
+label-print-back-batches = Back to the batches
+label-print-too-many = { $count } Items are more than one print takes ({ $limit }). Print them in parts, or through batches.
 label-print-missing = No label design or no labels sheet is in use. Add or bring one back under Label designs or Sheets first.
 label-print-design = Label design
 label-print-sheet = Labels sheet
