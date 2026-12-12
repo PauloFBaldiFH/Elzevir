@@ -18,8 +18,7 @@ use crate::subscriptions::SubscriptionLanguage;
 
 /// The columns of `subscription` whose values Elzevir does not keep, in the order the
 /// report lists them (item 26); a value counts when it is not empty and not 0.
-const LEFT_OUT: [&str; 14] = [
-    "aqbooksellerid",
+const LEFT_OUT: [&str; 11] = [
     "cost",
     "aqbudgetid",
     "letter",
@@ -27,8 +26,6 @@ const LEFT_OUT: [&str; 14] = [
     "manualhistory",
     "staffdisplaycount",
     "opacdisplaycount",
-    "itemtype",
-    "previousitemtype",
     "published_on_template",
     "preselect_issues_in_collections_table",
     "reneweddate",
@@ -50,6 +47,10 @@ pub struct KohaSubscriptionRow {
     pub collection: Option<String>,
     /// `serialsadditems`.
     pub adds_items: bool,
+    /// `itemtype`, the item type of new Items.
+    pub item_type: Option<String>,
+    /// `previousitemtype`, the item type of previous issues.
+    pub previous_type: Option<String>,
     /// `callnumber`.
     pub call_number: Option<String>,
     /// `notes`, shown in the OPAC.
@@ -84,6 +85,8 @@ pub struct KohaSubscriptionRow {
     pub skip_numbers: bool,
     /// `closed`.
     pub closed: bool,
+    /// `aqbooksellerid`, its vendor.
+    pub vendor: Option<u64>,
     /// The columns of [`LEFT_OUT`] that hold a value.
     pub left_out: Vec<&'static str>,
 }
@@ -103,6 +106,10 @@ pub struct KohaSubscription {
     pub collection: Option<String>,
     /// Whether receiving adds Items.
     pub adds_items: bool,
+    /// Koha's item type of new Items; the writer finds the switched circulation policy.
+    pub item_type: Option<String>,
+    /// Koha's item type of previous issues, found the same way.
+    pub previous_type: Option<String>,
     /// Koha's frequency `id`, switched before.
     pub frequency: u64,
     /// Koha's pattern `id`, switched before.
@@ -115,6 +122,9 @@ pub struct KohaSubscription {
     pub in_unit: Count,
     /// Whether it is closed.
     pub closed: bool,
+    /// Koha's vendor `id`, switched before (docs/specs/acquisitions/vendors.md, item 13).
+    #[serde(default)]
+    pub vendor: Option<u64>,
 }
 
 /// Why a Koha subscription does not come (item 25.3).
@@ -174,6 +184,8 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             location: text(row, "location"),
             collection: text(row, "ccode"),
             adds_items: flag("serialsadditems"),
+            item_type: text(row, "itemtype"),
+            previous_type: text(row, "previousitemtype"),
             call_number: text(row, "callnumber"),
             notes: text(row, "notes"),
             internal_notes: text(row, "internalnotes"),
@@ -193,6 +205,7 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             irregularity: text(row, "irregularity"),
             skip_numbers: flag("skip_serialseq"),
             closed: flag("closed"),
+            vendor: number(text(row, "aqbooksellerid").as_deref()),
             left_out: LEFT_OUT
                 .into_iter()
                 .filter(|column| is_set(row, column))
@@ -362,12 +375,15 @@ fn subscription(
         location: row.location.clone(),
         collection: row.collection.clone(),
         adds_items: row.adds_items,
+        item_type: row.item_type.clone(),
+        previous_type: row.previous_type.clone(),
         frequency,
         pattern,
         language,
         terms,
         in_unit,
         closed: row.closed,
+        vendor: row.vendor,
     })
 }
 

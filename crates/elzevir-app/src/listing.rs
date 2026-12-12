@@ -1177,6 +1177,20 @@ mod tests {
             })
         }
 
+        fn among(
+            &self,
+            _: &[InstanceId],
+            _: SearchScope,
+            _: Option<crate::search::Sort>,
+            _: usize,
+            _: usize,
+        ) -> Result<crate::search::SearchResults, SearchError> {
+            Ok(crate::search::SearchResults {
+                total: 0,
+                hits: Vec::new(),
+            })
+        }
+
         fn facets(
             &self,
             _: &SearchQuery<'_>,

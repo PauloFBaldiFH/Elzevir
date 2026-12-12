@@ -29,7 +29,7 @@ const STAFF_EXPORT: &[u8] =
 // Since serials' numbering (complete-bibframe.md, part 10.2a), the 2 records with `362`
 // keep their first issue as a statement. Since authority merges (authority-merge.md),
 // the digest also covers the variant and merge tables, empty here.
-const STAFF_EXPORT_DIGEST: &str = "ddea8da859c2d361";
+const STAFF_EXPORT_DIGEST: &str = "ef2773e0b9ec8523";
 
 /// Keep the commands and their order identical to `import.rs`'s
 /// `the_staff_export_imports_whole`, including one `NameCodes` command per code.

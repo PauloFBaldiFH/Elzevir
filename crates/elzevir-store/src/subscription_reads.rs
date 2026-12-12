@@ -8,10 +8,13 @@ use std::num::NonZeroU16;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscription_search::{SubscriptionDocument, SubscriptionSource};
 use elzevir_app::subscriptions::{
-    ExpectedIssueRow, InstanceHeading, Subscription, SubscriptionDraft, SubscriptionId,
-    SubscriptionLanguage, SubscriptionLine, SubscriptionsError,
+    ExpectedIssueRow, HistorySettings, InstanceHeading, Subscription, SubscriptionDraft,
+    SubscriptionId, SubscriptionLanguage, SubscriptionLine, SubscriptionsError,
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, IdentifierKind, InstanceId, SublocationId};
+use elzevir_app::vendors::VendorId;
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, IdentifierKind, InstanceId, PolicyId, SublocationId,
+};
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
@@ -58,7 +61,7 @@ pub(crate) fn frequency_rule(
         .optional()
 }
 
-fn date(row: &Row<'_>, column: usize) -> rusqlite::Result<Date> {
+pub(crate) fn date(row: &Row<'_>, column: usize) -> rusqlite::Result<Date> {
     row.get::<_, String>(column)?
         .parse()
         .map_err(|_| invalid(column))
@@ -118,10 +121,14 @@ fn subscription(row: &Row<'_>) -> rusqlite::Result<Subscription> {
             sublocation: row.get::<_, Option<i64>>(3)?.map(SublocationId),
             collection: row.get::<_, Option<i64>>(4)?.map(CollectionId),
             adds_items: row.get(6)?,
+            item_policy: None,
+            previous_policy: None,
+            vendor: None,
             frequency: FrequencyId(row.get(7)?),
             pattern: PatternId(row.get(8)?),
             language,
             terms,
+            history: HistorySettings::default(),
         },
         in_unit: count(row, 16)?,
         end_date: optional_date(row, 23)?,
@@ -153,6 +160,28 @@ fn complete(connection: &Connection, subscription: &mut Subscription) -> rusqlit
             },
         )
         .optional()?;
+    if let Some((new_items, previous)) = connection
+        .query_row(
+            "SELECT new_items, previous_issues FROM subscription_policies
+             WHERE subscription_id = ?1",
+            [id],
+            |row| Ok((row.get::<_, Option<i64>>(0)?, row.get::<_, Option<i64>>(1)?)),
+        )
+        .optional()?
+    {
+        subscription.draft.item_policy = new_items.map(PolicyId);
+        subscription.draft.previous_policy = previous.map(PolicyId);
+    }
+    subscription.draft.history =
+        crate::subscription_history::read_settings(connection, subscription.id)?;
+    subscription.draft.vendor = connection
+        .query_row(
+            "SELECT vendor_id FROM subscription_vendors WHERE subscription_id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .map(VendorId);
     Ok(())
 }
 
@@ -191,8 +220,10 @@ fn document(
     id: SubscriptionId,
 ) -> rusqlite::Result<Option<SubscriptionDocument>> {
     let mut statement = connection.prepare_cached(
-        "SELECT s.id, s.instance_id, i.title, s.call_number, s.branch_id, s.closed, s.end_date
+        "SELECT s.id, s.instance_id, i.title, s.call_number, s.branch_id, s.closed, s.end_date,
+                v.vendor_id
          FROM subscriptions s JOIN instances i ON i.id = s.instance_id
+         LEFT JOIN subscription_vendors v ON v.subscription_id = s.id
          WHERE s.id = ?1",
     )?;
     let Some(mut found) = statement
@@ -204,6 +235,7 @@ fn document(
                 issns: Vec::new(),
                 call_number: row.get(3)?,
                 branch: BranchId(row.get(4)?),
+                vendor: row.get::<_, Option<i64>>(7)?.map(VendorId),
                 closed: row.get(5)?,
                 end_date: optional_date(row, 6)?,
             })
@@ -217,7 +249,10 @@ fn document(
 }
 
 /// The ISSNs of `instance`, as written, in their order.
-fn issns_of(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<String>> {
+pub(crate) fn issns_of(
+    connection: &Connection,
+    instance: InstanceId,
+) -> rusqlite::Result<Vec<String>> {
     let mut issns = connection.prepare_cached(
         "SELECT value FROM instance_identifiers WHERE instance_id = ?1 AND kind = ?2
          ORDER BY position",

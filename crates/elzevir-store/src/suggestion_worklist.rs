@@ -4,15 +4,20 @@
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::purchase_suggestions::{SuggestionId, SuggestionOutput, SuggestionRefusal};
+use elzevir_app::suggestion_cost::FundChoice;
 use elzevir_app::suggestion_worklist::{
-    StaffChange, SuggestionBatch, Worklist, WorklistPatron, WorklistQuery, WorklistRow,
+    FundFilter, StaffChange, SuggestionBatch, Worklist, WorklistFund, WorklistPatron,
+    WorklistQuery, WorklistRow,
 };
+use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suggestion::{SuggestionStatus, notice_for};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -158,12 +163,18 @@ pub(crate) fn apply_batch(
 
 /// The filters of the worklist on the suggestion `s`: the search (item 25), with the found
 /// ids as a JSON array in `?1` (NULL without a search) and the card number in `?2`; the
-/// branch in `?3` and whether archived rows show in `?4`.
+/// branch in `?3`, whether archived rows show in `?4`, whether only rows without a fund
+/// show in `?5` and the fund rows must have in `?6` (budgets.md, item 21).
 const FILTERED: &str = "(?1 IS NULL OR s.id IN (SELECT value FROM json_each(?1))
          OR s.patron_id IN (SELECT id FROM patrons WHERE cardnumber = ?2))
-     AND (?3 IS NULL OR s.branch_id = ?3) AND (?4 OR s.archived = 0)";
+     AND (?3 IS NULL OR s.branch_id = ?3) AND (?4 OR s.archived = 0)
+     AND (NOT ?5 OR NOT EXISTS (SELECT 1 FROM suggestion_costs c
+         WHERE c.suggestion_id = s.id AND c.fund_id IS NOT NULL))
+     AND (?6 IS NULL OR EXISTS (SELECT 1 FROM suggestion_costs c
+         WHERE c.suggestion_id = s.id AND c.fund_id = ?6))";
 
-/// The rows of `query`'s tab, newest first, and every tab's count (items 16 and 25).
+/// The rows of `query`'s tab, newest first, and every tab's count (items 16 and 25), with
+/// the funds for the fund filter and the currency of the totals (budgets.md, item 21).
 pub(crate) fn worklist(
     connection: &Connection,
     query: &WorklistQuery,
@@ -174,11 +185,23 @@ pub(crate) fn worklist(
         format!("[{}]", ids.join(","))
     });
     let card = query.search.as_ref().map(|search| search.card.as_str());
+    let without_fund = query.fund == FundFilter::Without;
+    let fund_id = match query.fund {
+        FundFilter::Fund(fund) => Some(fund.0),
+        FundFilter::Any | FundFilter::Without => None,
+    };
     // `FILTERED` is a constant of this module, never external text.
     let mut counted = connection.prepare_cached(&format!(
         "SELECT s.status, count(*) FROM suggestions s WHERE {FILTERED} GROUP BY s.status"
     ))?;
-    let filters = params![found_ids, card, branch, query.archived];
+    let filters = params![
+        found_ids,
+        card,
+        branch,
+        query.archived,
+        without_fund,
+        fund_id
+    ];
     let found: Vec<(SuggestionStatus, u32)> = counted
         .query_map(filters, |row| Ok((status_at(row, 0)?, row.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
@@ -195,12 +218,14 @@ pub(crate) fn worklist(
     let mut statement = connection.prepare_cached(&format!(
         "SELECT s.id, s.title, s.author, s.isbn, s.format, p.id, p.surname,
                 p.first_name, p.cardnumber, b.name, s.suggested_on, a.login, s.staff_reason,
-                s.archived
+                s.archived, f.code, f.name, c.total
          FROM suggestions s
          LEFT JOIN patrons p ON p.id = s.patron_id
          LEFT JOIN branches b ON b.id = s.branch_id
          LEFT JOIN staff_accounts a ON a.id = s.manager_id
-         WHERE {FILTERED} AND s.status = ?5
+         LEFT JOIN suggestion_costs c ON c.suggestion_id = s.id
+         LEFT JOIN funds f ON f.id = c.fund_id
+         WHERE {FILTERED} AND s.status = ?7
          ORDER BY s.suggested_on DESC, s.id DESC"
     ))?;
     let rows = statement
@@ -210,12 +235,60 @@ pub(crate) fn worklist(
                 card,
                 branch,
                 query.archived,
+                without_fund,
+                fund_id,
                 query.status.as_str()
             ],
             row_of,
         )?
         .collect::<rusqlite::Result<_>>()?;
-    Ok(Worklist { counts, rows })
+    Ok(Worklist {
+        counts,
+        rows,
+        funds: named_funds(connection, fund_id)?,
+        currency: active_currency(connection)?,
+    })
+}
+
+/// The funds suggestions name, with `filtered` though none names it any more, ordered as
+/// the cost fields offer them: active budgets first, newest first, then by code.
+fn named_funds(
+    connection: &Connection,
+    filtered: Option<i64>,
+) -> rusqlite::Result<Vec<FundChoice>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT f.id, f.code, f.name, b.description, b.active
+         FROM funds f JOIN budgets b ON b.id = f.budget_id
+         WHERE f.id IN (SELECT fund_id FROM suggestion_costs) OR f.id = ?1
+         ORDER BY b.active DESC, b.first_day DESC, b.id, f.code_key",
+    )?;
+    statement
+        .query_map([filtered], |row| {
+            Ok(FundChoice {
+                id: FundId(row.get(0)?),
+                code: row.get(1)?,
+                name: row.get(2)?,
+                budget: row.get(3)?,
+                active: row.get(4)?,
+            })
+        })?
+        .collect()
+}
+
+/// The library's active currency, which totals are in; `None` without currencies.
+fn active_currency(connection: &Connection) -> rusqlite::Result<Option<CurrencyCode>> {
+    let code: Option<String> = connection
+        .query_row(
+            "SELECT code FROM currencies WHERE state = 'active'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    code.map(|code| {
+        CurrencyCode::parse(&code)
+            .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, error.into()))
+    })
+    .transpose()
 }
 
 fn row_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorklistRow> {
@@ -244,5 +317,20 @@ fn row_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorklistRow> {
         manager: row.get(11)?,
         staff_reason: row.get(12)?,
         archived: row.get(13)?,
+        fund: match row.get::<_, Option<String>>(14)? {
+            Some(code) => Some(WorklistFund {
+                code,
+                name: row.get(15)?,
+            }),
+            None => None,
+        },
+        total: row
+            .get::<_, Option<i64>>(16)?
+            .map(|total| {
+                Amount::from_millionths(total).map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(16, Type::Integer, error.into())
+                })
+            })
+            .transpose()?,
     })
 }

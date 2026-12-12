@@ -12,8 +12,8 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use std::collections::BTreeSet;
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogRefusal, ItemData, ItemStatus, NewInstance, NewItem,
-    NewRecord, StatementReader, StatementsUpdate,
+    CatalogCommand, CatalogOutput, CatalogRefusal, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, StatementReader, StatementsUpdate,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::description::{concept, printed_book};
@@ -195,6 +195,7 @@ fn catalog() -> Catalog {
             copy_number: None,
             status: ItemStatus::default(),
             acquired_on: None,
+            notes: ItemNotes::default(),
         },
     };
     let CatalogOutput::Item(item) = run(&store, CatalogCommand::AddItem(Box::new(item))).unwrap()
@@ -545,6 +546,43 @@ fn a_class_of_another_entity_is_refused() {
 }
 
 #[test]
+fn the_report_counts_each_hub_with_or_without_expressions() {
+    use elzevir_app::reports::{ReportReader, studio::Cell};
+
+    let catalog = catalog();
+    let [hub, ..] = catalog.subjects;
+    let expression = record(
+        "Another expression",
+        Some(HubId(hub.id)),
+        printed_book().0,
+        Description::default(),
+    );
+    run(
+        &catalog.store,
+        CatalogCommand::AddRecord(Box::new(expression)),
+    )
+    .unwrap();
+    let CatalogOutput::Hub(empty) = run(
+        &catalog.store,
+        CatalogCommand::CreateHub {
+            title: "Independent Hub".into(),
+        },
+    )
+    .unwrap() else {
+        panic!("expected a Hub")
+    };
+    let result = catalog
+        .store
+        .inventory_preview("SELECT hub_id, has_works FROM hubs_v1 ORDER BY hub_id", 0)
+        .unwrap();
+    let cell = |n| Some(Cell::Integer(n));
+    assert_eq!(
+        result.rows,
+        [vec![cell(hub.id), cell(1)], vec![cell(empty.0), cell(0)]]
+    );
+}
+
+#[test]
 fn the_report_counts_one_agent_in_two_contribution_roles() {
     use elzevir_app::catalog::NewContribution;
     use elzevir_app::reports::{ReportReader, studio::Cell};
@@ -581,6 +619,15 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
     .unwrap() else {
         panic!("expected a Work");
     };
+    assert!(bibframe::class("Agent").is_some());
+    let agents = catalog
+        .store
+        .inventory_preview(
+            "SELECT count(*) FROM agents_v1 WHERE agent_kind=:value AND has_contributions=1",
+            i64::from(AgentKind::Person.code()),
+        )
+        .unwrap();
+    assert_eq!(agents.rows, [vec![Some(Cell::Integer(1))]]);
     let result = catalog.store.inventory_preview(
         "SELECT count(DISTINCT agent_id),count(*),count(DISTINCT role_id),sum(is_primary) FROM contributions_v1 WHERE work_id=:value",
         work.0).unwrap();
@@ -634,6 +681,22 @@ fn two_native_subject_assignments_match_the_same_report_work_once() {
         .unwrap()
         .collect::<rusqlite::Result<_>>()
         .unwrap();
+    let assignments = catalog
+        .store
+        .inventory_preview(
+            "SELECT count(*),count(DISTINCT work_id),count(DISTINCT subject_id)
+        FROM work_subjects_v1 WHERE work_id=:value",
+            work.0,
+        )
+        .unwrap();
+    assert_eq!(
+        assignments.rows,
+        [vec![
+            Some(Cell::Integer(2)),
+            Some(Cell::Integer(1)),
+            Some(Cell::Integer(2))
+        ]]
+    );
     let [first, second] = ids.as_slice() else {
         panic!("expected two subjects")
     };

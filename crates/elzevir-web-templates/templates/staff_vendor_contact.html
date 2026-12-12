@@ -1,0 +1,17 @@
+{% let key = card.key() %}<fieldset class="vendor-contact{% if card.error.is_some() %} vendor-contact-refused{% endif %}" data-vendor-contact>
+  <legend>{{ t.get("vendor-contact") }} <span data-contact-number>{{ card.shown_number() }}</span></legend>
+  {% if let Some(error) = card.error %}<p class="vendor-contact-error" role="alert">{{ error }}</p>{% endif %}
+  <div class="currency-fields vendor-contact-fields">
+    <label class="currency-field"><span>{{ t.get("vendor-contact-name") }}</span><input type="text" name="contact-{{ key }}-name" value="{{ card.name }}" maxlength="100" autocomplete="off"></label>
+    <label class="currency-field"><span>{{ t.get("vendor-contact-position") }}</span><input type="text" name="contact-{{ key }}-position" value="{{ card.position }}" maxlength="100" autocomplete="off"></label>
+    <label class="currency-field"><span>{{ t.get("vendor-contact-email") }}</span><input type="email" name="contact-{{ key }}-email" value="{{ card.email }}" maxlength="254" autocomplete="off"></label>
+    <label class="currency-field"><span>{{ t.get("vendor-contact-phone") }}</span><input type="tel" name="contact-{{ key }}-phone" value="{{ card.phone }}" maxlength="100" autocomplete="off"></label>
+    <label class="currency-field"><span>{{ t.get("vendor-contact-other-phone") }}</span><input type="tel" name="contact-{{ key }}-other_phone" value="{{ card.other_phone }}" maxlength="100" autocomplete="off"></label>
+    <label class="currency-field"><span>{{ t.get("vendor-contact-notes") }}</span><input type="text" name="contact-{{ key }}-notes" value="{{ card.notes }}" maxlength="2000" autocomplete="off"></label>
+  </div>
+  <div class="vendor-contact-flags">
+    <label class="currency-check"><input type="checkbox" name="contact-{{ key }}-serial_claims" value="1"{% if card.serial_claims %} checked{% endif %}><span>{{ t.get("vendor-contact-claims") }}</span></label>
+    <label class="currency-check"><input type="checkbox" name="contact-{{ key }}-serials_primary" value="1"{% if card.serials_primary %} checked{% endif %}><span>{{ t.get("vendor-contact-primary") }}</span></label>
+    <button type="button" class="quiet vendor-remove-contact" data-action="remove-contact" hidden>{{ t.get("vendor-remove-contact") }}</button>
+  </div>
+</fieldset>

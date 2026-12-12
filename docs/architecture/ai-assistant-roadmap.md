@@ -220,3 +220,35 @@ migration stores an institution binding and immutable retry receipts.
 The staff integration still owns the session-bound review, ticket issuance,
 expiry and revision checks before dispatch. Recheck server composition and
 the active staff UI work before introducing those entry points.
+
+### IA4 staff session approval
+
+At `4704c31b`, main includes the confirmation writer and the import digest
+correction (`57657099`). Open work covers serials (#705), acquisitions
+(#704), reporting (#703), external items (#692) and TUI composition (#241). The
+[session approval](../specs/catalog/ai-proposals.md#session-bound-approval)
+extends the current in-memory staff login session. It covers ticket issuance,
+stale tabs, permission loss, preview and retry. The HTTP handlers still need
+to obtain server-held evidence, render the revision and dispatch through the
+institution's writer. Recheck the active staff and composition changes before
+connecting those entry points.
+
+### IA4 review page and writer dispatch
+
+Main at `164209d9` includes #707. The
+[staff revision page](../specs/catalog/ai-proposals.md#staff-revision-page)
+connects a server-prepared revision to HTML review, explicit approval,
+discard and the institution writer port. #241 edits the binary's composition
+module. Wiring the writer on startup and supplying actual photographic
+evidence from the staff capture station are pending. #692 works on import
+and #729 on report subject assignments.
+
+### IA4 photographic ISBN selection
+
+Main at `533a472f` includes the review routes (#733) and matching of final
+field choices (#768). The next independent step binds the original
+photographic transcription to the selected ISBN lookup and to the edition
+chosen from its results. The staff intake screen still needs a session-bound
+transcription, a revision check on submitted positions and server composition.
+At preflight, #241 and #770 edit the binary entry point, #767 and #770 edit
+the web router, and other active staff features edit both Fluent packs.

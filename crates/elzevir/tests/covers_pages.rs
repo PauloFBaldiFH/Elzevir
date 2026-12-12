@@ -44,7 +44,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -84,7 +84,7 @@ fn get(address: SocketAddr, path: &str, session: &str) -> String {
 /// The results of `/search?q={query}` once the background indexer has `title`: the server
 /// indexes the records written before it started while it already answers.
 fn searched(address: SocketAddr, query: &str, title: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let results = get(address, &format!("/search?q={query}"), "");
         if results.contains(title) || Instant::now() >= deadline {

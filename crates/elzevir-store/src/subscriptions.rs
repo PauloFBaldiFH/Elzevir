@@ -10,8 +10,10 @@ use elzevir_app::subscriptions::{
     SubscriptionLanguage, SubscriptionLine, SubscriptionOutput, SubscriptionRefusal, Subscriptions,
     SubscriptionsError,
 };
+use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::serial::frequency::FrequencyRule;
+use elzevir_domain::serial::history::History;
 use elzevir_domain::serial::prediction::{ExpectedIssue, Length};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use jiff::civil::Date;
@@ -52,6 +54,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
             reindex(tx, *id)?;
             SubscriptionOutput::Deleted
         }
+        SubscriptionCommand::EditHistory { id, form } => {
+            crate::subscription_history::edit_history(tx.connection(), *id, form)?
+        }
         SubscriptionCommand::MigrateKoha { subscription } => {
             crate::koha_subscriptions::migrate(tx, subscription)?
         }
@@ -65,12 +70,31 @@ pub(crate) struct Checked {
     pub(crate) end_date: Option<Date>,
 }
 
-/// Checks that the draft's records exist and agree; a retired frequency or pattern is
-/// refused unless the subscription already had it (`kept`).
+/// What a subscription already had, which it may keep though it is retired or inactive.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Kept {
+    pub(crate) frequency: FrequencyId,
+    pub(crate) pattern: PatternId,
+    pub(crate) vendor: Option<VendorId>,
+}
+
+impl Kept {
+    /// Everything `draft` names, kept: the switch brings what Koha had as it was.
+    pub(crate) const fn all_of(draft: &SubscriptionDraft) -> Self {
+        Self {
+            frequency: draft.frequency,
+            pattern: draft.pattern,
+            vendor: draft.vendor,
+        }
+    }
+}
+
+/// Checks that the draft's records exist and agree; a retired frequency or pattern, or an
+/// inactive vendor, is refused unless the subscription already had it (`kept`).
 pub(crate) fn check(
     connection: &Connection,
     draft: &SubscriptionDraft,
-    kept: Option<(FrequencyId, PatternId)>,
+    kept: Option<Kept>,
 ) -> Result<Checked, CommandFailed<WriteRefusal>> {
     let work: i64 = connection
         .query_row(
@@ -109,6 +133,26 @@ pub(crate) fn check(
     )? {
         return Err(refused(SubscriptionRefusal::CollectionOfAnotherBranch));
     }
+    for (policy, refusal) in [
+        (draft.item_policy, SubscriptionRefusal::UnknownPolicy),
+        (
+            draft.previous_policy,
+            SubscriptionRefusal::UnknownPreviousPolicy,
+        ),
+    ] {
+        let Some(policy) = policy else { continue };
+        if !exists(
+            connection,
+            "SELECT 1 FROM circulation_policies WHERE id = ?1",
+            policy.0,
+        )? {
+            return Err(refused(refusal));
+        }
+    }
+    check_vendor(connection, draft.vendor, kept.and_then(|kept| kept.vendor))?;
+    if !draft.history.counts_fit() {
+        return Err(refused(SubscriptionRefusal::BadIssueCount));
+    }
     let (rule, frequency_state) = frequency_rule(connection, draft.frequency)
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::UnknownFrequency))?;
@@ -121,7 +165,9 @@ pub(crate) fn check(
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::UnknownPattern))?;
-    let (kept_frequency, kept_pattern) = kept.map_or((None, None), |(f, p)| (Some(f), Some(p)));
+    let (kept_frequency, kept_pattern) = kept.map_or((None, None), |kept| {
+        (Some(kept.frequency), Some(kept.pattern))
+    });
     if frequency_state == "retired" && kept_frequency != Some(draft.frequency) {
         return Err(refused(SubscriptionRefusal::RetiredFrequency));
     }
@@ -140,6 +186,30 @@ pub(crate) fn check(
         work: WorkId(work),
         end_date: draft.terms.end_date(rule),
     })
+}
+
+/// Refuses an unknown vendor, and an inactive one unless the subscription already named
+/// it (docs/specs/acquisitions/vendors.md, item 11).
+fn check_vendor(
+    connection: &Connection,
+    vendor: Option<VendorId>,
+    kept: Option<VendorId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(vendor) = vendor else { return Ok(()) };
+    let active: bool = connection
+        .query_row(
+            "SELECT active FROM vendors WHERE id = ?1",
+            [vendor.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(SubscriptionRefusal::UnknownVendor))?;
+    if active || kept == Some(vendor) {
+        Ok(())
+    } else {
+        Err(refused(SubscriptionRefusal::InactiveVendor))
+    }
 }
 
 fn exists(
@@ -215,6 +285,8 @@ pub(crate) fn write_columns(
             ],
         )
         .map_err(storage)?;
+    write_policies(connection, id, draft)?;
+    write_vendor(connection, id, draft.vendor)?;
     connection
         .execute(
             "DELETE FROM subscription_irregular WHERE subscription_id = ?1",
@@ -228,6 +300,59 @@ pub(crate) fn write_columns(
         .map_err(storage)?;
     for position in &terms.irregular {
         insert.execute(params![id, position]).map_err(storage)?;
+    }
+    crate::subscription_history::write_settings(connection, SubscriptionId(id), draft.history)?;
+    Ok(())
+}
+
+/// Writes the circulation policies of the subscription's Items; a row only when it names
+/// one.
+fn write_policies(
+    connection: &Connection,
+    id: i64,
+    draft: &SubscriptionDraft,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    connection
+        .execute(
+            "DELETE FROM subscription_policies WHERE subscription_id = ?1",
+            [id],
+        )
+        .map_err(storage)?;
+    if draft.item_policy.is_some() || draft.previous_policy.is_some() {
+        connection
+            .execute(
+                "INSERT INTO subscription_policies (subscription_id, new_items, previous_issues)
+                 VALUES (?1, ?2, ?3)",
+                params![
+                    id,
+                    draft.item_policy.map(|policy| policy.0),
+                    draft.previous_policy.map(|policy| policy.0)
+                ],
+            )
+            .map_err(storage)?;
+    }
+    Ok(())
+}
+
+/// Writes the vendor the subscription names; a row only when it names one.
+fn write_vendor(
+    connection: &Connection,
+    id: i64,
+    vendor: Option<VendorId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    connection
+        .execute(
+            "DELETE FROM subscription_vendors WHERE subscription_id = ?1",
+            [id],
+        )
+        .map_err(storage)?;
+    if let Some(vendor) = vendor {
+        connection
+            .execute(
+                "INSERT INTO subscription_vendors (subscription_id, vendor_id) VALUES (?1, ?2)",
+                params![id, vendor.0],
+            )
+            .map_err(storage)?;
     }
     Ok(())
 }
@@ -342,23 +467,30 @@ fn create(
     })
 }
 
-/// The subscription's version, frequency and pattern; refuses an unknown or stale one.
+/// The subscription's frequency, pattern and vendor; refuses an unknown or stale one.
 fn current(
     connection: &Connection,
     id: SubscriptionId,
     row_version: i64,
-) -> Result<(FrequencyId, PatternId), CommandFailed<WriteRefusal>> {
-    let (stored, frequency, pattern): (i64, i64, i64) = connection
+) -> Result<Kept, CommandFailed<WriteRefusal>> {
+    let (stored, frequency, pattern, vendor): (i64, i64, i64, Option<i64>) = connection
         .query_row(
-            "SELECT row_version, frequency_id, pattern_id FROM subscriptions WHERE id = ?1",
+            "SELECT s.row_version, s.frequency_id, s.pattern_id, v.vendor_id
+             FROM subscriptions s
+             LEFT JOIN subscription_vendors v ON v.subscription_id = s.id
+             WHERE s.id = ?1",
             [id.0],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::Unknown))?;
     if stored == row_version {
-        Ok((FrequencyId(frequency), PatternId(pattern)))
+        Ok(Kept {
+            frequency: FrequencyId(frequency),
+            pattern: PatternId(pattern),
+            vendor: vendor.map(VendorId),
+        })
     } else {
         Err(refused(SubscriptionRefusal::Stale))
     }
@@ -466,6 +598,15 @@ impl Subscriptions for ElzevirStore {
     fn lines(&self, ids: &[SubscriptionId]) -> Result<Vec<SubscriptionLine>, SubscriptionsError> {
         self.readers()
             .read(|connection| read_lines(connection, ids))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn subscription_history(
+        &self,
+        id: SubscriptionId,
+    ) -> Result<Option<History>, SubscriptionsError> {
+        self.readers()
+            .read(|connection| crate::subscription_history::read_history(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

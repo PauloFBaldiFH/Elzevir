@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise local policy editing against a live service and capture its terminal UI."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -88,6 +89,23 @@ def exercise_existing_connection(program, root, data, config, cli, term, output)
     term.size(80, 24)
     term.wait_for("Editar plano")
     capture(term, output, "plano-selecionado-80x24")
+    # Reproduce an installation upgraded from the old archive format.
+    catalog = data / "cloud-plans.json"
+    legacy = json.loads(catalog.read_bytes())
+    legacy["plans"][0].pop("format")
+    staged = data / "legacy-plans-fixture.json"
+    staged.write_text(json.dumps(legacy))
+    staged.replace(catalog)
+    term.wait_for("Revisar agenda")
+    term.click("Revisar agenda")
+    term.wait_for("23:58")
+    term.click("Cancelar", last=True)
+    assert plans()[0]["daily"] is None
+    assert plans()[0]["previous_daily"] == "23:58 Pacific/Honolulu"
+    term.click("Revisar agenda")
+    term.click("Confirmar", last=True)
+    wait_for(lambda: plans()[0]["daily"] == "23:58 Pacific/Honolulu", "original schedule explicitly approved")
+    term.wait_for("Editar plano")
     term.click("Pausar")
     term.wait_for("só haverá execução manual")
     term.wait_for("Nome do plano")
@@ -146,6 +164,8 @@ def exercise_existing_connection(program, root, data, config, cli, term, output)
     capture(term, output, "plano-ultima-tentativa")
     term.size(80, 24)
     term.wait_for("Solicitada em")
+    if attempt["state"] == "failed":
+        term.wait_for("cópia local disponível")
     term.wait_for("Revisar execução")
     capture(term, output, "plano-ultima-tentativa-80x24")
     term.size(80, 18)
@@ -155,9 +175,18 @@ def exercise_existing_connection(program, root, data, config, cli, term, output)
     term.wait_for("Executar agora o plano")
     term.send(b"\x1b")
     term.size(80, 24)
-    archive = data / "backups" / f"elzevir-{attempt['id']}.age"
-    cli("backup", "verify", "--input", archive, "--recovery-key", data / "backup.key")
-    print("Worker receipt for selected plan:", attempt["state"], "— retained archive verified")
+    archive = data / "backups" / f"elzevir-{attempt['id']}.elzevir.zst"
+    cli("backup", "verify", "--input", archive)
+    ledger = json.loads((data / "cloud-artifacts.json").read_bytes())
+    entry, = [e for e in ledger["artifacts"] if e["id"] == attempt["id"] and e["plan"] == plan_id]
+    assert entry["digest"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    if attempt["state"] == "completed":
+        assert entry["state"] == "verified"
+        assert (remote / "Horizonte" / archive.name).read_bytes() == archive.read_bytes()
+    else:
+        assert entry["state"] == "unprobed", entry["state"]
+        assert not (remote / "Horizonte" / archive.name).exists()
+    print("Worker:", attempt["state"], "— remote:", entry["state"], "— local archive verified")
     assert (remote / "preservar.txt").read_bytes() == b"existing file"
     print("Cloud plan OK: cancel, pause, resume, destination preserved and stale edit refused.")
 

@@ -80,7 +80,7 @@
 <p class="form-hint">{{ t.get("studio-sockets") }}</p>
 <label>{{ t.get("studio-find-operator") }} <input id="studio-operator-search" type="search" aria-controls="studio-palette" autocomplete="off"></label>
 <div class="studio-palette" id="studio-palette">
-{% for (value, key, symbol) in comparisons %}<button type="button" draggable="true" data-op="{{ value }}" data-symbol="{{ symbol }}">{{ t.get(key) }}</button>{% endfor %}
+{% for (value, key, symbol, presence) in comparisons %}<button type="button" draggable="true" data-op="{{ value }}" data-symbol="{{ symbol }}"{% if presence %} data-presence{% endif %}>{{ t.get(key) }}</button>{% endfor %}
 {% if let Some((op, key)) = subject_filter %}<button type="button" draggable="true" data-op="{{ op }}">{{ t.get(key) }}</button>{% endif %}
 {% for (value, key) in [("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
 <button type="button" draggable="true" data-op="{{ value }}">{{ t.get(key) }}</button>{% endfor %}
@@ -103,8 +103,8 @@
 <details><summary>{{ t.get("studio-dictionary") }}</summary>
 <p><code>{{ source }}</code> · {{ t.get(grain_label) }}</p>
 <dl>
-{% for (field, key) in fields %}
-<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}">{{ t.get(key) }}</dd>{% endfor %}
+{% for (field, key, nullable) in fields %}
+<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}"{% if nullable %} data-nullable{% endif %}>{{ t.get(key) }}</dd>{% endfor %}
 </dl></details>
 {% if can_export %}<fieldset><legend>{{ t.get("studio-export") }}</legend><p class="form-hint">{{ t.get("studio-rerun") }}</p>
 {% for fmt in ["csv","tsv","json","ods","xlsx"] %}<button name="format" value="{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}
@@ -120,8 +120,9 @@
 </details>{% endif %}
 {% if let Some(counts) = matching_items %}
 <p role="status">{% if default_field != "withdrawn" %}{{ t.get("studio-matching-entities") }}{% else %}{{ t.get("studio-matching-items") }}{% endif %} <strong>{{ counts.total() }}</strong></p>
-<figure class="report-chart"><figcaption>{% if default_field == "has_items" %}{{ t.get("studio-holdings-chart") }}{% else if default_field == "is_primary" %}{{ t.get("studio-primary-chart") }}{% else %}{{ t.get("studio-withdrawal-chart") }}{% endif %}</figcaption>
-<ul>{% for (key, value) in counts.categories(default_field) %}
+{% let (caption, categories) = counts.chart(default_field) %}
+<figure class="report-chart"><figcaption>{{ t.get(caption) }}</figcaption>
+<ul>{% for (key, value) in categories %}
 <li><span>{{ t.get(key) }}</span> <meter aria-label="{{ t.get(key) }}" min="0" max="{{ counts.meter_maximum() }}" value="{{ value }}">{{ value }}</meter> <strong>{{ value }}</strong></li>
 {% endfor %}</ul></figure>{% endif %}
 {% if let Some(data) = result %}

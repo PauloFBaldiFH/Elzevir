@@ -2,10 +2,12 @@
 //! HTTP-level tests of the staff catalog listing (docs/specs/catalog/listing.md).
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
 mod common;
+mod contract;
 
 use std::sync::Arc;
 
@@ -15,8 +17,8 @@ use axum::http::{Request, Response, StatusCode, header};
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::catalog::AuthorityRole;
 use elzevir_app::catalog::{
-    InstanceView, ItemData, ItemStatus, ItemView, NewContribution, NewIdentifier, NewInstance,
-    NewNote, NewRecord,
+    InstanceView, ItemData, ItemNotes, ItemStatus, ItemView, NewContribution, NewIdentifier,
+    NewInstance, NewNote, NewRecord,
 };
 use elzevir_app::drafts::{
     Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult,
@@ -211,6 +213,7 @@ fn stored(instance: i64) -> StoredRecord {
                 copy_number: None,
                 status: ItemStatus::default(),
                 acquired_on: None,
+                notes: ItemNotes::default(),
             }]
             .into(),
             source: None,
@@ -266,7 +269,9 @@ fn catalog_with_record() -> common::Catalog {
         identifiers: Vec::new(),
         notes: Vec::new(),
         languages: Vec::new(),
+        hosts: elzevir_app::host_view::IndexedHosts::default(),
         opac_hidden: false,
+        cover: None,
     };
     // Another edition, where an Item of Instance 10 can move (moving.md).
     let other = InstanceView {
@@ -330,6 +335,29 @@ fn state_with_hits(
             login: "bia".to_owned(),
             password_hash: hash_password("s3cret").unwrap(),
             permissions: [Permission::StaffInterface].into(),
+            active: true,
+        },
+        // Catalogues, works the desk and deletes Items: the item batches offer the
+        // statuses, the grid "Delete Item".
+        StaffAccount {
+            id: StaffId(3),
+            login: "caio".to_owned(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::Cataloguing,
+                Permission::Circulation,
+                Permission::DeleteItems,
+            ]
+            .into(),
+            active: true,
+        },
+        // May delete Items and nothing else of the catalog (item-batches.md, item 22).
+        StaffAccount {
+            id: StaffId(4),
+            login: "duda".to_owned(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::DeleteItems].into(),
             active: true,
         },
     ]);
@@ -2940,6 +2968,8 @@ mod classifying;
 mod details;
 #[path = "staff_catalog/duplicates.rs"]
 mod duplicates;
+#[path = "staff_catalog/item_batches.rs"]
+mod item_batches;
 #[path = "staff_catalog/looking_for_covers.rs"]
 mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]

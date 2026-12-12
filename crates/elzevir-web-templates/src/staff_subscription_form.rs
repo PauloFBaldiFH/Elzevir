@@ -120,12 +120,25 @@ pub struct StaffSubscriptionForm<'a> {
     pub collections: Vec<ChoiceGroup>,
     /// Whether receiving adds Items.
     pub adds_items: bool,
+    /// The circulation policies offered for new Items.
+    pub item_policies: Vec<ContentChoice>,
+    /// The circulation policies offered for previous issues.
+    pub previous_policies: Vec<ContentChoice>,
+    /// The vendors offered: the active ones, and the one chosen even when inactive
+    /// (docs/specs/acquisitions/vendors.md, item 11).
+    pub vendors: Vec<ContentChoice>,
     /// The call number, as typed.
     pub call_number: String,
     /// The OPAC note, as typed.
     pub note: String,
     /// The staff note, as typed.
     pub staff_note: String,
+    /// Whether the history is kept by hand (history-and-alerts.md, item 2).
+    pub manual_history: bool,
+    /// The staff count of latest issues, as typed (history-and-alerts.md, item 5).
+    pub staff_count: String,
+    /// The OPAC count of latest issues, as typed.
+    pub opac_count: String,
     /// The frequencies offered.
     pub frequencies: Vec<ContentChoice>,
     /// The patterns offered.

@@ -44,7 +44,7 @@ impl HostReader for ElzevirStore {
 }
 
 /// The "In:" lines and the part count of `instance`.
-fn hosts(c: &Connection, instance: InstanceId) -> Result<InstanceHosts, StoreError> {
+pub(crate) fn hosts(c: &Connection, instance: InstanceId) -> Result<InstanceHosts, StoreError> {
     let own = if has_relations(c, instance)? {
         host_entries(&statements(c, instance)?)
     } else {
@@ -130,10 +130,12 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
         places.insert(part, place_of(&own, entry));
     }
     let mut titled: Vec<(String, i64)> = Vec::with_capacity(places.len());
+    let mut hidden = 0;
     for &part in places.keys() {
-        let title: String = c
-            .prepare_cached("SELECT title FROM instances WHERE id = ?1")?
-            .query_row(params![part], |row| row.get(0))?;
+        let (title, opac_hidden): (String, bool) = c
+            .prepare_cached("SELECT title, opac_hidden FROM instances WHERE id = ?1")?
+            .query_row(params![part], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        hidden += usize::from(opac_hidden);
         titled.push((sort_key(&title), part));
     }
     titled.sort_unstable();
@@ -150,6 +152,7 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
     Ok(Some(HostParts {
         host: shown,
         total,
+        hidden,
         parts,
     }))
 }
@@ -212,7 +215,7 @@ fn pairs(c: &Connection, sql: &str, id: InstanceId) -> Result<Vec<(i64, i64)>, S
 /// `instance` with its Work and Hub; `None` when there is no such Instance.
 fn linked(c: &Connection, instance: InstanceId) -> Result<Option<LinkedInstance>, StoreError> {
     Ok(c.prepare_cached(
-        "SELECT i.title, w.id, w.title, h.id, h.title FROM instances i
+        "SELECT i.title, w.id, w.title, h.id, h.title, i.opac_hidden FROM instances i
              JOIN works w ON w.id = i.work_id LEFT JOIN hubs h ON h.id = w.hub_id
              WHERE i.id = ?1",
     )?
@@ -227,6 +230,7 @@ fn linked(c: &Connection, instance: InstanceId) -> Result<Option<LinkedInstance>
                 Some(hub) => Some((HubId(hub), row.get(4)?)),
                 None => None,
             },
+            opac_hidden: row.get(5)?,
         })
     })
     .optional()?)

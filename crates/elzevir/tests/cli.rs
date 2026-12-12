@@ -321,6 +321,8 @@ fn koha_preferences_become_an_elzevir_toml() {
         ('LibraryName','Biblioteca Pública de Exemplo',NULL,NULL,'Free'),\
         ('OpacResetPassword','1',NULL,NULL,'YesNo'),\
         ('OPACBaseURL','https://opac.example.org/',NULL,NULL,'Free'),\
+        ('OpacAllowSharingPrivateLists','1',NULL,NULL,'YesNo'),\
+        ('OpacAllowPublicListCreation','1',NULL,NULL,'YesNo'),\
         ('OPACUserCSS','#logo { display: none; }\\n',NULL,NULL,'free'),\
         ('SMSSendPassword','fictícia',NULL,NULL,'free'),\
         ('dateformat','us','metric|us|iso|dmydot','','Choice'),\
@@ -344,6 +346,7 @@ fn koha_preferences_become_an_elzevir_toml() {
         "[opac]",
         "address = \"https://opac.example.org\"",
         "password_reset = false",
+        "list_sharing = true",
         "[koha_legacy]",
         "OPACUserCSS = \"#logo { display: none; }\\n\"",
         "LocalPreference = \"x\"",
@@ -359,7 +362,9 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(!toml.contains("fictícia"));
     let report = text(&output.stderr);
     for line in [
-        "system preferences: 12 read, 2 at Koha's default left out, 7 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "system preferences: 14 read, 3 at Koha's default left out, 8 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "  OpacAllowSharingPrivateLists -> [opac] list_sharing",
+        "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists",
         "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
         "not from Koha 26.05: LocalPreference",
         "not copied: SMSSendPassword",
@@ -1146,7 +1151,7 @@ INSERT INTO `subscription` VALUES
         "serial subscriptions: 0 written, 0 found again from an earlier switch, 2 left out",
         "serial subscription 2 left out: it has no frequency the switch brings",
         "serial subscription 1 left out: its record did not arrive",
-        "serial subscription 1: not kept, bring by hand if needed: aqbooksellerid, cost",
+        "serial subscription 1: not kept, bring by hand if needed: cost",
         "serial subscription 1: irregular issues that are not positions, dropped: x",
         "serial subscription 1: locale \"fr-FR\" became the library's language",
     ] {
@@ -1158,6 +1163,75 @@ INSERT INTO `subscription` VALUES
     assert!(
         !report.contains("hemeroteca"),
         "notes stay out of the report"
+    );
+}
+
+#[test]
+fn the_switch_brings_label_templates_printer_profiles_and_layouts_once() {
+    // docs/specs/catalog/labels.md, items 27 to 30 and 50 to 52, with fictional rows.
+    let patrons = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
+    let print = "
+CREATE TABLE `creator_templates` (`template_id` int(4), `profile_id` int(4),
+  `template_code` char(100), `template_desc` char(100), `page_width` float,
+  `page_height` float, `label_width` float, `label_height` float, `top_text_margin` float,
+  `left_text_margin` float, `top_margin` float, `left_margin` float, `cols` int(2),
+  `rows` int(2), `col_gap` float, `row_gap` float, `units` char(20), `creator` char(15));
+INSERT INTO `creator_templates` VALUES
+  (1,2,'Lombada fictícia','5 colunas',21.1,29.8,3.8,2.1,0.15,0.35,2.5,0.96,5,13,0.3,0.01,'CM','Labels'),
+  (3,0,'Unidade estranha','',1,1,1,1,0,0,0,0,1,1,0,0,'FURLONG','Labels');
+CREATE TABLE `printers_profile` (`profile_id` int(4), `printer_name` varchar(40),
+  `template_id` int(4), `paper_bin` varchar(20), `offset_horz` float, `offset_vert` float,
+  `creep_horz` float, `creep_vert` float, `units` char(20), `creator` char(15));
+INSERT INTO `printers_profile` VALUES (2,'Laser fictícia',1,'Bypass',0.5,0,0,0,'MM','Labels');
+CREATE TABLE `creator_layouts` (`layout_id` int(4), `barcode_type` char(100),
+  `start_label` int(2), `printing_type` char(32), `layout_name` char(25), `guidebox` int(1),
+  `oblique_title` int(1), `font` char(10), `font_size` int(4), `scale_width` decimal(28,6),
+  `scale_height` decimal(28,6), `units` char(20), `callnum_split` int(1),
+  `text_justify` char(1), `format_string` varchar(210), `layout_xml` mediumtext,
+  `creator` char(15));
+INSERT INTO `creator_layouts` VALUES
+  (5,'CODE39',1,'BIBBAR','Lombada fictícia',0,1,'TR',7,0.800000,0.010000,'POINT',1,'L',
+   'title, itemcallnumber, booksellerid','','Labels'),
+  (9,'CODE39',1,'BAR','Cartão',0,1,'TR',10,0.800000,0.010000,'POINT',0,'L','barcode','',
+   'Patroncards');
+";
+    let dir = tempfile::tempdir().unwrap();
+    let dump = dir.path().join("print.sql");
+    std::fs::write(&dump, format!("{patrons}\n{print}")).unwrap();
+    let data = path(dir.path(), "data");
+    let run = || {
+        let switched = elzevir(&["migrate-koha", "--data-dir", &data, dump.to_str().unwrap()]);
+        assert!(switched.status.success(), "{}", text(&switched.stderr));
+        text(&switched.stdout)
+    };
+    let has = |report: &str, lines: &[&str]| {
+        for line in lines {
+            assert!(
+                report.lines().any(|found| found == *line),
+                "{line} not in\n{report}"
+            );
+        }
+    };
+    has(
+        &run(),
+        &[
+            "printer profiles: 1 brought, 0 updated, 0 already here",
+            "label and card templates: 1 brought, 0 updated, 0 already here",
+            "template 3 \"Unidade estranha\" left out: unit FURLONG is not one Koha knows",
+            "template 1: the last column ends 0.6 mm past the page's right edge (kept, with a warning)",
+            "template 1: the last row ends 1.2 mm past the page's bottom edge (kept, with a warning)",
+            "label layouts: 1 brought, 0 updated, 0 already here",
+            "layout 5 \"Lombada fictícia\": token booksellerid prints nothing in Elzevir, left out",
+            "patron card layouts: 1 (they come with patron card designs)",
+        ],
+    );
+    has(
+        &run(),
+        &[
+            "printer profiles: 0 brought, 0 updated, 1 already here",
+            "label and card templates: 0 brought, 0 updated, 1 already here",
+            "label layouts: 0 brought, 0 updated, 1 already here",
+        ],
     );
 }
 
@@ -1309,6 +1383,128 @@ fn the_switch_brings_the_budgets_and_funds_koha_stored() {
     assert!(!done);
     assert!(
         report.contains("WITHOUT A CAUSE budget_id 2: budget_parent_id differs"),
+        "{report}"
+    );
+}
+
+/// A switched suggestion's cost: Koha number, fund code, price, currency and total.
+type SuggestionCost = (String, Option<String>, i64, Option<String>, i64);
+
+/// The cost of each switched suggestion, in Koha's order.
+fn suggestion_costs(data: &str) -> Vec<SuggestionCost> {
+    let database = rusqlite::Connection::open(Path::new(data).join("elzevir.db")).unwrap();
+    let mut statement = database
+        .prepare(
+            "SELECT k.koha_key, f.code, c.price, c.currency, c.total FROM suggestion_costs c
+             JOIN koha_keys k ON k.kind = 11 AND k.local_id = c.suggestion_id
+             LEFT JOIN funds f ON f.id = c.fund_id ORDER BY CAST(k.koha_key AS INTEGER)",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn the_switch_brings_each_suggestion_s_fund_price_and_currency() {
+    // docs/specs/acquisitions/budgets.md, item 22: fictional suggestions Koha's own code
+    // stored on the oracle with a fund, a price and a currency, REAL being the copy's
+    // active currency without an ISO code and FICEUR an archived one.
+    let recording = include_str!("../../elzevir-store/tests/data/koha-suggestion-costs-oracle.sql");
+    let dir = tempfile::tempdir().unwrap();
+    // A switch needs the patrons table and verify-koha reads the catalog, so the dump
+    // declares both, empty.
+    let dump = path(dir.path(), "library.sql");
+    let patrons = "CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), \
+                   `surname` longtext, `branchcode` varchar(10), `categorycode` varchar(10));";
+    let catalog = "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` text);";
+    std::fs::write(&dump, format!("{recording}{patrons}\n{catalog}\n")).unwrap();
+    let data = path(dir.path(), "data");
+    let run = |command: &str| {
+        let output = elzevir(&[
+            command,
+            "--data-dir",
+            &data,
+            "--currency",
+            "REAL=BRL",
+            &dump,
+        ]);
+        (output.status.success(), text(&output.stdout))
+    };
+    let has = |report: &str, lines: &[&str]| {
+        for line in lines {
+            assert!(
+                report.lines().any(|found| found == *line),
+                "{line} not in\n{report}"
+            );
+        }
+    };
+    let (done, report) = run("migrate-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "purchase suggestions: 6 brought, 0 found again from an earlier switch; 0 reasons added",
+            "purchase suggestions whose fund did not come, brought without one: 1",
+            "purchase suggestions whose currency has no code, priced in the active one: 1",
+        ],
+    );
+    let costs = suggestion_costs(&data);
+    let cost = |number: &str, fund: Option<&str>, price: i64, currency: &str, total: i64| {
+        (
+            number.to_owned(),
+            fund.map(str::to_owned),
+            price,
+            Some(currency.to_owned()),
+            total,
+        )
+    };
+    // 2 has neither fund nor price; 4's archived euro stays, at the rate of the switch;
+    // 5's fund has a negative amount and did not come; 6's currency has no code.
+    assert_eq!(
+        costs,
+        [
+            cost("1", Some("LIV"), 12_500_000, "USD", 37_500_000),
+            cost("3", Some("PER"), 0, "BRL", 0),
+            cost("4", None, 10_000_000, "EUR", 62_500_000),
+            cost("5", None, 5_000_000, "BRL", 5_000_000),
+            cost("6", None, 7_250_000, "BRL", 14_500_000),
+        ]
+    );
+    let (done, report) = run("verify-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &[
+            "purchase suggestions: 6 in the dump, 6 in the Elzevir, 0 left out with a cause, 0 differences without a cause",
+        ],
+    );
+    // Switching again leaves each cost as it is.
+    let (done, report) = run("migrate-koha");
+    assert!(done, "{report}");
+    has(
+        &report,
+        &["purchase suggestions: 0 brought, 6 found again from an earlier switch; 0 reasons added"],
+    );
+    // A price changed afterwards is a difference without a cause.
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let changed = "UPDATE suggestion_costs SET price = price + 1 WHERE total = 37500000";
+    assert_eq!(database.execute(changed, []).unwrap(), 1);
+    drop(database);
+    let (done, report) = run("verify-koha");
+    assert!(!done);
+    assert!(
+        report.contains("WITHOUT A CAUSE suggestionid 1: price differs"),
         "{report}"
     );
 }

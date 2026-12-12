@@ -241,6 +241,158 @@ saved-list-error-name = Give the list a name of up to 100 characters.
 saved-list-error-taken = Another list has this name.
 saved-list-error-full = A list holds at most 5,000 families.
 saved-list-error-unknown = This list no longer exists.
+list-error-name-missing = The list needs a name.
+list-error-name-too-long = A list's name takes at most 100 characters.
+list-error-name-taken = Another list already has this name.
+list-error-too-many-entries = A list holds at most 5,000 titles.
+list-error-too-many-lists = A reader keeps at most 100 lists.
+list-error-unknown = This list no longer exists.
+list-error-owner-only = Only the owner of this list may do this.
+list-error-too-many-links = A list has at most 20 links waiting. Cancel the links first.
+list-error-too-many-sharees = A list is shared with at most 50 people.
+list-error-link-gone = This link no longer works; ask for a new one.
+list-error-own-list = This list is already yours.
+list-error-already-shared = This list is already shared with you.
+list-error-not-sharee = This person no longer shares the list.
+list-error-owner-stays = The owner cannot leave the list; delete it or pass it on.
+list-error-unknown-instance = One of these records is no longer in the catalog.
+tool-library-lists = Library lists
+library-lists-title = Library lists
+library-lists-hint = Lists of titles the library publishes in the OPAC, such as new arrivals or reading suggestions. A new list stays out of the OPAC until you publish it.
+library-lists-new = New list
+library-lists-create = Create list
+library-lists-empty = The library has no lists yet.
+library-lists-back = All library lists
+library-list-name = Name
+library-list-sort = Order
+library-list-state = In the OPAC
+library-list-titles = Titles
+library-list-published = Published
+library-list-unpublished = Not published
+library-list-is-published = Readers see this list at
+library-list-is-unpublished = Only staff see this list. Publish it when it is ready.
+library-list-publish = Publish in the OPAC
+library-list-withdraw = Withdraw from the OPAC
+library-list-details = Name and order
+library-list-add = Add by barcode
+library-list-barcodes = Barcodes
+library-list-barcodes-hint = One or more barcodes, one per line or separated by spaces, up to 500. The record of each copy is added once.
+library-list-add-button = Add to the list
+library-list-select = Select
+library-list-record = Record
+library-list-added = Added on
+library-list-hidden = Hidden from the OPAC
+library-list-remove = Remove the selected titles
+library-list-pages = Pages of the list
+library-list-previous = Previous page
+library-list-next = Next page
+library-list-delete = Delete this list
+library-list-delete-warning = The list goes away for good. The records stay in the catalog.
+library-list-delete-confirm = Delete the list
+library-list-deleted = The list "{ $name }" was deleted.
+library-list-saved = The list was saved.
+library-list-too-many-barcodes = Send at most 500 barcodes at a time.
+library-list-unknown-barcodes = No copy has these barcodes: { $barcodes }. The others were added.
+library-list-title-count = { $count ->
+    [0] No titles
+    [one] { $count } title
+   *[other] { $count } titles
+}
+library-list-join-selection = Add to library list
+library-list-join-instance = Library list
+library-list-join-instance-label = Add this record to one of the library's lists
+library-list-join-title = Add to a library list
+library-list-join-what-selection = Every record of the selected families, in the order you selected them.
+library-list-join-what-instance = This record only.
+library-list-join-list = List
+library-list-join-new = New list…
+library-list-join-close = Close
+library-list-join-apply = Add
+library-list-join-failed = The list could not be saved. Try again.
+library-list-join-open = Open the list
+library-list-join-done = { $count ->
+    [one] The list "{ $name }" now has one title.
+   *[other] The list "{ $name }" now has { $count } titles.
+}
+opac-lists-title = Lists
+opac-lists-none = The library has not published any list yet.
+opac-lists-all = All lists
+opac-list-sort = Order
+opac-list-sort-apply = Sort
+opac-list-empty = This list has no titles to show yet.
+opac-list-save = Save list
+opac-list-pages = Pages of the list
+opac-own-lists-title = My lists
+opac-own-lists-none = You have no lists yet.
+opac-own-lists-shared = Shared with me
+opac-own-lists-back = My lists
+opac-own-lists-shared-by = Shared by { $name }
+opac-own-list-new = New list
+opac-own-list-name = Name
+opac-own-list-create = Create list
+opac-own-list-created = The list is ready. Add titles with “Save to a list” on the search results or a record’s page.
+opac-own-list-saved = Your changes are saved.
+opac-own-list-removed = The titles were taken out of the list.
+opac-own-list-deleted = The list “{ $name }” was deleted.
+opac-own-list-details = Change the list
+opac-own-list-own-sort = Usual order
+opac-own-list-who = Who may add and remove titles
+opac-own-list-who-owner = Only me
+opac-own-list-who-sharees = Me and the people I share it with
+opac-own-list-save = Save
+opac-own-list-remove-title = Take titles out
+opac-own-list-remove = Take the selected titles out
+opac-own-list-delete = Delete this list
+opac-own-list-delete-warning = The list goes for you and for the people you share it with. The titles stay in the catalog.
+opac-own-list-delete-confirm = Delete the list
+opac-account-lists = My lists
+opac-own-list-added = The titles were saved to this list.
+opac-own-list-share-title = Share
+opac-own-list-share-hint = Make a link and send it to one person as you like. It works once, for 14 days; whoever opens it sees the list's name and your given name.
+opac-own-list-share = Make a link
+opac-own-list-link-made = Here is the link. Copy it and send it to the person you want to share the list with.
+opac-own-list-link-label = Invitation link
+opac-own-list-links-waiting = { $count ->
+    [one] One link is waiting.
+   *[other] { $count } links are waiting.
+}
+opac-own-list-links-cancel = Cancel the links
+opac-own-list-links-cancelled = The links that were waiting no longer work.
+opac-own-list-accepted = The list is now shared with you.
+opac-own-list-sharees = People who share it
+opac-own-list-sharee-since = since { $date }
+opac-own-list-sharee-unnamed = A reader
+opac-own-list-sharee-remove = Stop sharing with this person
+opac-own-list-sharee-removed = The list is no longer shared with this person.
+opac-own-list-pass = Pass the list on
+opac-own-list-pass-warning = The list becomes { $name }’s and you keep sharing it. The links waiting stop working.
+opac-own-list-pass-confirm = Pass it on
+opac-own-list-passed = The list was passed on; you still share it.
+opac-own-list-pass-name-taken = This person already has a list with this name. Rename it first.
+opac-own-list-pass-too-many = This person already keeps 100 lists.
+opac-own-list-leave = Leave this list
+opac-own-list-leave-warning = The list leaves your account. To see it again, ask the person who shared it for a new link.
+opac-own-list-leave-confirm = Leave the list
+opac-own-list-left = You no longer share the list “{ $name }”.
+opac-list-invitation-title = Invitation to a list
+opac-list-invitation-from = { $name } shares the list “{ $list }” with you.
+opac-list-invitation-list = You are invited to share the list “{ $list }”.
+opac-list-invitation-accept = Accept
+opac-list-invitation-open = Open the list
+opac-list-save-to = Save to a list
+opac-list-save-selected = Save selected to a list
+opac-list-pick = Select “{ $title }”
+opac-list-adding-title = Save to a list
+opac-list-adding-records = Titles to save
+opac-list-adding-choose = Save them to
+opac-list-adding-new = New list…
+opac-list-adding-save = Save
+opac-list-adding-nothing = Check at least one title first.
+list-sort-title = Title
+list-sort-author = Author
+list-sort-date = Publication date
+list-sort-call-number = Call number
+list-sort-added = Date added, newest first
 saved-list-part = Lists
 saved-search-part = Searches
 saved-search-none = No saved search yet.
@@ -266,6 +418,7 @@ selection-export-unimarc = Export UNIMARC
 selection-spine-labels = Spine labels (PDF)
 selection-clear = Clear selection
 batch-items-open = Change items
+batch-items-open-list = Open as a batch
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change
@@ -339,6 +492,7 @@ search-field-organization = Organization
 search-field-meeting = Event
 search-field-subject = Subject
 search-field-series = Series
+search-field-host-item = Host item
 search-field-publisher = Publisher
 search-field-place = Place of publication
 search-field-note = Notes
@@ -348,6 +502,7 @@ search-field-call-number = Call number
 search-field-barcode = Barcode
 search-field-inventory = Inventory number
 search-field-record = Record number
+search-field-host = Host record number
 search-row-or = or { $text }
 search-row-not = not { $text }
 search-row-phrase = “{ $text }”
@@ -659,6 +814,8 @@ history-items = { $count ->
    *[other] { $count } Items saved
 }
 history-batch-items = Items changed in a batch
+history-list-items = Items changed in a batch (list)
+history-items-deleted = Items deleted: { $items }
 history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
@@ -721,6 +878,16 @@ items-add-rows = Add rows
 items-save = Save
 items-describe = Full description of the item
 items-close = Close
+items-delete = Delete Item
+items-delete-question = Delete the Item in this row?
+items-delete-hint = It is checked as in a batch: an Item on loan, set aside or asked for by a hold, linked from another description, the last one of a record with holds, or in transit is kept. A deleted Item does not come back; its history keeps its number.
+items-delete-confirm = Delete
+items-delete-cancel = Cancel
+items-delete-not-saved = This row is not saved yet, so there is no Item to delete.
+items-delete-pending = Save or discard the changes in the grid before deleting an Item.
+items-delete-done = Item deleted.
+items-delete-gone = This Item no longer exists in this record.
+items-delete-refused = Not deleted: { $reason }.
 items-refused = Some cells were refused; see the marked cells.
 items-column-status = Status
 items-column-barcode = Barcode
@@ -769,6 +936,9 @@ new-work-inherited = from the stored Work
 new-instance-copy = Like this
 new-instance-copy-label = New Instance like this one, without its identifiers and Items
 new-instance-copy-heading = New Instance like this one
+new-part = New part
+new-part-label = New record contained in this one
+new-part-heading = New part
 new-work-part = Work
 new-instance-part = Instance
 new-create = Create
@@ -1308,6 +1478,7 @@ notices-text-suggestion-accepted = Purchase suggestion accepted
 notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
+notices-text-claim = Claim of serial issues to a vendor
 notices-text-own = library text
 notices-text-built-in = built-in text
 notices-text-subject = Subject
@@ -1520,6 +1691,378 @@ slip-title = Checkout slip
 slip-quick-title = Quick slip
 patron-cards-print = Print these patrons' cards (PDF)
 patron-card-print = Print card (PDF)
+print-sheet-factory-a4_labels_65 = A4, 65 labels
+print-sheet-factory-a4_cards_10 = A4, 10 ID-1 cards
+print-settings-error-invalid = Some fields need fixing; each one says why.
+print-settings-error-name-missing = Give it a name.
+print-settings-error-name-too-long = The name takes at most 100 characters.
+print-settings-error-description-too-long = The description takes at most 500 characters.
+print-settings-error-tray-too-long = The tray note takes at most 40 characters.
+print-settings-error-name-taken = Another one already has this name.
+print-settings-error-stale = Someone changed this while you were editing it. Open it again to see the changes.
+print-settings-error-default = This is the library's default for printing labels, so it cannot be retired or deleted. Choose another default on the Batches tab first.
+print-sheet-error-zero = This size must be more than zero.
+print-sheet-error-too-long = This length takes at most one metre.
+print-sheet-error-negative = This length cannot be negative.
+print-sheet-error-count = Columns and rows go from 1 to 99.
+print-sheet-error-off-page = { $axis ->
+    [across] The last column would start off the page, { $overflow } past its right edge.
+   *[down] The last row would start off the page, { $overflow } past its bottom edge.
+}
+print-sheet-error-padding = The padding must be smaller than the label.
+print-sheet-error-unknown = This sheet is no longer on the list.
+print-sheet-error-in-use = { $designs ->
+    [one] A label design uses this sheet, so it cannot be deleted. Retire it instead.
+   *[other] { $designs } label designs use this sheet, so it cannot be deleted. Retire it instead.
+}
+print-adjustment-error-range = An offset or creep goes up to 50 mm either way.
+print-adjustment-error-unknown = This printer adjustment is no longer on the list.
+print-adjustment-error-retired = This printer adjustment is retired, so it cannot be chosen again.
+print-adjustment-error-in-use = { $sheets ->
+    [one] A sheet uses this adjustment, so it cannot be deleted. Retire it instead.
+   *[other] { $sheets } sheets use this adjustment, so it cannot be deleted. Retire it instead.
+}
+print-settings-title = Labels and cards
+print-settings-tabs = Labels and cards pages
+print-settings-name = Name
+print-settings-state = State
+print-settings-unit = Unit
+print-settings-in-use = In use
+print-settings-retired = Retired
+print-settings-back = Back to the list
+print-settings-saved = Saved.
+print-settings-deleted = { $name } deleted.
+print-settings-retire = Retire
+print-settings-restore = Bring back
+print-settings-delete = Delete
+print-settings-delete-confirm = Delete for good? This cannot be undone.
+print-settings-delete-yes = Yes, delete
+print-settings-error-number = Write a number, with at most six decimals.
+print-unit-mm = Millimetres (mm)
+print-unit-cm = Centimetres (cm)
+print-unit-in = Inches (in)
+print-unit-pt = Points (pt, 1/72 inch)
+print-sheets-title = Sheets
+print-sheets-hint = A sheet describes the paper: its size and the grid of labels or cards on it. Label and card designs choose a sheet.
+print-sheets-new = New sheet
+print-sheets-empty = No sheets yet.
+print-sheets-kind = Kind
+print-sheet-kind-labels = Labels
+print-sheet-kind-cards = Patron cards
+print-sheets-geometry = Page, grid and label
+print-sheets-uses = Used by
+print-sheets-used-by = { $uses ->
+    [0] Nothing uses it yet.
+    [one] One record uses it.
+   *[other] { $uses } records use it.
+}
+print-sheets-retired = Retired
+print-sheets-deleted = { $name } deleted.
+print-sheets-factory-hint = Leave it empty to keep the factory name.
+print-sheets-description = Description (optional)
+print-sheets-page-size = Page size
+print-page-a4 = A4
+print-page-a4-sideways = A4, sideways
+print-page-a5 = A5
+print-page-a5-sideways = A5, sideways
+print-page-letter = US Letter
+print-page-letter-sideways = US Letter, sideways
+print-page-legal = US Legal
+print-page-legal-sideways = US Legal, sideways
+print-page-other = Other size
+print-sheets-page = Page
+print-sheets-labels = Labels
+print-sheets-spacing = Spacing
+print-sheets-page_width = Page width
+print-sheets-page_height = Page height
+print-sheets-label_width = Label width
+print-sheets-label_height = Label height
+print-sheets-columns = Columns
+print-sheets-rows = Rows
+print-sheets-top_padding = Top padding
+print-sheets-top_padding-hint = From a label's top edge to where its content starts.
+print-sheets-left_padding = Left padding
+print-sheets-left_padding-hint = From a label's left edge to where its content starts.
+print-sheets-top_margin = Top margin
+print-sheets-top_margin-hint = From the page's top edge to the first row.
+print-sheets-left_margin = Left margin
+print-sheets-left_margin-hint = From the page's left edge to the first column.
+print-sheets-column_gap = Column gap
+print-sheets-column_gap-hint = The space between two labels side by side.
+print-sheets-row_gap = Row gap
+print-sheets-row_gap-hint = The space between two labels one above the other.
+print-sheets-adjustment = Default printer adjustment
+print-sheets-adjustment-none = None
+print-sheets-preview = Preview
+print-sheets-preview-adjustment = Preview with
+print-sheets-preview-update = Update preview
+print-sheets-preview-invalid = Fix the fields marked in the form to see the preview.
+print-sheets-preview-label = { $positions ->
+    [one] A page with one label
+   *[other] A page with { $positions } labels, { $columns } across and { $rows } down
+}
+print-sheet-overflow = { $axis ->
+    [across] The last column ends { $overflow } past the page's right edge. Labels print as long as their content lies on the page.
+   *[down] The last row ends { $overflow } past the page's bottom edge. Labels print as long as their content lies on the page.
+}
+print-adjustments-title = Printer adjustments
+print-adjustments-hint = A printer adjustment corrects a printer that prints a little off its place. A sheet can name one as its default, and one adjustment serves both labels and cards.
+print-adjustments-new = New printer adjustment
+print-adjustments-empty = No printer adjustments yet. Add one when a printer puts labels a little off their place.
+print-adjustments-values = Offset and creep
+print-adjustments-sheets = Sheets
+print-adjustments-tray = Tray (optional)
+print-adjustments-summary = Offset { $across } → { $down } ↓ · creep { $creep_across } → { $creep_down } ↓ ({ $unit })
+print-adjustments-used-by = { $sheets ->
+    [0] No sheet uses it.
+    [one] One sheet uses it.
+   *[other] { $sheets } sheets use it.
+}
+print-adjustments-offset_across = Horizontal offset
+print-adjustments-offset_across-hint = A positive value moves every label to the right.
+print-adjustments-offset_down = Vertical offset
+print-adjustments-offset_down-hint = A positive value moves every label down.
+print-adjustments-creep_across = Horizontal creep
+print-adjustments-creep_across-hint = A positive value widens each label, so the labels drift further right with each column.
+print-adjustments-creep_down = Vertical creep
+print-adjustments-creep_down-hint = A positive value makes each label taller, so the labels drift further down with each row.
+label-batches-title = Batches
+label-batches-hint = A batch keeps Items to print their labels later: the books catalogued this week, a donation, a shelf being relabelled. Building and printing batches needs the cataloguing permission.
+label-batches-new = New batch
+label-batches-filter = Find a batch by number or description
+label-batches-filter-apply = Find
+label-batches-none-found = No batch matches.
+label-batches-empty = The library has no label batch yet.
+label-batches-number = Number
+label-batches-description = Description
+label-batches-count = Entries
+label-batches-changed = Last changed
+label-batches-entries = { $entries ->
+    [one] { $entries } entry
+   *[other] { $entries } entries
+}
+label-batches-deleted = Batch { $number } was deleted.
+label-batches-error-gone = This batch no longer exists.
+label-batches-error-too-many = The batch has { $has } entries, and { $adding } more would pass the limit of 5000 entries.
+label-batches-error-description = The description can have at most { $limit } characters.
+label-batches-error-nothing = Choose at least one entry first.
+label-batch-title = Batch { $number }
+label-batch-created = Created on { $when } by { $who }.
+label-batch-created-unknown = Created on { $when }.
+label-batch-changed = Last changed on { $when } by { $who }.
+label-batch-changed-unknown = Last changed on { $when }.
+label-batch-saved = The batch was saved.
+label-batch-new-hint = Optional. The batch gets the next number; Items are added on its page.
+label-batch-create = Create batch
+label-batch-describe = Save description
+label-batch-delete = Delete batch
+label-batch-delete-confirm = Delete this batch and all its entries? The Items are not changed.
+label-batch-entries = Entries
+label-batch-empty = This batch has no entries yet.
+label-batch-position = Position
+label-batch-entry-title = Title
+label-batch-call-number = Call number
+label-batch-barcode = Barcode
+label-batch-item-type = Item type
+label-batch-branch = Home branch
+label-batch-pages = Pages of the batch
+label-batch-add-to = Add to label batch
+label-batch-add-new-items = Add the new Items to a label batch
+label-batch-choose-items = { $count ->
+    [one] { $count } Item will be added at the end of the batch.
+   *[other] { $count } Items will be added at the end of the batch.
+}
+label-batch-choose-none = No Item was chosen: choose families on the catalog or read a list of Items first.
+label-batch-choose-batch = Batch
+label-batch-choose-hint = For a new batch only.
+label-batch-add-title = Add Items
+label-batch-add = Add to the batch
+label-batch-not-found = No Item answers these lines; they stay in the box to be corrected:
+label-batch-added = { $count ->
+    [one] { $count } entry was added at the end of the batch.
+   *[other] { $count } entries were added at the end of the batch.
+}
+label-batch-gone = { $count ->
+    [one] { $count } Item was deleted meanwhile and was not added.
+   *[other] { $count } Items were deleted meanwhile and were not added.
+}
+label-batch-repeated = { $count ->
+    [one] { $count } line repeated an earlier one and was added once.
+   *[other] { $count } lines repeated earlier ones and were added once.
+}
+label-batch-choose = Choose
+label-batch-move-up = Move up
+label-batch-move-down = Move down
+label-batch-remove = Remove selected
+label-batch-remove-duplicates = Remove duplicates
+label-batch-removed = { $count ->
+    [one] { $count } entry was removed.
+   *[other] { $count } entries were removed.
+}
+label-batch-duplicates-removed = { $count ->
+    [one] { $count } repeated entry was removed; the first entry of each Item stays.
+   *[other] { $count } repeated entries were removed; the first entry of each Item stays.
+}
+label-batch-no-duplicates = The batch has no repeated Items.
+label-batch-already-gone = { $count ->
+    [one] { $count } entry was already gone.
+   *[other] { $count } entries were already gone.
+}
+label-designs-title = Label designs
+label-designs-hint = A label design says what a label shows and how: text, barcode, font and the lines read from the catalog. A design describes no paper, so it prints on any labels sheet.
+label-designs-new = New label design
+label-designs-empty = No label designs yet.
+label-designs-retired = Retired
+label-designs-factory-hint = Leave it empty to keep the factory name.
+label-designs-font-size = { $font }, { $size } pt
+label-design-factory-spine = Spine label
+label-design-arrangement = Arrangement
+label-design-symbology = Barcode
+label-design-font = Font
+label-design-sheet = Preferred sheet (optional)
+label-design-sheet-none = None
+label-design-group-barcode = Arrangement and barcode
+label-design-group-text = Text
+label-design-group-elements = Elements
+label-design-elements-hint = Each element is a line, or a few, of the label's text, printed in this order. Its parts are joined with a space, and a part with no value is left out.
+label-design-barcode_width = Barcode width (thousandths)
+label-design-barcode_width-hint = Share of the label's width, from { $low } to { $high }; 800 is 80 percent.
+label-design-bar_height = Bar height (thousandths)
+label-design-bar_height-hint = Share of the label's height, from { $low } to { $high }.
+label-design-size = Size (pt)
+label-design-size-hint = Whole points, from { $low } to { $high }.
+label-design-line_spacing = Line spacing (percent)
+label-design-line_spacing-hint = Baseline to baseline, in percent of the size, from { $low } to { $high }.
+label-design-outlines = Draw each label's edge (for trial prints)
+label-design-across = Alignment across
+label-design-down = Alignment down
+label-design-element = Element { $number }
+label-design-part-number = Part { $number }
+label-design-fixed-text = Fixed text
+label-design-style = Style
+label-design-most-lines = Most lines
+label-design-ellipsis = End a cut line with "…"
+label-design-split = Split the call number for the spine
+label-design-move-up = Move up
+label-design-move-down = Move down
+label-design-remove = Remove
+label-design-add = Add an element
+label-design-moved = { $element } moved to position { $position } of { $count }.
+label-design-removed = { $element } removed. Nothing is saved until you press Save.
+label-design-drag = Drag { $element } to another place
+label-design-error-whole-number = Write a whole number.
+label-design-error-range = Use a whole number from { $low } to { $high }.
+label-design-error-no-elements = A design that prints text needs at least one element.
+label-design-error-too-many-elements = A design has at most 20 elements.
+label-design-error-no-parts = Choose at least one part.
+label-design-error-too-many-parts = An element has at most 4 parts.
+label-design-error-most-lines = The most lines goes from 1 to 4.
+label-design-error-fixed-text = A fixed text takes 1 to 200 characters.
+label-design-error-split = Only an element whose one part is the call number can be split for the spine.
+label-design-error-unknown = This label design no longer exists.
+label-design-error-sheet-kind = The preferred sheet must be a labels sheet.
+label-design-error-sheet-retired = This sheet is retired; choose one in use.
+label-design-preview-sheet = Preview on
+label-design-preview-note = One page of { $sheet }, filled with fictional sample items.
+label-design-warning-barcode = A sample barcode cannot be printed with this barcode type.
+label-design-warning-cut = Some text does not fit its label and is cut. Give elements fewer lines, or use a smaller size.
+label-design-warning-too-tall = The barcode is taller than the label's content area. Lower the bar height.
+label-design-warning-narrow = The narrowest bar is under 0.19 mm, below what most scanners read. Widen the barcode or use a shorter symbology.
+label-sample-1-title = The Garden of Slow Hours
+label-sample-1-subtitle = stories
+label-sample-1-main-contributor = Ventura, Clara Almeida
+label-sample-1-contributor-dates = 1950-
+label-sample-1-call-number = 813.54 V468g
+label-sample-1-branch = Central Library
+label-sample-1-series-title = Open Sea Series
+label-sample-1-series-numbering = v. 3
+label-sample-1-place-of-publication = Springfield
+label-sample-1-publisher = Example Press
+label-sample-1-date-of-publication = 2019
+label-sample-1-extent = 214 p.
+label-sample-1-other-physical-details = ill.
+label-sample-1-dimensions = 21 cm
+label-sample-1-isbn = 978-0-00-000001-9
+label-sample-1-issn = 0000-0019
+label-sample-1-subject = Short stories
+label-sample-1-item-type = Book
+label-sample-1-location = General collection
+label-sample-1-collection = Fiction
+label-sample-1-copy-number = c. 1
+label-sample-1-accession-number = 10457
+label-sample-1-barcode = 200000000017
+label-sample-2-title = Maps of a River That Never Was
+label-sample-2-subtitle = a journey
+label-sample-2-main-contributor = Ramalho, Bento
+label-sample-2-contributor-dates = 1938-2001
+label-sample-2-call-number = 910.4 R165m
+label-sample-2-date-of-publication = 2008
+label-sample-2-extent = 380 p.
+label-sample-2-subject = Imaginary voyages
+label-sample-2-collection = Travel
+label-sample-2-copy-number = c. 2
+label-sample-2-accession-number = 10458
+label-sample-2-barcode = 200000000024
+label-sample-3-title = A Short History of Water Clocks
+label-sample-3-subtitle = { "" }
+label-sample-3-main-contributor = Lima, Iracema
+label-sample-3-contributor-dates = 1961-
+label-sample-3-call-number = 681.11 L732s
+label-sample-3-date-of-publication = 1997
+label-sample-3-extent = 96 p.
+label-sample-3-subject = Clocks and watches
+label-sample-3-collection = Science
+label-sample-3-accession-number = 10459
+label-sample-3-barcode = 200000000031
+label-arrangement-bib = Text only
+label-arrangement-bar = Barcode only
+label-arrangement-barbib = Barcode, then text
+label-arrangement-bibbar = Text, then barcode
+label-arrangement-alt = Alternating (a text label, then a barcode label)
+label-symbology-code39 = Code 39
+label-symbology-code39mod = Code 39, modulo 43 check character
+label-symbology-code39mod10 = Code 39, modulo 10 check digit
+label-symbology-code128 = Code 128
+label-symbology-ean13 = EAN-13
+label-font-serif = Serif (Liberation Serif)
+label-font-sans = Sans (Liberation Sans)
+label-font-mono = Mono (Liberation Mono)
+label-font-dejavu-sans-mono = DejaVu Sans Mono
+label-style-regular = Regular
+label-style-bold = Bold
+label-style-italic = Italic
+label-style-bold-italic = Bold italic
+label-across-left = Left
+label-across-centre = Centre
+label-across-right = Right
+label-down-top = Top
+label-down-middle = Middle
+label-down-bottom = Bottom
+label-part-none = (none)
+label-part-title = Title
+label-part-subtitle = Subtitle
+label-part-main-contributor = Main contributor
+label-part-contributor-dates = Contributor dates
+label-part-call-number = Call number
+label-part-branch = Branch
+label-part-series-title = Series title
+label-part-series-numbering = Series numbering
+label-part-place-of-publication = Place of publication
+label-part-publisher = Publisher
+label-part-date-of-publication = Date of publication
+label-part-extent = Extent
+label-part-other-physical-details = Other physical details
+label-part-dimensions = Dimensions
+label-part-isbn = ISBN
+label-part-issn = ISSN
+label-part-subject = Subject
+label-part-item-type = Item type
+label-part-location = Location
+label-part-collection = Collection
+label-part-copy-number = Copy number
+label-part-accession-number = Accession number
+label-part-barcode = Barcode
+label-part-fixed = Fixed text
 patron-cards-cardnumber = No.
 patron-cards-expires = Valid until
 slip-out = Checked out
@@ -1842,6 +2385,9 @@ notice-checkin-body =
     { $items }
 
     Thank you.
+notice-claim-issue = { $title } (ISSN { $issn }): { $number }, expected on { $date }
+notice-claim-issue-no-issn = { $title }: { $number }, expected on { $date }
+notice-claim-no-date = no date
 
     { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renewed until { $date }
@@ -1887,6 +2433,15 @@ notice-suggestion-available-subject = Your purchase suggestion is available
 notice-suggestion-available-body = It is now part of the collection and ready for loan.
 notice-suggestion-no-author = not given
 notice-suggestion-no-reason = not given
+notice-claim-subject = Claim of serial issues not received
+notice-claim-body =
+    To { $vendor },
+
+    We have not received the issues below. Please send them, or tell us when they will be sent.
+
+    { $issues }
+
+    Thank you.
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
@@ -2408,14 +2963,23 @@ studio-not-equal = Differs from parameter
 studio-less = Less than parameter
 studio-less-or-equal = At most the parameter
 studio-greater-or-equal = At least the parameter
+studio-is-null = Value is missing
+studio-is-not-null = Value is present
 studio-greater = Greater than parameter
 studio-and = Both (AND)
 studio-or = Either (OR)
 studio-not = Negate (NOT)
 studio-undo = Undo
 studio-redo = Redo
-studio-language = Use one SELECT from inventory_v1, inventory_v2, works_v1, instances_v1 or contributions_v1. Combine integer fields, :value, comparisons, Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
+studio-language = Use one SELECT from inventory_v1, inventory_v2, works_v1, instances_v1, contributions_v1, agents_v1, hubs_v1 or work_subjects_v1. Combine integer fields, :value, comparisons, Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
 studio-dictionary = Data dictionary
+studio-template-agents = Bibliographic Agents
+studio-agent-grain = One row per catalog Agent, including Agents with no Work contributions.
+studio-agent-kind = Agent class (1 Person, 2 Organization, 3 Meeting, 4 Family)
+studio-has-contributions = Has at least one Work contribution (1 for yes, 0 for no)
+studio-agent-chart = Agents by presence of Work contributions
+studio-agents-with = With Work contributions
+studio-agents-without = Without Work contributions
 studio-template-contributions = Contributions by Work
 studio-contribution-grain = One row per contribution, ordered by work_id and contribution_position. A single Agent can contribute to the same Work more than once.
 studio-contribution-position = Position of the contribution within its Work
@@ -2425,10 +2989,26 @@ studio-primary-flag = Primary contribution (1 for yes, 0 for no)
 studio-other-contributions = Other contributions
 studio-primary-contributions = Primary contributions
 studio-primary-chart = Matching contributions by primary status
+studio-template-assignments = Subject assignments by Work
+studio-assignment-grain = One row per subject assignment. The key is work_id, subject_position. Repeated assignments retain their positions.
+studio-subject-position = Subject position within the Work
+studio-subject-id = Catalog subject ID
+studio-thesaurus-id = Subject vocabulary term ID (NULL when absent)
+studio-uncontrolled-flag = Uncontrolled index term (1 for yes, 0 for no)
+studio-assignment-chart = Subject assignments by indexing type
+studio-subject-headings = Subject headings
+studio-uncontrolled-terms = Uncontrolled index terms
 studio-template-subject-works = Works by subject
 studio-template-subject-items = Items by Work subject
 studio-has-any-subject = Work has any selected subject
 studio-subject-ids = Catalog subject IDs (up to 16, separated by commas). Use :value for the run’s integer parameter.
+studio-template-hubs = Hubs without Works
+studio-hub-grain = One row per Hub, including Hubs without Works.
+studio-hub-id = Hub ID
+studio-has-works = Has at least one Work (1 for yes, 0 for no)
+studio-hub-chart = Matching Hubs by presence of Works
+studio-with-works = With Works
+studio-without-works = Without Works
 studio-template-works = Works without Items
 studio-template-instances = Instances without Items
 studio-has-items = Has at least one Item (1 for yes, 0 for no), including withdrawn Items.
@@ -2484,7 +3064,7 @@ studio-convert-source = Use FROM with a single published source without aliases 
 studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Use parentheses to group conditions joined by AND, OR, or NOT.
 studio-convert-parameter = Use the lowercase parameter :value on the right side of each comparison.
 studio-sql-position = Line { $line }, column { $column }
-studio-convert-order = To convert this draft, use ORDER BY with the source key in ascending order. For contributions, use work_id, contribution_position.
+studio-convert-order = To convert this draft, use ORDER BY with the source key in ascending order. For contributions, use work_id, contribution_position. For subject assignments, use work_id, subject_position.
 studio-convert-extra = This draft contains an additional clause or statement. Blocks support a single query ending in ORDER BY with the complete source key in ascending order.
 reports-chart = Chart
 reports-chart-scope = Largest groups in the full report, ranked by count. Totals are excluded.
@@ -2936,6 +3516,7 @@ staff-profile-last-administrator = No account would keep the staff profiles and 
 staff-permission-staff_interface = Staff interface
 staff-permission-administration = Administration
 staff-permission-cataloguing = Cataloguing
+staff-permission-public_lists = Library lists in the OPAC
 staff-permission-circulation = Circulation
 staff-permission-patrons = Patrons
 staff-permission-report_studio = Report studio
@@ -2950,8 +3531,12 @@ staff-permission-create_subscriptions = Create serial subscriptions
 staff-permission-edit_subscriptions = Edit serial subscriptions
 staff-permission-delete_subscriptions = Delete serial subscriptions
 staff-permission-receive_issues = Receive serial issues
+staff-permission-claim_issues = Claim serial issues
 staff-permission-purchase_suggestions = Purchase suggestions
 staff-permission-currencies = Currencies and exchange rates
+staff-permission-vendors = Vendors and their contacts
+staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
+staff-permission-delete_items = Delete Items, one at a time or from a list
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
@@ -3388,6 +3973,8 @@ subscriptions-search = Search subscriptions
 subscriptions-search-hint = Title, ISSN or call number, in any order.
 subscriptions-branch = Library
 subscriptions-branch-any = Every library
+subscriptions-vendor = Vendor
+subscriptions-vendor-any = Every vendor
 subscriptions-filter = Search
 subscriptions-search-clear = Clear the search
 subscriptions-total = { $count ->
@@ -3427,6 +4014,11 @@ subscription-form-step-delivery = 1. Where issues go
 subscription-form-step-prediction = 2. Prediction
 subscription-form-choose = Choose…
 subscription-form-adds-items = Add an item for each issue received
+subscription-form-item-policy-hint = New items of received issues start with this policy; you can change it when receiving.
+subscription-form-previous-policy-same = Keep the policy it has
+subscription-form-previous-policy-hint = When a new issue arrives and the library makes the previous one loanable, its item takes this policy.
+subscription-form-no-vendor = No vendor
+subscription-form-vendor-hint = The company the library subscribes through. Late issues are claimed from its contacts.
 subscription-form-pattern-hint = How issues are numbered. The numbers below follow the pattern saved with the subscription.
 subscription-form-counters = The first issue's numbers
 subscription-form-counter = Number { $position }
@@ -3443,6 +4035,12 @@ subscription-form-unit-months = months
 subscription-form-end = End date
 subscription-form-end-hint = Optional with a length; when empty, the length gives it.
 subscription-form-grace-hint = Days to wait before an expected issue is late.
+subscription-form-step-history = 3. History and latest issues
+subscription-form-manual-history = Keep the history by hand
+subscription-form-manual-history-hint = Receiving and deleting issues then leave the received and missing lists as typed. An issue added by hand still joins them.
+subscription-form-staff-count = Latest issues shown to staff
+subscription-form-opac-count = Latest issues shown in the public catalog
+subscription-form-count-hint = 1 to 100. When empty, the library's setting applies.
 subscription-form-save = Save subscription
 subscription-form-cancel = Cancel
 subscription-preview-title = Issues it will receive
@@ -3460,6 +4058,10 @@ subscription-page-delivery = Where issues go
 subscription-page-branch = Library
 subscription-page-sublocation = Shelving location
 subscription-page-collection = Collection
+subscription-page-item-policy = Circulation policy of new items
+subscription-page-previous-policy = Circulation policy of the previous issue
+subscription-page-vendor = Vendor
+subscription-page-vendor-inactive = { $name } (inactive)
 subscription-page-none = None
 subscription-page-adds-items = On receiving
 subscription-page-adds-items-yes = Adds an item for the issue
@@ -3501,6 +4103,25 @@ subscription-page-irregular-skip = { $positions } (their numbers are skipped too
 subscription-page-notes = Notes
 subscription-page-note = Note in the public catalog
 subscription-page-staff-note = Staff note
+subscription-page-history = History
+subscription-history-period = Period
+subscription-history-from-to = { $start } to { $end }
+subscription-history-from-current = { $start } to: current
+subscription-history-no-start = No start date
+subscription-history-staff-note = Staff note on the history
+subscription-history-public-note = Public note on the history
+subscription-history-kept = Lists kept
+subscription-history-kept-manual = By hand
+subscription-history-kept-receiving = By receiving
+subscription-history-edit = Edit history
+subscription-history-title = History of { $title }
+subscription-history-intro-receiving = The history is not kept by hand: receiving and deleting issues keep changing the two lists.
+subscription-history-intro-manual = The history is kept by hand: receiving and deleting issues leave the two lists as they are.
+subscription-history-start = Start date
+subscription-history-end = End date
+subscription-history-end-hint = Empty while the subscription goes on.
+subscription-history-lists-hint = Separate the issues with “; ”.
+subscription-history-save = Save history
 subscription-page-preview = Issue preview
 subscription-page-preview-intro = From the expected issue on, as the subscription predicts them.
 subscription-page-preview-none = No issue is expected.
@@ -3544,6 +4165,23 @@ subscription-issues-done = { $count ->
    *[other] { $count } issues changed.
 }
 subscription-issues-done-added = The issue the subscription did not expect was added.
+subscription-issues-done-items = { $count ->
+    [one] { $count } Item made.
+   *[other] { $count } Items made.
+}
+subscription-issues-done-taken = Barcode { $barcode } of { $issue } is already in use: that copy was not made.
+subscription-issues-done-items-deleted = { $count ->
+    [one] { $count } Item deleted with them.
+   *[other] { $count } Items deleted with them.
+}
+subscription-issues-done-kept = Item { $barcode } was kept, without its issue: { $reason ->
+    [on-loan] it is on loan.
+    [fills-hold] it is set aside for a hold.
+    [has-holds] a hold asks for it.
+    [linked] another record links to it.
+    [last-item-for-hold] it is the last Item of a record with holds.
+   *[in-transit] it is in transit.
+}
 subscription-issues-done-deleted = { $count ->
     [one] { $count } issue deleted.
    *[other] { $count } issues deleted.
@@ -3565,6 +4203,14 @@ issues-delete-question = { $count ->
 issues-delete-warning = This cannot be undone. Their numbers leave the received and missing lists, and deleting the expected issue predicts the next one.
 issues-delete-confirm = Delete
 issues-delete-cancel = Keep them
+issues-delete-items = { $count ->
+    [one] Also delete their { $count } Item, unless it is on loan, asked for by a hold, linked to another record or in transit.
+   *[other] Also delete their { $count } Items. Those on loan, asked for by a hold, linked to another record or in transit stay.
+}
+issues-delete-items-stay = { $count ->
+    [one] Their { $count } Item stays in the catalog, without its issue.
+   *[other] Their { $count } Items stay in the catalog, without their issue.
+}
 issues-generate-title = Generate the next issue
 issues-generate-intro = Without opening the form: to move past an issue that has not come, or to receive several in a row.
 issues-generate-late = Mark the expected issue late and predict the next
@@ -3585,6 +4231,24 @@ receive-skipped-hint = For issues that came out but that the library will never 
 receive-save = Save
 receive-cancel = Cancel
 receive-bad-date = A date is not valid.
+receive-items-title = Items of this issue
+receive-items-hint = Made when the issue is saved as arrived, one per copy, from what the subscription gives.
+receive-items-branch = Library
+receive-items-policy = Circulation policy
+receive-items-choose = Choose…
+receive-items-call-number = Call number
+receive-items-enumeration = Enumeration on the Item
+receive-items-barcode = Barcode of the first copy
+receive-items-barcode-auto = Empty: numbered automatically. The next copies count on from it.
+receive-items-barcode-none = Empty: no barcode. The next copies count on from a typed one.
+receive-items-copy-number = Copy number
+receive-items-copies = Copies
+receive-items-made = { $count ->
+    [one] This issue has 1 Item.
+   *[other] This issue has { $count } Items.
+}
+receive-items-see = See the Items
+receive-items-required = Choose the library and the circulation policy of the Items.
 issue-bad-number = The number needs 1 to 255 characters.
 issue-published-on-too-long = The date as printed has at most 255 characters.
 issue-note-too-long = The note has at most 2,000 characters.
@@ -3600,6 +4264,50 @@ issue-too-many-skipped = Skip 0 to 99 issues.
 issue-bad-count = Generate 1 to 99 issues.
 issue-another-expected = Another issue is already expected: a subscription expects one at a time.
 issue-invalid = Some issues need changes: see the reasons beside them.
+issue-items-invalid = The Items of some issues need changes: see the reasons in their blocks.
+claim-error-unknown-vendor = This vendor no longer exists. Choose the vendor again.
+claim-error-no-contact = This vendor has no contact that receives serial claims with an e-mail address. Tick "Receives serial claims" on a contact of the vendor first.
+claim-error-other-vendor = An issue of the claim belongs to a subscription of another vendor.
+claim-error-not-claimable = An issue of the claim can no longer be claimed: it arrived or changed meanwhile. Open the list again.
+claim-error-too-many = One claim can name at most 1,000 issues.
+claim-error-no-mail = The claim was not sent: the server has no e-mail set up.
+claim-error-mail = The mail server did not take the e-mail, so nothing was recorded. Try again later.
+claims-title = Claims to vendors
+claims-intro = Late and missing issues of open subscriptions, by vendor. Tick the issues to claim and send one e-mail to the vendor's contacts for serial claims.
+claims-no-mail = Claims cannot be sent: the server has no e-mail set up. Ask whoever runs the server to set up the notices' e-mail.
+claims-none = No issue is late or missing.
+claims-vendors = Vendors
+claims-vendor-count = { $count ->
+    [one] { $count } issue
+   *[other] { $count } issues
+}
+claims-choose = Choose a vendor to see its issues.
+claims-vendor-none = This vendor has no issue to claim today.
+claims-no-contact = No contact of this vendor receives serial claims. Give a contact an e-mail and tick "Receives serial claims" on the vendor's page.
+claims-recipient = { $name } ({ $email })
+claims-to = The claim goes to { $to }.
+claims-to-copies = The claim goes to { $to }, with a copy to { $copies }.
+claims-column-title = Title
+claims-column-since = Since
+claims-column-claims = Claims
+claims-column-claimed = Last claim
+claims-never = Never
+claims-tick-label = Claim { $number } of { $title }
+claims-send = Claim the ticked issues
+claims-done = { $count ->
+    [one] The claim of { $count } issue went by e-mail.
+   *[other] The claim of { $count } issues went by e-mail.
+}
+claims-kept = { $count ->
+    [one] { $count } issue changed after the list was read, so it was kept as it was and not counted.
+   *[other] { $count } issues changed after the list was read, so they were kept as they were and not counted.
+}
+claims-sent-not-recorded = The e-mail went, but the claim was not recorded: { $reason }
+issue-items-too-long = Too long: at most 250 characters.
+issue-items-copies = Make 1 to 1,000 copies.
+issue-items-copies-need-digits = To make several copies, the barcode must end in digits, so that each copy counts on from it.
+issue-items-not-listed = This issue is not in the change.
+issue-items-twice = This issue has two Item blocks.
 subscription-issues-all = Every issue, newest first
 subscription-issues-empty = No issues yet.
 subscription-issues-number = Number
@@ -3707,6 +4415,9 @@ subscription-unknown-instance = This title no longer exists.
 subscription-unknown-branch = Choose a library.
 subscription-sublocation-of-another-branch = Choose a shelving place of the chosen library.
 subscription-collection-of-another-branch = Choose a collection of the chosen library.
+subscription-unknown-policy = Choose a circulation policy from the list.
+subscription-unknown-vendor = Choose a vendor from the list.
+subscription-inactive-vendor = This vendor is inactive. Choose another one, or make it active again.
 subscription-unknown-frequency = Choose a frequency.
 subscription-unknown-pattern = Choose a numbering.
 subscription-retired-frequency = This frequency was retired. Choose another one.
@@ -3728,12 +4439,20 @@ subscription-bad-counter = A starting number is out of range.
 subscription-call-number-too-long = The call number has at most 255 characters.
 subscription-note-too-long = The note has at most 2000 characters.
 subscription-staff-note-too-long = The staff note has at most 2000 characters.
+subscription-bad-issue-count = The number of latest issues shown must be 1 to 100.
+history-error-no-start = Type the start date.
+history-error-end-before-start = The end date comes before the start date.
+history-error-received-too-long = The received list has at most 100000 characters.
+history-error-missing-too-long = The missing list has at most 100000 characters.
+history-error-staff-note-too-long = The staff note has at most 2000 characters.
+history-error-public-note-too-long = The public note has at most 2000 characters.
 serial-frequency-bad-count = Issues per unit must be 2 to 99, and units between issues 1 to 99.
 serial-frequency-both-above-one = A frequency cannot have several issues per unit and several units per issue.
 serial-frequency-unknown-unit = Choose a day, week, month or year.
 
 ## Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md).
 tool-serial-patterns = Serial numbering patterns
+tool-serial-claims = Serial claims
 serial-patterns-title = Numbering patterns
 serial-patterns-intro = How each issue of a serial is numbered: texts, numbers that move from issue to issue, and parts of the publication date. A subscription picks one. A retired pattern keeps working for the subscriptions that use it and is not offered for new ones.
 serial-patterns-none = No pattern yet.
@@ -3946,6 +4665,11 @@ worklist-set-ordered = Ordered
 worklist-set-available = Available
 worklist-branch = Library
 worklist-branch-any = Every library
+worklist-fund-filter = Fund
+worklist-fund-any = Every fund
+worklist-fund-none = No fund
+worklist-fund = Fund: { $fund }
+worklist-total = Total: { $total }
 worklist-show-archived = Show archived
 worklist-filter = Filter
 worklist-empty = No suggestions here.
@@ -3982,6 +4706,17 @@ suggestion-edit-reader = Suggested by
 suggestion-edit-manager = Manager
 suggestion-edit-no-manager = No manager
 suggestion-edit-note-hint = Only the staff see this note.
+suggestion-cost-legend = Acquisition
+suggestion-cost-fund = Fund
+suggestion-cost-no-fund = No fund
+suggestion-cost-no-funds-hint = There is no fund you may use in an active budget.
+suggestion-cost-price = Price of one copy
+suggestion-cost-currency = Currency
+suggestion-cost-total = Total: { $total }
+suggestion-cost-no-total = No price yet.
+suggestion-cost-total-hint = The price times the copies (one when none are given), at the currency's rate on the day it is saved.
+suggestion-cost-inactive = { $budget } (inactive)
+suggestion-error-price = Type the price as a number with up to six decimal places, such as 49.90.
 suggestion-edit-save = Save changes
 suggestion-edit-gone-account = a removed account
 suggestion-edit-suggested = Suggested on { $day }.
@@ -3993,6 +4728,7 @@ suggestion-edit-changed = Last edited on { $day } by { $login }.
 
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Currencies
+tool-vendors = Vendors
 currencies-title = Currencies
 currencies-hint = The active currency is the library's own: budgets, funds and prices are kept in it, and its rate is always 1. A foreign price times its currency's rate is the price in the library's currency.
 currencies-empty = No currency yet. Add the library's own first: it becomes the active one.
@@ -4029,6 +4765,72 @@ currencies-error-unknown = This currency is no longer on the list.
 currencies-error-no-active = The library needs its own currency: the first one is active, and the active one stays so until another is made active.
 currencies-error-active-deleted = The active currency cannot be deleted. Make another one active first.
 currencies-error-in-use = A purchase suggestion is priced in this currency, so it cannot be deleted. Archive it instead.
+vendor-error-name-missing = The vendor needs a name.
+vendor-error-name-too-long = The vendor's name takes at most 200 characters.
+vendor-error-notes-too-long = The notes take at most 2,000 characters.
+vendor-error-too-many-contacts = A vendor has at most 50 contacts.
+vendor-error-contact-too-long = This contact has a field longer than it takes: name, position and phones up to 100 characters, e-mail up to 254, notes up to 2,000.
+vendor-error-contact-email = This e-mail address is not valid: it needs text before and after one @, with no spaces.
+vendor-error-contact-claims-email = A contact that receives serial claims needs an e-mail address, since claims are sent by e-mail.
+vendor-error-contact-second-primary = Only one contact can be the primary contact for serials.
+vendor-error-unknown = This vendor is no longer on the list.
+vendor-error-stale = Someone changed this vendor while you were editing it. Open it again to see the changes.
+vendor-error-in-use = { $count ->
+    [one] One subscription names this vendor, so it cannot be deleted. Make it inactive instead.
+   *[other] { $count } subscriptions name this vendor, so it cannot be deleted. Make it inactive instead.
+}
+vendor-error-in-contact = Contact { $number }: { $reason }
+vendors-title = Vendors
+vendors-add = New vendor
+vendors-hint = The agencies, bookshops and publishers the library subscribes through or buys from. Claims for late serial issues go by e-mail to the contacts marked to receive them.
+vendors-empty = No vendors yet. Add the agencies and publishers the library subscribes through, with the contacts that receive claims.
+vendors-filter = Find by name
+vendors-show-inactive = Show inactive vendors
+vendors-filter-apply = Filter
+vendors-count = { $total ->
+    [one] { $shown } of { $total } vendor
+   *[other] { $shown } of { $total } vendors
+}
+vendors-name = Name
+vendors-state = State
+vendors-contacts = Contacts
+vendors-active = Active
+vendors-inactive = Inactive
+vendors-contact-count = { $count ->
+    [0] None
+    [one] { $count } contact
+   *[other] { $count } contacts
+}
+vendors-back = All vendors
+vendors-new = New vendor
+vendors-saved = The vendor was saved.
+vendors-deleted = The vendor { $name } was deleted.
+vendor-details = Vendor
+vendor-subscriptions = { $count ->
+    [0] No subscription names this vendor.
+    [one] See the subscription that names this vendor
+   *[other] See the { $count } subscriptions that name this vendor
+}
+vendor-active = Active
+vendor-active-hint = An inactive vendor stays on the subscriptions that name it, but is not offered for new ones.
+vendor-notes = Notes for staff
+vendor-contacts = Contacts
+vendor-contacts-hint = A contact that receives serial claims needs an e-mail address. Mark one contact as the primary contact for serials.
+vendor-contact = Contact
+vendor-contact-name = Name
+vendor-contact-position = Position
+vendor-contact-email = E-mail
+vendor-contact-phone = Phone
+vendor-contact-other-phone = Other phone
+vendor-contact-notes = Notes
+vendor-contact-claims = Receives serial claims
+vendor-contact-primary = Primary contact for serials
+vendor-add-contact = Add contact
+vendor-remove-contact = Remove contact
+vendor-cancel = Cancel
+vendor-delete = Delete this vendor
+vendor-delete-warning = The vendor and its contacts will be deleted. To keep it on record without offering it, untick "Active" instead.
+vendor-delete-confirm = Delete the vendor
 tool-budgets = Budgets
 budgets-title = Budgets
 budgets-hint = A budget is the money of one period, usually a year, split into funds. Funds of active budgets are offered for new orders; a locked budget's funds cannot be changed.
@@ -4049,6 +4851,7 @@ budgets-active = Active
 budgets-inactive = Inactive
 budgets-locked = Locked
 budgets-edit = Edit
+budgets-copy = Copy
 budgets-lock = Lock
 budgets-unlock = Unlock
 budgets-delete = Delete
@@ -4072,6 +4875,24 @@ budgets-error-days = The last day cannot come before the first.
 budgets-error-below-funds = The total cannot be below the { $given } already given to its funds.
 budgets-error-has-funds = A budget with funds cannot be deleted. Delete its funds first.
 budgets-error-unknown = This budget is no longer on the list.
+budget-copy-title = Copy budget
+budget-copy-back = Back to budgets
+budget-copy-hint = The copy brings every fund of this budget in the same tree, with its branch, owner, users, warnings and notes. It starts active, and locked only when this budget is locked.
+budget-copy-new = The new budget
+budget-copy-amounts = Amounts
+budget-copy-percent = Change amounts by (%)
+budget-copy-percent-hint = Optional. A percentage from -100 to 1000, such as 10 or -12.5, applied to the total and to every fund.
+budget-copy-step = Cut down to a multiple of
+budget-copy-step-hint = Optional, only with a percentage: each changed amount is cut down to a multiple of this amount, such as { $example }.
+budget-copy-zero = Set every fund to zero
+budget-copy-zero-hint = The funds come with no money; the total still changes by the percentage.
+budget-copy-retire = Make this budget inactive
+budget-copy-retire-hint = Its funds are no longer offered for new orders.
+budget-copy-submit = Copy
+budget-copy-error-percent = Type the percentage as a number from -100 to 1000 with up to two decimal places.
+budget-copy-error-step = Type the step as an amount above zero, such as 50.
+budget-copy-error-step-alone = A step needs a percentage to change the amounts by.
+budget-copy-error-too-large = A changed amount would be too large.
 funds-title = Funds
 funds-given = Given to its funds
 funds-free = Still free
@@ -4147,6 +4968,7 @@ parts-dialog-more = { $count ->
     [one] One more part is not listed: the first 300 by title are shown.
    *[other] { $count } more parts are not listed: the first 300 by title are shown.
 }
+parts-dialog-search = Search every part of this record
 parts-dialog-close = Close
 staff-fields-hosts = Contained in
 hosts-column-host = Host
@@ -4165,3 +4987,133 @@ host-dialog-none = No record chosen yet.
 host-dialog-find = Find the record by title, author, ISBN, barcode or record number
 host-dialog-confirm = Choose
 edit-error-host-row = Row { $row }:
+tool-item-batches = Item batches
+tool-labels-cards = Labels and cards
+item-batches-title = Item batches
+item-batches-intro = Paste or scan barcodes, or send a text file, then read the list. Nothing changes until you apply a change.
+item-batches-list-title = The list
+item-batches-kind = The list holds
+item-batches-kind-barcodes = Barcodes (separated by spaces or lines)
+item-batches-kind-numbers = Item numbers (one per line)
+item-batches-list = Barcodes or Item numbers
+item-batches-file = Or a text file (UTF-8, up to 1 MiB), which takes the place of the box
+item-batches-read = Read list
+item-batches-report = Items in the list
+item-batches-summary = { $found ->
+    [one] 1 Item found
+   *[other] { $found } Items found
+}, { $missing } not found, { $repeated ->
+    [one] 1 repeated line left out
+   *[other] { $repeated } repeated lines left out
+}
+item-batches-barcode = Barcode
+item-batches-item-title = Title
+item-batches-call-number = Call number
+item-batches-branch = Home branch
+item-batches-status = Status
+item-batches-on-loan = On loan
+item-batches-not-found = Not found
+item-batches-error-empty = The list names no barcode or Item number.
+item-batches-error-too-many = The list has { $count } distinct entries; one list takes at most { $max }.
+item-batches-error-too-big = The list is larger than 1 MiB.
+item-batches-error-encoding = The file is not UTF-8 text.
+item-batches-change = Change these Items
+item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
+item-batches-keep = No change
+item-batches-clear = Clear
+item-batches-apply = Apply to the Items found
+item-batches-field-home_branch = Home branch
+item-batches-field-holding_branch = Current branch
+item-batches-field-policy = Circulation policy
+item-batches-field-location = Shelving location
+item-batches-field-collection = Collection
+item-batches-field-call_number = Call number
+item-batches-field-copy_number = Copy number
+item-batches-field-inventory_number = Accession number
+item-batches-field-price = Price
+item-batches-field-replacement_price = Replacement price
+item-batches-field-acquired_on = Acquisition date
+item-batches-field-lost = Lost
+item-batches-field-damaged = Damaged
+item-batches-field-withdrawn = Withdrawn
+item-batches-field-not_for_loan = Not for loan
+item-batches-field-restricted = Restricted
+item-batches-field-public_note = Public note
+item-batches-field-staff_note = Staff note
+item-batches-notes = Notes
+item-batches-notes-hint = The public note shows in the catalog; the staff note only here. Add to the end puts the text after a space and leaves a note that is empty as it is.
+item-batches-note-set = Replace with the text
+item-batches-note-append = Add to the end
+item-batches-note-text = Text for { $field }
+item-batches-statuses = Statuses and loans
+item-batches-statuses-hint = These follow the desk's rules. An Item on loan marked lost charges its patron and its loan ends; a lost Item set back to None is found and its charges are refunded.
+item-batches-mark-returned = Mark the Items on loan as returned, with no fine calculated and no hold filled
+item-batches-returned = The loan was marked returned.
+item-batches-error-field = Check the field "{ $field }": the value is not one it takes.
+item-batches-error-both = The field "{ $field }" has a value and Clear at once; choose one.
+item-batches-error-nothing = Choose at least one field to change.
+item-batches-error-no-mode = The field "{ $field }" has a text; choose Replace with the text or Add to the end.
+item-batches-error-no-text = The field "{ $field }" needs a text to replace or add.
+item-batches-error-no-moment = The change came without its moment. Send it again from the form.
+item-batches-result = Result
+item-batches-result-summary = { $changed } changed, { $unchanged } unchanged, { $refused } refused, { $missing } not found
+item-batches-outcome = Result
+item-batches-detail = Fields or reason
+item-batches-changed = Changed
+item-batches-unchanged = Unchanged
+item-batches-refused = Refused
+item-batches-gone = Not found
+item-batches-gone-detail = The Item was deleted after the list was read.
+item-batches-delete = Delete these Items
+item-batches-delete-hint = Each Item is checked on its own, as in Koha. An Item on loan, set aside for a hold, asked for by a hold, linked from another description, the last Item of a record with holds, or in transit is kept, and the result says why. A deleted Item cannot be brought back; its history keeps its number.
+item-batches-delete-ask = { $count ->
+    [one] Delete 1 Item…
+   *[other] Delete { $count } Items…
+}
+item-batches-delete-question = { $count ->
+    [one] Delete 1 Item? This cannot be undone.
+   *[other] Delete { $count } Items? This cannot be undone.
+}
+item-batches-delete-confirm = { $count ->
+    [one] Yes, delete 1 Item
+   *[other] Yes, delete { $count } Items
+}
+item-batches-delete-cancel = Cancel
+item-batches-deleted = Deleted
+item-batches-deleted-detail = Kept among the deleted Items, with its history.
+item-batches-deleted-count = { $count } deleted
+item-batches-refused-count = { $count } refused
+item-batches-refused-reasons = { $refused } ({ $reasons })
+item-batches-not-found-count = { $count } not found
+item-batches-deleted-summary = { $deleted }, { $refused }, { $missing }
+item-batches-refusal-on-loan = On loan
+item-batches-refusal-fills-hold = Set aside for a hold
+item-batches-refusal-has-holds = A hold asks for this Item
+item-batches-refusal-linked = Another description links to this Item
+item-batches-refusal-last-item-for-hold = Last Item of a record with holds
+item-batches-refusal-in-transit = In transit between branches
+item-batches-refusals-on-loan = { $count } on loan
+item-batches-refusals-fills-hold = { $count } set aside for a hold
+item-batches-refusals-has-holds = { $count ->
+    [one] 1 asked for by a hold
+   *[other] { $count } asked for by holds
+}
+item-batches-refusals-linked = { $count } linked from another description
+item-batches-refusals-last-item-for-hold = { $count ->
+    [one] 1 last Item of a record with holds
+   *[other] { $count } last Items of records with holds
+}
+item-batches-refusals-in-transit = { $count } in transit
+
+capture-review-title = Review bibliographic capture
+capture-matches = Catalog editions with matching ISBNs
+capture-distinct = I reviewed these matches and want to create a distinct edition.
+capture-confirm = Create Work and Instance
+capture-photo = Photograph
+capture-operator = Entered by staff
+capture-suggestion = Suggested by the model
+capture-local = Local Instance
+capture-omitted = Omitted
+capture-stale = This review has expired or changed. Open a fresh preview.
+capture-retry = This revision has been submitted. Retrying retrieves its outcome without creating another record.
+capture-repeat = Retry confirmation

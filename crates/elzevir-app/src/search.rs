@@ -94,6 +94,10 @@ pub struct SearchDocument {
     /// The series statement and the titles of the Work's series
     /// (docs/specs/catalog/advanced-search.md, item 21).
     pub series: Vec<String>,
+    /// The titles of the Instance's hosts (docs/specs/catalog/parts-and-host.md, item 25).
+    pub host_titles: Vec<String>,
+    /// The Instances its linked hosts are, by either field (item 25).
+    pub host_records: Vec<InstanceId>,
     /// The headings of the contributors and subjects that are persons or families.
     pub persons: Vec<String>,
     /// The headings of the contributors and subjects that are organizations.
@@ -160,6 +164,11 @@ pub struct SearchDocument {
     pub year: Option<String>,
     /// Hidden from the public catalogue: only the staff finds it.
     pub opac_hidden: bool,
+    /// Where the cover it shows comes from, if it has one from a source
+    /// (docs/specs/opac/cover-carousel.md, item 1).
+    pub cover: Option<crate::carousel::CoverOrigin>,
+    /// At least one Item is neither lost nor withdrawn (item 1).
+    pub usable: bool,
 }
 
 /// The one value of [`Facet::Availability`]: an Instance with an Item that can be lent now
@@ -248,6 +257,8 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .cloned()
             .collect(),
         series_headings: series_headings(instance),
+        host_titles: instance.hosts.titles.clone(),
+        host_records: instance.hosts.records.clone(),
         persons: names(instance, &[AgentKind::Person, AgentKind::Family]),
         organizations: names(instance, &[AgentKind::Organization]),
         meetings: names(instance, &[AgentKind::Meeting]),
@@ -300,17 +311,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         languages: instance.languages.clone(),
         branches: numbers(items.iter().map(|item| item.home_branch.0)),
         genres: instance.genres.clone(),
-        audiences: instance
-            .audience
-            .iter()
-            .cloned()
-            .chain(
-                instance
-                    .audience_codes
-                    .iter()
-                    .map(|code| format!("{CODED_AUDIENCE}{code}")),
-            )
-            .collect(),
+        audiences: audiences(instance),
         supplements: instance.supplements.clone(),
         original_languages: instance.original_languages.clone(),
         available: items.iter().any(|item| item.state().is_available()),
@@ -323,7 +324,28 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         ),
         year: instance.date.as_deref().and_then(year_of),
         opac_hidden: instance.opac_hidden,
+        cover: instance.cover,
+        // A copy on loan, on hold or in transit still counts: a reader can place a hold.
+        usable: items
+            .iter()
+            .any(|item| item.status.lost == 0 && item.status.withdrawn == 0),
     }
+}
+
+/// The Work's target audiences: as written, then each coded one after [`CODED_AUDIENCE`]
+/// (docs/specs/catalog/advanced-search.md, item 25).
+fn audiences(instance: &InstanceView) -> Vec<String> {
+    instance
+        .audience
+        .iter()
+        .cloned()
+        .chain(
+            instance
+                .audience_codes
+                .iter()
+                .map(|code| format!("{CODED_AUDIENCE}{code}")),
+        )
+        .collect()
 }
 
 /// The shelf key of the first Item with a call number (item 49).
@@ -979,6 +1001,22 @@ pub trait SearchIndex: Send + Sync {
         limit: usize,
     ) -> Result<SearchResults, SearchError>;
 
+    /// The Instances of `instances` that `scope` sees, skipping `offset` and returning at
+    /// most `limit`, with how many it sees in all: in `sort`, or in the order of
+    /// `instances` when `sort` is `None` (docs/specs/opac/lists.md, items 3 and 5).
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn among(
+        &self,
+        instances: &[InstanceId],
+        scope: SearchScope,
+        sort: Option<Sort>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<SearchResults, SearchError>;
+
     /// The facets of what `query` matches, counted by family, at most [`FACET_VALUES`]
     /// values each besides the filters of `query`.
     ///
@@ -1020,6 +1058,23 @@ pub trait SearchIndex: Send + Sync {
         _word: &str,
     ) -> Result<Option<String>, SearchError> {
         Ok(None)
+    }
+
+    /// The first [`CarouselPick::limit`] Instances of the pick that the OPAC shows, with
+    /// a cover of one of its origins and a usable copy, in the pick's order
+    /// (docs/specs/opac/cover-carousel.md, items 1 to 4); none where the index keeps no
+    /// covers, so the home shows its text strip (item 5).
+    ///
+    /// [`CarouselPick::limit`]: crate::carousel::CarouselPick::limit
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn carousel(
+        &self,
+        _pick: &crate::carousel::CarouselPick<'_>,
+    ) -> Result<Vec<SearchHit>, SearchError> {
+        Ok(Vec::new())
     }
 }
 
@@ -1350,7 +1405,9 @@ mod tests {
                 identifiers: Vec::new(),
                 notes: Vec::new(),
                 languages: Vec::new(),
+                hosts: crate::host_view::IndexedHosts::default(),
                 opac_hidden: false,
+                cover: None,
             }))
         }
 
@@ -1435,6 +1492,20 @@ mod tests {
             &self,
             _: &SearchQuery<'_>,
             _: SearchScope,
+            _: usize,
+            _: usize,
+        ) -> Result<SearchResults, SearchError> {
+            Ok(SearchResults {
+                total: 0,
+                hits: Vec::new(),
+            })
+        }
+
+        fn among(
+            &self,
+            _: &[InstanceId],
+            _: SearchScope,
+            _: Option<Sort>,
             _: usize,
             _: usize,
         ) -> Result<SearchResults, SearchError> {

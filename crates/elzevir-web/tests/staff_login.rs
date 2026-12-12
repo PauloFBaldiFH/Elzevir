@@ -5,6 +5,8 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "staff_login/capture.rs"]
+mod capture;
 mod common;
 
 use std::sync::Arc;
@@ -41,12 +43,21 @@ impl MemoryProbe for NoCounters {
 }
 
 fn app() -> Router {
+    router(state())
+}
+
+fn state() -> AppState {
     let accounts = Accounts(vec![
         StaffAccount {
             id: StaffId(1),
             login: "ana".to_owned(),
             password_hash: hash_password("s3cret").unwrap(),
-            permissions: [Permission::StaffInterface, Permission::Administration].into(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::Administration,
+                Permission::Cataloguing,
+            ]
+            .into(),
             active: true,
         },
         StaffAccount {
@@ -61,7 +72,7 @@ fn app() -> Router {
         secure_cookies: false,
         ..WebConfig::default()
     };
-    router(AppState::new(
+    AppState::new(
         Arc::new(accounts),
         Arc::new(NoCounters),
         OpacPorts {
@@ -81,7 +92,7 @@ fn app() -> Router {
         },
         I18n::english().unwrap(),
         config,
-    ))
+    )
 }
 
 async fn send(app: &Router, request: Request<Body>) -> Response<Body> {

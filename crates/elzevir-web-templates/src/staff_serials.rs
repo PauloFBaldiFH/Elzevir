@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{ContentChoice, I18n};
+use crate::{ChoiceGroup, ContentChoice, I18n};
 
 /// One frequency or pattern of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -244,6 +244,8 @@ pub struct StaffSubscriptions<'a> {
     pub search: String,
     /// The branches of the filter, the chosen one selected.
     pub branches: Vec<ContentChoice>,
+    /// The vendors of the filter, the chosen one selected; empty hides the filter.
+    pub vendors: Vec<ContentChoice>,
     /// The address without the search.
     pub clear_url: String,
     /// The rows of the page.
@@ -263,6 +265,8 @@ pub struct SubscriptionFact {
     pub label: String,
     /// Its value, as shown.
     pub value: String,
+    /// Where the value leads, when it names a page the staff member may open.
+    pub href: Option<String>,
 }
 
 /// An issue of a subscription's preview (item 24.3).
@@ -318,10 +322,11 @@ pub struct StaffSubscription<'a> {
     pub issues_url: String,
     /// The link to the list of issues, with how many there are.
     pub all_issues: String,
-    /// The received list, or the words for none.
-    pub received: String,
-    /// The missing list, or the words for none.
-    pub missing: String,
+    /// The history: its period, both lists, both notes and how its lists are kept
+    /// (history-and-alerts.md, item 8).
+    pub history: Vec<SubscriptionFact>,
+    /// The history form's address, for staff who may edit.
+    pub history_url: Option<String>,
     /// The receiving form's address, for staff who may receive while it is open.
     pub receive_url: Option<String>,
 }
@@ -358,6 +363,11 @@ pub struct DeleteConfirm {
     pub text: String,
     /// The tick values of the issues, sent again with the answer.
     pub ticks: Vec<String>,
+    /// The label of the tick box that deletes the issues' Items too, when they have
+    /// some and staff may delete Items (receiving.md, item 14).
+    pub items_box: Option<String>,
+    /// What happens to the issues' Items when staff may not delete them.
+    pub items_note: Option<String>,
 }
 
 /// The fields of "generate next" (receiving.md, items 15 and 28).
@@ -440,6 +450,40 @@ pub struct ReceiveBlock {
     pub states: Vec<ContentChoice>,
     /// Why the change was refused at this issue.
     pub errors: Vec<String>,
+    /// How many Items the issue has, in words, and the record's Items; none when it has
+    /// none (receiving.md, item 22.1).
+    pub items_made: Option<(String, String)>,
+    /// The Item block, when the subscription adds Items and the issue has none yet.
+    pub items: Option<ReceiveItemFields>,
+}
+
+/// The Item block of one issue in the receiving form (receiving.md, items 22.1 to 22.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReceiveItemFields {
+    /// Whether it shows before the script runs: the issue's state is arrived.
+    pub shown: bool,
+    /// The branches, home and holding branch of each copy.
+    pub branches: Vec<ContentChoice>,
+    /// The shelving places, under their branches.
+    pub locations: Vec<ChoiceGroup>,
+    /// The collections, under their branches.
+    pub collections: Vec<ChoiceGroup>,
+    /// The circulation policies.
+    pub policies: Vec<ContentChoice>,
+    /// The call number field.
+    pub call_number: String,
+    /// The enumeration field.
+    pub enumeration: String,
+    /// The first copy's barcode field.
+    pub barcode: String,
+    /// What an empty barcode does: numbered automatically, or no barcode.
+    pub barcode_hint: String,
+    /// The copy number field.
+    pub copy_number: String,
+    /// The number of copies field.
+    pub copies: String,
+    /// Why the block was refused.
+    pub errors: Vec<String>,
 }
 
 /// The receiving form of a subscription (receiving.md, item 29).
@@ -470,4 +514,88 @@ pub struct StaffIssueReceiving<'a> {
     pub skipped: String,
     /// Why the skip issues field was refused.
     pub skipped_error: Option<String>,
+}
+
+/// A vendor with issues to claim, as the claims page offers it
+/// (docs/specs/serials/late-issues.md, item 11).
+#[derive(Debug, Clone)]
+pub struct ClaimVendorLink {
+    /// Its name.
+    pub name: String,
+    /// How many issues, in words.
+    pub count: String,
+    /// The page with its issues.
+    pub url: String,
+    /// Whether it is the vendor shown.
+    pub current: bool,
+}
+
+/// One issue of the claims page (late-issues.md, item 17).
+#[derive(Debug, Clone)]
+pub struct ClaimRow {
+    /// Which issue, the tick box's value.
+    pub id: i64,
+    /// Whether its box is ticked.
+    pub ticked: bool,
+    /// What the tick box says to a screen reader.
+    pub tick_label: String,
+    /// The title of the subscription's Instance.
+    pub title: String,
+    /// Its ISSNs, empty for none.
+    pub issn: String,
+    /// The subscription's library.
+    pub branch: String,
+    /// The issue's number.
+    pub number: String,
+    /// Its state, in words.
+    pub state: String,
+    /// The state's chip class.
+    pub state_class: &'static str,
+    /// Its planned date, or the words for none.
+    pub since: String,
+    /// Its published date, or the words for none.
+    pub published: String,
+    /// How many times it was claimed.
+    pub claims: String,
+    /// Its last claim's date, or the words for none.
+    pub claimed_on: String,
+    /// Its note, empty for none.
+    pub note: String,
+}
+
+/// The vendor shown on the claims page, with its issues (late-issues.md, items 12 and 17).
+#[derive(Debug, Clone)]
+pub struct ClaimVendorShown {
+    /// Which vendor, sent back with the form.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Its page, for staff who keep the vendors.
+    pub url: Option<String>,
+    /// Who the claim goes to, in words; none when no contact receives claims.
+    pub recipients: Option<String>,
+    /// Its claimable issues.
+    pub rows: Vec<ClaimRow>,
+}
+
+/// The claims page (late-issues.md, items 17 to 20).
+#[derive(Template)]
+#[template(path = "staff_serial_claims.html")]
+pub struct StaffSerialClaims<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// The form token.
+    pub csrf: &'a str,
+    /// Where the form posts.
+    pub action: &'static str,
+    /// Whether the library has a mail server, without which claims cannot go.
+    pub can_send: bool,
+    /// The vendors with issues to claim.
+    pub vendors: Vec<ClaimVendorLink>,
+    /// The vendor chosen.
+    pub vendor: Option<ClaimVendorShown>,
+    /// What the last claim did.
+    pub done: Vec<String>,
+    /// Why the claim was refused.
+    pub refused: Option<String>,
 }

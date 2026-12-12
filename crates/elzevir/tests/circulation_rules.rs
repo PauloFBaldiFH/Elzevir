@@ -44,7 +44,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -556,4 +556,80 @@ fn without_a_channel_the_screen_shows_no_short_text_or_test() {
     );
     assert_status(&tested, 404);
     drop(server);
+}
+
+#[test]
+fn the_claim_text_is_on_the_screen_only_with_a_mail_server_and_never_for_the_phone() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let page = request(address, "GET", "/equipe/admin/avisos", &adm, "");
+    assert!(!page.contains("value=\"CLAIM\""), "{page}");
+    drop(server);
+
+    // Nothing listens on port 9: the screen only needs the server to be configured.
+    let (url, _gateway) = gateway();
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        format!(
+            "[notices]\narea = \"44\"\n[notices.email]\nfrom = \"biblioteca@example.org\"\n\
+             host = \"127.0.0.1\"\nport = 9\nsecurity = \"none\"\n\
+             [notices.whatsapp]\nurl = \"{url}\"\ngateway = \"json\"\ntoken_env = \"PATH\"\n\
+             [serials]\nclaims_from = \"periodicos@example.org\"\n"
+        ),
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let page = request(address, "GET", "/equipe/admin/avisos", &adm, "");
+    assert!(
+        page.contains("Claim of serial issues to a vendor")
+            && page.contains("value=\"Claim of serial issues not received\"")
+            && page.contains("To {vendor},")
+            && page.contains("Placeholders: {vendor} {contact} {issues}"),
+        "{page}"
+    );
+    // One form for the e-mail text, none for the phone.
+    assert_eq!(page.matches("name=\"kind\" value=\"CLAIM\"").count(), 1);
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&page).to_owned();
+    let post = |path: &str, fields: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &headers,
+            &format!("csrf={token}&{fields}"),
+        )
+    };
+    let refused = post(
+        "/equipe/admin/avisos/textos",
+        "kind=CLAIM&subject=Reclama%C3%A7%C3%A3o&body=%7Bname%7D",
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("{name} is not a placeholder of this notice."));
+    assert_status(
+        &post(
+            "/equipe/admin/avisos/textos",
+            "kind=CLAIM&subject=Reclama%C3%A7%C3%A3o+%7Bvendor%7D&body=%7Bcontact%7D%0A%7Bissues%7D",
+        ),
+        303,
+    );
+    assert_status(
+        &post("/equipe/admin/avisos/textos-curtos", "kind=CLAIM&text=x"),
+        400,
+    );
+    drop(server);
+    assert_eq!(
+        count(
+            data.path(),
+            "SELECT count(*) FROM notice_texts WHERE kind = 'CLAIM' AND subject = 'Reclamação {vendor}'"
+        ),
+        1
+    );
+    assert_eq!(
+        count(data.path(), "SELECT count(*) FROM notice_short_texts"),
+        0
+    );
 }

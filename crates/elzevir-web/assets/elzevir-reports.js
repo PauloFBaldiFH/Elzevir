@@ -34,8 +34,13 @@
       }
     });
   }
-  const fields = new Map(Array.from(form.querySelectorAll("[data-field]"), el => [el.dataset.field, el.textContent]));
+  const dictionary = Array.from(form.querySelectorAll("[data-field]"));
+  const fieldMap = entries => new Map(entries.map(el => [el.dataset.field, el.textContent]));
+  const fields = fieldMap(dictionary);
+  const nullableFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-nullable")));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
+  const isPresence = op => ops.get(op).hasAttribute("data-presence");
+  const fieldOptions = op => isPresence(op) ? nullableFields : fields;
   const comparisons = new Map(Array.from(form.querySelectorAll("[data-symbol]"),
     el => [el.dataset.op, el.dataset.symbol]));
   const labels = document.querySelector("#studio-labels").content;
@@ -102,7 +107,7 @@
     if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
     const [[op, arg]] = Object.entries(tree);
     if (op === "has_any_subject") return ops.has(op) && typeof arg === "string";
-    if (comparisons.has(op)) return fields.has(arg);
+    if (comparisons.has(op)) return fieldOptions(op).has(arg);
     if (op === "not") return valid(arg, depth + 1, count);
     return (op === "and" || op === "or") && Array.isArray(arg) && arg.length === 2 && arg.every(p => valid(p, depth + 1, count));
   }
@@ -135,7 +140,11 @@
       if (operator === "has_any_subject") set({has_any_subject:":value"});
       else if (operator === "not") set({not:tree || leaf()});
       else if (operator === "and" || operator === "or") set({[operator]:[tree || leaf(), leaf()]});
-      else set({[operator]:fields.has(arg) ? arg : form.dataset.defaultField});
+      else {
+        const options = fieldOptions(operator);
+        const fallback = options.has(form.dataset.defaultField) ? form.dataset.defaultField : options.keys().next().value;
+        set({[operator]:options.has(arg) ? arg : fallback});
+      }
     }, focusId);
     const insert = button(label("apply"), () => apply(selected));
     insert.id = focusId;
@@ -149,9 +158,9 @@
       const select = node("select");
       select.setAttribute("aria-label", label("field") + " · " + name);
       select.id = "field-" + position;
-      for (const [f, title] of fields) select.add(new Option(title, f, false, f === arg));
+      for (const [f, title] of fieldOptions(op)) select.add(new Option(title, f, false, f === arg));
       select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
-      region.append(select, " " + comparisons.get(op) + " :value");
+      region.append(select, " " + comparisons.get(op) + (isPresence(op) ? "" : " :value"));
     } else if (op === "has_any_subject") {
       const input = node("input");
       input.type = "text";
@@ -195,7 +204,7 @@
   search.addEventListener("input", () => {
     const term = normalize(search.value);
     for (const [op, el] of ops) {
-      el.hidden = !normalize(el.textContent).includes(term) && comparisons.get(op) !== term;
+      el.hidden = !normalize(el.textContent).includes(term) && comparisons.get(op)?.toLowerCase() !== term;
     }
     searchStatus.textContent = form.querySelector("[data-op]:not([hidden])") ? "" : searchStatus.dataset.empty;
     updateApplyButtons();

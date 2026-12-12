@@ -35,11 +35,25 @@ pub struct RemotePage {
     pub pages: u16,
     /// Object identity and encrypted size.
     pub files: Vec<(String, u64)>,
+    /// Zstandard IDs on this page. Older cached pages contain age files.
+    #[serde(default)]
+    pub zstandard: Vec<String>,
     /// Available quota, when reported by the provider.
     pub free: Option<u64>,
 }
 
 impl RemotePage {
+    /// Reviewed filename on this page.
+    #[must_use]
+    pub fn filename(&self, id: &str) -> String {
+        if self.zstandard.iter().any(|key| key == id) {
+            crate::BackupFormat::Zstandard
+        } else {
+            crate::BackupFormat::Age
+        }
+        .filename(id)
+    }
+
     pub(crate) fn selected_index(
         &self,
         selection: Option<&(CloudTarget, String)>,
@@ -448,13 +462,15 @@ pub struct CloudPlan {
     pub keep: u16,
     /// Daily time and IANA zone, absent if disabled.
     pub daily: Option<String>,
+    /// Previously configured time awaiting explicit review for unencrypted uploads.
+    pub previous_daily: Option<String>,
     /// Verified copies still awaiting retention cleanup.
     pub retention_pending: bool,
 }
 
 impl CloudPlan {
     pub(crate) fn policy(&self) -> Option<CloudOperation> {
-        let (time, zone) = match self.daily.as_deref() {
+        let (time, zone) = match self.daily.as_deref().or(self.previous_daily.as_deref()) {
             Some(daily) => daily.split_once(' ')?,
             None => ("", "UTC"),
         };

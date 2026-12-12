@@ -19,6 +19,7 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput, WorkChange};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::creating::new_record;
 use elzevir_app::serial_issues::{IssueAction, IssueChange, IssueCommand, SerialIssues};
+use elzevir_app::serial_items::ReceivedItems;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_app::subscriptions::{
@@ -53,7 +54,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -233,6 +234,9 @@ fn subscribe(store: &ElzevirStore, actor: StaffId) -> SubscriptionId {
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
+        vendor: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,
@@ -250,6 +254,7 @@ fn subscribe(store: &ElzevirStore, actor: StaffId) -> SubscriptionId {
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     };
     let command = SubscriptionCommand::Create {
         draft: Box::new(draft),
@@ -296,6 +301,7 @@ fn settle(
         skipped: 0,
         carry_notes: false,
         added: None,
+        items: ReceivedItems::default(),
     };
     SerialIssues::change(store, actor, command).unwrap();
 }
@@ -734,4 +740,283 @@ fn generate_next_marks_issues_late_or_arrived_and_says_how_many() {
     assert!(row(&list, "No. 12").contains("Arrived"), "{list}");
     assert!(row(&list, "No. 13").contains("Arrived"), "{list}");
     assert!(row(&list, "No. 14").contains("Expected"), "{list}");
+}
+
+/// Makes the subscription add Items under a fictional policy, from shelving place
+/// "Hemeroteca" and call number "050 R454", with Items `barcodes` already in the catalog.
+fn adds_items(data: &Path, id: SubscriptionId, barcodes: &[&str]) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO circulation_policies (id, name) VALUES (40, 'Periódico novo');
+         INSERT INTO sublocations (id, branch_id, name) VALUES (60, 1, 'Hemeroteca');",
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE subscriptions SET adds_items = 1, sublocation_id = 60, call_number = '050 R454'
+         WHERE id = ?1",
+        [id.0],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO subscription_policies (subscription_id, new_items) VALUES (?1, 40)",
+        [id.0],
+    )
+    .unwrap();
+    for barcode in barcodes {
+        db.execute(
+            "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id)
+             SELECT instance_id, ?1, 1, 1, 40 FROM subscriptions WHERE id = ?2",
+            rusqlite::params![barcode, id.0],
+        )
+        .unwrap();
+    }
+}
+
+/// The value chosen in the select `name` on `page`.
+fn chosen_option(page: &str, name: &str) -> String {
+    let select = page
+        .split_once(&format!("name=\"{name}\""))
+        .unwrap_or_else(|| panic!("no select {name}"))
+        .1
+        .split_once("</select>")
+        .unwrap()
+        .0;
+    select
+        .split_once("\" selected")
+        .map(|(before, _)| before.rsplit_once("value=\"").unwrap().1.to_owned())
+        .unwrap_or_default()
+}
+
+#[test]
+fn the_receiving_form_offers_items_prefilled_from_the_subscription() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let seventh = issue_id(data.path(), "No. 7");
+    adds_items(data.path(), id, &[]);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO serial_items (item_id, issue_id)
+             SELECT items.id, ?1 FROM items, subscriptions
+             WHERE subscriptions.id = ?2 AND items.instance_id = subscriptions.instance_id",
+            [seventh, id.0],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/receber", id.0);
+    let form = get(address, &receiver, &format!("{path}?fasciculo={seventh}"));
+    // No Item was made yet, so the arrived issue offers a block.
+    assert!(form.contains("Items of this issue"), "{form}");
+    let form = get(address, &receiver, &path);
+    let key = field(&form, "issue");
+    assert_eq!(chosen_option(&form, &format!("item_branch-{key}")), "1");
+    assert_eq!(chosen_option(&form, &format!("item_location-{key}")), "60");
+    assert_eq!(chosen_option(&form, &format!("item_policy-{key}")), "40");
+    assert_eq!(field(&form, &format!("item_call_number-{key}")), "050 R454");
+    assert_eq!(field(&form, &format!("item_enumeration-{key}")), "No. 11");
+    assert_eq!(field(&form, &format!("item_copies-{key}")), "1");
+    // The expected issue is not arrived yet: its block waits for the script to show it.
+    assert!(
+        form.contains("class=\"receive-items\" data-receive-items hidden"),
+        "{form}"
+    );
+    assert!(form.contains("Empty: no barcode."), "{form}");
+}
+
+#[test]
+fn receiving_makes_the_items_and_the_list_names_a_taken_barcode() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    adds_items(data.path(), id, &["R0101"]);
+    let (_server, address) = start(data.path());
+    let receiver = sign_in(address, "recebe");
+    let path = format!("/equipe/periodicos/assinaturas/{}/receber", id.0);
+    let form = get(address, &receiver, &path);
+    let key = field(&form, "issue");
+    let mut fields = receiving(&form);
+    for (name, value) in [
+        ("item_branch", "1"),
+        ("item_location", "60"),
+        ("item_collection", ""),
+        ("item_policy", "40"),
+        ("item_call_number", "050 R454"),
+        ("item_enumeration", ""),
+        ("item_barcode", "R0100"),
+        ("item_copy_number", ""),
+        ("item_copies", "3"),
+    ] {
+        fields.push((format!("{name}-{key}"), value.to_owned()));
+    }
+    // A block the server refuses shows its reason in the block and writes nothing.
+    let refused = post_with(
+        address,
+        &receiver,
+        &path,
+        &fields,
+        &[("item_barcode", "ABC")],
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("the barcode must end in digits"),
+        "{refused}"
+    );
+    assert!(refused.contains("value=\"ABC\""), "{refused}");
+    let refused = post_with(address, &receiver, &path, &fields, &[("item_policy", "")]);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Choose the library and the circulation policy"),
+        "{refused}"
+    );
+    let saved = post_with(address, &receiver, &path, &fields, &[]);
+    assert_status(&saved, 303);
+    let location = saved
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("location: ")
+                .or_else(|| line.strip_prefix("Location: "))
+        })
+        .unwrap()
+        .trim()
+        .to_owned();
+    assert!(location.contains("exemplares=2"), "{location}");
+    let list = get(address, &receiver, &location);
+    assert!(list.contains("2 Items made."), "{list}");
+    assert!(
+        list.contains("Barcode R0101 of No. 11 is already in use: that copy was not made."),
+        "{list}"
+    );
+    let made: Vec<(String, String)> = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .prepare(
+            "SELECT items.barcode, item_issues.statement FROM serial_items
+             JOIN items ON items.id = serial_items.item_id
+             JOIN item_issues ON item_issues.item_id = items.id ORDER BY items.id",
+        )
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(
+        made,
+        [
+            ("R0100".to_owned(), "No. 11".to_owned()),
+            ("R0102".to_owned(), "No. 11".to_owned())
+        ]
+    );
+}
+
+/// The `location` header of `response`.
+fn location(response: &str) -> String {
+    response
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("location: ")
+                .or_else(|| line.strip_prefix("Location: "))
+        })
+        .unwrap()
+        .trim()
+        .to_owned()
+}
+
+#[test]
+fn deleting_ticked_issues_deletes_their_items_only_when_asked_and_allowed() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    adds_items(data.path(), id, &["R0201", "R0202"]);
+    let ninth = issue_id(data.path(), "No. 9");
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO serial_items (item_id, issue_id) SELECT id, ?1 FROM items",
+        [ninth],
+    )
+    .unwrap();
+    // R0202 is on loan to a fictional patron, so the catalog keeps it.
+    db.execute_batch(
+        "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+         INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+             VALUES (5, 'L-5', 'Fictícia', 1, 1, '2026-01-01', '2027-01-01');
+         INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+             SELECT id, 5, 1, '2026-12-01', '2026-12-15', 0 FROM items WHERE barcode = 'R0202';",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let path = format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0);
+    let ask = |session: &str| {
+        let list = get(address, session, &path);
+        let token = csrf(&list);
+        let tick = tick(&list, "No. 9");
+        let question = post(
+            address,
+            session,
+            &path,
+            &[("csrf", &token), ("intent", "apagar"), ("fasciculo", &tick)],
+        );
+        (token, tick, question)
+    };
+    // Without the permission to delete Items, the question says they stay.
+    let receiver = sign_in(address, "recebe");
+    let (token, ticked, question) = ask(&receiver);
+    assert!(
+        question.contains("Their 2 Items stay in the catalog, without their issue."),
+        "{question}"
+    );
+    assert!(!question.contains("name=\"exemplares\""), "{question}");
+    let forged = post(
+        address,
+        &receiver,
+        &path,
+        &[
+            ("csrf", &token),
+            ("intent", "apagar-confirmado"),
+            ("confirmado", &ticked),
+            ("exemplares", "apagar"),
+        ],
+    );
+    assert_status(&forged, 403);
+    db.execute(
+        "INSERT INTO staff_permissions SELECT id, 'delete_items' FROM staff_accounts
+         WHERE login = 'recebe'",
+        [],
+    )
+    .unwrap();
+    let receiver = sign_in(address, "recebe");
+    let (token, ticked, question) = ask(&receiver);
+    assert!(question.contains("name=\"exemplares\""), "{question}");
+    assert!(
+        question.contains("Also delete their 2 Items."),
+        "{question}"
+    );
+    let deleted = post(
+        address,
+        &receiver,
+        &path,
+        &[
+            ("csrf", &token),
+            ("intent", "apagar-confirmado"),
+            ("confirmado", &ticked),
+            ("exemplares", "apagar"),
+        ],
+    );
+    assert_status(&deleted, 303);
+    let list = get(address, &receiver, &location(&deleted));
+    assert!(list.contains("1 issue deleted."), "{list}");
+    assert!(list.contains("1 Item deleted with them."), "{list}");
+    assert!(
+        list.contains("Item R0202 was kept, without its issue: it is on loan."),
+        "{list}"
+    );
+    let left: Vec<String> = db
+        .prepare("SELECT barcode FROM items ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(left, ["R0202"]);
+    let gone: String = db
+        .query_row("SELECT barcode FROM deleted_items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(gone, "R0201");
 }

@@ -193,6 +193,8 @@ pub(crate) async fn item_grid(
         t: &state.inner.i18n,
         endpoint: format!("/equipe/acervo/instancia/{id}/exemplares"),
         version: view.version,
+        can_delete: session.identity.can(Permission::DeleteItems),
+        can_label: crate::label_batches::keeps_batches(&state, &session),
         columns: COLUMNS,
         rows: rows.into_iter().map(|row| grid_row(row, &codes)).collect(),
         lists: vec![

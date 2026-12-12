@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Catalog commands and reads on SQLite (docs/specs/catalog/bibliographic-model.md).
 
+use std::collections::BTreeMap;
+
 use crate::authority_linking::link_to_records;
 use crate::authority_merge::merge_authorities;
 use crate::authority_unlink::unlink_authority;
 use crate::authority_unused::delete_authorities;
+use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
-    CodeLists, HubLink, InstanceView, ItemData, ItemState, ItemStatus, ItemView, Movement,
-    NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote, NewRecord,
-    NewSubject, NewWorkRelation, RecentInstance,
+    CodeLists, HubLink, InstanceView, ItemData, ItemNotes, ItemState, ItemStatus, ItemView,
+    Movement, NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote,
+    NewRecord, NewSubject, NewWorkRelation, RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::history::touched;
@@ -28,7 +31,7 @@ use crate::authority_matching::{self, Usage};
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
-use elzevir_domain::statement::{EntityKind, EntityRef};
+use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -65,13 +68,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         {
             CatalogOutput::Imported(crate::biblivre::confirm(tx, record, biblivre)?)
         }
-        CatalogCommand::AddRecord(record) => {
-            let output = add_record(connection, record)?;
-            if let CatalogOutput::Record { instance, .. } = &output {
-                reindex(tx, *instance)?;
-            }
-            output
-        }
+        CatalogCommand::AddRecord(record) => added(tx, record, &[])?,
+        CatalogCommand::AddPart(part) => added(tx, &part.record, &part.hosts)?,
         CatalogCommand::ImportRecord(import) => {
             CatalogOutput::Imported(crate::matching::import_record(tx, import)?)
         }
@@ -89,6 +87,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             crate::instance_move::move_instance(tx, movement)?
         }
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
+        CatalogCommand::ChangeItemList(change) => crate::item_list::change_item_list(tx, change)?,
+        CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
@@ -220,6 +220,24 @@ fn add_instance_of_work(
         work: new.work,
         instance,
     })
+}
+
+/// `catalog.add_record`, and `catalog.add_part` with the host entries of the new
+/// Instance written after it in the same transaction (docs/specs/catalog/parts-and-host.md,
+/// item 23): a refused row leaves no record behind.
+fn added(
+    tx: &WriteTx<'_>,
+    record: &NewRecord,
+    hosts: &[elzevir_app::host_editing::HostChoice],
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let output = add_record(tx.connection(), record)?;
+    if let CatalogOutput::Record { instance, .. } = &output {
+        if !hosts.is_empty() {
+            crate::host_editing::set_hosts(tx, *instance, hosts)?;
+        }
+        reindex(tx, *instance)?;
+    }
+    Ok(output)
 }
 
 fn add_record(
@@ -1075,7 +1093,7 @@ pub(crate) fn backfill_item_issues(c: &Connection) -> Result<(), StoreError> {
         let instance: i64 = row.get(0)?;
         let bytes: Vec<u8> = row.get(1)?;
         let items = elzevir_app::marc_mapping::source_items(&bytes);
-        let mut counts = std::collections::BTreeMap::new();
+        let mut counts = BTreeMap::new();
         for barcode in items.iter().filter_map(|i| i.barcode.as_ref()) {
             *counts.entry(barcode).or_insert(0) += 1;
         }
@@ -1096,6 +1114,47 @@ pub(crate) fn backfill_item_issues(c: &Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Gives the Items stored before they had notes the `952$z` and `$x` of their source
+/// record (item-batches.md, item 20), found by a barcode met once in that record, as
+/// [`backfill_item_issues`] finds them. A kind of note the Item already has stays.
+pub(crate) fn backfill_item_notes(c: &Connection) -> Result<(), StoreError> {
+    let mut sources = c.prepare("SELECT instance_id,record FROM source_records")?;
+    let mut rows = sources.query([])?;
+    let mut holder = c.prepare("SELECT id FROM items WHERE instance_id=?1 AND barcode=?2")?;
+    while let Some(row) = rows.next()? {
+        let instance: i64 = row.get(0)?;
+        let bytes: Vec<u8> = row.get(1)?;
+        let items = elzevir_app::marc_mapping::source_items(&bytes);
+        let mut counts = BTreeMap::new();
+        for barcode in items.iter().filter_map(|i| i.barcode.as_ref()) {
+            *counts.entry(barcode).or_insert(0) += 1;
+        }
+        for item in items.iter().filter(|item| !item.notes.is_empty()) {
+            if let Some(barcode) = &item.barcode
+                && counts.get(barcode) == Some(&1)
+                && let Some(id) = holder
+                    .query_row(params![instance, barcode], |r| r.get(0))
+                    .optional()?
+            {
+                let subject = EntityRef {
+                    entity: EntityKind::Item,
+                    id,
+                };
+                let has = ItemNotes::of(&crate::statements::read_statements(c, subject)?);
+                let missing = ItemNotes {
+                    public: item.notes.public.clone().filter(|_| has.public.is_none()),
+                    staff: item.notes.staff.clone().filter(|_| has.staff.is_none()),
+                };
+                store_notes(c, ItemId(id), &missing).map_err(|failed| match failed {
+                    CommandFailed::Storage(error) => error,
+                    other => StoreError::Sqlite(format!("Item {id} notes: {other}")),
+                })?;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn store_issue(c: &Connection, id: ItemId, item: &ItemData) -> Result<(), StoreError> {
     if item.issue_statement.is_some() || item.enumeration.is_some() || item.chronology.is_some() {
         c.execute("INSERT INTO item_issues(item_id,enumeration,chronology,statement) VALUES(?1,?2,?3,?4)
@@ -1103,6 +1162,59 @@ pub(crate) fn store_issue(c: &Connection, id: ItemId, item: &ItemData) -> Result
          statement=coalesce(excluded.statement,statement)",params![id.0,item.enumeration,item.chronology,item.issue_statement])?;
     }
     Ok(())
+}
+
+/// Sets the notes an imported Item brings on its statements (item-batches.md, item 20); a
+/// note it does not bring stays as it was.
+pub(crate) fn store_notes(
+    connection: &Connection,
+    id: ItemId,
+    notes: &ItemNotes,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    if notes.is_empty() {
+        return Ok(());
+    }
+    let subject = EntityRef {
+        entity: EntityKind::Item,
+        id: id.0,
+    };
+    let current = crate::statements::read_statements(connection, subject)?;
+    let notes: Vec<Statement> = notes
+        .set_on(&current)
+        .into_iter()
+        .filter(|statement| statement.property == "note")
+        .collect();
+    crate::statements::replace_property(connection, subject, "note", &notes)
+}
+
+/// The notes of the Items of `instance` that have a note statement (item-batches.md,
+/// item 19), read by the same rule that writes them.
+fn item_notes(
+    c: &Connection,
+    instance: InstanceId,
+) -> Result<BTreeMap<ItemId, ItemNotes>, StoreError> {
+    let mut with_notes = c.prepare_cached(
+        "SELECT DISTINCT s.subject_id FROM statements s
+         JOIN items i ON i.id = s.subject_id
+         JOIN ontology_names p ON p.id = s.property AND p.name = 'note'
+         WHERE s.subject_kind = 4 AND s.parent IS NULL AND i.instance_id = ?1
+         ORDER BY s.subject_id",
+    )?;
+    let ids = with_notes
+        .query_map(params![instance.0], |row| row.get::<_, i64>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut notes = BTreeMap::new();
+    for id in ids {
+        let subject = EntityRef {
+            entity: EntityKind::Item,
+            id,
+        };
+        let read = ItemNotes::of(&crate::statements::read_statements(c, subject)?);
+        if !read.is_empty() {
+            notes.insert(ItemId(id), read);
+        }
+    }
+    Ok(notes)
 }
 
 /// Stores an imported Item.
@@ -1122,12 +1234,16 @@ pub(crate) fn insert_item(
     item: &ItemData,
     places: &Places,
 ) -> Result<ItemId, CommandFailed<WriteRefusal>> {
+    // The number is above every Item's, deleted ones included: the history keeps a
+    // deleted Item's number, so it is never given again (item-batches.md, item 27).
     let inserted = connection.execute(
-        "INSERT INTO items (instance_id, barcode, inventory_number, home_branch, holding_branch,
-                            policy_id, call_number, sublocation_id, collection_id, price_cents,
-                            replacement_price_cents, copy_number, not_for_loan, damaged, lost,
-                            withdrawn, restricted, acquired_on)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+        "INSERT INTO items (id, instance_id, barcode, inventory_number, home_branch,
+                            holding_branch, policy_id, call_number, sublocation_id,
+                            collection_id, price_cents, replacement_price_cents, copy_number,
+                            not_for_loan, damaged, lost, withdrawn, restricted, acquired_on)
+         VALUES (max(coalesce((SELECT max(id) FROM items), 0),
+                     coalesce((SELECT max(id) FROM deleted_items), 0)) + 1,
+                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         params![
             instance.0,
             item.barcode,
@@ -1153,6 +1269,7 @@ pub(crate) fn insert_item(
         Ok(_) => {
             let id = ItemId(connection.last_insert_rowid());
             store_issue(connection, id, item)?;
+            store_notes(connection, id, &item.notes)?;
             Ok(id)
         }
         Err(e) if is_constraint(&e) => Err(refused(CatalogRefusal::BarcodeTaken(
@@ -1277,6 +1394,15 @@ impl CatalogReader for ElzevirStore {
                     .collect::<Result<Vec<_>, _>>()
             })
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
+    fn item_notes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<BTreeMap<ItemId, ItemNotes>, CatalogReadError> {
+        self.readers()
+            .read(|c| item_notes(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
     }
 
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError> {
@@ -1502,7 +1628,11 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
         "SELECT works.id, works.title, instances.title, publisher, date, works.hub_id,
                     works.classification, works.summary, works.audience, instances.row_version,
                     works.row_version, instances.opac_hidden, instances.series,
-                    instances.place
+                    instances.place,
+                    CASE WHEN EXISTS (SELECT 1 FROM covers WHERE covers.instance_id = instances.id)
+                         THEN 'kept'
+                         ELSE (SELECT source FROM cover_links
+                               WHERE cover_links.instance_id = instances.id) END
              FROM instances JOIN works ON works.id = instances.work_id
              WHERE instances.id = ?1",
         params![id.0],
@@ -1522,6 +1652,10 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                 opac_hidden: row.get(11)?,
                 series: row.get(12)?,
                 place: row.get(13)?,
+                cover: row
+                    .get::<_, Option<String>>(14)?
+                    .as_deref()
+                    .and_then(CoverOrigin::from_code),
             })
         },
     )
@@ -1595,6 +1729,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         .query_map(params![work], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     let described = described_texts(c, work, id.0)?;
+    let hosts = crate::host_view::hosts(c, id)?;
     Ok(Some(InstanceView {
         id,
         version: row.version,
@@ -1626,7 +1761,9 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         notes,
         typed_notes: described.typed_notes,
         languages,
+        hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
         opac_hidden: row.opac_hidden,
+        cover: row.cover,
     }))
 }
 
@@ -1701,6 +1838,7 @@ struct InstanceRow {
     opac_hidden: bool,
     series: Option<String>,
     place: Option<String>,
+    cover: Option<CoverOrigin>,
 }
 
 pub(crate) fn work_relations(

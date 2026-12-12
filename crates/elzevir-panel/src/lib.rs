@@ -54,8 +54,8 @@ pub use live::{
 };
 pub use messages::Messages;
 pub use operations::{
-    BackupArtifact, Form, Job, LocalBackup, Operation, Operations, PlanAttempt, RestoreReview,
-    ServerAction,
+    BackupArtifact, BackupFormat, Form, Job, LocalBackup, Operation, Operations, PlanAttempt,
+    RestoreReview, ServerAction,
 };
 pub use runtime::{inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
@@ -607,6 +607,11 @@ impl Panel {
                 };
                 policy
             }
+            (Section::Backup, 'k')
+                if !backup_center::sample(self).is_some_and(|s| s.operations.has_legacy_key) =>
+            {
+                return true;
+            }
             (Section::Backup, 'n' | 'v' | 'e' | 'k' | 'o') => backup_operation(key),
             (Section::Settings, 'n') if self.can_create_administrator() => {
                 self.diagnostics.account_requested = true;
@@ -679,7 +684,7 @@ impl Panel {
                 return;
             }
 
-            form.field = form.labels.len();
+            form.field = form.field_count();
         }
         if self
             .form
@@ -753,7 +758,10 @@ impl Panel {
             form.notice = None;
         }
         if form.confirming() {
-            if key.code == KeyCode::Char('y') {
+            if key.code == KeyCode::Char('y')
+                || (key.code == KeyCode::Enter
+                    && matches!(form.operation, Operation::Restore { .. }))
+            {
                 self.submit_form();
             } else if key.code == KeyCode::BackTab {
                 form.field = form.field.saturating_sub(1);

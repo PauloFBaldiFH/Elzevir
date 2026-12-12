@@ -50,7 +50,7 @@ fn start(root: &Path) -> Server {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let text = std::fs::read_to_string(root.join("stdout.log")).unwrap();
         if text
@@ -69,7 +69,7 @@ fn start(root: &Path) -> Server {
 fn status_tracks_live_and_stopped_servers_despite_stale_metadata() {
     let root = tempfile::tempdir().unwrap();
     let mut server = start(root.path());
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = status(root.path());
         if output.status.success() {

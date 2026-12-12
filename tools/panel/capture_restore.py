@@ -37,9 +37,9 @@ def exercise(binary, root, output, baseline):
     try:
         wait_for(lambda: (data / "elzevir-runtime.json").exists(), "test service started")
         job = json.loads(cli("backup", "now", "--config", config))["id"]
-        archive = data / "backups" / f"elzevir-{job}.age"
-        wait_for(lambda: archive.exists(), "encrypted file published")
-        cli("backup", "verify", "--input", archive, "--recovery-key", data / "backup.key")
+        archive = data / "backups" / (f"elzevir-{job}.age" if baseline else f"elzevir-{job}.elzevir.zst")
+        wait_for(lambda: archive.exists(), "backup file published")
+        cli("backup", "verify", "--input", archive, *(["--recovery-key", data / "backup.key"] if baseline else []))
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
         term.wait_for("Em execução")
@@ -70,13 +70,13 @@ def exercise(binary, root, output, baseline):
             capture(term, output, "antes-revisao")
             return
         capture(term, output, "restauracao-inicial")
-        term.click("Escolher cópia e chave")
+        term.click("Escolher cópia")
         term.click("Escolher arquivo")
         term.click("Na nuvem")
         term.wait_for("Revisar download")
         term.click("Central de backups", last=True)
         term.click("Restaurar dados")
-        term.click("Escolher cópia e chave")
+        term.click("Escolher cópia")
         term.click("Escolher arquivo")
         term.wait_for(archive.name)
         capture(term, output, "escolher-arquivo-80x24")
@@ -85,13 +85,8 @@ def exercise(binary, root, output, baseline):
         capture(term, output, "escolher-arquivo-160x45")
         term.size(80, 24)
         term.click(archive.name)
-        term.click("Escolher chave")
-        term.wait_for("backup.key")
-        capture(term, output, "seletor-chave")
-        term.click("backup.key")
-        term.wait_for("Arquivo regular legível")
-        term.read(0.6)
-        capture(term, output, "validar-arquivo-chave")
+        term.wait_for("Esta cópia pode ser restaurada sem chave")
+        assert not term.contains("Escolher chave")
         term.click("Validar cópia", last=True)
         term.wait_for("elzevir backup restore --help")
         capture(term, output, "revisao-pessoal-80x24")
@@ -105,21 +100,7 @@ def exercise(binary, root, output, baseline):
         capture(term, output, "revisao-pessoal")
         term.click("Voltar")
         wait_for(lambda: (term.read(0.1) or not term.contains("elzevir backup restore --help")), "review closed")
-        term.wait_for("Escolher cópia e chave")
-        # A mismatched, valid test identity must clear the previous review.
-        wrong_key = root / "outra-chave.txt"
-        wrong_key.write_bytes((Path(__file__).resolve().parents[2] / "crates/elzevir/tests/data/gzip-v1/fixture.key").read_bytes())
-        term.click("Escolher cópia e chave")
-        term.click("Escolher arquivo")
-        term.wait_for(archive.name)
-        term.click(archive.name)
-        term.click("Arquivo da chave", last=True)
-        term.send(b"\x1b[200~" + os.fsencode(wrong_key) + b"\x1b[201~")
-        term.read(1)
-        term.click("Validar cópia", last=True)
-        term.wait_for("Validação falhou")
-        assert term.contains("- Revisar cópia")
-        capture(term, output, "chave-divergente")
+        term.wait_for("Escolher cópia")
         assert "policy" in json.loads(cli("operations", "--data-dir", data, "list"))
         term.close()
         term = None
@@ -128,13 +109,13 @@ def exercise(binary, root, output, baseline):
         original = config.read_bytes()
         assert b"Biblioteca Horizonte" in original
         config.write_bytes(original.replace(b"Biblioteca Horizonte", b"Nome temporario"))
-        cli("backup", "restore", "--input", archive, "--recovery-key", data / "backup.key",
+        cli("backup", "restore", "--input", archive,
             "--config", config, "--data-dir", data, "--confirm-restore")
         assert b"Biblioteca Horizonte" in config.read_bytes()
         server = serve()
         wait_for(lambda: (data / "elzevir-runtime.json").exists(), "restored service started")
         assert "policy" in json.loads(cli("operations", "--data-dir", data, "list"))
-        print("PTY OK: archive and key by mouse, verification, personal review, return. "
+        print("PTY OK: archive by mouse, verification, personal review, return. "
               "Personal CLI restored the saved configuration and the restarted service answered IPC.")
     finally:
         if term:

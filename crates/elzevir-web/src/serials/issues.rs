@@ -17,6 +17,7 @@ use elzevir_web_templates::{
 };
 
 use super::receive::receive_url;
+use super::receive_items::taken_of;
 use super::subscription_page::{Read, read};
 use super::subscriptions::{LIST, number_of, open};
 use crate::patrons::shown;
@@ -68,7 +69,7 @@ pub(super) fn issue_number(
 }
 
 /// A date, or the words for none.
-fn day(t: &I18n, date: Option<jiff::civil::Date>) -> String {
+pub(super) fn day(t: &I18n, date: Option<jiff::civil::Date>) -> String {
     date.map_or_else(|| t.get("subscriptions-no-date"), |date| shown(t, date))
 }
 
@@ -138,6 +139,11 @@ pub(super) async fn read_issues(
     read.await.map_err(drop)?
 }
 
+/// The query of the list after a deletion: how many Items went with the issues (item 14).
+pub(super) const ITEMS_DELETED: &str = "exemplares_apagados";
+/// The query of the list after a deletion: the Items kept, `reason<TAB>barcode` a line.
+pub(super) const KEPT: &str = "mantidos";
+
 /// What the list of issues says after a change (item 30).
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct Done {
@@ -153,11 +159,24 @@ pub(crate) struct Done {
     /// How many issues "generate next" made.
     #[serde(rename = "gerados")]
     generated: Option<u64>,
+    /// How many Items the change made (receiving.md, item 22).
+    #[serde(rename = "exemplares")]
+    items: Option<u64>,
+    /// The copies not made because their barcode was taken (item 22.6).
+    #[serde(rename = "ocupados")]
+    taken: Option<String>,
+    /// How many Items went with the deleted issues (item 14).
+    #[serde(rename = "exemplares_apagados")]
+    items_deleted: Option<u64>,
+    /// The Items kept when their issues went, each with its reason (item 14).
+    #[serde(rename = "mantidos")]
+    kept: Option<String>,
 }
 
 impl Done {
-    /// The line that says it, if the list follows a change.
-    fn text(&self, t: &I18n) -> Option<String> {
+    /// The line that says it, if the list follows a change; a taken barcode names its
+    /// issue as `issues` number it.
+    fn text(&self, t: &I18n, found: &Read, issues: &[Issue]) -> Option<String> {
         let counted = |count: Option<u64>, key: &str| {
             count
                 .filter(|count| *count > 0)
@@ -170,11 +189,49 @@ impl Done {
                 .then(|| t.get("subscription-issues-done-added")),
             counted(self.deleted, "subscription-issues-done-deleted"),
             counted(self.generated, "subscription-issues-done-generated"),
+            counted(self.items, "subscription-issues-done-items"),
+            counted(self.items_deleted, "subscription-issues-done-items-deleted"),
         ]
         .into_iter()
         .flatten()
+        .chain(self.taken_lines(t, found, issues))
+        .chain(self.kept_lines(t))
         .collect();
         (!lines.is_empty()).then(|| lines.join(" "))
+    }
+}
+
+impl Done {
+    /// One line per Item kept when its issue was deleted, with its reason (item 14).
+    fn kept_lines(&self, t: &I18n) -> Vec<String> {
+        self.kept
+            .as_deref()
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| {
+                let (reason, barcode) = line.split_once('\t')?;
+                Some(t.get_texts(
+                    "subscription-issues-done-kept",
+                    &[("barcode", barcode), ("reason", reason)],
+                ))
+            })
+            .collect()
+    }
+
+    /// One line per copy not made, its issue named as the list numbers it.
+    fn taken_lines(&self, t: &I18n, found: &Read, issues: &[Issue]) -> Vec<String> {
+        let draft = &found.line.subscription.draft;
+        taken_of(self.taken.as_deref().unwrap_or_default())
+            .into_iter()
+            .filter_map(|(id, barcode)| {
+                let issue = issues.iter().find(|issue| issue.id == id)?;
+                let number = issue_number(t, found.pattern.as_ref(), draft, issue);
+                Some(t.get_texts(
+                    "subscription-issues-done-taken",
+                    &[("barcode", barcode.as_str()), ("issue", number.as_str())],
+                ))
+            })
+            .collect()
     }
 }
 
@@ -280,7 +337,7 @@ pub(crate) async fn page(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let extras = Extras {
-        done: done.text(&state.inner.i18n),
+        done: done.text(&state.inner.i18n, &found, &issues),
         ..Extras::default()
     };
     list_page(&state, &session, id, &found, (&issues, &lists), extras)

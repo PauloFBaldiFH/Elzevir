@@ -31,6 +31,19 @@ pub const MAX_PAGE: usize = 500;
 /// Instances shown on the home page, as "last catalogued".
 pub const RECENT_COUNT: usize = 12;
 
+/// The OPAC's public address as `[opac] address` takes it, without a closing slash:
+/// `http://` or `https://` with a host, without `?`, `#` or spaces, at most 512 bytes
+/// (patron-account.md, item 28). `None` when `text` is not one.
+#[must_use]
+pub fn public_address(text: &str) -> Option<&str> {
+    let address = text.trim();
+    let valid = (address.starts_with("http://") || address.starts_with("https://"))
+        && address.len() > "https://".len()
+        && !address.contains(['?', '#', ' '])
+        && address.len() <= 512;
+    valid.then(|| address.trim_end_matches('/'))
+}
+
 /// The Instances catalogued last, for the home page, newest first; Instances hidden from
 /// the OPAC are left out.
 ///
@@ -367,7 +380,7 @@ fn named_collections(
 }
 
 /// The hits with their Items counted, read for all of them at once.
-fn with_availability<C: CatalogReader + ?Sized>(
+pub(crate) fn with_availability<C: CatalogReader + ?Sized>(
     catalog: &C,
     hits: Vec<SearchHit>,
 ) -> Result<Vec<ResultRow>, OpacError> {

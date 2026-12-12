@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Commands on serial subscriptions (docs/specs/serials/subscriptions.md).
 
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use elzevir_domain::serial::frequency::Count;
+use elzevir_domain::serial::history::{History, HistoryForm, HistoryRefusal, MAX_ISSUE_COUNT};
 use elzevir_domain::serial::subscription::Terms;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::serials::{FrequencyId, PatternId};
+use crate::vendors::VendorId;
 
 /// A subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -57,6 +59,14 @@ pub struct SubscriptionDraft {
     pub collection: Option<CollectionId>,
     /// Whether receiving an issue adds Items.
     pub adds_items: bool,
+    /// The circulation policy of new Items (Koha: `itemtype`).
+    pub item_policy: Option<PolicyId>,
+    /// The circulation policy a previous issue's Item takes when it becomes loanable
+    /// (Koha: `previousitemtype`; docs/specs/serials/receiving.md, item 23).
+    pub previous_policy: Option<PolicyId>,
+    /// The vendor it is bought through, if any (Koha: `aqbooksellerid`;
+    /// docs/specs/acquisitions/vendors.md, item 11).
+    pub vendor: Option<VendorId>,
     /// The frequency.
     pub frequency: FrequencyId,
     /// The numbering pattern.
@@ -65,6 +75,35 @@ pub struct SubscriptionDraft {
     pub language: Option<SubscriptionLanguage>,
     /// Dates, length, irregular issues, counters and notes, checked by the domain.
     pub terms: Terms,
+    /// How it keeps and shows its history (history-and-alerts.md, items 2 and 5).
+    #[serde(default)]
+    pub history: HistorySettings,
+}
+
+/// How a subscription keeps and shows its history (docs/specs/serials/history-and-alerts.md,
+/// items 2, 3 and 5).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistorySettings {
+    /// Whether staff keep the received and missing lists by hand, so that changing and
+    /// deleting issues leaves them (Koha: `manualhistory`).
+    pub manual: bool,
+    /// How many of the latest issues the staff record shows; none uses the library's
+    /// setting (Koha: `staffdisplaycount`).
+    pub staff_count: Option<u8>,
+    /// How many the OPAC record shows; none uses the library's setting (Koha:
+    /// `opacdisplaycount`).
+    pub opac_count: Option<u8>,
+}
+
+impl HistorySettings {
+    /// Whether each count is within 1 to [`MAX_ISSUE_COUNT`] (item 5).
+    #[must_use]
+    pub fn counts_fit(self) -> bool {
+        [self.staff_count, self.opac_count]
+            .into_iter()
+            .flatten()
+            .all(|count| (1..=MAX_ISSUE_COUNT).contains(&count))
+    }
 }
 
 /// The expected issue as stored.
@@ -144,6 +183,13 @@ pub enum SubscriptionCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// The subscription's history, as staff edit it (history-and-alerts.md, item 4).
+    EditHistory {
+        /// The subscription.
+        id: SubscriptionId,
+        /// The history as typed; the writer applies its rules.
+        form: Box<HistoryForm>,
+    },
     /// A Koha subscription from the switch, without an expected issue (item 25).
     MigrateKoha {
         /// What it becomes, with Koha's numbers and codes.
@@ -159,6 +205,7 @@ impl SubscriptionCommand {
             Self::Create { .. } => "subscriptions.create",
             Self::Edit { .. } => "subscriptions.edit",
             Self::Delete { .. } => "subscriptions.delete",
+            Self::EditHistory { .. } => "subscriptions.edit_history",
             Self::MigrateKoha { .. } => "subscriptions.migrate_koha",
         }
     }
@@ -176,13 +223,30 @@ pub enum SubscriptionOutput {
     },
     /// The subscription was deleted.
     Deleted,
+    /// The history was saved.
+    HistorySaved,
     /// The Koha subscription is here (item 25).
     Switched {
         /// Which subscription.
         id: SubscriptionId,
         /// Whether an earlier switch brought it, so it was left as it is.
         again: bool,
+        /// Koha's item types that name no switched circulation policy (item 25).
+        unmapped: UnmappedTypes,
+        /// Whether Koha named a vendor the switch did not bring, so the subscription has
+        /// none (docs/specs/acquisitions/vendors.md, item 13).
+        vendor_missing: bool,
     },
+}
+
+/// Which of a Koha subscription's item types name no switched circulation policy, so the
+/// subscription was written without that policy (item 25).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UnmappedTypes {
+    /// `itemtype`, the policy of new Items.
+    pub new_items: bool,
+    /// `previousitemtype`, the policy of previous issues.
+    pub previous_issues: bool,
 }
 
 /// What a Koha subscription needs that did not arrive (item 25.3).
@@ -232,6 +296,18 @@ pub enum SubscriptionRefusal {
     /// The collection is not one of the branch's.
     #[error("the collection is not one of the branch's")]
     CollectionOfAnotherBranch,
+    /// The circulation policy of new Items does not exist.
+    #[error("no such circulation policy")]
+    UnknownPolicy,
+    /// The circulation policy of previous issues does not exist.
+    #[error("no such circulation policy for previous issues")]
+    UnknownPreviousPolicy,
+    /// No such vendor.
+    #[error("no such vendor")]
+    UnknownVendor,
+    /// The vendor is inactive and the subscription did not name it already.
+    #[error("the vendor is inactive")]
+    InactiveVendor,
     /// No such frequency.
     #[error("no such frequency")]
     UnknownFrequency,
@@ -256,6 +332,12 @@ pub enum SubscriptionRefusal {
     /// A Koha subscription refers to something the switch did not bring (item 25.3).
     #[error("{}", .0.describe())]
     NotSwitched(SwitchMissing),
+    /// A count of issues to show is outside 1 to 100 (history-and-alerts.md, item 5).
+    #[error("a count of issues to show is outside 1 to 100")]
+    BadIssueCount,
+    /// The history breaks one of its rules (history-and-alerts.md, item 4).
+    #[error("the history is refused: {0:?}")]
+    History(HistoryRefusal),
 }
 
 impl SubscriptionRefusal {
@@ -269,6 +351,9 @@ impl SubscriptionRefusal {
             Self::UnknownBranch => "subscription-unknown-branch",
             Self::SublocationOfAnotherBranch => "subscription-sublocation-of-another-branch",
             Self::CollectionOfAnotherBranch => "subscription-collection-of-another-branch",
+            Self::UnknownPolicy | Self::UnknownPreviousPolicy => "subscription-unknown-policy",
+            Self::UnknownVendor => "subscription-unknown-vendor",
+            Self::InactiveVendor => "subscription-inactive-vendor",
             Self::UnknownFrequency => "subscription-unknown-frequency",
             Self::UnknownPattern => "subscription-unknown-pattern",
             Self::RetiredFrequency => "subscription-retired-frequency",
@@ -276,6 +361,8 @@ impl SubscriptionRefusal {
             Self::IrregularNeedsIssues => "subscription-irregular-needs-issues",
             Self::HasIssues { .. } => "subscription-has-issues",
             Self::NotSwitched(_) => "subscription-not-switched",
+            Self::BadIssueCount => "subscription-bad-issue-count",
+            Self::History(refusal) => refusal.message_key(),
         }
     }
 }
@@ -317,6 +404,16 @@ pub trait Subscriptions: Send + Sync {
     /// # Errors
     /// [`SubscriptionsError::Unavailable`] when storage fails.
     fn lines(&self, ids: &[SubscriptionId]) -> Result<Vec<SubscriptionLine>, SubscriptionsError>;
+
+    /// The history of subscription `id`, or `None` when the subscription does not exist
+    /// (history-and-alerts.md, item 1).
+    ///
+    /// # Errors
+    /// [`SubscriptionsError::Unavailable`] when storage fails.
+    fn subscription_history(
+        &self,
+        id: SubscriptionId,
+    ) -> Result<Option<History>, SubscriptionsError>;
 
     /// The title and ISSNs of `instance`, or `None` when it does not exist (item 23).
     ///

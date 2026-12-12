@@ -8,8 +8,8 @@
 )]
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
-    NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -209,6 +209,7 @@ impl Library {
                     copy_number: None,
                     status: ItemStatus::default(),
                     acquired_on: None,
+                    notes: ItemNotes::default(),
                 },
             }))),
         )
@@ -380,7 +381,8 @@ fn migration_132_keeps_the_notices_and_their_items() {
     connection
         // Later migrations run again too, so their tables go as well.
         .execute_batch(
-            "DROP TABLE suggestion_costs; DROP TABLE notice_suggestions; DROP TABLE authority_distinct; DROP TABLE saved_searches;
+            "DROP TRIGGER cover_index_added; DROP TRIGGER cover_index_removed; DROP TRIGGER cover_index_moved; DROP TRIGGER cover_index_link_added; DROP TRIGGER cover_index_link_removed; DROP TRIGGER cover_index_link_changed; DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
+             DROP TABLE suggestion_costs; DROP TABLE notice_suggestions; DROP TABLE authority_distinct; DROP TABLE saved_searches;
              DROP TABLE instance_parts; DROP TABLE part_keys; DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers; DROP TABLE fund_users; DROP TABLE funds; DROP TABLE budgets;
              DROP TABLE koha_currencies; DROP TABLE currencies;
              DROP TABLE subscription_history; DROP TABLE serial_issues; DROP TABLE subscription_irregular;

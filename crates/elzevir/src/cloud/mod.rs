@@ -866,7 +866,8 @@ pub(crate) fn inspect_object(
     }
     let _lock = lock(directory, &connection)?;
     let lease = crate::managed_tools::lease(crate::managed_tools::Tool::Rclone)?;
-    let name = format!("elzevir-{id}.age");
+    let path = crate::backup_cli::artifact(directory, id)?;
+    let name = elzevir_panel::BackupFormat::from_path(&path).filename(id);
     let target = destination(&connection, &plan.folder, &name)?;
     if let Some(digest) = digest {
         return remote_files::verify_remote(
@@ -910,6 +911,7 @@ pub(crate) fn remove_owned(
     id: &str,
     folder_name: &str,
     artifact_id: &str,
+    format: elzevir_panel::BackupFormat,
     digest: &str,
     progress: Option<Progress>,
 ) -> Result<(), String> {
@@ -924,11 +926,7 @@ pub(crate) fn remove_owned(
     let _lock = lock(directory, &connection)?;
     let lease = crate::managed_tools::lease(crate::managed_tools::Tool::Rclone)?;
     let program = &lease.path;
-    let target = destination(
-        &connection,
-        folder_name,
-        &format!("elzevir-{artifact_id}.age"),
-    )?;
+    let target = destination(&connection, folder_name, &format.filename(artifact_id))?;
     remote_files::delete_confirmed(directory, &connection, program, &target, digest, progress)
 }
 

@@ -348,3 +348,59 @@ proptest! {
         prop_assert!(!has_entry(&removed, &number));
     }
 }
+
+#[test]
+fn an_issue_is_late_from_the_last_day_of_its_grace() {
+    let planned = date(2027, 3, 10);
+    assert!(!is_late(planned, 5, date(2027, 3, 14)));
+    assert!(is_late(planned, 5, date(2027, 3, 15)));
+    assert!(is_late(planned, 5, date(2027, 4, 1)));
+    // Without grace, the planned day itself.
+    assert!(!is_late(planned, 0, date(2027, 3, 9)));
+    assert!(is_late(planned, 0, planned));
+    // Across a month and a year.
+    assert!(is_late(date(2027, 12, 20), 365, date(2028, 12, 19)));
+    assert!(!is_late(date(2027, 12, 20), 365, date(2028, 12, 18)));
+}
+
+#[test]
+fn late_claimed_missing_and_due_expected_issues_can_be_claimed() {
+    let today = date(2027, 3, 10);
+    for state in [
+        IssueState::Late,
+        IssueState::Claimed,
+        IssueState::Missing(Missing::Plain),
+        IssueState::Missing(Missing::NeverReceived),
+        IssueState::Missing(Missing::SoldOut),
+        IssueState::Missing(Missing::Damaged),
+        IssueState::Missing(Missing::Lost),
+    ] {
+        assert!(is_claimable(state, None, today), "{state:?}");
+    }
+    // An expected issue from its planned day on, as Koha's `planneddate < now()`.
+    assert!(is_claimable(IssueState::Expected, Some(today), today));
+    assert!(is_claimable(
+        IssueState::Expected,
+        Some(date(2027, 1, 1)),
+        today
+    ));
+    assert!(!is_claimable(
+        IssueState::Expected,
+        Some(date(2027, 3, 11)),
+        today
+    ));
+    assert!(!is_claimable(IssueState::Expected, None, today));
+    for state in [
+        IssueState::Arrived,
+        IssueState::Circulating,
+        IssueState::OutForBinding,
+        IssueState::Bound,
+        IssueState::NotIssued,
+        IssueState::Stopped,
+    ] {
+        assert!(
+            !is_claimable(state, Some(date(2027, 1, 1)), today),
+            "{state:?}"
+        );
+    }
+}

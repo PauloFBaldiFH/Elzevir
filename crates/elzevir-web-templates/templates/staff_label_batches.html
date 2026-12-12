@@ -1,0 +1,43 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("label-batches-title") }}{% endblock %}
+{% block content %}
+<div class="print-settings">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+<p class="form-hint">{{ t.get("label-batches-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<p class="print-new"><a class="currency-link" href="/equipe/etiquetas/lotes/novo">{{ t.get("label-batches-new") }}</a></p>
+{% if any %}
+<form method="get" action="/equipe/etiquetas/lotes" class="label-batches-filter" role="search">
+  <label class="currency-field">
+    <span>{{ t.get("label-batches-filter") }}</span>
+    <input type="search" name="filtro" value="{{ filter }}" maxlength="200">
+  </label>
+  <button type="submit">{{ t.get("label-batches-filter-apply") }}</button>
+</form>
+{% endif %}
+{% if rows.is_empty() %}
+<p class="currency-empty">{% if any %}{{ t.get("label-batches-none-found") }}{% else %}{{ t.get("label-batches-empty") }}{% endif %}</p>
+{% else %}
+<table class="currency-table print-table">
+  <thead><tr>
+    <th scope="col" class="currency-rate">{{ t.get("label-batches-number") }}</th>
+    <th scope="col">{{ t.get("label-batches-description") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("label-batches-count") }}</th>
+    <th scope="col">{{ t.get("label-batches-changed") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row" class="currency-rate"><a href="{{ row.url }}">{{ row.number }}</a></th>
+    <td>{{ row.description }}</td>
+    <td class="currency-rate">{{ row.entries }}</td>
+    <td>{{ row.changed }}{% if !row.changed_by.is_empty() %} · {{ row.changed_by }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}

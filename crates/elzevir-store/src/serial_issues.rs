@@ -11,6 +11,7 @@ use elzevir_app::serial_issues::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_domain::catalog::{InstanceId, ItemId, PolicyId};
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
 use elzevir_domain::serial::numbering::NumberingPattern;
 use elzevir_domain::serial::prediction::Schedule;
@@ -23,6 +24,9 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::catalog::record_changed;
+use crate::item_deletion;
+use crate::serial_item_making;
 use crate::serial_settings::numbering_pattern;
 use crate::subscription_reads::{frequency_rule, read_subscription};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -37,8 +41,37 @@ fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
 }
 
+fn storage_error(error: StoreError) -> Failed {
+    error.into()
+}
+
 fn invalid(column: usize) -> rusqlite::Error {
     rusqlite::Error::InvalidColumnType(column, "serial_issues".to_owned(), Type::Text)
+}
+
+/// The Items of `issues` of `subscription`, issue by issue in the order listed, each
+/// issue's in the order they were made.
+fn issue_items(
+    connection: &Connection,
+    subscription: SubscriptionId,
+    issues: &[IssueRead],
+) -> rusqlite::Result<Vec<ItemId>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT l.item_id FROM serial_items l
+         JOIN serial_issues i ON i.id = l.issue_id
+         WHERE l.issue_id = ?1 AND i.subscription_id = ?2
+         ORDER BY l.item_id",
+    )?;
+    let mut items = Vec::new();
+    for read in issues {
+        let rows = statement.query_map(params![read.issue.0, subscription.0], |row| {
+            row.get(0).map(ItemId)
+        })?;
+        for item in rows {
+            items.push(item?);
+        }
+    }
+    Ok(items)
 }
 
 /// Applies an issue command.
@@ -51,12 +84,33 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             skipped,
             carry_notes,
             added,
+            items,
         } => {
             let receiving = Receiving::open(connection, *subscription)?;
-            let next = receiving.change(changes, *skipped, *carry_notes, added.as_ref())?;
+            let run = ChangeRun {
+                changes,
+                skipped: *skipped,
+                carry_notes: *carry_notes,
+                added: added.as_ref(),
+                previous_loanable: items.previous_loanable,
+            };
+            let (next, touched) = receiving.change(&run)?;
+            let arriving =
+                serial_item_making::arriving(connection, &items.blocks, changes, added.as_ref())?;
             // Koha's form creates its new issue after the listed ones (`serials-edit.pl`).
             let added = added.as_ref().map(|edit| receiving.add(edit)).transpose()?;
-            IssueOutput::Changed { next, added }
+            for instance in touched {
+                record_changed(tx, instance).map_err(storage_error)?;
+            }
+            // Koha makes the Items once every issue is written.
+            let items = serial_item_making::make(
+                tx,
+                receiving.instance,
+                &arriving,
+                added,
+                items.auto_barcode,
+            )?;
+            IssueOutput::Changed { next, added, items }
         }
         IssueCommand::Add { subscription, edit } => {
             let receiving = Receiving::open(connection, *subscription)?;
@@ -68,10 +122,20 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             subscription,
             issues,
             numbering,
+            with_items,
         } => {
             let receiving = Receiving::open(connection, *subscription)?;
+            // Koha deletes the Items before the issues (`serials-collection.pl`); an
+            // Item kept loses its link when its issue goes (item 14).
+            let items = if *with_items {
+                let listed = issue_items(connection, *subscription, issues).map_err(storage)?;
+                item_deletion::delete_each(tx, &listed)?
+            } else {
+                Vec::new()
+            };
             IssueOutput::Deleted {
                 next: receiving.delete(issues, numbering)?,
+                items,
             }
         }
         IssueCommand::Generate {
@@ -96,17 +160,43 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
                 next: receiving.generate(&run)?,
             }
         }
+        IssueCommand::MarkLate {
+            today,
+            carry_notes,
+            numbering,
+        } => IssueOutput::MarkedLate(late::mark_late(
+            connection,
+            (*today, *carry_notes),
+            numbering,
+        )?),
+        IssueCommand::Claim(record) => IssueOutput::Claimed(claims::record(connection, record)?),
+        IssueCommand::MigrateKoha(issues) => {
+            IssueOutput::Switched(koha::migrate(connection, issues)?)
+        }
     };
     Ok(WriteOutput::Issues(output))
+}
+
+/// What one change of issues asks (items 4 to 12 and 23).
+struct ChangeRun<'a> {
+    changes: &'a [IssueChange],
+    skipped: u8,
+    carry_notes: bool,
+    added: Option<&'a IssueEdit>,
+    previous_loanable: bool,
 }
 
 /// What receiving reads of a subscription: its prediction and numbering pattern.
 struct Receiving<'c> {
     connection: &'c Connection,
     id: SubscriptionId,
+    instance: InstanceId,
+    previous_policy: Option<PolicyId>,
     schedule: Schedule,
     pattern: NumberingPattern,
     end_date: Option<Date>,
+    /// Whether staff keep the lists by hand (history-and-alerts.md, item 3).
+    manual_history: bool,
 }
 
 /// An issue's state and version as stored.
@@ -135,9 +225,12 @@ impl<'c> Receiving<'c> {
         Ok(Self {
             connection,
             id,
+            instance: draft.instance,
+            previous_policy: draft.previous_policy,
             schedule: draft.terms.schedule(rule),
             pattern,
             end_date: subscription.end_date,
+            manual_history: draft.history.manual,
         })
     }
 
@@ -288,25 +381,21 @@ impl<'c> Receiving<'c> {
     /// Koha: `C4::Serials::ModSerialStatus`
     fn change(
         &self,
-        changes: &[IssueChange],
-        skipped: u8,
-        carry_notes: bool,
-        added: Option<&IssueEdit>,
-    ) -> Result<Option<IssueId>, Failed> {
-        let currents = self.check(changes, skipped, added)?;
+        run: &ChangeRun<'_>,
+    ) -> Result<(Option<IssueId>, BTreeSet<InstanceId>), Failed> {
+        let currents = self.check(run.changes, run.skipped, run.added)?;
         let mut lists = self.lists()?;
         let mut next = None;
-        for (change, current) in changes.iter().zip(currents) {
-            let (published, note) = match &change.action {
+        let mut touched = BTreeSet::new();
+        for (change, current) in run.changes.iter().zip(currents) {
+            let carried = match &change.action {
                 IssueAction::Edit(edit) => {
                     self.write_issue(change.issue, edit)?;
                     lists = lists.after_change(&edit.number, current.state, edit.state);
                     // The expected issue is the only one (the unique index), so no
                     // other is.
-                    if !makes_next(current.state, edit.state, false) {
-                        continue;
-                    }
-                    (edit.published, edit.note.as_deref())
+                    makes_next(current.state, edit.state, false)
+                        .then_some((edit.published, edit.note.as_deref()))
                 }
                 IssueAction::Delete {
                     number,
@@ -315,17 +404,27 @@ impl<'c> Receiving<'c> {
                 } => {
                     self.remove(change.issue)?;
                     lists = lists.after_delete(number);
-                    if current.state != IssueState::Expected {
-                        continue;
-                    }
-                    (*published, note.as_deref())
+                    (current.state == IssueState::Expected).then_some((*published, note.as_deref()))
                 }
             };
-            let note = note.filter(|_| carry_notes);
-            next = Some(self.add_next(published, skipped, note)?);
+            if let Some((published, note)) = carried {
+                let note = note.filter(|_| run.carry_notes);
+                next = Some(self.add_next(published, run.skipped, note)?);
+            }
+            // Koha applies `makePreviousSerialAvailable` after each listed issue is
+            // written, before any Item is made (item 23).
+            if run.previous_loanable
+                && let Some(instance) = serial_item_making::make_previous_loanable(
+                    self.connection,
+                    self.id.0,
+                    self.previous_policy,
+                )?
+            {
+                touched.insert(instance);
+            }
         }
         self.write_lists(&lists)?;
-        Ok(next)
+        Ok((next, touched))
     }
 
     /// `NewIssue` for an issue the subscription did not expect (item 12): it takes the
@@ -368,7 +467,9 @@ impl<'c> Receiving<'c> {
             )
             .map_err(storage)?;
         let lists = self.lists()?.after_new_issue(&edit.number, edit.state);
-        self.write_lists(&lists)?;
+        // Koha's `NewIssue` updates the lists whatever `manualhistory` says
+        // (history-and-alerts.md, item 3).
+        self.store_lists(&lists)?;
         Ok(IssueId(id))
     }
 
@@ -487,7 +588,17 @@ impl<'c> Receiving<'c> {
         read_lists(self.connection, self.id).map_err(storage)
     }
 
+    /// Writes the lists a change or a deletion leaves, unless staff keep them by hand
+    /// (history-and-alerts.md, item 3; Koha: `ModSerialStatus` and `DelIssue` skip them
+    /// under `manualhistory`).
     fn write_lists(&self, lists: &HistoryLists) -> Result<(), Failed> {
+        if self.manual_history {
+            return Ok(());
+        }
+        self.store_lists(lists)
+    }
+
+    fn store_lists(&self, lists: &HistoryLists) -> Result<(), Failed> {
         self.connection
             .execute(
                 "INSERT INTO subscription_history (subscription_id, received, missing)
@@ -501,6 +612,12 @@ impl<'c> Receiving<'c> {
     }
 }
 
+#[path = "serial_claim_store.rs"]
+mod claims;
+#[path = "koha_serial_issues.rs"]
+mod koha;
+#[path = "serial_late_run.rs"]
+mod late;
 #[path = "serial_issue_runs.rs"]
 mod runs;
 
@@ -534,7 +651,8 @@ fn optional_date(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Date>>
 
 /// The columns [`issue`] reads.
 const ISSUE_COLUMNS: &str = "SELECT id, status, planned, published, in_unit, value_x, value_y,
-         value_z, number, published_on, note, row_version
+         value_z, number, published_on, note, row_version,
+         (SELECT count(*) FROM serial_items WHERE serial_items.issue_id = serial_issues.id)
      FROM serial_issues";
 
 fn issue(row: &Row<'_>) -> rusqlite::Result<Issue> {
@@ -549,6 +667,7 @@ fn issue(row: &Row<'_>) -> rusqlite::Result<Issue> {
         published_on: row.get(9)?,
         note: row.get(10)?,
         row_version: row.get(11)?,
+        items: row.get(12)?,
     })
 }
 

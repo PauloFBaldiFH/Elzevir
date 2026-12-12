@@ -16,9 +16,10 @@ use elzevir_app::patrons::PatronCommand;
 use elzevir_app::serials::{SerialCommand, SerialSettings};
 use elzevir_app::subscriptions::{
     SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionOutput,
-    SubscriptionRefusal, Subscriptions, SwitchMissing,
+    SubscriptionRefusal, Subscriptions, SwitchMissing, UnmappedTypes,
 };
-use elzevir_domain::catalog::MatchRule;
+use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput};
+use elzevir_domain::catalog::{MatchRule, PolicyId};
 use elzevir_domain::serial::numbering::CalendarNames;
 use elzevir_domain::serial::prediction::Length;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -31,7 +32,8 @@ const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sq
 
 /// A monthly frequency and a numbering pattern; subscription 1 receives record 501 at
 /// branch `CTR`, shelved at `PER` in collection `REV`, where the counters stand at 7 after
-/// three issues of 12; 2 names record 999, which did not come; 3 names branch `ZZZ`,
+/// three issues of 12, its new Items of item type `PERIOD` (a switched policy) and its
+/// previous issues of `ANTIGO` (none); 2 names record 999, which did not come; 3 names branch `ZZZ`,
 /// which the library does not have; 4 has no frequency.
 const SERIALS: &str = "
 CREATE TABLE `subscription_frequencies` (`id` int, `description` mediumtext,
@@ -54,16 +56,16 @@ CREATE TABLE `subscription` (`subscriptionid` int, `biblionumber` int,
   `innerloop2` int, `innerloop3` int, `countissuesperunit` int, `firstacquidate` date,
   `startdate` date, `numberlength` int, `weeklength` int, `monthlength` int,
   `enddate` date, `graceperiod` int, `irregularity` mediumtext, `skip_serialseq` tinyint,
-  `closed` int);
+  `closed` int, `itemtype` varchar(10), `previousitemtype` varchar(10));
 INSERT INTO `subscription` VALUES
   (1,501,'CTR','PER','REV',1,'050 R454','Na hemeroteca.',NULL,7,1,'pt-BR',7,NULL,NULL,
-   0,0,0,1,'2026-01-15','2026-01-15',12,0,0,'2027-01-15',5,'',0,0),
+   0,0,0,1,'2026-01-15','2026-01-15',12,0,0,'2027-01-15',5,'',0,0,'PERIOD','ANTIGO'),
   (2,999,'CTR',NULL,NULL,0,NULL,NULL,NULL,7,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0),
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL),
   (3,501,'ZZZ',NULL,NULL,0,NULL,NULL,NULL,7,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0),
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL),
   (4,501,'CTR',NULL,NULL,0,NULL,NULL,NULL,NULL,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0);
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL);
 ";
 
 fn the_plan() -> KohaPlan {
@@ -101,7 +103,9 @@ fn institution(plan: &KohaPlan) -> (tempfile::TempDir, ElzevirStore, Connection)
     let db = Connection::open(path).unwrap();
     db.execute_batch(
         "INSERT INTO works (id, title) VALUES (1, 'Revista do vale');
-         INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Revista do vale');",
+         INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Revista do vale');
+         INSERT INTO circulation_policies (id, name) VALUES (30, 'Periódicos');
+         INSERT INTO koha_codes (kind, local_id, code) VALUES (4, 30, 'PERIOD');",
     )
     .unwrap();
     db.execute(
@@ -145,7 +149,12 @@ fn a_koha_subscription_comes_where_its_counters_stand() {
     let (_dir, store, db) = institution(&plan);
     let outcomes = switch(&store, &plan);
     let [
-        (1, Ok(SubscriptionOutput::Switched { id, again: false })),
+        (
+            1,
+            Ok(SubscriptionOutput::Switched {
+                id, again: false, ..
+            }),
+        ),
         ..,
     ] = outcomes.as_slice()
     else {
@@ -226,6 +235,129 @@ fn a_koha_subscription_comes_where_its_counters_stand() {
         ),
         1
     );
+}
+
+#[test]
+fn koha_item_types_become_the_policies_of_new_items_and_previous_issues() {
+    let plan = the_plan();
+    let (_dir, store, _db) = institution(&plan);
+    let outcomes = switch(&store, &plan);
+    let [
+        (
+            1,
+            Ok(SubscriptionOutput::Switched {
+                id,
+                again: false,
+                unmapped,
+                vendor_missing: false,
+            }),
+        ),
+        ..,
+    ] = outcomes.as_slice()
+    else {
+        panic!("subscription 1 comes, got {outcomes:?}");
+    };
+    let draft = store.subscription(*id).unwrap().unwrap().draft;
+    assert_eq!(draft.item_policy, Some(PolicyId(30)), "PERIOD is a policy");
+    assert_eq!(draft.previous_policy, None, "ANTIGO names no policy");
+    assert_eq!(
+        *unmapped,
+        UnmappedTypes {
+            new_items: false,
+            previous_issues: true
+        },
+        "the report lists ANTIGO"
+    );
+}
+
+/// The plan with subscription 1 naming Koha vendor `vendor`; the dump has vendor 7,
+/// inactive (docs/specs/acquisitions/vendors.md, item 13).
+fn plan_naming_vendor(vendor: u64) -> KohaPlan {
+    let serials = SERIALS
+        .replace(
+            "`previousitemtype` varchar(10));",
+            "`previousitemtype` varchar(10), `aqbooksellerid` int);",
+        )
+        .replace(
+            "'PERIOD','ANTIGO')",
+            &format!("'PERIOD','ANTIGO',{vendor})"),
+        )
+        .replace("0,0,NULL,NULL)", "0,0,NULL,NULL,NULL)");
+    let vendors = "CREATE TABLE `aqbooksellers` (`id` int, `name` longtext, `active` tinyint(4));
+INSERT INTO `aqbooksellers` VALUES (7,'Agência Fictícia',0);";
+    plan(
+        format!("{PATRONS}\n{serials}\n{vendors}").as_bytes(),
+        date(2026, 12, 11),
+        &TimeZone::UTC,
+    )
+    .unwrap()
+}
+
+/// Switches the plan's vendors, answering the Elzevir number of each.
+fn switch_vendors(store: &ElzevirStore, plan: &KohaPlan) -> Vec<VendorId> {
+    plan.vendors_batch()
+        .0
+        .vendors
+        .into_iter()
+        .map(|vendor| {
+            match submit(
+                store,
+                WriteCommand::Vendors(VendorCommand::MigrateKoha(Box::new(vendor))),
+            ) {
+                WriteOutput::Vendors(VendorOutput::Switched { id, .. }) => id,
+                other => panic!("expected a switched vendor, got {other:?}"),
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_koha_subscription_keeps_its_switched_vendor_even_inactive() {
+    let plan = plan_naming_vendor(7);
+    let (_dir, store, _db) = institution(&plan);
+    let [vendor] = switch_vendors(&store, &plan)[..] else {
+        panic!("one vendor comes");
+    };
+    let outcomes = switch(&store, &plan);
+    let Some((
+        1,
+        Ok(SubscriptionOutput::Switched {
+            id,
+            vendor_missing: false,
+            ..
+        }),
+    )) = outcomes.first()
+    else {
+        panic!("subscription 1 comes with its vendor, got {outcomes:?}");
+    };
+    let draft = store.subscription(*id).unwrap().unwrap().draft;
+    assert_eq!(draft.vendor, Some(vendor));
+    let (_, read) = plan.subscriptions_batch();
+    assert!(
+        read.left_out.is_empty(),
+        "the vendor is no longer listed as not kept: {:?}",
+        read.left_out
+    );
+}
+
+#[test]
+fn a_vendor_that_did_not_come_leaves_the_subscription_without_one() {
+    let plan = plan_naming_vendor(8);
+    let (_dir, store, _db) = institution(&plan);
+    switch_vendors(&store, &plan);
+    let outcomes = switch(&store, &plan);
+    let Some((
+        1,
+        Ok(SubscriptionOutput::Switched {
+            id,
+            vendor_missing: true,
+            ..
+        }),
+    )) = outcomes.first()
+    else {
+        panic!("subscription 1 comes without its vendor, got {outcomes:?}");
+    };
+    assert_eq!(store.subscription(*id).unwrap().unwrap().draft.vendor, None);
 }
 
 #[test]

@@ -1716,6 +1716,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1754,10 +1755,12 @@ dependencies = [
  "elzevir-app",
  "elzevir-domain",
  "serde_json",
+ "ttf-parser",
  "typst",
  "typst-assets",
  "typst-layout",
  "typst-pdf",
+ "typst-svg",
 ]
 
 [[package]]

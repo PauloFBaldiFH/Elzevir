@@ -13,13 +13,15 @@ use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::serials::{Frequency, Pattern, SerialSettings};
 use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::{
-    InstanceHeading, Subscription, SubscriptionCommand, SubscriptionDraft, SubscriptionId,
-    SubscriptionLanguage, SubscriptionOutput, SubscriptionRefusal, Subscriptions,
+    HistorySettings, InstanceHeading, Subscription, SubscriptionCommand, SubscriptionDraft,
+    SubscriptionId, SubscriptionLanguage, SubscriptionOutput, SubscriptionRefusal, Subscriptions,
     SubscriptionsError,
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, SublocationId};
+use elzevir_app::vendors::{VendorId, VendorLine};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use elzevir_domain::serial::RowState;
 use elzevir_domain::serial::frequency::{Count, FrequencyRule, TimeUnit};
+use elzevir_domain::serial::history::MAX_ISSUE_COUNT;
 use elzevir_domain::serial::numbering::Slot;
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::{
@@ -93,6 +95,16 @@ fn authorize(
     ))
 }
 
+/// The history settings as typed (history-and-alerts.md, items 2 and 5).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct HistoryFields {
+    /// Whether the history is kept by hand.
+    manual: bool,
+    /// The counts of latest issues, as typed.
+    staff_count: String,
+    opac_count: String,
+}
+
 /// The form as typed: every field as text, so that a refused form comes back as it was.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Fields {
@@ -103,9 +115,13 @@ struct Fields {
     sublocation: String,
     collection: String,
     adds_items: bool,
+    item_policy: String,
+    previous_policy: String,
+    vendor: String,
     call_number: String,
     note: String,
     staff_note: String,
+    history: HistoryFields,
     frequency: String,
     pattern: String,
     counters_for: String,
@@ -139,6 +155,23 @@ fn slot_name(slot: Slot) -> &'static str {
 
 fn shown_date(date: Option<Date>) -> String {
     date.map(|date| date.to_string()).unwrap_or_default()
+}
+
+fn shown_count(count: Option<u8>) -> String {
+    count.map(|count| count.to_string()).unwrap_or_default()
+}
+
+/// A count of latest issues as typed: none when empty, `Err` when it is not 1 to
+/// [`MAX_ISSUE_COUNT`] (history-and-alerts.md, item 5).
+fn count_of(text: &str) -> Result<Option<u8>, ()> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    match text.parse::<u8>() {
+        Ok(count) if (1..=MAX_ISSUE_COUNT).contains(&count) => Ok(Some(count)),
+        _ => Err(()),
+    }
 }
 
 fn length_fields(length: Option<Length>) -> (String, &'static str) {
@@ -179,9 +212,15 @@ impl Fields {
                 "sublocation" => fields.sublocation = value,
                 "collection" => fields.collection = value,
                 "adds_items" => fields.adds_items = true,
+                "item_policy" => fields.item_policy = value,
+                "previous_policy" => fields.previous_policy = value,
+                "vendor" => fields.vendor = value,
                 "call_number" => fields.call_number = value,
                 "note" => fields.note = value,
                 "staff_note" => fields.staff_note = value,
+                "manual_history" => fields.history.manual = true,
+                "staff_issue_count" => fields.history.staff_count = value,
+                "opac_issue_count" => fields.history.opac_count = value,
                 "frequency" => fields.frequency = value,
                 "pattern" => fields.pattern = value,
                 "counters_for" => fields.counters_for = value,
@@ -239,9 +278,23 @@ impl Fields {
                 .map(|id| id.0.to_string())
                 .unwrap_or_default(),
             adds_items: draft.adds_items,
+            item_policy: draft
+                .item_policy
+                .map(|id| id.0.to_string())
+                .unwrap_or_default(),
+            previous_policy: draft
+                .previous_policy
+                .map(|id| id.0.to_string())
+                .unwrap_or_default(),
+            vendor: draft.vendor.map(|id| id.0.to_string()).unwrap_or_default(),
             call_number: terms.call_number.clone().unwrap_or_default(),
             note: terms.note.clone().unwrap_or_default(),
             staff_note: terms.staff_note.clone().unwrap_or_default(),
+            history: HistoryFields {
+                manual: draft.history.manual,
+                staff_count: shown_count(draft.history.staff_count),
+                opac_count: shown_count(draft.history.opac_count),
+            },
             frequency: draft.frequency.0.to_string(),
             pattern: draft.pattern.0.to_string(),
             counters_for: draft.pattern.0.to_string(),
@@ -367,6 +420,9 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         SubscriptionRefusal::UnknownBranch => "branch",
         SubscriptionRefusal::SublocationOfAnotherBranch => "sublocation",
         SubscriptionRefusal::CollectionOfAnotherBranch => "collection",
+        SubscriptionRefusal::UnknownPolicy => "item_policy",
+        SubscriptionRefusal::UnknownPreviousPolicy => "previous_policy",
+        SubscriptionRefusal::UnknownVendor | SubscriptionRefusal::InactiveVendor => "vendor",
         SubscriptionRefusal::UnknownFrequency | SubscriptionRefusal::RetiredFrequency => {
             "frequency"
         }
@@ -376,7 +432,9 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         | SubscriptionRefusal::Stale
         | SubscriptionRefusal::UnknownInstance
         | SubscriptionRefusal::HasIssues { .. }
-        | SubscriptionRefusal::NotSwitched(_) => "form",
+        | SubscriptionRefusal::NotSwitched(_)
+        | SubscriptionRefusal::BadIssueCount
+        | SubscriptionRefusal::History(_) => "form",
     }
 }
 
@@ -395,6 +453,7 @@ struct Settings {
     frequencies: Vec<Frequency>,
     patterns: Vec<Pattern>,
     codes: CodeLists,
+    vendors: Vec<VendorLine>,
 }
 
 /// The frequency chosen, among those the lists hold.
@@ -477,6 +536,7 @@ fn draft(t: &I18n, fields: &Fields, settings: &Settings) -> Result<SubscriptionD
             refusals.add(terms_field(refusal), t.get(refusal.message_key()));
         }
     });
+    let history = history_settings(t, fields, &mut refusals);
     match (instance, branch, frequency, pattern, terms) {
         (Some(instance), Some(branch), Some(frequency), Some(pattern), Ok(terms))
             if refusals.0.is_empty() =>
@@ -487,13 +547,35 @@ fn draft(t: &I18n, fields: &Fields, settings: &Settings) -> Result<SubscriptionD
                 sublocation: id_of(&fields.sublocation).map(SublocationId),
                 collection: id_of(&fields.collection).map(CollectionId),
                 adds_items: fields.adds_items,
+                item_policy: id_of(&fields.item_policy).map(PolicyId),
+                previous_policy: id_of(&fields.previous_policy).map(PolicyId),
+                vendor: id_of(&fields.vendor).map(VendorId),
                 frequency: frequency.id,
                 pattern: pattern.id,
                 language: SubscriptionLanguage::from_tag(fields.language.trim()),
                 terms,
+                history,
             })
         }
         _ => Err(refusals),
+    }
+}
+
+/// The history settings typed, with a refusal beside each count out of range.
+fn history_settings(t: &I18n, fields: &Fields, refusals: &mut Refusals) -> HistorySettings {
+    let mut count = |field: &'static str, text: &str| {
+        count_of(text).unwrap_or_else(|()| {
+            refusals.add(
+                field,
+                t.get(SubscriptionRefusal::BadIssueCount.message_key()),
+            );
+            None
+        })
+    };
+    HistorySettings {
+        manual: fields.history.manual,
+        staff_count: count("staff_issue_count", &fields.history.staff_count),
+        opac_count: count("opac_issue_count", &fields.history.opac_count),
     }
 }
 
@@ -565,6 +647,29 @@ fn choice(value: String, label: String, selected: bool) -> ContentChoice {
     }
 }
 
+/// The vendors offered: the active ones, and the one chosen, marked when inactive
+/// (docs/specs/acquisitions/vendors.md, item 11).
+fn vendors(t: &I18n, vendors: &[VendorLine], chosen: &str) -> Vec<ContentChoice> {
+    vendors
+        .iter()
+        .filter_map(|vendor| {
+            let value = vendor.id.0.to_string();
+            let selected = value == chosen.trim();
+            if vendor.active {
+                Some(choice(value, vendor.name.clone(), selected))
+            } else if selected {
+                let label = t.get_texts(
+                    "subscription-page-vendor-inactive",
+                    &[("name", &vendor.name)],
+                );
+                Some(choice(value, label, true))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
 /// The rows offered: in use, or the one already chosen (item 23.4).
 fn offered<T>(
     rows: &[T],
@@ -584,7 +689,7 @@ fn offered<T>(
 }
 
 /// `places` under their branches' names, in the branches' order.
-fn grouped<Id: Copy>(
+pub(super) fn grouped<Id: Copy>(
     codes: &CodeLists,
     places: &[Place<Id>],
     chosen: &str,
@@ -611,7 +716,20 @@ fn grouped<Id: Copy>(
         .collect()
 }
 
-fn branches(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
+/// The circulation policies, for the policies of new Items and of previous issues.
+pub(super) fn policies(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
+    codes
+        .policies
+        .iter()
+        .map(|policy| {
+            let value = policy.id.0.to_string();
+            let selected = value == chosen.trim();
+            choice(value, policy.name.clone(), selected)
+        })
+        .collect()
+}
+
+pub(super) fn branches(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
     codes
         .branches
         .iter()
@@ -717,9 +835,15 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
             |id: CollectionId| id.0,
         ),
         adds_items: fields.adds_items,
+        item_policies: policies(&settings.codes, &fields.item_policy),
+        previous_policies: policies(&settings.codes, &fields.previous_policy),
+        vendors: vendors(t, &settings.vendors, &fields.vendor),
         call_number: fields.call_number.clone(),
         note: fields.note.clone(),
         staff_note: fields.staff_note.clone(),
+        manual_history: fields.history.manual,
+        staff_count: fields.history.staff_count.clone(),
+        opac_count: fields.history.opac_count.clone(),
         frequencies: offered(
             &settings.frequencies,
             &fields.frequency,
@@ -756,11 +880,17 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
 async fn settings(state: &AppState, ports: &Ports) -> Result<Settings, Box<Response>> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let serials = Arc::clone(&ports.settings);
+    let vendor_port = state.vendors.clone();
     let read = tokio::task::spawn_blocking(move || {
         Some(Settings {
             frequencies: serials.frequencies().ok()?,
             patterns: serials.patterns().ok()?,
             codes: catalog.codes().ok()?,
+            // A server without the vendor registry offers no vendor.
+            vendors: match vendor_port {
+                Some(port) => port.vendors().ok()?,
+                None => Vec::new(),
+            },
         })
     });
     read.await
@@ -1021,7 +1151,11 @@ async fn apply(
             (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response(),
         ))),
         Ok(
-            Ok(SubscriptionOutput::Deleted | SubscriptionOutput::Switched { .. })
+            Ok(
+                SubscriptionOutput::Deleted
+                | SubscriptionOutput::HistorySaved
+                | SubscriptionOutput::Switched { .. },
+            )
             | Err(SubscriptionsError::Unavailable(_)),
         )
         | Err(_) => Err(Err(Box::new(

@@ -10,7 +10,7 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::ConversionError;
-use elzevir_app::reports::catalog::{Field, IntegerComparison, InventorySource};
+use elzevir_app::reports::catalog::{IntegerComparison, InventorySource};
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
@@ -114,6 +114,9 @@ fn screen<'a>(
         grain_label: match source {
             InventorySource::Inventory => "studio-grain",
             InventorySource::Bibliographic => "studio-bibliographic-grain",
+            InventorySource::Agents => "studio-agent-grain",
+            InventorySource::Hubs => "studio-hub-grain",
+            InventorySource::WorkSubjects => "studio-assignment-grain",
             InventorySource::Works => "studio-work-grain",
             InventorySource::Instances => "studio-instance-grain",
             InventorySource::Contributions => "studio-contribution-grain",
@@ -122,14 +125,24 @@ fn screen<'a>(
             .fields()
             .iter()
             .copied()
-            .map(Field::dictionary_entry)
+            .map(|field| {
+                let (name, label) = source.dictionary_entry(field);
+                (name, label, source.nullable(field))
+            })
             .collect(),
         subject_filter: source
             .supports_subject_filter()
             .then_some(("has_any_subject", "studio-has-any-subject")),
         comparisons: IntegerComparison::ALL
-            .map(|op| (op.block, op.label, op.symbol))
-            .to_vec(),
+            .into_iter()
+            .filter(|op| {
+                source
+                    .fields()
+                    .iter()
+                    .any(|&field| op.accepts(source, field))
+            })
+            .map(|op| (op.block, op.label, op.symbol, op.presence))
+            .collect(),
         library: Vec::new(),
         show_library: false,
         copy_source: None,

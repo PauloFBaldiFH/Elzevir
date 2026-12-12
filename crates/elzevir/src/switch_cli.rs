@@ -195,7 +195,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     Ok(())
 }
 
-/// The covers, the serial patterns, the purchase suggestions, the saved searches and the
+/// The covers, the vendors, the serial patterns, the purchase suggestions, the saved searches and the
 /// digital files, after the catalog (items 9 and 9a).
 fn migrate_files(
     store: &Arc<ElzevirStore>,
@@ -209,6 +209,18 @@ fn migrate_files(
     report.push(step("covers", started.elapsed()));
     report.push(crate::koha_covers_cli::report(&covers, &covers_read));
 
+    let (vendors, vendors_read) =
+        crate::koha_vendors_cli::migrate(store, plan).map_err(|e| format!("vendors: {e}"))?;
+    report.push(crate::koha_vendors_cli::report(&vendors, &vendors_read));
+
+    let (lists, lists_read) =
+        crate::koha_lists_cli::migrate(store, plan).map_err(|e| format!("lists: {e}"))?;
+    report.push(crate::koha_lists_cli::report(&lists, &lists_read));
+
+    let (print, print_read) = crate::koha_print_settings_cli::migrate(store, plan)
+        .map_err(|e| format!("label and card templates: {e}"))?;
+    report.push(crate::koha_print_settings_cli::report(&print, &print_read));
+
     let (serials, serials_read) = crate::koha_serials_cli::migrate(store, plan)
         .map_err(|e| format!("serial frequencies and patterns: {e}"))?;
     report.push(crate::koha_serials_cli::report(&serials, &serials_read));
@@ -219,6 +231,9 @@ fn migrate_files(
         &subscriptions,
         &subscriptions_read,
     ));
+    let (issues, issues_read) =
+        crate::koha_issues_cli::migrate(store, plan).map_err(|e| format!("serial issues: {e}"))?;
+    report.push(crate::koha_issues_cli::report(&issues, &issues_read));
 
     // Checked before the first write by `run`.
     let names = crate::koha_currencies_cli::names(&args.currencies)?;

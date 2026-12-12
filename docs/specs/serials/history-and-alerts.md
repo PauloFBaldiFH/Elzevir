@@ -1,0 +1,188 @@
+# Collection history and new-issue alerts
+
+> Status: task 10.5 ([doc 03](../../architecture/03-reconstruction-strategy.md), Phase 10), approved by Paulo on 2026-12-06 (PR #536); this specification is proposed. Koha 26.05.05: `C4::Serials::GetSubscriptionHistoryFromSubscriptionId`, `ModSubscriptionHistory`, `NewSubscription` (the history row), `ModSerialStatus`, `NewIssue` and `DelIssue` (the lists under `manualhistory`), `GetLatestSerials`, `GetFullSubscriptionsFromBiblionumber`, `PrepareSerialsData`, `GetSubscriptionsFromBiblionumber`, `serials/subscription-history.pl`, `serials/subscription-detail.pl` (its "Summary" tab), `serials/viewalerts.pl`, `catalogue/detail.pl` and `opac/opac-detail.pl` (their subscriptions tab), `opac/opac-serial-issues.pl` (the simplified and full views), `opac/opac-alert-subscribe.pl`, `opac/opac-alert-subscriptions.pl`, `Koha::Subscription::subscribers`, `add_subscriber` and `remove_subscriber`, `Koha::Patron::alert_subscriptions`, `C4::Letters::SendAlerts` (type `issue`), the `subscriptionhistory` and `alert` tables, the letter `SERIAL_ALERT`, and the preferences `StaffSerialIssueDisplayCount`, `OPACSerialIssueDisplayCount`, `SubscriptionHistory` and `opacSerialDefaultTab`.
+>
+> Delivered in parts:
+> - **10.5a, the history** (items 1 to 17):
+>   - a1: the model, storage and staff screens (items 1 to 8);
+>   - a2: the staff record and the OPAC (items 9 to 13);
+>   - a3: the switch and Koha's preferences (items 14 and 15), then the proof on the oracle (items 16 and 17).
+> - **10.5b, alerts** (items 18 to 31):
+>   - b1: the requests, the OPAC and staff screens and privacy (items 18 to 25);
+>   - b2: sending on arrival, the switch of `alert`, and the proof (items 26 to 31).
+> - **10.5c, the boundary** (section 3, item 32): `852`/`866` and RDF, exported and imported back (Paulo's choice, 2026-12-11).
+
+A subscription keeps a **history**: when it started and ended for the library, which issues came and which are missing, and a note for staff and one for the public. Koha keeps it in `subscriptionhistory`, one row per subscription. Receiving already writes the received and missing lists ([receiving](receiving.md), items 9 to 11). This task adds the rest of the history, shows it to staff and on the OPAC, and lets a patron ask to be told when a new issue arrives.
+
+## 1. History (10.5a)
+
+### The model (a1)
+
+1. **What a history holds.** Each subscription has one history with:
+   - a start date, which is the subscription's start date when the subscription is created (Koha's `NewSubscription` writes `histstartdate` from `startdate`);
+   - an optional end date (`histenddate`; Koha never fills it by itself);
+   - the received and missing lists of [receiving](receiving.md), item 9;
+   - an optional note for staff (`librariannote`) and an optional note for the public (`opacnote`), each up to 2,000 characters, as the subscription's own notes ([subscriptions](subscriptions.md)).
+
+   A subscription made before this task reads its history start as its start date. The end date may not come before the start date.
+2. **Manual history.** A subscription may keep its history by hand (Koha's `manualhistory`, off by default). The subscription form has the box, and the subscription page says whether it is on.
+3. **What manual history stops.** With manual history on, changing or deleting issues leaves both lists as they are (Koha's `ModSerialStatus` and `DelIssue` skip them).
+
+   An issue added by staff that the subscription did not expect ([receiving](receiving.md), item 12) still adds its number to the lists, as Koha's `NewIssue` ignores `manualhistory`. This is kept for parity, so the lists match Koha's after the same steps.
+4. **Editing the history.** Staff who may edit subscriptions (`edit_subscriptions`, Koha's `serials.edit_subscription`) edit the history on its own form: the two dates, the two lists and the two notes.
+
+   A leading `; ` is removed from each list and from the public note, as Koha's `ModSubscriptionHistory` does. Each list is kept up to 100,000 characters (Koha's `longtext` has no practical limit); a longer one is refused with the form kept as typed.
+
+   The form is open whether manual history is on or off, as Koha's page is. With manual history off, the form says that receiving will keep adding to the lists.
+5. **How many issues are shown.** Two settings in `elzevir.toml` say how many of the latest issues each view shows:
+   - `[serials] staff_issue_count`, for the staff record;
+   - `[opac] serial_issue_count`, for the OPAC record.
+
+   Each is 3 by default (Koha's `StaffSerialIssueDisplayCount` and `OPACSerialIssueDisplayCount`) and may be 1 to 100. A subscription may set its own count for each view, 1 to 100, in its form (Koha's `staffdisplaycount` and `opacdisplaycount`); an empty field uses the setting.
+6. **The latest issues** are the subscription's issues that arrived or are missing in any of the missing states, newest published date first, up to the count. An issue without a published date comes last. Koha: `GetLatestSerials`, whose `ORDER BY publisheddate DESC` also puts `NULL` last in MySQL.
+7. **Storage.** One migration adds the two dates and the two notes to `subscription_history`, with the subscription's start date as the start of every history it holds, and adds to `subscriptions` the manual history flag and the two counts. A subscription with no history row yet (one that never received an issue) reads an empty history that starts on its start date; the row is written by the first change or edit, so the Koha switch of issues still finds no history to keep ([receiving](receiving.md), item 24).
+8. **The staff screens.** The subscription page (`/equipe/periodicos/assinaturas/{id}`) gets a "History" block:
+   - the history's dates, with "to: current" when there is no end date;
+   - both lists in full;
+   - both notes;
+   - whether manual history is on;
+   - for staff who may edit, a link to the history form (`/equipe/periodicos/assinaturas/{id}/historico`).
+
+   A refused form keeps what was typed and says why.
+
+### The staff record and the OPAC (a2)
+
+9. **The staff record.** For staff with the staff interface, an Instance page (`/equipe/acervo/instancia/{id}`) with subscriptions shows a "Subscriptions" section (Koha's `catalogue/detail.pl` subscriptions tab). Each subscription shows:
+   - its branch, shelving place and call number;
+   - whether it is closed;
+   - its staff note and the history's staff note;
+   - the missing list;
+   - the latest issues (item 6): number, published date and "published on" text, planned date, state and note;
+   - a link to the subscription page.
+10. **The OPAC record.** A record with subscriptions shows a "Subscriptions" section on the OPAC (Koha's `opac-detail.pl` tab). It says how many subscriptions the title has. Each subscription shows:
+    - its branch, shelving place and call number;
+    - "closed" when it is closed;
+    - its public note;
+    - "Subscription from {start} to {end}", or "to: current" without an end date;
+    - the missing list;
+    - the history's public note;
+    - the latest issues, by item 6 with the OPAC's count: number, published date, "published on" text, planned date (Koha's "Received date"), state and the issue's note;
+    - the alert button (item 20).
+
+    The staff note, the history's staff note and the received list do not appear, as in Koha's tab. Issue states read in the OPAC's language with the same words as the staff list.
+11. **All issues on the OPAC** (`/record/{id}/issues`, Koha's `opac-serial-issues.pl`, linked as "More details" under the section). The page has two parts, one above the other:
+    - **The summary, per subscription** (Koha's simplified view): branch, shelving place, public note, the history dates as "The first subscription was started on …" and, with an end date, "The subscription ended on …", the received list as "Available issues", the missing list as "Unavailable issues", the history's public note as "Issues summary", and the alert button.
+    - **Every issue by year** (Koha's full view): the years of the issues, newest first, each a section with its issues in Koha's order. That order is by year of the published date (or the planned date without one), then that date descending; issues without either date are left out, as Koha's `manage` group is dropped.
+
+      Each row shows the published date, or the "published on" text when there is one; the branch; the shelving place; the note; the planned date ("Date received") only when the issue arrived; the number; the state; and which subscription, when the title has more than one.
+
+      The newest year is open and the others are collapsed, using `<details>` with no script.
+12. **The preference that picks a view** (`SubscriptionHistory`, simplified by default) has no equivalent, since the page shows both. `opacSerialDefaultTab` has none either: the OPAC record shows its sections one under the other, with no tabs. Both are recorded as "fixed" in `tools/sysprefs-triage.json`, with this reason.
+13. **Visibility.** The OPAC shows the subscriptions of a record the OPAC shows ([OPAC visibility](../catalog/opac-visibility.md)). A record with no subscriptions shows no section and its issues page answers 404.
+
+### The switch, Koha's preferences and the proof (a3)
+
+14. **The switch** brings, with the history of [receiving](receiving.md), item 24.4, the history's dates and notes (`histstartdate`, `histenddate`, `opacnote`, `librariannote`) and the subscription's `manualhistory`, `staffdisplaycount` and `opacdisplaycount`.
+
+    A note over 2,000 characters is cut and counted. A count of 0 or empty uses the setting, as Koha treats a false value. A count over 100 becomes 100 and is counted.
+
+    The report stops listing these values as "not kept" ([subscriptions](subscriptions.md), item 26; [receiving](receiving.md), item 24.4).
+15. **Koha's preferences.** `import-koha-prefs` maps `StaffSerialIssueDisplayCount` and `OPACSerialIssueDisplayCount` to the two settings of item 5 when each is a whole number from 1 to 100. Otherwise it reports the value in `koha_legacy`, as the other preferences do ([Koha preferences](../migration/koha-preferences.md)).
+16. **The proof on the oracle.** A recorder in `tools/koha-parity/` creates fictional subscriptions in a transaction that is rolled back. Its steps:
+    - one subscription with manual history and one without;
+    - received, missing (each reason), not issued, late and deleted issues, plus an issue added by hand;
+    - an edit of the history through `ModSubscriptionHistory`.
+
+    It records, for each subscription: the history row, `GetLatestSerials` with counts 1, 3 and 50, and `PrepareSerialsData` over `GetFullSubscriptionsFromBiblionumber` (years and order). The replay test drives the same steps in Elzevir and compares the lists, the latest issues and the years with their order. The recorder restores every `AUTO_INCREMENT` it moved.
+17. If the oracle is unavailable when part a3 needs it, the work stops and Paulo is told, as the project's oracle rule says.
+
+## 2. New-issue alerts (10.5b)
+
+### The requests (b1)
+
+18. **Which subscriptions offer alerts.** A subscription offers alerts when its form's box "Patrons may ask to be told of new issues" is on (off by default). Koha offers them when the subscription names a letter (`subscription.letter`, usually `SERIAL_ALERT`); Elzevir has one notice text for all subscriptions (item 27), so a box replaces the choice of letter.
+19. **A request** ties one patron to one subscription, at most once (Koha's `alert` row with `type = 'issue'`, whose `externalid` is the subscription). It records when it was made.
+
+    Turning the box off keeps the requests, and they act again when it is turned back on. Koha likewise keeps `alert` rows when the letter is cleared, since `SendAlerts` is only skipped. Deleting the subscription deletes its requests.
+20. **On the OPAC.** On the record's section (item 10) and the issues page (item 11), each subscription that offers alerts shows one of these:
+    - for a signed-in patron without a request, "Tell me of new issues", which makes one after a confirmation page as Koha's;
+    - for a patron with a request, "You will be told of new issues" and "Stop telling me";
+    - for a visitor, "Sign in to be told of new issues".
+
+    The request goes through a confirmation page in the account (`/conta/avisos-de-fasciculos/pedir?assinatura={id}`, Koha's `opac-alert-subscribe.pl`). A visitor signs in first and comes back to it, since the sign-in leads back only to a page under `/conta/` ([OPAC lists](../opac/lists.md), item 19). The forms carry the CSRF token, and after confirming or stopping the patron goes back to the record or the account page they came from. A closed subscription still offers alerts, as Koha's.
+21. **In the patron's account** (`/conta/avisos-de-fasciculos`, Koha's `opac-alert-subscriptions.pl`). The page lists the patron's requests: the title, the branch, when the request was made, and a button to stop each.
+22. **For staff.** The subscription page shows how many patrons asked for alerts. Staff with the patrons permission see them listed, each with name and card number linking to the patron, as Koha's `viewalerts.pl`.
+
+    The patron's page shows their requests to staff with the patrons permission. Staff may remove one there, as a request the patron no longer wants. That is a command with an audit entry that names no patron data.
+23. **Writes.** One command, `serial_alerts.change`, with three actions:
+    - **Ask**: a patron for a subscription that offers alerts. A repeated request is no change; a subscription that does not offer them is refused.
+    - **Stop**: by the patron, or by staff.
+    - **Remove all of a patron's requests.**
+
+    The OPAC's writes are the patron's own, recorded with the patron as actor as other OPAC writes are. The audit entry keeps the subscription and the action, not the patron's name.
+24. **Privacy** ([LGPD](../circulation/lgpd.md)). Alert requests are personal data:
+    - anonymizing a patron deletes their requests;
+    - the patron's export carries them (title, branch and date);
+    - merging patrons moves the requests of the merged patron to the one kept, without duplicates.
+
+    Koha keeps `alert` rows on anonymization, since `anonymize` blanks columns of `borrowers` only, so this is a deviation recorded in section 4.
+25. **Limits.** A patron may have at most 500 requests, refused beyond that. A blocked, expired or debarred patron may still ask, as Koha does not check, since a request lends nothing.
+
+### Sending on arrival (b2)
+
+26. **When.** An alert goes to every requesting patron when the subscription's **expected** issue becomes **arrived** through a change of the receiving form or the list. Two conditions apply:
+    - the subscription offers alerts (item 18);
+    - no other expected issue remains, since the alert is part of predicting the next one.
+
+    This is Koha's place in `ModSerialStatus`: inside the block that creates the next expected issue, guarded by `status == ARRIVED && oldstatus != ARRIVED`.
+
+    Which cases send, following Koha's code path (the replay of item 31 proves each):
+    - an expected issue received as arrived sends;
+    - "generate next" with a count of arrived issues sends once for each expected issue it marks arrived, since Koha's `cud-gennext` calls `ModSerialStatus` with state 2 ([receiving](receiving.md), item 15);
+    - "generate next" that marks the expected issue late sends nothing;
+    - a late, claimed or missing issue that later arrives sends nothing, since its old state is not expected;
+    - an issue added by hand as arrived sends nothing, since Koha's `NewIssue` sends no alert.
+27. **The text.** One notice text, "New serial issue" (`SERIAL_ALERT`), editable on the Notices screen like the others ([notices](../circulation/notices.md)). Its placeholders are `{name}`, `{library}`, `{title}`, `{issue}` (the number as the list reads it, [receiving](receiving.md), item 16), `{published}` and `{branch}` (the subscription's).
+
+    Koha's default letter names `<<items.barcode>>`, which `SendAlerts` never fills, since it passes no `items` table. Elzevir has no barcode placeholder.
+28. **How it goes: message preferences.** Koha sends an e-mail directly to `notice_email_address`, with no message preference. In Elzevir the alert is an eighth message of [message preferences](../circulation/message-preferences.md), "new serial issue" (no digest, no days), with the patron's transports: e-mail, mobile or both.
+
+    Without a preference it goes by e-mail, as Koha's always does. This is the same rule as the purchase suggestion message (item 1 there).
+
+    A transport the patron cannot get is queued as failed, as the checkout notice (items 10 and 19 there). The notices go out on the sender's next pass from the subscription's branch, and their short text for the phone follows item 21 there.
+29. **In the writer.** The notices are queued in the same transaction as the change that made the issue arrive, so a refused change queues nothing.
+30. **The switch** brings `alert` rows of type `issue` whose patron and subscription came. Others are counted and listed by Koha number. A subscription with a letter gets the box of item 18 on. The report lists the letter's code when it is not `SERIAL_ALERT`, so the library can copy its text by hand.
+31. **The proof on the oracle.** The recorder subscribes fictional patrons on a fictional subscription. It runs the cases of item 26, with `Koha::Email` overridden to record instead of send. It records who would get a notice at each step, and the replay compares them with Elzevir's queued notices. The rollback and the `AUTO_INCREMENT` restore are the same as in item 16.
+
+## 3. The boundary (10.5c)
+
+32. **The mapping.** Koha exports no holdings summary, so this part is an addition, not parity (doc 03). Paulo chose on 2026-12-11 to export and import it, with a round-trip test, over exporting only:
+    - **MARC.** One `852` and one `866` per subscription with a non-empty received list, linked by `$8` (`852 $8 1`, `866 $8 1.1`, then 2, 3 …).
+      - `852`: `$b` branch name, `$c` shelving place, `$h` call number.
+      - `866`, first indicator blank, second `0` (no standard notation): `$a` the received list, `$z` the history's public note, `$x` the history's staff note.
+      - The missing list is not exported. `866` states what the library holds, and MARC holdings have no subfield for gaps.
+    - **RDF.** One `bf:Item` per subscription on the Instance (`bf:itemOf`), with `bf:heldBy` (the branch), `bf:shelfMark` (the call number), `bf:enumerationAndChronology` (a `bf:EnumerationAndChronology` whose `rdfs:label` is the received list) and `bf:note` for the two notes, the staff one with `noteType` `internal`, as Item notes ([item batches](../catalog/item-batches.md), part a3). This is LC's `marc2bibframe2` reading of `852`/`866`.
+    - **Import.** An imported `852`/`866` pair attaches to an existing subscription of the same branch and Instance (its history start, received list and notes, when manual history is on). Without one, the pair is kept as the record's summary holdings, read-only, and exported again unchanged. The round-trip test is: export, import into an empty library, export again, with identical fields.
+
+## 4. Deviations from Koha
+
+- **Alerts by message preference** (item 28), not always by e-mail.
+- **Requests removed on anonymization** and carried by the export and the merge (item 24).
+- **One view of all issues** in place of the simplified/full preference, and no OPAC tabs (item 12).
+- **A box offers alerts** in place of choosing a letter per subscription (item 18).
+- **Display counts capped at 100** (item 5); Koha accepts any integer.
+
+## 5. Out of scope
+
+- Routing lists and routing notes (task 10.7).
+- Renewal, closing and the history end date set on closing (task 10.6; Koha sets none either).
+- Koha's `955` "serial collection" display in `opac-detail.pl`, which reads a local MARC field (`955 $r`, `$9`) and is not part of the subscription model; a record that has one keeps it as an ordinary field.
+- Alerts for anything but serial issues. Koha's `alert` table has other types in older versions; 26.05 uses `issue` only.
+
+## 6. Tests
+
+1. Domain: a leading `; ` is removed from the lists and the public note, and the end date may not precede the start date (item 4); manual history leaves the lists unchanged on change and delete, but not on an added issue (item 3).
+2. Store: the migration gives every subscription a history; the history form's command, with refusals (item 4); the latest issues' order, with issues that have no published date (item 6); alert requests, with a repeat, a refusal, the 500 limit, and deletion with the subscription (items 19 to 25); anonymization, export and merge (item 24); queued notices on arrival in the cases of item 26, and none after a refused change (item 29).
+3. Server: the subscription page's history block and form (item 8); the staff record's section (item 9); the OPAC section, the issues page with its years and its 404 (items 10, 11 and 13); the alert buttons for a visitor, a patron with and without a request, and the account page (items 20 and 21).
+4. Switch: the history's dates, notes and flags, and the cut and capped values (item 14); `alert` rows (item 30).
+5. Oracle: items 16 and 31.

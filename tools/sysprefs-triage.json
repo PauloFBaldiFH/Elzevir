@@ -384,8 +384,9 @@
       "nota": "1 becomes true. See docs/specs/opac/patron-account.md, item 50."
     },
     "autoBarcode": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "config",
+      "campo": "[catalog] auto_barcode",
+      "nota": "incremental only; other formats stay in [koha_legacy]. See docs/specs/serials/receiving.md, item 22.5."
     },
     "AutoClaimReturnStatusOnCheckin": {
       "destino": "revisar",
@@ -701,7 +702,7 @@
     },
     "ClaimsBccCopy": {
       "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "nota": "Staff accounts have no e-mail address, so there is no copy to send. See docs/specs/serials/late-issues.md, item 21."
     },
     "ClaimsLog": {
       "destino": "fixo",
@@ -1665,8 +1666,8 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "ListOwnershipUponPatronDeletion": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37."
     },
     "LoadCheckoutsTableDelay": {
       "destino": "revisar",
@@ -1701,8 +1702,9 @@
       "nota": "Koha default (ItemHomeLibrary with holdingbranch): charge for loss at the branch where the item is (lost-items.md, item 4)."
     },
     "makePreviousSerialAvailable": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] previous_issue_loanable",
+      "nota": "See docs/specs/serials/receiving.md, item 23."
     },
     "Mana": {
       "destino": "revisar",
@@ -2012,12 +2014,13 @@
       "nota": "Fixed off. Patrons cannot place future-dated holds in the OPAC (docs/specs/opac/patron-account.md)."
     },
     "OpacAllowPublicListCreation": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "Fixed off: patron lists are private and library lists are published by staff; the switch reports 1. See docs/specs/opac/lists.md, items 16 and 37."
     },
     "OpacAllowSharingPrivateLists": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] list_sharing",
+      "nota": "1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37."
     },
     "OPACAllowUserToChangeBranch": {
       "destino": "revisar",
@@ -3068,12 +3071,14 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "SerialsDefaultEmailAddress": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] claims_from",
+      "nota": "See docs/specs/serials/late-issues.md, item 18."
     },
     "SerialsDefaultReplyTo": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] claims_reply_to",
+      "nota": "See docs/specs/serials/late-issues.md, item 18."
     },
     "SerialsSearchResultsLimit": {
       "destino": "fora-v1",
@@ -3181,12 +3186,12 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "SpineLabelAutoPrint": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fora-v1",
+      "nota": "Printing a spine label at check-in or receipt is outside task 9.14 (labels-and-cards-study.md, section 9)."
     },
     "SpineLabelFormat": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "Fixed: the quick spine label prints with the library's default label design, whose elements replace this format (labels.md, item 66)."
     },
     "staffClientBaseURL": {
       "destino": "interface",
@@ -3654,8 +3659,8 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "virtualshelves": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "fixo",
+      "nota": "Fixed on: lists are always on; the switch reports 0. See docs/specs/opac/lists.md, item 37."
     },
     "WaitingNotifyAtCheckin": {
       "destino": "revisar",

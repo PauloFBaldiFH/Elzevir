@@ -219,3 +219,61 @@ ISBN matches. Use the ordinary catalog insertion, audit entity links and
 reindex effect. Store the field origins in the command audit and commit the
 receipt in that same savepoint. A failed receipt insert rolls back the
 catalog creation. An authorized replay discards its redundant audit entry.
+
+### Session-bound approval
+
+The staff session holds one immutable prepared command for native capture.
+A new review starts at revision one with a random 128-bit review ID. An edit
+names the previous ID and revision and issues a new confirmation ID. All
+revisions share the original ten-minute deadline. Idle session expiry,
+logout and loss of the cataloguing grant invalidate access. Each operation
+checks both staff permissions and the session's anti-forgery token.
+
+Preparation runs outside the session lock. Before installing the result,
+check the session and revision again, including whether a grant was revoked
+and restored during preparation. Render the catalog values, origins and
+ISBN matches from that installed revision. Approval freezes it under the
+same lock and returns the exact command to dispatch. A concurrent edit
+must win before the freeze or request fresh review. Retrying the approval
+returns the same command until expiry. Discard applies before dispatch.
+After a definitive writer result the server may release the frozen command;
+an ambiguous result keeps it available for retry. Login sessions and
+uncommitted previews are transient across a server restart.
+
+### Staff revision page
+
+A configured capture producer hands the trusted selection to
+`AppState::prepare_capture_page` using the staff request cookie and anti-forgery
+token. It receives the review URL after the session installs the exact revision.
+A GET on that URL shows the normalized Work title, typed and ordered contributions,
+ISBNs, origins and matching editions. The page and its actions use private,
+non-cacheable responses. The browser submits the revision URL and token.
+With local matches the operator must also tick the distinct-edition decision.
+
+Approval and discard are POST actions. A successful approval redirects to the
+created family. The committed command remains replayable if that response is
+lost, until another review replaces it or it expires. A 503 preserves the frozen
+command and renders a retry form. A definitive writer conflict closes the
+revision and asks for a fresh preview. Discard before dispatch returns to the
+catalog without calling the writer. These routes are enabled by installing
+the institution's capture writer on the web state.
+
+Inside the authorized preparation callback, the producer calls
+`CaptureReview::match_selection` to resolve the operator's field choices and
+query the institution catalog once using the normalized final ISBNs.
+A replacement or omission therefore changes the lookup keys. A catalog read
+failure leaves the previous revision available and reports temporary
+unavailability. Incomplete results cannot become a confirmation. The producer
+can inspect the returned matches and bind the decision to that same observation
+with `MatchedSelection::confirm`. The writer rechecks it at commit.
+
+### Selecting an ISBN from photographic evidence
+
+After authorization, the capture producer resolves the operator's zero-based
+choice against the ISBN list in the server-held transcription. Preserve the
+printed order. An empty list, an absent position, or an invalid ISBN at that
+position stops the operation before either read port is called. Search once
+for the canonical selected key. Keep the transcription together with the
+result page so selecting a local or external edition compares it with the
+same photographic evidence. A browser action must identify the current staff
+review as well as the position when the intake screen is connected.

@@ -1,0 +1,12 @@
+{% for host in hosts %}
+<div class="field-row host-entry">
+  <span class="field-label">{% if let Some(relationship) = host.relationship %}{{ relationship }}{% else %}{{ t.get("staff-field-in") }}{% endif %}</span>
+  <span class="field-value">{% if let Some(href) = host.href %}<a href="{{ href }}">{{ host.title }}</a>{% else %}{{ host.title }}{% endif %}{% if let Some(detail) = host.detail %} <span class="muted">· {{ detail }}</span>{% endif %}{% if let Some(place) = host.place %} <span class="host-place">· {{ place }}</span>{% endif %}</span>
+</div>
+{% endfor %}
+{% if !parts.is_empty() %}
+<details class="field-row record-parts">
+  <summary class="field-label">{{ self.parts_text() }}</summary>
+  <ul class="record-parts-list">{% for part in parts %}<li><a href="{{ part.family }}">{{ part.title }}</a>{% if let Some(place) = part.place %} <span class="host-place">· {{ place }}</span>{% endif %}</li>{% endfor %}</ul>
+</details>
+{% endif %}

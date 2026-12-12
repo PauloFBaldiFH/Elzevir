@@ -248,6 +248,25 @@ pub struct PrefsReport {
     /// How many outside cover sources `[covers] sources` lists, when it is written; `0`
     /// when Koha had none on, which turns lookups off (covers.md, item 28).
     pub cover_sources: Option<usize>,
+    /// Koha's list preferences Elzevir does not follow, to tell the library
+    /// (lists.md, item 37).
+    pub lists_review: Vec<ListReview>,
+}
+
+/// A Koha list preference the switch reports without writing a setting
+/// (docs/specs/opac/lists.md, item 37).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListReview {
+    /// `OpacAllowSharingPrivateLists` was on, but `OPACBaseURL` is no address invitation
+    /// links can point at, so `list_sharing` stays off.
+    SharingWithoutAddress,
+    /// `OpacAllowPublicListCreation` was on: patron lists are private here (item 16).
+    PatronPublicLists,
+    /// `ListOwnershipUponPatronDeletion` was not `delete`: anonymizing deletes a patron's
+    /// lists here (item 27).
+    OwnershipPassed,
+    /// `virtualshelves` was off: lists are always on here.
+    ListsOff,
 }
 
 /// The `elzevir.toml` text and its report.
@@ -446,6 +465,8 @@ struct Opac {
     mail: bool,
     /// A category or branch written as Koha's code.
     codes: bool,
+    /// Whether `list_sharing` is written, which needs `address`.
+    sharing: bool,
 }
 
 /// The name of Koha's `code` in `names`; the code itself when the dump lacks the
@@ -533,13 +554,52 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
         opac.settings
             .push(("approve_details", Setting::Boolean(true)));
     }
-    if opac.mail
+    opac.sharing = list_sharing(values);
+    if opac.sharing {
+        opac.settings.push(("list_sharing", Setting::Boolean(true)));
+    }
+    if (opac.mail || opac.sharing)
         && let Some(base) = values.take("OPACBaseURL")
     {
         let address = Setting::Text(base.trim_end_matches('/').to_owned());
         opac.settings.insert(0, ("address", address));
     }
     opac
+}
+
+/// Whether Koha let patrons share their lists and `OPACBaseURL` is an address the
+/// invitation links can point at, which `list_sharing` needs (lists.md, items 21 and 37).
+///
+/// Koha: `OpacAllowSharingPrivateLists`, whose e-mailed link is built on `OPACBaseURL`
+/// (`opac-shareshelf.pl`).
+fn list_sharing(values: &mut Values) -> bool {
+    let sharing = is_on(values.get("OpacAllowSharingPrivateLists"))
+        && crate::opac::public_address(values.get("OPACBaseURL")).is_some();
+    if sharing {
+        values.place("OpacAllowSharingPrivateLists");
+    }
+    sharing
+}
+
+/// Koha's list preferences that Elzevir does not follow, by what the library should
+/// know (lists.md, item 37). They write no setting; those not at Koha's default stay in
+/// `[koha_legacy]` like any other (item 6).
+fn lists_review(values: &Values, sharing: bool) -> Vec<ListReview> {
+    let mut review = Vec::new();
+    if !sharing && is_on(values.get("OpacAllowSharingPrivateLists")) {
+        review.push(ListReview::SharingWithoutAddress);
+    }
+    if is_on(values.get("OpacAllowPublicListCreation")) {
+        review.push(ListReview::PatronPublicLists);
+    }
+    let ownership = values.get("ListOwnershipUponPatronDeletion").trim();
+    if !ownership.is_empty() && ownership != "delete" {
+        review.push(ListReview::OwnershipPassed);
+    }
+    if values.get("virtualshelves").trim() == "0" {
+        review.push(ListReview::ListsOff);
+    }
+    review
 }
 
 /// The `[circulation]` settings (items 4 to 8).
@@ -588,6 +648,32 @@ fn circulation(values: &mut Values) -> Vec<(&'static str, Setting)> {
     circulation
 }
 
+/// `[serials]`: only what differs from the Elzevir's defaults is written.
+fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
+    let mut serials = Vec::new();
+    if values.get("PreserveSerialNotes").trim() == "0" {
+        values.place("PreserveSerialNotes");
+        serials.push(("carry_notes", Setting::Boolean(false)));
+    }
+    if is_on(values.get("makePreviousSerialAvailable")) {
+        values.place("makePreviousSerialAvailable");
+        serials.push(("previous_issue_loanable", Setting::Boolean(true)));
+    }
+    // Claims to vendors (late-issues.md, item 22): an address that does not read as one
+    // stays in `[koha_legacy]`, where the server does not refuse it.
+    for (name, key) in [
+        ("SerialsDefaultEmailAddress", "claims_from"),
+        ("SerialsDefaultReplyTo", "claims_reply_to"),
+    ] {
+        let address = values.get(name).trim();
+        if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
+            values.place(name);
+            serials.push((key, Setting::Text(address.to_owned())));
+        }
+    }
+    serials
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -620,11 +706,15 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         let settings = vec![("complete_words", Setting::Boolean(false))];
         sections.push(Section::new("search", settings));
     }
-    // Carrying notes over is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("PreserveSerialNotes").trim() == "0" {
-        values.place("PreserveSerialNotes");
-        let settings = vec![("carry_notes", Setting::Boolean(false))];
-        sections.push(Section::new("serials", settings));
+    // Koha's other formats (`annual`, `hbyymmincr`, `EAN13`) stay in `[koha_legacy]`.
+    if values.get("autoBarcode").trim() == "incremental" {
+        values.place("autoBarcode");
+        let settings = vec![("auto_barcode", Setting::Text("incremental".to_owned()))];
+        sections.push(Section::new("catalog", settings));
+    }
+    let serials = serials(&mut values);
+    if !serials.is_empty() {
+        sections.push(Section::new("serials", serials));
     }
     if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
         values.place("PatronAnonymizeDelay");
@@ -670,6 +760,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         opac_to_review: opac.mail,
         opac_codes: opac.codes,
         cover_sources,
+        lists_review: lists_review(&values, opac.sharing),
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
@@ -863,6 +954,8 @@ mod tests {
             ("ExpireReservesMaxPickUpDelay", "0"),
             ("SuspendHoldsOpac", "1"),
             ("PreserveSerialNotes", "1"),
+            ("makePreviousSerialAvailable", "0"),
+            ("autoBarcode", "OFF"),
             ("ManualRenewalPeriodBase", "date_due"),
             ("AutomaticRenewalPeriodBase", "date_due"),
             ("AutoRenewalNotices", "preferences"),
@@ -878,7 +971,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 14);
+        assert_eq!(config.report.at_default, 16);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -901,6 +994,10 @@ mod tests {
             ("QueryAutoTruncate", "0"),
             ("BorrowerRenewalPeriodBase", "dateexpiry"),
             ("PreserveSerialNotes", "0"),
+            ("makePreviousSerialAvailable", "1"),
+            ("SerialsDefaultEmailAddress", " periodicos@example.org "),
+            ("SerialsDefaultReplyTo", "respostas@example.org"),
+            ("autoBarcode", "incremental"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -931,8 +1028,33 @@ mod tests {
             "expiry".into()
         );
         assert_eq!(toml["serials"]["carry_notes"], false.into());
-        assert_eq!(config.report.placed.len(), 15);
+        assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
+        assert_eq!(
+            toml["serials"]["claims_from"],
+            "periodicos@example.org".into()
+        );
+        assert_eq!(
+            toml["serials"]["claims_reply_to"],
+            "respostas@example.org".into()
+        );
+        assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
+        assert_eq!(config.report.placed.len(), 19);
         assert!(!toml.contains_key("koha_legacy"));
+    }
+
+    #[test]
+    fn a_claims_address_that_is_not_one_stays_for_review() {
+        let config = prefs_config(&preferences(&[
+            ("SerialsDefaultEmailAddress", "not an address"),
+            ("SerialsDefaultReplyTo", "  "),
+        ]));
+        let toml = table(&config.toml);
+        assert!(!toml.contains_key("serials"));
+        assert_eq!(
+            toml["koha_legacy"]["SerialsDefaultEmailAddress"],
+            "not an address".into()
+        );
+        assert!(config.report.placed.is_empty());
     }
 
     #[test]
@@ -1175,6 +1297,71 @@ mod tests {
             .iter()
             .filter(|(name, _)| name == "OPACBaseURL");
         assert_eq!(opac_base_url.count(), 1);
+    }
+
+    #[test]
+    fn list_sharing_is_written_with_the_address_its_links_need() {
+        let config = prefs_config(&preferences(&[
+            ("OpacAllowSharingPrivateLists", "1"),
+            ("OPACBaseURL", "https://opac.example.org/"),
+        ]));
+        let expected = table("address = \"https://opac.example.org\"\nlist_sharing = true");
+        assert_eq!(table(&config.toml)["opac"], expected.into());
+        assert!(config.report.lists_review.is_empty());
+        assert!(
+            config
+                .report
+                .placed
+                .iter()
+                .any(|(name, field)| name == "OpacAllowSharingPrivateLists"
+                    && *field == "[opac] list_sharing")
+        );
+        for base in [
+            None,
+            Some("opac.example.org"),
+            Some("https://opac.example.org/?a"),
+        ] {
+            let mut rows = vec![("OpacAllowSharingPrivateLists", "1")];
+            rows.extend(base.map(|base| ("OPACBaseURL", base)));
+            let config = prefs_config(&preferences(&rows));
+            assert!(!table(&config.toml).contains_key("opac"), "{base:?}");
+            assert_eq!(
+                config.report.lists_review,
+                [ListReview::SharingWithoutAddress]
+            );
+            assert_eq!(
+                table(&config.toml)["koha_legacy"]["OpacAllowSharingPrivateLists"],
+                "1".into()
+            );
+        }
+    }
+
+    #[test]
+    fn list_preferences_elzevir_does_not_follow_are_reported_only() {
+        let config = prefs_config(&preferences(&[
+            ("OpacAllowPublicListCreation", "1"),
+            ("ListOwnershipUponPatronDeletion", "transfer"),
+            ("virtualshelves", "0"),
+        ]));
+        assert!(!table(&config.toml).contains_key("opac"));
+        assert_eq!(
+            config.report.lists_review,
+            [
+                ListReview::PatronPublicLists,
+                ListReview::OwnershipPassed,
+                ListReview::ListsOff
+            ]
+        );
+        let config = prefs_config(&preferences(&[
+            ("OpacAllowSharingPrivateLists", "0"),
+            ("OpacAllowPublicListCreation", "0"),
+            ("ListOwnershipUponPatronDeletion", "delete"),
+            ("virtualshelves", "1"),
+        ]));
+        assert!(config.report.lists_review.is_empty());
+        // Koha's defaults, but for patrons publishing, which is the review list's own.
+        assert_eq!(config.report.at_default, 3);
+        assert_eq!(config.report.legacy, ["OpacAllowPublicListCreation"]);
     }
 
     #[test]

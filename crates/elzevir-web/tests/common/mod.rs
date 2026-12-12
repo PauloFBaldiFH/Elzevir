@@ -265,6 +265,24 @@ impl SearchIndex for Index {
         })
     }
 
+    fn among(
+        &self,
+        instances: &[InstanceId],
+        _: SearchScope,
+        _: Option<elzevir_app::search::Sort>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<SearchResults, SearchError> {
+        let seen: Vec<_> = instances
+            .iter()
+            .filter_map(|id| self.0.iter().find(|hit| hit.instance == *id))
+            .collect();
+        Ok(SearchResults {
+            total: seen.len(),
+            hits: seen.into_iter().skip(offset).take(limit).cloned().collect(),
+        })
+    }
+
     fn browse(
         &self,
         _: elzevir_app::browse::BrowseField,
@@ -408,19 +426,27 @@ impl elzevir_app::export::RecordSource for Records {
     }
 }
 
-fn host_refusal(
-    update: &elzevir_app::catalog::InstanceUpdate,
-) -> Option<elzevir_app::catalog::CatalogRefusal> {
+/// A host row naming record 404, in an edit or a new part, stands for a record removed
+/// since the form was read (parts-and-host.md, items 22 and 23).
+fn host_refusal(edit: &elzevir_app::editing::Edit) -> Option<elzevir_app::catalog::CatalogRefusal> {
     use elzevir_app::catalog::{CatalogRefusal, InstanceChange};
+    use elzevir_app::editing::Edit;
     use elzevir_app::host_editing::{HostProblem, HostRefusal, HostTarget};
-    let refused: Vec<HostRefusal> = update
-        .changes
+    let choices = match edit {
+        Edit::Instance(update) => update
+            .changes
+            .iter()
+            .rev()
+            .find_map(|change| match change {
+                InstanceChange::Hosts(choices) => Some(choices),
+                _ => None,
+            })?,
+        Edit::NewPart(part) => &part.hosts,
+        _ => return None,
+    };
+    let refused: Vec<HostRefusal> = choices
         .iter()
-        .filter_map(|change| match change {
-            InstanceChange::Hosts(choices) => Some(choices),
-            _ => None,
-        })
-        .flat_map(|choices| choices.iter().enumerate())
+        .enumerate()
         .filter(|(_, choice)| matches!(choice.host, HostTarget::Record(record) if record.0 == 404))
         .map(|(row, _)| HostRefusal {
             row,
@@ -448,15 +474,12 @@ impl elzevir_app::editing::CatalogEditor for Editor {
     ) -> Result<elzevir_app::catalog::CatalogOutput, elzevir_app::editing::EditFailed> {
         use elzevir_app::catalog::CatalogRefusal;
         use elzevir_app::editing::{Edit, EditFailed};
-        if let Some(refusal) = heading_taken(&edit) {
+        if let Some(refusal) = heading_taken(&edit).or_else(|| host_refusal(&edit)) {
             return Err(EditFailed::Refused(refusal));
         }
         let read = match &edit {
             Edit::Work(update) => update.row_version,
-            // A host row naming record 404 stands for a record removed since the form was
-            // read (parts-and-host.md, item 22).
-            Edit::Instance(update) => host_refusal(update)
-                .map_or(Ok(update.row_version), |r| Err(EditFailed::Refused(r)))?,
+            Edit::Instance(update) => update.row_version,
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
             Edit::MoveInstance(movement) => movement.version,
@@ -533,10 +556,13 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 1
             }
             Edit::NewRecord(_)
+            | Edit::NewPart(_)
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
             | Edit::NewRelatedWork(_)
-            | Edit::Inventory(_) => 1,
+            | Edit::Inventory(_)
+            | Edit::ItemList(_)
+            | Edit::DeleteItems(_) => 1,
         };
         if read != 1 {
             return Err(EditFailed::Refused(CatalogRefusal::Stale {
@@ -937,6 +963,37 @@ impl elzevir_app::suggestions::AuthoritySuggestions for Suggestions {
 pub(crate) struct ItemGrid;
 
 impl elzevir_app::items::ItemGridSource for ItemGrid {
+    fn listed_items(
+        &self,
+        list: &elzevir_app::item_list::ItemList,
+    ) -> Result<Vec<elzevir_app::item_list::ListLine>, CatalogReadError> {
+        use elzevir_app::item_list::{FoundItem, ListLine};
+        // Item 3 of Instance 10 answers its barcode, in any case.
+        Ok(list
+            .entries
+            .iter()
+            .map(|entry| {
+                if entry.eq_ignore_ascii_case("000123") {
+                    ListLine::Found {
+                        entry: entry.clone(),
+                        item: FoundItem {
+                            item: elzevir_domain::catalog::ItemId(3),
+                            instance: InstanceId(10),
+                            barcode: Some("000123".to_owned()),
+                            title: "Dom Casmurro".to_owned(),
+                            call_number: Some("869.3 A848d".to_owned()),
+                            home_branch: BranchId(1),
+                            status: ItemStatus::default(),
+                            on_loan: false,
+                        },
+                    }
+                } else {
+                    ListLine::NotFound(entry.clone())
+                }
+            })
+            .collect())
+    }
+
     fn grid_items(
         &self,
         instance: InstanceId,
@@ -944,11 +1001,12 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         if instance != InstanceId(10) {
             return Ok(Vec::new());
         }
-        Ok(vec![elzevir_app::items::GridItem {
-            id: elzevir_domain::catalog::ItemId(3),
+        // Item 3, which the stub deletion refuses as on loan, and Item 4, which it deletes.
+        let item = |id: i64, barcode: &str| elzevir_app::items::GridItem {
+            id: elzevir_domain::catalog::ItemId(id),
             fields: elzevir_app::items::ItemFields {
-                barcode: Some("000123".to_owned()),
-                inventory_number: Some("T-77".to_owned()),
+                barcode: Some(barcode.to_owned()),
+                inventory_number: (id == 3).then(|| "T-77".to_owned()),
                 home_branch: BranchId(1),
                 holding_branch: BranchId(1),
                 policy: PolicyId(1),
@@ -956,10 +1014,11 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
                 location: None,
                 collection: None,
                 copy_number: None,
-                price: Some(elzevir_domain::catalog::Money(4590)),
+                price: (id == 3).then_some(elzevir_domain::catalog::Money(4590)),
             },
             status: ItemStatus::default(),
-        }])
+        };
+        Ok(vec![item(3, "000123"), item(4, "000124")])
     }
 }
 
@@ -1055,11 +1114,13 @@ impl elzevir_app::history::HistoryReader for History {
                 at: Some("2026-11-16T15:32:22Z".to_owned()),
                 actor: Some("ana".to_owned()),
                 command: serde_json::to_string(&edit).unwrap_or_default(),
+                deleted_items: Vec::new(),
             },
             LoggedCommand {
                 at: None,
                 actor: None,
                 command: r#"{"Catalog":{"ImportRecord":{}}}"#.to_owned(),
+                deleted_items: Vec::new(),
             },
         ])
     }
@@ -1276,7 +1337,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instance: update.instance,
             row_version: 2,
         },
-        Edit::NewRecord(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
+        Edit::NewRecord(_) | Edit::NewPart(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
             work: WorkId(900),
             instance: InstanceId(901),
             items: Vec::new(),
@@ -1316,6 +1377,8 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instances: change.instances.clone(),
             items: change.instances.len() * 2,
         },
+        Edit::ItemList(change) => item_list_output(change),
+        Edit::DeleteItems(deletion) => deletion_output(deletion),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
@@ -1350,4 +1413,56 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             }))
         }
     }
+}
+
+/// The Items of a deletion: Item 3 is on loan and kept, Item 9 is gone, the others are
+/// deleted from Instance 1.
+fn deletion_output(
+    deletion: &elzevir_app::item_deletion::ItemDeletion,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::item_deletion::{DeleteRefusal, DeletedOutcome, DeletedResult};
+    elzevir_app::catalog::CatalogOutput::ItemsDeleted(
+        deletion
+            .items
+            .iter()
+            .map(|&item| DeletedOutcome {
+                item,
+                instance: (item.0 != 9).then_some(InstanceId(1)),
+                label: format!("{:06}", item.0 * 41),
+                result: match item.0 {
+                    3 => DeletedResult::Refused(DeleteRefusal::OnLoan),
+                    9 => DeletedResult::Gone,
+                    _ => DeletedResult::Deleted,
+                },
+            })
+            .collect(),
+    )
+}
+
+/// Every Item of a list change, changed in the fields it sets, on Instance 1.
+fn item_list_output(
+    change: &elzevir_app::item_list::ItemListChange,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::item_list::{ItemResult, ListedOutcome};
+    let columns: Vec<_> = change
+        .set
+        .iter()
+        .map(elzevir_app::item_list::ListSet::column)
+        .collect();
+    elzevir_app::catalog::CatalogOutput::ItemListChanged(
+        change
+            .items
+            .iter()
+            .map(|&item| ListedOutcome {
+                item,
+                instance: Some(InstanceId(1)),
+                label: item.0.to_string(),
+                result: ItemResult::Changed {
+                    columns: columns.clone(),
+                    circulation: elzevir_app::item_status::ItemStatusChanged::default(),
+                    returned: change.loans == elzevir_app::item_list::ListLoans::MarkedReturned,
+                },
+            })
+            .collect(),
+    )
 }

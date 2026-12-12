@@ -433,7 +433,11 @@ fn execute(directory: &Path, task: Task) -> Result<(), String> {
             crate::backup_cli::export_managed(
                 directory,
                 &id,
-                &folder.join(format!("elzevir-{id}.age")),
+                &folder.join(
+                    crate::backup_cli::artifact(directory, &id)?
+                        .file_name()
+                        .ok_or("missing backup filename")?,
+                ),
             )
         }
         Task::Restore {

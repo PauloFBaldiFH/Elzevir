@@ -537,6 +537,7 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         state.institution.managed = true;
     }
     let review = RestoreReview {
+        format: elzevir_panel::BackupFormat::Age,
         token: "local-review".into(),
         id: "00112233445566778899aabbccddeeff".into(),
         file: "biblioteca.age".into(),
@@ -545,6 +546,31 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         schema: 1,
         managed: false,
     };
+    for format in [
+        elzevir_panel::BackupFormat::Age,
+        elzevir_panel::BackupFormat::Zstandard,
+    ] {
+        panel.form = Some(Form::new(Operation::ApplyRestore(RestoreReview {
+            scope: BackupScope::Full,
+            format,
+            file: format.filename(&review.id),
+            ..review.clone()
+        })));
+        for lang in ["en", "pt-BR"] {
+            let messages = Messages::new(lang).unwrap();
+            let rendered = sized_screen(&panel, lang, 80, 18);
+            let guidance = if format == elzevir_panel::BackupFormat::Zstandard {
+                "restore-reauthorize-cloud"
+            } else {
+                "restore-paused-cloud"
+            };
+            assert!(rendered.contains(&messages.get(guidance)), "{rendered}");
+            assert!(
+                rendered.contains(&messages.get("restore-outage")),
+                "{rendered}"
+            );
+        }
+    }
     let event = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
     panel.form = Some(Form::new(Operation::ApplyRestore(review.clone())));
     for lang in ["pt-BR", "en"] {
@@ -672,6 +698,7 @@ fn cloud_tabs_show_destination_quota_pending_status_and_bound_actions() {
                 folder: target.folder.clone(),
                 keep: 7,
                 daily: None,
+                previous_daily: None,
                 retention_pending: false,
             }],
             connections: vec![CloudConnection {
@@ -684,6 +711,7 @@ fn cloud_tabs_show_destination_quota_pending_status_and_bound_actions() {
             }],
             transfers: vec![(target.clone(), "c".repeat(32), "cloud-unconfirmed".into())],
             remote: Some(RemotePage {
+                zstandard: vec![],
                 target: target.clone(),
                 page: 1,
                 pages: 1,
@@ -898,17 +926,25 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
     let view = sized_screen(&panel, "en", 80, 24);
     assert!(view.contains("Browse archive") && view.contains("Browse key"));
     let review = RestoreReview {
+        format: elzevir_panel::BackupFormat::Zstandard,
         token: "a".repeat(32),
         id: "b".repeat(32),
-        file: "chosen.age".into(),
+        file: "chosen.elzevir.zst".into(),
         created: "2026-01-01".into(),
-        scope: BackupScope::Database,
+        scope: BackupScope::Full,
         schema: 1,
         managed: true,
     };
     panel.form = Some(Form::new(Operation::ApplyRestore(review)));
     for language in ["en", "pt-BR"] {
-        let view = sized_screen(&panel, language, 80, 24);
+        let view = sized_screen(&panel, language, 80, 18);
+        assert!(
+            view.contains(
+                &Messages::new(language)
+                    .unwrap()
+                    .get("restore-reauthorize-cloud")
+            )
+        );
         assert!(view.contains("elzevir backup restore --help"));
         assert!(
             view.contains(
@@ -925,6 +961,12 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
 
 #[test]
 fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
+    for suffix in ["age", "elzevir.zst"] {
+        check_downloaded_restore(suffix);
+    }
+}
+
+fn check_downloaded_restore(suffix: &str) {
     use elzevir_panel::{BackupPage, CloudPlan, CloudTarget, CloudView, Operation, Section};
     use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
     let mut panel = connected();
@@ -935,7 +977,7 @@ fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
         connection: "b".repeat(32),
         folder: "export".into(),
     };
-    let name = format!("/archive/elzevir-{}.age", "c".repeat(32));
+    let name = format!("/archive/elzevir-{}.{suffix}", "c".repeat(32));
     let plan = CloudPlan {
         id: target.plan.clone(),
         name: "Archive".into(),
@@ -943,6 +985,7 @@ fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
         folder: target.folder.clone(),
         keep: 5,
         daily: None,
+        previous_daily: None,
         retention_pending: false,
     };
     if let Mode::Live(state) = &mut panel.mode {
@@ -963,6 +1006,13 @@ fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
     key(&mut panel, ']');
     assert!(screen(&panel, "en").contains("Validate downloaded copy"));
     key(&mut panel, 'O');
+    let form = sized_screen(&panel, "en", 80, 24);
+    assert_eq!(form.contains("Browse key"), suffix == "age", "{form}");
+    assert_eq!(
+        form.contains("without a key"),
+        suffix == "elzevir.zst",
+        "{form}"
+    );
     assert_eq!(
         panel.form.take().unwrap().operation,
         Operation::Restore {
@@ -979,7 +1029,9 @@ fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
             .cloud
             .as_mut()
             .unwrap()
-            .plans[0]
+            .plans
+            .first_mut()
+            .unwrap()
             .folder = "another".into();
     }
     assert!(!screen(&panel, "en").contains("Validate downloaded copy"));

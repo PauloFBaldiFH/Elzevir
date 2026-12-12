@@ -299,8 +299,18 @@ impl<'a> Tokens<'a> {
         }
         let field = self.peek_field(source).ok_or(ConversionError::Filter)?;
         self.next();
+        if source.nullable(field) && self.consume("is") {
+            let op = if self.consume("not") {
+                IntegerComparison::IS_NOT_NULL
+            } else {
+                IntegerComparison::IS_NULL
+            };
+            self.require("null", ConversionError::Filter)?;
+            return Ok((op.build)(field));
+        }
         let op = self.peek().ok_or(ConversionError::Filter)?;
-        let predicate = IntegerComparison::parse(op, field).ok_or(ConversionError::Filter)?;
+        let predicate =
+            IntegerComparison::parse(op, source, field).ok_or(ConversionError::Filter)?;
         self.next();
         self.require(":value", ConversionError::Parameter)?;
         Ok(predicate)
@@ -310,6 +320,55 @@ impl<'a> Tokens<'a> {
 #[cfg(test)]
 mod tests {
     use super::{ConversionError, Definition};
+
+    #[test]
+    fn presence_filters_follow_each_sources_dictionary_in_both_directions() {
+        use crate::reports::catalog::InventorySource;
+
+        for source in InventorySource::ALL {
+            let key = source.key_sql();
+            for (block, symbol) in [("is_null", "IS NULL"), ("is_not_null", "IS NOT NULL")] {
+                for field in source.fields() {
+                    let name = field.name();
+                    let sql = format!(
+                        "SELECT {key} FROM {} WHERE {name} {symbol} ORDER BY {key}",
+                        source.name()
+                    );
+                    let definition = Definition {
+                        version: source as u8,
+                        columns: source.row_key().to_vec(),
+                        filter: Some(
+                            serde_json::from_value(serde_json::json!({block: name})).unwrap(),
+                        ),
+                    };
+                    if source.nullable(*field) {
+                        let canonical = definition.sql().unwrap();
+                        assert_eq!(
+                            Definition::try_from_sql(&sql).unwrap().sql().unwrap(),
+                            canonical
+                        );
+                        assert!(canonical.contains(&format!("WHERE {name} {symbol}\n")));
+                    } else {
+                        assert!(definition.sql().is_none());
+                        assert_eq!(
+                            Definition::try_from_sql(&sql).unwrap_err(),
+                            ConversionError::Filter
+                        );
+                    }
+                }
+            }
+        }
+        for condition in [
+            "hub_id IS :value",
+            "hub_id IS NOT",
+            "hub_id IS NULL :value",
+            "hub_id = NULL",
+            "role_id IS NULL",
+        ] {
+            let sql = format!("SELECT work_id FROM works_v1 WHERE {condition} ORDER BY work_id");
+            assert!(Definition::from_sql(&sql).is_none(), "{sql}");
+        }
+    }
 
     #[test]
     fn points_into_the_original_draft() {

@@ -24,6 +24,7 @@ pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod markdown;
 mod opac_account;
+mod opac_lists;
 mod patron_details;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
@@ -33,9 +34,11 @@ mod staff_authority_unlink;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
+mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budgets;
 mod staff_calendar;
+mod staff_capture;
 mod staff_card_dialog;
 mod staff_card_summary;
 mod staff_catalog;
@@ -45,15 +48,21 @@ mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
 mod staff_host_parts;
+pub use staff_capture::StaffCapture;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
 mod staff_inventory;
+mod staff_item_batches;
 mod staff_item_grid;
 mod staff_item_move;
 mod staff_item_status;
+mod staff_label_batches;
+mod staff_label_designs;
+mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_patrons;
+mod staff_print_settings;
 mod staff_profiles;
 mod staff_record_fields;
 mod staff_record_form;
@@ -61,7 +70,9 @@ mod staff_registries;
 mod staff_reports;
 mod staff_serials;
 mod staff_subscription_form;
+mod staff_subscription_history;
 mod staff_transfers;
+mod staff_vendors;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
@@ -81,12 +92,17 @@ pub use opac_account::{
     OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,
     PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
+pub use opac_lists::{
+    AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
+    OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
+    SharedWith,
+};
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
-    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionEdit,
-    StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions, SuggestionChoice,
-    SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
-    WorklistReader, WorklistTab,
+    FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
+    StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
+    SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder, SuggestionInput,
+    SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
@@ -97,6 +113,7 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
+pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBudgetFunds};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
@@ -104,9 +121,9 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
-    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, PillInstance,
-    PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog,
-    StaffItemPill, WorkLine, WorkListLink,
+    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, ListAdding,
+    PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
+    StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -129,6 +146,10 @@ pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };
+pub use staff_item_batches::{
+    BatchNote, BatchOption, BatchOutcomeRow, BatchSelect, BatchText, ItemBatchChange,
+    ItemBatchDelete, ItemBatchReport, ItemBatchResult, ItemBatchRow, StaffItemBatches,
+};
 pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
@@ -136,6 +157,17 @@ pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
+};
+pub use staff_label_batches::{
+    BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, StaffLabelBatch, StaffLabelBatchChoose,
+    StaffLabelBatchNew, StaffLabelBatches,
+};
+pub use staff_label_designs::{
+    DesignForm, DesignRow, ElementRow, NumberInput, PartSlot, StaffLabelDesign, StaffLabelDesigns,
+};
+pub use staff_library_lists::{
+    LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
+    StaffLibraryList, StaffLibraryLists,
 };
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
@@ -148,6 +180,10 @@ pub use staff_patrons::{
     SheetLineView, SheetResult, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
     StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
     StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StatusChip,
+};
+pub use staff_print_settings::{
+    AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
+    SheetRow, StaffPrintAdjustment, StaffPrintAdjustments, StaffPrintSheet, StaffPrintSheets,
 };
 pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
@@ -163,8 +199,9 @@ pub use staff_reports::{
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
 pub use staff_serials::{
-    CounterFields, DeleteConfirm, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
-    SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialFrequencyForm,
+    ClaimRow, ClaimVendorLink, ClaimVendorShown, CounterFields, DeleteConfirm, GenerateFields,
+    IssueRow, PartBody, PatternPart, ReceiveBlock, ReceiveItemFields, SerialListKeys,
+    SerialRowLine, StaffIssueReceiving, StaffSerialClaims, StaffSerialFrequencyForm,
     StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptionIssues,
     StaffSubscriptions, SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
 };
@@ -172,7 +209,11 @@ pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
+pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_vendors::{
+    ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow, VendorSubscriptions,
+};
 
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -198,6 +239,9 @@ pub struct I18n {
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
     repository: AtomicBool,
+    // Whether the library has published a list, which adds "Lists" to the OPAC bar on
+    // every page (docs/specs/opac/lists.md, item 12).
+    public_lists: AtomicBool,
 }
 
 /// The home page blocks drawn the same for every reader, as safe HTML from
@@ -301,6 +345,7 @@ impl I18n {
             brand: RwLock::new(Brand::default()),
             site_blocks: RwLock::new(SiteBlocks::default()),
             repository: AtomicBool::new(false),
+            public_lists: AtomicBool::new(false),
         })
     }
 
@@ -360,6 +405,17 @@ impl I18n {
     /// Offers the Repository scope in the OPAC bar from now on, or stops offering it.
     pub fn set_repository(&self, enabled: bool) {
         self.repository.store(enabled, Ordering::Relaxed);
+    }
+
+    /// Whether the OPAC bar links to the library's lists.
+    #[must_use]
+    pub fn public_lists(&self) -> bool {
+        self.public_lists.load(Ordering::Relaxed)
+    }
+
+    /// Links the OPAC bar to the library's lists from now on, or stops linking it.
+    pub fn set_public_lists(&self, shown: bool) {
+        self.public_lists.store(shown, Ordering::Relaxed);
     }
 
     /// The name in the browser tab and the bars: the library's, or Elzevir's.
@@ -527,6 +583,9 @@ pub struct ResultLine {
     pub cover: Option<String>,
     /// The sketch of its main cover, when the server kept one (covers.md, item 29).
     pub sketch: Option<String>,
+    /// Whether the row has "Save to a list" and a checkbox for "Save selected to a list"
+    /// (docs/specs/opac/lists.md, item 19).
+    pub saving: bool,
 }
 
 impl ResultLine {
@@ -626,6 +685,9 @@ pub struct OpacResults<'a> {
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
+    /// Whether the rows can be saved to a patron's lists (docs/specs/opac/lists.md,
+    /// item 19).
+    pub saving: bool,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).
@@ -673,6 +735,9 @@ pub struct ItemLine {
     pub icon: &'static str,
     /// CSS class of its shelf signal, the colours of the staff card's item pills.
     pub signal: &'static str,
+    /// Its public note (`952$z`); the staff note never reaches the public pages
+    /// (item-batches.md, item 19).
+    pub note: Option<String>,
 }
 
 /// The fields of a record page, in two blocks: `work` for its Work's canvas block and
@@ -740,6 +805,9 @@ pub struct OpacRecord<'a> {
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+    /// Where a reader saves the record to one of their lists, while patron lists are kept
+    /// (docs/specs/opac/lists.md, item 19).
+    pub list_url: Option<String>,
     /// Where a reader suggests buying this title, while suggestions are on
     /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
     pub suggest_url: Option<String>,
@@ -750,9 +818,23 @@ pub struct OpacRecord<'a> {
     /// Its covers, main cover first, read for each request like the Items
     /// (docs/specs/catalog/covers.md, item 10).
     pub covers: Vec<CoverLink>,
+    /// Its "In:" lines, read for each request (docs/specs/catalog/parts-and-host.md,
+    /// item 24).
+    pub hosts: Vec<HostLine>,
+    /// Its parts visible in the OPAC, by title, read for each request (item 24).
+    pub parts: Vec<HostPartView>,
 }
 
 impl OpacRecord<'_> {
+    /// "Parts (N)" of the record's parts list (parts-and-host.md, item 24).
+    #[must_use]
+    pub fn parts_text(&self) -> String {
+        self.t.get_numbers(
+            "staff-host-parts",
+            &[("count", u64::try_from(self.parts.len()).unwrap_or(u64::MAX))],
+        )
+    }
+
     /// The search for a heading of the canvas's authorities column.
     #[must_use]
     pub fn search_url(&self, heading: &str) -> String {
@@ -917,6 +999,10 @@ mod tests {
             include_str!("../templates/opac_results.html"),
             include_str!("../templates/opac_results_list.html"),
             include_str!("../templates/opac_record.html"),
+            include_str!("../templates/opac_hit.html"),
+            include_str!("../templates/opac_list_adding.html"),
+            include_str!("../templates/opac_list_invitation.html"),
+            include_str!("../templates/opac_own_list.html"),
             include_str!("../templates/opac_record_body.html"),
             include_str!("../templates/opac_canvas.html"),
             include_str!("../templates/opac_canvas_alone.html"),
@@ -939,6 +1025,7 @@ mod tests {
             include_str!("../templates/staff_form_piece.html"),
             include_str!("../templates/staff_registries.html"),
             include_str!("../templates/staff_inventory.html"),
+            include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
             include_str!("../templates/open_loans.html"),
@@ -1019,6 +1106,31 @@ mod tests {
         assert_eq!(
             t.get_numbers("opac-results-count", &[("count", 2)]),
             "2 results"
+        );
+    }
+
+    #[test]
+    fn portuguese_counts_say_zero_in_the_plural() {
+        // CLDR puts 0 in Portuguese's `one` category, so counts read as "0" need a `[0]`.
+        let t = I18n::portuguese().unwrap();
+        assert_eq!(
+            t.get_numbers(
+                "item-batches-summary",
+                &[("found", 2), ("missing", 0), ("repeated", 0)]
+            ),
+            "2 exemplares encontrados, 0 não encontrados, 0 linhas repetidas ignoradas"
+        );
+        assert_eq!(
+            t.get_numbers(
+                "item-batches-result-summary",
+                &[
+                    ("changed", 0),
+                    ("unchanged", 1),
+                    ("refused", 1),
+                    ("missing", 0)
+                ]
+            ),
+            "0 alterados, 1 sem mudança, 1 recusado, 0 não encontrados"
         );
     }
 

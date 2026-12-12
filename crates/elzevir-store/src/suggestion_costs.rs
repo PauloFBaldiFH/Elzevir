@@ -5,7 +5,9 @@
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::purchase_suggestions::{SuggestionId, SuggestionRefusal};
 use elzevir_app::staff::StaffId;
-use elzevir_app::suggestion_cost::{CostRead, SuggestionCost, SuggestionPrice};
+use elzevir_app::suggestion_cost::{
+    CostChoices, CostRead, CurrencyChoice, FundChoice, SuggestionCost, SuggestionPrice,
+};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, CurrencyState, ExchangeRate};
 use elzevir_domain::acquisitions::fund::FundId;
@@ -87,7 +89,7 @@ fn check_fund(
 /// The currency a price is saved in and its rate: the one given, when the library offers
 /// it or the suggestion already names it, or else the active one; none, at rate 1, in a
 /// library without currencies.
-fn currency_of(
+pub(crate) fn currency_of(
     connection: &Connection,
     given: Option<CurrencyCode>,
     before: Option<CurrencyCode>,
@@ -150,31 +152,103 @@ pub(crate) fn write(
         }
         None => None,
     };
-    if cost.fund.is_none() && priced.is_none() {
-        connection
-            .execute(
-                "DELETE FROM suggestion_costs WHERE suggestion_id = ?1",
-                [suggestion.0],
-            )
-            .map_err(storage)?;
+    put(connection, suggestion, cost.fund, priced).map_err(storage)
+}
+
+/// A price, its currency and the total it makes, as stored.
+pub(crate) type Priced = (Amount, Option<CurrencyCode>, Amount);
+
+/// Stores `fund` and `priced` as the cost of `suggestion`, or takes its cost away when
+/// both are none, since a row holds a fund or a price.
+pub(crate) fn put(
+    connection: &Connection,
+    suggestion: SuggestionId,
+    fund: Option<FundId>,
+    priced: Option<Priced>,
+) -> rusqlite::Result<()> {
+    if fund.is_none() && priced.is_none() {
+        connection.execute(
+            "DELETE FROM suggestion_costs WHERE suggestion_id = ?1",
+            [suggestion.0],
+        )?;
         return Ok(());
     }
-    connection
-        .execute(
-            "INSERT INTO suggestion_costs (suggestion_id, fund_id, price, currency, total)
-             VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (suggestion_id) DO UPDATE SET fund_id = excluded.fund_id,
-                 price = excluded.price, currency = excluded.currency, total = excluded.total",
-            params![
-                suggestion.0,
-                cost.fund.map(|fund| fund.0),
-                priced.map(|(price, ..)| price.millionths()),
-                priced
-                    .and_then(|(_, currency, _)| currency)
-                    .map(CurrencyCode::as_str),
-                priced.map(|(.., total)| total.millionths()),
-            ],
-        )
-        .map_err(storage)?;
+    connection.execute(
+        "INSERT INTO suggestion_costs (suggestion_id, fund_id, price, currency, total)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT (suggestion_id) DO UPDATE SET fund_id = excluded.fund_id,
+             price = excluded.price, currency = excluded.currency, total = excluded.total",
+        params![
+            suggestion.0,
+            fund.map(|fund| fund.0),
+            priced.map(|(price, ..)| price.millionths()),
+            priced
+                .and_then(|(_, currency, _)| currency)
+                .map(CurrencyCode::as_str),
+            priced.map(|(.., total)| total.millionths()),
+        ],
+    )?;
     Ok(())
+}
+
+/// The funds `staff` may give a suggestion in active budgets and the currencies not
+/// archived, each keeping what `kept` names (item 21).
+///
+/// Koha: `suggestion/suggestion.pl` (`sugg_budgets` through `CanUserUseBudget`, and the
+/// currency select, which keeps the stored currency).
+pub(crate) fn choices(
+    connection: &Connection,
+    staff: StaffId,
+    kept: &SuggestionCost,
+) -> rusqlite::Result<CostChoices> {
+    let mut statement = connection.prepare(
+        "SELECT f.id, f.code, f.name, b.description, b.active
+         FROM funds f JOIN budgets b ON b.id = f.budget_id
+         ORDER BY b.active DESC, b.first_day DESC, b.id, f.code_key",
+    )?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(FundChoice {
+                id: FundId(row.get(0)?),
+                code: row.get(1)?,
+                name: row.get(2)?,
+                budget: row.get(3)?,
+                active: row.get(4)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut funds = Vec::new();
+    for fund in rows {
+        let offered = kept.fund == Some(fund.id)
+            || (fund.active && crate::funds::may_name(connection, fund.id, staff)? == Some(true));
+        if offered {
+            funds.push(fund);
+        }
+    }
+    let kept_currency = kept.price.and_then(|price| price.currency);
+    let mut statement = connection
+        .prepare("SELECT code, state FROM currencies ORDER BY state = 'active' DESC, code")?;
+    let currencies = statement
+        .query_map([], |row| {
+            let code: String = row.get(0)?;
+            let state: String = row.get(1)?;
+            Ok((code, state))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .into_iter()
+        .map(|(code, state)| {
+            let code = CurrencyCode::parse(&code).map_err(|e| conversion(0, e))?;
+            Ok((code, CurrencyState::from_name(&state)))
+        })
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|(code, state)| {
+            *state != Some(CurrencyState::Archived) || kept_currency == Some(*code)
+        })
+        .map(|(code, state)| CurrencyChoice {
+            code,
+            active: state == Some(CurrencyState::Active),
+        })
+        .collect();
+    Ok(CostChoices { funds, currencies })
 }

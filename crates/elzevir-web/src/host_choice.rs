@@ -26,12 +26,32 @@ struct Read {
 }
 
 /// `GET /equipe/acervo/instancia/{id}/obra-principal?para=…`: the body of the dialog, with
-/// the record typed or chosen found, or the records the search finds.
+/// the record typed or chosen found, or the records the search finds, never the edited
+/// Instance.
 pub(crate) async fn dialog(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
     Query(destination): Query<Destination>,
+) -> Response {
+    answer(state, headers, Some(InstanceId(id)), destination).await
+}
+
+/// `GET /equipe/acervo/nova/obra-principal?para=…`: the same dialog for a new family's
+/// form (item 23), which leaves out no record.
+pub(crate) async fn new_dialog(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(destination): Query<Destination>,
+) -> Response {
+    answer(state, headers, None, destination).await
+}
+
+async fn answer(
+    state: AppState,
+    headers: HeaderMap,
+    edited: Option<InstanceId>,
+    destination: Destination,
 ) -> Response {
     if let Some(refused) = refused(&state, &headers) {
         return refused;
@@ -49,7 +69,7 @@ pub(crate) async fn dialog(
     let shared = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let t = &shared.inner.i18n;
-        read_choice(&*catalog, &*listing, &*index, t, InstanceId(id), &text)
+        read_choice(&*catalog, &*listing, &*index, t, edited, &text)
     })
     .await;
     let Ok(Ok(read)) = read else {
@@ -60,12 +80,16 @@ pub(crate) async fn dialog(
     };
     let problem = match &read.to {
         None if !query.is_empty() && read.choices.is_empty() => Some("move-not-found"),
-        Some(to) if to.id == id => Some("edit-error-host-itself"),
+        Some(to) if Some(InstanceId(to.id)) == edited => Some("edit-error-host-itself"),
         _ => None,
+    };
+    let endpoint = match edited {
+        Some(id) => format!("/equipe/acervo/instancia/{}/obra-principal", id.0),
+        None => "/equipe/acervo/nova/obra-principal".to_owned(),
     };
     render(&HostChoiceDialog {
         t: &state.inner.i18n,
-        instance: id,
+        endpoint,
         to: read.to,
         query,
         problem,
@@ -80,10 +104,12 @@ fn read_choice(
     listing: &dyn CatalogListing,
     index: &dyn SearchIndex,
     t: &I18n,
-    instance: InstanceId,
+    edited: Option<InstanceId>,
     query: &str,
 ) -> Result<Option<Read>, CatalogReadError> {
-    if catalog.instance(instance)?.is_none() {
+    if let Some(instance) = edited
+        && catalog.instance(instance)?.is_none()
+    {
         return Ok(None);
     }
     let to = if query.is_empty() {
@@ -95,7 +121,7 @@ fn read_choice(
         }
     };
     let choices = if to.is_none() && !query.is_empty() {
-        choices(index, t, query, instance)?
+        choices(index, t, query, edited)?
     } else {
         Vec::new()
     };

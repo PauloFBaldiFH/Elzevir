@@ -39,6 +39,28 @@
       </div>
     </div>
     <label class="subscription-check"><input type="checkbox" name="adds_items" value="1"{% if adds_items %} checked{% endif %}> {{ t.get("subscription-form-adds-items") }}</label>
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-item-policy">{{ t.get("subscription-page-item-policy") }}</label>
+        <select id="sub-item-policy" name="item_policy" aria-describedby="sub-item-policy-hint{% if errors.contains_key("item_policy") %} sub-item-policy-error{% endif %}"{% if errors.contains_key("item_policy") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("subscription-page-none") }}</option>{% for policy in item_policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select>
+        <p class="form-hint" id="sub-item-policy-hint">{{ t.get("subscription-form-item-policy-hint") }}</p>
+        {% if let Some(message) = errors.get("item_policy") %}<p class="field-error" id="sub-item-policy-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-previous-policy">{{ t.get("subscription-page-previous-policy") }}</label>
+        <select id="sub-previous-policy" name="previous_policy" aria-describedby="sub-previous-policy-hint{% if errors.contains_key("previous_policy") %} sub-previous-policy-error{% endif %}"{% if errors.contains_key("previous_policy") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("subscription-form-previous-policy-same") }}</option>{% for policy in previous_policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select>
+        <p class="form-hint" id="sub-previous-policy-hint">{{ t.get("subscription-form-previous-policy-hint") }}</p>
+        {% if let Some(message) = errors.get("previous_policy") %}<p class="field-error" id="sub-previous-policy-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-vendor">{{ t.get("subscription-page-vendor") }}</label>
+        <select id="sub-vendor" name="vendor" aria-describedby="sub-vendor-hint{% if errors.contains_key("vendor") %} sub-vendor-error{% endif %}"{% if errors.contains_key("vendor") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("subscription-form-no-vendor") }}</option>{% for vendor in vendors %}<option value="{{ vendor.value }}"{% if vendor.selected %} selected{% endif %}>{{ vendor.label }}</option>{% endfor %}</select>
+        <p class="form-hint" id="sub-vendor-hint">{{ t.get("subscription-form-vendor-hint") }}</p>
+        {% if let Some(message) = errors.get("vendor") %}<p class="field-error" id="sub-vendor-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
     <div class="subscription-fields subscription-notes-fields">
       <div class="subscription-field">
         <label for="sub-note">{{ t.get("subscription-page-note") }}</label>
@@ -121,6 +143,24 @@
         {% if let Some(message) = errors.get("grace_days") %}<p class="field-error" id="sub-grace-error">{{ message }}</p>{% endif %}
       </div>
     </div>
+  </fieldset>
+  <fieldset class="subscription-step">
+    <legend>{{ t.get("subscription-form-step-history") }}</legend>
+    <label class="subscription-check"><input type="checkbox" name="manual_history" value="1" aria-describedby="sub-manual-hint"{% if manual_history %} checked{% endif %}> {{ t.get("subscription-form-manual-history") }}</label>
+    <p class="form-hint" id="sub-manual-hint">{{ t.get("subscription-form-manual-history-hint") }}</p>
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-staff-count">{{ t.get("subscription-form-staff-count") }}</label>
+        <input id="sub-staff-count" name="staff_issue_count" type="number" min="1" max="100" inputmode="numeric" value="{{ staff_count }}" aria-describedby="sub-count-hint{% if errors.contains_key("staff_issue_count") %} sub-staff-count-error{% endif %}"{% if errors.contains_key("staff_issue_count") %} aria-invalid="true"{% endif %}>
+        {% if let Some(message) = errors.get("staff_issue_count") %}<p class="field-error" id="sub-staff-count-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-opac-count">{{ t.get("subscription-form-opac-count") }}</label>
+        <input id="sub-opac-count" name="opac_issue_count" type="number" min="1" max="100" inputmode="numeric" value="{{ opac_count }}" aria-describedby="sub-count-hint{% if errors.contains_key("opac_issue_count") %} sub-opac-count-error{% endif %}"{% if errors.contains_key("opac_issue_count") %} aria-invalid="true"{% endif %}>
+        {% if let Some(message) = errors.get("opac_issue_count") %}<p class="field-error" id="sub-opac-count-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
+    <p class="form-hint" id="sub-count-hint">{{ t.get("subscription-form-count-hint") }}</p>
   </fieldset>
   <fieldset class="subscription-step subscription-preview-step" data-subscription-preview aria-labelledby="sub-preview-title">
     <legend id="sub-preview-title">{{ t.get("subscription-preview-title") }}</legend>

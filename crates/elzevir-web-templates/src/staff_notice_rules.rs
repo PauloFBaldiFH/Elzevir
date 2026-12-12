@@ -82,8 +82,8 @@ pub struct NoticeTextForm {
     /// Whether it is the library's own text.
     pub own: bool,
     /// The short text for the phone (docs/specs/circulation/message-preferences.md,
-    /// item 23).
-    pub short: String,
+    /// item 23); none for a notice that never goes to a phone.
+    pub short: Option<String>,
     /// Whether the short text is the library's own.
     pub short_own: bool,
 }

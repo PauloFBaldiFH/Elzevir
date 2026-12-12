@@ -122,6 +122,14 @@ Use `count(DISTINCT instance_id)` and `count(DISTINCT work_id)` for the number
 of represented Instances and Works in the preview sample. Entities with no
 sampled Item do not contribute. Existing v1 reports keep their five fields.
 
+**Hubs without Works** opens a version 7 block report over `hubs_v1`. Its
+required `hub_id` identifies one catalog Hub. `has_works` is 1 when any
+Work refers to that Hub through the catalog's expression relationship, and 0
+otherwise. The template starts with `has_works = :value` and value 0. Clearing
+the filter includes every Hub, once per ID, regardless of the number of Works
+or Items. Full block JSON uses the scope `full_hubs`; the full-count chart
+groups matching Hubs by the presence of Works.
+
 **Works without Items** and **Instances without Items** open editable block reports
 with `has_items = :value` and a starting value of zero. The `works_v1` source
 exposes `work_id, hub_id, has_items`, including Works with no Instances. The
@@ -134,6 +142,17 @@ full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
 
+**Subject assignments by Work** opens a version 8 block report on
+`work_subjects_v1`. One row is one stored `bf:subject` assignment, keyed by
+`work_id, subject_position`. Repeated assignments of the same subject retain
+their positions. In a preview grouped by `subject_id`, `count(*)` counts
+assignments and `count(DISTINCT work_id)` counts represented Works. A Work
+with no assigned subjects contributes zero rows. `thesaurus_id` is the optional
+local vocabulary term ID. `is_uncontrolled` is the catalog flag for an
+uncontrolled index term. An ordinary heading can also have no thesaurus.
+The full-count chart groups assignments by this flag. Full JSON uses
+`full_work_subjects`. The source contains only integer identifiers and the flag.
+
 **Works by subject** and **Items by Work subject** start with a membership filter.
 Enter a local catalog subject ID (`subjects.id`) in the integer parameter, or edit the filter to
 list IDs separated by commas. A list can also include `:value`. Literal IDs
@@ -144,6 +163,15 @@ The SQL equivalent on `works_v1` and `inventory_v2` is
 `has_any_subject(work_id, 17, 23)`. Use the same expression in Boolean filters
 or aggregate queries. Preview examines the usual first 1,000 parent rows.
 Full block counts and exports apply the filter across the complete source.
+
+**Bibliographic Agents** opens a version 6 block report over `agents_v1`. Each
+row represents one stored catalog Agent, ordered by `agent_id`, including Agents
+with no Work contribution. `agent_kind` is the catalog's stable integer code
+(1 Person, 2 Organization, 3 Meeting, 4 Family). `has_contributions` is 1 if
+any Work credits the Agent, otherwise 0. Multiple roles or Works still count
+as one Agent. The full-count chart splits Agents by that flag. Full block JSON
+uses the scope `full_agents`. Names and authority record identifiers are outside
+this projection.
 
 **Contributions by Work** lists one row per stored contribution in
 `contributions_v1`. Its row key is `work_id, contribution_position` in ascending
@@ -163,6 +191,12 @@ FROM contributions_v1
 WHERE work_id = :value
 ```
 
+
+**Value is missing** and **Value is present** test an optional field of the selected
+source with `IS NULL` and `IS NOT NULL`. Both work without a parameter and
+compose with other conditions. For example, a Work can have a missing Hub,
+while the identifier of a row in the Hub source is always required. Zero
+counts as a present value. The same predicates round-trip through the SQL editor.
 
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter

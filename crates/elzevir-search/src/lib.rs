@@ -8,8 +8,10 @@
 //! documents and the cursor can never disagree after a crash.
 
 mod acquisitions;
+mod among;
 mod authorities;
 mod browse;
+mod carousel;
 mod facets;
 mod fields;
 mod merge;
@@ -227,6 +229,9 @@ impl TantivyIndex {
                 .map_or(id(source.work.0), |hub| id(hub.0) | HUB_FAMILY),
         );
         document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
+        for host in &source.host_records {
+            document.add_u64(f.host, id(host.0));
+        }
         self.add_repository(&mut document, source);
         self.add_staff(&mut document, source);
         document.add_text(f.title, &source.title);
@@ -246,6 +251,7 @@ impl TantivyIndex {
             (f.contributor, &source.contributors),
             (f.contributor, &source.contributor_variants),
             (f.series, &source.series),
+            (f.host_item, &source.host_titles),
             (f.person, &source.persons),
             (f.organization, &source.organizations),
             (f.meeting, &source.meetings),
@@ -300,6 +306,7 @@ impl TantivyIndex {
         if source.available {
             document.add_text(f.availability, elzevir_app::search::AVAILABLE);
         }
+        self.add_carousel(&mut document, source);
         if let Some(content) = source.material.content {
             document.add_text(f.content, content.name());
         }
@@ -307,6 +314,17 @@ impl TantivyIndex {
             document.add_text(f.carrier, carrier.name());
         }
         document
+    }
+
+    /// Adds what the home carousel narrows its titles by: where the cover comes from and
+    /// whether a copy is usable (docs/specs/opac/cover-carousel.md, item 4).
+    fn add_carousel(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        if let Some(cover) = source.cover {
+            document.add_text(self.fields.cover, cover.code());
+        }
+        if source.usable {
+            document.add_u64(self.fields.usable, 1);
+        }
     }
 
     /// Adds the staff's own fields: the Items' statuses and acquisition days
@@ -364,6 +382,7 @@ impl TantivyIndex {
             f.place,
             f.summary,
             f.note,
+            f.host_item,
         ];
         // A repository search also finds the names of digital collections (stage 4b).
         let schema = if repository {
@@ -739,6 +758,24 @@ impl SearchIndex for TantivyIndex {
         self.run(&*query, order, offset, limit)
     }
 
+    fn among(
+        &self,
+        instances: &[InstanceId],
+        scope: SearchScope,
+        sort: Option<Sort>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<SearchResults, SearchError> {
+        self.among_hits(instances, scope, sort, offset, limit)
+    }
+
+    fn carousel(
+        &self,
+        pick: &elzevir_app::carousel::CarouselPick<'_>,
+    ) -> Result<Vec<SearchHit>, SearchError> {
+        self.carousel_hits(pick)
+    }
+
     fn browse(
         &self,
         field: elzevir_app::browse::BrowseField,
@@ -912,6 +949,8 @@ mod tests {
             contributors: Vec::new(),
             series: Vec::new(),
             series_headings: Vec::new(),
+            host_titles: Vec::new(),
+            host_records: Vec::new(),
             persons: Vec::new(),
             organizations: Vec::new(),
             meetings: Vec::new(),
@@ -943,6 +982,8 @@ mod tests {
             item_statuses: Vec::new(),
             acquired: Vec::new(),
             shelf_key: None,
+            cover: None,
+            usable: false,
         }
     }
 
@@ -1482,6 +1523,49 @@ mod tests {
             ("m", "any"),
         ];
         assert_eq!(found_by_rows(&index, &either), [2]);
+    }
+
+    #[test]
+    fn a_part_is_found_by_its_hosts_titles_and_by_its_hosts_numbers() {
+        // docs/specs/catalog/parts-and-host.md, item 25.
+        let index = indexed(vec![
+            SearchDocument {
+                title: "Os faróis da costa".to_owned(),
+                work_title: "Os faróis da costa".to_owned(),
+                host_titles: vec!["Revista de Navegação Inventada".to_owned()],
+                host_records: vec![InstanceId(9)],
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                host_titles: vec!["Anais do Congresso Fictício".to_owned()],
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                host_records: vec![InstanceId(9), InstanceId(12)],
+                ..document(3, 3, None, &["por"], &["1"])
+            },
+            // The host itself: its title is its own, not a host's.
+            SearchDocument {
+                title: "Revista de Navegação Inventada".to_owned(),
+                work_title: "Revista de Navegação Inventada".to_owned(),
+                ..document(9, 9, None, &["por"], &["1"])
+            },
+        ]);
+        let row = |field: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field)])
+        };
+        // The keyword search finds the host and its part; "Host item" only the part.
+        assert_eq!(
+            found(&index, "navegacao inventada", &[], SearchScope::Public),
+            [1, 9]
+        );
+        assert_eq!(row("host-item", "navegação inventada"), [1]);
+        assert_eq!(row("host-item", "congresso"), [2]);
+        assert_eq!(row("title", "congresso"), Vec::<i64>::new());
+        // The staff's `host` field finds every part linked to a host, by its number.
+        assert_eq!(row("host", "9"), [1, 3]);
+        assert_eq!(row("host", "12"), [3]);
+        assert_eq!(row("host", "nove"), Vec::<i64>::new());
     }
 
     #[test]

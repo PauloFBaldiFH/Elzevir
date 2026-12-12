@@ -596,6 +596,7 @@ notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
+notices-text-claim = Reclamação de fascículos ao fornecedor
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-subject = Assunto
@@ -808,6 +809,382 @@ slip-title = Recibo de empréstimo
 slip-quick-title = Recibo rápido
 patron-cards-print = Imprimir as carteirinhas destes leitores (PDF)
 patron-card-print = Imprimir carteirinha (PDF)
+print-sheet-factory-a4_labels_65 = A4, 65 etiquetas
+print-sheet-factory-a4_cards_10 = A4, 10 carteirinhas ID-1
+print-settings-error-invalid = Alguns campos precisam de correção; cada um diz o motivo.
+print-settings-error-name-missing = Dê um nome.
+print-settings-error-name-too-long = O nome tem no máximo 100 caracteres.
+print-settings-error-description-too-long = A descrição tem no máximo 500 caracteres.
+print-settings-error-tray-too-long = A observação da bandeja tem no máximo 40 caracteres.
+print-settings-error-name-taken = Já existe outro com este nome.
+print-settings-error-stale = Alguém alterou isto enquanto você editava. Abra de novo para ver as mudanças.
+print-settings-error-default = Este é o padrão da biblioteca para imprimir etiquetas, então não pode ser aposentado nem apagado. Escolha outro padrão na aba Lotes antes.
+print-sheet-error-zero = Esta medida precisa ser maior que zero.
+print-sheet-error-too-long = Esta medida tem no máximo um metro.
+print-sheet-error-negative = Esta medida não pode ser negativa.
+print-sheet-error-count = Colunas e linhas vão de 1 a 99.
+print-sheet-error-off-page = { $axis ->
+    [across] A última coluna começaria fora da página, { $overflow } além da borda direita.
+   *[down] A última linha começaria fora da página, { $overflow } além da borda de baixo.
+}
+print-sheet-error-padding = O recuo precisa ser menor que a etiqueta.
+print-sheet-error-unknown = Esta folha não está mais na lista.
+print-sheet-error-in-use = { $designs ->
+    [one] Um desenho de etiqueta usa esta folha, então ela não pode ser apagada. Aposente-a.
+   *[other] { $designs } desenhos de etiqueta usam esta folha, então ela não pode ser apagada. Aposente-a.
+}
+print-adjustment-error-range = Um deslocamento ou ajuste de tamanho vai até 50 mm para cada lado.
+print-adjustment-error-unknown = Este ajuste de impressora não está mais na lista.
+print-adjustment-error-retired = Este ajuste de impressora foi aposentado e não pode ser escolhido de novo.
+print-adjustment-error-in-use = { $sheets ->
+    [one] Uma folha usa este ajuste, então ele não pode ser apagado. Aposente-o.
+   *[other] { $sheets } folhas usam este ajuste, então ele não pode ser apagado. Aposente-o.
+}
+print-settings-title = Etiquetas e carteirinhas
+print-settings-tabs = Páginas de etiquetas e carteirinhas
+print-settings-name = Nome
+print-settings-state = Situação
+print-settings-unit = Unidade
+print-settings-in-use = Em uso
+print-settings-retired = Aposentado
+print-settings-back = Voltar à lista
+print-settings-saved = Salvo.
+print-settings-deleted = { $name } apagado.
+print-settings-retire = Aposentar
+print-settings-restore = Reativar
+print-settings-delete = Apagar
+print-settings-delete-confirm = Apagar de vez? Não dá para desfazer.
+print-settings-delete-yes = Sim, apagar
+print-settings-error-number = Escreva um número, com no máximo seis casas decimais.
+print-unit-mm = Milímetros (mm)
+print-unit-cm = Centímetros (cm)
+print-unit-in = Polegadas (in)
+print-unit-pt = Pontos (pt, 1/72 de polegada)
+print-sheets-title = Folhas
+print-sheets-hint = Uma folha descreve o papel: o tamanho e a grade de etiquetas ou carteirinhas. Os modelos de etiqueta e de carteirinha escolhem uma folha.
+print-sheets-new = Nova folha
+print-sheets-empty = Nenhuma folha ainda.
+print-sheets-kind = Tipo
+print-sheet-kind-labels = Etiquetas
+print-sheet-kind-cards = Carteirinhas
+print-sheets-geometry = Página, grade e etiqueta
+print-sheets-uses = Em uso por
+print-sheets-used-by = { $uses ->
+    [0] Nada a usa ainda.
+    [one] Um registro a usa.
+   *[other] { $uses } registros a usam.
+}
+print-sheets-retired = Aposentada
+print-sheets-deleted = { $name } apagada.
+print-sheets-factory-hint = Deixe em branco para manter o nome de fábrica.
+print-sheets-description = Descrição (opcional)
+print-sheets-page-size = Tamanho da página
+print-page-a4 = A4
+print-page-a4-sideways = A4, deitada
+print-page-a5 = A5
+print-page-a5-sideways = A5, deitada
+print-page-letter = Carta (US Letter)
+print-page-letter-sideways = Carta (US Letter), deitada
+print-page-legal = Ofício (US Legal)
+print-page-legal-sideways = Ofício (US Legal), deitada
+print-page-other = Outro tamanho
+print-sheets-page = Página
+print-sheets-labels = Etiquetas
+print-sheets-spacing = Espaçamento
+print-sheets-page_width = Largura da página
+print-sheets-page_height = Altura da página
+print-sheets-label_width = Largura da etiqueta
+print-sheets-label_height = Altura da etiqueta
+print-sheets-columns = Colunas
+print-sheets-rows = Linhas
+print-sheets-top_padding = Recuo superior
+print-sheets-top_padding-hint = Da borda de cima da etiqueta até onde começa o conteúdo.
+print-sheets-left_padding = Recuo esquerdo
+print-sheets-left_padding-hint = Da borda esquerda da etiqueta até onde começa o conteúdo.
+print-sheets-top_margin = Margem superior
+print-sheets-top_margin-hint = Da borda de cima da página até a primeira linha.
+print-sheets-left_margin = Margem esquerda
+print-sheets-left_margin-hint = Da borda esquerda da página até a primeira coluna.
+print-sheets-column_gap = Espaço entre colunas
+print-sheets-column_gap-hint = O espaço entre duas etiquetas lado a lado.
+print-sheets-row_gap = Espaço entre linhas
+print-sheets-row_gap-hint = O espaço entre duas etiquetas uma acima da outra.
+print-sheets-adjustment = Ajuste de impressora padrão
+print-sheets-adjustment-none = Nenhum
+print-sheets-preview = Pré-visualização
+print-sheets-preview-adjustment = Pré-visualizar com
+print-sheets-preview-update = Atualizar pré-visualização
+print-sheets-preview-invalid = Corrija os campos marcados no formulário para ver a pré-visualização.
+print-sheets-preview-label = { $positions ->
+    [one] Uma página com uma etiqueta
+   *[other] Uma página com { $positions } etiquetas, { $columns } por linha e { $rows } por coluna
+}
+print-sheet-overflow = { $axis ->
+    [across] A última coluna termina { $overflow } além da borda direita da página. As etiquetas saem se o conteúdo couber na página.
+   *[down] A última linha termina { $overflow } além da borda de baixo da página. As etiquetas saem se o conteúdo couber na página.
+}
+print-adjustments-title = Ajustes de impressora
+print-adjustments-hint = Um ajuste de impressora corrige uma impressora que imprime um pouco fora do lugar. Uma folha pode indicá-lo como padrão, e o mesmo ajuste serve para etiquetas e carteirinhas.
+print-adjustments-new = Novo ajuste de impressora
+print-adjustments-empty = Nenhum ajuste de impressora ainda. Crie um quando uma impressora deslocar as etiquetas.
+print-adjustments-values = Deslocamento e desvio
+print-adjustments-sheets = Folhas
+print-adjustments-tray = Bandeja (opcional)
+print-adjustments-summary = Deslocamento { $across } → { $down } ↓ · desvio { $creep_across } → { $creep_down } ↓ ({ $unit })
+print-adjustments-used-by = { $sheets ->
+    [0] Nenhuma folha o usa.
+    [one] Uma folha o usa.
+   *[other] { $sheets } folhas o usam.
+}
+print-adjustments-offset_across = Deslocamento horizontal
+print-adjustments-offset_across-hint = Um valor positivo move todas as etiquetas para a direita.
+print-adjustments-offset_down = Deslocamento vertical
+print-adjustments-offset_down-hint = Um valor positivo move todas as etiquetas para baixo.
+print-adjustments-creep_across = Desvio horizontal
+print-adjustments-creep_across-hint = Um valor positivo alarga cada etiqueta, e o desvio para a direita cresce a cada coluna.
+print-adjustments-creep_down = Desvio vertical
+print-adjustments-creep_down-hint = Um valor positivo aumenta a altura de cada etiqueta, e o desvio para baixo cresce a cada linha.
+label-batches-title = Lotes
+label-batches-hint = Um lote guarda exemplares para imprimir as etiquetas depois: os livros catalogados na semana, uma doação, uma estante que vai ganhar etiquetas novas. Montar e imprimir lotes exige a permissão de catalogação.
+label-batches-new = Novo lote
+label-batches-filter = Encontrar um lote pelo número ou pela descrição
+label-batches-filter-apply = Encontrar
+label-batches-none-found = Nenhum lote corresponde.
+label-batches-empty = A biblioteca ainda não tem lotes de etiquetas.
+label-batches-number = Número
+label-batches-description = Descrição
+label-batches-count = Entradas
+label-batches-changed = Última alteração
+label-batches-entries = { $entries ->
+    [0] nenhuma entrada
+    [one] { $entries } entrada
+   *[other] { $entries } entradas
+}
+label-batches-deleted = O lote { $number } foi apagado.
+label-batches-error-gone = Este lote não existe mais.
+label-batches-error-too-many = O lote tem { $has } entradas, e mais { $adding } passariam do limite de 5000 entradas.
+label-batches-error-description = A descrição pode ter no máximo { $limit } caracteres.
+label-batches-error-nothing = Escolha pelo menos uma entrada antes.
+label-batch-title = Lote { $number }
+label-batch-created = Criado em { $when } por { $who }.
+label-batch-created-unknown = Criado em { $when }.
+label-batch-changed = Alterado por último em { $when } por { $who }.
+label-batch-changed-unknown = Alterado por último em { $when }.
+label-batch-saved = O lote foi salvo.
+label-batch-new-hint = Opcional. O lote recebe o próximo número; os exemplares são adicionados na página dele.
+label-batch-create = Criar lote
+label-batch-describe = Salvar descrição
+label-batch-delete = Apagar lote
+label-batch-delete-confirm = Apagar este lote e todas as entradas dele? Os exemplares não mudam.
+label-batch-entries = Entradas
+label-batch-empty = Este lote ainda não tem entradas.
+label-batch-position = Posição
+label-batch-entry-title = Título
+label-batch-call-number = Número de chamada
+label-batch-barcode = Código de barras
+label-batch-item-type = Tipo de material
+label-batch-branch = Unidade de origem
+label-batch-pages = Páginas do lote
+label-batch-add-to = Adicionar a um lote de etiquetas
+label-batch-add-new-items = Adicionar os exemplares novos a um lote de etiquetas
+label-batch-choose-items = { $count ->
+    [0] Nenhum exemplar será adicionado.
+    [one] { $count } exemplar será adicionado ao fim do lote.
+   *[other] { $count } exemplares serão adicionados ao fim do lote.
+}
+label-batch-choose-none = Nenhum exemplar foi escolhido: escolha famílias no catálogo ou leia uma lista de exemplares antes.
+label-batch-choose-batch = Lote
+label-batch-choose-hint = Só para um lote novo.
+label-batch-add-title = Adicionar exemplares
+label-batch-add = Adicionar ao lote
+label-batch-not-found = Nenhum exemplar corresponde a estas linhas; elas ficam na caixa para correção:
+label-batch-added = { $count ->
+    [0] Nenhuma entrada foi adicionada.
+    [one] { $count } entrada foi adicionada ao fim do lote.
+   *[other] { $count } entradas foram adicionadas ao fim do lote.
+}
+label-batch-gone = { $count ->
+    [one] { $count } exemplar foi apagado nesse meio tempo e não foi adicionado.
+   *[other] { $count } exemplares foram apagados nesse meio tempo e não foram adicionados.
+}
+label-batch-repeated = { $count ->
+    [one] { $count } linha repetia outra anterior e foi adicionada uma vez.
+   *[other] { $count } linhas repetiam outras anteriores e foram adicionadas uma vez.
+}
+label-batch-choose = Escolher
+label-batch-move-up = Subir
+label-batch-move-down = Descer
+label-batch-remove = Remover selecionadas
+label-batch-remove-duplicates = Remover repetidas
+label-batch-removed = { $count ->
+    [0] Nenhuma entrada foi removida.
+    [one] { $count } entrada foi removida.
+   *[other] { $count } entradas foram removidas.
+}
+label-batch-duplicates-removed = { $count ->
+    [one] { $count } entrada repetida foi removida; fica a primeira entrada de cada exemplar.
+   *[other] { $count } entradas repetidas foram removidas; fica a primeira entrada de cada exemplar.
+}
+label-batch-no-duplicates = O lote não tem exemplares repetidos.
+label-batch-already-gone = { $count ->
+    [one] { $count } entrada já não existia.
+   *[other] { $count } entradas já não existiam.
+}
+label-designs-title = Desenhos de etiqueta
+label-designs-hint = Um desenho de etiqueta diz o que a etiqueta mostra e como: texto, código de barras, fonte e as linhas lidas do catálogo. O desenho não descreve papel, então imprime em qualquer folha de etiquetas.
+label-designs-new = Novo desenho de etiqueta
+label-designs-empty = Ainda não há desenhos de etiqueta.
+label-designs-retired = Aposentado
+label-designs-factory-hint = Deixe vazio para manter o nome de fábrica.
+label-designs-font-size = { $font }, { $size } pt
+label-design-factory-spine = Etiqueta de lombada
+label-design-arrangement = Disposição
+label-design-symbology = Código de barras
+label-design-font = Fonte
+label-design-sheet = Folha preferida (opcional)
+label-design-sheet-none = Nenhuma
+label-design-group-barcode = Disposição e código de barras
+label-design-group-text = Texto
+label-design-group-elements = Elementos
+label-design-elements-hint = Cada elemento é uma linha, ou algumas, do texto da etiqueta, impressas nesta ordem. As partes são unidas por um espaço, e uma parte sem valor fica de fora.
+label-design-barcode_width = Largura do código (milésimos)
+label-design-barcode_width-hint = Fração da largura da etiqueta, de { $low } a { $high }; 800 são 80 por cento.
+label-design-bar_height = Altura das barras (milésimos)
+label-design-bar_height-hint = Fração da altura da etiqueta, de { $low } a { $high }.
+label-design-size = Tamanho (pt)
+label-design-size-hint = Pontos inteiros, de { $low } a { $high }.
+label-design-line_spacing = Entrelinha (por cento)
+label-design-line_spacing-hint = De uma linha de base à outra, em por cento do tamanho, de { $low } a { $high }.
+label-design-outlines = Desenhar a borda de cada etiqueta (para impressões de teste)
+label-design-across = Alinhamento horizontal
+label-design-down = Alinhamento vertical
+label-design-element = Elemento { $number }
+label-design-part-number = Parte { $number }
+label-design-fixed-text = Texto fixo
+label-design-style = Estilo
+label-design-most-lines = Máximo de linhas
+label-design-ellipsis = Terminar uma linha cortada com "…"
+label-design-split = Dividir o número de chamada para a lombada
+label-design-move-up = Subir
+label-design-move-down = Descer
+label-design-remove = Remover
+label-design-add = Adicionar elemento
+label-design-moved = { $element } foi para a posição { $position } de { $count }.
+label-design-removed = { $element } removido. Nada é salvo até você apertar Salvar.
+label-design-drag = Arrastar { $element } para outro lugar
+label-design-error-whole-number = Escreva um número inteiro.
+label-design-error-range = Use um número inteiro de { $low } a { $high }.
+label-design-error-no-elements = Um desenho que imprime texto precisa de pelo menos um elemento.
+label-design-error-too-many-elements = Um desenho tem no máximo 20 elementos.
+label-design-error-no-parts = Escolha pelo menos uma parte.
+label-design-error-too-many-parts = Um elemento tem no máximo 4 partes.
+label-design-error-most-lines = O máximo de linhas vai de 1 a 4.
+label-design-error-fixed-text = Um texto fixo tem de 1 a 200 caracteres.
+label-design-error-split = Só um elemento cuja única parte é o número de chamada pode ser dividido para a lombada.
+label-design-error-unknown = Este desenho de etiqueta não existe mais.
+label-design-error-sheet-kind = A folha preferida precisa ser uma folha de etiquetas.
+label-design-error-sheet-retired = Esta folha está aposentada; escolha uma em uso.
+label-design-preview-sheet = Prévia em
+label-design-preview-note = Uma página de { $sheet }, preenchida com exemplares fictícios.
+label-design-warning-barcode = Um código de barras de exemplo não pode ser impresso com este tipo de código.
+label-design-warning-cut = Parte do texto não cabe na etiqueta e é cortada. Dê menos linhas aos elementos ou use um tamanho menor.
+label-design-warning-too-tall = O código de barras é mais alto que a área de conteúdo da etiqueta. Diminua a altura das barras.
+label-design-warning-narrow = A barra mais estreita tem menos de 0,19 mm, abaixo do que a maioria dos leitores lê. Alargue o código ou use uma simbologia mais curta.
+label-sample-1-title = O jardim das horas lentas
+label-sample-1-subtitle = contos
+label-sample-1-main-contributor = Ventura, Clara Almeida
+label-sample-1-contributor-dates = 1950-
+label-sample-1-call-number = 869.3 V468j
+label-sample-1-branch = Biblioteca Central
+label-sample-1-series-title = Coleção Mar Aberto
+label-sample-1-series-numbering = v. 3
+label-sample-1-place-of-publication = São Paulo
+label-sample-1-publisher = Editora Exemplo
+label-sample-1-date-of-publication = 2019
+label-sample-1-extent = 214 p.
+label-sample-1-other-physical-details = il.
+label-sample-1-dimensions = 21 cm
+label-sample-1-isbn = 978-0-00-000001-9
+label-sample-1-issn = 0000-0019
+label-sample-1-subject = Contos brasileiros
+label-sample-1-item-type = Livro
+label-sample-1-location = Acervo geral
+label-sample-1-collection = Literatura
+label-sample-1-copy-number = ex. 1
+label-sample-1-accession-number = 10457
+label-sample-1-barcode = 200000000017
+label-sample-2-title = Mapas de um rio que não existe
+label-sample-2-subtitle = uma viagem
+label-sample-2-main-contributor = Ramalho, Bento
+label-sample-2-contributor-dates = 1938-2001
+label-sample-2-call-number = 910.4 R165m
+label-sample-2-date-of-publication = 2008
+label-sample-2-extent = 380 p.
+label-sample-2-subject = Viagens imaginárias
+label-sample-2-collection = Viagens
+label-sample-2-copy-number = ex. 2
+label-sample-2-accession-number = 10458
+label-sample-2-barcode = 200000000024
+label-sample-3-title = Pequena história dos relógios de água
+label-sample-3-subtitle = { "" }
+label-sample-3-main-contributor = Lima, Iracema
+label-sample-3-contributor-dates = 1961-
+label-sample-3-call-number = 681.11 L732p
+label-sample-3-date-of-publication = 1997
+label-sample-3-extent = 96 p.
+label-sample-3-subject = Relógios
+label-sample-3-collection = Ciências
+label-sample-3-accession-number = 10459
+label-sample-3-barcode = 200000000031
+label-arrangement-bib = Só texto
+label-arrangement-bar = Só código de barras
+label-arrangement-barbib = Código de barras, depois texto
+label-arrangement-bibbar = Texto, depois código de barras
+label-arrangement-alt = Alternado (uma etiqueta de texto, depois uma de código)
+label-symbology-code39 = Code 39
+label-symbology-code39mod = Code 39, caractere verificador módulo 43
+label-symbology-code39mod10 = Code 39, dígito verificador módulo 10
+label-symbology-code128 = Code 128
+label-symbology-ean13 = EAN-13
+label-font-serif = Serifada (Liberation Serif)
+label-font-sans = Sem serifa (Liberation Sans)
+label-font-mono = Monoespaçada (Liberation Mono)
+label-font-dejavu-sans-mono = DejaVu Sans Mono
+label-style-regular = Normal
+label-style-bold = Negrito
+label-style-italic = Itálico
+label-style-bold-italic = Negrito itálico
+label-across-left = À esquerda
+label-across-centre = Centralizado
+label-across-right = À direita
+label-down-top = No topo
+label-down-middle = No meio
+label-down-bottom = Embaixo
+label-part-none = (nenhuma)
+label-part-title = Título
+label-part-subtitle = Subtítulo
+label-part-main-contributor = Autor principal
+label-part-contributor-dates = Datas do autor
+label-part-call-number = Número de chamada
+label-part-branch = Biblioteca
+label-part-series-title = Título da série
+label-part-series-numbering = Numeração da série
+label-part-place-of-publication = Local de publicação
+label-part-publisher = Editora
+label-part-date-of-publication = Data de publicação
+label-part-extent = Extensão
+label-part-other-physical-details = Outros detalhes físicos
+label-part-dimensions = Dimensões
+label-part-isbn = ISBN
+label-part-issn = ISSN
+label-part-subject = Assunto
+label-part-item-type = Tipo de material
+label-part-location = Localização
+label-part-collection = Coleção
+label-part-copy-number = Número do exemplar
+label-part-accession-number = Número de tombo
+label-part-barcode = Código de barras
+label-part-fixed = Texto fixo
 patron-cards-cardnumber = Nº
 patron-cards-expires = Validade
 slip-out = Emprestados
@@ -1133,6 +1510,9 @@ notice-checkin-body =
     { $items }
 
     Obrigado.
+notice-claim-issue = { $title } (ISSN { $issn }): { $number }, previsto para { $date }
+notice-claim-issue-no-issn = { $title }: { $number }, previsto para { $date }
+notice-claim-no-date = sem data
 
     { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }
@@ -1178,6 +1558,15 @@ notice-suggestion-available-subject = Sua sugestão de aquisição está dispon�
 notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo.
 notice-suggestion-no-author = não informado
 notice-suggestion-no-reason = não informado
+notice-claim-subject = Reclamação de fascículos não recebidos
+notice-claim-body =
+    À { $vendor },
+
+    Não recebemos os fascículos abaixo. Pedimos que os enviem ou nos informem quando serão enviados.
+
+    { $issues }
+
+    Obrigado.
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
@@ -1733,14 +2122,23 @@ studio-not-equal = Diferente do parâmetro
 studio-less = Menor que o parâmetro
 studio-less-or-equal = Menor ou igual ao parâmetro
 studio-greater-or-equal = Maior ou igual ao parâmetro
+studio-is-null = Valor ausente
+studio-is-not-null = Valor presente
 studio-greater = Maior que o parâmetro
 studio-and = Ambas (E)
 studio-or = Qualquer uma (OU)
 studio-not = Negar (NÃO)
 studio-undo = Desfazer
 studio-redo = Refazer
-studio-language = Use um SELECT de inventory_v1, inventory_v2, works_v1, instances_v1 ou contributions_v1. Combine campos inteiros, :value, comparações, condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
+studio-language = Use um SELECT de inventory_v1, inventory_v2, works_v1, instances_v1, contributions_v1, agents_v1, hubs_v1 ou work_subjects_v1. Combine campos inteiros, :value, comparações, condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
 studio-dictionary = Dicionário de dados
+studio-template-agents = Agentes bibliográficos
+studio-agent-grain = Uma linha por agente do catálogo, incluindo agentes sem contribuições para obras.
+studio-agent-kind = Classe do agente (1 pessoa, 2 organização, 3 evento, 4 família)
+studio-has-contributions = Tem pelo menos uma contribuição para uma obra (1 para sim, 0 para não)
+studio-agent-chart = Agentes por presença de contribuições para obras
+studio-agents-with = Com contribuições para obras
+studio-agents-without = Sem contribuições para obras
 studio-template-contributions = Contribuições por obra
 studio-contribution-grain = Uma linha por contribuição, em ordem de work_id e contribution_position. Um agente pode contribuir mais de uma vez para a mesma obra.
 studio-contribution-position = Posição da contribuição na obra
@@ -1750,10 +2148,26 @@ studio-primary-flag = Contribuição principal (1 para sim, 0 para não)
 studio-other-contributions = Outras contribuições
 studio-primary-contributions = Contribuições principais
 studio-primary-chart = Contribuições correspondentes por indicação de principal
+studio-template-assignments = Atribuições de assunto por obra
+studio-assignment-grain = Uma linha por atribuição de assunto. A chave é work_id, subject_position. Atribuições repetidas conservam suas posições.
+studio-subject-position = Posição do assunto na obra
+studio-subject-id = ID do assunto no catálogo
+studio-thesaurus-id = ID do termo que identifica o vocabulário de assuntos (NULL quando ausente)
+studio-uncontrolled-flag = Termo de indexação não controlado (1 para sim, 0 para não)
+studio-assignment-chart = Atribuições de assunto por tipo de indexação
+studio-subject-headings = Cabeçalhos de assunto
+studio-uncontrolled-terms = Termos de indexação não controlados
 studio-template-subject-works = Obras por assunto
 studio-template-subject-items = Exemplares por assunto da obra
 studio-has-any-subject = A obra tem algum dos assuntos selecionados
 studio-subject-ids = IDs de assunto do catálogo (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
+studio-template-hubs = Hubs sem obras
+studio-hub-grain = Uma linha por Hub, incluindo os que ainda não têm obras.
+studio-hub-id = ID do Hub
+studio-has-works = Tem pelo menos uma obra (1 para sim, 0 para não)
+studio-hub-chart = Hubs por presença de obras
+studio-with-works = Com obras
+studio-without-works = Sem obras
 studio-template-works = Obras sem exemplares
 studio-template-instances = Instâncias sem exemplares
 studio-has-items = Tem pelo menos um exemplar (1 para sim, 0 para não), incluindo os baixados.
@@ -1809,7 +2223,7 @@ studio-convert-source = Use FROM com uma única fonte publicada sem aliases ou j
 studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Use parênteses para agrupar condições com AND, OR ou NOT.
 studio-convert-parameter = Use o parâmetro :value em letras minúsculas à direita de cada comparação.
 studio-sql-position = Linha { $line }, coluna { $column }
-studio-convert-order = Para converter este rascunho, use ORDER BY com a chave da fonte em ordem crescente. Para contribuições, use work_id, contribution_position.
+studio-convert-order = Para converter este rascunho, use ORDER BY com a chave da fonte em ordem crescente. Para contribuições, use work_id, contribution_position. Para atribuições de assunto, use work_id, subject_position.
 studio-convert-extra = O rascunho contém uma cláusula ou instrução adicional. Os blocos aceitam uma única consulta que termine em ORDER BY com a chave completa da fonte em ordem crescente.
 reports-chart = Gráfico
 reports-chart-scope = Maiores grupos do relatório completo, em ordem de contagem. O total é excluído.
@@ -1964,6 +2378,159 @@ saved-list-error-name = Dê à lista um nome de até 100 caracteres.
 saved-list-error-taken = Já existe outra lista com esse nome.
 saved-list-error-full = Uma lista comporta até 5.000 famílias.
 saved-list-error-unknown = Esta lista não existe mais.
+list-error-name-missing = A lista precisa de um nome.
+list-error-name-too-long = O nome de uma lista tem no máximo 100 caracteres.
+list-error-name-taken = Já existe outra lista com esse nome.
+list-error-too-many-entries = Uma lista comporta até 5.000 títulos.
+list-error-too-many-lists = Cada leitor mantém até 100 listas.
+list-error-unknown = Esta lista não existe mais.
+list-error-owner-only = Só quem criou esta lista pode fazer isso.
+list-error-too-many-links = Uma lista tem no máximo 20 links aguardando. Cancele os links antes.
+list-error-too-many-sharees = Uma lista é compartilhada com no máximo 50 pessoas.
+list-error-link-gone = Este link não funciona mais; peça um novo.
+list-error-own-list = Esta lista já é sua.
+list-error-already-shared = Esta lista já está compartilhada com você.
+list-error-not-sharee = Esta pessoa não compartilha mais a lista.
+list-error-owner-stays = Quem é dono da lista não pode sair dela; apague-a ou passe-a adiante.
+list-error-unknown-instance = Um desses registros não está mais no acervo.
+tool-library-lists = Listas da biblioteca
+library-lists-title = Listas da biblioteca
+library-lists-hint = Listas de títulos que a biblioteca publica no OPAC, como novidades ou sugestões de leitura. Uma lista nova fica fora do OPAC até você publicá-la.
+library-lists-new = Nova lista
+library-lists-create = Criar lista
+library-lists-empty = A biblioteca ainda não tem listas.
+library-lists-back = Todas as listas da biblioteca
+library-list-name = Nome
+library-list-sort = Ordem
+library-list-state = No OPAC
+library-list-titles = Títulos
+library-list-published = Publicada
+library-list-unpublished = Não publicada
+library-list-is-published = Os leitores veem esta lista em
+library-list-is-unpublished = Só a equipe vê esta lista. Publique quando estiver pronta.
+library-list-publish = Publicar no OPAC
+library-list-withdraw = Retirar do OPAC
+library-list-details = Nome e ordem
+library-list-add = Adicionar por código de barras
+library-list-barcodes = Códigos de barras
+library-list-barcodes-hint = Um ou mais códigos de barras, um por linha ou separados por espaços, até 500. O registro de cada exemplar entra uma vez só.
+library-list-add-button = Adicionar à lista
+library-list-select = Selecionar
+library-list-record = Registro
+library-list-added = Adicionado em
+library-list-hidden = Oculto no OPAC
+library-list-remove = Tirar os títulos selecionados
+library-list-pages = Páginas da lista
+library-list-previous = Página anterior
+library-list-next = Próxima página
+library-list-delete = Apagar esta lista
+library-list-delete-warning = A lista some de vez. Os registros continuam no acervo.
+library-list-delete-confirm = Apagar a lista
+library-list-deleted = A lista "{ $name }" foi apagada.
+library-list-saved = A lista foi salva.
+library-list-too-many-barcodes = Envie no máximo 500 códigos de barras de cada vez.
+library-list-unknown-barcodes = Nenhum exemplar tem estes códigos: { $barcodes }. Os outros foram adicionados.
+library-list-title-count = { $count ->
+    [0] Nenhum título
+    [one] { $count } título
+   *[other] { $count } títulos
+}
+library-list-join-selection = Adicionar à lista da biblioteca
+library-list-join-instance = Lista da biblioteca
+library-list-join-instance-label = Adicionar este registro a uma das listas da biblioteca
+library-list-join-title = Adicionar a uma lista da biblioteca
+library-list-join-what-selection = Todos os registros das famílias selecionadas, na ordem em que foram selecionadas.
+library-list-join-what-instance = Somente este registro.
+library-list-join-list = Lista
+library-list-join-new = Nova lista…
+library-list-join-close = Fechar
+library-list-join-apply = Adicionar
+library-list-join-failed = Não foi possível salvar a lista. Tente de novo.
+library-list-join-open = Abrir a lista
+library-list-join-done = { $count ->
+    [0] A lista "{ $name }" está vazia.
+    [one] A lista "{ $name }" agora tem um título.
+   *[other] A lista "{ $name }" agora tem { $count } títulos.
+}
+opac-lists-title = Listas
+opac-lists-none = A biblioteca ainda não publicou nenhuma lista.
+opac-lists-all = Todas as listas
+opac-list-sort = Ordem
+opac-list-sort-apply = Ordenar
+opac-list-empty = Esta lista ainda não tem títulos para mostrar.
+opac-list-save = Salvar lista
+opac-list-pages = Páginas da lista
+opac-own-lists-title = Minhas listas
+opac-own-lists-none = Você ainda não tem listas.
+opac-own-lists-shared = Compartilhadas comigo
+opac-own-lists-back = Minhas listas
+opac-own-lists-shared-by = Compartilhada por { $name }
+opac-own-list-new = Nova lista
+opac-own-list-name = Nome
+opac-own-list-create = Criar lista
+opac-own-list-created = A lista está pronta. Acrescente títulos com “Salvar em uma lista” nos resultados da busca ou na página de um registro.
+opac-own-list-saved = Suas alterações foram salvas.
+opac-own-list-removed = Os títulos saíram da lista.
+opac-own-list-deleted = A lista “{ $name }” foi apagada.
+opac-own-list-details = Alterar a lista
+opac-own-list-own-sort = Ordem de costume
+opac-own-list-who = Quem pode acrescentar e tirar títulos
+opac-own-list-who-owner = Só eu
+opac-own-list-who-sharees = Eu e as pessoas com quem compartilho
+opac-own-list-save = Salvar
+opac-own-list-remove-title = Tirar títulos
+opac-own-list-remove = Tirar os títulos marcados
+opac-own-list-delete = Apagar esta lista
+opac-own-list-delete-warning = A lista some para você e para as pessoas com quem você a compartilha. Os títulos continuam no acervo.
+opac-own-list-delete-confirm = Apagar a lista
+opac-account-lists = Minhas listas
+opac-own-list-added = Os títulos foram salvos nesta lista.
+opac-own-list-share-title = Compartilhar
+opac-own-list-share-hint = Gere um link e envie a uma pessoa como preferir. Ele funciona uma vez, por 14 dias; quem abrir verá o nome da lista e o seu primeiro nome.
+opac-own-list-share = Gerar um link
+opac-own-list-link-made = Aqui está o link. Copie e envie para a pessoa com quem quer compartilhar a lista.
+opac-own-list-link-label = Link de convite
+opac-own-list-links-waiting = { $count ->
+    [one] Um link está aguardando.
+   *[other] { $count } links estão aguardando.
+}
+opac-own-list-links-cancel = Cancelar os links
+opac-own-list-links-cancelled = Os links que aguardavam não funcionam mais.
+opac-own-list-accepted = A lista agora está compartilhada com você.
+opac-own-list-sharees = Pessoas com quem está compartilhada
+opac-own-list-sharee-since = desde { $date }
+opac-own-list-sharee-unnamed = Um leitor
+opac-own-list-sharee-remove = Parar de compartilhar com esta pessoa
+opac-own-list-sharee-removed = A lista não está mais compartilhada com essa pessoa.
+opac-own-list-pass = Passar a lista adiante
+opac-own-list-pass-warning = A lista passa a ser de { $name }, e você continua a compartilhá-la. Os links aguardando deixam de funcionar.
+opac-own-list-pass-confirm = Passar adiante
+opac-own-list-passed = A lista foi passada adiante; você continua a compartilhá-la.
+opac-own-list-pass-name-taken = Essa pessoa já tem uma lista com esse nome. Renomeie-a antes.
+opac-own-list-pass-too-many = Essa pessoa já mantém 100 listas.
+opac-own-list-leave = Sair desta lista
+opac-own-list-leave-warning = A lista sai da sua conta. Para vê-la de novo, peça um novo link a quem a compartilhou com você.
+opac-own-list-leave-confirm = Sair da lista
+opac-own-list-left = Você não compartilha mais a lista “{ $name }”.
+opac-list-invitation-title = Convite para uma lista
+opac-list-invitation-from = { $name } compartilha com você a lista “{ $list }”.
+opac-list-invitation-list = Você foi convidado a compartilhar a lista “{ $list }”.
+opac-list-invitation-accept = Aceitar
+opac-list-invitation-open = Abrir a lista
+opac-list-save-to = Salvar em uma lista
+opac-list-save-selected = Salvar selecionados em uma lista
+opac-list-pick = Selecionar “{ $title }”
+opac-list-adding-title = Salvar em uma lista
+opac-list-adding-records = Títulos a salvar
+opac-list-adding-choose = Salvar em
+opac-list-adding-new = Nova lista…
+opac-list-adding-save = Salvar
+opac-list-adding-nothing = Marque ao menos um título antes.
+list-sort-title = Título
+list-sort-author = Autor
+list-sort-date = Data de publicação
+list-sort-call-number = Número de chamada
+list-sort-added = Data de inclusão, mais recentes primeiro
 saved-list-part = Listas
 saved-search-part = Buscas
 saved-search-none = Ainda não há buscas salvas.
@@ -1988,6 +2555,7 @@ selection-export-marcxml = Exportar MARCXML
 selection-export-unimarc = Exportar UNIMARC
 selection-clear = Limpar seleção
 batch-items-open = Alterar exemplares
+batch-items-open-list = Abrir como lote
 batch-items-title = Alterar os exemplares das famílias selecionadas
 batch-items-hint = Todos os exemplares de todos os registros das famílias selecionadas são alterados de uma vez, ou nenhum deles é alterado.
 batch-items-keep = Não alterar
@@ -2061,6 +2629,7 @@ search-field-organization = Instituição
 search-field-meeting = Evento
 search-field-subject = Assunto
 search-field-series = Série
+search-field-host-item = Obra principal
 search-field-publisher = Editora
 search-field-place = Local de publicação
 search-field-note = Notas
@@ -2070,6 +2639,7 @@ search-field-call-number = Número de chamada
 search-field-barcode = Código de barras
 search-field-inventory = Número de tombo
 search-field-record = Número do registro
+search-field-host = Número da obra principal
 search-row-or = ou { $text }
 search-row-not = exceto { $text }
 search-row-phrase = “{ $text }”
@@ -2387,6 +2957,8 @@ history-items = { $count ->
    *[other] { $count } Exemplares salvos
 }
 history-batch-items = Exemplares alterados em lote
+history-list-items = Exemplares alterados em lote (lista)
+history-items-deleted = Exemplares apagados: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
@@ -2449,6 +3021,16 @@ items-add-rows = Adicionar linhas
 items-save = Salvar
 items-describe = Descrição completa do exemplar
 items-close = Fechar
+items-delete = Apagar exemplar
+items-delete-question = Apagar o exemplar desta linha?
+items-delete-hint = Ele é conferido como no lote: um exemplar emprestado, separado ou pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido. Um exemplar apagado não volta; o histórico guarda o número dele.
+items-delete-confirm = Apagar
+items-delete-cancel = Cancelar
+items-delete-not-saved = Esta linha ainda não foi salva, então não há exemplar para apagar.
+items-delete-pending = Salve ou descarte as alterações da grade antes de apagar um exemplar.
+items-delete-done = Exemplar apagado.
+items-delete-gone = Este exemplar não existe mais neste registro.
+items-delete-refused = Não apagado: { $reason }.
 items-refused = Algumas células foram recusadas. Veja as células marcadas.
 items-column-status = Situação
 items-column-barcode = Código de barras
@@ -2497,6 +3079,9 @@ new-work-inherited = da Obra de origem
 new-instance-copy = Como esta
 new-instance-copy-label = Nova Instância como esta, sem seus identificadores e Exemplares
 new-instance-copy-heading = Nova Instância como esta
+new-part = Nova parte
+new-part-label = Novo registro contido neste
+new-part-heading = Nova parte
 new-work-part = Obra
 new-instance-part = Instância
 new-create = Criar
@@ -2922,6 +3507,7 @@ staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de per
 staff-permission-staff_interface = Interface da equipe
 staff-permission-administration = Administração
 staff-permission-cataloguing = Catalogação
+staff-permission-public_lists = Listas da biblioteca no OPAC
 staff-permission-circulation = Circulação
 staff-permission-patrons = Leitores
 staff-permission-report_studio = Estúdio de relatórios
@@ -2936,8 +3522,12 @@ staff-permission-create_subscriptions = Criar assinaturas de periódicos
 staff-permission-edit_subscriptions = Editar assinaturas de periódicos
 staff-permission-delete_subscriptions = Apagar assinaturas de periódicos
 staff-permission-receive_issues = Receber fascículos de periódicos
+staff-permission-claim_issues = Reclamar fascículos de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-permission-currencies = Moedas e taxas de câmbio
+staff-permission-vendors = Fornecedores e seus contatos
+staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
+staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
@@ -3374,6 +3964,8 @@ subscriptions-search = Buscar assinaturas
 subscriptions-search-hint = Título, ISSN ou número de chamada, em qualquer ordem.
 subscriptions-branch = Biblioteca
 subscriptions-branch-any = Todas as bibliotecas
+subscriptions-vendor = Fornecedor
+subscriptions-vendor-any = Todos os fornecedores
 subscriptions-filter = Buscar
 subscriptions-search-clear = Limpar a busca
 subscriptions-total = { $count ->
@@ -3413,6 +4005,11 @@ subscription-form-step-delivery = 1. Onde os fascículos chegam
 subscription-form-step-prediction = 2. Previsão
 subscription-form-choose = Escolha…
 subscription-form-adds-items = Criar um exemplar para cada fascículo recebido
+subscription-form-item-policy-hint = Os exemplares dos fascículos recebidos começam com esta política; dá para mudar ao receber.
+subscription-form-previous-policy-same = Manter a política que ele tem
+subscription-form-previous-policy-hint = Quando chega um fascículo novo e a biblioteca libera o anterior para empréstimo, o exemplar dele passa a ter esta política.
+subscription-form-no-vendor = Nenhum fornecedor
+subscription-form-vendor-hint = A empresa por meio da qual a biblioteca assina. As reclamações de fascículos atrasados vão para os contatos dela.
 subscription-form-pattern-hint = Como os fascículos são numerados. Os números abaixo seguem a numeração salva na assinatura.
 subscription-form-counters = Os números do primeiro fascículo
 subscription-form-counter = Número { $position }
@@ -3429,6 +4026,12 @@ subscription-form-unit-months = meses
 subscription-form-end = Data de término
 subscription-form-end-hint = Opcional com uma duração; vazia, a duração a calcula.
 subscription-form-grace-hint = Dias de espera antes de um fascículo esperado ficar atrasado.
+subscription-form-step-history = 3. Histórico e últimos fascículos
+subscription-form-manual-history = Manter o histórico à mão
+subscription-form-manual-history-hint = Receber e apagar fascículos deixam então as listas de fascículos recebidos e faltando como foram digitadas. Um fascículo incluído à mão ainda entra nelas.
+subscription-form-staff-count = Últimos fascículos mostrados à equipe
+subscription-form-opac-count = Últimos fascículos mostrados no catálogo público
+subscription-form-count-hint = De 1 a 100. Vazio, vale a configuração da biblioteca.
 subscription-form-save = Salvar assinatura
 subscription-form-cancel = Cancelar
 subscription-preview-title = Fascículos que vai receber
@@ -3446,6 +4049,10 @@ subscription-page-delivery = Onde os fascículos chegam
 subscription-page-branch = Biblioteca
 subscription-page-sublocation = Localização
 subscription-page-collection = Coleção
+subscription-page-item-policy = Política de circulação dos exemplares novos
+subscription-page-previous-policy = Política de circulação do fascículo anterior
+subscription-page-vendor = Fornecedor
+subscription-page-vendor-inactive = { $name } (inativo)
 subscription-page-none = Nenhuma
 subscription-page-adds-items = Ao receber
 subscription-page-adds-items-yes = Cria um exemplar para o fascículo
@@ -3487,6 +4094,25 @@ subscription-page-irregular-skip = { $positions } (pulam também o número)
 subscription-page-notes = Notas
 subscription-page-note = Nota no catálogo público
 subscription-page-staff-note = Nota interna
+subscription-page-history = Histórico
+subscription-history-period = Período
+subscription-history-from-to = { $start } a { $end }
+subscription-history-from-current = { $start } até hoje
+subscription-history-no-start = Sem data de início
+subscription-history-staff-note = Nota interna do histórico
+subscription-history-public-note = Nota pública do histórico
+subscription-history-kept = Listas mantidas
+subscription-history-kept-manual = À mão
+subscription-history-kept-receiving = Pelo recebimento
+subscription-history-edit = Editar histórico
+subscription-history-title = Histórico de { $title }
+subscription-history-intro-receiving = O histórico não é mantido à mão: receber e apagar fascículos continuam mudando as duas listas.
+subscription-history-intro-manual = O histórico é mantido à mão: receber e apagar fascículos deixam as duas listas como estão.
+subscription-history-start = Data de início
+subscription-history-end = Data de fim
+subscription-history-end-hint = Vazia enquanto a assinatura continua.
+subscription-history-lists-hint = Separe os fascículos com “; ”.
+subscription-history-save = Salvar histórico
 subscription-page-preview = Previsão dos fascículos
 subscription-page-preview-intro = Do fascículo esperado em diante, como a assinatura os prevê.
 subscription-page-preview-none = Nenhum fascículo esperado.
@@ -3530,6 +4156,23 @@ subscription-issues-done = { $count ->
    *[other] { $count } fascículos alterados.
 }
 subscription-issues-done-added = O fascículo não previsto foi acrescentado.
+subscription-issues-done-items = { $count ->
+    [one] { $count } exemplar criado.
+   *[other] { $count } exemplares criados.
+}
+subscription-issues-done-taken = O código de barras { $barcode } de { $issue } já está em uso: esse exemplar não foi criado.
+subscription-issues-done-items-deleted = { $count ->
+    [one] { $count } exemplar apagado junto.
+   *[other] { $count } exemplares apagados junto.
+}
+subscription-issues-done-kept = O exemplar { $barcode } ficou, sem o fascículo: { $reason ->
+    [on-loan] está emprestado.
+    [fills-hold] está separado para uma reserva.
+    [has-holds] uma reserva pede este exemplar.
+    [linked] outro registro aponta para ele.
+    [last-item-for-hold] é o último exemplar de um registro com reservas.
+   *[in-transit] está em trânsito.
+}
 subscription-issues-done-deleted = { $count ->
     [one] { $count } fascículo apagado.
    *[other] { $count } fascículos apagados.
@@ -3551,6 +4194,14 @@ issues-delete-question = { $count ->
 issues-delete-warning = Não dá para desfazer. A numeração sai das listas de recebidos e faltando, e apagar o fascículo esperado prevê o próximo.
 issues-delete-confirm = Apagar
 issues-delete-cancel = Manter
+issues-delete-items = { $count ->
+    [one] Apagar também o { $count } exemplar deles. Se estiver emprestado, pedido numa reserva, ligado a outro registro ou em trânsito, ele fica.
+   *[other] Apagar também os { $count } exemplares deles. Os emprestados, pedidos numa reserva, ligados a outro registro ou em trânsito ficam.
+}
+issues-delete-items-stay = { $count ->
+    [one] O { $count } exemplar deles fica no acervo, sem o fascículo.
+   *[other] Os { $count } exemplares deles ficam no acervo, sem o fascículo.
+}
 issues-generate-title = Gerar o próximo fascículo
 issues-generate-intro = Sem abrir o formulário: para passar de um fascículo que não chegou ou receber vários seguidos.
 issues-generate-late = Marcar o esperado como atrasado e prever o próximo
@@ -3571,6 +4222,24 @@ receive-skipped-hint = Para fascículos que saíram, mas que a biblioteca nunca 
 receive-save = Salvar
 receive-cancel = Cancelar
 receive-bad-date = Uma data não é válida.
+receive-items-title = Exemplares deste fascículo
+receive-items-hint = Criados quando o fascículo é salvo como recebido, um por cópia, com o que a assinatura define.
+receive-items-branch = Biblioteca
+receive-items-policy = Política de circulação
+receive-items-choose = Escolha…
+receive-items-call-number = Número de chamada
+receive-items-enumeration = Numeração no exemplar
+receive-items-barcode = Código de barras do primeiro exemplar
+receive-items-barcode-auto = Vazio: numerado automaticamente. As cópias seguintes continuam a partir dele.
+receive-items-barcode-none = Vazio: sem código de barras. As cópias seguintes continuam a partir de um código digitado.
+receive-items-copy-number = Número da cópia
+receive-items-copies = Cópias
+receive-items-made = { $count ->
+    [one] Este fascículo tem 1 exemplar.
+   *[other] Este fascículo tem { $count } exemplares.
+}
+receive-items-see = Ver os exemplares
+receive-items-required = Escolha a biblioteca e a política de circulação dos exemplares.
 issue-bad-number = A numeração precisa ter de 1 a 255 caracteres.
 issue-published-on-too-long = A data como impressa tem no máximo 255 caracteres.
 issue-note-too-long = A nota tem no máximo 2.000 caracteres.
@@ -3586,6 +4255,52 @@ issue-too-many-skipped = Pule de 0 a 99 fascículos.
 issue-bad-count = Gere de 1 a 99 fascículos.
 issue-another-expected = Outro fascículo já está esperado: a assinatura espera um de cada vez.
 issue-invalid = Alguns fascículos precisam de ajustes: veja os motivos ao lado de cada um.
+issue-items-invalid = Os exemplares de alguns fascículos precisam de ajustes: veja os motivos em cada bloco.
+claim-error-unknown-vendor = Este fornecedor não existe mais. Escolha o fornecedor de novo.
+claim-error-no-contact = Este fornecedor não tem contato que receba reclamações de periódicos com endereço de e-mail. Marque "Recebe reclamações de periódicos" em um contato do fornecedor antes.
+claim-error-other-vendor = Um fascículo da reclamação é de uma assinatura de outro fornecedor.
+claim-error-not-claimable = Um fascículo da reclamação não pode mais ser reclamado: chegou ou mudou enquanto isso. Abra a lista de novo.
+claim-error-too-many = Uma reclamação pode citar no máximo 1.000 fascículos.
+claim-error-no-mail = A reclamação não foi enviada: o servidor não tem e-mail configurado.
+claim-error-mail = O servidor de e-mail não aceitou a mensagem, então nada foi registrado. Tente de novo mais tarde.
+claims-title = Reclamações aos fornecedores
+claims-intro = Fascículos atrasados e em falta das assinaturas abertas, por fornecedor. Marque os fascículos a reclamar e envie um e-mail aos contatos do fornecedor para reclamações.
+claims-no-mail = Não é possível enviar reclamações: o servidor não tem e-mail configurado. Peça a quem administra o servidor que configure o e-mail dos avisos.
+claims-none = Nenhum fascículo está atrasado ou em falta.
+claims-vendors = Fornecedores
+claims-vendor-count = { $count ->
+    [0] { $count } fascículos
+    [one] { $count } fascículo
+   *[other] { $count } fascículos
+}
+claims-choose = Escolha um fornecedor para ver os fascículos dele.
+claims-vendor-none = Este fornecedor não tem fascículo a reclamar hoje.
+claims-no-contact = Nenhum contato deste fornecedor recebe reclamações de periódicos. Na página do fornecedor, informe o e-mail de um contato e marque "Recebe reclamações de periódicos".
+claims-recipient = { $name } ({ $email })
+claims-to = A reclamação vai para { $to }.
+claims-to-copies = A reclamação vai para { $to }, com cópia para { $copies }.
+claims-column-title = Título
+claims-column-since = Desde
+claims-column-claims = Reclamações
+claims-column-claimed = Última reclamação
+claims-never = Nunca
+claims-tick-label = Reclamar { $number } de { $title }
+claims-send = Reclamar os fascículos marcados
+claims-done = { $count ->
+    [0] A reclamação de { $count } fascículos foi enviada por e-mail.
+    [one] A reclamação de { $count } fascículo foi enviada por e-mail.
+   *[other] A reclamação de { $count } fascículos foi enviada por e-mail.
+}
+claims-kept = { $count ->
+    [one] { $count } fascículo mudou depois que a lista foi lida, então ficou como estava e não foi contado.
+   *[other] { $count } fascículos mudaram depois que a lista foi lida, então ficaram como estavam e não foram contados.
+}
+claims-sent-not-recorded = O e-mail foi enviado, mas a reclamação não foi registrada: { $reason }
+issue-items-too-long = Texto longo demais: no máximo 250 caracteres.
+issue-items-copies = Crie de 1 a 1.000 exemplares.
+issue-items-copies-need-digits = Para criar vários exemplares, o código de barras precisa terminar em algarismos, para que cada exemplar siga a numeração.
+issue-items-not-listed = Este fascículo não está na alteração.
+issue-items-twice = Este fascículo tem dois blocos de exemplares.
 subscription-issues-all = Todos os fascículos, do mais novo ao mais antigo
 subscription-issues-empty = Nenhum fascículo ainda.
 subscription-issues-number = Numeração
@@ -3693,6 +4408,9 @@ subscription-unknown-instance = Este título não existe mais.
 subscription-unknown-branch = Escolha uma biblioteca.
 subscription-sublocation-of-another-branch = Escolha uma localização da biblioteca escolhida.
 subscription-collection-of-another-branch = Escolha uma coleção da biblioteca escolhida.
+subscription-unknown-policy = Escolha uma política de circulação da lista.
+subscription-unknown-vendor = Escolha um fornecedor da lista.
+subscription-inactive-vendor = Este fornecedor está inativo. Escolha outro ou torne-o ativo de novo.
 subscription-unknown-frequency = Escolha uma frequência.
 subscription-unknown-pattern = Escolha uma numeração.
 subscription-retired-frequency = Esta frequência foi aposentada. Escolha outra.
@@ -3714,12 +4432,20 @@ subscription-bad-counter = Um número inicial está fora do intervalo.
 subscription-call-number-too-long = O número de chamada tem no máximo 255 caracteres.
 subscription-note-too-long = A nota tem no máximo 2000 caracteres.
 subscription-staff-note-too-long = A nota interna tem no máximo 2000 caracteres.
+subscription-bad-issue-count = O número de últimos fascículos mostrados vai de 1 a 100.
+history-error-no-start = Digite a data de início.
+history-error-end-before-start = A data de fim vem antes da data de início.
+history-error-received-too-long = A lista de recebidos tem no máximo 100000 caracteres.
+history-error-missing-too-long = A lista de faltantes tem no máximo 100000 caracteres.
+history-error-staff-note-too-long = A nota interna tem no máximo 2000 caracteres.
+history-error-public-note-too-long = A nota pública tem no máximo 2000 caracteres.
 serial-frequency-bad-count = Fascículos por unidade vão de 2 a 99, e unidades entre fascículos de 1 a 99.
 serial-frequency-both-above-one = Uma frequência não pode ter vários fascículos por unidade e várias unidades por fascículo ao mesmo tempo.
 serial-frequency-unknown-unit = Escolha dia, semana, mês ou ano.
 
 ## Padrões de numeração de periódicos (docs/specs/serials/frequencies-and-patterns.md).
 tool-serial-patterns = Padrões de numeração de periódicos
+tool-serial-claims = Reclamações de fascículos
 serial-patterns-title = Padrões de numeração
 serial-patterns-intro = Como cada fascículo de um periódico é numerado: textos, números que avançam a cada fascículo e partes da data de publicação. Cada assinatura escolhe um. Um padrão aposentado continua valendo para as assinaturas que o usam e não aparece para as novas.
 serial-patterns-none = Nenhum padrão ainda.
@@ -3932,6 +4658,11 @@ worklist-set-ordered = Encomendada
 worklist-set-available = Disponível
 worklist-branch = Biblioteca
 worklist-branch-any = Todas as bibliotecas
+worklist-fund-filter = Fundo
+worklist-fund-any = Todos os fundos
+worklist-fund-none = Sem fundo
+worklist-fund = Fundo: { $fund }
+worklist-total = Total: { $total }
 worklist-show-archived = Mostrar arquivadas
 worklist-filter = Filtrar
 worklist-empty = Nenhuma sugestão aqui.
@@ -3968,6 +4699,17 @@ suggestion-edit-reader = Sugerida por
 suggestion-edit-manager = Responsável
 suggestion-edit-no-manager = Sem responsável
 suggestion-edit-note-hint = Só a equipe vê esta nota.
+suggestion-cost-legend = Aquisição
+suggestion-cost-fund = Fundo
+suggestion-cost-no-fund = Nenhum fundo
+suggestion-cost-no-funds-hint = Não há fundo que você possa usar num orçamento ativo.
+suggestion-cost-price = Preço de um exemplar
+suggestion-cost-currency = Moeda
+suggestion-cost-total = Total: { $total }
+suggestion-cost-no-total = Ainda sem preço.
+suggestion-cost-total-hint = O preço vezes os exemplares (um, quando não há quantidade), pela taxa da moeda no dia em que é salvo.
+suggestion-cost-inactive = { $budget } (inativo)
+suggestion-error-price = Digite o preço como número, com até seis casas decimais, como 49,90.
 suggestion-edit-save = Salvar alterações
 suggestion-edit-gone-account = uma conta removida
 suggestion-edit-suggested = Sugerida em { $day }.
@@ -3979,6 +4721,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Moedas
+tool-vendors = Fornecedores
 currencies-title = Moedas
 currencies-hint = A moeda ativa é a da biblioteca: orçamentos, fundos e preços ficam nela, e sua taxa é sempre 1. Um preço estrangeiro vezes a taxa da sua moeda dá o preço na moeda da biblioteca.
 currencies-empty = Nenhuma moeda ainda. Cadastre primeiro a da biblioteca: ela será a ativa.
@@ -4015,6 +4758,72 @@ currencies-error-unknown = Esta moeda não está mais na lista.
 currencies-error-no-active = A biblioteca precisa da sua moeda: a primeira cadastrada é a ativa, e a ativa continua assim até outra ser marcada como ativa.
 currencies-error-active-deleted = A moeda ativa não pode ser apagada. Marque outra como ativa antes.
 currencies-error-in-use = Há uma sugestão de aquisição com preço nesta moeda, por isso ela não pode ser apagada. Arquive-a.
+vendor-error-name-missing = Informe o nome do fornecedor.
+vendor-error-name-too-long = O nome do fornecedor tem no máximo 200 caracteres.
+vendor-error-notes-too-long = As observações têm no máximo 2.000 caracteres.
+vendor-error-too-many-contacts = Um fornecedor tem no máximo 50 contatos.
+vendor-error-contact-too-long = Este contato tem um campo maior que o permitido: nome, cargo e telefones até 100 caracteres, e-mail até 254, observações até 2.000.
+vendor-error-contact-email = Este e-mail não é válido: ele precisa de texto antes e depois de um único @, sem espaços.
+vendor-error-contact-claims-email = Um contato que recebe reclamações de periódicos precisa de e-mail, porque as reclamações são enviadas por e-mail.
+vendor-error-contact-second-primary = Só um contato pode ser o principal para periódicos.
+vendor-error-unknown = Este fornecedor não está mais na lista.
+vendor-error-stale = Alguém alterou este fornecedor enquanto você editava. Abra-o de novo para ver as mudanças.
+vendor-error-in-use = { $count ->
+    [one] { $count } assinatura usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+   *[other] { $count } assinaturas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+}
+vendor-error-in-contact = Contato { $number }: { $reason }
+vendors-title = Fornecedores
+vendors-add = Novo fornecedor
+vendors-hint = As agências, livrarias e editoras pelas quais a biblioteca assina ou compra. As reclamações de fascículos atrasados vão por e-mail para os contatos marcados para recebê-las.
+vendors-empty = Ainda não há fornecedores. Cadastre as agências e editoras pelas quais a biblioteca assina, com os contatos que recebem reclamações.
+vendors-filter = Buscar pelo nome
+vendors-show-inactive = Mostrar fornecedores inativos
+vendors-filter-apply = Filtrar
+vendors-count = { $total ->
+    [one] { $shown } de { $total } fornecedor
+   *[other] { $shown } de { $total } fornecedores
+}
+vendors-name = Nome
+vendors-state = Situação
+vendors-contacts = Contatos
+vendors-active = Ativo
+vendors-inactive = Inativo
+vendors-contact-count = { $count ->
+    [0] Nenhum
+    [one] { $count } contato
+   *[other] { $count } contatos
+}
+vendors-back = Todos os fornecedores
+vendors-new = Novo fornecedor
+vendors-saved = O fornecedor foi salvo.
+vendors-deleted = O fornecedor { $name } foi apagado.
+vendor-details = Fornecedor
+vendor-subscriptions = { $count ->
+    [0] Nenhuma assinatura usa este fornecedor.
+    [one] Ver a assinatura que usa este fornecedor
+   *[other] Ver as { $count } assinaturas que usam este fornecedor
+}
+vendor-active = Ativo
+vendor-active-hint = Um fornecedor inativo continua nas assinaturas que o indicam, mas não é oferecido para novas.
+vendor-notes = Observações para a equipe
+vendor-contacts = Contatos
+vendor-contacts-hint = Um contato que recebe reclamações de periódicos precisa de e-mail. Marque um contato como o principal para periódicos.
+vendor-contact = Contato
+vendor-contact-name = Nome
+vendor-contact-position = Cargo
+vendor-contact-email = E-mail
+vendor-contact-phone = Telefone
+vendor-contact-other-phone = Outro telefone
+vendor-contact-notes = Observações
+vendor-contact-claims = Recebe reclamações de periódicos
+vendor-contact-primary = Contato principal para periódicos
+vendor-add-contact = Adicionar contato
+vendor-remove-contact = Remover contato
+vendor-cancel = Cancelar
+vendor-delete = Apagar este fornecedor
+vendor-delete-warning = O fornecedor e seus contatos serão apagados. Para mantê-lo no cadastro sem oferecê-lo, desmarque "Ativo".
+vendor-delete-confirm = Apagar o fornecedor
 tool-budgets = Orçamentos
 budgets-title = Orçamentos
 budgets-hint = Um orçamento é o dinheiro de um período, em geral um ano, dividido em fundos. Os fundos dos orçamentos ativos aparecem nos novos pedidos; os fundos de um orçamento travado não podem ser alterados.
@@ -4035,6 +4844,7 @@ budgets-active = Ativo
 budgets-inactive = Inativo
 budgets-locked = Travado
 budgets-edit = Editar
+budgets-copy = Copiar
 budgets-lock = Travar
 budgets-unlock = Destravar
 budgets-delete = Apagar
@@ -4058,6 +4868,24 @@ budgets-error-days = O último dia não pode vir antes do primeiro.
 budgets-error-below-funds = O total não pode ficar abaixo dos { $given } já distribuídos aos fundos.
 budgets-error-has-funds = Um orçamento com fundos não pode ser apagado. Apague os fundos antes.
 budgets-error-unknown = Este orçamento não está mais na lista.
+budget-copy-title = Copiar orçamento
+budget-copy-back = Voltar aos orçamentos
+budget-copy-hint = A cópia traz todos os fundos deste orçamento na mesma árvore, com unidade, responsável, usuários, avisos e notas. Ela começa ativa, e travada só se este orçamento estiver travado.
+budget-copy-new = O novo orçamento
+budget-copy-amounts = Valores
+budget-copy-percent = Mudar os valores em (%)
+budget-copy-percent-hint = Opcional. Um percentual de -100 a 1000, como 10 ou -12,5, aplicado ao total e a cada fundo.
+budget-copy-step = Arredondar para baixo até um múltiplo de
+budget-copy-step-hint = Opcional, só com um percentual: cada valor mudado é arredondado para baixo até um múltiplo deste valor, como { $example }.
+budget-copy-zero = Zerar todos os fundos
+budget-copy-zero-hint = Os fundos vêm sem dinheiro; o total muda pelo percentual mesmo assim.
+budget-copy-retire = Inativar este orçamento
+budget-copy-retire-hint = Os fundos dele deixam de ser oferecidos para novos pedidos.
+budget-copy-submit = Copiar
+budget-copy-error-percent = Digite o percentual como um número de -100 a 1000, com até duas casas decimais.
+budget-copy-error-step = Digite o múltiplo como um valor acima de zero, como 50.
+budget-copy-error-step-alone = O múltiplo precisa de um percentual para mudar os valores.
+budget-copy-error-too-large = Um valor mudado ficaria grande demais.
 funds-title = Fundos
 funds-given = Distribuído aos fundos
 funds-free = Ainda livre
@@ -4133,6 +4961,7 @@ parts-dialog-more = { $count ->
     [one] Mais uma parte não aparece: estão as 300 primeiras por título.
    *[other] Mais { $count } partes não aparecem: estão as 300 primeiras por título.
 }
+parts-dialog-search = Buscar todas as partes deste registro
 parts-dialog-close = Fechar
 staff-fields-hosts = Contido em
 hosts-column-host = Obra principal
@@ -4151,3 +4980,184 @@ host-dialog-none = Nenhum registro escolhido ainda.
 host-dialog-find = Busque o registro por título, autor, ISBN, código de barras ou número do registro
 host-dialog-confirm = Escolher
 edit-error-host-row = Linha { $row }:
+tool-item-batches = Lotes de exemplares
+tool-labels-cards = Etiquetas e carteirinhas
+item-batches-title = Lotes de exemplares
+item-batches-intro = Cole ou leia com o leitor os códigos de barras, ou envie um arquivo de texto, e depois leia a lista. Nada muda até você aplicar uma alteração.
+item-batches-list-title = A lista
+item-batches-kind = A lista tem
+item-batches-kind-barcodes = Códigos de barras (separados por espaços ou linhas)
+item-batches-kind-numbers = Números de exemplar (um por linha)
+item-batches-list = Códigos de barras ou números de exemplar
+item-batches-file = Ou um arquivo de texto (UTF-8, até 1 MiB), que substitui a caixa
+item-batches-read = Ler lista
+item-batches-report = Exemplares da lista
+item-batches-summary = { $found ->
+    [0] 0 exemplares encontrados
+    [one] 1 exemplar encontrado
+   *[other] { $found } exemplares encontrados
+}, { $missing ->
+    [0] 0 não encontrados
+    [one] 1 não encontrado
+   *[other] { $missing } não encontrados
+}, { $repeated ->
+    [0] 0 linhas repetidas ignoradas
+    [one] 1 linha repetida ignorada
+   *[other] { $repeated } linhas repetidas ignoradas
+}
+item-batches-barcode = Código de barras
+item-batches-item-title = Título
+item-batches-call-number = Número de chamada
+item-batches-branch = Unidade de origem
+item-batches-status = Situação
+item-batches-on-loan = Emprestado
+item-batches-not-found = Não encontrados
+item-batches-error-empty = A lista não tem nenhum código de barras ou número de exemplar.
+item-batches-error-too-many = A lista tem { $count } entradas distintas; uma lista aceita no máximo { $max }.
+item-batches-error-too-big = A lista passa de 1 MiB.
+item-batches-error-encoding = O arquivo não é texto UTF-8.
+item-batches-change = Alterar estes exemplares
+item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
+item-batches-keep = Sem alteração
+item-batches-clear = Limpar
+item-batches-apply = Aplicar aos exemplares encontrados
+item-batches-field-home_branch = Unidade de origem
+item-batches-field-holding_branch = Unidade atual
+item-batches-field-policy = Política de circulação
+item-batches-field-location = Localização na estante
+item-batches-field-collection = Coleção
+item-batches-field-call_number = Número de chamada
+item-batches-field-copy_number = Número do exemplar
+item-batches-field-inventory_number = Tombo
+item-batches-field-price = Preço
+item-batches-field-replacement_price = Preço de reposição
+item-batches-field-acquired_on = Data de aquisição
+item-batches-field-lost = Perdido
+item-batches-field-damaged = Danificado
+item-batches-field-withdrawn = Retirado
+item-batches-field-not_for_loan = Não circula
+item-batches-field-restricted = Restrito
+item-batches-field-public_note = Nota pública
+item-batches-field-staff_note = Nota interna
+item-batches-notes = Notas
+item-batches-notes-hint = A nota pública aparece no catálogo; a interna, só aqui. Acrescentar ao final põe o texto depois de um espaço e deixa como está a nota vazia.
+item-batches-note-set = Substituir pelo texto
+item-batches-note-append = Acrescentar ao final
+item-batches-note-text = Texto para { $field }
+item-batches-statuses = Situações e empréstimos
+item-batches-statuses-hint = Seguem as regras do balcão. Um exemplar emprestado marcado como perdido gera cobrança ao leitor e o empréstimo é encerrado; um exemplar perdido que volta a Nenhuma é dado como encontrado e as cobranças são estornadas.
+item-batches-mark-returned = Marcar os exemplares emprestados como devolvidos, sem calcular multa nem atender reservas
+item-batches-returned = O empréstimo foi marcado como devolvido.
+item-batches-error-field = Confira o campo "{ $field }": o valor não é aceito.
+item-batches-error-both = O campo "{ $field }" tem valor e Limpar ao mesmo tempo; escolha um.
+item-batches-error-nothing = Escolha ao menos um campo para alterar.
+item-batches-error-no-mode = O campo "{ $field }" tem texto; escolha Substituir pelo texto ou Acrescentar ao final.
+item-batches-error-no-text = O campo "{ $field }" precisa de um texto para substituir ou acrescentar.
+item-batches-error-no-moment = A alteração chegou sem o momento. Envie de novo pelo formulário.
+item-batches-result = Resultado
+item-batches-result-summary = { $changed ->
+    [0] 0 alterados
+    [one] 1 alterado
+   *[other] { $changed } alterados
+}, { $unchanged } sem mudança, { $refused ->
+    [0] 0 recusados
+    [one] 1 recusado
+   *[other] { $refused } recusados
+}, { $missing ->
+    [0] 0 não encontrados
+    [one] 1 não encontrado
+   *[other] { $missing } não encontrados
+}
+item-batches-outcome = Resultado
+item-batches-detail = Campos ou motivo
+item-batches-changed = Alterado
+item-batches-unchanged = Sem mudança
+item-batches-refused = Recusado
+item-batches-gone = Não encontrado
+item-batches-gone-detail = O exemplar foi apagado depois da leitura da lista.
+item-batches-delete = Apagar estes exemplares
+item-batches-delete-hint = Cada exemplar é conferido sozinho, como no Koha. Um exemplar emprestado, separado para uma reserva, pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido, e o resultado diz por quê. Um exemplar apagado não volta; o histórico guarda o número dele.
+item-batches-delete-ask = { $count ->
+    [0] Apagar 0 exemplares…
+    [one] Apagar 1 exemplar…
+   *[other] Apagar { $count } exemplares…
+}
+item-batches-delete-question = { $count ->
+    [0] Apagar 0 exemplares? Não é possível desfazer.
+    [one] Apagar 1 exemplar? Não é possível desfazer.
+   *[other] Apagar { $count } exemplares? Não é possível desfazer.
+}
+item-batches-delete-confirm = { $count ->
+    [0] Sim, apagar 0 exemplares
+    [one] Sim, apagar 1 exemplar
+   *[other] Sim, apagar { $count } exemplares
+}
+item-batches-delete-cancel = Cancelar
+item-batches-deleted = Apagado
+item-batches-deleted-detail = Guardado entre os exemplares apagados, com o histórico.
+item-batches-deleted-count = { $count ->
+    [0] 0 apagados
+    [one] 1 apagado
+   *[other] { $count } apagados
+}
+item-batches-refused-count = { $count ->
+    [0] 0 recusados
+    [one] 1 recusado
+   *[other] { $count } recusados
+}
+item-batches-refused-reasons = { $refused } ({ $reasons })
+item-batches-not-found-count = { $count ->
+    [0] 0 não encontrados
+    [one] 1 não encontrado
+   *[other] { $count } não encontrados
+}
+item-batches-deleted-summary = { $deleted }, { $refused }, { $missing }
+item-batches-refusal-on-loan = Emprestado
+item-batches-refusal-fills-hold = Separado para uma reserva
+item-batches-refusal-has-holds = Uma reserva pede este exemplar
+item-batches-refusal-linked = Outra descrição aponta para este exemplar
+item-batches-refusal-last-item-for-hold = Último exemplar de um registro com reservas
+item-batches-refusal-in-transit = Em trânsito entre bibliotecas
+item-batches-refusals-on-loan = { $count ->
+    [0] 0 emprestados
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+item-batches-refusals-fills-hold = { $count ->
+    [0] 0 separados para reservas
+    [one] 1 separado para reserva
+   *[other] { $count } separados para reservas
+}
+item-batches-refusals-has-holds = { $count ->
+    [0] 0 pedidos por reservas
+    [one] 1 pedido por reserva
+   *[other] { $count } pedidos por reservas
+}
+item-batches-refusals-linked = { $count ->
+    [0] 0 ligados a outras descrições
+    [one] 1 ligado a outra descrição
+   *[other] { $count } ligados a outras descrições
+}
+item-batches-refusals-last-item-for-hold = { $count ->
+    [0] 0 últimos exemplares de registros com reservas
+    [one] 1 último exemplar de registro com reservas
+   *[other] { $count } últimos exemplares de registros com reservas
+}
+item-batches-refusals-in-transit = { $count ->
+    [0] 0 em trânsito
+    [one] 1 em trânsito
+   *[other] { $count } em trânsito
+}
+
+capture-review-title = Revisar captura bibliográfica
+capture-matches = Edições do catálogo com ISBNs correspondentes
+capture-distinct = Revisei as correspondências e quero criar uma edição distinta.
+capture-confirm = Criar Obra e Instância
+capture-photo = Fotografia
+capture-operator = Informado pela equipe
+capture-suggestion = Sugerido pelo modelo
+capture-local = Instância local
+capture-omitted = Omitido
+capture-stale = Esta revisão expirou ou mudou. Abra uma nova prévia.
+capture-retry = Esta revisão já foi enviada. Uma nova tentativa recupera o resultado sem criar outro registro.
+capture-repeat = Tentar a confirmação novamente

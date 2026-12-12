@@ -254,6 +254,8 @@ impl Collector {
             review: self.restore.as_ref().map(|r| r.review.clone()),
             object_destination: crate::object_storage::descriptor(&self.directory),
             backup_folder: Some(self.directory.join("backups")),
+            has_legacy_key: crate::backup_archive::regular(&self.directory.join("backup.key"))
+                .is_ok(),
             latest: self.latest.as_ref().map(|release| release.tag_name.clone()),
             update_available: self.latest.as_ref().is_some_and(|release| {
                 crate::personal_update::newer(&release.tag_name, env!("CARGO_PKG_VERSION"))
@@ -284,7 +286,12 @@ impl Collector {
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
-        observe_recovery(self.recovery_job.as_ref(), &view.jobs, &mut result);
+        observe_recovery(
+            &self.directory,
+            self.recovery_job.as_ref(),
+            &view.jobs,
+            &mut result,
+        );
         result.cloud_authorization_uri = view.authorization_uri;
         result.keep = Some(view.policy.keep);
         result.plan_attempts = Some(plan_attempts(&view.jobs));
@@ -498,6 +505,11 @@ impl Collector {
             crate::installation::absolute(Path::new(key))?
         };
         let extracted = crate::backup_archive::extract(&input, &key)?;
+        let format = if extracted.unencrypted {
+            elzevir_panel::BackupFormat::Zstandard
+        } else {
+            elzevir_panel::BackupFormat::Age
+        };
         let m = extracted.manifest.clone();
         if input.parent()
             == self
@@ -506,7 +518,10 @@ impl Collector {
                 .canonicalize()
                 .ok()
                 .as_deref()
-            && input.file_name() != Some(std::ffi::OsStr::new(&format!("elzevir-{}.age", m.id)))
+            && input.file_name()
+                != Some(std::ffi::OsStr::new(
+                    &elzevir_panel::BackupFormat::from_path(&input).filename(&m.id),
+                ))
         {
             return Err("downloaded archive identity differs from the selected object".into());
         }
@@ -520,6 +535,7 @@ impl Collector {
                 .is_ok_and(|owned| owned == input);
         self.restore = Some(PreparedRestore {
             review: elzevir_panel::RestoreReview {
+                format,
                 token: crate::backup_archive::identifier()?,
                 id: m.id,
                 created: m.created_at,
@@ -823,6 +839,7 @@ fn plan_attempts(
             latest.insert(
                 plan.clone(),
                 elzevir_panel::PlanAttempt {
+                    id: job.id.clone(),
                     at: job_time(&job.at),
                     state: job_state(job.state),
                     target: target.clone(),
@@ -834,6 +851,7 @@ fn plan_attempts(
 }
 
 fn observe_recovery(
+    directory: &Path,
     recovery_job: Option<&(String, elzevir_panel::CloudOperation)>,
     jobs: &[crate::operations::Job],
     result: &mut elzevir_panel::Operations,
@@ -879,8 +897,11 @@ fn observe_recovery(
                 result.recovery_retry = Some(action.clone());
             }
             (
-                Path::new(folder)
-                    .join(format!("elzevir-{id}.age"))
+                crate::object_storage::recovery_receipt(directory, id, binding)
+                    .map_or_else(
+                        |_| PathBuf::from(folder),
+                        |receipt| Path::new(folder).join(receipt.format.filename(id)),
+                    )
                     .display()
                     .to_string(),
                 label,
@@ -991,6 +1012,7 @@ mod tests {
         };
         let attempts = plan_attempts(&[first, second, legacy, discovery]);
         assert_eq!(attempts.len(), 2);
+        assert_eq!(attempts["p"].id, "second");
         assert_eq!(attempts["p"].state, "op-failed");
         assert_eq!(attempts["p"].at, "2026-01-01 12:01 UTC");
         assert_eq!(attempts["p"].target.as_ref(), Some(&target));

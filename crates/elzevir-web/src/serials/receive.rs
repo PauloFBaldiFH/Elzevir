@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::serial_issues::{
     Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRefusal, IssuesError,
 };
+use elzevir_app::serial_items::{IssueItems, ItemsFor, MadeItems, ReceivedItems};
 use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState, MAX_SKIPPED};
@@ -20,6 +21,7 @@ use jiff::civil::Date;
 
 use super::issues::{issue_number, issues_url, read_issues, state_class, state_label};
 use super::patterns::today;
+use super::receive_items::{ItemsForm, ItemsTyped, items_block, place_items_refusal, taken_query};
 use super::subscription_page::{Read, read};
 use super::subscriptions::{LIST, open};
 use crate::security::tokens_match;
@@ -29,7 +31,12 @@ use crate::{AppState, render};
 /// The receiving form's address under a subscription's.
 const RECEIVE: &str = "receber";
 /// What the field names of the line for an unexpected issue end with.
-const NEW: &str = "new";
+pub(super) const NEW: &str = "new";
+/// The query of the list of issues after a change that made Items: how many.
+const ITEMS: &str = "exemplares";
+/// The query of the list of issues after a change that skipped copies whose barcode
+/// was taken (item 22.6).
+const TAKEN: &str = "ocupados";
 /// The query of the list of issues after a change (item 30): how many issues changed.
 const CHANGED: &str = "alterados";
 /// The query of the list of issues after a change that added an issue.
@@ -50,6 +57,7 @@ struct Typed {
     published_on: String,
     note: String,
     state: String,
+    items: ItemsTyped,
 }
 
 /// The posted form: the issues in the order listed, what was typed for each, and the
@@ -88,7 +96,10 @@ impl Posted {
                         "published_on" => typed.published_on = value,
                         "note" => typed.note = value,
                         "state" => typed.state = value,
-                        _ => {}
+                        other => {
+                            // Any other field is ignored, as the form sends none.
+                            typed.items.set(other, value);
+                        }
                     }
                 }
             }
@@ -193,6 +204,8 @@ fn stored_block(t: &I18n, found: &Read, issue: &Issue) -> ReceiveBlock {
         note: issue.note.clone().unwrap_or_default(),
         states: states(t, Some(issue.state), issue.state.as_str()),
         errors: Vec::new(),
+        items_made: None,
+        items: None,
     }
 }
 
@@ -233,6 +246,8 @@ fn new_block(t: &I18n, typed: Option<&Typed>, today: Option<Date>) -> ReceiveBlo
         note: typed.note,
         states: states(t, None, typed.state.trim()),
         errors: Vec::new(),
+        items_made: None,
+        items: None,
     }
 }
 
@@ -333,12 +348,20 @@ pub(crate) async fn form(
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
+    let items = ItemsForm::new(&found, state.inner.config.auto_barcode);
+    let blocks = chosen(&issues, query.as_deref())
+        .into_iter()
+        .map(|issue| {
+            let mut entry = stored_block(t, &found, issue);
+            items.attach(t, &mut entry, Some(issue), None);
+            entry
+        })
+        .collect();
+    let mut added = new_block(t, None, Some(today(&state)));
+    items.attach(t, &mut added, None, None);
     let shown = Shown {
-        blocks: chosen(&issues, query.as_deref())
-            .into_iter()
-            .map(|issue| stored_block(t, &found, issue))
-            .collect(),
-        added: new_block(t, None, Some(today(&state))),
+        blocks,
+        added,
         skipped: "0".to_owned(),
         skipped_error: None,
         refused: Vec::new(),
@@ -352,26 +375,70 @@ struct Command {
     changes: Vec<IssueChange>,
     added: Option<IssueEdit>,
     skipped: u8,
+    blocks: Vec<IssueItems>,
+}
+
+/// Adds the Item block `typed` asks for an issue that `edit` makes arrived, when its form
+/// block has one (item 22); `false` when the form itself refuses it, with the reasons
+/// in the block.
+fn items_of(
+    t: &I18n,
+    entry: &mut ReceiveBlock,
+    typed: &Typed,
+    edit: &IssueEdit,
+    issue: ItemsFor,
+    today: Date,
+    blocks: &mut Vec<IssueItems>,
+) -> bool {
+    let Some(fields) = entry.items.as_mut() else {
+        return true;
+    };
+    if edit.state != IssueState::Arrived {
+        return true;
+    }
+    match items_block(&typed.items, issue, &edit.number, today) {
+        Ok(block) => {
+            blocks.push(block);
+            true
+        }
+        Err(problems) => {
+            fields.errors = problems.into_iter().map(|key| t.get(key)).collect();
+            false
+        }
+    }
 }
 
 /// Reads `posted` into a command; `Err` keeps every block with its problems.
 fn command_of(
     t: &I18n,
-    found: &Read,
+    form: &ItemsForm<'_>,
     issues: &[Issue],
     posted: &Posted,
+    today: Date,
 ) -> Result<Command, Box<Shown>> {
-    let mut shown = shown_typed(t, found, issues, posted, false);
+    let mut shown = shown_typed(t, form, issues, posted, false);
     let mut changes = Vec::new();
+    let mut blocks = Vec::new();
     let mut wrong = false;
     for (issue, entry) in posted.order.iter().zip(shown.blocks.iter_mut()) {
         let typed = posted.typed(&issue.0.to_string());
         match edit_of(&typed) {
-            Ok(edit) => changes.push(IssueChange {
-                issue: *issue,
-                row_version: typed.version,
-                action: IssueAction::Edit(edit),
-            }),
+            Ok(edit) => {
+                wrong |= !items_of(
+                    t,
+                    entry,
+                    &typed,
+                    &edit,
+                    ItemsFor::Listed(*issue),
+                    today,
+                    &mut blocks,
+                );
+                changes.push(IssueChange {
+                    issue: *issue,
+                    row_version: typed.version,
+                    action: IssueAction::Edit(edit),
+                });
+            }
             Err(problems) => {
                 wrong = true;
                 entry.errors = problems.into_iter().map(|key| t.get(key)).collect();
@@ -383,7 +450,18 @@ fn command_of(
         None
     } else {
         match edit_of(&new) {
-            Ok(edit) => Some(edit),
+            Ok(edit) => {
+                wrong |= !items_of(
+                    t,
+                    &mut shown.added,
+                    &new,
+                    &edit,
+                    ItemsFor::Added,
+                    today,
+                    &mut blocks,
+                );
+                Some(edit)
+            }
             Err(problems) => {
                 wrong = true;
                 shown.added.errors = problems.into_iter().map(|key| t.get(key)).collect();
@@ -401,6 +479,7 @@ fn command_of(
             changes,
             added,
             skipped,
+            blocks,
         }),
         _ => {
             shown.refused.push(t.get("issue-invalid"));
@@ -411,19 +490,30 @@ fn command_of(
 
 /// The blocks of the issues posted, in their order, with what staff typed; an issue no
 /// longer stored is left out, as the refusal says.
-fn shown_typed(t: &I18n, found: &Read, issues: &[Issue], posted: &Posted, fresh: bool) -> Shown {
+fn shown_typed(
+    t: &I18n,
+    form: &ItemsForm<'_>,
+    issues: &[Issue],
+    posted: &Posted,
+    fresh: bool,
+) -> Shown {
     let blocks = posted
         .order
         .iter()
         .filter_map(|id| {
             let issue = issues.iter().find(|issue| issue.id == *id)?;
             let typed = posted.typed(&id.0.to_string());
-            Some(typed_block(t, found, issue, &typed, fresh))
+            let mut entry = typed_block(t, form.found(), issue, &typed, fresh);
+            form.attach(t, &mut entry, Some(issue), Some(&typed.items));
+            Some(entry)
         })
         .collect();
+    let new = posted.typed.get(NEW);
+    let mut added = new_block(t, new, None);
+    form.attach(t, &mut added, None, new.map(|typed| &typed.items));
     Shown {
         blocks,
-        added: new_block(t, posted.typed.get(NEW), None),
+        added,
         skipped: posted.skipped.clone(),
         skipped_error: None,
         refused: Vec::new(),
@@ -463,9 +553,30 @@ fn place_refusal(t: &I18n, shown: &mut Shown, refusal: &IssueRefusal) {
         IssueRefusal::TooManySkipped => {
             shown.skipped_error = Some(t.get(refusal.message_key()));
         }
+        IssueRefusal::Items(found) => {
+            place_items_refusal(t, &mut shown.blocks, &mut shown.added, found);
+        }
         _ => {}
     }
     shown.refused.push(t.get(refusal.message_key()));
+}
+
+/// The list of issues after a change of `changed` issues: what it did, the issue it
+/// added, the Items it made and the copies whose barcode was taken (items 22.6 and 30).
+fn done_url(id: SubscriptionId, changed: usize, added: bool, items: &MadeItems) -> String {
+    let mut query = vec![(CHANGED, changed.to_string())];
+    if added {
+        query.push((ADDED, "1".to_owned()));
+    }
+    if !items.items.is_empty() {
+        query.push((ITEMS, items.items.len().to_string()));
+    }
+    if !items.taken.is_empty() {
+        query.push((TAKEN, taken_query(&items.taken)));
+    }
+    // Encoding pairs of text never fails.
+    let query = serde_urlencoded::to_string(query).unwrap_or_default();
+    format!("{}?{query}", issues_url(id))
 }
 
 /// `POST /equipe/periodicos/assinaturas/{id}/receber`: changes and adds issues (items 4
@@ -490,7 +601,8 @@ pub(crate) async fn save(
         }
         response
     };
-    let command = match command_of(t, &found, &issues, &posted) {
+    let form = ItemsForm::new(&found, state.inner.config.auto_barcode);
+    let command = match command_of(t, &form, &issues, &posted, today(&state)) {
         Ok(command) => command,
         Err(shown) => return refused(*shown),
     };
@@ -506,15 +618,15 @@ pub(crate) async fn save(
         skipped: command.skipped,
         carry_notes: state.inner.config.carry_notes,
         added: command.added,
+        items: ReceivedItems {
+            blocks: command.blocks,
+            auto_barcode: state.inner.config.auto_barcode,
+            previous_loanable: state.inner.config.previous_issue_loanable,
+        },
     };
     match tokio::task::spawn_blocking(move || port.change(actor, change)).await {
-        Ok(Ok(IssueOutput::Changed { added, .. })) => {
-            let added = if added.is_some() {
-                format!("&{ADDED}=1")
-            } else {
-                String::new()
-            };
-            let done = format!("{}?{CHANGED}={changed}{added}", issues_url(id));
+        Ok(Ok(IssueOutput::Changed { added, items, .. })) => {
+            let done = done_url(id, changed, added.is_some(), &items);
             Redirect::to(&done).into_response()
         }
         Ok(Err(IssuesError::Refused(IssueRefusal::UnknownSubscription))) => {
@@ -531,7 +643,7 @@ pub(crate) async fn save(
             } else {
                 issues
             };
-            let mut shown = shown_typed(t, &found, &issues, &posted, fresh);
+            let mut shown = shown_typed(t, &form, &issues, &posted, fresh);
             place_refusal(t, &mut shown, &refusal);
             refused(shown)
         }

@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Receiving a subscription's issues (docs/specs/serials/receiving.md, items 4 to 17).
+//! Receiving a subscription's issues (docs/specs/serials/receiving.md, items 4 to 17),
+//! the daily run that marks late issues and the record of claims
+//! (docs/specs/serials/late-issues.md).
 
 use elzevir_domain::serial::frequency::Count;
-use elzevir_domain::serial::names::Numbering;
+use elzevir_domain::serial::names::{NameTable, Numbering};
+use elzevir_domain::serial::numbering::FactoryPattern;
 use elzevir_domain::serial::receiving::{ChangeRefusal, HistoryLists, IssueEdit, IssueState};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::subscriptions::SubscriptionId;
+use crate::item_deletion::DeletedOutcome;
+use crate::serial_claims::{ClaimRecord, ClaimRecorded, ClaimRefusal};
+use crate::serial_items::{ItemsReasons, MadeItems, ReceivedItems};
+use crate::subscriptions::{SubscriptionId, SubscriptionLanguage};
 
 /// An issue of a subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -36,6 +42,8 @@ pub struct Issue {
     pub note: Option<String>,
     /// The version a change sends back.
     pub row_version: i64,
+    /// How many Items it has (item 22.1; Koha: `serialitems`).
+    pub items: u32,
 }
 
 /// What a change does to one issue (items 4 and 13).
@@ -101,6 +109,8 @@ pub enum IssueCommand {
         /// receiving form's last line does (items 12 and 29); with it, `changes` may be
         /// empty.
         added: Option<IssueEdit>,
+        /// The Items of arrived issues and their settings (items 22 and 23).
+        items: ReceivedItems,
     },
     /// Adds an issue the subscription did not expect (item 12).
     Add {
@@ -117,6 +127,10 @@ pub enum IssueCommand {
         issues: Vec<IssueRead>,
         /// How numbers staff did not type read, for the lists.
         numbering: Box<Numbering>,
+        /// Whether the issues' Items go too, each one the catalog lets go (item 14;
+        /// Koha: `delitems`).
+        #[serde(default)]
+        with_items: bool,
     },
     /// "Generate next" from the list of issues (items 15 and 16).
     Generate {
@@ -136,6 +150,83 @@ pub enum IssueCommand {
         /// How numbers staff did not type read, for the lists.
         numbering: Box<Numbering>,
     },
+    /// The daily run: marks late every expected issue past its date and grace period, once
+    /// a day (late-issues.md, items 1 to 7).
+    MarkLate {
+        /// Today in the library's time zone.
+        today: Date,
+        /// Whether each new expected issue takes the note of the late one (receiving.md,
+        /// item 20).
+        carry_notes: bool,
+        /// How numbers staff did not type read, in each language (item 8).
+        numbering: Box<LateNumbering>,
+    },
+    /// Records a claim whose e-mail went: each issue still claimable is counted, dated and
+    /// made claimed (late-issues.md, items 13 and 14).
+    Claim(Box<ClaimRecord>),
+    /// The issues, Item links and lists of one Koha subscription from the switch
+    /// (receiving.md, item 24).
+    MigrateKoha(Box<crate::koha_migration::KohaIssues>),
+}
+
+/// How numbers staff did not type read in one language: the calendar names and the
+/// factory patterns' formulas (late-issues.md, item 8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LanguageNumbering {
+    /// The day, month and season names.
+    pub names: NameTable,
+    /// Each factory pattern's formula in the language.
+    pub formulas: Vec<(FactoryPattern, String)>,
+}
+
+/// How numbers staff did not type read, for every subscription the late run may mark: the
+/// writer has no language packs (late-issues.md, item 8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LateNumbering {
+    /// The library's language, for subscriptions that name none.
+    pub library: LanguageNumbering,
+    /// Each language a subscription may name.
+    pub languages: Vec<(SubscriptionLanguage, LanguageNumbering)>,
+}
+
+impl LateNumbering {
+    /// The numbering of a subscription in `language` whose pattern is the factory row
+    /// `factory` with its formula untouched, or none for a pattern the library wrote.
+    #[must_use]
+    pub fn numbering(
+        &self,
+        language: Option<SubscriptionLanguage>,
+        factory: Option<FactoryPattern>,
+    ) -> Numbering {
+        let pack = language
+            .and_then(|wanted| {
+                self.languages
+                    .iter()
+                    .find(|(language, _)| *language == wanted)
+                    .map(|(_, pack)| pack)
+            })
+            .unwrap_or(&self.library);
+        Numbering {
+            names: pack.names.clone(),
+            factory_formula: factory.and_then(|wanted| {
+                pack.formulas
+                    .iter()
+                    .find(|(factory, _)| *factory == wanted)
+                    .map(|(_, formula)| formula.clone())
+            }),
+        }
+    }
+}
+
+/// What one late run did (late-issues.md, items 3, 4 and 7).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LateRun {
+    /// Whether this was the day's first run; later ones mark nothing.
+    pub ran: bool,
+    /// The issues marked late, by subscription.
+    pub marked: Vec<(SubscriptionId, IssueId)>,
+    /// Subscriptions whose issue could not be marked, left as they were.
+    pub failed: Vec<SubscriptionId>,
 }
 
 impl IssueCommand {
@@ -147,12 +238,28 @@ impl IssueCommand {
             Self::Add { .. } => "serial_issues.add",
             Self::Delete { .. } => "serial_issues.delete",
             Self::Generate { .. } => "serial_issues.generate",
+            Self::MarkLate { .. } => "serial_issues.mark_late",
+            Self::Claim(_) => "serial_issues.claim",
+            Self::MigrateKoha(_) => "serial_issues.migrate_koha",
         }
+    }
+
+    /// Whether the command deletes Items, which needs the catalog's permission too
+    /// (item 14).
+    #[must_use]
+    pub const fn deletes_items(&self) -> bool {
+        matches!(
+            self,
+            Self::Delete {
+                with_items: true,
+                ..
+            }
+        )
     }
 }
 
 /// What a successful issue command returns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IssueOutput {
     /// The issues changed; `next` is the expected issue the change created, if any.
     Changed {
@@ -160,6 +267,8 @@ pub enum IssueOutput {
         next: Option<IssueId>,
         /// The issue the change added, if it added one.
         added: Option<IssueId>,
+        /// The Items made for arrived issues, and the copies whose barcode was taken.
+        items: MadeItems,
     },
     /// The unexpected issue was added.
     Added {
@@ -170,12 +279,35 @@ pub enum IssueOutput {
     Deleted {
         /// The new expected issue.
         next: Option<IssueId>,
+        /// What happened to each of their Items, when they went too (item 14).
+        items: Vec<DeletedOutcome>,
     },
     /// "Generate next" ran; `next` is the expected issue now.
     Generated {
         /// The expected issue.
         next: IssueId,
     },
+    /// The late run ran (late-issues.md).
+    MarkedLate(LateRun),
+    /// A claim was recorded (late-issues.md, item 14).
+    Claimed(ClaimRecorded),
+    /// A Koha subscription's issues came, or were found again (receiving.md, item 24).
+    Switched(IssuesSwitched),
+}
+
+/// What the switch did with one Koha subscription's issues (receiving.md, items 24.3 and
+/// 24.5).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct IssuesSwitched {
+    /// Whether an earlier switch already gave the subscription its issues, left as they
+    /// are.
+    pub again: bool,
+    /// The issues written.
+    pub written: usize,
+    /// The Items linked to their issue.
+    pub linked: usize,
+    /// The `itemnumber`s of Items the switch did not bring, so left unlinked.
+    pub unlinked: Vec<u64>,
 }
 
 /// Every reason to refuse one issue's edit (item 5); `issue` is none for a new one.
@@ -222,6 +354,12 @@ pub enum IssueRefusal {
     /// Edits the domain refuses, every reason of every issue (item 5).
     #[error("the issues need changes")]
     Invalid(Vec<IssueReasons>),
+    /// Item blocks that cannot make Items, every reason of every block (item 22.3).
+    #[error("the Items of the issues need changes")]
+    Items(Vec<ItemsReasons>),
+    /// A claim that cannot be sent or recorded (late-issues.md, items 12 and 16).
+    #[error(transparent)]
+    Claim(ClaimRefusal),
 }
 
 impl IssueRefusal {
@@ -239,6 +377,8 @@ impl IssueRefusal {
             Self::BadCount => "issue-bad-count",
             Self::AnotherExpected(_) => "issue-another-expected",
             Self::Invalid(_) => "issue-invalid",
+            Self::Items(_) => "issue-items-invalid",
+            Self::Claim(refusal) => refusal.message_key(),
         }
     }
 }

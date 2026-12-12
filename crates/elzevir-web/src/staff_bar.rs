@@ -254,7 +254,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 24] = [
+const TOOLS: [LinkEntry; 29] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -289,6 +289,27 @@ const TOOLS: [LinkEntry; 24] = [
         "catalog",
         Some("/equipe/acervo/inventario"),
         catalogues,
+    ),
+    link(
+        "tool-item-batches",
+        "mod-tools",
+        "catalog",
+        Some("/equipe/acervo/exemplares/lote"),
+        catalogues,
+    ),
+    link(
+        "tool-library-lists",
+        "mod-tools",
+        "catalog",
+        Some("/equipe/listas"),
+        crate::library_lists::keeps_library_lists,
+    ),
+    link(
+        "tool-labels-cards",
+        "mod-tools",
+        "catalog",
+        Some("/equipe/etiquetas"),
+        crate::print_adjustments::keeps_print_settings,
     ),
     link(
         "tool-authority-duplicates",
@@ -389,6 +410,13 @@ const TOOLS: [LinkEntry; 24] = [
         sets_serials,
     ),
     link(
+        "tool-serial-claims",
+        "mod-serials",
+        "circulation",
+        Some("/equipe/periodicos/reclamacoes"),
+        crate::serials::claims::claims_issues,
+    ),
+    link(
         "tool-suggestions",
         "mod-acquisitions",
         "circulation",
@@ -408,6 +436,13 @@ const TOOLS: [LinkEntry; 24] = [
         "circulation",
         Some("/equipe/aquisicao/moedas"),
         crate::currencies::keeps_currencies,
+    ),
+    link(
+        "tool-vendors",
+        "mod-acquisitions",
+        "circulation",
+        Some("/equipe/aquisicao/fornecedores"),
+        crate::vendors::keeps_vendors,
     ),
     link(
         "tool-budgets",

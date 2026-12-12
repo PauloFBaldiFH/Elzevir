@@ -15,7 +15,8 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate, ItemData, ItemStatus, NewItem,
+    CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate, ItemData, ItemNotes, ItemStatus,
+    NewItem,
 };
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::export::{RecordFormat, export_record};
@@ -157,6 +158,7 @@ fn search_then_record_then_a_new_item_shows_up() {
                         ..ItemStatus::default()
                     },
                     acquired_on: None,
+                    notes: ItemNotes::default(),
                 },
             },
         ))))
@@ -818,4 +820,63 @@ fn local_notes_require_explicit_visibility_for_opac_search_and_rdf() {
             visibility.is_some()
         );
     }
+}
+
+/// The public note of an Item shows on the record page and in the API; the staff note
+/// never does (docs/specs/catalog/item-batches.md, item 19).
+#[test]
+fn an_items_public_note_is_public_and_its_staff_note_is_not() {
+    let (_dir, store) = imported();
+    let store = Arc::new(store);
+    let index = Arc::new(TantivyIndex::in_memory(Parallelism::Serial).unwrap());
+    index_pending(&*store, &*store, &*index, &options()).unwrap();
+    let app = app(&store, &index);
+    let instance = index
+        .search(
+            &SearchQuery::words("anuario estatistico"),
+            SearchScope::Staff,
+            0,
+            1,
+        )
+        .unwrap()
+        .hits[0]
+        .instance;
+    let edge = store.codes().unwrap().edge;
+    let code_of = |table| {
+        edge.iter()
+            .find(|entry| entry.table == table)
+            .unwrap()
+            .code
+            .clone()
+    };
+    let item = ItemData {
+        barcode: Some("OPAC-NOTE-1".to_owned()),
+        notes: ItemNotes {
+            public: Some("Exemplar com dedicatória".to_owned()),
+            staff: Some("Conferir lombada solta".to_owned()),
+        },
+        ..ItemData::new(
+            &code_of(elzevir_app::codes::CodeTable::Branch),
+            &code_of(elzevir_app::codes::CodeTable::ItemType),
+        )
+    };
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(
+            NewItem { instance, item },
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+
+    let (status, record) = get(&app, &format!("/record/{}", instance.0));
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(record.matches(" has-note\"").count(), 1, "{record}");
+    assert!(record.contains("<span class=\"item-pill-note\">Exemplar com dedicatória</span>"));
+    assert!(!record.contains("Conferir lombada"));
+
+    let (status, json) = get(&app, &format!("/api/v1/instances/{}", instance.0));
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json.matches("\"note\":").count(), 1, "{json}");
+    assert!(json.contains("\"note\":\"Exemplar com dedicatória\""));
+    assert!(!json.contains("Conferir lombada"));
 }

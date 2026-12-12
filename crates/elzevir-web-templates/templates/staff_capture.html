@@ -1,0 +1,16 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("capture-review-title") }}{% endblock %}
+{% block content %}
+<h1>{{ t.get("capture-review-title") }}</h1>
+{% if dispatched %}<p role="status">{{ t.get("capture-retry") }}</p>{% endif %}
+<dl>{% for (label, values, origin) in fields %}<dt>{{ t.get(label) }}</dt>
+<dd>{% for value in values %}<div>{{ value }}</div>{% endfor %}{{ origin }}</dd>{% endfor %}</dl>
+<form method="post" action="{{ path }}/aprovar">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if !candidates.is_empty() %}<fieldset><legend>{{ t.get("capture-matches") }}</legend>
+<ul>{% for (id, title) in candidates %}<li>{{ title }} (#{{ id }})</li>{% endfor %}</ul>
+<label><input type="checkbox" required name="distinct" value="yes"> {{ t.get("capture-distinct") }}</label></fieldset>{% endif %}
+<button type="submit">{% if dispatched %}{{ t.get("capture-repeat") }}{% else %}{{ t.get("capture-confirm") }}{% endif %}</button></form>
+{% if !dispatched %}<form method="post" action="{{ path }}/descartar"><input type="hidden" name="csrf" value="{{ csrf }}">
+<button type="submit">{{ t.get("edit-discard") }}</button></form>{% endif %}
+{% endblock %}

@@ -81,11 +81,7 @@ pub(crate) fn rows(
             if let Some(phase) = job.phase {
                 rows.push(Line::from(messages.get(phase)));
             }
-            if job.action == "op-backup-now" {
-                rows.push(Line::from(format!("elzevir-{}.age", text(&job.id))));
-            } else {
-                rows.push(Line::from(text(&job.id)));
-            }
+            rows.push(Line::from(text(&job.id)));
         }
     }
     rows
@@ -142,7 +138,11 @@ fn backup_rows(
                 rows.push(row(
                     m,
                     "op-daily",
-                    Some(plan.daily.clone().unwrap_or_else(|| m.get("op-disabled"))),
+                    Some(if plan.previous_daily.is_some() {
+                        m.get("schedule-paused-zst")
+                    } else {
+                        plan.daily.clone().unwrap_or_else(|| m.get("op-disabled"))
+                    }),
                 ));
                 if plan.retention_pending {
                     rows.push(Line::from(m.get("cloud-retention-pending")));
@@ -271,8 +271,8 @@ fn file_rows(
         for (i, (id, size)) in r.files.iter().enumerate() {
             let marker = if Some(i) == index { ">" } else { " " };
             rows.push(Line::from(format!(
-                "{marker} elzevir-{}.age   {size} B",
-                text(id)
+                "{marker} {}   {size} B",
+                r.filename(&text(id))
             )));
         }
     } else {
@@ -298,20 +298,12 @@ pub(crate) fn form(
     };
     let area = frame.area();
     let header = form_header(panel, form, messages);
-    let field_count = u16::try_from(form.labels.len()).unwrap_or(8);
-    let header_rows = u16::try_from(header.len())
-        .unwrap_or(4)
-        .min(area.height.saturating_sub(8));
-    let button_height = if area.height >= 24 { 3 } else { 1 };
-    let height = (header_rows + 2 * field_count + 6 + button_height - 1).min(area.height);
-    let popup = Rect::new(
-        area.x + area.width.saturating_sub(76) / 2,
-        area.y + area.height.saturating_sub(height) / 2,
-        area.width.min(76),
-        height,
-    );
+    let personal_review =
+        matches!(form.operation, crate::Operation::ApplyRestore(_)) && !panel.managed();
+    let (popup, header_rows, button_height) =
+        form_layout(area, header.len(), form.field_count(), personal_review);
     frame.render_widget(Clear, popup);
-    let title = if matches!(form.operation, crate::Operation::ApplyRestore(_)) && !panel.managed() {
+    let title = if personal_review {
         "restore-review"
     } else {
         "op-dialog"
@@ -331,7 +323,7 @@ pub(crate) fn form(
         summary,
         Rect::new(inner.x, inner.y, inner.width, header_rows),
     );
-    if matches!(form.operation, crate::Operation::ApplyRestore(_)) && !panel.managed() {
+    if personal_review {
         Button::new(
             messages.get("restore-back"),
             Action::Key(KeyCode::Esc),
@@ -385,6 +377,37 @@ pub(crate) fn form(
     form_buttons(frame, form, messages, scene, buttons);
 }
 
+fn form_layout(
+    area: Rect,
+    header_len: usize,
+    fields: usize,
+    personal_review: bool,
+) -> (Rect, u16, u16) {
+    let field_count = u16::try_from(fields).unwrap_or(8);
+    let button_height = if area.height >= 24 { 3 } else { 1 };
+    let reserved = if personal_review {
+        3 + button_height
+    } else {
+        8
+    };
+    let header_rows = u16::try_from(header_len)
+        .unwrap_or(4)
+        .min(area.height.saturating_sub(reserved));
+    let height = if personal_review {
+        header_rows + reserved
+    } else {
+        header_rows + 2 * field_count + 5 + button_height
+    }
+    .min(area.height);
+    let popup = Rect::new(
+        area.x + area.width.saturating_sub(76) / 2,
+        area.y + area.height.saturating_sub(height) / 2,
+        area.width.min(76),
+        height,
+    );
+    (popup, header_rows, button_height)
+}
+
 fn form_buttons(
     frame: &mut Frame,
     form: &crate::Form,
@@ -423,7 +446,7 @@ fn destination_header(
             id, destination, ..
         }) => {
             header.push(Line::from(text(destination)));
-            header.push(Line::from(format!("elzevir-{}.age", text(id))));
+            header.push(Line::from(text(id)));
             header.push(Line::from(
                 messages.get(form.notice.unwrap_or("storage-recovery-help")),
             ));
@@ -432,7 +455,7 @@ fn destination_header(
         crate::Operation::Cloud(crate::CloudOperation::StoreObject {
             id, destination, ..
         }) => {
-            header.push(Line::from(format!("elzevir-{}.age", text(id))));
+            header.push(Line::from(text(id)));
             header.push(Line::from(text(destination)));
             header.push(Line::from(messages.get("storage-review")));
             None
@@ -449,7 +472,7 @@ fn destination_header(
         }
         crate::Operation::Cloud(crate::CloudOperation::Remote(target, cmd)) => {
             if let crate::RemoteCommand::Download(id) = cmd {
-                header.push(Line::from(format!("elzevir-{}.age", text(id))));
+                header.push(Line::from(text(id)));
             }
             Some((&target.connection, Some(&target.folder)))
         }
@@ -557,8 +580,12 @@ fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Li
     institution_header(panel, form, messages, &mut header);
     destination_header(panel, form, messages, &mut header);
     if matches!(form.operation, crate::Operation::Restore { .. }) {
-        header.push(Line::from(messages.get("restore-keys")));
-        for (i, check) in form.checks.iter().enumerate() {
+        header.push(Line::from(messages.get(if form.field_count() == 1 {
+            "bc-keyless"
+        } else {
+            "restore-keys"
+        })));
+        for (i, check) in form.checks.iter().take(form.field_count()).enumerate() {
             if let (Some(value), Some(label)) = (form.values.get(i), form.labels.get(i)) {
                 header.push(row(
                     messages,
@@ -590,8 +617,20 @@ fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Li
         })));
         header.push(Line::from(messages.get(match review.scope {
             crate::BackupScope::Database => "restore-db-impact",
+            crate::BackupScope::Full if review.format == crate::BackupFormat::Zstandard => {
+                "restore-full-keyless-impact"
+            }
             crate::BackupScope::Full => "restore-full-impact",
         })));
+        if review.scope == crate::BackupScope::Full {
+            header.push(Line::from(messages.get(
+                if review.format == crate::BackupFormat::Zstandard {
+                    "restore-reauthorize-cloud"
+                } else {
+                    "restore-paused-cloud"
+                },
+            )));
+        }
         if panel.managed() {
             header.push(Line::from(messages.get("restore-outage")));
         } else {
@@ -645,9 +684,16 @@ fn fields(
 ) {
     let mut y = area.y;
     let visible = usize::from(area.height / 2);
-    let focus = form.field.min(form.labels.len().saturating_sub(1));
+    let focus = form.field.min(form.field_count().saturating_sub(1));
     let first = (focus + 1).saturating_sub(visible);
-    for (index, (key, value)) in form.labels.iter().zip(&form.values).enumerate().skip(first) {
+    for (index, (key, value)) in form
+        .labels
+        .iter()
+        .zip(&form.values)
+        .take(form.field_count())
+        .enumerate()
+        .skip(first)
+    {
         if y + 1 >= area.bottom() {
             break;
         }

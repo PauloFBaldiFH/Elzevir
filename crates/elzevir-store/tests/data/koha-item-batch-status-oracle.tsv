@@ -1,0 +1,80 @@
+step	lose	FICT-L01 FICT-L02	itemlost=1	0
+item	lose	FICT-L01	1	1	0	0	1
+item	lose	FICT-L02	1	1	0	0	0
+line	lose	FICT-L01	OVERDUE	1.00	1.00	LOST
+line	lose	FICT-R01	OVERDUE	1.00	1.00	UNRETURNED
+line	lose	FICT-R03	OVERDUE	1.00	1.00	UNRETURNED
+line	lose	FICT-R04	OVERDUE	1.00	1.00	UNRETURNED
+line	lose	FICT-L01	PROCESSING	3.00	3.00	
+line	lose	FICT-L01	LOST	45.00	45.00	
+done	lose	2	0
+step	lose again	FICT-L01 FICT-L02	itemlost=1	0
+item	lose again	FICT-L01	0	1	0	0	1
+item	lose again	FICT-L02	0	1	0	0	0
+line	lose again	FICT-L01	OVERDUE	1.00	1.00	LOST
+line	lose again	FICT-R01	OVERDUE	1.00	1.00	UNRETURNED
+line	lose again	FICT-R03	OVERDUE	1.00	1.00	UNRETURNED
+line	lose again	FICT-R04	OVERDUE	1.00	1.00	UNRETURNED
+line	lose again	FICT-L01	PROCESSING	3.00	3.00	
+line	lose again	FICT-L01	LOST	45.00	45.00	
+done	lose again	0	0
+step	another lost number	FICT-L01 FICT-L02	itemlost=2	0
+item	another lost number	FICT-L01	1	2	0	0	1
+item	another lost number	FICT-L02	1	2	0	0	0
+line	another lost number	FICT-L01	OVERDUE	1.00	1.00	LOST
+line	another lost number	FICT-R01	OVERDUE	1.00	1.00	UNRETURNED
+line	another lost number	FICT-R03	OVERDUE	1.00	1.00	UNRETURNED
+line	another lost number	FICT-R04	OVERDUE	1.00	1.00	UNRETURNED
+line	another lost number	FICT-L01	PROCESSING	3.00	3.00	
+line	another lost number	FICT-L01	LOST	45.00	45.00	
+done	another lost number	2	0
+step	find	FICT-L01 FICT-L02	itemlost=0	0
+item	find	FICT-L01	1	0	0	0	1
+item	find	FICT-L02	1	0	0	0	0
+line	find	FICT-L01	OVERDUE	1.00	1.00	LOST
+line	find	FICT-R01	OVERDUE	1.00	1.00	UNRETURNED
+line	find	FICT-R03	OVERDUE	1.00	1.00	UNRETURNED
+line	find	FICT-R04	OVERDUE	1.00	1.00	UNRETURNED
+line	find	FICT-L01	PROCESSING	3.00	0.00	FOUND
+line	find	FICT-L01	LOST	45.00	0.00	FOUND
+line	find	FICT-L01	LOST_FOUND	-45.00	0.00	
+line	find	FICT-L01	PROCESSING_FOUND	-3.00	0.00	
+done	find	2	0
+step	return	FICT-R01 FICT-R02		1
+item	return	FICT-R01	1	0	0	0	1
+item	return	FICT-R02	0	0	0	0	0
+line	return	FICT-L01	OVERDUE	1.00	1.00	LOST
+line	return	FICT-R01	OVERDUE	1.00	1.00	UNRETURNED
+line	return	FICT-R03	OVERDUE	1.00	1.00	UNRETURNED
+line	return	FICT-R04	OVERDUE	1.00	1.00	UNRETURNED
+line	return	FICT-L01	PROCESSING	3.00	0.00	FOUND
+line	return	FICT-L01	LOST	45.00	0.00	FOUND
+line	return	FICT-L01	LOST_FOUND	-45.00	0.00	
+line	return	FICT-L01	PROCESSING_FOUND	-3.00	0.00	
+done	return	1	0
+step	lose and return	FICT-R03	itemlost=1	1
+item	lose and return	FICT-R03	1	1	0	0	1
+line	lose and return	FICT-L01	OVERDUE	1.00	1.00	LOST
+line	lose and return	FICT-R01	OVERDUE	1.00	1.00	UNRETURNED
+line	lose and return	FICT-R03	OVERDUE	1.00	1.00	LOST
+line	lose and return	FICT-R04	OVERDUE	1.00	1.00	UNRETURNED
+line	lose and return	FICT-L01	PROCESSING	3.00	0.00	FOUND
+line	lose and return	FICT-L01	LOST	45.00	0.00	FOUND
+line	lose and return	FICT-L01	LOST_FOUND	-45.00	0.00	
+line	lose and return	FICT-L01	PROCESSING_FOUND	-3.00	0.00	
+line	lose and return	FICT-R03	PROCESSING	3.00	3.00	
+line	lose and return	FICT-R03	LOST	25.00	25.00	
+done	lose and return	1	0
+step	damage and return	FICT-R04	damaged=1	1
+item	damage and return	FICT-R04	1	0	1	0	1
+line	damage and return	FICT-L01	OVERDUE	1.00	1.00	LOST
+line	damage and return	FICT-R01	OVERDUE	1.00	1.00	UNRETURNED
+line	damage and return	FICT-R03	OVERDUE	1.00	1.00	LOST
+line	damage and return	FICT-R04	OVERDUE	1.00	1.00	UNRETURNED
+line	damage and return	FICT-L01	PROCESSING	3.00	0.00	FOUND
+line	damage and return	FICT-L01	LOST	45.00	0.00	FOUND
+line	damage and return	FICT-L01	LOST_FOUND	-45.00	0.00	
+line	damage and return	FICT-L01	PROCESSING_FOUND	-3.00	0.00	
+line	damage and return	FICT-R03	PROCESSING	3.00	3.00	
+line	damage and return	FICT-R03	LOST	25.00	25.00	
+done	damage and return	2	0

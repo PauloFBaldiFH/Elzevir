@@ -38,6 +38,9 @@ pub(crate) struct Config {
     /// The library itself.
     #[serde(default)]
     library: Library,
+    /// How the catalog numbers Items (docs/specs/serials/receiving.md, item 22.5).
+    #[serde(default)]
+    catalog: Catalog,
     /// Circulation settings that are not rules.
     #[serde(default)]
     circulation: Circulation,
@@ -722,6 +725,56 @@ struct Serials {
     /// Whether the next expected issue takes the note of the issue received before it; on
     /// when absent (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
     carry_notes: Option<bool>,
+    /// Whether receiving an issue makes the issue before it loanable; off when absent
+    /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
+    previous_issue_loanable: Option<bool>,
+    /// The sender of claims to vendors; `[notices.email] from` when absent
+    /// (docs/specs/serials/late-issues.md, item 18; Koha: `SerialsDefaultEmailAddress`).
+    claims_from: Option<String>,
+    /// Where vendors' replies to claims go; nowhere else when absent (Koha:
+    /// `SerialsDefaultReplyTo`).
+    claims_reply_to: Option<String>,
+}
+
+impl Serials {
+    /// The sender and the reply address of claims, or why one in `path` is not an e-mail
+    /// address.
+    fn claim_addresses(&self, path: &Path) -> Result<ClaimAddresses, String> {
+        let read = |value: &Option<String>, name: &str| {
+            value
+                .as_deref()
+                .map(|text| {
+                    text.parse().map_err(|_| {
+                        format!(
+                            "{}: serials: {name} is not an e-mail address: {text}",
+                            path.display()
+                        )
+                    })
+                })
+                .transpose()
+        };
+        Ok(ClaimAddresses {
+            from: read(&self.claims_from, "claims_from")?,
+            reply_to: read(&self.claims_reply_to, "claims_reply_to")?,
+        })
+    }
+}
+
+/// The addresses of claims to vendors, from `[serials]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct ClaimAddresses {
+    /// The sender in place of the notices' one.
+    pub(crate) from: Option<lettre::message::Mailbox>,
+    /// The reply address.
+    pub(crate) reply_to: Option<lettre::message::Mailbox>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Catalog {
+    /// Whether an Item made without a barcode is numbered automatically; off when absent
+    /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
+    auto_barcode: Option<elzevir_domain::barcode::AutoBarcode>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -783,12 +836,21 @@ pub(crate) struct Loaded {
     pub(crate) complete_words: bool,
     /// Whether a new expected issue takes the note of the issue received before it.
     pub(crate) carry_notes: bool,
+    /// Whether receiving an issue makes the issue before it loanable.
+    pub(crate) previous_issue_loanable: bool,
+    /// The sender and the reply address of claims to vendors.
+    pub(crate) claim_addresses: ClaimAddresses,
+    /// Whether an Item made without a barcode is numbered automatically.
+    pub(crate) auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// How long history and expired patrons are kept.
     pub(crate) retention: elzevir_app::patrons::Retention,
     /// The mail server, when notices go out by e-mail.
     pub(crate) mail: Option<MailSettings>,
     /// The OPAC's public address, when patrons recover their password from it.
     pub(crate) password_reset: Option<String>,
+    /// The OPAC's public address, when patrons share their lists by link
+    /// (docs/specs/opac/lists.md, item 21).
+    pub(crate) list_sharing: Option<String>,
     /// Whether patrons ask to change their details, and whether those apply at once
     /// (docs/specs/opac/patron-account.md, items 47 and 50); `None` when off.
     pub(crate) patron_details: Option<bool>,
@@ -891,16 +953,11 @@ pub(crate) fn from_text(
         ..elzevir_app::patrons::Retention::default()
     };
     let (mail, numbers, phone) = config.notices.settings(path)?;
-    let (password_reset, self_registration) = config
+    let (password_reset, self_registration, list_sharing) = config
         .opac
         .settings(mail.is_some())
         .map_err(|e| format!("{}: opac: {e}", path.display()))?;
-    let templates = elzevir_print::Templates {
-        spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
-        patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
-        receipts: template(data_dir, config.printing.receipts.as_deref())?,
-        catalog_card: template(data_dir, config.printing.catalog_card.as_deref())?,
-    };
+    let templates = templates(data_dir, &config.printing)?;
     let (draft_sources, authority_sources) =
         draft_servers(&config.draft_sources).map_err(|e| format!("{}: {e}", path.display()))?;
     let sip2 = config
@@ -946,9 +1003,13 @@ pub(crate) fn from_text(
         },
         complete_words: config.search.complete_words.unwrap_or(true),
         carry_notes: config.serials.carry_notes.unwrap_or(true),
+        previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
+        claim_addresses: config.serials.claim_addresses(path)?,
+        auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
         mail,
         password_reset,
+        list_sharing,
         patron_details: config.opac.details(),
         self_registration,
         numbers,
@@ -962,6 +1023,16 @@ pub(crate) fn from_text(
         oai,
         sru,
         z3950,
+    })
+}
+
+/// The templates of printed documents `printing` names, read from `data_dir`.
+fn templates(data_dir: &Path, printing: &Printing) -> Result<elzevir_print::Templates, String> {
+    Ok(elzevir_print::Templates {
+        spine_labels: template(data_dir, printing.spine_labels.as_deref())?,
+        patron_cards: template(data_dir, printing.patron_cards.as_deref())?,
+        receipts: template(data_dir, printing.receipts.as_deref())?,
+        catalog_card: template(data_dir, printing.catalog_card.as_deref())?,
     })
 }
 
@@ -1245,6 +1316,29 @@ mod tests {
     }
 
     #[test]
+    fn items_of_issues_are_numbered_and_made_loanable_only_when_asked() {
+        use elzevir_domain::barcode::AutoBarcode;
+        let dir = tempfile::tempdir().unwrap();
+        let loaded = load(dir.path()).unwrap();
+        assert_eq!(loaded.auto_barcode, AutoBarcode::Off);
+        assert!(!loaded.previous_issue_loanable);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[catalog]\nauto_barcode = \"incremental\"\n\n[serials]\nprevious_issue_loanable = true\n",
+        )
+        .unwrap();
+        let loaded = load(dir.path()).unwrap();
+        assert_eq!(loaded.auto_barcode, AutoBarcode::Incremental);
+        assert!(loaded.previous_issue_loanable);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[catalog]\nauto_barcode = \"annual\"\n",
+        )
+        .unwrap();
+        assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
     fn the_search_box_completes_words_unless_turned_off() {
         let dir = tempfile::tempdir().unwrap();
         assert!(load(dir.path()).unwrap().complete_words);
@@ -1266,6 +1360,36 @@ mod tests {
         )
         .unwrap();
         assert!(!load(dir.path()).unwrap().carry_notes);
+    }
+
+    #[test]
+    fn claims_go_from_and_reply_to_their_own_addresses_when_set() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().claim_addresses,
+            ClaimAddresses::default()
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nclaims_from = \"Periódicos <periodicos@example.org>\"\nclaims_reply_to = \"aquisicao@example.org\"\n",
+        )
+        .unwrap();
+        let addresses = load(dir.path()).unwrap().claim_addresses;
+        assert_eq!(
+            addresses.from.unwrap().to_string(),
+            "Periódicos <periodicos@example.org>"
+        );
+        assert_eq!(
+            addresses.reply_to.unwrap().to_string(),
+            "aquisicao@example.org"
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nclaims_reply_to = \"no address\"\n",
+        )
+        .unwrap();
+        let refused = load(dir.path()).unwrap_err();
+        assert!(refused.contains("claims_reply_to"), "{refused}");
     }
 
     #[test]

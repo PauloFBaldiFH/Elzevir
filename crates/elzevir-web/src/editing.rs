@@ -37,7 +37,7 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 
 /// Header that carries the session's CSRF token on a script's request.
-const CSRF_HEADER: &str = "x-elzevir-csrf";
+pub(crate) const CSRF_HEADER: &str = "x-elzevir-csrf";
 
 /// An edit as the screen sends it: the version read and the changes, in the command's
 /// own JSON form.

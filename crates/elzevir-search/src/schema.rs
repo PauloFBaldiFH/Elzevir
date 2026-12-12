@@ -38,6 +38,9 @@ pub(crate) struct Fields {
     pub(crate) contributor: tantivy::schema::Field,
     /// The series statement and series titles, as words (advanced-search.md, item 21).
     pub(crate) series: tantivy::schema::Field,
+    /// The titles of the Instance's hosts, as words (docs/specs/catalog/parts-and-host.md,
+    /// item 25).
+    pub(crate) host_item: tantivy::schema::Field,
     /// Persons and families, as contributors or subjects, as words.
     pub(crate) person: tantivy::schema::Field,
     /// Organizations, as contributors or subjects, as words.
@@ -122,6 +125,14 @@ pub(crate) struct Fields {
     /// the index does not hold finds the nearest ones
     /// (docs/specs/catalog/advanced-search.md, item 60). Never read by a query parser.
     pub(crate) spelling: tantivy::schema::Field,
+    /// The Instances its linked hosts are, for the staff's `host` field (parts-and-host.md,
+    /// item 25).
+    pub(crate) host: tantivy::schema::Field,
+    /// Where the cover it shows comes from, for the home carousel (cover-carousel.md,
+    /// item 4); after the query schemas, so no typed text reaches it.
+    pub(crate) cover: tantivy::schema::Field,
+    /// 1 when an Item is neither lost nor withdrawn, for the home carousel (item 4).
+    pub(crate) usable: tantivy::schema::Field,
 }
 
 /// Set in [`Fields::family`] for a Hub, so a Hub and a Work with the same number are
@@ -222,6 +233,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         person: builder.add_text_field("person", indexed_words.clone()),
         organization: builder.add_text_field("organization", indexed_words.clone()),
         meeting: builder.add_text_field("meeting", indexed_words.clone()),
+        host_item: builder.add_text_field("host_item", indexed_words.clone()),
         supplement: builder.add_text_field("supplement", facet.clone()),
         original_language: builder.add_text_field("original_language", facet.clone()),
         collection: builder.add_text_field("collection", facet.clone()),
@@ -241,6 +253,9 @@ pub(crate) fn build() -> (Schema, Fields) {
         acquired_last: builder.add_u64_field(ACQUIRED_LAST, FAST),
         browse_key: builder.add_text_field("browse_key", STRING),
         spelling: builder.add_text_field("spelling", STRING),
+        host: builder.add_u64_field("host", INDEXED),
+        cover: builder.add_text_field("cover", STRING),
+        usable: builder.add_u64_field("usable", INDEXED),
     };
     (builder.build(), fields)
 }

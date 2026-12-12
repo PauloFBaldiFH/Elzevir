@@ -7,7 +7,9 @@
     "staff-login": "node staff-login.mjs",
     "import-relations": "node import-relations.mjs",
     "repository-view": "node repository-view.mjs",
-    "page-editor": "node page-editor.mjs"
+    "page-editor": "node page-editor.mjs",
+    "print-sheets": "node print-sheets.mjs",
+    "label-designs": "node label-designs.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"

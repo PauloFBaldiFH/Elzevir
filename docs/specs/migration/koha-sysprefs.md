@@ -55,7 +55,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `BasketConfirmations` | `1` | Outside v1: Acquisitions are outside v1. |
 | `CalculateFundValuesIncludingTax` | `1` | Outside v1: Acquisitions are outside v1. |
 | `CancelOrdersInClosedBaskets` | `0` | Outside v1: Acquisitions are outside v1. |
-| `ClaimsBccCopy` | `0` | Outside v1: Acquisitions are outside v1. |
+| `ClaimsBccCopy` | `0` | Outside v1: Staff accounts have no e-mail address, so there is no copy to send. See docs/specs/serials/late-issues.md, item 21. |
 | `CurrencyFormat` | `US` | Field in `elzevir.toml`: Planned for elzevir.toml ([instituicao] formato_moeda), with no field yet. Non-default values go to [koha_legacy]. |
 | `EDIFACT` | `0` | Outside v1: Acquisitions are outside v1. |
 | `EdifactInvoiceImport` | `automatic` | Outside v1: Acquisitions are outside v1. |
@@ -120,7 +120,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `casServerVersion` | `2` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
 | `noItemTypeImages` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
 | `timeout` | `1d` | Field in `elzevir.toml`: Planned for elzevir.toml ([equipe] sessao_ociosa), with no field yet. Non-default values go to [koha_legacy]. |
-| `virtualshelves` | `1` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
+| `virtualshelves` | `1` | Fixed behavior: Fixed on: lists are always on; the switch reports 0. See docs/specs/opac/lists.md, item 37. |
 
 ## Authorities
 
@@ -199,8 +199,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SeparateHoldings` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `SeparateHoldingsBranch` | `homebranch` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `ShowComponentRecords` | `nowhere` | To be decided: Decide in the cataloging spec (Phase 1). |
-| `SpineLabelAutoPrint` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
-| `SpineLabelFormat` | `<itemcallnumber><copynumber>` | To be decided: Decide in the cataloging spec (Phase 1). |
+| `SpineLabelAutoPrint` | `0` | Outside v1: Printing a spine label at check-in or receipt is outside task 9.14 (labels-and-cards-study.md, section 9). |
+| `SpineLabelFormat` | `<itemcallnumber><copynumber>` | Fixed behavior: Fixed: the quick spine label prints with the library's default label design, whose elements replace this format (labels.md, item 66). |
 | `StripWhitespaceChars` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `SubfieldsToAllowForRestrictedBatchmod` | (empty) | To be decided: Decide in the cataloging spec (Phase 1). |
 | `SubfieldsToAllowForRestrictedEditing` | (empty) | To be decided: Decide in the cataloging spec (Phase 1). |
@@ -210,7 +210,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `UseControlNumber` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `UseOCLCEncodingLevels` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `advancedMARCeditor` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
-| `autoBarcode` | `OFF` | To be decided: Decide in the cataloging spec (Phase 1). |
+| `autoBarcode` | `OFF` | **`[catalog] auto_barcode`**. incremental only; other formats stay in [koha_legacy]. See docs/specs/serials/receiving.md, item 22.5. |
 | `autoControlNumber` | `OFF` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `hide_marc` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `item-level_itypes` | `1` | To be decided: Decide in the cataloging spec (Phase 1). |
@@ -689,8 +689,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacAdvSearchMoreOptions` | `pubdate,itemtype,language,subtype,sorting,location` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacAdvSearchOptions` | `pubdate,itemtype,language,sorting,location` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacAdvancedSearchTypes` | `itemtypes` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAllowPublicListCreation` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAllowSharingPrivateLists` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacAllowPublicListCreation` | `1` | Fixed behavior: Fixed off: patron lists are private and library lists are published by staff; the switch reports 1. See docs/specs/opac/lists.md, items 16 and 37. |
+| `OpacAllowSharingPrivateLists` | `0` | **`[opac] list_sharing`**. 1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37. |
 | `OpacAuthorities` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacBrowseResults` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacBrowseSearch` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -807,7 +807,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ForcePasswordResetWhenSetByStaff` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `IntranetReadingHistoryHolds` | `1` | To be decided: Decide in the patron spec (Phase 2). |
 | `ListOwnerDesignated` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `ListOwnershipUponPatronDeletion` | `delete` | To be decided: Decide in the patron spec (Phase 2). |
+| `ListOwnershipUponPatronDeletion` | `delete` | Fixed behavior: Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37. |
 | `LockExpiredDelay` | (empty) | Fixed behavior: No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). |
 | `MaxFine` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `MembershipExpiryDaysNotice` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
@@ -930,13 +930,13 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RenewSerialAddsSuggestion` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingListAddReserves` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingSerials` | `1` | Outside v1: Serials are outside v1. |
-| `SerialsDefaultEmailAddress` | (empty) | Outside v1: Serials are outside v1. |
-| `SerialsDefaultReplyTo` | (empty) | Outside v1: Serials are outside v1. |
+| `SerialsDefaultEmailAddress` | (empty) | **`[serials] claims_from`**. See docs/specs/serials/late-issues.md, item 18. |
+| `SerialsDefaultReplyTo` | (empty) | **`[serials] claims_reply_to`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsSearchResultsLimit` | (empty) | Outside v1: Serials are outside v1. |
 | `StaffSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
 | `SubscriptionDuplicateDroppedInput` | (empty) | Outside v1: Serials are outside v1. |
 | `SubscriptionHistory` | `simplified` | Outside v1: Serials are outside v1. |
-| `makePreviousSerialAvailable` | `0` | Outside v1: Serials are outside v1. |
+| `makePreviousSerialAvailable` | `0` | **`[serials] previous_issue_loanable`**. See docs/specs/serials/receiving.md, item 23. |
 | `opacSerialDefaultTab` | `subscriptions` | Outside v1: Serials are outside v1. |
 
 ## Staff interface

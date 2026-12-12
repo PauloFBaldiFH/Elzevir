@@ -72,6 +72,9 @@ typst = "0.15.1"
 typst-assets = { version = "0.15.1", features = ["fonts"] }
 typst-layout = "0.15.1"
 typst-pdf = "0.15.1"
+typst-svg = "0.15.1"
+# The font tables Typst parses too, read to measure label lines (labels.md, item 47).
+ttf-parser = "0.25.1"
 thiserror = "2"
 # Reader of `elzevir.toml`, the typed configuration of a data directory (doc 04).
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
@@ -112,6 +115,11 @@ mem_forget = "deny"
 rc_mutex = "deny"
 clone_on_ref_ptr = "deny"
 self_named_module_files = "deny"
+
+[profile.test]
+# No debug info in test executables: smaller CI caches and faster linking. Debug
+# a test locally with CARGO_PROFILE_TEST_DEBUG=1 (or "full").
+debug = 0
 
 [profile.release]
 lto = "thin"

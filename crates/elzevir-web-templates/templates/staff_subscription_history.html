@@ -1,0 +1,57 @@
+{# The history form of a subscription (docs/specs/serials/history-and-alerts.md, item 4). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="contents-admin content-form subscription-form">
+<p class="contents-back"><a href="{{ back }}">{{ t.get("subscription-issues-back") }}</a></p>
+<h1>{{ heading }}</h1>
+<p class="muted">{{ intro }}</p>
+{% for message in refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endfor %}
+<form method="post" action="{{ action }}" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="subscription-fields">
+    <div class="subscription-field">
+      <label for="history-start">{{ t.get("subscription-history-start") }}</label>
+      <input id="history-start" name="start" type="date" required value="{{ start }}"{% if errors.contains_key("start") %} aria-invalid="true" aria-describedby="history-start-error"{% endif %}>
+      {% if let Some(message) = errors.get("start") %}<p class="field-error" id="history-start-error">{{ message }}</p>{% endif %}
+    </div>
+    <div class="subscription-field">
+      <label for="history-end">{{ t.get("subscription-history-end") }}</label>
+      <input id="history-end" name="end" type="date" value="{{ end }}" aria-describedby="history-end-hint{% if errors.contains_key("end") %} history-end-error{% endif %}"{% if errors.contains_key("end") %} aria-invalid="true"{% endif %}>
+      <p class="form-hint" id="history-end-hint">{{ t.get("subscription-history-end-hint") }}</p>
+      {% if let Some(message) = errors.get("end") %}<p class="field-error" id="history-end-error">{{ message }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="subscription-fields subscription-notes-fields">
+    <div class="subscription-field">
+      <label for="history-received">{{ t.get("subscription-issues-received") }}</label>
+      <textarea id="history-received" name="received" rows="4" maxlength="100000" aria-describedby="history-lists-hint{% if errors.contains_key("received") %} history-received-error{% endif %}"{% if errors.contains_key("received") %} aria-invalid="true"{% endif %}>{{ received }}</textarea>
+      {% if let Some(message) = errors.get("received") %}<p class="field-error" id="history-received-error">{{ message }}</p>{% endif %}
+    </div>
+    <div class="subscription-field">
+      <label for="history-missing">{{ t.get("subscription-issues-missing") }}</label>
+      <textarea id="history-missing" name="missing" rows="4" maxlength="100000" aria-describedby="history-lists-hint{% if errors.contains_key("missing") %} history-missing-error{% endif %}"{% if errors.contains_key("missing") %} aria-invalid="true"{% endif %}>{{ missing }}</textarea>
+      {% if let Some(message) = errors.get("missing") %}<p class="field-error" id="history-missing-error">{{ message }}</p>{% endif %}
+    </div>
+  </div>
+  <p class="form-hint" id="history-lists-hint">{{ t.get("subscription-history-lists-hint") }}</p>
+  <div class="subscription-fields subscription-notes-fields">
+    <div class="subscription-field">
+      <label for="history-staff-note">{{ t.get("subscription-history-staff-note") }}</label>
+      <textarea id="history-staff-note" name="staff_note" rows="2" maxlength="2000"{% if errors.contains_key("staff_note") %} aria-invalid="true" aria-describedby="history-staff-note-error"{% endif %}>{{ staff_note }}</textarea>
+      {% if let Some(message) = errors.get("staff_note") %}<p class="field-error" id="history-staff-note-error">{{ message }}</p>{% endif %}
+    </div>
+    <div class="subscription-field">
+      <label for="history-public-note">{{ t.get("subscription-history-public-note") }}</label>
+      <textarea id="history-public-note" name="public_note" rows="2" maxlength="2000"{% if errors.contains_key("public_note") %} aria-invalid="true" aria-describedby="history-public-note-error"{% endif %}>{{ public_note }}</textarea>
+      {% if let Some(message) = errors.get("public_note") %}<p class="field-error" id="history-public-note-error">{{ message }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit">{{ t.get("subscription-history-save") }}</button>
+    <a href="{{ back }}">{{ t.get("subscription-form-cancel") }}</a>
+  </div>
+</form>
+</div>
+{% endblock %}

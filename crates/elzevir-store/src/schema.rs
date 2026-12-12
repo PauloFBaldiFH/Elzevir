@@ -937,6 +937,26 @@ const MIGRATIONS: &[&str] = &[
         committed INTEGER NOT NULL CHECK(committed > 0)
     ) STRICT, WITHOUT ROWID;",
     include_str!("suggestion_costs.sql"),
+    include_str!("serial_items.sql"),
+    include_str!("vendors.sql"),
+    include_str!("subscription_vendors.sql"),
+    include_str!("koha_vendor_keys.sql"),
+    include_str!("record_lists.sql"),
+    include_str!("print_settings.sql"),
+    // 157: the Item notes of the source records (item-batches.md, item 20); data only.
+    "SELECT 1;",
+    include_str!("koha_print_keys.sql"),
+    include_str!("serial_claims.sql"),
+    include_str!("claim_notice_text.sql"),
+    include_str!("patron_lists.sql"),
+    include_str!("patron_list_invitations.sql"),
+    include_str!("label_designs.sql"),
+    include_str!("deleted_items.sql"),
+    include_str!("koha_issue_keys.sql"),
+    include_str!("koha_list_keys.sql"),
+    include_str!("label_batches.sql"),
+    include_str!("subscription_history.sql"),
+    include_str!("cover_reindex.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1026,6 +1046,9 @@ pub(crate) const HOSTS_VERSION: i64 = 143;
 /// The migration that indexes named parts (`774`) and rebuilds the whole index of parts
 /// and hosts.
 pub(crate) const PARTS_VERSION: i64 = 146;
+/// The migration that gives stored Items the notes of their source records
+/// (item-batches.md, item 20).
+const ITEM_NOTES_VERSION: i64 = 157;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1199,6 +1222,9 @@ fn apply_migrations(
             }
             if version == PARTS_VERSION {
                 crate::host_links::backfill(&tx)?;
+            }
+            if version == ITEM_NOTES_VERSION {
+                crate::catalog::backfill_item_notes(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

@@ -10,6 +10,7 @@ use jiff::civil::Date;
 
 use crate::search::{Effect, EffectLog, EffectLogError, SearchError};
 use crate::subscriptions::{SubscriptionId, SubscriptionsError};
+use crate::vendors::VendorId;
 
 /// Effect kind asking the index to rebuild one subscription's document after commit.
 pub const REINDEX_SUBSCRIPTION: &str = "serials.reindex_subscription";
@@ -29,6 +30,8 @@ pub struct SubscriptionDocument {
     pub call_number: Option<String>,
     /// The branch of new Items.
     pub branch: BranchId,
+    /// The vendor it names, if any (docs/specs/acquisitions/vendors.md, item 12).
+    pub vendor: Option<VendorId>,
     /// Whether it is closed.
     pub closed: bool,
     /// Its end date, typed or computed.
@@ -97,6 +100,9 @@ pub struct SubscriptionQuery<'a> {
     pub words: &'a str,
     /// Only the subscriptions of this branch.
     pub branch: Option<BranchId>,
+    /// Only the subscriptions that name this vendor (docs/specs/acquisitions/vendors.md,
+    /// item 12).
+    pub vendor: Option<VendorId>,
     /// Only the subscriptions in this state.
     pub state: Option<SubscriptionState>,
     /// Today, in the library's time zone, for the states.

@@ -1,0 +1,27 @@
+{# The Item block of one issue of the receiving form (receiving.md, items 22.1 to 22.3): used only while the issue is arrived, and hidden otherwise by the script. #}
+<fieldset class="receive-items" data-receive-items{% if !items.shown %} hidden{% endif %}>
+  <legend>{{ t.get("receive-items-title") }}</legend>
+  <p class="muted receive-hint">{{ t.get("receive-items-hint") }}</p>
+  {% if !items.errors.is_empty() %}<ul class="field-error receive-errors" id="receive-items-errors-{{ entry.key }}" role="alert">{% for message in items.errors %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+  <div class="receive-fields">
+    <label>{{ t.get("receive-items-branch") }}
+      <select name="item_branch-{{ entry.key }}">{% for branch in items.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("subscription-page-sublocation") }}
+      <select name="item_location-{{ entry.key }}"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.locations %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label>{{ t.get("subscription-page-collection") }}
+      <select name="item_collection-{{ entry.key }}"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.collections %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label>{{ t.get("receive-items-policy") }}
+      <select name="item_policy-{{ entry.key }}"><option value="">{{ t.get("receive-items-choose") }}</option>{% for policy in items.policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("receive-items-call-number") }}
+      <input name="item_call_number-{{ entry.key }}" type="text" maxlength="250" value="{{ items.call_number }}"></label>
+    <label>{{ t.get("receive-items-enumeration") }}
+      <input name="item_enumeration-{{ entry.key }}" type="text" maxlength="250" value="{{ items.enumeration }}"></label>
+    <label>{{ t.get("receive-items-copy-number") }}
+      <input name="item_copy_number-{{ entry.key }}" type="text" maxlength="250" value="{{ items.copy_number }}"></label>
+    <label>{{ t.get("receive-items-copies") }}
+      <input name="item_copies-{{ entry.key }}" type="number" min="1" max="1000" inputmode="numeric" value="{{ items.copies }}"></label>
+    <label class="receive-barcode">{{ t.get("receive-items-barcode") }}
+      <input name="item_barcode-{{ entry.key }}" type="text" maxlength="250" value="{{ items.barcode }}" aria-describedby="receive-barcode-hint-{{ entry.key }}">
+      <span class="receive-field-hint" id="receive-barcode-hint-{{ entry.key }}">{{ items.barcode_hint }}</span></label>
+  </div>
+</fieldset>

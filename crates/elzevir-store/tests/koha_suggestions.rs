@@ -186,6 +186,9 @@ fn suggestions_come_with_their_links_and_marks_and_only_once() {
             branch_missing: 1,
             record_missing: 1,
             format_missing: 1,
+            fund_missing: 0,
+            currency_missing: 0,
+            total_too_large: 0,
         }
     );
     assert_eq!(

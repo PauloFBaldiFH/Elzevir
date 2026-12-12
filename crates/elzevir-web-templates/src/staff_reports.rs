@@ -97,11 +97,11 @@ pub struct ReportStudio<'a> {
     /// Description of the source population.
     pub grain_label: &'static str,
     /// Stable field identifiers and their Fluent description keys.
-    pub fields: Vec<(&'static str, &'static str)>,
+    pub fields: Vec<(&'static str, &'static str, bool)>,
     /// Optional relationship operator and its Fluent label.
     pub subject_filter: Option<(&'static str, &'static str)>,
     /// Block identifiers, Fluent labels and SQL symbols for integer comparisons.
-    pub comparisons: Vec<(&'static str, &'static str, &'static str)>,
+    pub comparisons: Vec<(&'static str, &'static str, &'static str, bool)>,
     /// Open definition or zero for a new draft.
     pub id: i64,
     /// Revision against which the next save compares.
@@ -208,23 +208,40 @@ impl SourceCounts {
         self.total().max(1)
     }
 
-    fn categories(&self, dimension: &str) -> [(&'static str, u64); 2] {
-        if dimension == "is_primary" {
-            return [
-                ("studio-other-contributions", self.zero),
-                ("studio-primary-contributions", self.one),
-            ];
-        }
-        if dimension == "has_items" {
-            return [
-                ("studio-without-items", self.zero),
-                ("studio-with-items", self.one),
-            ];
-        }
-        [
-            ("studio-retained-items", self.zero),
-            ("studio-withdrawn-items", self.one),
-        ]
+    fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
+        let (caption, zero, one) = match dimension {
+            "is_uncontrolled" => (
+                "studio-assignment-chart",
+                "studio-subject-headings",
+                "studio-uncontrolled-terms",
+            ),
+            "is_primary" => (
+                "studio-primary-chart",
+                "studio-other-contributions",
+                "studio-primary-contributions",
+            ),
+            "has_works" => (
+                "studio-hub-chart",
+                "studio-without-works",
+                "studio-with-works",
+            ),
+            "has_items" => (
+                "studio-holdings-chart",
+                "studio-without-items",
+                "studio-with-items",
+            ),
+            "has_contributions" => (
+                "studio-agent-chart",
+                "studio-agents-without",
+                "studio-agents-with",
+            ),
+            _ => (
+                "studio-withdrawal-chart",
+                "studio-retained-items",
+                "studio-withdrawn-items",
+            ),
+        };
+        (caption, [(zero, self.zero), (one, self.one)])
     }
 }
 

@@ -99,6 +99,35 @@ pub fn cite(
     }
 }
 
+/// The declaration each XML format starts with.
+const XML_DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+
+/// Several records, each written by [`cite`] in `format`, as one file
+/// (docs/specs/opac/lists.md, item 7): RIS and BibTeX records one after another, MODS in
+/// one `<modsCollection>` and Dublin Core in one `<collection>` of `oai_dc:dc` records.
+#[must_use]
+pub fn cite_all(cited: &[String], format: CitationFormat) -> String {
+    let inner = |text: &String| -> String {
+        let text = text.strip_prefix(XML_DECLARATION).unwrap_or(text);
+        let mut text = text.to_owned();
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text
+    };
+    match format {
+        CitationFormat::Ris | CitationFormat::Bibtex => cited.join("\n"),
+        CitationFormat::Mods => format!(
+            "{XML_DECLARATION}<modsCollection xmlns=\"http://www.loc.gov/mods/v3\">\n{}</modsCollection>\n",
+            cited.iter().map(inner).collect::<String>()
+        ),
+        CitationFormat::DublinCore => format!(
+            "{XML_DECLARATION}<collection>\n{}</collection>\n",
+            cited.iter().map(inner).collect::<String>()
+        ),
+    }
+}
+
 /// The catalog card and the ABNT reference of `instance`, from the MARC21 record the
 /// export writes (docs/specs/catalog/catalog-card.md); `None` when there is no such
 /// Instance.

@@ -81,6 +81,9 @@ fn subscribe(store: &ElzevirStore, instance: InstanceId, branch: i64) -> Subscri
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
+        vendor: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,
@@ -98,6 +101,7 @@ fn subscribe(store: &ElzevirStore, instance: InstanceId, branch: i64) -> Subscri
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     };
     let command = SubscriptionCommand::Create {
         draft: Box::new(draft),
@@ -116,6 +120,7 @@ fn found(index: &TantivySubscriptions, words: &str, state: Option<SubscriptionSt
     let asked = SubscriptionQuery {
         words,
         branch: None,
+        vendor: None,
         state,
         // 12 monthly issues from 15 January 2026 end on 15 January 2027.
         today: date(2027, 2, 1),

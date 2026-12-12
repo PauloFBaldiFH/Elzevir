@@ -892,6 +892,15 @@ function newWork(from) {
   });
 }
 
+// "New part": a new family contained in Instance `host` (parts-and-host.md, item 23).
+function newPart(host) {
+  openNew(`/equipe/acervo/nova?parte_de=${encodeURIComponent(host)}`, (panel) => {
+    const families = document.getElementById("families");
+    if (families) families.before(panel);
+    else document.querySelector(".catalog")?.append(panel);
+  });
+}
+
 function newInstance(from, copy) {
   openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova${copy ? "?copiar=1" : ""}`, placeBelowFamily);
 }
@@ -1223,6 +1232,7 @@ document.addEventListener("click", (event) => {
     else if (action.dataset.action === "link-authority") linkAuthority(action);
     else if (action.dataset.action === "copy-instance" && action.dataset.from) newInstance(action.dataset.from, true);
     else if (action.dataset.action === "new-instance-of-work" && action.dataset.work) newInstanceOfWork(action.dataset.work);
+    else if (action.dataset.action === "new-part" && action.dataset.from) newPart(action.dataset.from);
     if (action.dataset.action.startsWith("new-") || action.dataset.action === "edit-items" || action.dataset.action === "copy-instance") return;
   }
   if (action && form) {
@@ -2021,6 +2031,16 @@ class ItemGridElement extends HTMLElement {
   key(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    // The question before deleting an Item has ordinary buttons; Esc takes it back.
+    if (target.closest(".grid-delete")) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.cancelDelete();
+        this.active?.focus();
+      }
+      event.stopPropagation();
+      return;
+    }
     // The tools (rows to add, first inventory number) are ordinary fields.
     if (target.closest(".grid-tools") && !(event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
       if (event.key === "Escape") this.close();
@@ -2159,6 +2179,13 @@ class ItemGridElement extends HTMLElement {
       this.addRows(count, start, step);
     } else if (action === "describe") {
       this.describe();
+    } else if (action === "delete") {
+      this.askDelete();
+    } else if (action === "delete-confirm") {
+      this.confirmDelete();
+    } else if (action === "delete-cancel") {
+      this.cancelDelete();
+      this.active?.focus();
     } else if (action === "close") {
       this.close();
     } else if (action === "discard") {
@@ -2201,11 +2228,97 @@ class ItemGridElement extends HTMLElement {
     loadFields(box).then(() => box.querySelector("input, select, textarea")?.focus());
   }
 
+  // "Delete Item" for the current row asks first, naming its barcode; the second click
+  // sends the batch's deletion for that Item alone (item-batches.md, item 30). A row not
+  // saved yet is no Item, and other pending changes are saved or discarded first.
+  askDelete() {
+    const prompt = this.querySelector(".grid-delete");
+    this.commit();
+    const row = this.active?.parentElement;
+    if (!prompt || !row) return;
+    if (!row.dataset.id) {
+      this.alert(prompt.dataset.notSaved);
+      return;
+    }
+    if (this.dirty) {
+      this.alert(prompt.dataset.pending);
+      return;
+    }
+    this.cancelDelete();
+    this.querySelector(".grid-alert").hidden = true;
+    row.classList.add("row-deleting");
+    const barcode = this.cells(row)[this.columns.findIndex((column) => column.name === "barcode")];
+    prompt.querySelector(".grid-delete-label").textContent = barcode?.textContent || `#${row.dataset.id}`;
+    prompt.dataset.item = row.dataset.id;
+    prompt.hidden = false;
+    prompt.querySelector('[data-grid="delete-confirm"]')?.focus();
+  }
+
+  cancelDelete() {
+    const prompt = this.querySelector(".grid-delete");
+    if (prompt) {
+      prompt.hidden = true;
+      delete prompt.dataset.item;
+    }
+    for (const row of this.querySelectorAll("tr.row-deleting")) row.classList.remove("row-deleting");
+  }
+
+  async confirmDelete() {
+    const id = this.querySelector(".grid-delete")?.dataset.item;
+    if (!id) return;
+    const row = this.body.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+    this.cancelDelete();
+    const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
+    let response;
+    try {
+      response = await fetch(`${this.dataset.endpoint}/${encodeURIComponent(id)}/exclusao`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
+        body: JSON.stringify({ version: Number(this.dataset.version) }),
+      });
+    } catch {
+      this.alert(this.dataset.failed);
+      return;
+    }
+    if (response.status === 409) {
+      this.alert(this.dataset.stale);
+      return;
+    }
+    const answer = await response.json().catch(() => null);
+    if (!answer?.result) {
+      this.alert(this.dataset.failed);
+      return;
+    }
+    if (answer.result === "refused") {
+      this.alert(answer.message);
+      if (row) this.place(this.cells(row)[0]);
+      return;
+    }
+    // Deleted, or already gone: the row goes, and closing the grid reads the family again.
+    if (answer.version !== undefined) this.dataset.version = String(answer.version);
+    const next = row?.nextElementSibling ?? row?.previousElementSibling;
+    row?.remove();
+    this.saved = true;
+    this.alert(answer.message);
+    if (next) this.place(this.cells(next)[0]);
+    else this.querySelector('[data-grid="add"]')?.focus();
+  }
+
   alert(text) {
     const alert = this.querySelector(".grid-alert");
     if (!alert) return;
     alert.textContent = text;
     alert.hidden = false;
+  }
+
+  // The Items a save created are offered to a label batch (labels.md, item 56).
+  offerLabels(created) {
+    const offer = this.querySelector(".grid-label-batch");
+    if (!offer) return;
+    offer.hidden = created.length === 0;
+    const items = created.map((id) => `item=${encodeURIComponent(id)}`).join("&");
+    offer.querySelector("a").href = `/equipe/etiquetas/lotes/adicionar?${items}`;
   }
 
   async save() {
@@ -2221,6 +2334,7 @@ class ItemGridElement extends HTMLElement {
     }
     for (const row of this.querySelectorAll("tr.invalid")) row.classList.remove("invalid");
     this.querySelector(".grid-alert").hidden = true;
+    this.offerLabels([]);
     if (sent.length === 0) return;
     const rows = sent.map((row) => {
       const object = { id: row.dataset.id ? Number(row.dataset.id) : null };
@@ -2245,13 +2359,16 @@ class ItemGridElement extends HTMLElement {
     if (response.ok) {
       const answer = await response.json();
       this.dataset.version = String(answer.version);
+      const created = [];
       sent.forEach((row, index) => {
         row.dataset.id = String(answer.ids[index]);
+        if (row.classList.contains("row-new")) created.push(row.dataset.id);
         row.classList.remove("row-new", "row-changed");
         for (const cell of this.cells(row)) cell.dataset.orig = this.value(cell);
       });
       this.saved = true;
       this.alert(this.dataset.saved);
+      this.offerLabels(created);
       return;
     }
     if (response.status === 409) {
@@ -2404,6 +2521,12 @@ function storedSelection() {
 
 const selected = new Set(storedSelection().slice(0, MAX_SELECTION));
 
+// The selected families' heads, in the order they were picked, for the other modules of
+// the page.
+export function selectedHeads() {
+  return [...selected];
+}
+
 function saveSelection() {
   try {
     sessionStorage.setItem(SELECTION_KEY, JSON.stringify([...selected]));
@@ -2427,6 +2550,10 @@ function showSelection() {
   }
   const labels = bar.querySelector("a.selection-labels");
   if (labels) labels.href = `/equipe/acervo/lote/etiquetas?${heads}`;
+  const itemBatch = bar.querySelector("a.selection-item-batch");
+  if (itemBatch) itemBatch.href = `/equipe/acervo/exemplares/lote?${heads}`;
+  const labelBatch = bar.querySelector("a.selection-label-batch");
+  if (labelBatch) labelBatch.href = `/equipe/etiquetas/lotes/adicionar?${heads}`;
 }
 
 document.addEventListener("click", (event) => {
@@ -2609,7 +2736,7 @@ function chooseHost(row, chosen) {
   record.value = chosen ? chosen.id : "";
   label.textContent = chosen ? chosen.title : "";
   label.hidden = !chosen;
-  row.classList.toggle("host-linked", Boolean(chosen));
+  label.closest(".cell-host")?.classList.toggle("host-chosen", Boolean(chosen));
   row.querySelector(".host-unchoose").hidden = !chosen;
   row.querySelector(".host-choose").hidden = Boolean(chosen);
 }

@@ -62,6 +62,8 @@ pub(crate) enum Event {
         suggestions: u64,
     },
     RetentionFailed,
+    /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
+    LateIssues(LateEvent),
     /// Images of news and pages no text mentions, removed by the hourly run.
     ImagesForgotten {
         removed: u64,
@@ -82,6 +84,9 @@ pub(crate) enum Event {
     /// A self-registration's link did not go; the request was taken back
     /// (docs/specs/opac/patron-account.md, item 42).
     RegistrationMailFailed,
+    /// A claim of serial issues did not go to the vendor; nothing was recorded, and never
+    /// the addresses (docs/specs/serials/late-issues.md, item 14).
+    ClaimMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
     /// its position in `elzevir.toml`, never its name or the query.
     DraftSourceAnswered {
@@ -125,12 +130,35 @@ pub(crate) fn covers_looked(instance: &str, looked: u64, kept: u64, stop: &'stat
 }
 
 /// Records a known event with the identity generated for this execution.
-fn registration_mail_failed(instance: &str) {
-    tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.registration_mail_failed", "self-registration mail not sent; the request was taken back");
+/// The server started, stopped or failed.
+fn server(instance: &str, event: Event) {
+    match event {
+        Event::ServerStarted => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "server.started", pid = std::process::id(), "server started");
+        }
+        Event::ServerStopped => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "server.stopped", "server stopped");
+        }
+        _ => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "server.failed", "server failed");
+        }
+    }
 }
 
-fn recovery_mail_failed(instance: &str) {
-    tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", "password recovery mail not sent; the link was taken back");
+/// A message sent at once that did not go: a recovery link, a registration link or a
+/// claim to a vendor.
+fn mail_failed(instance: &str, event: Event) {
+    match event {
+        Event::RegistrationMailFailed => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.registration_mail_failed", "self-registration mail not sent; the request was taken back");
+        }
+        Event::ClaimMailFailed => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "serials.claim_mail_failed", "serial claim mail not sent; nothing was recorded");
+        }
+        _ => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", "password recovery mail not sent; the link was taken back");
+        }
+    }
 }
 
 fn runtime_cleanup_failed(instance: &str) {
@@ -155,16 +183,36 @@ fn retention_applied(instance: &str, [history, anonymized, kept, suggestions]: [
     tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, anonymized, kept, suggestions, "retention periods applied");
 }
 
+/// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
+#[derive(Clone, Copy)]
+pub(crate) enum LateEvent {
+    /// The day's first run: issues marked and subscriptions that failed.
+    Marked { marked: u64, failed: u64 },
+    /// A subscription whose late issue could not be marked; tried again the next day.
+    SubscriptionFailed { subscription: i64 },
+    /// The writer could not run it; tried again the next hour.
+    RunFailed,
+}
+
+/// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
+fn late_issues(instance: &str, event: LateEvent) {
+    match event {
+        LateEvent::Marked { marked, failed } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "serials.marked_late", marked, failed, "late serial issues marked");
+        }
+        LateEvent::SubscriptionFailed { subscription } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "serials.late_failed", subscription, "late issue of a subscription not marked; retried tomorrow");
+        }
+        LateEvent::RunFailed => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "serials.late_run_failed", "late serial issues run failed; retried next hour");
+        }
+    }
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
-        Event::ServerStarted => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "server.started", pid = std::process::id(), "server started");
-        }
-        Event::ServerStopped => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "server.stopped", "server stopped");
-        }
-        Event::ServerFailed => {
-            tracing::error!(target: TARGET, institution = "local", instance, event = "server.failed", "server failed");
+        Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
+            server(instance, event);
         }
         Event::IndexerCommitted { effects } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "indexer.committed", effects, "index batch committed");
@@ -229,6 +277,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }
+        Event::LateIssues(late) => late_issues(instance, late),
         Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
         Event::ImagesForgetFailed => images_forgotten(instance, None),
         Event::NoticesSent { by, sent, failed } => {
@@ -251,8 +300,9 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::NoticesSendFailed { by } => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
         }
-        Event::RecoveryMailFailed => recovery_mail_failed(instance),
-        Event::RegistrationMailFailed => registration_mail_failed(instance),
+        Event::RecoveryMailFailed | Event::RegistrationMailFailed | Event::ClaimMailFailed => {
+            mail_failed(instance, event);
+        }
         Event::RuntimeCleanupFailed => runtime_cleanup_failed(instance),
     }
 }

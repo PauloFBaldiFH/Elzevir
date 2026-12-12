@@ -1,0 +1,188 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("item-batches-title") }}{% endblock %}
+{% block content %}
+<div class="item-batches">
+<h1>{{ t.get("item-batches-title") }}</h1>
+<p class="form-hint">{{ t.get("item-batches-intro") }}</p>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
+{% if let Some(done) = result %}
+<section class="item-batch-result" aria-labelledby="item-batch-result-title">
+  <h2 id="item-batch-result-title">{{ t.get("item-batches-result") }}</h2>
+  <p class="codes-alert codes-saved" role="status">{{ done.summary }}</p>
+  <div class="item-batch-scroll">
+  <table class="currency-table item-batch-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("item-batches-barcode") }}</th>
+      <th scope="col">{{ t.get("item-batches-outcome") }}</th>
+      <th scope="col">{{ t.get("item-batches-detail") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in done.rows %}
+    <tr class="item-batch-{{ row.kind }}">
+      <th scope="row"><span class="currency-code">{{ row.label }}</span></th>
+      <td><span class="currency-state item-batch-state-{{ row.kind }}">{{ row.outcome }}</span></td>
+      <td>{{ row.detail }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+<section class="currency-form item-batch-list" aria-labelledby="item-batch-list-title">
+  <h2 id="item-batch-list-title">{{ t.get("item-batches-list-title") }}</h2>
+  <form method="post" action="/equipe/acervo/exemplares/lote/leitura" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset class="item-batch-kind">
+      <legend>{{ t.get("item-batches-kind") }}</legend>
+      <label class="currency-check"><input type="radio" name="kind" value="barcodes"{% if !numbers %} checked{% endif %}> {{ t.get("item-batches-kind-barcodes") }}</label>
+      <label class="currency-check"><input type="radio" name="kind" value="numbers"{% if numbers %} checked{% endif %}> {{ t.get("item-batches-kind-numbers") }}</label>
+    </fieldset>
+    <label class="currency-field">
+      <span>{{ t.get("item-batches-list") }}</span>
+      <textarea name="list" rows="8" autocomplete="off" spellcheck="false">{{ list }}</textarea>
+    </label>
+    <label class="currency-field item-batch-file">
+      <span>{{ t.get("item-batches-file") }}</span>
+      <input type="file" name="file" accept=".txt,.csv,text/plain">
+    </label>
+    <div class="currency-buttons"><button type="submit">{{ t.get("item-batches-read") }}</button></div>
+  </form>
+</section>
+{% if let Some(view) = report %}
+<section class="item-batch-report" aria-labelledby="item-batch-report-title">
+  <h2 id="item-batch-report-title">{{ t.get("item-batches-report") }}</h2>
+  <p class="codes-alert codes-saved" role="status">{{ view.summary }}</p>
+  {% if !view.rows.is_empty() %}
+  <div class="item-batch-scroll">
+  <table class="currency-table item-batch-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("item-batches-barcode") }}</th>
+      <th scope="col">{{ t.get("item-batches-item-title") }}</th>
+      <th scope="col">{{ t.get("item-batches-call-number") }}</th>
+      <th scope="col">{{ t.get("item-batches-branch") }}</th>
+      <th scope="col">{{ t.get("item-batches-status") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in view.rows %}
+    <tr>
+      <th scope="row"><span class="currency-code">{{ row.barcode }}</span></th>
+      <td>{{ row.title }}</td>
+      <td>{{ row.call_number }}</td>
+      <td>{{ row.branch }}</td>
+      <td><span class="currency-state{% if row.on_loan %} state-active{% endif %}">{{ row.status }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if !view.missing.is_empty() %}
+  <h3 class="item-batch-missing-title">{{ t.get("item-batches-not-found") }}</h3>
+  <ul class="item-batch-missing">{% for entry in view.missing %}<li><code>{{ entry }}</code></li>{% endfor %}</ul>
+  {% endif %}
+  {% if !view.label_items.is_empty() %}
+  <form method="get" action="/equipe/etiquetas/lotes/adicionar" class="item-batch-labels">
+    {% for item in view.label_items %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}
+    <button type="submit" class="quiet">{{ t.get("label-batch-add-to") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if let Some(form) = change %}
+<section class="currency-form item-batch-change" id="item-batch-change" aria-labelledby="item-batch-change-title">
+  <h2 id="item-batch-change-title">{{ t.get("item-batches-change") }}</h2>
+  <p class="form-hint">{{ t.get("item-batches-change-hint") }}</p>
+  <form method="post" action="/equipe/acervo/exemplares/lote/alteracao">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+    <input type="hidden" name="list" value="{{ list }}">
+    <input type="hidden" name="missing" value="{{ form.missing }}">
+    {% for item in form.items %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}
+    <div class="currency-fields">
+    {% for field in form.selects %}
+      <label class="currency-field">
+        <span>{{ field.label }}</span>
+        <select name="{{ field.name }}">
+          <option value="">{{ t.get("item-batches-keep") }}</option>
+          {% if field.clears %}<option value="none"{% if field.cleared %} selected{% endif %}>{{ t.get("item-batches-clear") }}</option>{% endif %}
+          {% for option in field.options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+        </select>
+      </label>
+    {% endfor %}
+    {% for field in form.texts %}
+      <div class="currency-field item-batch-text">
+        <label for="item-batch-{{ field.name }}">{{ field.label }}</label>
+        <input id="item-batch-{{ field.name }}" type="{{ field.kind }}" name="{{ field.name }}" value="{{ field.value }}" placeholder="{{ t.get("item-batches-keep") }}" maxlength="250">
+        <label class="currency-check"><input type="checkbox" name="{{ field.name }}-clear" value="1"{% if field.cleared %} checked{% endif %}> {{ t.get("item-batches-clear") }}</label>
+      </div>
+    {% endfor %}
+    </div>
+    <fieldset class="item-batch-notes">
+      <legend>{{ t.get("item-batches-notes") }}</legend>
+      <p class="form-hint">{{ t.get("item-batches-notes-hint") }}</p>
+      <div class="currency-fields">
+      {% for note in form.notes %}
+        <div class="currency-field item-batch-note">
+          <label for="item-batch-{{ note.name }}-mode">{{ note.label }}</label>
+          <select id="item-batch-{{ note.name }}-mode" name="{{ note.name }}-mode">
+            <option value="">{{ t.get("item-batches-keep") }}</option>
+            <option value="set"{% if note.mode == "set" %} selected{% endif %}>{{ t.get("item-batches-note-set") }}</option>
+            <option value="append"{% if note.mode == "append" %} selected{% endif %}>{{ t.get("item-batches-note-append") }}</option>
+            <option value="clear"{% if note.mode == "clear" %} selected{% endif %}>{{ t.get("item-batches-clear") }}</option>
+          </select>
+          <textarea name="{{ note.name }}" rows="2" maxlength="2000" aria-label="{{ note.text_label }}">{{ note.value }}</textarea>
+        </div>
+      {% endfor %}
+      </div>
+    </fieldset>
+    {% if form.offers_returns %}
+    <fieldset class="item-batch-statuses">
+      <legend>{{ t.get("item-batches-statuses") }}</legend>
+      <p class="form-hint">{{ t.get("item-batches-statuses-hint") }}</p>
+      <div class="currency-fields">
+      {% for field in form.statuses %}
+        <label class="currency-field">
+          <span>{{ field.label }}</span>
+          <select name="{{ field.name }}">
+            <option value="">{{ t.get("item-batches-keep") }}</option>
+            {% for option in field.options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+          </select>
+        </label>
+      {% endfor %}
+      </div>
+      <label class="currency-check"><input type="checkbox" name="returned" value="1"{% if form.returned %} checked{% endif %}> {{ t.get("item-batches-mark-returned") }}</label>
+    </fieldset>
+    {% endif %}
+    <div class="currency-buttons"><button type="submit">{{ t.get("item-batches-apply") }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% if let Some(form) = deletion %}
+<section class="currency-form item-batch-delete{% if form.confirming %} item-batch-delete-confirm{% endif %}" id="item-batch-delete" aria-labelledby="item-batch-delete-title">
+  <h2 id="item-batch-delete-title">{{ t.get("item-batches-delete") }}</h2>
+  <p class="form-hint">{{ t.get("item-batches-delete-hint") }}</p>
+  {% if form.confirming %}<p class="codes-alert codes-refused" role="alert">{{ form.question }}</p>{% endif %}
+  <div class="item-batch-delete-actions">
+  <form method="post" action="/equipe/acervo/exemplares/lote/exclusao">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+    <input type="hidden" name="list" value="{{ list }}">
+    <input type="hidden" name="missing" value="{{ form.missing }}">
+    {% for item in form.items %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}
+    {% if form.confirming %}<input type="hidden" name="confirm" value="1">{% endif %}
+    <button type="submit" class="danger">{{ form.button }}</button>
+  </form>
+  {% if form.confirming %}
+  <form method="post" action="/equipe/acervo/exemplares/lote/leitura" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+    <input type="hidden" name="list" value="{{ list }}">
+    <button type="submit" class="secondary">{{ t.get("item-batches-delete-cancel") }}</button>
+  </form>
+  {% endif %}
+  </div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

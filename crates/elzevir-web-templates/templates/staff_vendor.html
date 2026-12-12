@@ -1,0 +1,57 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/fornecedores">{{ t.get("vendors-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some(named) = subscriptions %}<p class="vendor-subscriptions">{% if let Some(url) = named.url %}<a href="{{ url }}">{{ named.text }}</a>{% else %}<span class="muted">{{ named.text }}</span>{% endif %}</p>{% endif %}
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form class="vendor-form" method="post" action="{{ form.action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <section class="currency-form" aria-labelledby="vendor-details-title">
+    <h2 id="vendor-details-title">{{ t.get("vendor-details") }}</h2>
+    <div class="currency-fields vendor-fields">
+      <label class="currency-field vendor-name-field">
+        <span>{{ t.get("vendors-name") }}</span>
+        <input type="text" name="name" value="{{ form.name }}" maxlength="200" required autocomplete="organization">
+      </label>
+      <label class="currency-check">
+        <input type="checkbox" name="active" value="1"{% if form.active %} checked{% endif %}>
+        <span>{{ t.get("vendor-active") }}</span>
+      </label>
+      <label class="currency-field vendor-notes-field">
+        <span>{{ t.get("vendor-notes") }}</span>
+        <textarea name="notes" rows="3" maxlength="2000">{{ form.notes }}</textarea>
+      </label>
+    </div>
+    <p class="form-hint">{{ t.get("vendor-active-hint") }}</p>
+  </section>
+  <section class="currency-form" aria-labelledby="vendor-contacts-title">
+    <h2 id="vendor-contacts-title">{{ t.get("vendor-contacts") }}</h2>
+    <p class="form-hint">{{ t.get("vendor-contacts-hint") }}</p>
+    <div class="vendor-contacts" data-vendor-contacts>
+    {% for card in form.contacts %}{% include "staff_vendor_contact.html" %}{% endfor %}
+    </div>
+    <template id="vendor-contact-template">{% let card = blank.clone() %}{% include "staff_vendor_contact.html" %}</template>
+    <button type="button" class="tool-btn vendor-add-contact" data-action="add-contact" hidden>{{ t.get("vendor-add-contact") }}</button>
+  </section>
+  <div class="currency-buttons">
+    <button type="submit">{{ t.get("registries-save") }}</button>
+    <a class="currency-link" href="/equipe/aquisicao/fornecedores">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+{% if let Some(url) = delete %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("vendor-delete") }}</summary>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+    <p>{{ t.get("vendor-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("vendor-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

@@ -176,6 +176,35 @@ const SERIAL_FREQUENCIES: &[&str] = &[
     "issuesperunit",
 ];
 
+/// The columns of `serial` read (receiving.md, item 24).
+const SERIALS: &[&str] = &[
+    "serialid",
+    "subscriptionid",
+    "serialseq",
+    "serialseq_x",
+    "serialseq_y",
+    "serialseq_z",
+    "status",
+    "planneddate",
+    "publisheddate",
+    "publisheddatetext",
+    "notes",
+    "claimdate",
+    "claims_count",
+    "routingnotes",
+];
+
+/// The columns of `subscriptionhistory` read (receiving.md, item 24).
+const SUBSCRIPTION_HISTORIES: &[&str] = &[
+    "subscriptionid",
+    "histstartdate",
+    "histenddate",
+    "missinglist",
+    "recievedlist",
+    "opacnote",
+    "librariannote",
+];
+
 /// The columns kept of `search_filters` (advanced-search.md, item 57).
 /// The columns of `subscription` read (subscriptions.md, items 25 and 26).
 const SUBSCRIPTIONS: &[&str] = &[
@@ -299,6 +328,12 @@ pub(super) enum Table {
     SerialPatterns,
     /// `subscription`, the serial subscriptions (subscriptions.md, item 25).
     Subscriptions,
+    /// `serial`, the issues of the subscriptions (receiving.md, item 24).
+    Serials,
+    /// `serialitems`, the Items of the issues.
+    SerialItems,
+    /// `subscriptionhistory`, the received and missing lists.
+    SubscriptionHistories,
     /// `suggestions`, the purchase suggestions (suggestions.md, item 29).
     Suggestions,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
@@ -311,7 +346,78 @@ pub(super) enum Table {
     FundUsers,
     /// `aqbudgets_planning`, only counted.
     FundPlanning,
+    /// `aqbooksellers`, the vendors (vendors.md, item 13).
+    Vendors,
+    /// `aqcontacts`, their contacts.
+    VendorContacts,
+    /// `creator_templates`, the label and card templates (labels.md, item 27).
+    PrintTemplates,
+    /// `printers_profile`, the printer profiles.
+    PrintProfiles,
+    /// `creator_layouts`, the label and card layouts (labels.md, item 50).
+    LabelLayouts,
+    /// `virtualshelves`, the lists (lists.md, item 30).
+    Lists,
+    /// `virtualshelfcontents`, their titles.
+    ListEntries,
+    /// `virtualshelfshares`, the patrons a private list is shared with.
+    ListShares,
 }
+
+/// The columns of `creator_templates` kept: all of them (labels.md, item 27).
+const PRINT_TEMPLATES: &[&str] = &[
+    "template_id",
+    "profile_id",
+    "template_code",
+    "template_desc",
+    "page_width",
+    "page_height",
+    "label_width",
+    "label_height",
+    "top_text_margin",
+    "left_text_margin",
+    "top_margin",
+    "left_margin",
+    "cols",
+    "rows",
+    "col_gap",
+    "row_gap",
+    "units",
+    "creator",
+];
+
+/// The columns of `printers_profile` kept: all of them.
+const PRINT_PROFILES: &[&str] = &[
+    "profile_id",
+    "printer_name",
+    "template_id",
+    "paper_bin",
+    "offset_horz",
+    "offset_vert",
+    "creep_horz",
+    "creep_vert",
+    "units",
+    "creator",
+];
+
+/// The columns of `creator_layouts` the switch reads (labels.md, item 50): `units` and
+/// `start_label` are not brought, and `layout_xml` is the card layouts' (part d).
+const LABEL_LAYOUTS: &[&str] = &[
+    "layout_id",
+    "barcode_type",
+    "printing_type",
+    "layout_name",
+    "guidebox",
+    "oblique_title",
+    "font",
+    "font_size",
+    "scale_width",
+    "scale_height",
+    "callnum_split",
+    "text_justify",
+    "format_string",
+    "creator",
+];
 
 /// The columns of `aqbudgetperiods` kept: all of them (budgets.md, item 22).
 const BUDGETS: &[&str] = &[
@@ -342,6 +448,67 @@ const FUNDS: &[&str] = &[
     "sort2_authcat",
     "budget_owner_id",
     "budget_permission",
+];
+
+/// The columns of `aqbooksellers` read: what the registry holds, and what it holds from
+/// task 11.2 on, to count (vendors.md, item 13).
+/// The columns of `virtualshelves` kept (lists.md, items 31 to 34). The
+/// `allow_change_from_*` flags other than `others` say what staff may do, which the
+/// permission of item 8 decides here.
+const LISTS: &[&str] = &[
+    "shelfnumber",
+    "shelfname",
+    "owner",
+    "public",
+    "sortfield",
+    "lastmodified",
+    "created_on",
+    "allow_change_from_others",
+];
+
+const VENDORS: &[&str] = &[
+    "id",
+    "name",
+    "notes",
+    "active",
+    "address1",
+    "address2",
+    "address3",
+    "address4",
+    "phone",
+    "accountnumber",
+    "type",
+    "postal",
+    "url",
+    "listprice",
+    "invoiceprice",
+    "gstreg",
+    "listincgst",
+    "invoiceincgst",
+    "tax_rate",
+    "discount",
+    "fax",
+    "deliverytime",
+    "external_id",
+    "payment_method",
+];
+
+/// The columns of `aqcontacts` read: all of them (vendors.md, item 13).
+const VENDOR_CONTACTS: &[&str] = &[
+    "id",
+    "name",
+    "position",
+    "phone",
+    "altphone",
+    "fax",
+    "email",
+    "notes",
+    "orderacquisition",
+    "claimacquisition",
+    "claimissues",
+    "acqprimary",
+    "serialsprimary",
+    "booksellerid",
 ];
 
 /// The columns of `currency` kept: all but `timestamp` (budgets.md, item 7).
@@ -451,6 +618,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
 
 impl Table {
     /// The columns kept, lowercase as the grammar reads them.
+    #[expect(clippy::too_many_lines, reason = "one arm for each Koha table read")]
     const fn columns(self) -> &'static [&'static str] {
         match self {
             Self::Branches => BRANCHES,
@@ -536,12 +704,29 @@ impl Table {
             Self::SerialFrequencies => SERIAL_FREQUENCIES,
             Self::SerialPatterns => SERIAL_PATTERNS,
             Self::Subscriptions => SUBSCRIPTIONS,
+            Self::Serials => SERIALS,
+            Self::SerialItems => &["itemnumber", "serialid"],
+            Self::SubscriptionHistories => SUBSCRIPTION_HISTORIES,
             Self::Suggestions => SUGGESTIONS,
             Self::SearchFilters => SEARCH_FILTERS,
             Self::Budgets => BUDGETS,
             Self::Funds => FUNDS,
             Self::FundUsers => &["budget_id", "borrowernumber"],
             Self::FundPlanning => &["plan_id"],
+            Self::Vendors => VENDORS,
+            Self::VendorContacts => VENDOR_CONTACTS,
+            Self::PrintTemplates => PRINT_TEMPLATES,
+            Self::PrintProfiles => PRINT_PROFILES,
+            Self::LabelLayouts => LABEL_LAYOUTS,
+            Self::Lists => LISTS,
+            Self::ListEntries => &["shelfnumber", "biblionumber", "dateadded", "borrowernumber"],
+            Self::ListShares => &[
+                "id",
+                "shelfnumber",
+                "borrowernumber",
+                "invitekey",
+                "sharedate",
+            ],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -577,6 +762,11 @@ impl Table {
                 | Self::SearchFilters
                 | Self::Budgets
                 | Self::Funds
+                | Self::Vendors
+                | Self::VendorContacts
+                | Self::PrintTemplates
+                | Self::PrintProfiles
+                | Self::LabelLayouts
         )
     }
 
@@ -586,7 +776,7 @@ impl Table {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
             Self::Borrowers | Self::Debarments | Self::UserPermissions => "borrowernumber",
-            Self::Items => "itemnumber",
+            Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
             Self::Statistics => "type",
@@ -600,11 +790,16 @@ impl Table {
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
             Self::Suggestions => "suggestionid",
-            Self::Subscriptions => "subscriptionid",
+            Self::Subscriptions | Self::SubscriptionHistories => "subscriptionid",
+            Self::Serials => "serialid",
             Self::SearchFilters => "search_filter_id",
             Self::Budgets => "budget_period_id",
             Self::Funds | Self::FundUsers => "budget_id",
             Self::FundPlanning => "plan_id",
+            Self::PrintTemplates => "template_id",
+            Self::PrintProfiles => "profile_id",
+            Self::LabelLayouts => "layout_id",
+            Self::Lists | Self::ListEntries => "shelfnumber",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
@@ -617,7 +812,10 @@ impl Table {
             | Self::SpecialHolidays
             | Self::SerialFrequencies
             | Self::SerialPatterns
-            | Self::UploadedFiles => "id",
+            | Self::UploadedFiles
+            | Self::Vendors
+            | Self::VendorContacts
+            | Self::ListShares => "id",
         }
     }
 }
@@ -749,12 +947,23 @@ impl Target for KohaTables {
             "subscription_frequencies" => Some(Table::SerialFrequencies),
             "subscription_numberpatterns" => Some(Table::SerialPatterns),
             "subscription" => Some(Table::Subscriptions),
+            "serial" => Some(Table::Serials),
+            "serialitems" => Some(Table::SerialItems),
+            "subscriptionhistory" => Some(Table::SubscriptionHistories),
             "suggestions" => Some(Table::Suggestions),
             "search_filters" => Some(Table::SearchFilters),
             "aqbudgetperiods" => Some(Table::Budgets),
             "aqbudgets" => Some(Table::Funds),
             "aqbudgetborrowers" => Some(Table::FundUsers),
             "aqbudgets_planning" => Some(Table::FundPlanning),
+            "aqbooksellers" => Some(Table::Vendors),
+            "aqcontacts" => Some(Table::VendorContacts),
+            "creator_templates" => Some(Table::PrintTemplates),
+            "printers_profile" => Some(Table::PrintProfiles),
+            "creator_layouts" => Some(Table::LabelLayouts),
+            "virtualshelves" => Some(Table::Lists),
+            "virtualshelfcontents" => Some(Table::ListEntries),
+            "virtualshelfshares" => Some(Table::ListShares),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),

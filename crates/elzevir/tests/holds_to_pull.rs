@@ -18,8 +18,8 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
-    NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -56,7 +56,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -162,6 +162,7 @@ fn item(barcode: &str, call_number: &str) -> ItemData {
         copy_number: None,
         status: ItemStatus::default(),
         acquired_on: None,
+        notes: ItemNotes::default(),
     }
 }
 

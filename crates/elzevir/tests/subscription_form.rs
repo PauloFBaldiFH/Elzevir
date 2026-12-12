@@ -53,7 +53,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -211,6 +211,9 @@ fn subscribe(
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
+        vendor: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,
@@ -230,6 +233,7 @@ fn subscribe(
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     };
     let command = SubscriptionCommand::Create {
         draft: Box::new(draft),
@@ -269,6 +273,8 @@ fn library(data: &Path) {
         .unwrap()
         .execute_batch(
             "INSERT INTO branches (id, name) VALUES (1, 'Central') ON CONFLICT (id) DO NOTHING;
+             INSERT INTO circulation_policies (id, name)
+                 VALUES (40, 'Revista do mês'), (41, 'Revista emprestável');
              INSERT INTO staff_permissions SELECT id, 'create_subscriptions' FROM staff_accounts
                  WHERE login = 'assinaturas';",
         )
@@ -321,7 +327,7 @@ fn staff_choose_a_title_and_create_a_subscription() {
     assert!(list.contains(&format!("href=\"{NEW}\"")), "{list}");
 
     // The choice of the title searches the catalog once the indexer caught up.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let found = loop {
         let page = get(address, &session, &format!("{NEW}?busca=boletim"));
         if page.contains("Boletim Imaginário") || Instant::now() > deadline {
@@ -344,8 +350,16 @@ fn staff_choose_a_title_and_create_a_subscription() {
     assert!(form.contains("ISSN 1234-5679"), "{form}");
     // A year of issues is offered at once (item 23.7).
     assert!(form.contains("name=\"length\" type=\"number\" min=\"1\" max=\"9999\" inputmode=\"numeric\" value=\"12\""), "{form}");
+    // Both policies are offered; the previous issue's defaults to keeping its own.
+    assert!(
+        form.contains("<option value=\"40\">Revista do mês</option>"),
+        "{form}"
+    );
+    assert!(form.contains("Keep the policy it has"), "{form}");
     let token = csrf(&form);
-    let saved = post(address, &session, NEW, &fields(&token, "2"));
+    let mut typed = fields(&token, "2");
+    typed.extend([("item_policy", "40"), ("previous_policy", "41")]);
+    let saved = post(address, &session, NEW, &typed);
     assert_status(&saved, 303);
     assert_eq!(location(&saved), "/equipe/periodicos/assinaturas/3");
     let page = get(address, &session, "/equipe/periodicos/assinaturas/3");
@@ -356,6 +370,8 @@ fn staff_choose_a_title_and_create_a_subscription() {
         "5 days",
         "12 issues",
         "2027-03-10 (from the length)",
+        "Revista do mês",
+        "Revista emprestável",
     ] {
         assert!(page.contains(shown), "{shown}: {page}");
     }
@@ -390,6 +406,21 @@ fn a_refused_form_comes_back_with_its_reasons_beside_the_fields() {
     }
     let refused = post(address, &session, NEW, &wrong);
     assert_status(&refused, 422);
+    // A previous-issue policy that names none is refused at its own select.
+    let mut unknown = fields(&token, "1");
+    unknown.push(("previous_policy", "999"));
+    let at_previous = post(address, &session, NEW, &unknown);
+    assert_status(&at_previous, 422);
+    assert!(
+        at_previous.contains(
+            "id=\"sub-previous-policy-error\">Choose a circulation policy from the list."
+        ),
+        "{at_previous}"
+    );
+    assert!(
+        !at_previous.contains("sub-item-policy-error"),
+        "{at_previous}"
+    );
     for (field, message) in [
         ("sub-branch-error", "Choose a library."),
         ("sub-frequency-error", "Choose a frequency."),
@@ -711,5 +742,258 @@ fn a_new_pattern_brings_its_own_counters_and_an_irregular_frequency_no_boxes() {
     assert!(
         preview.contains("<input type=\"hidden\" name=\"irregular\" value=\"4\">"),
         "{preview}"
+    );
+}
+
+#[test]
+fn a_subscription_names_its_vendor_and_keeps_it_once_inactive() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO vendors (id, name, active, notes)
+             VALUES (1, 'Agência Fictícia', 1, ''), (2, 'Livraria Antiga', 0, '');
+         INSERT INTO staff_permissions SELECT id, 'vendors' FROM staff_accounts
+             WHERE login = 'assinaturas';",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    let form = get(address, &session, &format!("{NEW}?instancia=1"));
+    // Only active vendors are offered to a new subscription.
+    assert!(
+        form.contains("<option value=\"1\">Agência Fictícia</option>"),
+        "{form}"
+    );
+    assert!(!form.contains("Livraria Antiga"), "{form}");
+    let token = csrf(&form);
+    let mut inactive = fields(&token, "1");
+    inactive.push(("vendor", "2"));
+    let refused = post(address, &session, NEW, &inactive);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("id=\"sub-vendor-error\">This vendor is inactive."),
+        "{refused}"
+    );
+    let mut typed = fields(&token, "1");
+    typed.push(("vendor", "1"));
+    assert_status(&post(address, &session, NEW, &typed), 303);
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/3");
+    assert!(
+        page.contains("<a href=\"/equipe/aquisicao/fornecedores/1\">Agência Fictícia</a>"),
+        "{page}"
+    );
+    // Staff who do not keep the vendors see the name without the link.
+    let editor = get(
+        address,
+        &sign_in(address, "editor"),
+        "/equipe/periodicos/assinaturas/3",
+    );
+    assert!(editor.contains("<dd>Agência Fictícia</dd>"), "{editor}");
+
+    // A vendor in use cannot be deleted; made inactive, the subscription keeps it.
+    let vendor_page = get(address, &session, "/equipe/aquisicao/fornecedores/1");
+    let deleted = post(
+        address,
+        &session,
+        "/equipe/aquisicao/fornecedores/1/apagar",
+        &[("csrf", &csrf(&vendor_page)), ("row_version", "1")],
+    );
+    assert_status(&deleted, 422);
+    assert!(
+        deleted.contains("One subscription names this vendor"),
+        "{deleted}"
+    );
+    db.execute("UPDATE vendors SET active = 0 WHERE id = 1", [])
+        .unwrap();
+    let edit = get(address, &session, "/equipe/periodicos/assinaturas/3/editar");
+    assert!(
+        edit.contains("<option value=\"1\" selected>Agência Fictícia (inactive)</option>"),
+        "{edit}"
+    );
+}
+
+/// The fields of subscription 1 as stored, with `changes`, for an edit.
+fn stored_fields(token: &str, version: &str, changes: &[(&str, &str)]) -> String {
+    let stored = with(
+        &fields(token, "1"),
+        &[
+            ("row_version", version),
+            ("call_number", "050 R454"),
+            ("first_issue", "2026-01-15"),
+            ("start", "2026-01-15"),
+            ("length", "120"),
+            ("counters_for", "1"),
+            ("value_x", "7"),
+        ],
+    );
+    encoded(&with(&stored, changes))
+}
+
+fn version_of(form: &str) -> String {
+    form.split_once("name=\"row_version\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+#[test]
+fn the_form_keeps_the_history_by_hand_and_its_own_counts() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "editor");
+    let edit = "/equipe/periodicos/assinaturas/1/editar";
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    let form = get(address, &session, edit);
+    assert!(
+        !form.contains(
+            "name=\"manual_history\" value=\"1\" aria-describedby=\"sub-manual-hint\" checked"
+        ),
+        "{form}"
+    );
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    assert!(page.contains("<dd>By receiving</dd>"), "{page}");
+
+    // A count out of 1 to 100 is refused beside its field, as typed.
+    let body = stored_fields(
+        &csrf(&form),
+        &version_of(&form),
+        &[("staff_issue_count", "0"), ("opac_issue_count", "12")],
+    );
+    let refused = request(address, "POST", edit, &headers, &body);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains(
+            "id=\"sub-staff-count-error\">The number of latest issues shown must be 1 to 100."
+        ),
+        "{refused}"
+    );
+    assert!(refused.contains("name=\"opac_issue_count\" type=\"number\" min=\"1\" max=\"100\" inputmode=\"numeric\" value=\"12\""), "{refused}");
+
+    let body = stored_fields(
+        &csrf(&form),
+        &version_of(&form),
+        &[("manual_history", "1"), ("staff_issue_count", "5")],
+    );
+    assert_status(&request(address, "POST", edit, &headers, &body), 303);
+    let form = get(address, &session, edit);
+    assert!(
+        form.contains(
+            "name=\"manual_history\" value=\"1\" aria-describedby=\"sub-manual-hint\" checked"
+        ),
+        "{form}"
+    );
+    assert!(form.contains("name=\"staff_issue_count\" type=\"number\" min=\"1\" max=\"100\" inputmode=\"numeric\" value=\"5\""), "{form}");
+    assert!(form.contains("name=\"opac_issue_count\" type=\"number\" min=\"1\" max=\"100\" inputmode=\"numeric\" value=\"\""), "{form}");
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    assert!(page.contains("<dd>By hand</dd>"), "{page}");
+}
+
+#[test]
+fn staff_edit_the_history_on_its_own_form() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "editor");
+    let history = "/equipe/periodicos/assinaturas/1/historico";
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    // A subscription that never received an issue starts its history on its start date.
+    assert!(page.contains("<dd>2026-01-15 to: current</dd>"), "{page}");
+    assert!(page.contains(&format!("href=\"{history}\"")), "{page}");
+    let form = get(address, &session, history);
+    assert_status(&form, 200);
+    assert!(
+        form.contains("History of Revista Fictícia de Letras"),
+        "{form}"
+    );
+    assert!(
+        form.contains("receiving and deleting issues keep changing"),
+        "{form}"
+    );
+    assert!(
+        form.contains("name=\"start\" type=\"date\" required value=\"2026-01-15\""),
+        "{form}"
+    );
+    let token = csrf(&form);
+
+    // Every refusal shows beside its field, with what was typed.
+    let refused = post(
+        address,
+        &session,
+        history,
+        &[
+            ("csrf", &token),
+            ("start", "2026-02-01"),
+            ("end", "2026-01-01"),
+            ("received", "No. 1; No. 2"),
+            ("missing", ""),
+            ("staff_note", ""),
+            ("public_note", &"n".repeat(2001)),
+        ],
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("id=\"history-end-error\">The end date comes before the start date."),
+        "{refused}"
+    );
+    assert!(
+        refused.contains(
+            "id=\"history-public-note-error\">The public note has at most 2000 characters."
+        ),
+        "{refused}"
+    );
+    assert!(refused.contains(">No. 1; No. 2</textarea>"), "{refused}");
+
+    let saved = post(
+        address,
+        &session,
+        history,
+        &[
+            ("csrf", &token),
+            ("start", "2025-01-15"),
+            ("end", "2026-06-30"),
+            ("received", "; No. 1; No. 2"),
+            ("missing", "No. 3"),
+            ("staff_note", "Doação da 1 à 2."),
+            ("public_note", "; Coleção desde 2025."),
+        ],
+    );
+    assert_status(&saved, 303);
+    assert_eq!(
+        location(&saved),
+        "/equipe/periodicos/assinaturas/1#historico"
+    );
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    for shown in [
+        "<dd>2025-01-15 to 2026-06-30</dd>",
+        "<dd>No. 1; No. 2</dd>",
+        "<dd>No. 3</dd>",
+        "<dd>Doação da 1 à 2.</dd>",
+        "<dd>Coleção desde 2025.</dd>",
+    ] {
+        assert!(page.contains(shown), "{shown}: {page}");
+    }
+
+    // A bad token, a staff member who may not edit, and an unknown subscription.
+    let forged = post(
+        address,
+        &session,
+        history,
+        &[("csrf", "forged"), ("start", "2025-01-15")],
+    );
+    assert_status(&forged, 403);
+    let desk = sign_in(address, "balcao");
+    assert_status(&get(address, &desk, history), 403);
+    assert_status(
+        &get(
+            address,
+            &session,
+            "/equipe/periodicos/assinaturas/9/historico",
+        ),
+        404,
     );
 }

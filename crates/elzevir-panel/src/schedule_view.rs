@@ -231,10 +231,14 @@ fn cloud_plans(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Option
             continue;
         };
         let current = plan.is_some_and(|p| p.id == candidate.id);
-        let cadence = candidate
-            .daily
-            .as_deref()
-            .map_or_else(|| m.get("home-unscheduled"), text);
+        let cadence = if candidate.previous_daily.is_some() {
+            m.get("schedule-paused-zst")
+        } else {
+            candidate
+                .daily
+                .as_deref()
+                .map_or_else(|| m.get("home-unscheduled"), text)
+        };
         let label = format!(
             "{}{}  ·  {}",
             if current { "> " } else { "" },
@@ -310,7 +314,9 @@ fn plan_details(
                     writable,
                 ),
                 (
-                    if paused {
+                    if plan.previous_daily.is_some() {
+                        "schedule-review-zst"
+                    } else if paused {
                         "schedule-enable"
                     } else {
                         "schedule-edit-plan"
@@ -341,7 +347,17 @@ pub(super) fn attempt_details(
     let Some(attempt) = attempts.get(&plan.id) else {
         return (m.get("schedule-no-attempt"), None);
     };
-    let status = m.values("schedule-attempt", &[("value", m.get(attempt.state))]);
+    let label = if matches!(attempt.state, "op-failed" | "op-interrupted")
+        && ops.is_some_and(|o| {
+            o.artifacts
+                .iter()
+                .any(|a| a.id == attempt.id && a.bytes.is_some())
+        }) {
+        "schedule-attempt-local"
+    } else {
+        "schedule-attempt"
+    };
+    let status = m.values(label, &[("value", m.get(attempt.state))]);
     let scope = match &attempt.target {
         None => "schedule-request-unspecified",
         Some(t)
@@ -414,6 +430,7 @@ mod tests {
             name: "Library".into(),
             keep: 7,
             daily: None,
+            previous_daily: None,
             retention_pending: false,
         }
     }
@@ -468,6 +485,7 @@ mod tests {
             m.get("schedule-no-attempt")
         );
         let attempt = crate::PlanAttempt {
+            id: "job".into(),
             at: "2026-01-01 12:01 UTC".into(),
             state: "op-running",
             target: None,
@@ -498,6 +516,40 @@ mod tests {
                 .unwrap()
                 .contains("Previous destination")
         );
+    }
+
+    #[test]
+    fn retained_copy_hint_requires_the_same_failed_or_interrupted_job_and_file() {
+        let m = crate::Messages::new("en").unwrap();
+        let plan = cloud_plan();
+        for state in ["op-failed", "op-interrupted", "op-running", "op-completed"] {
+            let attempt = crate::PlanAttempt {
+                id: "job".into(),
+                at: String::new(),
+                state,
+                target: Some(plan.target()),
+            };
+            let mut ops = Operations {
+                plan_attempts: Some([(plan.id.clone(), attempt)].into()),
+                ..Operations::default()
+            };
+            for (id, bytes) in [("other", Some(20)), ("job", None), ("job", Some(20))] {
+                ops.artifacts = vec![crate::BackupArtifact {
+                    id: id.into(),
+                    bytes,
+                    format: crate::BackupFormat::Zstandard,
+                    ..Default::default()
+                }];
+                assert_eq!(
+                    attempt_details(Some(&ops), &plan, &m)
+                        .0
+                        .contains("local copy available"),
+                    matches!(state, "op-failed" | "op-interrupted")
+                        && id == "job"
+                        && bytes.is_some()
+                );
+            }
+        }
     }
 
     #[test]

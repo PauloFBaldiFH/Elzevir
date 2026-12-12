@@ -23,6 +23,7 @@ use crate::matching::Matching;
 use crate::material::Material;
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
 use crate::repository::DigitalCollectionId;
+pub use elzevir_domain::item_note::ItemNotes;
 use elzevir_domain::statement::{Description, EntityRef, Statement, StatementRefusal};
 
 /// Catalog commands.
@@ -45,6 +46,9 @@ pub enum CatalogCommand {
     },
     /// Adds one bibliographic record: a new Work and its first Instance.
     AddRecord(Box<NewRecord>),
+    /// Adds a new family and its host entries in one transaction
+    /// (docs/specs/catalog/parts-and-host.md, item 23).
+    AddPart(Box<crate::host_editing::NewPart>),
     /// Adds an Item to an Instance.
     AddItem(Box<NewItem>),
     /// Imports one record, matching it with a stored one first
@@ -87,6 +91,12 @@ pub enum CatalogCommand {
     /// Changes every Item of some Instances, all or nothing (docs/specs/catalog/batch.md,
     /// part b).
     ChangeItems(Box<crate::batch::ItemsChange>),
+    /// Changes the catalog fields of the Items of a list, each Item checked alone
+    /// (docs/specs/catalog/item-batches.md, part a1).
+    ChangeItemList(Box<crate::item_list::ItemListChange>),
+    /// Deletes the Items of a list, each Item checked alone, keeping each in
+    /// `deleted_items` (docs/specs/catalog/item-batches.md, part b1).
+    DeleteItems(crate::item_deletion::ItemDeletion),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -995,6 +1005,35 @@ pub struct ItemData {
     pub status: ItemStatus,
     /// Date of acquisition, ISO 8601 as written.
     pub acquired_on: Option<String>,
+    /// The public and the staff note (Koha `952$z` and `952$x`; item-batches.md, item 19).
+    #[serde(default, skip_serializing_if = "ItemNotes::is_empty")]
+    pub notes: ItemNotes,
+}
+
+impl ItemData {
+    /// An Item of `item_type` at `branch`, its home and current branch, with nothing else.
+    #[must_use]
+    pub fn new(branch: &str, item_type: &str) -> Self {
+        Self {
+            issue_statement: None,
+            enumeration: None,
+            chronology: None,
+            barcode: None,
+            inventory_number: None,
+            home_branch: branch.to_owned(),
+            holding_branch: branch.to_owned(),
+            item_type: item_type.to_owned(),
+            call_number: None,
+            location: None,
+            collection: None,
+            price: None,
+            replacement_price: None,
+            copy_number: None,
+            status: ItemStatus::default(),
+            acquired_on: None,
+            notes: ItemNotes::default(),
+        }
+    }
 }
 
 /// What a catalog command created.
@@ -1106,6 +1145,12 @@ pub enum CatalogOutput {
         /// Items changed.
         items: usize,
     },
+    /// The Items of a list were changed, refused or found gone, each in the list's order
+    /// (docs/specs/catalog/item-batches.md, item 9).
+    ItemListChanged(Vec<crate::item_list::ListedOutcome>),
+    /// The Items of a list were deleted, refused or found gone, each in the list's order
+    /// (docs/specs/catalog/item-batches.md, item 26).
+    ItemsDeleted(Vec<crate::item_deletion::DeletedOutcome>),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
@@ -1208,6 +1253,10 @@ pub enum CatalogRefusal {
     /// item 11).
     #[error("{} items of the batch change were refused", .0.len())]
     BatchItems(Vec<crate::batch::ItemRefusal>),
+    /// A change of the Items of a list was refused whole
+    /// (docs/specs/catalog/item-batches.md, items 4 and 8).
+    #[error("item list change refused: {0}")]
+    ItemList(crate::item_list::ListRefusal),
     /// An inventory without a barcode to read and without the list of the expected Items.
     #[error("the inventory read no barcode")]
     NoBarcodes,
@@ -1393,8 +1442,14 @@ pub struct InstanceView {
     pub typed_notes: Vec<String>,
     /// Language codes, in order.
     pub languages: Vec<String>,
+    /// The titles and numbers of its hosts, which search finds it by
+    /// (docs/specs/catalog/parts-and-host.md, item 25).
+    pub hosts: crate::host_view::IndexedHosts,
     /// Hidden from the public catalogue.
     pub opac_hidden: bool,
+    /// Where the cover it shows comes from, if it has one from a source: a kept main
+    /// cover, or else an outside address (docs/specs/opac/cover-carousel.md, item 1).
+    pub cover: Option<crate::carousel::CoverOrigin>,
 }
 
 /// An Item as the catalog shows it.
@@ -1592,6 +1647,21 @@ pub trait CatalogReader: Send + Sync {
     ///
     /// When storage fails.
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError>;
+
+    /// The public and the staff note of each Item of an Instance that has either
+    /// (docs/specs/catalog/item-batches.md, item 19). The public pages show the public note
+    /// only. A catalog without Item notes has none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn item_notes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<BTreeMap<ItemId, ItemNotes>, CatalogReadError> {
+        let _ = instance;
+        Ok(BTreeMap::new())
+    }
 
     /// The version of an Instance's record: it grows whenever the Instance, its Work or its
     /// Items change, so a page rendered for one version is valid until the next. `None` if

@@ -3,6 +3,7 @@
 //! read from the `audit_log`: each command names the entities it touched, and its JSON
 //! says which parts it changed.
 
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
@@ -69,6 +70,21 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::ItemsChanged { instances, .. } => {
             instances.iter().map(|i| instance(i.0)).collect()
         }
+        CatalogOutput::ItemListChanged(outcomes) => {
+            each_instance(outcomes.iter().filter_map(|outcome| {
+                matches!(outcome.result, crate::item_list::ItemResult::Changed { .. })
+                    .then_some(outcome.instance)
+                    .flatten()
+            }))
+        }
+        // The Instances that lost an Item (item-batches.md, item 29).
+        CatalogOutput::ItemsDeleted(outcomes) => {
+            each_instance(outcomes.iter().filter_map(|outcome| {
+                (outcome.result == crate::item_deletion::DeletedResult::Deleted)
+                    .then_some(outcome.instance)
+                    .flatten()
+            }))
+        }
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
         CatalogOutput::ItemMoved { item, from, to, .. } => vec![
             EntityRef {
@@ -105,6 +121,19 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
     }
 }
 
+/// Each of `instances` once, in number order.
+fn each_instance(instances: impl Iterator<Item = InstanceId>) -> Vec<EntityRef> {
+    let mut ids: Vec<i64> = instances.map(|i| i.0).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.into_iter()
+        .map(|id| EntityRef {
+            entity: EntityKind::Instance,
+            id,
+        })
+        .collect()
+}
+
 /// One entry of the `audit_log` that touched an entity, as the store reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoggedCommand {
@@ -115,6 +144,10 @@ pub struct LoggedCommand {
     pub actor: Option<String>,
     /// The command, as the log stores it.
     pub command: String,
+    /// The Items it deleted from the entity, by barcode (or accession number, or
+    /// number), as the store reads them back from `deleted_items`; empty for any other
+    /// command (docs/specs/catalog/item-batches.md, item 29).
+    pub deleted_items: Vec<String>,
 }
 
 /// Port: the commands that touched an entity, newest first. The store implements it.
@@ -154,6 +187,12 @@ pub enum Change {
     /// It changed the Items of a selection in one batch (docs/specs/catalog/batch.md,
     /// item 13).
     BatchItems,
+    /// It changed Items of a list of barcodes (docs/specs/catalog/item-batches.md,
+    /// item 11).
+    ListItems,
+    /// It deleted these Items, by barcode (or accession number, or number), from the
+    /// entity whose history this is (docs/specs/catalog/item-batches.md, item 29).
+    ItemsDeleted(Vec<String>),
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -176,8 +215,15 @@ pub struct HistoryEntry {
 /// The history line of a logged command.
 #[must_use]
 pub fn entry(logged: LoggedCommand) -> HistoryEntry {
-    let change = serde_json::from_str::<WriteCommand>(&logged.command)
-        .map_or(Change::Other, |command| change_of(&command));
+    let change =
+        serde_json::from_str::<WriteCommand>(&logged.command).map_or(Change::Other, |command| {
+            match command {
+                WriteCommand::Catalog(CatalogCommand::DeleteItems(_)) => {
+                    Change::ItemsDeleted(logged.deleted_items.clone())
+                }
+                command => change_of(&command),
+            }
+        });
     HistoryEntry {
         at: logged.at,
         actor: logged.actor,
@@ -193,6 +239,7 @@ fn change_of(command: &WriteCommand) -> Change {
         // A record with its source record came from a file.
         CatalogCommand::AddRecord(record) if record.source.is_some() => Change::Imported,
         CatalogCommand::AddRecord(_)
+        | CatalogCommand::AddPart(_)
         | CatalogCommand::AddInstance(_)
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_) => Change::Created,
@@ -248,6 +295,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::SaveItems(update) => Change::Items(update.rows.len()),
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
+        CatalogCommand::ChangeItemList(_) => Change::ListItems,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
@@ -288,6 +336,7 @@ mod tests {
             at: Some("2026-11-16T15:00:00Z".to_owned()),
             actor: Some("ana".to_owned()),
             command: serde_json::to_string(command).unwrap(),
+            deleted_items: Vec::new(),
         }
     }
 
@@ -338,6 +387,17 @@ mod tests {
             ..logged(&items)
         };
         assert_eq!(entry(unknown).change, Change::Other);
+        let deletion = WriteCommand::Catalog(CatalogCommand::DeleteItems(
+            crate::item_deletion::ItemDeletion::new(vec![ItemId(4), ItemId(9)]).unwrap(),
+        ));
+        let deleted = LoggedCommand {
+            deleted_items: vec!["FICT-D1".to_owned()],
+            ..logged(&deletion)
+        };
+        assert_eq!(
+            entry(deleted).change,
+            Change::ItemsDeleted(vec!["FICT-D1".to_owned()])
+        );
     }
 
     #[test]

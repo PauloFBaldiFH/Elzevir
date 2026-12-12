@@ -4,7 +4,7 @@
 use elzevir_domain::catalog::Money;
 
 use super::{DataField, MappingError, Marc};
-use crate::catalog::{ItemData, ItemStatus};
+use crate::catalog::{ItemData, ItemNotes, ItemStatus};
 
 /// What every `952` of a record falls back on.
 pub(super) struct ItemDefaults {
@@ -79,6 +79,10 @@ pub(super) fn item_of(
         copy_number: field.raw(b't'),
         status: status(field),
         acquired_on: field.raw(b'd'),
+        notes: ItemNotes {
+            public: field.raw(b'z'),
+            staff: field.raw(b'x'),
+        },
     })
 }
 

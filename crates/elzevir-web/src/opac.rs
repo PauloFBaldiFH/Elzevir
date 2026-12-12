@@ -15,7 +15,7 @@ use elzevir_app::covers::ShownCover;
 use elzevir_app::field_search::FieldQuery;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{
-    self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultsPage,
+    self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultRow, ResultsPage,
 };
 use elzevir_app::repository::{
     DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
@@ -468,6 +468,31 @@ fn refinement(
     }
 }
 
+/// One result as the OPAC shows it, with its cover when it has one; also a list's entry
+/// (docs/specs/opac/lists.md, item 6).
+pub(crate) fn result_line(
+    row: &ResultRow,
+    covers: &BTreeMap<InstanceId, ShownCover>,
+) -> ResultLine {
+    ResultLine {
+        instance: row.hit.instance.0,
+        title: row.hit.title.clone(),
+        contributor: row.hit.main_contributor.clone(),
+        date: row.hit.date.clone(),
+        material: material_badges(row.hit.material),
+        digital: row.digital.map(file_format_badge),
+        call_number: row.hit.call_number.clone(),
+        items: row.items,
+        available: row.available,
+        cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
+        sketch: covers
+            .get(&row.hit.instance)
+            .and_then(ShownCover::sketch)
+            .map(|sketch| sketch.as_str().to_owned()),
+        saving: false,
+    }
+}
+
 fn results_page<'a>(
     state: &'a AppState,
     results: &'a ResultsPage,
@@ -475,28 +500,18 @@ fn results_page<'a>(
     refinement: Option<Refinement>,
     headings: Option<HeadingsView>,
 ) -> OpacResults<'a> {
+    let scope = results.scope;
+    // Patron lists hold catalog records (docs/specs/opac/lists.md, item 19).
+    let saving = state.keeps_patron_lists() && scope == OpacScope::Catalog;
     let rows = results
         .rows
         .iter()
         .map(|row| ResultLine {
-            instance: row.hit.instance.0,
-            title: row.hit.title.clone(),
-            contributor: row.hit.main_contributor.clone(),
-            date: row.hit.date.clone(),
-            material: material_badges(row.hit.material),
-            digital: row.digital.map(file_format_badge),
-            call_number: row.hit.call_number.clone(),
-            items: row.items,
-            available: row.available,
-            cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
-            sketch: covers
-                .get(&row.hit.instance)
-                .and_then(ShownCover::sketch)
-                .map(|sketch| sketch.as_str().to_owned()),
+            saving,
+            ..result_line(row, covers)
         })
         .collect();
     let t = &state.inner.i18n;
-    let scope = results.scope;
     let chosen = results.collection.as_ref().map(|value| value.id);
     let link = |value: &CollectionValue, url: String| FacetLink {
         // A collection deleted since it was chosen has no name left.
@@ -544,6 +559,7 @@ fn results_page<'a>(
         library_pages: Vec::new(),
         headings,
         suggestion: None,
+        saving,
     }
 }
 
@@ -570,13 +586,14 @@ pub(crate) async fn record_page(
         };
         let deposit = deposit.or_else(|| published_page(&worker_state, id));
         let covers = record_covers(&worker_state, id);
+        let hosts = crate::opac_hosts::record_hosts(&worker_state, id);
         let family = family
             .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
-        Ok::<_, ()>(Some((record, items, family, deposit, covers)))
+        Ok::<_, ()>(Some((record, items, family, deposit, (covers, hosts))))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, family, deposit, covers)))) => {
+        Ok(Ok(Some((record, items, family, deposit, (covers, hosts))))) => {
             let t = &state.inner.i18n;
             render(&OpacRecord {
                 t,
@@ -597,10 +614,15 @@ pub(crate) async fn record_page(
                 // The same link for everyone too: the form asks who is signed in.
                 suggest_url: (state.accounts.is_some() && state.suggestion_settings.is_some())
                     .then(|| format!("/conta/sugestoes/nova?registro={}", id.0)),
+                list_url: state
+                    .keeps_patron_lists()
+                    .then(|| format!("/conta/listas/adicionar?registro={}", id.0)),
                 items,
                 more_works: family.as_ref().map_or(0, |(_, more)| *more),
                 family: family.map(|(line, _)| line),
                 covers,
+                hosts: hosts.hosts,
+                parts: hosts.parts,
             })
         }
         Ok(Ok(None)) => not_found(&state),
@@ -721,10 +743,15 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
     };
     let codes = catalog.codes().map_err(drop)?;
     let t = &state.inner.i18n;
+    // The notes are read with the Items, since they change without the record's version.
+    let notes = catalog.item_notes(id).map_err(drop)?;
     let lines = |items: &[ItemView]| -> Vec<ItemLine> {
         items
             .iter()
-            .map(|item| item_line(t, item, &codes))
+            .map(|item| {
+                let note = notes.get(&item.id).and_then(|notes| notes.public.clone());
+                item_line(t, item, &codes, note)
+            })
             .collect()
     };
     let canvas = |head: FamilyHead| -> Result<Option<Canvas>, ()> {
@@ -820,7 +847,7 @@ fn notes(notes: &[(NoteKind, String)], keep: impl Fn(NoteKind) -> bool) -> Vec<&
 }
 
 /// One Item, with names in place of codes (exemplares.md, item 29).
-fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists) -> ItemLine {
+fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists, note: Option<String>) -> ItemLine {
     let state = item.state();
     // The staff card's signal, except that a lost Item reads as lost, as its status
     // text does, even while on loan.
@@ -837,6 +864,7 @@ fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists) -> ItemLine {
         status: status_text(t, item),
         icon: signal_icon(shelf),
         signal: crate::catalog::signal(shelf).0,
+        note,
     }
 }
 

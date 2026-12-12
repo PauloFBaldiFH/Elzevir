@@ -41,6 +41,9 @@ pub enum WriteCommand {
     /// Koha's standalone authorities, written by the switch (authority-merge.md, item 43).
     #[serde(skip)]
     MigrateKohaAuthorities(Box<crate::import::authority::koha::KohaAuthorityBatch>),
+    /// `catalog.migrate_koha_list`: one Koha list, the library's or a patron's, with its
+    /// titles and shares (docs/specs/opac/lists.md, items 30 to 35).
+    MigrateKohaList(Box<crate::koha_migration::KohaList>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -78,6 +81,20 @@ pub enum WriteCommand {
     Issues(IssueCommand),
     /// Adds, edits or deletes a currency (docs/specs/acquisitions/budgets.md).
     Currencies(crate::currencies::CurrencyCommand),
+    /// Adds, edits or deletes a vendor (docs/specs/acquisitions/vendors.md).
+    Vendors(crate::vendors::VendorCommand),
+    /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
+    /// item 13).
+    LibraryLists(crate::record_lists::LibraryListCommand),
+    /// A signed-in patron creates, changes or deletes one of their lists
+    /// (docs/specs/opac/lists.md, item 20).
+    PatronLists(crate::patron_lists::PatronListCommand),
+    /// Adds, edits, retires or deletes a sheet or a printer adjustment
+    /// (docs/specs/catalog/labels.md, section 2).
+    PrintSettings(crate::print_settings::PrintSettingsCommand),
+    /// Creates, changes or deletes a label batch (docs/specs/catalog/labels.md, items 54 to
+    /// 57).
+    LabelBatches(crate::label_batches::LabelBatchCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
 }
@@ -132,6 +149,17 @@ enum AuditPayload<'a> {
     Registration {
         rows: usize,
     },
+    /// The late run's day, without the language packs it carries (late-issues.md, item 7).
+    LateRun {
+        today: jiff::civil::Date,
+    },
+    /// A claim's vendor, issues and day, without the language packs (late-issues.md,
+    /// item 21).
+    Claim {
+        vendor: crate::vendors::VendorId,
+        issues: &'a [crate::serial_issues::IssueId],
+        today: jiff::civil::Date,
+    },
     Guarantors {
         guarantee: PatronId,
         guarantors: usize,
@@ -142,6 +170,13 @@ enum AuditPayload<'a> {
     Details {
         patron: PatronId,
         fields: Vec<&'a str>,
+    },
+    /// The patron, the list and the kind of change, never the list's name or its records
+    /// (lists.md, item 20).
+    PatronList {
+        patron: PatronId,
+        list: Option<crate::record_lists::ListId>,
+        change: &'static str,
     },
     /// An image's hash and size, never its bytes (news-and-pages.md, item 17).
     Image {
@@ -176,6 +211,8 @@ pub enum WriteOutput {
     AuthoritiesImported(crate::import::independent::Review),
     /// How many Koha authority records or see-also links a switch batch wrote.
     KohaAuthoritiesMigrated(usize),
+    /// What the switch did with one Koha list.
+    KohaListMigrated(crate::koha_migration::KohaListWritten),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// Reviewed circulation events committed.
@@ -204,6 +241,16 @@ pub enum WriteOutput {
     Serials(SerialOutput),
     /// A currency command succeeded.
     Currencies(crate::currencies::CurrencyOutput),
+    /// A vendor command succeeded.
+    Vendors(crate::vendors::VendorOutput),
+    /// A library list command succeeded.
+    LibraryLists(crate::record_lists::LibraryListOutput),
+    /// A patron list command succeeded.
+    PatronLists(crate::patron_lists::PatronListOutput),
+    /// A sheet or printer adjustment command succeeded.
+    PrintSettings(crate::print_settings::PrintSettingsOutput),
+    /// A label batch command succeeded.
+    LabelBatches(crate::label_batches::LabelBatchOutput),
     /// A budget or fund command succeeded.
     Budgets(crate::budgets::BudgetOutput),
     /// A subscription command succeeded.
@@ -282,6 +329,21 @@ pub enum WriteRefusal {
     /// A currency command was refused.
     #[error(transparent)]
     Currencies(#[from] crate::currencies::CurrencyChangeRefusal),
+    /// A vendor command was refused.
+    #[error(transparent)]
+    Vendors(#[from] crate::vendors::VendorChangeRefusal),
+    /// A library list command was refused.
+    #[error(transparent)]
+    LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
+    /// A patron list command was refused.
+    #[error(transparent)]
+    PatronLists(#[from] crate::patron_lists::PatronListRefusal),
+    /// A sheet or printer adjustment command was refused.
+    #[error(transparent)]
+    PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
+    /// A label batch command was refused.
+    #[error(transparent)]
+    LabelBatches(#[from] crate::label_batches::LabelBatchRefusal),
     /// A budget or fund command was refused.
     #[error(transparent)]
     Budgets(#[from] crate::budgets::BudgetChangeRefusal),
@@ -318,6 +380,53 @@ const fn field_kind(change: &crate::patron_fields::FieldChange) -> &'static str 
     }
 }
 
+/// The audit name of a patron command.
+const fn patron_kind(command: &PatronCommand) -> &'static str {
+    match command {
+        PatronCommand::ChangeCategory(change) => category_kind(change),
+        PatronCommand::ChangeField(change) => field_kind(change),
+        PatronCommand::Add(_) => "patrons.add",
+        PatronCommand::Update(_) => "patrons.update",
+        PatronCommand::View(_) => "patrons.view",
+        PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
+        PatronCommand::SetPassword { .. } => "patrons.set_password",
+        PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
+        PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
+        PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
+        PatronCommand::SetGuarantors { .. } => "patrons.set_guarantors",
+        PatronCommand::SetRelationships(_) => "patrons.set_relationships",
+        PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",
+        PatronCommand::Anonymize(_) => "patrons.anonymize",
+        PatronCommand::Export(_) => "patrons.export",
+        PatronCommand::ApplyRetention { .. } => "patrons.apply_retention",
+        PatronCommand::MigrateKoha(_) => "patrons.migrate_koha",
+        PatronCommand::MigrateKohaCirculation(_) => "patrons.migrate_koha_circulation",
+        PatronCommand::MigrateKohaAccounts(_) => "patrons.migrate_koha_accounts",
+        PatronCommand::MigrateKohaHistory(_) => "patrons.migrate_koha_history",
+        PatronCommand::MigrateKohaRules(_) => "patrons.migrate_koha_rules",
+        PatronCommand::MigrateKohaCalendar(_) => "patrons.migrate_koha_calendar",
+        PatronCommand::MigrateKohaAttributes(_) => "patrons.migrate_koha_attributes",
+        PatronCommand::MigrateKohaStatuses(_) => "patrons.migrate_koha_statuses",
+        PatronCommand::MigrateKohaGuarantors(_) => "patrons.migrate_koha_guarantors",
+        PatronCommand::ImportSheet(_) => "patrons.import_sheet",
+        PatronCommand::Recovery(command) => command.kind(),
+        PatronCommand::SelfRegister(_) => "patrons.self_register",
+        PatronCommand::RegistrationRequest(request) => request.kind(),
+        PatronCommand::Enrolment(command) => command.kind(),
+        PatronCommand::Details(command) => command.kind(),
+    }
+}
+
+/// The audit name of a staff account command.
+const fn staff_kind(command: &StaffCommand) -> &'static str {
+    match command {
+        StaffCommand::SetReportBranch { .. } => "staff.report_branch",
+        StaffCommand::Create { .. } => "staff.create",
+        StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
+        StaffCommand::Profile(command) => command.kind(),
+    }
+}
+
 /// The audit name of a noticeboard command.
 const fn board_kind(command: &BoardCommand) -> &'static str {
     match command {
@@ -342,7 +451,11 @@ impl WriteCommand {
                 Some(batch.frequencies.len() + batch.patterns.len())
             }
             // Koha's numbers stay at the edge (subscriptions.md, item 25).
-            Self::Subscriptions(SubscriptionCommand::MigrateKoha { .. }) => Some(1),
+            // A list's name and titles say something about its owner (lists.md, item 20).
+            Self::Subscriptions(SubscriptionCommand::MigrateKoha { .. })
+            | Self::MigrateKohaList(_) => Some(1),
+            // Koha's numbers and the issues' texts stay at the edge (receiving.md, item 24.5).
+            Self::Issues(IssueCommand::MigrateKoha(issues)) => Some(issues.issues.len()),
             // Headings stay at the edge, as the authority import keeps them (item 43 of
             // authority-merge.md).
             Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
@@ -361,6 +474,11 @@ impl WriteCommand {
     pub fn audit_payload(&self) -> impl Serialize {
         if let Some(rows) = self.switch_rows() {
             return AuditPayload::Registration { rows };
+        }
+        if let Self::Issues(command) = self
+            && let Some(payload) = issue_audit(command)
+        {
+            return payload;
         }
         match self {
             Self::SaveReport(_, draft) => AuditPayload::Report {
@@ -430,36 +548,13 @@ impl WriteCommand {
             Self::Staff(StaffCommand::Profile(ProfileCommand::SetPassword { staff, .. })) => {
                 AuditPayload::StaffAccount { staff: *staff }
             }
-            Self::Patrons(PatronCommand::SetPassword {
-                patron,
-                password_hash,
-            }) => AuditPayload::Patron {
-                target: *patron,
-                access_enabled: password_hash.is_some(),
-            },
-            // Never the key nor the password (patron-account.md, item 33).
-            Self::Patrons(PatronCommand::Recovery(command)) => AuditPayload::PasswordRecovery {
-                patron: match command {
-                    crate::password_recovery::RecoveryCommand::Start { patron, .. } => {
-                        Some(*patron)
-                    }
-                    _ => None,
-                },
-            },
-            // Neither the person's data nor the password hash (patron-account.md, item 38).
-            Self::Patrons(
-                PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_),
-            ) => AuditPayload::Registration { rows: 1 },
-            // The fields, never their values (patron-account.md, item 52).
-            Self::Patrons(PatronCommand::Details(command)) => {
-                let (patron, fields) = command.audited();
-                AuditPayload::Details { patron, fields }
-            }
-            // Without names: an outside guarantor is personal data (guarantors.md, item 8).
-            Self::Patrons(PatronCommand::SetGuarantors { patron, guarantors }) => {
-                AuditPayload::Guarantors {
-                    guarantee: *patron,
-                    guarantors: guarantors.len(),
+            Self::Patrons(command) if let Some(payload) = patron_audit(command) => payload,
+            Self::PatronLists(command) => {
+                let (patron, list, change) = command.audited();
+                AuditPayload::PatronList {
+                    patron,
+                    list,
+                    change,
                 }
             }
             _ => AuditPayload::Command(self),
@@ -475,17 +570,16 @@ impl WriteCommand {
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
+            Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::ImportPatrons(_) => "patrons.import",
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
-            Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
-            Self::Staff(StaffCommand::Create { .. }) => "staff.create",
-            Self::Staff(StaffCommand::MigrateKoha(_)) => "staff.migrate_koha",
-            Self::Staff(StaffCommand::Profile(command)) => command.kind(),
+            Self::Staff(command) => staff_kind(command),
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
             Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
             Self::Catalog(CatalogCommand::AddRecord(_)) => "catalog.add_record",
+            Self::Catalog(CatalogCommand::AddPart(_)) => "catalog.add_part",
             Self::Catalog(CatalogCommand::AddItem(_)) => "catalog.add_item",
             Self::Catalog(CatalogCommand::ImportRecord(_)) => "catalog.import_record",
             Self::Catalog(CatalogCommand::ReplaceRecord { .. }) => "catalog.replace_record",
@@ -498,6 +592,8 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::MoveItem(_)) => "catalog.move_item",
             Self::Catalog(CatalogCommand::MoveInstance(_)) => "catalog.move_instance",
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
+            Self::Catalog(CatalogCommand::ChangeItemList(_)) => "catalog.change_item_list",
+            Self::Catalog(CatalogCommand::DeleteItems(_)) => "catalog.delete_items",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
             Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
             Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
@@ -517,43 +613,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
-            Self::Patrons(PatronCommand::ChangeCategory(change)) => category_kind(change),
-            Self::Patrons(PatronCommand::ChangeField(change)) => field_kind(change),
-            Self::Patrons(PatronCommand::Add(_)) => "patrons.add",
-            Self::Patrons(PatronCommand::Update(_)) => "patrons.update",
-            Self::Patrons(PatronCommand::View(_)) => "patrons.view",
-            Self::Patrons(PatronCommand::RevealCpf(_)) => "patrons.reveal_cpf",
-            Self::Patrons(PatronCommand::SetPassword { .. }) => "patrons.set_password",
-            Self::Patrons(PatronCommand::SetReadingHistory { .. }) => "patrons.set_reading_history",
-            Self::Patrons(PatronCommand::SetDueNotices { .. }) => "patrons.set_due_notices",
-            Self::Patrons(PatronCommand::SetAutoRenew { .. }) => "patrons.set_auto_renew",
-            Self::Patrons(PatronCommand::SetGuarantors { .. }) => "patrons.set_guarantors",
-            Self::Patrons(PatronCommand::SetRelationships(_)) => "patrons.set_relationships",
-            Self::Patrons(PatronCommand::SetGuarantorView { .. }) => "patrons.set_guarantor_view",
-            Self::Patrons(PatronCommand::Anonymize(_)) => "patrons.anonymize",
-            Self::Patrons(PatronCommand::Export(_)) => "patrons.export",
-            Self::Patrons(PatronCommand::ApplyRetention { .. }) => "patrons.apply_retention",
-            Self::Patrons(PatronCommand::MigrateKoha(_)) => "patrons.migrate_koha",
-            Self::Patrons(PatronCommand::MigrateKohaCirculation(_)) => {
-                "patrons.migrate_koha_circulation"
-            }
-            Self::Patrons(PatronCommand::MigrateKohaAccounts(_)) => "patrons.migrate_koha_accounts",
-            Self::Patrons(PatronCommand::MigrateKohaHistory(_)) => "patrons.migrate_koha_history",
-            Self::Patrons(PatronCommand::MigrateKohaRules(_)) => "patrons.migrate_koha_rules",
-            Self::Patrons(PatronCommand::MigrateKohaCalendar(_)) => "patrons.migrate_koha_calendar",
-            Self::Patrons(PatronCommand::MigrateKohaAttributes(_)) => {
-                "patrons.migrate_koha_attributes"
-            }
-            Self::Patrons(PatronCommand::MigrateKohaStatuses(_)) => "patrons.migrate_koha_statuses",
-            Self::Patrons(PatronCommand::MigrateKohaGuarantors(_)) => {
-                "patrons.migrate_koha_guarantors"
-            }
-            Self::Patrons(PatronCommand::ImportSheet(_)) => "patrons.import_sheet",
-            Self::Patrons(PatronCommand::Recovery(command)) => command.kind(),
-            Self::Patrons(PatronCommand::SelfRegister(_)) => "patrons.self_register",
-            Self::Patrons(PatronCommand::RegistrationRequest(request)) => request.kind(),
-            Self::Patrons(PatronCommand::Enrolment(command)) => command.kind(),
-            Self::Patrons(PatronCommand::Details(command)) => command.kind(),
+            Self::Patrons(command) => patron_kind(command),
             Self::Circulation(command) => command.kind(),
             Self::Board(command) => board_kind(command),
             Self::Content(command) => command.kind(),
@@ -561,6 +621,11 @@ impl WriteCommand {
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
+            Self::Vendors(command) => command.kind(),
+            Self::LibraryLists(command) => command.kind(),
+            Self::PatronLists(command) => command.kind(),
+            Self::PrintSettings(command) => command.kind(),
+            Self::LabelBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
@@ -602,7 +667,9 @@ impl WriteCommand {
             Self::Circulation(CirculationCommand::Pay(_) | CirculationCommand::VoidCredit(_)) => {
                 Permission::Fines
             }
-            Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
+            // A patron's own list command comes with no staff account; staff never send it,
+            // as `allowed` says (lists.md, item 26).
+            Self::Patrons(_) | Self::ImportPatrons(_) | Self::PatronLists(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
@@ -614,6 +681,15 @@ impl WriteCommand {
             Self::Serials(_) => Permission::SerialSettings,
             // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
             Self::Currencies(_) => Permission::Currencies,
+            // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
+            Self::Vendors(_) => Permission::Vendors,
+            // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
+            // The switch runs with no staff member, as the rest of the switch does.
+            Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
+            // Koha: `tools.label_creator` (labels.md, item 21).
+            Self::PrintSettings(_) => Permission::LabelsAndCards,
+            // Koha: `tools.items_batchdel` (item-batches.md, item 22).
+            Self::Catalog(CatalogCommand::DeleteItems(_)) => Permission::DeleteItems,
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).
@@ -624,10 +700,15 @@ impl WriteCommand {
             Self::Subscriptions(
                 SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. },
             ) => Permission::CreateSubscriptions,
-            Self::Subscriptions(SubscriptionCommand::Edit { .. }) => Permission::EditSubscriptions,
+            // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4).
+            Self::Subscriptions(
+                SubscriptionCommand::Edit { .. } | SubscriptionCommand::EditHistory { .. },
+            ) => Permission::EditSubscriptions,
             Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
                 Permission::DeleteSubscriptions
             }
+            // Koha: `serials.claim_serials` (late-issues.md, item 15).
+            Self::Issues(IssueCommand::Claim(_)) => Permission::ClaimIssues,
             // Koha: `serials.receive_serials` (receiving.md, item 21).
             Self::Issues(_) => Permission::ReceiveIssues,
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
@@ -642,8 +723,11 @@ impl WriteCommand {
                 Permission::Administration
             }
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
-            // (covers.md, section 5).
+            // (covers.md, section 5). Koha: `catalogue` to build a label batch and
+            // `tools.label_creator` to print it; here cataloguing for both, as spine labels
+            // need today (labels.md, item 58).
             Self::Catalog(_)
+            | Self::LabelBatches(_)
             | Self::Cover(_)
             | Self::ConfirmCapture(_)
             | Self::Repository(_)
@@ -665,13 +749,76 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
             }
+            // No staff page changes a patron's lists (lists.md, item 26), and only the
+            // switch brings Koha's.
+            Self::PatronLists(_) | Self::MigrateKohaList(_) => false,
             // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
             // item 15); the writer then checks the fund itself.
             Self::Budgets(command) if command.changes_a_fund() => {
                 granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
             }
+            // A batch that changes a status needs the desk's permission too
+            // (item-batches.md, item 17).
+            Self::Issues(command) if command.deletes_items() => {
+                granted.contains(&Permission::ReceiveIssues)
+                    && granted.contains(&Permission::DeleteItems)
+            }
+            Self::Catalog(CatalogCommand::ChangeItemList(change)) if change.needs_circulation() => {
+                granted.contains(&Permission::Cataloguing)
+                    && granted.contains(&Permission::Circulation)
+            }
             _ => granted.contains(&self.permission()),
         }
+    }
+}
+
+/// The audit payload of the patron commands that carry personal data, which stays out
+/// (patron-account.md, items 33, 38 and 52; guarantors.md, item 8).
+fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
+    Some(match command {
+        PatronCommand::SetPassword {
+            patron,
+            password_hash,
+        } => AuditPayload::Patron {
+            target: *patron,
+            access_enabled: password_hash.is_some(),
+        },
+        // Never the key nor the password (patron-account.md, item 33).
+        PatronCommand::Recovery(command) => AuditPayload::PasswordRecovery {
+            patron: match command {
+                crate::password_recovery::RecoveryCommand::Start { patron, .. } => Some(*patron),
+                _ => None,
+            },
+        },
+        // Neither the person's data nor the password hash (patron-account.md, item 38).
+        PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_) => {
+            AuditPayload::Registration { rows: 1 }
+        }
+        // The fields, never their values (patron-account.md, item 52).
+        PatronCommand::Details(command) => {
+            let (patron, fields) = command.audited();
+            AuditPayload::Details { patron, fields }
+        }
+        // Without names: an outside guarantor is personal data (guarantors.md, item 8).
+        PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
+            guarantee: *patron,
+            guarantors: guarantors.len(),
+        },
+        _ => return None,
+    })
+}
+
+/// The audit payload of the serial issue commands that carry language packs: the late
+/// run's day, and a claim's vendor, issues and day (late-issues.md, items 7 and 21).
+fn issue_audit(command: &IssueCommand) -> Option<AuditPayload<'_>> {
+    match command {
+        IssueCommand::MarkLate { today, .. } => Some(AuditPayload::LateRun { today: *today }),
+        IssueCommand::Claim(record) => Some(AuditPayload::Claim {
+            vendor: record.vendor,
+            issues: &record.issues,
+            today: record.today,
+        }),
+        _ => None,
     }
 }
 
@@ -704,6 +851,47 @@ mod tests {
             permissions: BTreeSet::new(),
         });
         assert_eq!(account.permission(), Permission::StaffAccounts);
+    }
+
+    #[test]
+    fn a_batch_with_a_status_needs_circulation_as_well() {
+        use crate::item_list::{ItemListChange, ListSet};
+        let at: jiff::Zoned = "2026-12-11T09:00:00-03:00[America/Sao_Paulo]"
+            .parse()
+            .unwrap();
+        let batch = |set| {
+            let change = ItemListChange::new(
+                vec![elzevir_domain::catalog::ItemId(1)],
+                vec![set],
+                at.clone(),
+            )
+            .unwrap();
+            WriteCommand::Catalog(CatalogCommand::ChangeItemList(Box::new(change)))
+        };
+        let cataloguer: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::Cataloguing].into();
+        let both: BTreeSet<Permission> = [
+            Permission::StaffInterface,
+            Permission::Cataloguing,
+            Permission::Circulation,
+        ]
+        .into();
+        let desk: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::Circulation].into();
+        assert!(batch(ListSet::CallNumber(None)).allowed(&cataloguer));
+        assert!(!batch(ListSet::Lost(1)).allowed(&cataloguer));
+        assert!(!batch(ListSet::Lost(1)).allowed(&desk));
+        assert!(batch(ListSet::Lost(1)).allowed(&both));
+        let returns = ItemListChange::with_loans(
+            vec![elzevir_domain::catalog::ItemId(1)],
+            vec![],
+            crate::item_list::ListLoans::MarkedReturned,
+            at.clone(),
+        )
+        .unwrap();
+        let returns = WriteCommand::Catalog(CatalogCommand::ChangeItemList(Box::new(returns)));
+        assert!(!returns.allowed(&cataloguer));
+        assert!(returns.allowed(&both));
     }
 
     #[test]

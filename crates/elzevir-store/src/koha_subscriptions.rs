@@ -7,13 +7,16 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::KohaSubscription;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscriptions::{
-    SubscriptionDraft, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, SwitchMissing,
+    HistorySettings, SubscriptionDraft, SubscriptionId, SubscriptionOutput, SubscriptionRefusal,
+    SwitchMissing, UnmappedTypes,
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, SublocationId};
+use elzevir_app::vendors::VendorId;
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::koha_vendors::VENDOR_KEY;
 use crate::places::{COLLECTIONS, Coded, SUBLOCATIONS, by_code, place};
-use crate::subscriptions::{check, mark_serial, reindex, write_columns};
+use crate::subscriptions::{Kept, check, mark_serial, reindex, write_columns};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// `koha_keys.kind` of a subscription.
@@ -91,11 +94,28 @@ fn draft(connection: &Connection, koha: &KohaSubscription) -> Written<Subscripti
         sublocation: sublocation.map(SublocationId),
         collection: collection.map(CollectionId),
         adds_items: koha.adds_items,
+        item_policy: policy(connection, koha.item_type.as_deref())?,
+        previous_policy: policy(connection, koha.previous_type.as_deref())?,
+        // The vendors come before the subscriptions; one that did not come is reported
+        // (docs/specs/acquisitions/vendors.md, item 13).
+        vendor: koha
+            .vendor
+            .map(|vendor| switched(connection, VENDOR_KEY, vendor))
+            .transpose()?
+            .flatten()
+            .map(VendorId),
         frequency: FrequencyId(frequency),
         pattern: PatternId(pattern),
         language: koha.language,
         terms: koha.terms.clone(),
+        history: HistorySettings::default(),
     })
+}
+
+/// The circulation policy a Koha item type became, if the switch brought it.
+fn policy(connection: &Connection, code: Option<&str>) -> Written<Option<PolicyId>> {
+    let Some(code) = code else { return Ok(None) };
+    Ok(by_code(connection, Coded::Policy, code)?.map(PolicyId))
 }
 
 /// Writes one Koha subscription where the counters stand in Koha, with the `bf:Serial`
@@ -107,12 +127,14 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
         return Ok(SubscriptionOutput::Switched {
             id: SubscriptionId(id),
             again: true,
+            unmapped: UnmappedTypes::default(),
+            vendor_missing: false,
         });
     }
     let draft = draft(connection, koha)?;
     // Koha has no retired rows: a frequency or pattern the library retired here before
     // the switch still serves the subscriptions Koha had on it.
-    let checked = check(connection, &draft, Some((draft.frequency, draft.pattern)))?;
+    let checked = check(connection, &draft, Some(Kept::all_of(&draft)))?;
     // The row starts with placeholders that `write_columns` replaces at once.
     let id: i64 = connection
         .query_row(
@@ -144,5 +166,10 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
     Ok(SubscriptionOutput::Switched {
         id: SubscriptionId(id),
         again: false,
+        unmapped: UnmappedTypes {
+            new_items: koha.item_type.is_some() && draft.item_policy.is_none(),
+            previous_issues: koha.previous_type.is_some() && draft.previous_policy.is_none(),
+        },
+        vendor_missing: koha.vendor.is_some() && draft.vendor.is_none(),
     })
 }

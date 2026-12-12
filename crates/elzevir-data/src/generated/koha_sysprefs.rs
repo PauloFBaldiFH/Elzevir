@@ -3118,7 +3118,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacAllowSharingPrivateLists",
         default: "0",
-        field: None,
+        field: Some("[opac] list_sharing"),
         secret: false,
     },
     KohaSyspref {
@@ -4252,13 +4252,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "SerialsDefaultEmailAddress",
         default: "",
-        field: None,
+        field: Some("[serials] claims_from"),
         secret: false,
     },
     KohaSyspref {
         name: "SerialsDefaultReplyTo",
         default: "",
-        field: None,
+        field: Some("[serials] claims_reply_to"),
         secret: false,
     },
     KohaSyspref {
@@ -5050,7 +5050,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "autoBarcode",
         default: "OFF",
-        field: None,
+        field: Some("[catalog] auto_barcode"),
         secret: false,
     },
     KohaSyspref {
@@ -5254,7 +5254,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "makePreviousSerialAvailable",
         default: "0",
-        field: None,
+        field: Some("[serials] previous_issue_loanable"),
         secret: false,
     },
     KohaSyspref {

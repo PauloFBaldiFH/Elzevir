@@ -48,14 +48,19 @@ mod koha_contents_cli;
 mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_guarantors_cli;
+mod koha_issues_cli;
+mod koha_lists_cli;
 mod koha_migration_cli;
 mod koha_prefs_cli;
+mod koha_print_settings_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
 mod koha_suggestions_cli;
 mod koha_uploads_cli;
+mod koha_vendors_cli;
+mod late_issues_run;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
@@ -650,7 +655,7 @@ fn language_bundle(language: &str) -> Result<I18n, String> {
 }
 
 /// What the OPAC adds when the library turns it on (docs/specs/opac/patron-account.md,
-/// items 28 and 35).
+/// items 28 and 35), and the mail of claims to vendors (late-issues.md, item 18).
 struct OpacExtras {
     recovery: Option<notice_mail::RecoveryMail>,
     /// Purchase suggestions, when readers make them.
@@ -662,6 +667,8 @@ struct OpacExtras {
     )>,
     /// The staff's "Look for covers", when Open Library or the Archive is a source.
     cover_finder: Option<cover_finder::NetworkFinder>,
+    /// The mail server of claims of serial issues, when the library has one.
+    claims: Option<notice_mail::ClaimMailer>,
 }
 
 impl OpacExtras {
@@ -683,6 +690,7 @@ impl OpacExtras {
             suggestions: loaded.suggestions.clone(),
             registration,
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
+            claims: notice_mail::ClaimMailer::of(loaded, instance),
         }
     }
 
@@ -703,6 +711,10 @@ impl OpacExtras {
         };
         let state = match self.cover_finder {
             Some(finder) => state.with_cover_finder(Arc::new(finder)),
+            None => state,
+        };
+        let state = match self.claims {
+            Some(mail) => state.with_claim_mail(Arc::new(mail)),
             None => state,
         };
         let Some((names, mail)) = self.registration else {
@@ -764,9 +776,12 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         renewal_base: loaded.renewal_base,
         on_site_checkouts: loaded.on_site_checkouts,
         carry_notes: loaded.carry_notes,
+        previous_issue_loanable: loaded.previous_issue_loanable,
+        auto_barcode: loaded.auto_barcode,
         record_local_use: loaded.record_local_use,
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
+        list_sharing: loaded.list_sharing.clone(),
         numbers: loaded.numbers.clone(),
         cover_hosts: loaded
             .covers
@@ -875,8 +890,14 @@ fn web_app(
     .with_suggestions(Arc::clone(store) as _)
     .with_currencies(Arc::clone(store) as _)
     .with_budgets(Arc::clone(store) as _)
+    .with_vendors(Arc::clone(store) as _)
+    .with_library_lists(Arc::clone(store) as _)
+    .with_patron_lists(Arc::clone(store) as _)
+    .with_print_settings(Arc::clone(store) as _)
+    .with_label_batches(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages);
+    let printer = Arc::new(printer);
     let state = with_catalog_extras(state, store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
@@ -884,7 +905,8 @@ fn web_app(
         .with_pending(Arc::clone(store) as _)
         .with_patron_accounts(Arc::clone(store) as _)
         .with_detail_requests(Arc::clone(store) as _)
-        .with_printer(Arc::new(printer))
+        .with_printer(Arc::clone(&printer) as _)
+        .with_label_printer(printer)
         .with_reports(Arc::clone(store) as _);
     // The screens show the mobile number and boxes only when a channel sends to the phone
     // (docs/specs/circulation/message-preferences.md, item 22).
@@ -999,6 +1021,9 @@ struct Background {
     waiting: Option<(String, u32)>,
     /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
     covers: covers_config::CoverSettings,
+    /// Whether the late run's new expected issue takes the late one's note
+    /// (docs/specs/serials/receiving.md, item 20).
+    carry_notes: bool,
 }
 
 impl From<&config::Loaded> for Background {
@@ -1027,6 +1052,7 @@ impl From<&config::Loaded> for Background {
                     .map(|days| (names.category.clone(), days))
             }),
             covers: loaded.covers.clone(),
+            carry_notes: loaded.carry_notes,
         }
     }
 }
@@ -1051,6 +1077,7 @@ impl Background {
                 days: *days,
             });
         }
+        let t = Arc::new(language_bundle(language)?);
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             self.time_zone.clone(),
@@ -1063,13 +1090,19 @@ impl Background {
             instance.to_owned(),
             control.receiver(),
         ))];
+        runs.push(runtime.spawn(late_issues_run::run(
+            Arc::clone(store),
+            self.time_zone.clone(),
+            (elzevir_web::late_numbering(&t), self.carry_notes),
+            instance.to_owned(),
+            control.receiver(),
+        )));
         runs.push(runtime.spawn(cover_run::run(
             Arc::clone(store),
             self.covers,
             instance.to_owned(),
             control.receiver(),
         )));
-        let t = Arc::new(language_bundle(language)?);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
@@ -1477,6 +1510,20 @@ mod indexer_tests {
             _: usize,
         ) -> Result<SearchResults, SearchError> {
             Err(SearchError("search is unused in this test".to_owned()))
+        }
+
+        fn among(
+            &self,
+            _: &[elzevir_domain::catalog::InstanceId],
+            _: SearchScope,
+            _: Option<elzevir_app::search::Sort>,
+            _: usize,
+            _: usize,
+        ) -> Result<SearchResults, SearchError> {
+            Ok(SearchResults {
+                total: 0,
+                hits: Vec::new(),
+            })
         }
 
         fn facets(&self, _: &SearchQuery<'_>, _: SearchScope) -> Result<FacetCounts, SearchError> {

@@ -45,6 +45,29 @@ pub struct SuggestionChoice {
     pub selected: bool,
 }
 
+/// The funds of one budget in the fund select of a suggestion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundGroup {
+    /// The budget's description, with a mark when it is not active.
+    pub budget: String,
+    /// Its funds, `CODE – Name`, the chosen one selected.
+    pub choices: Vec<SuggestionChoice>,
+}
+
+/// The fund, price and currency of a suggestion on the staff forms
+/// (docs/specs/acquisitions/budgets.md, item 21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionCostFields {
+    /// The funds offered, by budget; the select starts with "None".
+    pub funds: Vec<FundGroup>,
+    /// The price as stored or typed, with the reader's decimal mark.
+    pub price: String,
+    /// The currencies offered, the chosen one selected; empty hides the select.
+    pub currencies: Vec<SuggestionChoice>,
+    /// The stored total in the library's currency, written to the cent.
+    pub total: Option<String>,
+}
+
 /// How a field of the reader's form is typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SuggestionInputKind {
@@ -175,6 +198,8 @@ pub struct StaffSuggestionForm<'a> {
     pub inputs: Vec<SuggestionInput>,
     /// The record found in the catalog, offered before sending anyway.
     pub duplicate: Option<SuggestionDuplicate>,
+    /// The fund, price and currency (budgets.md, item 21).
+    pub cost: SuggestionCostFields,
 }
 
 /// The patron a staff suggestion is for (item 12).
@@ -235,6 +260,10 @@ pub struct WorklistLine {
     pub reason: Option<String>,
     /// Whether staff archived it.
     pub archived: bool,
+    /// The fund, as "code – name" (budgets.md, item 21).
+    pub fund: Option<String>,
+    /// The total with the library's currency code.
+    pub total: Option<String>,
 }
 
 /// `GET /equipe/aquisicao/sugestoes`: the staff worklist (items 15 to 17, 19 and 20).
@@ -259,6 +288,10 @@ pub struct StaffSuggestions<'a> {
     pub search: String,
     /// The tab's address without the search.
     pub clear_url: String,
+    /// The funds suggestions name, by budget, for the fund filter (budgets.md, item 21).
+    pub funds: Vec<FundGroup>,
+    /// The fund filter's value: empty for every fund, `nenhum` or a fund's id.
+    pub fund: String,
     /// The rows of the tab.
     pub rows: Vec<WorklistLine>,
     /// The statuses staff may set.
@@ -302,6 +335,8 @@ pub struct StaffSuggestionEdit<'a> {
     pub note_max: usize,
     /// The staff accounts that may manage it, the current one selected.
     pub managers: Vec<SuggestionChoice>,
+    /// The fund, price and currency.
+    pub cost: SuggestionCostFields,
     /// The worklist's tab of its status.
     pub back_url: String,
 }

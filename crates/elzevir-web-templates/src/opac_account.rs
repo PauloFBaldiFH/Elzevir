@@ -19,6 +19,9 @@ pub enum PatronPanel {
         card: String,
         /// Fluent key of the refusal shown.
         error: Option<&'static str>,
+        /// The page of the account the sign-in leads back to
+        /// (docs/specs/opac/lists.md, item 19).
+        back: Option<String>,
         /// Whether "Forgot your password?" leads somewhere
         /// (docs/specs/opac/patron-account.md, item 29).
         recovery: bool,
@@ -205,6 +208,8 @@ pub struct OpacAccount<'a> {
     /// The reader's purchase suggestions, when the library takes them from this patron
     /// (docs/specs/acquisitions/suggestions.md, item 6).
     pub suggestions: Option<&'static str>,
+    /// Where the patron's lists are, while the library keeps lists (lists.md, item 15).
+    pub lists: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.

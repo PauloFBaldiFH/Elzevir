@@ -81,6 +81,8 @@ pub(crate) fn import_record(
         }
         (RecordAction::Replace, Some(instance)) => {
             replace_imported_description(tx, instance, record)?;
+            // The new description may retitle a host (parts-and-host.md, item 25).
+            crate::host_links::reindex_parts(tx, instance)?;
             let items = import_items(tx, instance, record, decision.items, Some(instance))?;
             reject_partial(&items)?;
             Ok(ImportOutcome::Replaced { instance, items })
@@ -526,6 +528,7 @@ fn replace_item(
         )
         .map_err(StoreError::from)?;
     crate::catalog::store_issue(connection, id, item)?;
+    crate::catalog::store_notes(connection, id, &item.notes)?;
     Ok(())
 }
 

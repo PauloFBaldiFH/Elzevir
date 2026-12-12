@@ -312,7 +312,9 @@ fn item_column(name: &str) -> Column {
                         | 'p'
                         | 't'
                         | 'v'
+                        | 'x'
                         | 'y'
+                        | 'z'
                 ) && subfield
                     .kohafield
                     .and_then(|value| value.strip_prefix("items."))

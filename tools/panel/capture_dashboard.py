@@ -184,10 +184,8 @@ def exercise(binary, folder, root):
                     break
                 time.sleep(0.1)
             assert [j["state"] for j in jobs()] == ["completed"]
-            archive, = (data / "backups").glob("*.age")
-            key = root / "recovery.key"
-            cli("backup", "key", "--data-dir", data, "--output", key)
-            cli("backup", "verify", "--input", archive, "--recovery-key", key)
+            archive, = (data / "backups").glob("*.elzevir.zst")
+            cli("backup", "verify", "--input", archive)
             term.wait_for("Verificado na criação")
             assert term.contains("Testar HTTPS")
             term.mouse(35, (1, 1))
@@ -249,7 +247,7 @@ def exercise(binary, folder, root):
         term.send(b"\x1b[Z")
         term.send(b"\x1b")
         assert not term.contains("Clique nos exemplos")
-    print("PTY OK: press/release, modal, resize, keyboard, scrolling, OSC 52, HTTP and one verified encrypted backup.")
+    print("PTY OK: press/release, modal, resize, keyboard, scrolling, OSC 52, HTTP and one verified Zstandard backup.")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@
     {% endfor %}
   </ul>
   {% endif %}
-  {% if self.more() > 0 %}<p class="muted">{{ self.more_text() }}</p>{% endif %}
+  {% if self.more() > 0 %}<p class="muted">{{ self.more_text() }} <a href="{{ search }}">{{ t.get("parts-dialog-search") }}</a></p>{% endif %}
   <div class="move-actions">
     <button type="submit" value="cancel" autofocus formnovalidate>{{ t.get("parts-dialog-close") }}</button>
   </div>

@@ -19,17 +19,21 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
+use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::patrons::PatronCommand;
+use elzevir_app::print_settings::{AdjustmentId, PrintSettingsCommand};
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
+use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, ListId};
 use elzevir_app::serial_issues::IssueCommand;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
+use elzevir_app::vendors::{VendorCommand, VendorId};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
@@ -89,6 +93,11 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
         }),
+        Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
+            change: LibraryListChange::Delete { list: ListId(1) },
+            at: at.timestamp(),
+        }),
+        Permission::LabelsAndCards => labels_command(),
         Permission::Circulation => {
             WriteCommand::Circulation(CirculationCommand::CancelTransfer(TransferId(1)))
         }
@@ -150,25 +159,60 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             })
         }
         Permission::ReceiveIssues => issue_command(),
+        Permission::ClaimIssues => claim_command(),
         Permission::PurchaseSuggestions => {
             WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
                 id: SuggestionId(1),
                 reader: None,
             })
         }
+        Permission::Currencies
+        | Permission::Budgets
+        | Permission::Vendors
+        | Permission::Funds
+        | Permission::AllFunds => acquisitions_command(permission),
+        Permission::DeleteItems => delete_command(),
+        // The report permissions guard reads, tested with the report studio.
+        Permission::ReportSql | Permission::ReportExport => {
+            panic!("{permission:?} guards no command")
+        }
+    }
+}
+
+/// A deletion of an Item that does not exist, which is reported gone (item-batches.md,
+/// item 26).
+fn delete_command() -> WriteCommand {
+    WriteCommand::Catalog(CatalogCommand::DeleteItems(
+        ItemDeletion::new(vec![ItemId(1)]).unwrap(),
+    ))
+}
+
+/// A command of the labels and cards permission, on a row that does not exist.
+const fn labels_command() -> WriteCommand {
+    WriteCommand::PrintSettings(PrintSettingsCommand::DeleteAdjustment {
+        id: AdjustmentId(1),
+        row_version: 1,
+    })
+}
+
+/// A command of the acquisitions permissions, on rows that do not exist.
+fn acquisitions_command(permission: Permission) -> WriteCommand {
+    match permission {
         Permission::Currencies => {
             WriteCommand::Currencies(CurrencyCommand::Delete(CurrencyCode::parse("USD").unwrap()))
         }
         Permission::Budgets => WriteCommand::Budgets(BudgetCommand::DeleteBudget(BudgetId(1))),
+        Permission::Vendors => WriteCommand::Vendors(VendorCommand::Delete {
+            id: VendorId(1),
+            row_version: 1,
+        }),
         Permission::Funds | Permission::AllFunds => {
             WriteCommand::Budgets(BudgetCommand::DeleteFund {
                 id: FundId(1),
                 desk: None,
             })
         }
-        Permission::ReportSql | Permission::ReportExport => {
-            panic!("these permissions guard reads, tested with the report studio")
-        }
+        other => panic!("{} is not an acquisitions permission", other.as_str()),
     }
 }
 
@@ -187,6 +231,41 @@ fn issue_command() -> WriteCommand {
     })
 }
 
+struct Blank;
+
+impl elzevir_domain::serial::numbering::CalendarNames for Blank {
+    fn weekday(&self, _index: u8, _short: bool) -> String {
+        String::new()
+    }
+
+    fn month(&self, _index: u8, _short: bool) -> String {
+        String::new()
+    }
+
+    fn season(&self, _index: u8, _short: bool) -> String {
+        String::new()
+    }
+}
+
+/// A claim that the store refuses for its unknown vendor, after the permission.
+fn claim_command() -> WriteCommand {
+    use elzevir_app::serial_claims::ClaimRecord;
+    use elzevir_app::serial_issues::{IssueId, LanguageNumbering, LateNumbering};
+    WriteCommand::Issues(IssueCommand::Claim(Box::new(ClaimRecord {
+        vendor: VendorId(1),
+        issues: vec![IssueId(1)],
+        today: jiff::civil::date(2026, 1, 1),
+        carry_notes: false,
+        numbering: LateNumbering {
+            library: LanguageNumbering {
+                names: elzevir_domain::serial::names::NameTable::from_names(&Blank),
+                formulas: Vec::new(),
+            },
+            languages: Vec::new(),
+        },
+    })))
+}
+
 /// A subscription that the store refuses for its unknown title, after the permission.
 fn subscription_draft() -> SubscriptionDraft {
     let day = jiff::civil::date(2026, 1, 1);
@@ -196,6 +275,9 @@ fn subscription_draft() -> SubscriptionDraft {
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
+        vendor: None,
         frequency: FrequencyId(1),
         pattern: PatternId(1),
         language: None,
@@ -213,6 +295,7 @@ fn subscription_draft() -> SubscriptionDraft {
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     }
 }
 
@@ -243,9 +326,14 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::EditSubscriptions,
         Permission::DeleteSubscriptions,
         Permission::ReceiveIssues,
+        Permission::ClaimIssues,
         Permission::PurchaseSuggestions,
         Permission::Currencies,
+        Permission::Vendors,
         Permission::Budgets,
+        Permission::PublicLists,
+        Permission::LabelsAndCards,
+        Permission::DeleteItems,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL

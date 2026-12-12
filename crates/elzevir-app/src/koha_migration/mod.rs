@@ -37,7 +37,10 @@ mod ended_holds;
 mod guarantors;
 mod history;
 mod item_statuses;
+mod label_layouts;
+mod lists;
 mod local_uses;
+mod print_settings;
 mod rules;
 mod search_filters;
 mod serials;
@@ -46,6 +49,7 @@ mod suggestions;
 mod transfer_limits;
 mod transfers;
 mod uploads;
+mod vendors;
 
 pub use accounts::{
     ACCOUNT_LINES_PER_COMMAND, AccountsRead, KohaAccount, KohaAccountBatch, KohaAccountLine,
@@ -97,12 +101,25 @@ pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
     STATUS_DATES_PER_COMMAND, numbered_label,
 };
+pub use label_layouts::{KohaDesign, KohaLayoutRow, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead};
+pub use lists::{
+    KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
+    ListsRead,
+};
 pub use local_uses::KohaLocalUse;
+pub use print_settings::{
+    KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
+    LeftOutRow, PrintSettingsRead, profile_column, template_column,
+};
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
 pub use search_filters::{
     KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
+};
+pub use serials::issues::{
+    IssueLeftOut, IssuesRead, KohaHistoryRow, KohaIssue, KohaIssues, KohaSerialItemRow,
+    KohaSerialRow,
 };
 pub use serials::subscriptions::{
     KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
@@ -113,8 +130,8 @@ pub use serials::{
 };
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
-    KohaMark, KohaSuggestion, KohaSuggestionRow, KohaSuggestionsBatch, KohaSuggestionsMigrated,
-    SuggestionLeftover, SuggestionsRead,
+    KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
+    KohaSuggestionsMigrated, SuggestionLeftover, SuggestionsRead,
 };
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
 pub use transfers::{KohaTransfer, TransferLeftover};
@@ -122,6 +139,7 @@ pub use uploads::{
     KohaUpload, PlannedDeposit, PlannedUpload, UploadLeftover, UploadsPlan, media_type,
     upload_addresses, upload_hash, without_addresses,
 };
+pub use vendors::{KohaContactRow, KohaVendor, KohaVendorRow, KohaVendorsBatch, VendorsRead};
 
 /// Most patrons in one write command (item 16).
 pub const PATRONS_PER_COMMAND: usize = 500;
@@ -486,6 +504,12 @@ pub struct KohaPlan {
     pub serial_patterns: Vec<KohaPatternRow>,
     /// The serial subscriptions (subscriptions.md, item 25).
     pub subscriptions: Vec<KohaSubscriptionRow>,
+    /// The issues of the subscriptions (receiving.md, item 24).
+    pub serials: Vec<KohaSerialRow>,
+    /// The links of Items to issues (receiving.md, item 24.3).
+    pub serial_items: Vec<KohaSerialItemRow>,
+    /// The received and missing lists (receiving.md, item 24.4).
+    pub subscription_histories: Vec<KohaHistoryRow>,
     /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
     pub suggestions: Vec<KohaSuggestionRow>,
     /// The rows of `currency` (budgets.md, item 7).
@@ -496,6 +520,22 @@ pub struct KohaPlan {
     pub funds: Vec<KohaFundRow>,
     /// The rows of `aqbudgets_planning`, only counted.
     pub fund_planning: usize,
+    /// The rows of `aqbooksellers`, by Koha number (vendors.md, item 13).
+    pub vendors: Vec<KohaVendorRow>,
+    /// The rows of `aqcontacts`, by Koha number.
+    pub vendor_contacts: Vec<KohaContactRow>,
+    /// The lists that come, by Koha number (lists.md, items 30 to 35).
+    pub lists: Vec<KohaList>,
+    /// What reading the lists fitted or left out (lists.md, item 36).
+    pub lists_read: ListsRead,
+    /// The rows of `creator_templates`, by Koha number (labels.md, item 27).
+    pub print_templates: Vec<KohaTemplateRow>,
+    /// The rows of `printers_profile`, by Koha number.
+    pub print_profiles: Vec<KohaProfileRow>,
+    /// The `Labels` rows of `creator_layouts`, by Koha number (labels.md, item 50).
+    pub label_layouts: Vec<KohaLayoutRow>,
+    /// The other rows of `creator_layouts`, the card layouts of part d, only counted.
+    pub card_layouts: usize,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -606,9 +646,14 @@ pub fn plan_with(
     uploads::read(&tables.rows, &mut plan);
     serials::read(&tables.rows, &mut plan);
     serials::subscriptions::read(&tables.rows, &mut plan);
+    serials::issues::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
     currencies::read(&tables.rows, &mut plan);
     budgets::read(&tables.rows, &mut plan);
+    vendors::read(&tables.rows, &mut plan);
+    lists::read(&tables.rows, zone, &mut plan);
+    print_settings::read(&tables.rows, &mut plan);
+    label_layouts::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);

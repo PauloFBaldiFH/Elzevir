@@ -16,15 +16,16 @@ use elzevir_app::subscriptions::{
     Subscription, SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionLine,
     SubscriptionRefusal, SubscriptionsError,
 };
+use elzevir_app::vendors::StoredVendor;
 use elzevir_domain::serial::prediction::{ExpectedIssue, IssueDate, Length};
 use elzevir_domain::serial::receiving::IssueState;
 use elzevir_domain::serial::subscription::{PreviewIssue, PreviewStart, Terms};
 use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, SubscriptionIssue};
 
 use super::frequencies::{frequency_name, rule_text};
-use super::issues;
 use super::patterns::{pattern_name, today};
 use super::subscriptions::{DELETED, LIST, Ports, expected_issue, number_of, open, state_chip};
+use super::{history, issues};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -34,16 +35,19 @@ use serde::Deserialize;
 /// Issues of the preview the page shows (item 24.3).
 const PREVIEW_ROWS: usize = 12;
 
-/// Latest issues the page shows (receiving.md, item 27; Koha's
+/// Latest issues the page shows unless the subscription sets its own count
+/// (receiving.md, item 27; history-and-alerts.md, item 5; Koha's
 /// `StaffSerialIssueDisplayCount` default).
 const LATEST_ISSUES: usize = 3;
 
 /// What the page reads.
 pub(super) struct Read {
     pub(super) line: SubscriptionLine,
-    codes: CodeLists,
+    pub(super) codes: CodeLists,
     frequency: Option<Frequency>,
     pub(super) pattern: Option<Pattern>,
+    /// The vendor the subscription names, when the registry is there to read it.
+    vendor: Option<StoredVendor>,
 }
 
 /// The subscription `id` with the names it needs; `Ok(None)` when it does not exist.
@@ -53,6 +57,7 @@ pub(super) async fn read(
     id: SubscriptionId,
 ) -> Result<Option<Read>, ()> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let vendors = state.vendors.clone();
     let read = tokio::task::spawn_blocking(move || {
         let Some(line) = ports
             .subscriptions
@@ -76,11 +81,16 @@ pub(super) async fn read(
             .map_err(drop)?
             .into_iter()
             .find(|pattern| pattern.id == draft.pattern);
+        let vendor = match (draft.vendor, vendors) {
+            (Some(id), Some(vendors)) => vendors.vendor(id).map_err(drop)?,
+            _ => None,
+        };
         Ok(Some(Read {
             codes: catalog.codes().map_err(drop)?,
             line,
             frequency,
             pattern,
+            vendor,
         }))
     });
     read.await.map_err(drop)?
@@ -90,6 +100,29 @@ fn fact(t: &I18n, key: &str, value: String) -> SubscriptionFact {
     SubscriptionFact {
         label: t.get(key),
         value,
+        href: None,
+    }
+}
+
+/// The vendor's name, marked when inactive and linked for staff who keep the vendors
+/// (docs/specs/acquisitions/vendors.md, item 11).
+fn vendor_fact(t: &I18n, vendor: Option<&StoredVendor>, links: bool) -> SubscriptionFact {
+    let Some(stored) = vendor else {
+        return fact(
+            t,
+            "subscription-page-vendor",
+            t.get("subscription-page-none"),
+        );
+    };
+    let name = &stored.vendor.name;
+    let value = if stored.vendor.active {
+        name.clone()
+    } else {
+        t.get_texts("subscription-page-vendor-inactive", &[("name", name)])
+    };
+    SubscriptionFact {
+        href: links.then(|| crate::vendors::page_of(stored.id)),
+        ..fact(t, "subscription-page-vendor", value)
     }
 }
 
@@ -99,10 +132,12 @@ fn or_none(t: &I18n, name: Option<&str>) -> String {
         .map_or_else(|| t.get("subscription-page-none"), str::to_owned)
 }
 
-/// Where issues go (item 24.2).
-fn delivery(t: &I18n, read: &Read) -> Vec<SubscriptionFact> {
+/// Where issues go (item 24.2), with the vendor they come from; `links` when the staff
+/// member keeps the vendors.
+fn delivery(t: &I18n, read: &Read, links: bool) -> Vec<SubscriptionFact> {
     let draft = &read.line.subscription.draft;
     vec![
+        vendor_fact(t, read.vendor.as_ref(), links),
         fact(
             t,
             "subscription-page-branch",
@@ -126,6 +161,19 @@ fn delivery(t: &I18n, read: &Read) -> Vec<SubscriptionFact> {
             } else {
                 "subscription-page-adds-items-no"
             }),
+        ),
+        fact(
+            t,
+            "subscription-page-item-policy",
+            or_none(t, draft.item_policy.map(|id| read.codes.policy(id))),
+        ),
+        fact(
+            t,
+            "subscription-page-previous-policy",
+            draft.previous_policy.map_or_else(
+                || t.get("subscription-form-previous-policy-same"),
+                |id| read.codes.policy(id).to_owned(),
+            ),
         ),
         fact(
             t,
@@ -330,16 +378,22 @@ async fn shown_page(
     refused: Option<String>,
 ) -> Response {
     let issues_port = Arc::clone(&ports.issues);
+    let subscriptions = Arc::clone(&ports.subscriptions);
     let found = match read(state, ports, id).await {
         Ok(Some(found)) => found,
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(()) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Ok((all_issues, lists)) = issues::read_issues(&issues_port, id).await else {
+    let Ok((all_issues, _)) = issues::read_issues(&issues_port, id).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let Ok(Some(history)) = history::read_history(&subscriptions, id).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let latest = all_issues.get(..LATEST_ISSUES).unwrap_or(&all_issues);
+    let settings = found.line.subscription.draft.history;
+    let latest_count = settings.staff_count.map_or(LATEST_ISSUES, usize::from);
+    let latest = all_issues.get(..latest_count).unwrap_or(&all_issues);
     let issue_count = u64::try_from(all_issues.len()).unwrap_or(u64::MAX);
     let subscription = &found.line.subscription;
     let status = SubscriptionState::of(subscription.closed, subscription.end_date, today(state));
@@ -377,7 +431,7 @@ async fn shown_page(
         expected: subscription
             .expected
             .map(|issue| expected_issue(t, found.pattern.as_ref(), &subscription.draft, issue)),
-        delivery: delivery(t, &found),
+        delivery: delivery(t, &found, session.identity.can(Permission::Vendors)),
         prediction: prediction(t, &found),
         notes: notes(t, &subscription.draft.terms),
         issues,
@@ -386,8 +440,11 @@ async fn shown_page(
         issues_url: issues::issues_url(id),
         receive_url: issues::receive_link(session, &found, id),
         all_issues: t.get_numbers("subscription-page-all-issues", &count(issue_count)),
-        received: issues::list_text(t, &lists.received),
-        missing: issues::list_text(t, &lists.missing),
+        history: history::facts(t, &history, settings.manual),
+        history_url: session
+            .identity
+            .can(Permission::EditSubscriptions)
+            .then(|| history::history_url(id)),
     });
     (code, body).into_response()
 }

@@ -410,3 +410,487 @@ fn migration_142_gives_budgets_and_funds_to_whoever_administers() {
         "a budget with funds"
     );
 }
+
+#[test]
+fn migration_152_gives_vendors_to_whoever_administers_and_keeps_claims_reachable() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 151, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 151, 152, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'vendors'"),
+        [1]
+    );
+    assert_eq!(
+        granted("SELECT profile_id FROM staff_profile_permissions WHERE permission = 'vendors'"),
+        [1]
+    );
+    connection
+        .execute(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Agência', 1, '')",
+            [],
+        )
+        .unwrap();
+    let contact = |place: i64, email: &str, claims: bool, primary: bool| {
+        connection.execute(
+            "INSERT INTO vendor_contacts (vendor_id, place, name, position, phone, other_phone,
+                 email, notes, serial_claims, serials_primary)
+             VALUES (1, ?1, '', '', '', '', ?2, '', ?3, ?4)",
+            rusqlite::params![place, email, claims, primary],
+        )
+    };
+    contact(0, "a@example.org", true, true).unwrap();
+    assert!(
+        contact(1, "", true, false).is_err(),
+        "claims without an address"
+    );
+    assert!(
+        contact(1, "b@example.org", false, true).is_err(),
+        "a second primary contact for serials"
+    );
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO vendors (name, active, notes) VALUES ('', 1, '')",
+                []
+            )
+            .is_err(),
+        "a vendor without a name"
+    );
+    connection.execute("DELETE FROM vendors", []).unwrap();
+    assert!(granted("SELECT vendor_id FROM vendor_contacts").is_empty());
+}
+
+#[test]
+fn migration_155_gives_library_lists_to_whoever_catalogues() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 154, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'catalogo', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'cataloguing'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Catalogação'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'cataloguing'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 154, 155, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'public_lists'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'public_lists'"
+        ),
+        [1]
+    );
+    let list = |name: &str, sort: &str| {
+        connection.execute(
+            "INSERT INTO record_lists (name, sort, created_at, changed_at) VALUES (?1, ?2, 0, 0)",
+            [name, sort],
+        )
+    };
+    list("Novidades", "added").unwrap();
+    assert!(list("", "title").is_err(), "a list without a name");
+    assert!(list(&"a".repeat(101), "title").is_err(), "a name too long");
+    assert!(
+        list("Outra", "copyrightdate").is_err(),
+        "a sort it does not know"
+    );
+}
+
+#[test]
+fn migration_156_gives_labels_and_cards_to_whoever_catalogues_and_adds_the_factory_sheets() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 155, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'catalogo', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'cataloguing'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Catalogação'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'cataloguing'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 155, 156, false).unwrap();
+    let rows = |sql: &str| -> Vec<String> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        rows(
+            "SELECT CAST(staff_id AS TEXT) FROM staff_permissions
+              WHERE permission = 'labels_and_cards'"
+        ),
+        ["1"]
+    );
+    assert_eq!(
+        rows(
+            "SELECT CAST(profile_id AS TEXT) FROM staff_profile_permissions
+              WHERE permission = 'labels_and_cards'"
+        ),
+        ["1"]
+    );
+    assert_eq!(
+        rows("SELECT kind || ' ' || factory FROM print_sheets ORDER BY id"),
+        ["labels a4_labels_65", "cards a4_cards_10"]
+    );
+    // The checks keep each value in range, whatever the domain was told.
+    for (what, sql) in [
+        (
+            "a sheet without a name",
+            "INSERT INTO print_sheets (kind, unit, page_width, page_height, label_width,
+                 label_height, top_margin, left_margin, top_padding, left_padding, columns,
+                 rows, column_gap, row_gap)
+             VALUES ('labels', 'mm', 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0)",
+        ),
+        ("a hundred columns", "UPDATE print_sheets SET columns = 100"),
+        ("a negative gap", "UPDATE print_sheets SET row_gap = -1"),
+        ("an unknown unit", "UPDATE print_sheets SET unit = 'agate'"),
+        (
+            "an offset past 50 mm",
+            "INSERT INTO printer_adjustments (name, unit, offset_across, offset_down,
+                 creep_across, creep_down)
+             VALUES ('Laser', 'mm', 50001, 0, 0, 0)",
+        ),
+    ] {
+        assert!(connection.execute(sql, []).is_err(), "{what}");
+    }
+    connection
+        .execute_batch(
+            "INSERT INTO print_sheets (kind, name, unit, page_width, page_height, label_width,
+                 label_height, top_margin, left_margin, top_padding, left_padding, columns,
+                 rows, column_gap, row_gap)
+             VALUES ('labels', 'Lombada', 'cm', 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0)",
+        )
+        .unwrap();
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO print_sheets (kind, name, unit, page_width, page_height,
+                     label_width, label_height, top_margin, left_margin, top_padding,
+                     left_padding, columns, rows, column_gap, row_gap)
+                 VALUES ('labels', 'LOMBADA', 'cm', 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0)",
+                [],
+            )
+            .is_err(),
+        "a name taken by a sheet of the same kind, ignoring case"
+    );
+}
+
+#[test]
+fn migration_159_lets_whoever_receives_issues_claim_them_and_counts_from_zero() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 158, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'periodicos', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'receive_issues'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Periódicos'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'receive_issues'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 158, 159, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'claim_issues'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'claim_issues'"
+        ),
+        [1]
+    );
+    let columns = granted(
+        "SELECT count(*) FROM pragma_table_info('serial_issues')
+         WHERE name IN ('claims', 'claimed_on')",
+    );
+    assert_eq!(columns, [2]);
+}
+
+#[test]
+fn migration_160_takes_the_claim_text_and_keeps_the_librarys_texts() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 159, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO notice_texts (kind, subject, body) VALUES ('HOLD', 'Reserva', '{items}');",
+        )
+        .unwrap();
+    assert!(
+        connection
+            .execute_batch("INSERT INTO notice_texts VALUES ('CLAIM', 'Reclamação', '{issues}');")
+            .is_err()
+    );
+    migrate_range(&mut connection, 159, 160, false).unwrap();
+    connection
+        .execute_batch("INSERT INTO notice_texts VALUES ('CLAIM', 'Reclamação', '{issues}');")
+        .unwrap();
+    let kinds: Vec<String> = connection
+        .prepare("SELECT kind FROM notice_texts ORDER BY kind")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(kinds, ["CLAIM", "HOLD"]);
+    // A claim goes to a vendor's e-mail only: there is no short text for it.
+    assert!(
+        connection
+            .execute_batch("INSERT INTO notice_short_texts VALUES ('CLAIM', 'x');")
+            .is_err()
+    );
+}
+
+#[test]
+fn migration_164_keeps_the_history_of_a_deleted_item_and_lets_cataloguers_delete() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 163, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'catalogo', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'cataloguing'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Catalogação'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'cataloguing'), (2, 'circulation');
+             INSERT INTO branches (id, name) VALUES (1, 'Central');",
+        )
+        .unwrap();
+    let use_of = |connection: &Connection, item: i64| {
+        connection.execute(
+            "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (?1, 1, '2026-12-11')",
+            [item],
+        )
+    };
+    // Before, the history must name an Item that exists.
+    assert!(use_of(&connection, 999).is_err());
+    migrate_range(&mut connection, 163, 164, false).unwrap();
+    let rows = |connection: &Connection, sql: &str| -> Vec<String> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        rows(
+            &connection,
+            "SELECT CAST(staff_id AS TEXT) FROM staff_permissions
+              WHERE permission = 'delete_items'"
+        ),
+        ["1"]
+    );
+    assert_eq!(
+        rows(
+            &connection,
+            "SELECT CAST(profile_id AS TEXT) FROM staff_profile_permissions
+              WHERE permission = 'delete_items'"
+        ),
+        ["1"]
+    );
+    history_keeps_a_gone_items_number(&connection);
+    // Every step can run again, keeping what the tables hold.
+    migrate_range(&mut connection, 163, 164, false).unwrap();
+    assert_eq!(
+        rows(
+            &connection,
+            "SELECT CAST(count(*) AS TEXT) FROM local_uses
+             UNION ALL SELECT CAST(count(*) AS TEXT) FROM returned_loans
+             UNION ALL SELECT CAST(count(*) AS TEXT) FROM transfers"
+        ),
+        ["1", "1", "1"]
+    );
+}
+
+/// The history tables after migration 164: they name an Item that is gone, and keep their
+/// other references and the transfers' triggers.
+fn history_keeps_a_gone_items_number(connection: &Connection) {
+    let rows = |sql: &str| -> Vec<String> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    // Now the ended loans, transfers and holds, the notices and the local uses keep an
+    // Item's number once it is gone; the other references stay.
+    connection
+        .execute(
+            "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (999, 1, '2026-12-11')",
+            [],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO returned_loans (item_id, branch_id, issued_at, due, on_site,
+                                         returned_at, return_branch_id)
+             VALUES (999, 1, '2026-12-01', '2026-12-08', 0, '2026-12-05', 1)",
+            [],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             VALUES (999, 1, 1, 'Manual', '2026-12-11')",
+            [],
+        )
+        .unwrap();
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (1, 2, 'x')",
+                [],
+            )
+            .is_err(),
+        "a branch that does not exist"
+    );
+    for table in [
+        "returned_loans",
+        "transfers",
+        "ended_holds",
+        "notice_items",
+        "local_uses",
+    ] {
+        let to_items = rows(&format!(
+            "SELECT \"table\" FROM pragma_foreign_key_list('{table}') WHERE \"table\" = 'items'"
+        ));
+        assert!(to_items.is_empty(), "{table} still refers to items");
+    }
+    assert_eq!(
+        rows(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'transfers'
+              ORDER BY name"
+        ),
+        [
+            "availability_transfer_added",
+            "availability_transfer_changed",
+            "availability_transfer_removed"
+        ]
+    );
+}
+
+#[test]
+fn migration_163_brings_the_factory_spine_design_on_the_factory_sheet() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 163, false).unwrap();
+    let (factory, name, sheet, design): (String, Option<String>, String, String) = connection
+        .query_row(
+            "SELECT d.factory, d.name, s.factory, d.design
+             FROM label_designs d JOIN print_sheets s ON s.id = d.sheet_id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (factory.as_str(), name, sheet.as_str()),
+        ("spine", None, "a4_labels_65")
+    );
+    let design: elzevir_domain::label_design::Design = serde_json::from_str(&design).unwrap();
+    assert_eq!(
+        design,
+        elzevir_domain::label_design::Design::factory_spine()
+    );
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO label_designs (name, design) VALUES ('X', 'not json')",
+                []
+            )
+            .is_err(),
+        "the design is a JSON document"
+    );
+    // The switch keeps each Koha layout's number as kind 18 (item 51).
+    connection
+        .execute_batch("INSERT INTO koha_keys VALUES (18, '7', 1);")
+        .unwrap();
+    assert!(
+        connection
+            .execute_batch("INSERT INTO koha_keys VALUES (19, '7', 1);")
+            .is_err()
+    );
+}
+
+#[test]
+fn migration_167_sets_the_factory_design_and_sheet_as_printing_defaults() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 167, false).unwrap();
+    let (design, sheet): (String, String) = connection
+        .query_row(
+            "SELECT d.factory, s.factory FROM label_print_defaults p
+             JOIN label_designs d ON d.id = p.design_id
+             JOIN print_sheets s ON s.id = p.sheet_id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((design.as_str(), sheet.as_str()), ("spine", "a4_labels_65"));
+    assert!(
+        connection
+            .execute_batch("INSERT INTO label_print_defaults (id) VALUES (2);")
+            .is_err(),
+        "the defaults are one row"
+    );
+}

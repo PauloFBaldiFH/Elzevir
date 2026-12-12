@@ -7,6 +7,7 @@
     <label>{{ t.get("items-add-step") }} <input type="number" class="grid-add-step" min="1" max="1000" value="1"></label>
     <button type="button" data-grid="add">+ {{ t.get("items-add-rows") }}</button>
     <button type="button" data-grid="describe">{{ t.get("items-describe") }}</button>
+    {% if can_delete %}<button type="button" class="grid-delete-ask" data-grid="delete">{{ t.get("items-delete") }}</button>{% endif %}
     <span class="grid-spacer"></span>
     <button type="button" class="grid-save" data-grid="save">{{ t.get("items-save") }}</button>
     <span class="form-hint">{{ t.get("edit-done-hint") }}</span>
@@ -14,6 +15,13 @@
   </div>
   {% if let Some(suggestion) = suggestion %}<p class="form-hint grid-suggestion">{{ t.get("items-suggested-call-number") }} <strong>{{ suggestion.call_number }}</strong> ({{ t.get("items-suggested-entry") }} {{ suggestion.entry }})</p>{% endif %}
   <p class="grid-alert" role="alert" hidden></p>
+  {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
+  {% if can_delete %}<div class="grid-delete" role="alertdialog" data-not-saved="{{ t.get("items-delete-not-saved") }}" data-pending="{{ t.get("items-delete-pending") }}" hidden>
+    <span>{{ t.get("items-delete-question") }} <strong class="grid-delete-label"></strong></span>
+    <span class="form-hint">{{ t.get("items-delete-hint") }}</span>
+    <button type="button" class="danger" data-grid="delete-confirm">{{ t.get("items-delete-confirm") }}</button>
+    <button type="button" data-grid="delete-cancel">{{ t.get("items-delete-cancel") }}</button>
+  </div>{% endif %}
   <div class="form-discard" role="alertdialog" hidden>
     <span>{{ t.get("edit-discard-question") }}</span>
     <button type="button" data-grid="discard">{{ t.get("edit-discard") }}</button>

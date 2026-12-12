@@ -102,6 +102,20 @@ mod tests {
             })
         }
 
+        fn among(
+            &self,
+            _: &[elzevir_domain::catalog::InstanceId],
+            _: SearchScope,
+            _: Option<crate::search::Sort>,
+            _: usize,
+            _: usize,
+        ) -> Result<SearchResults, SearchError> {
+            Ok(SearchResults {
+                total: 0,
+                hits: Vec::new(),
+            })
+        }
+
         fn facets(&self, _: &SearchQuery<'_>, _: SearchScope) -> Result<FacetCounts, SearchError> {
             Ok(FacetCounts::default())
         }

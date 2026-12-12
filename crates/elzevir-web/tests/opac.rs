@@ -92,7 +92,9 @@ fn view(id: i64, title: &str) -> InstanceView {
             (NoteKind::Contents, "Parte 1 -- Parte 2.".to_owned()),
         ],
         languages: vec!["por".to_owned()],
+        hosts: elzevir_app::host_view::IndexedHosts::default(),
         opac_hidden: false,
+        cover: None,
     }
 }
 

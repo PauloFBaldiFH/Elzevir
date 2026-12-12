@@ -69,10 +69,8 @@ impl Dialog {
         let archive = if let Some(id) = selected {
             ops.and_then(|o| crate::backup_center::path(o, id))
         } else {
-            folder
-                .as_ref()
-                .zip(id)
-                .map(|(folder, id)| folder.join(format!("elzevir-{id}.age")))
+            id.and_then(|s| u128::from_str_radix(s, 16).ok())
+                .and_then(|id| crate::backup_center::path(ops?, id))
         };
         Self {
             folder,

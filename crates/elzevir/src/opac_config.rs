@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `[opac]` of `elzevir.toml`: the OPAC's public address, password recovery,
 //! self-registration and patrons changing their details (docs/specs/opac/patron-account.md,
-//! items 28, 35, 41, 45, 47 and 50).
+//! items 28, 35, 41, 45, 47 and 50), and sharing patron lists by link
+//! (docs/specs/opac/lists.md, item 21).
 
 use serde::Deserialize;
 
@@ -39,6 +40,9 @@ pub(crate) struct OpacSection {
     /// Whether their changes apply without the staff (Koha:
     /// `AutoApprovePatronProfileSettings`, off by default).
     approve_details: Option<bool>,
+    /// Whether patrons share their lists by link (Koha: `OpacAllowSharingPrivateLists`,
+    /// off by default).
+    list_sharing: Option<bool>,
 }
 
 /// Self-registration as configured; the server finds the names when it starts (item 35).
@@ -55,8 +59,13 @@ pub(crate) struct SelfRegistrationNames {
     pub(crate) waiting_days: Option<u32>,
 }
 
-/// Password recovery's address and self-registration's names, each when on.
-type OpacSettings = (Option<String>, Option<SelfRegistrationNames>);
+/// Password recovery's address, self-registration's names and the address of links to
+/// share lists, each when on.
+type OpacSettings = (
+    Option<String>,
+    Option<SelfRegistrationNames>,
+    Option<String>,
+);
 
 impl OpacSection {
     /// What is on, or what is wrong; `has_mail` says whether a mail server is configured.
@@ -64,6 +73,7 @@ impl OpacSection {
         Ok((
             self.password_reset(has_mail)?,
             self.self_registration(has_mail)?,
+            self.list_sharing()?,
         ))
     }
 
@@ -115,24 +125,35 @@ impl OpacSection {
         self.public_address("password_reset", has_mail).map(Some)
     }
 
+    /// The address invitation links point to when patrons share their lists, or what is
+    /// wrong: it needs the address, and no mail server, since Elzevir sends no invitation
+    /// (docs/specs/opac/lists.md, items 21 and 22).
+    pub(crate) fn list_sharing(&self) -> Result<Option<String>, String> {
+        if !self.list_sharing.unwrap_or(false) {
+            return Ok(None);
+        }
+        self.address("list_sharing").map(Some)
+    }
+
     /// The OPAC's public address, which `option` needs with a mail server (`has_mail`).
     fn public_address(&self, option: &str, has_mail: bool) -> Result<String, String> {
+        let address = self.address(option)?;
+        if !has_mail {
+            return Err(format!("{option} needs the mail server of [notices.email]"));
+        }
+        Ok(address)
+    }
+
+    /// The OPAC's public address, without a closing slash, which `option` needs.
+    fn address(&self, option: &str) -> Result<String, String> {
         let address = self
             .address
             .as_deref()
             .map(str::trim)
             .ok_or_else(|| format!("{option} needs address, the OPAC's public address"))?;
-        let valid = (address.starts_with("http://") || address.starts_with("https://"))
-            && address.len() > "https://".len()
-            && !address.contains(['?', '#', ' '])
-            && address.len() <= 512;
-        if !valid {
-            return Err("address is an http:// or https:// address, without ? or #".to_owned());
-        }
-        if !has_mail {
-            return Err(format!("{option} needs the mail server of [notices.email]"));
-        }
-        Ok(address.trim_end_matches('/').to_owned())
+        elzevir_app::opac::public_address(address)
+            .map(str::to_owned)
+            .ok_or_else(|| "address is an http:// or https:// address, without ? or #".to_owned())
     }
 }
 
@@ -173,7 +194,10 @@ mod tests {
 
     #[test]
     fn self_registration_is_off_by_default_and_needs_a_category() {
-        assert_eq!(OpacSection::default().settings(true), Ok((None, None)));
+        assert_eq!(
+            OpacSection::default().settings(true),
+            Ok((None, None, None))
+        );
         assert!(
             section("self_registration = true\n")
                 .self_registration(true)
@@ -203,6 +227,24 @@ mod tests {
         assert!(
             verify.self_registration(false).is_err(),
             "needs a mail server"
+        );
+    }
+
+    #[test]
+    fn sharing_lists_is_off_unless_asked_and_needs_only_the_address() {
+        assert_eq!(OpacSection::default().list_sharing(), Ok(None));
+        assert_eq!(
+            section("list_sharing = true").list_sharing(),
+            Err("list_sharing needs address, the OPAC's public address".to_owned())
+        );
+        assert_eq!(
+            section("list_sharing = true\naddress = \"https://opac.example.org/\"").list_sharing(),
+            Ok(Some("https://opac.example.org".to_owned()))
+        );
+        assert!(
+            section("list_sharing = true\naddress = \"opac.example.org\"")
+                .list_sharing()
+                .is_err()
         );
     }
 }

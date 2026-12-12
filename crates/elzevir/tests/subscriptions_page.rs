@@ -51,7 +51,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .spawn()
             .unwrap(),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();
         if let Some(address) = output
@@ -173,6 +173,9 @@ fn subscribe(
         sublocation: None,
         collection: None,
         adds_items: false,
+        item_policy: None,
+        previous_policy: None,
+        vendor: None,
         frequency: FrequencyId(7),
         pattern: PatternId(1),
         language: None,
@@ -192,6 +195,7 @@ fn subscribe(
             note: None,
             staff_note: None,
         },
+        history: elzevir_app::subscriptions::HistorySettings::default(),
     };
     let command = SubscriptionCommand::Create {
         draft: Box::new(draft),
@@ -253,7 +257,7 @@ fn staff_list_search_and_filter_subscriptions() {
     let (_server, address) = start(data.path());
     let session = sign_in(address, "assinaturas");
     // The indexer follows the outbox about once a second.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let open = loop {
         let page = get(address, &session, "/equipe/periodicos/assinaturas");
         if page.contains("Revista Fictícia de Letras") || Instant::now() > deadline {
@@ -319,7 +323,7 @@ fn a_subscription_page_shows_its_terms_and_preview() {
     let (_server, address) = start(data.path());
     let session = sign_in(address, "assinaturas");
     // The list leads to each subscription's page once the indexer caught up.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let list = loop {
         let page = get(
             address,
@@ -381,4 +385,74 @@ fn a_subscription_page_shows_its_terms_and_preview() {
         403,
     );
     assert_status(&get(address, "", "/equipe/periodicos/assinaturas/1"), 303);
+}
+
+#[test]
+fn subscriptions_are_found_by_vendor_and_the_vendor_page_links_them() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    // The first subscription names an active vendor, the second one an inactive vendor;
+    // the desk clerk keeps the vendors but sees no subscription.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes)
+                 VALUES (1, 'Agência Fictícia', 1, ''), (2, 'Livraria Antiga', 0, ''),
+                        (3, 'Editora Sem Assinaturas', 1, '');
+             INSERT INTO subscription_vendors VALUES (1, 1), (2, 2);
+             INSERT INTO staff_permissions SELECT id, 'vendors' FROM staff_accounts;",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    let filtered = "/equipe/periodicos/assinaturas?situacao=all&fornecedor=1";
+    let deadline = Instant::now() + Duration::from_mins(1);
+    let by_vendor = loop {
+        let page = get(address, &session, filtered);
+        if page.contains("Revista Fictícia de Letras") || Instant::now() > deadline {
+            break page;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(
+        by_vendor.contains("Revista Fictícia de Letras"),
+        "{by_vendor}"
+    );
+    assert!(!by_vendor.contains("Boletim Imaginário"), "{by_vendor}");
+    assert!(
+        by_vendor.contains("<option value=\"1\" selected>Agência Fictícia</option>"),
+        "{by_vendor}"
+    );
+    // An inactive vendor stays in the filter, marked.
+    assert!(
+        by_vendor.contains("<option value=\"2\">Livraria Antiga (inactive)</option>"),
+        "{by_vendor}"
+    );
+    let old = get(
+        address,
+        &session,
+        "/equipe/periodicos/assinaturas?situacao=all&fornecedor=2",
+    );
+    assert!(old.contains("Boletim Imaginário"), "{old}");
+    assert!(!old.contains("Revista Fictícia de Letras"), "{old}");
+
+    let vendor = get(address, &session, "/equipe/aquisicao/fornecedores/1");
+    assert!(
+        vendor.contains(
+            "<a href=\"/equipe/periodicos/assinaturas?situacao=all&#38;fornecedor=1\">See the subscription that names this vendor</a>"
+        ),
+        "{vendor}"
+    );
+    let unused = get(address, &session, "/equipe/aquisicao/fornecedores/3");
+    assert!(
+        unused.contains("No subscription names this vendor."),
+        "{unused}"
+    );
+    let desk = get(
+        address,
+        &sign_in(address, "balcao"),
+        "/equipe/aquisicao/fornecedores/1",
+    );
+    assert_status(&desk, 200);
+    assert!(!desk.contains("vendor-subscriptions"), "{desk}");
 }

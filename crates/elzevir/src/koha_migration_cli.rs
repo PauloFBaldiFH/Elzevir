@@ -57,9 +57,13 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let (circulation, accounts, history) = migrate_circulation(&data.store, &plan)?;
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
     let (covers, covers_read) = crate::koha_covers_cli::migrate(&data.store, &plan)?;
+    let (vendors, vendors_read) = crate::koha_vendors_cli::migrate(&data.store, &plan)?;
+    let (lists, lists_read) = crate::koha_lists_cli::migrate(&data.store, &plan)?;
+    let (print, print_read) = crate::koha_print_settings_cli::migrate(&data.store, &plan)?;
     let (serials, serials_read) = crate::koha_serials_cli::migrate(&data.store, &plan)?;
     let (subscriptions, subscriptions_read) =
         crate::koha_serials_cli::migrate_subscriptions(&data.store, &plan)?;
+    let (issues, issues_read) = crate::koha_issues_cli::migrate(&data.store, &plan)?;
     let (currencies, currencies_read) =
         crate::koha_currencies_cli::migrate(&data.store, &plan, &currency_names)?;
     let (budgets, budgets_read) = crate::koha_budgets_cli::migrate(&data.store, &plan)?;
@@ -79,12 +83,22 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     print!("{}", crate::koha_covers_cli::report(&covers, &covers_read));
     print!(
         "{}",
+        crate::koha_vendors_cli::report(&vendors, &vendors_read)
+    );
+    print!("{}", crate::koha_lists_cli::report(&lists, &lists_read));
+    print!(
+        "{}",
+        crate::koha_print_settings_cli::report(&print, &print_read)
+    );
+    print!(
+        "{}",
         crate::koha_serials_cli::report(&serials, &serials_read)
     );
     print!(
         "{}",
         crate::koha_serials_cli::subscriptions_report(&subscriptions, &subscriptions_read)
     );
+    print!("{}", crate::koha_issues_cli::report(&issues, &issues_read));
     print!(
         "{}",
         crate::koha_currencies_cli::report(&currencies, &currencies_read)

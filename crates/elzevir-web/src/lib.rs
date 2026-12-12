@@ -21,8 +21,10 @@ mod authority_works;
 mod batch;
 mod board;
 mod browse_view;
+mod budget_copy;
 mod budgets;
 mod calendar;
+mod capture_station;
 mod card_summary;
 mod catalog;
 mod checkout_slip;
@@ -66,10 +68,22 @@ mod importing;
 mod instance_move;
 mod inventory;
 mod inventory_snapshot;
+mod item_batch_change;
+mod item_batch_delete;
+mod item_batches;
+mod item_delete;
 mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod label_batch_entries;
+mod label_batch_ways;
+mod label_batches;
+mod label_design_form;
+mod label_design_preview;
+mod label_designs;
+mod library_list_adding;
+mod library_lists;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -78,7 +92,12 @@ mod oai;
 mod opac;
 mod opac_account;
 mod opac_holds;
+mod opac_hosts;
+mod opac_lists;
 mod opac_suggestions;
+mod own_list_adding;
+mod own_list_invitation;
+mod own_lists;
 mod page_contact;
 mod patron_account;
 mod patron_card;
@@ -97,7 +116,10 @@ mod patron_registration;
 mod patron_sheet;
 mod patrons;
 mod pill_loans;
+mod print_adjustments;
 mod print_notices;
+mod print_preview;
+mod print_sheets;
 mod purchase_suggestions;
 mod record_fields;
 mod record_form;
@@ -117,10 +139,12 @@ mod staff;
 mod staff_bar;
 mod staff_profiles;
 mod suggesting;
+mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
+mod vendors;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -140,7 +164,9 @@ pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::notice_text;
+pub use serials::patterns::late_numbering;
 pub use session::Sessions;
+pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
 pub use short_notices::{cut_to, short_notice_text};
 pub use sru::{SruEvent, SruServer};
 
@@ -184,6 +210,12 @@ pub struct WebConfig {
     /// Whether a new expected issue takes the note of the issue received before it
     /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
     pub carry_notes: bool,
+    /// Whether receiving an issue makes the issue before it loanable
+    /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
+    pub previous_issue_loanable: bool,
+    /// Whether an Item made without a barcode is numbered automatically
+    /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
+    pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
@@ -194,6 +226,10 @@ pub struct WebConfig {
     /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
     /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
     pub patron_details: Option<bool>,
+    /// The OPAC's public address invitation links point to, when patrons share their lists
+    /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
+    /// `None` when off.
+    pub list_sharing: Option<String>,
     /// The country and area code a typed mobile number is completed with
     /// (docs/specs/circulation/message-preferences.md, item 14).
     pub numbers: elzevir_domain::mobile_number::NumberDefaults,
@@ -216,9 +252,12 @@ impl Default for WebConfig {
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
+            previous_issue_loanable: false,
+            auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
+            list_sharing: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
             cover_hosts: Vec::new(),
         }
@@ -229,6 +268,7 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
     imports: Option<Arc<importing::Imports>>,
@@ -248,6 +288,22 @@ pub struct AppState {
     currencies: Option<Arc<dyn elzevir_app::currencies::Currencies>>,
     /// The library's budgets and funds (docs/specs/acquisitions/budgets.md).
     budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
+    /// The vendor registry (docs/specs/acquisitions/vendors.md).
+    vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
+    /// The library's lists of Instances (docs/specs/opac/lists.md).
+    library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
+    /// Patrons' own lists (docs/specs/opac/lists.md, items 15 to 20).
+    patron_lists: Option<Arc<dyn elzevir_app::patron_lists::PatronLists>>,
+    /// Sheets and printer adjustments for labels and patron cards
+    /// (docs/specs/catalog/labels.md, section 2).
+    print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
+    /// Label batches (docs/specs/catalog/labels.md, section 4).
+    label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
+    /// The claims page's reads (docs/specs/serials/late-issues.md, items 11 and 17).
+    serial_claims: Option<Arc<dyn elzevir_app::serial_claims::SerialClaims>>,
+    /// The mail server of claims of serial issues (docs/specs/serials/late-issues.md,
+    /// item 18).
+    claim_mail: Option<Arc<dyn elzevir_app::serial_claims::ClaimMail>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -280,6 +336,7 @@ pub struct AppState {
     oai: Option<OaiRepository>,
     sru: Option<SruServer>,
     printer: Option<Arc<dyn elzevir_app::printing::Printer>>,
+    label_printer: Option<Arc<dyn elzevir_app::printing::LabelPrinter>>,
     reports: Option<Arc<dyn elzevir_app::reports::ReportReader>>,
 }
 
@@ -318,6 +375,7 @@ impl AppState {
     ) -> Self {
         Self {
             imports: None,
+            capture_writer: None,
             repository: None,
             desk: None,
             patrons: None,
@@ -334,6 +392,13 @@ impl AppState {
             suggestions: None,
             currencies: None,
             budgets: None,
+            vendors: None,
+            library_lists: None,
+            patron_lists: None,
+            print_settings: None,
+            label_batches: None,
+            serial_claims: None,
+            claim_mail: None,
             suggestion_settings: None,
             acquisitions: None,
             pages: None,
@@ -355,6 +420,7 @@ impl AppState {
             oai: None,
             sru: None,
             printer: None,
+            label_printer: None,
             reports: None,
             inner: Arc::new(Inner {
                 staff,
@@ -549,12 +615,83 @@ impl AppState {
         self
     }
 
+    /// Connects the sheets and printer adjustments of labels and patron cards
+    /// (docs/specs/catalog/labels.md, section 2). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_print_settings(
+        mut self,
+        settings: Arc<dyn elzevir_app::print_settings::PrintSettings>,
+    ) -> Self {
+        self.print_settings = Some(settings);
+        self
+    }
+
+    /// Connects the label batches (docs/specs/catalog/labels.md, section 4). Without them
+    /// the Batches tab answers 404.
+    #[must_use]
+    pub fn with_label_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::label_batches::LabelBatches>,
+    ) -> Self {
+        self.label_batches = Some(batches);
+        self
+    }
+
+    /// Connects the mail server of claims of serial issues
+    /// (docs/specs/serials/late-issues.md, item 18). Without it the claim's text is not on
+    /// the notices screen.
+    #[must_use]
+    pub fn with_claim_mail(mut self, mail: Arc<dyn elzevir_app::serial_claims::ClaimMail>) -> Self {
+        self.claim_mail = Some(mail);
+        self
+    }
+
     /// Connects the library's budgets and funds (docs/specs/acquisitions/budgets.md).
     /// Without them their pages answer 404.
     #[must_use]
     pub fn with_budgets(mut self, budgets: Arc<dyn elzevir_app::budgets::Budgets>) -> Self {
         self.budgets = Some(budgets);
         self
+    }
+
+    /// Connects the vendor registry (docs/specs/acquisitions/vendors.md). Without it its
+    /// pages answer 404.
+    #[must_use]
+    pub fn with_vendors(mut self, vendors: Arc<dyn elzevir_app::vendors::Vendors>) -> Self {
+        self.vendors = Some(vendors);
+        self
+    }
+
+    /// Connects the library's lists (docs/specs/opac/lists.md). Without it their pages
+    /// answer 404.
+    #[must_use]
+    pub fn with_library_lists(
+        mut self,
+        lists: Arc<dyn elzevir_app::record_lists::LibraryLists>,
+    ) -> Self {
+        // The OPAC bar links to the lists while one is published (item 12); a list that
+        // cannot be read leaves the link out until the next change.
+        let shown = elzevir_app::opac_lists::any_published(&*lists).unwrap_or(false);
+        self.inner.i18n.set_public_lists(shown);
+        self.library_lists = Some(lists);
+        self
+    }
+
+    /// Connects patrons' own lists (docs/specs/opac/lists.md, items 15 to 20). Without them
+    /// the account has no "My lists" and its pages answer 404.
+    #[must_use]
+    pub fn with_patron_lists(
+        mut self,
+        lists: Arc<dyn elzevir_app::patron_lists::PatronLists>,
+    ) -> Self {
+        self.patron_lists = Some(lists);
+        self
+    }
+
+    /// Whether readers can sign in and keep their own lists, so that the OPAC offers
+    /// "Save to a list" (docs/specs/opac/lists.md, item 19).
+    pub(crate) fn keeps_patron_lists(&self) -> bool {
+        self.accounts.is_some() && self.patron_lists.is_some()
     }
 
     /// Connects the pages' search index (docs/specs/interface/page-builder.md, item 34).
@@ -641,8 +778,8 @@ impl AppState {
     }
 
     /// Connects the serial subscriptions, their search index and their issues
-    /// (docs/specs/serials/subscriptions.md and receiving.md). Without them their pages
-    /// answer 404.
+    /// (docs/specs/serials/subscriptions.md and receiving.md), and the claims of late
+    /// issues (late-issues.md). Without them their pages answer 404.
     #[must_use]
     pub fn with_subscriptions<S>(
         mut self,
@@ -652,9 +789,11 @@ impl AppState {
     where
         S: elzevir_app::subscriptions::Subscriptions
             + elzevir_app::serial_issues::SerialIssues
+            + elzevir_app::serial_claims::SerialClaims
             + 'static,
     {
         self.subscriptions = Some(Arc::clone(&store) as _);
+        self.serial_claims = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
         self
@@ -739,6 +878,18 @@ impl AppState {
         self
     }
 
+    /// Connects the program that draws label plans, for the label design preview
+    /// (docs/specs/catalog/labels.md, items 47 and 49). Without it the editor shows no
+    /// preview.
+    #[must_use]
+    pub fn with_label_printer(
+        mut self,
+        printer: Arc<dyn elzevir_app::printing::LabelPrinter>,
+    ) -> Self {
+        self.label_printer = Some(printer);
+        self
+    }
+
     /// Connects the reports (docs/specs/operations/reports.md). Without them the reports
     /// page answers 404.
     #[must_use]
@@ -797,7 +948,8 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/inventario",
             get(inventory::form).post(inventory::read),
         )
-        .route("/equipe/acervo/fontes/{n}", get(draft_station::answer))
+        .merge(item_batches::routes())
+        .merge(capture_station::routes())
         .route(
             "/equipe/acervo/nova",
             get(new_record::new_family).post(creating::create_family),
@@ -1019,11 +1171,15 @@ fn appearance_routes() -> Router<AppState> {
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
     use serials::{
-        frequencies, issue_actions, issues, patterns, receive, subscription_form,
+        claims, frequencies, history, issue_actions, issues, patterns, receive, subscription_form,
         subscription_page, subscriptions,
     };
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
+        .route(
+            "/equipe/periodicos/reclamacoes",
+            get(claims::page).post(claims::claim),
+        )
         .route(
             "/equipe/periodicos/assinaturas/{id}/fasciculos",
             get(issues::page).post(issue_actions::act),
@@ -1047,6 +1203,10 @@ fn serial_routes() -> Router<AppState> {
         .route(
             "/equipe/periodicos/assinaturas/{id}/apagar",
             post(subscription_page::delete),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/historico",
+            get(history::form).post(history::save),
         )
         .route(
             "/equipe/periodicos/frequencias",
@@ -1095,6 +1255,19 @@ fn suggestion_routes() -> Router<AppState> {
             get(currencies::list).post(currencies::save),
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
+        .route("/equipe/aquisicao/fornecedores", get(vendors::list))
+        .route(
+            "/equipe/aquisicao/fornecedores/novo",
+            get(vendors::new).post(vendors::add),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}",
+            get(vendors::show).post(vendors::save),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/apagar",
+            post(vendors::delete),
+        )
         .route(
             "/equipe/aquisicao/orcamentos",
             get(budgets::list).post(budgets::save),
@@ -1108,6 +1281,10 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/orcamentos/{id}/apagar",
             post(funds::delete),
+        )
+        .route(
+            "/equipe/aquisicao/orcamentos/{id}/copiar",
+            get(budget_copy::show).post(budget_copy::save),
         )
         .route(
             "/equipe/aquisicao/motivos",
@@ -1127,9 +1304,16 @@ fn suggestion_routes() -> Router<AppState> {
         )
 }
 
-/// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).
+/// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8),
+/// and the library's lists, in the staff pages and the OPAC (docs/specs/opac/lists.md,
+/// items 9 and 12).
 fn content_routes() -> Router<AppState> {
     Router::new()
+        .merge(library_lists::routes())
+        .merge(own_lists::routes())
+        .merge(own_list_adding::routes())
+        .merge(own_list_invitation::routes())
+        .merge(opac_lists::routes())
         .route(
             "/equipe/conteudo",
             get(contents::list).post(contents::create),
@@ -1195,9 +1379,10 @@ fn content_routes() -> Router<AppState> {
 }
 
 /// The records as files: MARC, BIBFRAME and the citation formats, for the staff and the
-/// OPAC.
+/// OPAC, and the settings of printed labels and cards.
 fn export_routes() -> Router<AppState> {
     Router::new()
+        .merge(print_adjustments::routes())
         .route("/record/{id}/export", get(citation::opac))
         .route("/equipe/acervo/lote/marc", get(batch::export_marc))
         .route("/equipe/acervo/lote/etiquetas", get(batch::spine_labels))
@@ -1247,6 +1432,10 @@ fn block_routes() -> Router<AppState> {
             post(new_work::create_work),
         )
         .route(
+            "/equipe/acervo/instancia/{id}/exemplares/{item}/exclusao",
+            post(item_delete::delete_item),
+        )
+        .route(
             "/equipe/acervo/exemplar/{id}/mover",
             get(item_move::dialog).post(item_move::move_item),
         )
@@ -1257,6 +1446,10 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/obra-principal",
             get(host_choice::dialog),
+        )
+        .route(
+            "/equipe/acervo/nova/obra-principal",
+            get(host_choice::new_dialog),
         )
         .route(
             "/equipe/acervo/matriz/{id}/serie",
@@ -1277,6 +1470,15 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
+        .route(
+            "/static/elzevir-library-lists.js",
+            get(assets::library_lists_script),
+        )
+        .route("/static/elzevir-print.js", get(assets::print_script))
+        .route(
+            "/static/elzevir-label-design.js",
+            get(assets::label_design_script),
+        )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
         .route(
