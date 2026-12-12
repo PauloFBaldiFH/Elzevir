@@ -72,6 +72,8 @@ elzevir-scenarios.workspace = true
 http-body-util.workspace = true
 tower.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
+# Statistics for the import bench (task 9.9); without plots or rayon.
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 rustix = { version = "1", features = ["fs", "process"] }
@@ -86,6 +88,10 @@ winit = { version = "0.30.13", default-features = false }
 
 [[bench]]
 name = "opac"
+harness = false
+
+[[bench]]
+name = "import"
 harness = false
 
 [features]
