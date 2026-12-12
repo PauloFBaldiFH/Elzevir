@@ -169,22 +169,25 @@ fn qualified_occurrences_reconcile_before_and_after_with_their_roles_and_origins
     );
 
     // A native merge can keep the imported heading and move a record onto it.
-    merge_record_into_imported_agent(&store, &db);
+    merge_record_into_imported_agent(&store, &db).unwrap();
     assert_eq!(counts(review()), (0, 0, 0, 4));
 }
 
-fn merge_record_into_imported_agent(store: &ElzevirStore, db: &rusqlite::Connection) {
+fn merge_record_into_imported_agent(
+    store: &ElzevirStore,
+    db: &rusqlite::Connection,
+) -> Result<(), Box<dyn std::error::Error>> {
     use elzevir_app::{
         authority_merge::{AuthorityMerge, MergedPair},
         catalog::CatalogCommand,
     };
     use elzevir_domain::catalog::AgentId;
-    let id = |sql| AgentId(db.query_row(sql, [], |row| row.get(0)).unwrap());
-    let from = id("SELECT agent_id FROM authority_nodes WHERE external_id='A1'");
+    let id = |sql| db.query_row(sql, [], |row| row.get(0).map(AgentId));
+    let from = id("SELECT agent_id FROM authority_nodes WHERE external_id='A1'")?;
     let into = id(
         "SELECT c.agent_id FROM contributions c JOIN contribution_identifiers i
         ON c.work_id=i.work_id AND c.position=i.contribution WHERE i.value='(example)missing'",
-    );
+    )?;
     let merge = AuthorityMerge {
         pair: MergedPair::Agents { from, into },
         from_version: 1,
@@ -193,10 +196,9 @@ fn merge_record_into_imported_agent(store: &ElzevirStore, db: &rusqlite::Connect
     store
         .submit(WriteCommand::Catalog(CatalogCommand::MergeAuthorities(
             Box::new(merge),
-        )))
-        .unwrap()
-        .wait()
-        .unwrap();
+        )))?
+        .wait()?;
+    Ok(())
 }
 
 #[test]
