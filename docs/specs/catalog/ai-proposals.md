@@ -353,3 +353,29 @@ Return 409 for a stale page, 422 for an unavailable edition and 503 on
 catalog failure. Allow a fresh check without another photo upload. Show
 the selected edition's origin and each side's ordered values, including
 the agent kind. Never choose field values, call the model or write a record.
+
+### Staff field choices and preview
+
+When the institution supplies the capture catalog, final match reader and
+writer together, the comparison returns a random ID for the exact evidence
+displayed. Keep only the latest comparison in the staff reading, under its
+existing deadline. A new comparison or ISBN page invalidates previous
+choices. Read-only configurations keep their comparison without controls.
+
+POST up to 16 KiB of JSON to `/equipe/acervo/captura/fotos/{comparison}/previa`
+with the catalog CSRF header. A `choose` object requires exactly one choice
+for each of `title`, `contributions` and `isbns`. Accept `photograph`, `edition`,
+`omit` or a typed `replace` value. Use native agent kinds and ordered lists.
+The application validates the selection and matches the final ISBNs once.
+Never accept an origin, version, approval ticket or match list from the browser.
+
+With local matches, return the complete list and a random decision ID.
+Hold the typed choices and snapshot together. To proceed as a distinct
+edition, submit only `distinct` with that ID. A new selection invalidates
+the previous decision. Never prepare from an incomplete result. Invalid
+choices return 422, stale evidence 409 and temporary read failures 503.
+
+Successful preparation replaces the reading with the existing session
+revision. Return its private URL, also available by reopening the station
+after a lost response. Only the separate approval page can dispatch the
+command. Neither matching nor preparation contacts the model or draft sources.

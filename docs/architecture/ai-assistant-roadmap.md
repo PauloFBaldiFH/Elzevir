@@ -291,3 +291,15 @@ The work is independent of #859 and #860. Shared translations with #861
 and #862 and styles with #862 touch separate messages and selectors.
 #241 still touches the binary entry point. Provider activation, field decisions and handing
 the operator's choices to the final preview remain pending.
+
+### IA4 field choices and preview
+
+Main at `658722ae` includes #864 with all required checks passing. Main CI
+was running at preflight. [Field choices](../specs/catalog/ai-proposals.md#staff-field-choices-and-preview)
+connect the exact comparison to the existing application selection, match
+snapshot and staff approval page. The optional composition uses the same
+institution store for lookup, matching and confirmation. The read-only
+photo configurations keep their contracts. #866 and #868 use separate
+Fluent messages. #867 and #869 work on backups and import. #241 still
+shares the binary entry point. Provider setup, startup wiring and optional
+gap suggestions remain separate.
