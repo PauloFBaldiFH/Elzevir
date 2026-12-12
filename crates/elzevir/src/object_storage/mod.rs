@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Manual and scheduled `WebDAV` copies checked by SHA-256.
+mod download;
 mod parts;
 use axum::http::{Request, Response, StatusCode};
 use futures_util::io::AsyncReadExt as _;
@@ -473,13 +474,7 @@ async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(destination_error(&error).into()),
     }
-    let mut stage = tempfile::NamedTempFile::new_in(parent).map_err(|e| destination_error(&e))?;
-    parts::download(op, digest, stage.as_file_mut()).await?;
-    stage.as_file().sync_all().map_err(|_| FOLDER_UNWRITABLE)?;
-    stage
-        .persist_noclobber(output)
-        .map_err(|e| destination_error(&e.error))?;
-    crate::installation::sync_directory(parent).map_err(|_| FOLDER_UNWRITABLE.into())
+    download::verified(op, digest, parent, output).await
 }
 
 #[derive(Serialize, Deserialize)]

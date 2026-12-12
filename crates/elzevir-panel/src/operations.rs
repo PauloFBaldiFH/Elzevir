@@ -261,7 +261,7 @@ pub struct PlanAttempt {
     /// Destination captured by the request when available.
     pub target: Option<crate::CloudTarget>,
 }
-/// A manual or daily upload to the currently configured account and folder.
+/// A transfer for the currently configured account and folder.
 #[derive(Debug, Clone)]
 pub struct WebdavAttempt {
     /// Durable request ID, separate from the archive ID.
@@ -292,6 +292,8 @@ pub struct Operations {
     pub has_legacy_key: bool,
     /// Uploads to the current folder in reverse acceptance order.
     pub webdav_attempts: Vec<WebdavAttempt>,
+    /// Downloads with a matching recovery receipt, latest accepted request first.
+    pub webdav_recoveries: Vec<WebdavAttempt>,
     /// Receipts for the currently authorized folder, newest first.
     pub recovery_copies: Vec<(String, String)>,
     /// Latest recovery requested in this panel and its worker state.

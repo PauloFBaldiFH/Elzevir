@@ -66,6 +66,7 @@ pub(crate) enum Command {
     OpenRecovered(u128),
     RetryRecovery(u128),
     RecoverySelect(u128, bool),
+    RecoveryDetails(u128),
     RecoverObject(u128),
     ReviewRestore(u128),
     RestoreDownload(u128, u128),
@@ -213,6 +214,16 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         }
         Command::RetryRecovery(id) | Command::OpenRecovered(id) | Command::RecoverObject(id) => {
             crate::restore_view::recover(panel, id, cmd);
+        }
+        Command::RecoveryDetails(job) => {
+            if let Some(archive) = ops.and_then(|o| crate::webdav_view::download_receipt(o, job)) {
+                panel.backups.recovery_id = Some(archive.into());
+                panel.backups.page = BackupPage::Restore;
+                panel.backups.offset = 0;
+                panel.access_notice = None;
+            } else {
+                panel.access_notice = Some("dav-review-again");
+            }
         }
         Command::RecoverySelect(current, next) => {
             let Some(ops) = ops else { return };
@@ -942,6 +953,7 @@ fn history(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, ops: Option<&Opera
                     | "op-backup-verify"
                     | "cloud-backup"
                     | "dav-upload"
+                    | "dav-download"
                     | "schedule-webdav-copy"
             )
         })
@@ -959,7 +971,10 @@ fn history(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, ops: Option<&Opera
     }
     for (j, y) in jobs.iter().skip(start).take(page).zip(1u16..) {
         if let Some(ops) = ops
-            && matches!(j.action, "dav-upload" | "schedule-webdav-copy")
+            && matches!(
+                j.action,
+                "dav-upload" | "dav-download" | "schedule-webdav-copy"
+            )
         {
             crate::webdav_view::history(ui, row(t, y, 1), ops, j);
             continue;
