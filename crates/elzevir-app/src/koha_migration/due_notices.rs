@@ -134,12 +134,16 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     // (`C4::Suggestions::ModSuggestion`), so everyone gets that message by e-mail
     // (docs/specs/acquisitions/suggestions.md, item 24).
     let suggestion = Some(DueNotice::email(false));
+    // So does it send the new-issue alerts to whoever asked (`C4::Letters::SendAlerts`;
+    // docs/specs/serials/history-and-alerts.md, item 28).
+    let serial = Some(DueNotice::email(false));
     for category in &mut plan.categories {
         if let Some(notices) = wanted.get(&Owner::Category(category.code.clone())) {
             category.due_notices = *notices;
             plan.due_notices_read.categories += 1;
         }
         category.due_notices.suggestion = suggestion;
+        category.due_notices.serial = serial;
     }
     for patron in &mut plan.patrons {
         let owner = Owner::Patron(patron.borrowernumber);
@@ -150,5 +154,6 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             plan.due_notices_read.patrons_phone_only += 1;
         }
         patron.due_notices.suggestion = suggestion;
+        patron.due_notices.serial = serial;
     }
 }

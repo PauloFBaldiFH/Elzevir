@@ -48,6 +48,7 @@ const BOTH: DueNotices = DueNotices {
     checkout: Some(DueNotice::email(false)),
     checkin: Some(DueNotice::email(false)),
     suggestion: None,
+    serial: None,
 };
 
 struct Library {

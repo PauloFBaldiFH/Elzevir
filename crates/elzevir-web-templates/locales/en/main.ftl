@@ -2597,6 +2597,7 @@ due-notices-hold-digest = One e-mail for all holds waiting that day
 due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each check-in
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
+due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically

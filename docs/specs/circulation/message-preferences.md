@@ -18,7 +18,7 @@ Task 8.2 is delivered in five parts:
 
 ## 1. Behavior
 
-1. **Messages.** The Elzevir has seven messages a patron may want: six of Koha's `message_attributes`, and the library's answer to a purchase suggestion, which Koha sends by e-mail to every reader without a preference ([suggestions](../acquisitions/suggestions.md), item 24):
+1. **Messages.** The Elzevir has eight messages a patron may want: six of Koha's `message_attributes`, the library's answer to a purchase suggestion, and the alert of a new serial issue. Koha sends the last two by e-mail to every reader without a preference ([suggestions](../acquisitions/suggestions.md), item 24, and [serial alerts](../serials/history-and-alerts.md), item 28):
 
    | Message | Koha | Digest | Days |
    |---|---|---|---|
@@ -29,11 +29,12 @@ Task 8.2 is delivered in five parts:
    | checkout | `Item_Checkout` | no | no |
    | check-in | `Item_Check_in` | no | no |
    | purchase suggestion | none | no | no |
+   | new serial issue | none | no | no |
 
    Koha's other messages (interlibrary loans, recalls, the hold reminder and the expiry notice) belong to modules the Elzevir does not have yet.
 2. **Transports.** Each preference names its transports: e-mail, SMS, or both (Koha's `borrower_message_transport_preferences`). A preference with no transport is no preference. Koha's `phone` and `itiva` transports need telephone services the Elzevir does not have.
 3. **Patron and category.** A patron and a patron category each have at most one preference per message, with its transports, its digest where the message has one, and its days for the notice before the due date. A new patron starts with a copy of the category's (Koha: `SetMessagingPreferencesFromDefaults`); a later change to the category does not change its patrons ([due notices](due-notices.md), item 2).
-4. **Writes.** `patrons.set_due_notices` replaces all of a patron's preferences, with the patrons permission or by the patron on the OPAC; `circ.set_due_notices` replaces a category's, with administration permission ([due notices](due-notices.md), item 3). Days outside 1 to 30, a digest for the checkout or check-in, or an unknown patron or category are refused without writes.
+4. **Writes.** `patrons.set_due_notices` replaces all of a patron's preferences, with the patrons permission or by the patron on the OPAC; `circ.set_due_notices` replaces a category's, with administration permission ([due notices](due-notices.md), item 3). Days outside 1 to 30, a digest for the checkout, the check-in, the purchase suggestion or the new serial issue, or an unknown patron or category are refused without writes.
 5. **The mobile transport on the screens.** Its boxes appear only when the library has a channel to the phone (item 15), as Koha's form shows the SMS column only with `SMSSendDriver`. Until then a preference keeps its SMS transport when the form saves it, so a preference the switch brought is not lost.
 6. **Screens.** The patron's form (`/equipe/leitores/{id}/avisos`), the OPAC account (`/conta/avisos`) and each category's row on the "Notices" screen (`/equipe/admin/avisos/vencimento`) show the six messages, each a box with its transports, digest and days under it.
 7. **The hold notice** follows the patron's "hold waiting" preference, in place of the category's choice of e-mail and print of [notices](notices.md), item 23. E-mail goes to the patron's address. The mobile transport goes to the patron's mobile number (item 14). A transport the patron cannot get (e-mail without an address, mobile without a number) is skipped, and the patron gets one printed notice in its place, however many are skipped, as Koha prints the `HOLD` letter (`_koha_notify_reserve`). A patron with no preference gets no notice.
