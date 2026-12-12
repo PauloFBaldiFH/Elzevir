@@ -1,0 +1,38 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("library-images-title") }}{% endblock %}
+{% block content %}
+<div class="print-settings">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+<p class="form-hint">{{ t.get("library-images-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<p class="print-new"><a class="currency-link" href="/equipe/etiquetas/imagens/nova">{{ t.get("library-images-new") }}</a> <span class="currency-name">{{ count }}</span></p>
+{% if rows.is_empty() %}
+<p class="currency-empty">{{ t.get("library-images-empty") }}</p>
+{% else %}
+<table class="currency-table print-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("library-images-picture") }}</th>
+    <th scope="col">{{ t.get("print-settings-name") }}</th>
+    <th scope="col">{{ t.get("library-images-kind") }}</th>
+    <th scope="col">{{ t.get("library-images-pixels-title") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("library-images-size") }}</th>
+    <th scope="col">{{ t.get("print-settings-state") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <td><img class="print-image-thumb" src="{{ row.file }}" alt="" loading="lazy"></td>
+    <th scope="row"><a href="{{ row.url }}">{{ row.name }}</a></th>
+    <td>{{ row.kind }}</td>
+    <td>{{ row.pixels }}</td>
+    <td class="currency-rate">{{ row.size }}</td>
+    <td>{% if row.retired %}<span class="currency-state state-archived">{{ t.get("print-settings-retired") }}</span>{% else %}<span class="currency-state">{{ t.get("print-settings-in-use") }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}

@@ -121,6 +121,7 @@ mod patron_sheet;
 mod patrons;
 mod pill_loans;
 mod print_adjustments;
+mod print_images;
 mod print_notices;
 mod print_preview;
 mod print_sheets;
