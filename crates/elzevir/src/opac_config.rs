@@ -43,6 +43,10 @@ pub(crate) struct OpacSection {
     /// Whether patrons share their lists by link (Koha: `OpacAllowSharingPrivateLists`,
     /// off by default).
     list_sharing: Option<bool>,
+    /// How many latest issues of each subscription the OPAC record shows, 1 to 100; 3
+    /// when absent (docs/specs/serials/history-and-alerts.md, item 5; Koha:
+    /// `OPACSerialIssueDisplayCount`).
+    serial_issue_count: Option<u8>,
 }
 
 /// Self-registration as configured; the server finds the names when it starts (item 35).
@@ -68,6 +72,12 @@ type OpacSettings = (
 );
 
 impl OpacSection {
+    /// `serial_issue_count` as written, checked by the caller (history-and-alerts.md,
+    /// item 5).
+    pub(crate) const fn serial_issue_count(&self) -> Option<u8> {
+        self.serial_issue_count
+    }
+
     /// What is on, or what is wrong; `has_mail` says whether a mail server is configured.
     pub(crate) fn settings(&self, has_mail: bool) -> Result<OpacSettings, String> {
         Ok((

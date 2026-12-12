@@ -35,11 +35,6 @@ use serde::Deserialize;
 /// Issues of the preview the page shows (item 24.3).
 const PREVIEW_ROWS: usize = 12;
 
-/// Latest issues the page shows unless the subscription sets its own count
-/// (receiving.md, item 27; history-and-alerts.md, item 5; Koha's
-/// `StaffSerialIssueDisplayCount` default).
-const LATEST_ISSUES: usize = 3;
-
 /// What the page reads.
 pub(super) struct Read {
     pub(super) line: SubscriptionLine,
@@ -392,7 +387,17 @@ async fn shown_page(
     };
     let t = &state.inner.i18n;
     let settings = found.line.subscription.draft.history;
-    let latest_count = settings.staff_count.map_or(LATEST_ISSUES, usize::from);
+    // The subscription's own count, else `[serials] staff_issue_count` (receiving.md,
+    // item 27; history-and-alerts.md, item 5).
+    let latest_count = usize::from(
+        state
+            .inner
+            .config
+            .issue_counts
+            .staff
+            .or_own(settings.staff_count)
+            .get(),
+    );
     let latest = all_issues.get(..latest_count).unwrap_or(&all_issues);
     let issue_count = u64::try_from(all_issues.len()).unwrap_or(u64::MAX);
     let subscription = &found.line.subscription;
