@@ -351,6 +351,7 @@ fn send(library: &Library, id: SubscriptionId, step: &Step, carry_notes: bool) {
     };
     let command = if step.was == "new" {
         IssueCommand::Change {
+            at: None,
             subscription: id,
             changes: Vec::new(),
             skipped: step.skip,
@@ -380,6 +381,7 @@ fn send(library: &Library, id: SubscriptionId, step: &Step, carry_notes: bool) {
             IssueAction::Edit(edit)
         };
         IssueCommand::Change {
+            at: None,
             subscription: id,
             changes: vec![IssueChange {
                 issue: issue.id,

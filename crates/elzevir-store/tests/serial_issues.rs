@@ -144,6 +144,7 @@ fn change_one(
     skipped: u8,
 ) -> Result<Option<IssueId>, IssueRefusal> {
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![IssueChange {
             issue: target.id,
@@ -224,6 +225,7 @@ fn notes_stay_behind_unless_carried_and_skipped_issues_move_only_the_numbers() {
     let mut arrived = edit("No. 1", first.planned, IssueState::Arrived);
     arrived.note = Some("Atrasou".to_owned());
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![IssueChange {
             issue: first.id,
@@ -280,6 +282,7 @@ fn issues_of_one_change_are_applied_in_the_order_listed() {
         .find(|issue| issue.state == IssueState::Arrived)
         .unwrap();
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![
             IssueChange {
@@ -338,6 +341,7 @@ fn a_change_is_refused_whole_with_every_reason() {
     let mut long = edit("No. 1", arrived.published, IssueState::Arrived);
     long.published_on = Some("p".repeat(256));
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![
             IssueChange {
@@ -400,6 +404,7 @@ fn unknown_stale_repeated_and_second_expected_issues_are_refused() {
         send(
             &library,
             IssueCommand::Change {
+                at: None,
                 subscription: id,
                 changes,
                 skipped,
@@ -610,6 +615,7 @@ fn generate(
     planned_today: bool,
 ) -> Result<IssueId, IssueRefusal> {
     let command = IssueCommand::Generate {
+        at: None,
         subscription: id,
         generate,
         skipped: 0,
@@ -666,6 +672,7 @@ fn deleting_in_a_change_takes_the_number_off_the_lists_and_predicts_from_the_for
     let first = in_state(&library, id, IssueState::Arrived).remove(0);
     let current = expected(&library, id);
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![
             IssueChange {
@@ -714,6 +721,7 @@ fn a_deleted_expected_issue_needs_its_published_date_in_a_dated_change() {
     let id = subscribe(&library, MONTHLY);
     let current = expected(&library, id);
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![IssueChange {
             issue: current.id,
@@ -870,6 +878,7 @@ fn a_change_adds_its_unexpected_issue_after_the_others_or_writes_nothing() {
     let id = subscribe(&library, MONTHLY);
     let current = expected(&library, id);
     let change = |added: IssueEdit, number: &str| IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![IssueChange {
             issue: current.id,
@@ -922,6 +931,7 @@ fn a_change_adds_its_unexpected_issue_after_the_others_or_writes_nothing() {
     assert_eq!(lists(&library, id).0, "No. 1; Suplemento");
     // Alone, the added line is a change too.
     let only = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: Vec::new(),
         skipped: 0,

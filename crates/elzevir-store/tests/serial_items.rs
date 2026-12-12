@@ -168,6 +168,7 @@ fn receive(
 ) -> Result<(IssueId, Option<IssueId>, MadeItems), IssueRefusal> {
     let current = expected(library, id);
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![IssueChange {
             issue: current.id,
@@ -282,6 +283,7 @@ fn an_arrived_issue_makes_its_copies_counting_barcodes_on() {
     // Received again, the issue has its Items and makes none.
     let again = received(vec![block(ItemsFor::Listed(issue), Some("x1"), 1)]);
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![IssueChange {
             issue,
@@ -509,6 +511,7 @@ fn the_previous_issue_is_found_after_each_listed_issue_before_any_item_is_made()
     ]);
     items.previous_loanable = true;
     let command = IssueCommand::Change {
+        at: None,
         subscription: id,
         changes: vec![arrive(&late, "No. 2"), arrive(&next, "No. 3")],
         skipped: 0,

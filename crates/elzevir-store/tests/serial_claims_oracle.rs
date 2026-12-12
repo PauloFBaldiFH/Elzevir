@@ -430,6 +430,7 @@ fn prepare(library: &Library, id: SubscriptionId, subscription: &KohaSubscriptio
     let [first] = issues(library, id).try_into().unwrap();
     if subscription.state != IssueState::Expected || !subscription.note.is_empty() {
         let command = IssueCommand::Change {
+            at: None,
             subscription: id,
             changes: vec![IssueChange {
                 issue: first.id,
