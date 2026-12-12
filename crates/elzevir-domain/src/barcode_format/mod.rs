@@ -66,6 +66,9 @@ pub enum AutomaticRefusal {
     NoPrefix,
     /// EAN-13 past `999999999999`, which has no next barcode (item 7).
     Exhausted,
+    /// Every barcode tried after the format's next one was taken, up to
+    /// [`crate::barcode::MAX_BARCODE_TRIES`] (item 9).
+    AllTaken,
 }
 
 /// The barcode `format` gives an Item saved without one on `today` (the library's date),

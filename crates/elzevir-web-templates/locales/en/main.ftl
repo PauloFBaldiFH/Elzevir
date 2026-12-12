@@ -4081,6 +4081,33 @@ edit-error-authority-link = The control number of an approved authority record i
 suggest-sources = Search “{ $name }” in the authority sources
 authority-sources-close = Close the authority sources
 
+## The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
+tool-catalog-settings = Catalog settings
+catalog-settings-title = Catalog settings
+catalog-settings-intro = How the catalog works for every staff member. Each change applies to the next save.
+catalog-settings-barcode = Automatic barcodes
+catalog-settings-barcode-hint = A new Item saved with an empty barcode gets one in this format. A typed barcode is always kept.
+catalog-settings-from-file = The format now comes from elzevir.toml ({ $format }). Saving here replaces it.
+barcode-format-off = Off
+barcode-format-off-hint = Staff type each barcode, as Koha does by default.
+barcode-format-incremental = Incremental
+barcode-format-incremental-hint = The highest barcode made of digits, plus one: 1, 2, 3.
+barcode-format-annual = Annual
+barcode-format-annual-hint = The year, a hyphen and a number that starts again each year: 2026-0001.
+barcode-format-branch = Branch, year and month
+barcode-format-branch-hint = The home branch's barcode prefix, the year and month, and a number shared by the branches that starts again each month: CENTRO26120001.
+barcode-format-ean13 = EAN-13
+barcode-format-ean13-hint = Thirteen digits, the last one a check digit, counting on from the highest valid one.
+catalog-settings-next = Next barcode: { $barcode }
+catalog-settings-next-none = No barcode is made.
+catalog-settings-next-no-prefix = No branch has a barcode prefix yet, so this format cannot make a barcode.
+catalog-settings-next-exhausted = No EAN-13 barcode is left after the highest one.
+catalog-settings-next-all-taken = Every barcode tried after the next one is taken.
+catalog-settings-save = Save
+catalog-settings-saved = Catalog settings saved.
+catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
+catalog-settings-error-format = Choose one of the formats.
+
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance
 appearance-title = Appearance

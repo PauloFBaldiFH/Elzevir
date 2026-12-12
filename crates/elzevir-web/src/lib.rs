@@ -28,6 +28,7 @@ mod capture_station;
 mod card_summary;
 mod carousel_settings;
 mod catalog;
+mod catalog_settings;
 mod checkout_slip;
 mod circulation;
 mod circulation_rules;
@@ -344,6 +345,8 @@ pub struct AppState {
     /// outside cover sources that are on (covers.md, item 12).
     policy: axum::http::HeaderValue,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
+    /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
+    catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     serials: Option<Arc<dyn elzevir_app::serials::SerialSettings>>,
     subscriptions: Option<Arc<dyn elzevir_app::subscriptions::Subscriptions>>,
     /// A subscription's issues (docs/specs/serials/receiving.md).
@@ -437,6 +440,7 @@ impl AppState {
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
             appearance: None,
+            catalog_settings: None,
             serials: None,
             subscriptions: None,
             serial_issues: None,
@@ -806,6 +810,18 @@ impl AppState {
     ) -> Self {
         appearance::refresh(&self, &*appearance);
         self.appearance = Some(appearance);
+        self
+    }
+
+    /// Connects the catalog settings (docs/specs/catalog/automatic-barcodes.md, items 16
+    /// to 18). Without them `elzevir.toml` gives the barcode format and the settings page
+    /// answers 404.
+    #[must_use]
+    pub fn with_catalog_settings(
+        mut self,
+        settings: Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>,
+    ) -> Self {
+        self.catalog_settings = Some(settings);
         self
     }
 
@@ -1194,9 +1210,15 @@ fn board_routes() -> Router<AppState> {
         .route("/equipe/mural/{id}/remover", post(board::remove_note))
 }
 
-/// The appearance page (docs/specs/interface/appearance.md, item 6).
+/// The appearance page (docs/specs/interface/appearance.md, item 6) and the catalog
+/// settings page (docs/specs/catalog/automatic-barcodes.md, item 17), the library's
+/// settings kept in the database.
 fn appearance_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/admin/catalogo",
+            get(catalog_settings::form).post(catalog_settings::save),
+        )
         .route(
             "/equipe/admin/aparencia",
             get(appearance::form).post(appearance::save),

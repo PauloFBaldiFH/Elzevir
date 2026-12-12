@@ -829,6 +829,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
+        .with_catalog_settings(Arc::clone(store) as _)
 }
 
 fn web_app(
