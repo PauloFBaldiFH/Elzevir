@@ -790,3 +790,48 @@ fn the_item_grid_can_offer_new_items_to_a_label_batch() {
         "{cataloguer}"
     );
 }
+
+#[test]
+fn a_batch_prints_from_a_chosen_position_with_a_preview_and_a_report() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, page, _) = batch_with(address, &session, "FICT-E1 FICT-E2 FICT-E3");
+    let print = format!("{batch}/impressao");
+    assert!(page.contains(&format!("<a class=\"currency-link\" href=\"{print}\">")));
+
+    let form = request(address, "GET", &print, &session, "");
+    assert_status(&form, 200);
+    // The factory design and sheet are the defaults, so they are chosen.
+    assert!(form.contains("selected>Spine label</option>"), "{form}");
+    assert!(form.contains("selected>A4, 65 labels</option>"));
+    assert!(form.contains("<option value=\"\" selected>None</option>"));
+    assert_eq!(form.matches("name=\"inicio\"").count(), 65);
+    assert!(form.contains("value=\"1\" checked>"));
+    assert!(form.contains("Items: 3. Labels: 3. Pages: 1."));
+    assert!(form.contains("<svg"), "the first page is drawn");
+    assert!(form.contains("Every label prints as the design asks."));
+
+    // From position 64 the third Item starts a second page; the positions before are used.
+    let later = request(address, "GET", &format!("{print}?inicio=64"), &session, "");
+    assert!(later.contains("Items: 3. Labels: 3. Pages: 2."));
+    assert_eq!(later.matches("label-print-position is-used").count(), 63);
+    assert!(later.contains("value=\"64\" checked>"));
+    // A position past the sheet starts at the first.
+    let past = request(address, "GET", &format!("{print}?inicio=66"), &session, "");
+    assert!(past.contains("value=\"1\" checked>"));
+
+    assert_status(
+        &request(
+            address,
+            "GET",
+            &format!("{LIST}/999/impressao"),
+            &session,
+            "",
+        ),
+        404,
+    );
+    let labels = sign_in(address, "labels");
+    assert_status(&request(address, "GET", &print, &labels, ""), 403);
+}
