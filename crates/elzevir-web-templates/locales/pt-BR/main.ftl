@@ -1040,6 +1040,7 @@ label-print-adjustment = Ajuste da impressora
 label-print-no-adjustment = Nenhum
 label-print-start = Posição inicial
 label-print-start-hint = As posições antes da escolhida contam como já usadas, para que uma folha usada em parte possa voltar à impressora.
+label-print-pdf = Baixar PDF
 label-print-preview = Primeira página
 label-print-summary = Itens: { $items }. Etiquetas: { $labels }. Páginas: { $pages }.
 label-print-report = Relatório da impressão
