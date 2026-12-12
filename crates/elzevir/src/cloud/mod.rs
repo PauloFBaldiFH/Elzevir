@@ -391,6 +391,11 @@ pub(crate) enum Action {
         binding: String,
         folder: PathBuf,
     },
+    ConfigureWebdav {
+        endpoint: String,
+        username: String,
+        password: String,
+    },
     DailyWebdav {
         binding: String,
         enabled: bool,
@@ -446,7 +451,11 @@ impl std::fmt::Debug for Action {
 }
 impl Drop for Action {
     fn drop(&mut self) {
-        if let Self::Answer { value, .. } = self {
+        if let Self::Answer { value, .. }
+        | Self::ConfigureWebdav {
+            password: value, ..
+        } = self
+        {
             value.zeroize();
         }
     }
@@ -464,6 +473,16 @@ pub(crate) fn execute(
         } => {
             require_limited_account()?;
             return crate::object_storage::recover_copy(directory, id, binding, folder);
+        }
+        Action::ConfigureWebdav {
+            endpoint,
+            username,
+            password,
+        } => {
+            require_limited_account()?;
+            return crate::object_storage::configure_initial(
+                directory, endpoint, username, password,
+            );
         }
         Action::DailyWebdav { binding, enabled } => {
             require_limited_account()?;
@@ -504,6 +523,7 @@ fn execute_with(
 ) -> Result<(), String> {
     match action {
         Action::RecoverObject { .. }
+        | Action::ConfigureWebdav { .. }
         | Action::DailyWebdav { .. }
         | Action::StoreObject { .. }
         | Action::SendGroup { .. }
@@ -1136,6 +1156,15 @@ pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Act
             id: id.clone(),
             binding: binding.clone(),
             folder: folder.into(),
+        },
+        Panel::ConfigureWebdav {
+            endpoint,
+            username,
+            password,
+        } => Action::ConfigureWebdav {
+            endpoint: endpoint.clone(),
+            username: username.clone(),
+            password: password.as_str().to_owned(),
         },
         Panel::DailyWebdav {
             binding, enabled, ..

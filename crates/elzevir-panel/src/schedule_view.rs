@@ -64,7 +64,13 @@ pub(super) fn edit(panel: &mut Panel, id: u128, pause: bool) {
 fn daily_action(panel: &Panel) -> Option<Operation> {
     let ops = &sample(panel).filter(|s| online(s))?.operations;
     ops.keep?;
-    let (destination, binding) = ops.object_destination.clone()?;
+    let Some((destination, binding)) = ops.object_destination.clone() else {
+        return Some(Operation::Cloud(CloudOperation::ConfigureWebdav {
+            endpoint: String::new(),
+            username: String::new(),
+            password: zeroize::Zeroizing::default(),
+        }));
+    };
     Some(Operation::Cloud(CloudOperation::DailyWebdav {
         destination,
         binding,
@@ -83,11 +89,9 @@ pub(super) fn review_daily(panel: &mut Panel) {
 
 pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
     match op {
-        Operation::Cloud(CloudOperation::DailyWebdav { .. })
-            if daily_action(panel).as_ref() != Some(op) =>
-        {
-            Some("dav-changed")
-        }
+        Operation::Cloud(
+            CloudOperation::DailyWebdav { .. } | CloudOperation::ConfigureWebdav { .. },
+        ) if daily_action(panel).as_ref() != Some(op) => Some("dav-changed"),
         Operation::Policy { .. } if policy(panel).as_ref() != Some(op) => Some("schedule-reopen"),
         Operation::Cloud(cloud @ CloudOperation::Plan { id, .. }) if !id.is_empty() => {
             let current = sample(panel)
@@ -514,6 +518,38 @@ mod tests {
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
         crate::cloud_view::choose_connection(&mut panel, 1);
         assert!(panel.form.is_none());
+    }
+
+    #[test]
+    fn initial_webdav_setup_requires_https_and_expires_when_an_account_appears() {
+        let mut panel = observed(CloudView::default());
+        live(&mut panel)
+            .unwrap()
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .operations
+            .keep = Some(7);
+        review_daily(&mut panel);
+        panel.form.as_mut().unwrap().values = vec![
+            "http://example.org/files".into(),
+            "library".into(),
+            "fixture".into(),
+        ];
+        panel.submit_form();
+        assert_eq!(panel.form.as_ref().unwrap().notice, Some("dav-required"));
+        assert!(panel.diagnostics.requested.is_none());
+        panel.form.as_mut().unwrap().values[0] = "https://example.org/files".into();
+        live(&mut panel)
+            .unwrap()
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .operations
+            .object_destination = Some(("Other".into(), "other".into()));
+        panel.submit_form();
+        assert_eq!(panel.access_notice, Some("dav-changed"));
+        assert!(panel.diagnostics.requested.is_none());
     }
 
     #[test]
