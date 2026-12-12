@@ -575,7 +575,8 @@ impl Marks {
                 // An adjustment's or a design's problems never come from this form.
                 FieldProblem::TrayTooLong
                 | FieldProblem::Adjustment(_)
-                | FieldProblem::Design(_) => {
+                | FieldProblem::Design(_)
+                | FieldProblem::Card(_) => {
                     marks.notice = Some(text);
                     continue;
                 }

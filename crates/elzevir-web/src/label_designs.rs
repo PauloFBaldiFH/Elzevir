@@ -211,7 +211,8 @@ impl Marks {
                         // A sheet's or an adjustment's problems never come from this form.
                         FieldProblem::TrayTooLong
                         | FieldProblem::Geometry(_)
-                        | FieldProblem::Adjustment(_) => marks.notice = Some(text),
+                        | FieldProblem::Adjustment(_)
+                        | FieldProblem::Card(_) => marks.notice = Some(text),
                     }
                 }
                 marks

@@ -1891,6 +1891,29 @@ library-image-error-not-an-image = The file is not a PNG or JPEG image, or it is
 library-image-error-pixels = The image is { $width } × { $height } pixels; it may have at most 4,000 each way.
 library-image-error-unknown = This image does not exist any more.
 library-image-error-too-many = The library keeps 50 images already, retired ones included. Delete one before adding another.
+library-images-designs = Card designs
+library-images-used-by = { $designs ->
+    [0] No card design places it.
+    [one] One card design places it.
+   *[other] { $designs } card designs place it.
+}
+library-image-error-in-use = { $designs ->
+    [one] A card design places this image, so it cannot be deleted. Retire it instead, or remove it from the design first.
+   *[other] { $designs } card designs place this image, so it cannot be deleted. Retire it instead, or remove it from the designs first.
+}
+card-design-factory-patron_card = Patron card
+card-design-error-no-elements = A card design needs at least one element.
+card-design-error-too-many-elements = A card design has at most 20 elements.
+card-design-error-too-many-of-kind = A card design has at most 12 text elements, one barcode and 4 images.
+card-design-error-range = A number is outside its range.
+card-design-error-length = A length is negative or longer than 1 metre, or a width or height is zero.
+card-design-error-no-parts = A text element needs at least one part.
+card-design-error-too-many-parts = A text element has at most 6 parts.
+card-design-error-fixed-text = A fixed text needs 1 to 200 characters.
+card-design-error-image-retired = That image is retired; bring it back to place it on a design.
+card-design-error-unknown = This card design does not exist any more.
+card-design-error-sheet-kind = A card design's preferred sheet must be a cards sheet.
+card-design-error-field = An additional field is not printed on cards or does not exist any more.
 label-batches-title = Batches
 label-batches-hint = A batch keeps Items to print their labels later: the books catalogued this week, a donation, a shelf being relabelled. Building and printing batches needs the cataloguing permission.
 label-batches-new = New batch
