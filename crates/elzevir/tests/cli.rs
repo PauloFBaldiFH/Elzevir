@@ -321,6 +321,8 @@ fn koha_preferences_become_an_elzevir_toml() {
         ('LibraryName','Biblioteca Pública de Exemplo',NULL,NULL,'Free'),\
         ('OpacResetPassword','1',NULL,NULL,'YesNo'),\
         ('OPACBaseURL','https://opac.example.org/',NULL,NULL,'Free'),\
+        ('OpacAllowSharingPrivateLists','1',NULL,NULL,'YesNo'),\
+        ('OpacAllowPublicListCreation','1',NULL,NULL,'YesNo'),\
         ('OPACUserCSS','#logo { display: none; }\\n',NULL,NULL,'free'),\
         ('SMSSendPassword','fictícia',NULL,NULL,'free'),\
         ('dateformat','us','metric|us|iso|dmydot','','Choice'),\
@@ -344,6 +346,7 @@ fn koha_preferences_become_an_elzevir_toml() {
         "[opac]",
         "address = \"https://opac.example.org\"",
         "password_reset = false",
+        "list_sharing = true",
         "[koha_legacy]",
         "OPACUserCSS = \"#logo { display: none; }\\n\"",
         "LocalPreference = \"x\"",
@@ -359,7 +362,9 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(!toml.contains("fictícia"));
     let report = text(&output.stderr);
     for line in [
-        "system preferences: 12 read, 2 at Koha's default left out, 7 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "system preferences: 14 read, 3 at Koha's default left out, 8 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "  OpacAllowSharingPrivateLists -> [opac] list_sharing",
+        "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists",
         "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
         "not from Koha 26.05: LocalPreference",
         "not copied: SMSSendPassword",
