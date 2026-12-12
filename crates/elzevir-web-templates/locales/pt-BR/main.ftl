@@ -986,6 +986,7 @@ label-batch-item-type = Tipo de material
 label-batch-branch = Unidade de origem
 label-batch-pages = Páginas do lote
 label-batch-add-to = Adicionar a um lote de etiquetas
+label-batch-add-new-items = Adicionar os exemplares novos a um lote de etiquetas
 label-batch-choose-items = { $count ->
     [0] Nenhum exemplar será adicionado.
     [one] { $count } exemplar será adicionado ao fim do lote.

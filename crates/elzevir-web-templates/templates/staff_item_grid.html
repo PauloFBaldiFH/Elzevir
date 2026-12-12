@@ -15,6 +15,7 @@
   </div>
   {% if let Some(suggestion) = suggestion %}<p class="form-hint grid-suggestion">{{ t.get("items-suggested-call-number") }} <strong>{{ suggestion.call_number }}</strong> ({{ t.get("items-suggested-entry") }} {{ suggestion.entry }})</p>{% endif %}
   <p class="grid-alert" role="alert" hidden></p>
+  {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
   {% if can_delete %}<div class="grid-delete" role="alertdialog" data-not-saved="{{ t.get("items-delete-not-saved") }}" data-pending="{{ t.get("items-delete-pending") }}" hidden>
     <span>{{ t.get("items-delete-question") }} <strong class="grid-delete-label"></strong></span>
     <span class="form-hint">{{ t.get("items-delete-hint") }}</span>

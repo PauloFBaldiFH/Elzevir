@@ -776,3 +776,17 @@ fn the_ways_in_offer_their_items_to_a_chosen_or_new_batch() {
         "<form method=\"get\" action=\"/equipe/etiquetas/lotes/adicionar\" class=\"item-batch-labels\">\n    <input type=\"hidden\" name=\"item\" value=\"2\"><input type=\"hidden\" name=\"item\" value=\"1\">"
     ), "{report}");
 }
+
+#[test]
+fn the_item_grid_can_offer_new_items_to_a_label_batch() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let grid = "/equipe/acervo/instancia/1/exemplares";
+    let cataloguer = request(address, "GET", grid, &sign_in(address, "cataloguer"), "");
+    assert_status(&cataloguer, 200);
+    assert!(
+        cataloguer.contains("<p class=\"grid-label-batch\" hidden><a href=\"/equipe/etiquetas/lotes/adicionar\">Add the new Items to a label batch</a></p>"),
+        "{cataloguer}"
+    );
+}

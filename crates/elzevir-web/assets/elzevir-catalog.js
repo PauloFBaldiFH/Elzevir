@@ -2312,6 +2312,15 @@ class ItemGridElement extends HTMLElement {
     alert.hidden = false;
   }
 
+  // The Items a save created are offered to a label batch (labels.md, item 56).
+  offerLabels(created) {
+    const offer = this.querySelector(".grid-label-batch");
+    if (!offer) return;
+    offer.hidden = created.length === 0;
+    const items = created.map((id) => `item=${encodeURIComponent(id)}`).join("&");
+    offer.querySelector("a").href = `/equipe/etiquetas/lotes/adicionar?${items}`;
+  }
+
   async save() {
     // A row still waiting for a scan is not sent.
     for (const row of this.body.querySelectorAll("tr[data-auto]")) {
@@ -2325,6 +2334,7 @@ class ItemGridElement extends HTMLElement {
     }
     for (const row of this.querySelectorAll("tr.invalid")) row.classList.remove("invalid");
     this.querySelector(".grid-alert").hidden = true;
+    this.offerLabels([]);
     if (sent.length === 0) return;
     const rows = sent.map((row) => {
       const object = { id: row.dataset.id ? Number(row.dataset.id) : null };
@@ -2349,13 +2359,16 @@ class ItemGridElement extends HTMLElement {
     if (response.ok) {
       const answer = await response.json();
       this.dataset.version = String(answer.version);
+      const created = [];
       sent.forEach((row, index) => {
         row.dataset.id = String(answer.ids[index]);
+        if (row.classList.contains("row-new")) created.push(row.dataset.id);
         row.classList.remove("row-new", "row-changed");
         for (const cell of this.cells(row)) cell.dataset.orig = this.value(cell);
       });
       this.saved = true;
       this.alert(this.dataset.saved);
+      this.offerLabels(created);
       return;
     }
     if (response.status === 409) {
