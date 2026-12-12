@@ -17,10 +17,6 @@ use super::{cut, integer};
 /// Koha's state 6, which deletes the issue rather than naming a state.
 const DELETED: i64 = 6;
 
-/// The columns of `subscriptionhistory` that come with task 10.5, listed by the report
-/// when they hold a value (item 24.4).
-const HISTORY_LATER: [&str; 4] = ["histstartdate", "histenddate", "opacnote", "librariannote"];
-
 /// A row of `serial` as the dump has it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KohaSerialRow {
@@ -59,8 +55,14 @@ pub struct KohaHistoryRow {
     pub received: String,
     /// `missinglist`, trimmed.
     pub missing: String,
-    /// The columns of [`HISTORY_LATER`] that hold a value.
-    pub later: Vec<&'static str>,
+    /// `histstartdate`.
+    pub start: Option<Date>,
+    /// `histenddate`.
+    pub end: Option<Date>,
+    /// `opacnote`, trimmed.
+    pub public_note: Option<String>,
+    /// `librariannote`, trimmed.
+    pub staff_note: Option<String>,
 }
 
 /// A row of `serialitems`: an Item of an issue.
@@ -110,6 +112,31 @@ pub struct KohaIssues {
     pub received: String,
     /// The missing list, as Koha wrote it.
     pub missing: String,
+    /// The history's dates and notes (docs/specs/serials/history-and-alerts.md, item 14).
+    #[serde(default)]
+    pub history: KohaHistoryExtras,
+}
+
+/// The dates and notes of a Koha subscription's history, the notes cut to the length
+/// Elzevir keeps (docs/specs/serials/history-and-alerts.md, item 14).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaHistoryExtras {
+    /// `histstartdate`.
+    pub start: Option<Date>,
+    /// `histenddate`.
+    pub end: Option<Date>,
+    /// `opacnote`.
+    pub public_note: Option<String>,
+    /// `librariannote`.
+    pub staff_note: Option<String>,
+}
+
+impl KohaHistoryExtras {
+    /// Whether it holds anything to write.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
 }
 
 /// Why a Koha issue does not come (item 24.2).
@@ -138,8 +165,9 @@ pub struct IssuesRead {
     pub unnumbered: usize,
     /// Issues with routing notes, which come with task 10.7, by `serialid`.
     pub routing_notes: Vec<u64>,
-    /// Subscriptions whose history has dates or notes, which come with task 10.5.
-    pub history_later: Vec<(u64, Vec<&'static str>)>,
+    /// Histories with a note cut to the length Elzevir keeps
+    /// (docs/specs/serials/history-and-alerts.md, item 14).
+    pub shortened_notes: usize,
     /// Items linked to an issue that does not come, by `itemnumber`.
     pub unlinked_items: Vec<u64>,
 }
@@ -182,10 +210,10 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             subscription,
             received: text(row, "recievedlist").unwrap_or_default(),
             missing: text(row, "missinglist").unwrap_or_default(),
-            later: HISTORY_LATER
-                .into_iter()
-                .filter(|column| text(row, column).is_some())
-                .collect(),
+            start: date(text(row, "histstartdate").as_deref()),
+            end: date(text(row, "histenddate").as_deref()),
+            public_note: text(row, "opacnote"),
+            staff_note: text(row, "librariannote"),
         });
     }
 }
@@ -246,14 +274,18 @@ impl KohaPlan {
             if !subscriptions.contains(&history.subscription) {
                 continue;
             }
-            if !history.later.is_empty() {
-                read.history_later
-                    .push((history.subscription, history.later.clone()));
-            }
             // A subscription with a history but no issue still brings its lists.
             let group = group(&mut groups, history.subscription);
             group.received.clone_from(&history.received);
             group.missing.clone_from(&history.missing);
+            let mut shortened = false;
+            group.history = KohaHistoryExtras {
+                start: history.start,
+                end: history.end,
+                public_note: kept(history.public_note.as_ref(), MAX_NOTE_CHARS, &mut shortened),
+                staff_note: kept(history.staff_note.as_ref(), MAX_NOTE_CHARS, &mut shortened),
+            };
+            read.shortened_notes += usize::from(shortened);
         }
         (groups.into_values().collect(), read)
     }
@@ -266,6 +298,7 @@ fn group(groups: &mut BTreeMap<u64, KohaIssues>, subscription: u64) -> &mut Koha
         issues: Vec::new(),
         received: String::new(),
         missing: String::new(),
+        history: KohaHistoryExtras::default(),
     })
 }
 

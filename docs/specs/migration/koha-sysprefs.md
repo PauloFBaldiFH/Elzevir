@@ -925,7 +925,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `DisplayPublishedDate` | `1` | Outside v1: Serials are outside v1. |
-| `OPACSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
+| `OPACSerialIssueDisplayCount` | `3` | **`[opac] serial_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
 | `PreserveSerialNotes` | `1` | **`[serials] carry_notes`**. See docs/specs/serials/receiving.md, item 20. |
 | `RenewSerialAddsSuggestion` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingListAddReserves` | `0` | Outside v1: Serials are outside v1. |
@@ -933,7 +933,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SerialsDefaultEmailAddress` | (empty) | **`[serials] claims_from`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsDefaultReplyTo` | (empty) | **`[serials] claims_reply_to`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsSearchResultsLimit` | (empty) | Outside v1: Serials are outside v1. |
-| `StaffSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
+| `StaffSerialIssueDisplayCount` | `3` | **`[serials] staff_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
 | `SubscriptionDuplicateDroppedInput` | (empty) | Outside v1: Serials are outside v1. |
 | `SubscriptionHistory` | `simplified` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
 | `makePreviousSerialAvailable` | `0` | **`[serials] previous_issue_loanable`**. See docs/specs/serials/receiving.md, item 23. |

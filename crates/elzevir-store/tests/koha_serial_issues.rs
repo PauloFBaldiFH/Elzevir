@@ -14,7 +14,9 @@ use elzevir_app::serial_issues::{
     IssueCommand, IssueOutput, IssueRefusal, IssuesSwitched, SerialIssues,
 };
 use elzevir_app::serials::SerialCommand;
-use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionId, SubscriptionOutput};
+use elzevir_app::subscriptions::{
+    SubscriptionCommand, SubscriptionId, SubscriptionOutput, Subscriptions,
+};
 use elzevir_domain::catalog::MatchRule;
 use elzevir_domain::serial::receiving::{IssueState, Missing};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -67,7 +69,7 @@ CREATE TABLE `subscriptionhistory` (`subscriptionid` int, `histstartdate` date,
   `histenddate` date, `missinglist` longtext, `recievedlist` longtext, `opacnote` text,
   `librariannote` text);
 INSERT INTO `subscriptionhistory` VALUES
-  (1,'2026-01-15',NULL,'No. 2','No. 1; No. 3',NULL,NULL);
+  (1,'2026-01-15','2026-12-31','No. 2','No. 1; No. 3','Na hemeroteca.','Doação fictícia.');
 ";
 
 fn the_plan() -> KohaPlan {
@@ -212,6 +214,14 @@ fn koha_issues_come_with_their_items_and_lists() {
         (lists.received.as_str(), lists.missing.as_str()),
         ("No. 1; No. 3", "No. 2")
     );
+    // The history's dates and notes come too (history-and-alerts.md, item 14).
+    let history = store.subscription_history(subscription).unwrap().unwrap();
+    assert_eq!(
+        (history.start, history.end),
+        (Some(date(2026, 1, 15)), Some(date(2026, 12, 31)))
+    );
+    assert_eq!(history.public_note.as_deref(), Some("Na hemeroteca."));
+    assert_eq!(history.staff_note.as_deref(), Some("Doação fictícia."));
     // Koha's numbers stay at the edge, kind 19.
     let keys: Vec<String> = db
         .prepare("SELECT koha_key FROM koha_keys WHERE kind = 19 ORDER BY local_id")
