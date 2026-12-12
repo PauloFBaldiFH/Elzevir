@@ -71,6 +71,16 @@ impl OutsideSource {
         }
     }
 
+    /// The source of the addresses it gives, for the two the reader's browser loads.
+    #[must_use]
+    pub const fn link_source(self) -> Option<LinkSource> {
+        match self {
+            Self::OpenLibrary | Self::InternetArchive => None,
+            Self::Google => Some(LinkSource::Google),
+            Self::Amazon => Some(LinkSource::Amazon),
+        }
+    }
+
     /// The source `name` names, if any.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {

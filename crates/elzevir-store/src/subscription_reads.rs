@@ -2,7 +2,7 @@
 //! Reading serial subscriptions back from SQLite (docs/specs/serials/subscriptions.md,
 //! items 13 to 19).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU16;
 
 use elzevir_app::serials::{FrequencyId, PatternId};
@@ -212,6 +212,23 @@ pub(crate) fn read_subscriptions_of(
         complete(connection, one)?;
     }
     Ok(found)
+}
+
+/// How many subscriptions each of `instances` has; those with none are left out.
+pub(crate) fn read_subscription_counts(
+    connection: &Connection,
+    instances: &[InstanceId],
+) -> rusqlite::Result<BTreeMap<InstanceId, usize>> {
+    let mut statement =
+        connection.prepare_cached("SELECT count(*) FROM subscriptions WHERE instance_id = ?1")?;
+    let mut counts = BTreeMap::new();
+    for &instance in instances {
+        let count: i64 = statement.query_row([instance.0], |row| row.get(0))?;
+        if let Ok(count @ 1..) = usize::try_from(count) {
+            counts.insert(instance, count);
+        }
+    }
+    Ok(counts)
 }
 
 /// The index document of subscription `id`, if it exists (item 20.2).

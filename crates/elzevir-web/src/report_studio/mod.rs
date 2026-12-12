@@ -137,8 +137,11 @@ fn screen<'a>(
                 let (label, ids) = match relation {
                     WorkRelation::Subject => ("studio-has-any-subject", "studio-subject-ids"),
                     WorkRelation::Agent => ("studio-has-any-agent", "studio-agent-ids"),
+                    WorkRelation::PrimaryAgent => {
+                        ("studio-has-any-primary-agent", "studio-agent-ids")
+                    }
                 };
-                (relation.name(), label, ids)
+                (relation.name(), relation.target().name(), label, ids)
             })
             .collect(),
         comparisons: IntegerComparison::ALL

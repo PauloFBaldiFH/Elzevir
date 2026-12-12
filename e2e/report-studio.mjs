@@ -89,6 +89,28 @@ try {
     const body = JSON.parse(await readFile(await (await pending).path(), "utf8"));
     assert.equal(body.rows.length,total);
     assert.equal(new Set(body.rows.map(row => row[0])).size,total);
+    if (relation === "agent") {
+      const apply = async label => {
+        await page.getByRole("button", {name:label, exact:true}).press("Enter");
+        await page.locator("#socket-1").press("Enter");
+      };
+      await apply("Work credits any selected Agent as primary");
+      assert.equal(await ids.inputValue(), "1, 2");
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {has_any_primary_agent:"1, 2"});
+      await apply("Work has any selected subject");
+      assert.equal(await page.getByRole("textbox", {name:/Catalog subject IDs/}).inputValue(), ":value");
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await ids.inputValue(), "1, 2");
+      await page.locator('button[value="to_sql"]').click();
+      assert.match(await page.locator("#studio-sql").inputValue(), /has_any_primary_agent\(work_id, 1, 2\)/);
+      await page.locator('button[value="to_blocks"]').click();
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {has_any_primary_agent:"1, 2"});
+      const download = page.waitForEvent("download");
+      await page.locator('button[value="full_json"]').click();
+      const primary = JSON.parse(await readFile(await (await download).path(), "utf8"));
+      const primaryIds = new Set(primary.rows.map(row => row[0]));
+      assert.deepEqual(primary.rows, body.rows.filter(row => primaryIds.has(row[0])));
+    }
     await newReport.click();
     await templates.click();
   }

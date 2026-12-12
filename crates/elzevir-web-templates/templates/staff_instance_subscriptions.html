@@ -1,0 +1,18 @@
+<form method="dialog" class="move-form works-form instance-subscriptions">
+  <h2 id="move-title">{{ t.get("instance-subscriptions-title") }}</h2>
+  <p class="move-item"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-serials"></use></svg> <span class="move-title">{{ title }}</span> <span class="muted">· {{ self.total_text() }}</span></p>
+  {% if subscriptions.is_empty() %}
+  <p class="muted">{{ t.get("instance-subscriptions-none") }}</p>
+  {% endif %}
+  {% for subscription in subscriptions %}
+  <section class="instance-subscription">
+    <h3>{% if let Some(href) = subscription.href %}<a href="{{ href }}">{{ subscription.heading }}</a>{% else %}{{ subscription.heading }}{% endif %} <span class="contents-status {{ subscription.state_class }}">{{ subscription.state }}</span></h3>
+    <dl class="account-facts subscription-facts">{% for fact in subscription.facts %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
+    <h4>{{ t.get("instance-subscriptions-latest") }}</h4>
+    {% if subscription.latest.is_empty() %}<p class="muted">{{ t.get("instance-subscriptions-no-issues") }}</p>{% else %}{% let rows = subscription.latest.clone() %}{% let ticks = false %}{% include "staff_issue_table.html" %}{% endif %}
+  </section>
+  {% endfor %}
+  <div class="move-actions">
+    <button type="submit" value="cancel" autofocus formnovalidate>{{ t.get("parts-dialog-close") }}</button>
+  </div>
+</form>

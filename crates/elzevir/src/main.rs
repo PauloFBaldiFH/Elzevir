@@ -790,6 +790,12 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .iter()
             .filter_map(|source| source.image_host())
             .collect(),
+        cover_links: loaded
+            .covers
+            .sources
+            .iter()
+            .filter_map(|source| source.link_source())
+            .collect(),
         ..WebConfig::default()
     }
 }

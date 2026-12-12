@@ -957,6 +957,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("label_batches.sql"),
     include_str!("subscription_history.sql"),
     include_str!("cover_reindex.sql"),
+    include_str!("appearance_carousel.sql"),
 ];
 
 /// The migration that creates `match_keys`.

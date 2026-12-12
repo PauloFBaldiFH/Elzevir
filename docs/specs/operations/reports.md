@@ -172,9 +172,20 @@ Full block counts and exports apply the filter across the complete source.
 including secondary contributions and those without a controlled role.
 A Work with several matching credits appears once. At Item grain each of its
 Items appears once. A Work without contributions fails the predicate.
-Combine Agent and subject filters with AND, OR or NOT. Both filters share
-the 16-operand query budget. The same numeric ID or parameter in the two
-relationships counts as two operands because the identifiers are independent.
+
+In either Agent template, apply **Work credits any selected Agent as primary**
+to the existing condition to restrict the search to `bf:PrimaryContribution`.
+The editor keeps the Agent IDs when switching between the two Agent filters
+and initializes a different identifier type with `:value`. The SQL predicate
+`has_any_primary_agent(work_id, :value, 23)` requires the selected Agent and
+the primary flag on the same contribution. A secondary credit alone fails
+even when a different Agent has the primary credit. Several matching primary
+credits still select a Work or Item only once.
+
+Combine these filters with AND, OR or NOT. All membership filters share the
+16-operand query budget. Each distinct combination of predicate and operand
+counts once. For example, testing the same ID for any contribution and for
+a primary contribution uses two operands.
 
 **Bibliographic Agents** opens a version 6 block report over `agents_v1`. Each
 row represents one stored catalog Agent, ordered by `agent_id`, including Agents

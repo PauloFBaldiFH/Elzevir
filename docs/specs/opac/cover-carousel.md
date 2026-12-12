@@ -42,9 +42,9 @@ The OPAC home has shown a strip of the titles catalogued last since task 3.3: th
 
 ### Settings (part a2)
 
-14. **The appearance page.** `GET /equipe/admin/aparencia` gains a "Home carousel" group: the model (three choices with a small drawing each), the source (new titles, or a published library list chosen by name), the count (4 to 24) and "Turns by itself". The group shows how many titles pass item 1 now, and says when they are fewer than 4 (item 5).
+14. **The appearance page.** `GET /equipe/admin/aparencia` gains a "Home carousel" group: the model (three choices with a small drawing each), the source (new titles, or a published library list chosen by name), the count (4 to 24) and "Turns by itself". The group shows how many titles the carousel shows now (those that pass item 1, up to the count), and says when they are fewer than 4 (item 5) or when the chosen list is no longer published (item 2). The source offers only published library lists.
 15. **Permission and command.** Changing the carousel needs **administration**, as the rest of the appearance (appearance.md, item 5). `appearance.carousel` saves the four settings with the version it read; a stale version is refused and the form keeps what was chosen. The command goes to `audit_log` with the person who ran it.
-16. **Storage.** Four columns of the `appearance` row (a new migration): `carousel_model` (`strip`, `coverflow`, `spotlight`), `carousel_list_id` (a library list, or empty for new titles), `carousel_count` (4 to 24) and `carousel_moves` (0 or 1), with `CHECK`s. Deleting the list empties `carousel_list_id` (`ON DELETE SET NULL`). The server reads them with the rest of the appearance (item 7 there).
+16. **Storage.** Four columns of the `appearance` row (a new migration): `carousel_model` (`strip`, `coverflow`, `spotlight`), `carousel_list_id` (a library list, or empty for new titles), `carousel_count` (4 to 24) and `carousel_moves` (0 or 1), with `CHECK`s. Deleting the list empties `carousel_list_id` (a trigger on `record_lists`). The server reads them with the rest of the appearance (item 7 there).
 
 ### The Koha switch
 
