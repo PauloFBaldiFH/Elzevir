@@ -23,8 +23,10 @@ mod authority_merge;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod automatic_barcodes;
 mod availability;
 mod card_designs;
+mod catalog_settings;
 mod joint_catalog;
 mod koha_authorities;
 pub use joint_catalog::{

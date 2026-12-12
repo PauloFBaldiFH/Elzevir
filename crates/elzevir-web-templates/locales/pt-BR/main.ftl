@@ -4171,6 +4171,33 @@ edit-error-authority-link = O número de controle do registro de autoridade apro
 suggest-sources = Buscar “{ $name }” nas fontes de autoridade
 authority-sources-close = Fechar as fontes de autoridade
 
+## As configurações do catálogo (docs/specs/catalog/automatic-barcodes.md, item 17).
+tool-catalog-settings = Configurações do catálogo
+catalog-settings-title = Configurações do catálogo
+catalog-settings-intro = Como o catálogo funciona para toda a equipe. Cada mudança vale a partir do próximo salvamento.
+catalog-settings-barcode = Códigos de barras automáticos
+catalog-settings-barcode-hint = Um exemplar novo salvo com o código de barras vazio recebe um código neste formato. Um código digitado é sempre mantido.
+catalog-settings-from-file = Agora o formato vem do elzevir.toml ({ $format }). Salvar aqui passa a valer no lugar dele.
+barcode-format-off = Desligado
+barcode-format-off-hint = A equipe digita cada código de barras, como o Koha faz por padrão.
+barcode-format-incremental = Incremental
+barcode-format-incremental-hint = O maior código feito só de dígitos, mais um: 1, 2, 3.
+barcode-format-annual = Anual
+barcode-format-annual-hint = O ano, um hífen e um número que recomeça a cada ano: 2026-0001.
+barcode-format-branch = Unidade, ano e mês
+barcode-format-branch-hint = O prefixo de código de barras da unidade, o ano e o mês, e um número que as unidades compartilham e que recomeça a cada mês: CENTRO26120001.
+barcode-format-ean13 = EAN-13
+barcode-format-ean13-hint = Treze dígitos, o último um dígito verificador, contando a partir do maior válido.
+catalog-settings-next = Próximo código: { $barcode }
+catalog-settings-next-none = Nenhum código é gerado.
+catalog-settings-next-no-prefix = Nenhuma unidade tem prefixo de código de barras ainda, então este formato não gera código.
+catalog-settings-next-exhausted = Não sobra código EAN-13 depois do maior.
+catalog-settings-next-all-taken = Todos os códigos tentados depois do próximo já estão em uso.
+catalog-settings-save = Salvar
+catalog-settings-saved = Configurações do catálogo salvas.
+catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
+catalog-settings-error-format = Escolha um dos formatos.
+
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência
 appearance-title = Aparência
