@@ -15,7 +15,12 @@ export function closePhotos(form) {
 function showReading(station, reading) {
   clearComparison(station);
   const result = station.querySelector("[data-reading]");
+  const link = station.querySelector("[data-preview]");
+  link.hidden = !reading?.url;
+  if (link.hidden) link.removeAttribute("href");
+  else link.href = reading.url;
   station.querySelector("[data-upload]").hidden = Boolean(reading);
+  if (!link.hidden) reading = null;
   result.hidden = !reading;
   result.dataset.reading = reading?.id ?? "";
   const lookup = station.querySelector("[data-lookup]");
@@ -93,7 +98,8 @@ export async function photoAction(form, action) {
     read.disabled = discard.disabled = file.disabled = false;
     if (!station.hidden && station.isConnected) {
       const result = station.querySelector("[data-reading]");
-      (result.hidden ? file : result).focus();
+      const link = station.querySelector("[data-preview]:not([hidden])");
+      (link ?? (result.hidden ? file : result)).focus();
     }
   }
 }
@@ -109,6 +115,10 @@ function clearComparison(station) {
   const panel = station.querySelector("[data-comparison]");
   panel.hidden = true;
   panel.querySelector("tbody").replaceChildren();
+  const picks = panel.querySelector("[data-picks]");
+  picks.hidden = true;
+  picks.oninput = null;
+  picks.replaceChildren();
   panel.querySelector("[data-origin]").textContent = "";
   panel.querySelector("[data-return]").onclick = null;
 }
@@ -126,6 +136,7 @@ function showComparison(station, page, opener, data) {
     }
     appendText(row, "td", field.status);
   }
+  if (data.comparison) fieldChoices(station, panel.querySelector("[data-picks]"), data);
   panel.querySelector("[data-return]").onclick = () => {
     clearComparison(station);
     page.hidden = false;
@@ -219,5 +230,125 @@ async function requestPage(station, button, path, selection) {
     for (const choice of buttons) choice.disabled = false;
     if (focusAfter) focusAfter.focus();
     else if (current() && status.textContent) button.focus();
+  }
+}
+
+function actionButton(parent, text, run) {
+  const button = appendText(parent, "button", text);
+  button.type = "button";
+  button.onclick = run;
+  return button;
+}
+
+// One choice covers an entire ordered property. Only replacements carry values.
+function propertyChoice(parent, field, data, labels, invalidate) {
+  const group = appendText(parent, "fieldset");
+  appendText(group, "legend", field.name);
+  const choice = appendText(group, "select");
+  choice.setAttribute("aria-label", field.name);
+  choice.add(new Option(labels.choose, ""));
+  if (field.photo.length) choice.add(new Option(labels.photo, "photograph"));
+  if (field.edition.length) choice.add(new Option(data.origin, "edition"));
+  choice.add(new Option(labels.replace, "replace"));
+  const list = field.property !== "title";
+  if (list) choice.add(new Option(labels.omit, "omit"));
+  const edit = appendText(group, "div");
+  edit.hidden = true;
+  const rows = appendText(edit, "div");
+  function add() {
+    invalidate();
+    const row = appendText(rows, "div");
+    row.className = "draft-query";
+    if (field.property === "contributions") {
+      const kind = appendText(row, "select");
+      kind.setAttribute("aria-label", labels.kind);
+      for (const [value, name] of data.kinds) kind.add(new Option(name, value));
+    }
+    const input = appendText(row, "input");
+    input.type = "text";
+    input.setAttribute("aria-label", field.name);
+    if (list) actionButton(row, labels.remove, () => {
+      invalidate();
+      row.remove();
+      (rows.querySelector("input") ?? edit.querySelector("button")).focus();
+    });
+    input.focus();
+  }
+  if (list) actionButton(edit, labels.add, add);
+  choice.onchange = () => {
+    edit.hidden = choice.value !== "replace";
+    if (!edit.hidden && !rows.childElementCount) add();
+  };
+  return () => {
+    if (!choice.value) { choice.focus(); return null; }
+    if (choice.value !== "replace") return choice.value;
+    const values = [...rows.children].map(row => {
+      const value = row.querySelector("input").value;
+      const kind = row.querySelector("select");
+      return kind ? [kind.value, value] : value;
+    });
+    return { replace: list ? values : values[0] };
+  };
+}
+
+function fieldChoices(station, picks, data) {
+  const labels = picks.dataset;
+  const selectors = data.fields.map(field => [field.property, propertyChoice(picks, field, data, labels, invalidate)]);
+  const prepare = actionButton(picks, labels.prepare, () => {
+    const choose = {};
+    for (const [key, read] of selectors) {
+      const value = read();
+      if (!value) { status.textContent = labels.choose; return; }
+      choose[key] = value;
+    }
+    submit({ choose });
+  });
+  const matches = appendText(picks, "div");
+  const status = appendText(picks, "p");
+  status.setAttribute("role", "status");
+  function invalidate() { matches.replaceChildren(); status.textContent = ""; }
+  picks.oninput = invalidate;
+  picks.hidden = false;
+
+  async function submit(body) {
+    const buttons = station.querySelectorAll("[data-lookup] button, [data-picks] select, [data-picks] input");
+    const current = () => prepare.isConnected && !station.querySelector('[data-action="photo-discard"]').disabled;
+    for (const item of buttons) item.disabled = true;
+    status.textContent = station.dataset.wait;
+    status.tabIndex = -1;
+    status.focus();
+    try {
+      const response = await fetch(station.dataset.url + "/" + encodeURIComponent(data.comparison) + "/previa", {
+        method: "POST", mode: "same-origin", cache: "no-store", redirect: "error",
+        headers: { "Content-Type": "application/json", "x-elzevir-csrf": station.closest(".catalog").dataset.csrf },
+        body: JSON.stringify(body),
+      });
+      const result = response.ok ? await response.json() : null;
+      if (!current()) return;
+      matches.replaceChildren();
+      if (result?.url) {
+        showReading(station, result);
+        station.querySelector("[data-preview]").focus();
+      } else if (result) {
+        status.textContent = "";
+        appendText(matches, "h4", labels.matches);
+        const list = appendText(matches, "ul");
+        for (const item of result.matches) appendText(list, "li", item.title + " (#" + item.id + ")");
+        actionButton(matches, labels.distinct, () => submit({ distinct: result.decision }));
+        matches.tabIndex = -1;
+        matches.focus();
+      } else if ([401, 403, 409].includes(response.status)) {
+        showReading(station, null);
+        station.querySelector('[role="status"]').textContent = station.dataset.stale;
+        station.querySelector('[data-action="photo-back"]').focus();
+      } else {
+        status.textContent = [413, 422].includes(response.status) ? labels.invalid :
+          response.status === 429 ? station.dataset.busy : labels.failed;
+      }
+    } catch {
+      if (current()) status.textContent = labels.failed;
+    } finally {
+      for (const item of buttons) item.disabled = false;
+    }
   }
 }

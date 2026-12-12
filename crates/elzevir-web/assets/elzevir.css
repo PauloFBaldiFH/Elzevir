@@ -1356,6 +1356,12 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .photo-station caption { padding: 8px; text-align: start; font-weight: 700; }
 .photo-station th, .photo-station td { text-align: start; vertical-align: top; overflow-wrap: anywhere; padding: 8px; border-bottom: 1px solid var(--card-border); }
 .photo-station thead, .photo-station td:last-child { color: var(--pill-text); font-weight: 600; }
+.photo-station [data-picks] { margin-block: 12px; }
+.photo-station [data-picks] fieldset { min-width: 0; padding: 10px; margin: 8px 0; border: 1px solid var(--card-border); border-radius: 8px; }
+.photo-station [data-picks] legend { font-weight: 600; }
+.photo-station [data-picks] select { width: auto; max-width: 100%; }
+.photo-station [data-picks] .draft-query { margin-block: 6px; }
+.photo-station [data-picks] input { flex: 1 1 14rem; }
 .photo-station [data-candidates] button { margin: 4px 8px; }
 .draft-note { margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--pill-text); border-radius: 8px; font-size: 0.88rem; }
 .draft-note p { margin: 0; }

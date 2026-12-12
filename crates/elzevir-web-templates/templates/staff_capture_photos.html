@@ -11,6 +11,7 @@
     </div>
   </div>
   <p role="status" class="draft-status"></p>
+  <a hidden data-preview data-no-prefetch target="_blank" rel="noopener">{{ t.get("capture-open-preview") }}</a>
   <div class="draft-source" data-reading hidden tabindex="-1" role="group" aria-label="{{ t.get("capture-photos-result") }}">
     <h4 class="draft-source-name">{{ t.get("capture-photos-result") }}</h4>
     <dl class="draft-text">
@@ -38,6 +39,12 @@
           </tr></thead>
           <tbody></tbody>
         </table>
+        <div data-picks hidden data-choose="{{ t.get("capture-choose") }}" data-photo="{{ t.get("capture-photo") }}"
+          data-replace="{{ t.get("capture-replace") }}" data-omit="{{ t.get("capture-omit") }}"
+          data-add="{{ t.get("edit-add-row") }}" data-remove="{{ t.get("edit-remove-row") }}"
+          data-kind="{{ t.get("edit-column-kind") }}" data-prepare="{{ t.get("capture-prepare") }}"
+          data-invalid="{{ t.get("capture-fields-invalid") }}" data-matches="{{ t.get("capture-matches") }}"
+          data-distinct="{{ t.get("capture-prepare-distinct") }}" data-failed="{{ t.get("capture-prepare-failed") }}"></div>
         <button type="button" data-return>{{ t.get("capture-editions-back") }}</button>
       </section>
     </div>
