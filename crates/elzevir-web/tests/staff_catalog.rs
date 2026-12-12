@@ -271,6 +271,7 @@ fn catalog_with_record() -> common::Catalog {
         languages: Vec::new(),
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         opac_hidden: false,
+        cover: None,
     };
     // Another edition, where an Item of Instance 10 can move (moving.md).
     let other = InstanceView {

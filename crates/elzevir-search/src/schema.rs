@@ -128,6 +128,11 @@ pub(crate) struct Fields {
     /// The Instances its linked hosts are, for the staff's `host` field (parts-and-host.md,
     /// item 25).
     pub(crate) host: tantivy::schema::Field,
+    /// Where the cover it shows comes from, for the home carousel (cover-carousel.md,
+    /// item 4); after the query schemas, so no typed text reaches it.
+    pub(crate) cover: tantivy::schema::Field,
+    /// 1 when an Item is neither lost nor withdrawn, for the home carousel (item 4).
+    pub(crate) usable: tantivy::schema::Field,
 }
 
 /// Set in [`Fields::family`] for a Hub, so a Hub and a Work with the same number are
@@ -249,6 +254,8 @@ pub(crate) fn build() -> (Schema, Fields) {
         browse_key: builder.add_text_field("browse_key", STRING),
         spelling: builder.add_text_field("spelling", STRING),
         host: builder.add_u64_field("host", INDEXED),
+        cover: builder.add_text_field("cover", STRING),
+        usable: builder.add_u64_field("usable", INDEXED),
     };
     (builder.build(), fields)
 }
