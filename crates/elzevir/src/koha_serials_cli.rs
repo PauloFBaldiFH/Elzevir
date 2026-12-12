@@ -321,6 +321,15 @@ pub(crate) fn subscriptions_report(
         )
         .unwrap_or_default();
     }
+    if read.changed_counts > 0 {
+        writeln!(
+            text,
+            "serial subscriptions: {} with a count of issues to show over 100 or not a \
+             number, made 100 or the library's setting",
+            read.changed_counts
+        )
+        .unwrap_or_default();
+    }
     text
 }
 
@@ -335,11 +344,21 @@ mod tests {
             vendors_missing: vec![(5, 41)],
             ..SubscriptionsMigrated::default()
         };
-        let report = subscriptions_report(&done, &SubscriptionsRead::default());
+        let read = SubscriptionsRead {
+            changed_counts: 1,
+            ..SubscriptionsRead::default()
+        };
+        let report = subscriptions_report(&done, &read);
         assert!(
             report
                 .lines()
                 .any(|line| line == "serial subscription 5: vendor 41 did not come, left empty"),
+            "{report}"
+        );
+        assert!(
+            report.lines().any(|line| line
+                == "serial subscriptions: 1 with a count of issues to show over 100 or not a \
+                    number, made 100 or the library's setting"),
             "{report}"
         );
     }

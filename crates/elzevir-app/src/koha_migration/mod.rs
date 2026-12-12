@@ -118,11 +118,11 @@ pub use search_filters::{
     KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
 };
 pub use serials::issues::{
-    IssueLeftOut, IssuesRead, KohaHistoryRow, KohaIssue, KohaIssues, KohaSerialItemRow,
-    KohaSerialRow,
+    IssueLeftOut, IssuesRead, KohaHistoryExtras, KohaHistoryRow, KohaIssue, KohaIssues,
+    KohaSerialItemRow, KohaSerialRow,
 };
 pub use serials::subscriptions::{
-    KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
+    KohaHistoryCells, KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
 };
 pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
