@@ -1,6 +1,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ title }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-card-design.js"></script>{% endblock %}
 {% macro typed(label, input, mode, size) %}
 <label class="currency-field">
   <span>{{ label }}</span>
@@ -76,9 +77,10 @@
       <legend>{{ t.get("label-design-group-elements") }}</legend>
       <p class="print-hint">{{ t.get("card-design-elements-hint") }}</p>
       {% if let Some(error) = form.elements_error %}<p class="print-error">{{ error }}</p>{% endif %}
-      <ol class="label-element-list card-element-list">
+      <p class="visually-hidden" id="card-announce" aria-live="polite"></p>
+      <ol class="label-element-list card-element-list" data-legend="{{ t.get_texts("card-design-element", [("number", "{number}"), ("kind", "{kind}")]) }}" data-moved="{{ t.get_texts("label-design-moved", [("element", "{element}"), ("position", "{position}"), ("count", "{count}")]) }}" data-removed="{{ t.get_texts("label-design-removed", [("element", "{element}")]) }}" data-drag="{{ t.get_texts("label-design-drag", [("element", "{element}")]) }}">
       {% for element in form.elements %}{% let first = loop.first %}{% let last = loop.last %}
-        <li class="label-element card-element"{% if !element.errors.is_empty() %} aria-invalid="true"{% endif %}>
+        <li class="label-element card-element" data-kind="{{ element.kind_label }}"{% if !element.errors.is_empty() %} aria-invalid="true"{% endif %}>
           <input type="hidden" name="element-{{ element.index }}-kind" value="{{ element.kind }}">
           <fieldset>
             <legend>{{ element.legend }}</legend>
@@ -161,7 +163,7 @@
         </li>
       {% endfor %}
       </ol>
-      <div class="label-element-actions">
+      <div class="label-element-actions card-element-adds">
       {% for add in form.adds %}<button type="submit" class="quiet label-element-add" name="action" value="{{ add.action }}" formnovalidate>{{ add.label }}</button>{% endfor %}
       </div>
     </fieldset>

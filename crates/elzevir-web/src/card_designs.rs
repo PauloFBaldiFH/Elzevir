@@ -350,16 +350,15 @@ fn element_row(
     let kind = element.kind().unwrap_or(ElementKind::Text);
     let code = kind_code(kind);
     let typed = |field: &str, value: &str| input(marks, index, field, value);
+    let kind_label = t.get(&format!("card-design-kind-{code}"));
     CardElementRow {
         index,
         kind: code,
         legend: t.get_texts(
             "card-design-element",
-            &[
-                ("number", &(index + 1).to_string()),
-                ("kind", &t.get(&format!("card-design-kind-{code}"))),
-            ],
+            &[("number", &(index + 1).to_string()), ("kind", &kind_label)],
         ),
+        kind_label,
         across: typed("across", &element.across),
         down: typed("down", &element.down),
         parts: (0..MAX_PARTS)
