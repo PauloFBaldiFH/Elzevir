@@ -94,6 +94,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         languages: vec!["por".to_owned()],
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         opac_hidden: false,
+        cover: None,
     }
 }
 

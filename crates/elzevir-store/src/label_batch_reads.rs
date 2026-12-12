@@ -7,6 +7,8 @@ use elzevir_app::label_batches::{
     BatchEntry, BatchPage, BatchSummary, EntryId, LabelBatchCommand, LabelBatchError, LabelBatchId,
     LabelBatchOutput, LabelBatches, PAGE_SIZE, pages,
 };
+use elzevir_app::label_printing::PrintDefaults;
+use elzevir_app::print_settings::{DesignId, SheetId};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::ItemId;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -95,6 +97,45 @@ fn read_batch(
     }))
 }
 
+/// Every Item of a batch in entry order, or `None` when there is no such batch.
+fn read_items(
+    connection: &Connection,
+    id: LabelBatchId,
+) -> Result<Option<Vec<ItemId>>, rusqlite::Error> {
+    let found = connection
+        .query_row("SELECT 1 FROM label_batches WHERE id = ?1", [id.0], |_| {
+            Ok(())
+        })
+        .optional()?;
+    if found.is_none() {
+        return Ok(None);
+    }
+    connection
+        .prepare(
+            "SELECT item_id FROM label_batch_entries WHERE batch_id = ?1 ORDER BY position, id",
+        )?
+        .query_map([id.0], |row| Ok(ItemId(row.get(0)?)))?
+        .collect::<Result<_, _>>()
+        .map(Some)
+}
+
+/// The printing defaults' single row.
+fn read_defaults(connection: &Connection) -> Result<PrintDefaults, rusqlite::Error> {
+    connection
+        .query_row(
+            "SELECT design_id, sheet_id FROM label_print_defaults WHERE id = 1",
+            [],
+            |row| {
+                Ok(PrintDefaults {
+                    design: row.get::<_, Option<i64>>(0)?.map(DesignId),
+                    sheet: row.get::<_, Option<i64>>(1)?.map(SheetId),
+                })
+            },
+        )
+        .optional()
+        .map(Option::unwrap_or_default)
+}
+
 fn unavailable(error: &impl std::fmt::Display) -> LabelBatchError {
     LabelBatchError::Unavailable(error.to_string())
 }
@@ -113,6 +154,18 @@ impl LabelBatches for ElzevirStore {
     ) -> Result<Option<BatchPage>, LabelBatchError> {
         self.readers()
             .read(|connection| read_batch(connection, id, page))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn label_batch_items(&self, id: LabelBatchId) -> Result<Option<Vec<ItemId>>, LabelBatchError> {
+        self.readers()
+            .read(|connection| read_items(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn label_print_defaults(&self) -> Result<PrintDefaults, LabelBatchError> {
+        self.readers()
+            .read(read_defaults)
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

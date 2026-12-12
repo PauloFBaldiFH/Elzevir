@@ -896,10 +896,10 @@ fn migration_167_sets_the_factory_design_and_sheet_as_printing_defaults() {
 }
 
 #[test]
-fn migration_169_keeps_the_ended_holds_of_a_deleted_instance() {
+fn migration_170_keeps_the_ended_holds_of_a_deleted_instance() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 168, false).unwrap();
+    migrate_range(&mut connection, 60, 169, false).unwrap();
     connection
         .execute_batch("INSERT INTO branches (id, name) VALUES (1, 'Central');")
         .unwrap();
@@ -912,7 +912,7 @@ fn migration_169_keeps_the_ended_holds_of_a_deleted_instance() {
     };
     // Before, an ended hold must name an Instance that exists.
     assert!(ended(&connection, 999).is_err());
-    migrate_range(&mut connection, 168, 169, false).unwrap();
+    migrate_range(&mut connection, 169, 170, false).unwrap();
     // Now it keeps the number of an Instance that is gone (item-batches.md, item 32).
     ended(&connection, 999).unwrap();
     connection
@@ -923,7 +923,7 @@ fn migration_169_keeps_the_ended_holds_of_a_deleted_instance() {
         )
         .unwrap();
     // Every step can run again, keeping what the tables hold.
-    migrate_range(&mut connection, 168, 169, false).unwrap();
+    migrate_range(&mut connection, 169, 170, false).unwrap();
     let counts: (i64, i64) = connection
         .query_row(
             "SELECT (SELECT count(*) FROM ended_holds), (SELECT count(*) FROM deleted_instances)",

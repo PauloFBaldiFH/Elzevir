@@ -7,6 +7,7 @@ use crate::authority_linking::link_to_records;
 use crate::authority_merge::merge_authorities;
 use crate::authority_unlink::unlink_authority;
 use crate::authority_unused::delete_authorities;
+use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
     CodeLists, HubLink, InstanceView, ItemData, ItemNotes, ItemState, ItemStatus, ItemView,
@@ -1635,7 +1636,11 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
         "SELECT works.id, works.title, instances.title, publisher, date, works.hub_id,
                     works.classification, works.summary, works.audience, instances.row_version,
                     works.row_version, instances.opac_hidden, instances.series,
-                    instances.place
+                    instances.place,
+                    CASE WHEN EXISTS (SELECT 1 FROM covers WHERE covers.instance_id = instances.id)
+                         THEN 'kept'
+                         ELSE (SELECT source FROM cover_links
+                               WHERE cover_links.instance_id = instances.id) END
              FROM instances JOIN works ON works.id = instances.work_id
              WHERE instances.id = ?1",
         params![id.0],
@@ -1655,6 +1660,10 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                 opac_hidden: row.get(11)?,
                 series: row.get(12)?,
                 place: row.get(13)?,
+                cover: row
+                    .get::<_, Option<String>>(14)?
+                    .as_deref()
+                    .and_then(CoverOrigin::from_code),
             })
         },
     )
@@ -1762,6 +1771,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         languages,
         hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
         opac_hidden: row.opac_hidden,
+        cover: row.cover,
     }))
 }
 
@@ -1836,6 +1846,7 @@ struct InstanceRow {
     opac_hidden: bool,
     series: Option<String>,
     place: Option<String>,
+    cover: Option<CoverOrigin>,
 }
 
 pub(crate) fn work_relations(

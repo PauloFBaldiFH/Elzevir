@@ -365,6 +365,20 @@ pub trait LabelBatches: Send + Sync {
         page: usize,
     ) -> Result<Option<BatchPage>, LabelBatchError>;
 
+    /// Every Item of a batch in entry order, an Item named twice coming twice, or `None`
+    /// when there is no such batch (item 63).
+    ///
+    /// # Errors
+    /// [`LabelBatchError::Unavailable`] when storage fails.
+    fn label_batch_items(&self, id: LabelBatchId) -> Result<Option<Vec<ItemId>>, LabelBatchError>;
+
+    /// The library's printing defaults (item 65).
+    ///
+    /// # Errors
+    /// [`LabelBatchError::Unavailable`] when storage fails.
+    fn label_print_defaults(&self)
+    -> Result<crate::label_printing::PrintDefaults, LabelBatchError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors

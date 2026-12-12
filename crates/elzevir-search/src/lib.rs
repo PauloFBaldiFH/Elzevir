@@ -11,6 +11,7 @@ mod acquisitions;
 mod among;
 mod authorities;
 mod browse;
+mod carousel;
 mod facets;
 mod fields;
 mod merge;
@@ -305,6 +306,7 @@ impl TantivyIndex {
         if source.available {
             document.add_text(f.availability, elzevir_app::search::AVAILABLE);
         }
+        self.add_carousel(&mut document, source);
         if let Some(content) = source.material.content {
             document.add_text(f.content, content.name());
         }
@@ -312,6 +314,17 @@ impl TantivyIndex {
             document.add_text(f.carrier, carrier.name());
         }
         document
+    }
+
+    /// Adds what the home carousel narrows its titles by: where the cover comes from and
+    /// whether a copy is usable (docs/specs/opac/cover-carousel.md, item 4).
+    fn add_carousel(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        if let Some(cover) = source.cover {
+            document.add_text(self.fields.cover, cover.code());
+        }
+        if source.usable {
+            document.add_u64(self.fields.usable, 1);
+        }
     }
 
     /// Adds the staff's own fields: the Items' statuses and acquisition days
@@ -756,6 +769,13 @@ impl SearchIndex for TantivyIndex {
         self.among_hits(instances, scope, sort, offset, limit)
     }
 
+    fn carousel(
+        &self,
+        pick: &elzevir_app::carousel::CarouselPick<'_>,
+    ) -> Result<Vec<SearchHit>, SearchError> {
+        self.carousel_hits(pick)
+    }
+
     fn browse(
         &self,
         field: elzevir_app::browse::BrowseField,
@@ -962,6 +982,8 @@ mod tests {
             item_statuses: Vec::new(),
             acquired: Vec::new(),
             shelf_key: None,
+            cover: None,
+            usable: false,
         }
     }
 
