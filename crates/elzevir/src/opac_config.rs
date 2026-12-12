@@ -151,14 +151,9 @@ impl OpacSection {
             .as_deref()
             .map(str::trim)
             .ok_or_else(|| format!("{option} needs address, the OPAC's public address"))?;
-        let valid = (address.starts_with("http://") || address.starts_with("https://"))
-            && address.len() > "https://".len()
-            && !address.contains(['?', '#', ' '])
-            && address.len() <= 512;
-        if !valid {
-            return Err("address is an http:// or https:// address, without ? or #".to_owned());
-        }
-        Ok(address.trim_end_matches('/').to_owned())
+        elzevir_app::opac::public_address(address)
+            .map(str::to_owned)
+            .ok_or_else(|| "address is an http:// or https:// address, without ? or #".to_owned())
     }
 }
 

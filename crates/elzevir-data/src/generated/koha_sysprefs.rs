@@ -3118,7 +3118,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacAllowSharingPrivateLists",
         default: "0",
-        field: None,
+        field: Some("[opac] list_sharing"),
         secret: false,
     },
     KohaSyspref {
