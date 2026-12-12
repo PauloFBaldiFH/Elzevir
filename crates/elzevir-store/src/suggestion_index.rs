@@ -13,6 +13,7 @@ use elzevir_domain::suggestion::SuggestionStatus;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension};
 
+use crate::cached::CachedStatements;
 use crate::writer::WriteTx;
 use crate::{CommandHandler, Store, StoreError};
 
@@ -24,13 +25,13 @@ use crate::{CommandHandler, Store, StoreError};
 /// Fails if the effects cannot be written.
 pub(crate) fn announce(tx: &WriteTx<'_>) -> Result<(), StoreError> {
     let connection = tx.connection();
-    connection.execute(
+    connection.execute_cached(
         "INSERT INTO effect_outbox (audit_seq, kind, payload)
          SELECT ?1, ?2, json_object('suggestion', suggestion_id)
          FROM suggestion_changes ORDER BY suggestion_id",
         rusqlite::params![tx.audit_seq(), REINDEX_SUGGESTION],
     )?;
-    connection.execute("DELETE FROM suggestion_changes", [])?;
+    connection.execute_cached("DELETE FROM suggestion_changes", [])?;
     Ok(())
 }
 

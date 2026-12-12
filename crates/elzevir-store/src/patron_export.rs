@@ -110,6 +110,8 @@ const LISTS: &[(&str, &str)] = &[
         "telegram_links",
         "SELECT * FROM telegram_links WHERE patron_id = ?1",
     ),
+    // The new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
+    ("serial_alerts", crate::serial_alerts::EXPORTED),
     // The numbers of replaced cards (patrons.md, item 30).
     (
         "former_cards",

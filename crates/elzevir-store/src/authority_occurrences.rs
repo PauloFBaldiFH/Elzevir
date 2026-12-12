@@ -19,12 +19,12 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Native versions and positions form part of the review token.
 #[derive(Clone, Copy, PartialOrd, Ord, PartialEq, Eq, Serialize)]
 pub(crate) struct Occurrence {
-    subject: bool,
-    work: i64,
-    position: i64,
-    previous: i64,
-    version: i64,
-    heading_version: i64,
+    pub(crate) subject: bool,
+    pub(crate) work: i64,
+    pub(crate) position: i64,
+    pub(crate) previous: i64,
+    pub(crate) version: i64,
+    pub(crate) heading_version: i64,
 }
 
 // A merge can move a native authority record onto a heading that still has
@@ -139,6 +139,7 @@ pub(crate) fn reconciliation<'a>(
         linked_subjects,
         pending_contributions,
         pending_subjects,
+        local_references: None,
     })
 }
 

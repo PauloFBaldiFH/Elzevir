@@ -8,6 +8,7 @@ use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::search::SearchError;
 use rusqlite::{Connection, OptionalExtension};
 
+use crate::cached::CachedStatements;
 use crate::writer::WriteTx;
 use crate::{CommandHandler, Store, StoreError};
 
@@ -19,12 +20,12 @@ use crate::{CommandHandler, Store, StoreError};
 /// Fails if the effects cannot be written.
 pub(crate) fn announce(tx: &WriteTx<'_>) -> Result<(), StoreError> {
     let connection = tx.connection();
-    connection.execute(
+    connection.execute_cached(
         "INSERT INTO effect_outbox (audit_seq, kind, payload)
          SELECT ?1, ?2, json_object(class, id) FROM authority_changes ORDER BY class, id",
         rusqlite::params![tx.audit_seq(), REINDEX_AUTHORITY],
     )?;
-    connection.execute("DELETE FROM authority_changes", [])?;
+    connection.execute_cached("DELETE FROM authority_changes", [])?;
     Ok(())
 }
 

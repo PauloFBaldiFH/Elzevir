@@ -6,6 +6,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
+use crate::cached::CachedStatements;
 
 /// What a row of `koha_codes` names. The numbers are stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,7 +56,7 @@ pub(crate) fn by_code(
     code: &str,
 ) -> Result<Option<i64>, StoreError> {
     Ok(connection
-        .query_row(
+        .query_row_cached(
             "SELECT local_id FROM koha_codes WHERE kind = ?1 AND code = ?2 ORDER BY local_id",
             params![coded as i64, code],
             |row| row.get(0),
@@ -70,7 +71,7 @@ pub(crate) fn set_code(
     id: i64,
     code: &str,
 ) -> Result<(), StoreError> {
-    connection.execute(
+    connection.execute_cached(
         "INSERT OR REPLACE INTO koha_codes (kind, local_id, code) VALUES (?1, ?2, ?3)",
         params![coded as i64, id, code],
     )?;
@@ -123,7 +124,7 @@ type OldItem = (
 /// Fills the registries for what migration 14 found: one row per branch that uses each
 /// shelving location or collection code, named as the code table named it.
 pub(crate) fn backfill(connection: &Connection) -> Result<(), StoreError> {
-    connection.execute(
+    connection.execute_cached(
         "INSERT OR IGNORE INTO koha_codes (kind, local_id, code) SELECT 1, id, code FROM branches",
         [],
     )?;
@@ -168,7 +169,7 @@ pub(crate) fn backfill(connection: &Connection) -> Result<(), StoreError> {
                 )
             })
             .transpose()?;
-        connection.execute(
+        connection.execute_cached(
             "UPDATE items SET sublocation_id = ?2, collection_id = ?3 WHERE id = ?1",
             params![item, sublocation, collection],
         )?;

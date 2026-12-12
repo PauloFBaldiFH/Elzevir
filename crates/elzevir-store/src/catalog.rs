@@ -28,6 +28,7 @@ use elzevir_domain::catalog::{
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::authority_matching::{self, Usage};
+use crate::cached::CachedStatements;
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -41,13 +42,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let output = match command {
         CatalogCommand::CreateBranch { name } => {
             connection
-                .execute("INSERT INTO branches (name) VALUES (?1)", params![name])
+                .execute_cached("INSERT INTO branches (name) VALUES (?1)", params![name])
                 .map_err(StoreError::from)?;
             CatalogOutput::Branch(BranchId(connection.last_insert_rowid()))
         }
         CatalogCommand::CreatePolicy { name } => {
             connection
-                .execute(
+                .execute_cached(
                     "INSERT INTO circulation_policies (name) VALUES (?1)",
                     params![name],
                 )
@@ -56,7 +57,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         }
         CatalogCommand::CreateHub { title } => {
             connection
-                .execute(
+                .execute_cached(
                     "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
                     params![title, sort_key(title)],
                 )
@@ -116,7 +117,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     };
     for entity in touched(command, &output) {
         tx.connection()
-            .execute(
+            .execute_cached(
                 "INSERT OR IGNORE INTO audit_entities (entity_kind, entity_id, audit_seq)
                  VALUES (?1, ?2, ?3)",
                 params![
@@ -177,7 +178,7 @@ fn is_constraint(error: &rusqlite::Error) -> bool {
 /// A record changed (its description, or Items it shows): its version moves, so the OPAC
 /// renders it again, and the index is told.
 pub(crate) fn record_changed(tx: &WriteTx<'_>, instance: InstanceId) -> Result<(), StoreError> {
-    tx.connection().execute(
+    tx.connection().execute_cached(
         "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
         params![instance.0],
     )?;
@@ -191,7 +192,7 @@ fn add_instance_of_work(
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
     let exists: Option<i64> = connection
-        .query_row(
+        .query_row_cached(
             "SELECT id FROM works WHERE id = ?1",
             params![new.work.0],
             |row| row.get(0),
@@ -209,7 +210,7 @@ fn add_instance_of_work(
         .filter_map(|identifier| identifier_key(identifier.kind, &identifier.value))
     {
         connection
-            .execute(
+            .execute_cached(
                 "INSERT OR IGNORE INTO match_keys (rule, key, instance_id) VALUES (?1, ?2, ?3)",
                 params![key.rule.code(), key.key, instance.0],
             )
@@ -293,7 +294,7 @@ pub(crate) fn remember_item(
     source: Option<&elzevir_app::matching::KohaItemSource>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     if let (Some(origin), Some(key)) = (origin, source.and_then(|s| s.itemnumber.as_deref())) {
-        let changed=c.execute("INSERT INTO item_origins(origin,system,external_id,item_id) VALUES(?1,'koha.itemnumber',?2,?3)
+        let changed=c.execute_cached("INSERT INTO item_origins(origin,system,external_id,item_id) VALUES(?1,'koha.itemnumber',?2,?3)
             ON CONFLICT(origin,system,external_id) DO UPDATE SET item_id=excluded.item_id WHERE item_origins.item_id=excluded.item_id",params![origin,key,id.0]).map_err(StoreError::from)?;
         if changed == 0 {
             return Err(refused(CatalogRefusal::ImportConflict(
@@ -319,7 +320,7 @@ fn titled_hub(
         .map_or("", |contribution| contribution.heading.as_str());
     let key = sort_key(title);
     let found: Option<i64> = connection
-        .query_row(
+        .query_row_cached(
             "SELECT hubs.id FROM hubs WHERE hubs.sort_key = ?1 AND EXISTS (
                  SELECT 1 FROM works
                  LEFT JOIN contributions ON contributions.work_id = works.id
@@ -336,7 +337,7 @@ fn titled_hub(
         return Ok(hub);
     }
     connection
-        .execute(
+        .execute_cached(
             "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
             params![title, key],
         )
@@ -376,7 +377,7 @@ fn add_work_and_instance_from(
     // The number is above every deleted Instance's Work too: the history keeps it, so it
     // is never given again (item-batches.md, item 32).
     connection
-        .execute(
+        .execute_cached(
             "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
                                 summary, audience, sort_key)
              VALUES (max(coalesce((SELECT max(id) FROM works), 0),
@@ -419,7 +420,7 @@ pub(crate) fn store_source_and_keys(
     record: &NewRecord,
 ) -> Result<(), StoreError> {
     if let Some(origin) = &record.instance.origin {
-        connection.execute(
+        connection.execute_cached(
             "INSERT OR IGNORE INTO instance_origins(instance_id,origin) VALUES(?1,?2)",
             params![instance.0, origin],
         )?;
@@ -428,18 +429,18 @@ pub(crate) fn store_source_and_keys(
         &record.instance.origin,
         elzevir_app::matching::source_control_number(record),
     ) {
-        connection.execute(
+        connection.execute_cached(
             "INSERT OR IGNORE INTO import_identities(origin,entity,system,external_id,instance_id)
              VALUES (?1,'instance',?2,?3,?4)",
             params![origin, system, value, instance.0],
         )?;
     }
     if let Some(raw) = &record.instance.original {
-        connection.execute("INSERT INTO original_records(instance_id,original,declared,decoded,family,origin,serialization) VALUES(?1,?2,?3,?4,?5,?6,?7)
+        connection.execute_cached("INSERT INTO original_records(instance_id,original,declared,decoded,family,origin,serialization) VALUES(?1,?2,?3,?4,?5,?6,?7)
         ON CONFLICT(instance_id) DO UPDATE SET original=excluded.original,declared=excluded.declared,decoded=excluded.decoded,family=excluded.family,origin=excluded.origin,serialization=excluded.serialization",params![instance.0,raw.bytes,raw.declared,raw.decoded,raw.family,record.instance.origin,raw.serialization])?;
     }
     if let Some(source) = &record.source {
-        connection.execute(
+        connection.execute_cached(
             "INSERT INTO source_records (instance_id, format, record) VALUES (?1, ?2, ?3)",
             params![instance.0, SourceFormat::Marc21Iso2709.code(), source],
         )?;
@@ -448,13 +449,13 @@ pub(crate) fn store_source_and_keys(
         if key.rule == elzevir_domain::catalog::MatchRule::KohaBiblionumber
             && let Some(origin) = &record.instance.origin
         {
-            connection.execute(
+            connection.execute_cached(
                 "INSERT OR IGNORE INTO import_identities(origin,entity,system,external_id,instance_id)
                  VALUES (?1,'instance','koha.biblionumber',?2,?3)",
                 params![origin,key.key,instance.0],
             )?;
         }
-        connection.execute(
+        connection.execute_cached(
             "INSERT OR IGNORE INTO match_keys (rule, key, instance_id) VALUES (?1, ?2, ?3)",
             params![key.rule.code(), key.key, instance.0],
         )?;
@@ -491,7 +492,7 @@ pub(crate) fn link_relations(
             return Err(refused(CatalogRefusal::UnknownWork(relation.work)));
         }
         connection
-            .execute(
+            .execute_cached(
                 "INSERT INTO work_relations (work_id, position, kind, related_work_id)
                  VALUES (?1, ?2, ?3, ?4)",
                 params![work, position, relation.kind.code(), relation.work.0],
@@ -509,7 +510,7 @@ pub(crate) fn link_languages(
     for (code, position) in languages.iter().zip(0_i64..) {
         let language = term(connection, Vocabulary::Language, code)?;
         connection
-            .execute(
+            .execute_cached(
                 "INSERT INTO work_languages (work_id, position, language) VALUES (?1, ?2, ?3)",
                 params![work, position, language],
             )
@@ -557,13 +558,13 @@ pub(crate) fn link_contributions_at_from(
             let identity = heading_identity(origin, &contribution.identifiers)?;
             let args = params![contribution.kind.code(), contribution.heading, identity];
             connection
-            .execute(
+            .execute_cached(
                 "INSERT INTO agents(kind,heading,identity) VALUES(?1,?2,?3) ON CONFLICT DO NOTHING",
                 args,
             )
             .map_err(StoreError::from)?;
             let agent: i64 = connection
-                .query_row(
+                .query_row_cached(
                     "SELECT id FROM agents WHERE kind=?1 AND heading=?2 AND identity=?3",
                     args,
                     |r| r.get(0),
@@ -571,7 +572,7 @@ pub(crate) fn link_contributions_at_from(
                 .map_err(StoreError::from)?;
             if !contribution.name_parts.is_empty() {
                 connection
-                    .execute(
+                    .execute_cached(
                         "UPDATE agents SET name_parts=?2 WHERE id=?1 AND name_parts=''",
                         params![agent, name_parts_column(&contribution.name_parts)],
                     )
@@ -585,7 +586,7 @@ pub(crate) fn link_contributions_at_from(
             contribution.role.as_deref(),
         )?;
         connection
-            .execute(
+            .execute_cached(
                 "INSERT INTO contributions (work_id, position, agent_id, role, is_primary, role_term)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![
@@ -614,7 +615,7 @@ pub(crate) fn set_name_parts(
     if contribution.name_parts.is_empty() {
         return Ok(());
     }
-    connection.execute(
+    connection.execute_cached(
         "UPDATE agents SET name_parts = ?3 WHERE kind = ?1 AND heading = ?2 AND name_parts = ''",
         params![
             contribution.kind.code(),
@@ -753,11 +754,11 @@ pub(crate) fn link_subjects_at_from(
                 identity,
                 subject.uncontrolled
             ];
-            connection.execute("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity,uncontrolled) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
-            let subject_id:i64 = connection.query_row("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5 AND uncontrolled=?6",args,|r|r.get(0)).map_err(StoreError::from)?;
+            connection.execute_cached("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity,uncontrolled) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
+            let subject_id:i64 = connection.query_row_cached("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5 AND uncontrolled=?6",args,|r|r.get(0)).map_err(StoreError::from)?;
             if !subject.name_parts.is_empty() {
                 connection
-                    .execute(
+                    .execute_cached(
                         "UPDATE subjects SET name_parts=?2 WHERE id=?1 AND name_parts=''",
                         params![subject_id, name_parts_column(&subject.name_parts)],
                     )
@@ -766,7 +767,7 @@ pub(crate) fn link_subjects_at_from(
             subject_id
         };
         connection
-            .execute(
+            .execute_cached(
                 "INSERT INTO work_subjects (work_id, position, subject_id) VALUES (?1, ?2, ?3)",
                 params![work, position, subject_id],
             )
@@ -787,7 +788,7 @@ fn picked_agent(
         return Ok(None);
     };
     Ok(connection
-        .query_row(
+        .query_row_cached(
             "SELECT id FROM agents WHERE id = ?1 AND kind = ?2 AND heading = ?3",
             params![agent.0, contribution.kind.code(), contribution.heading],
             |row| row.get(0),
@@ -823,7 +824,7 @@ fn picked_subject(
         return Ok(None);
     };
     Ok(connection
-        .query_row(
+        .query_row_cached(
             "SELECT subjects.id FROM subjects LEFT JOIN terms ON terms.id = subjects.thesaurus
              WHERE subjects.id = ?1 AND subjects.kind = ?2 AND subjects.heading = ?3
                AND terms.code IS ?4 AND subjects.uncontrolled = ?5",
@@ -851,7 +852,7 @@ fn shared_agent(
         return Ok(None);
     };
     Ok(connection
-        .query_row(
+        .query_row_cached(
             "SELECT agents.id FROM contributions JOIN agents ON agents.id = contributions.agent_id
              WHERE contributions.work_id = ?1 AND agents.kind = ?2 AND agents.heading = ?3
              ORDER BY contributions.position LIMIT 1",
@@ -872,7 +873,7 @@ fn shared_subject(
         return Ok(None);
     };
     Ok(connection
-        .query_row(
+        .query_row_cached(
             "SELECT subjects.id FROM work_subjects JOIN subjects ON subjects.id = work_subjects.subject_id
              WHERE work_subjects.work_id = ?1 AND subjects.kind = ?2 AND subjects.heading = ?3
                AND subjects.subdivisions = ?4 AND subjects.uncontrolled = ?5
@@ -899,7 +900,7 @@ pub(crate) fn subject_id(
     thesaurus: Option<i64>,
 ) -> rusqlite::Result<i64> {
     let subdivisions = subdivisions_column(&subject.subdivisions);
-    connection.execute(
+    connection.execute_cached(
         "INSERT INTO subjects (kind, heading, thesaurus, subdivisions) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT DO NOTHING",
         params![
@@ -909,7 +910,7 @@ pub(crate) fn subject_id(
             subdivisions
         ],
     )?;
-    let id = connection.query_row(
+    let id = connection.query_row_cached(
         "SELECT id FROM subjects
          WHERE kind = ?1 AND heading = ?2 AND coalesce(thesaurus, 0) = coalesce(?3, 0)
            AND subdivisions = ?4",
@@ -924,7 +925,7 @@ pub(crate) fn subject_id(
     // The parts belong to the heading, shared by every Work, like an agent's: a heading
     // typed without them keeps those the subject has.
     if !subject.name_parts.is_empty() {
-        connection.execute(
+        connection.execute_cached(
             "UPDATE subjects SET name_parts = ?2 WHERE id = ?1 AND name_parts = ''",
             params![id, name_parts_column(&subject.name_parts)],
         )?;
@@ -966,7 +967,7 @@ fn add_instance(
     // The number is above every Instance's, deleted ones included: the history keeps a
     // deleted Instance's number, so it is never given again (item-batches.md, item 32).
     connection
-        .execute(
+        .execute_cached(
             "INSERT INTO instances (id, work_id, title, edition, place, publisher, date, extent,
                                     series, opac_hidden)
              VALUES (max(coalesce((SELECT max(id) FROM instances), 0),
@@ -1005,7 +1006,7 @@ pub(crate) fn insert_identifiers(
     identifiers: &[NewIdentifier],
 ) -> Result<(), StoreError> {
     for (identifier, position) in identifiers.iter().zip(0_i64..) {
-        connection.execute(
+        connection.execute_cached(
             "INSERT INTO instance_identifiers (instance_id, position, kind, value, qualifier)
              VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
@@ -1026,13 +1027,13 @@ pub(crate) fn insert_notes(
     notes: &[NewNote],
 ) -> Result<(), StoreError> {
     for (note, position) in notes.iter().zip(0_i64..) {
-        connection.execute(
+        connection.execute_cached(
             "INSERT INTO instance_notes (instance_id, position, kind, text)
              VALUES (?1, ?2, ?3, ?4)",
             params![instance, position, note.kind.code(), note.text],
         )?;
         if note.visibility.is_some() {
-            connection.execute(
+            connection.execute_cached(
                 "INSERT INTO note_visibility(instance_id,position,public) VALUES(?1,?2,?3)",
                 params![instance, position, note.is_public()],
             )?;
@@ -1165,7 +1166,7 @@ pub(crate) fn backfill_item_notes(c: &Connection) -> Result<(), StoreError> {
 
 pub(crate) fn store_issue(c: &Connection, id: ItemId, item: &ItemData) -> Result<(), StoreError> {
     if item.issue_statement.is_some() || item.enumeration.is_some() || item.chronology.is_some() {
-        c.execute("INSERT INTO item_issues(item_id,enumeration,chronology,statement) VALUES(?1,?2,?3,?4)
+        c.execute_cached("INSERT INTO item_issues(item_id,enumeration,chronology,statement) VALUES(?1,?2,?3,?4)
         ON CONFLICT(item_id) DO UPDATE SET enumeration=coalesce(excluded.enumeration,enumeration), chronology=coalesce(excluded.chronology,chronology),
          statement=coalesce(excluded.statement,statement)",params![id.0,item.enumeration,item.chronology,item.issue_statement])?;
     }
@@ -1244,7 +1245,7 @@ pub(crate) fn insert_item(
 ) -> Result<ItemId, CommandFailed<WriteRefusal>> {
     // The number is above every Item's, deleted ones included: the history keeps a
     // deleted Item's number, so it is never given again (item-batches.md, item 27).
-    let inserted = connection.execute(
+    let inserted = connection.execute_cached(
         "INSERT INTO items (id, instance_id, barcode, inventory_number, home_branch,
                             holding_branch, policy_id, call_number, sublocation_id,
                             collection_id, price_cents, replacement_price_cents, copy_number,
@@ -1344,11 +1345,11 @@ fn heading_identity(
 
 /// The term with `code` in `vocabulary`, created with the code as its label if missing.
 fn term(connection: &Connection, vocabulary: Vocabulary, code: &str) -> Result<i64, StoreError> {
-    connection.execute(
+    connection.execute_cached(
         "INSERT INTO terms (vocabulary, code, label) VALUES (?1, ?2, ?2) ON CONFLICT DO NOTHING",
         params![vocabulary.code(), code],
     )?;
-    Ok(connection.query_row(
+    Ok(connection.query_row_cached(
         "SELECT id FROM terms WHERE vocabulary = ?1 AND code = ?2",
         params![vocabulary.code(), code],
         |row| row.get(0),
@@ -1416,7 +1417,7 @@ impl CatalogReader for ElzevirStore {
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError> {
         self.readers()
             .read(|c| {
-                c.query_row(
+                c.query_row_cached(
                     "SELECT title FROM works WHERE id = ?1",
                     params![id.0],
                     |row| row.get(0),
@@ -1465,7 +1466,7 @@ impl CatalogReader for ElzevirStore {
     fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
         self.readers()
             .read(|c| {
-                c.query_row(
+                c.query_row_cached(
                     "SELECT row_version FROM instances WHERE id = ?1",
                     params![id.0],
                     |row| row.get(0),
@@ -1632,7 +1633,7 @@ pub(crate) enum ReadFailure {
 
 /// The Instance's own row and its Work's, if the Instance exists.
 fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, rusqlite::Error> {
-    c.query_row(
+    c.query_row_cached(
         "SELECT works.id, works.title, instances.title, publisher, date, works.hub_id,
                     works.classification, works.summary, works.audience, instances.row_version,
                     works.row_version, instances.opac_hidden, instances.series,

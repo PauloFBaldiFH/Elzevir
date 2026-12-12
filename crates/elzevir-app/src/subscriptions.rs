@@ -82,8 +82,8 @@ pub struct SubscriptionDraft {
     pub history: HistorySettings,
 }
 
-/// How a subscription keeps and shows its history (docs/specs/serials/history-and-alerts.md,
-/// items 2, 3 and 5).
+/// How a subscription keeps and shows its history, and whether it offers new-issue alerts
+/// (docs/specs/serials/history-and-alerts.md, items 2, 3, 5 and 18).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistorySettings {
     /// Whether staff keep the received and missing lists by hand, so that changing and
@@ -95,6 +95,10 @@ pub struct HistorySettings {
     /// How many the OPAC record shows; none uses the library's setting (Koha:
     /// `opacdisplaycount`).
     pub opac_count: Option<u8>,
+    /// Whether patrons may ask to be told of new issues (item 18; Koha: a `letter` on the
+    /// subscription).
+    #[serde(default)]
+    pub offers_alerts: bool,
 }
 
 impl HistorySettings {

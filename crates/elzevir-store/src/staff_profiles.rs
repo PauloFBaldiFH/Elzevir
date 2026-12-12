@@ -12,6 +12,7 @@ use elzevir_app::staff_profiles::{
 };
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
+use crate::cached::CachedStatements;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 pub(crate) type Failed = CommandFailed<WriteRefusal>;
@@ -30,7 +31,7 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
     };
     let connection = tx.connection();
     let Some(active) = connection
-        .query_row(
+        .query_row_cached(
             "SELECT NOT EXISTS(SELECT 1 FROM disabled_staff WHERE staff_id = ?1)
              FROM staff_accounts WHERE id = ?1",
             params![actor],
@@ -126,18 +127,18 @@ fn save(
         return Err(refused(ProfileRefusal::NameTaken(name.as_str().to_owned())));
     }
     let written = if let Some(profile) = profile {
-        connection.execute(
+        connection.execute_cached(
             "UPDATE staff_profiles SET name = ?1, row_version = row_version + 1 WHERE id = ?2",
             params![name.as_str(), profile.0],
         )
     } else {
         let count: i64 = connection
-            .query_row("SELECT count(*) FROM staff_profiles", [], |row| row.get(0))
+            .query_row_cached("SELECT count(*) FROM staff_profiles", [], |row| row.get(0))
             .map_err(StoreError::from)?;
         if usize::try_from(count).unwrap_or(usize::MAX) >= MAX_PROFILES {
             return Err(refused(ProfileRefusal::TooMany));
         }
-        connection.execute(
+        connection.execute_cached(
             "INSERT INTO staff_profiles (name) VALUES (?1)",
             params![name.as_str()],
         )
@@ -153,14 +154,14 @@ fn save(
         Err(error) => return Err(StoreError::from(error).into()),
     };
     connection
-        .execute(
+        .execute_cached(
             "DELETE FROM staff_profile_permissions WHERE profile_id = ?1",
             params![id],
         )
         .map_err(StoreError::from)?;
     for permission in permissions {
         connection
-            .execute(
+            .execute_cached(
                 "INSERT INTO staff_profile_permissions (profile_id, permission) VALUES (?1, ?2)",
                 params![id, permission.as_str()],
             )
@@ -202,7 +203,7 @@ fn name_taken(
 
 fn remove(connection: &Connection, profile: ProfileId) -> Result<(), Failed> {
     let accounts: u32 = connection
-        .query_row(
+        .query_row_cached(
             "SELECT count(*) FROM staff_profile_members WHERE profile_id = ?1",
             params![profile.0],
             |row| row.get(0),
@@ -212,7 +213,7 @@ fn remove(connection: &Connection, profile: ProfileId) -> Result<(), Failed> {
         return Err(refused(ProfileRefusal::InUse(accounts)));
     }
     let removed = connection
-        .execute(
+        .execute_cached(
             "DELETE FROM staff_profiles WHERE id = ?1",
             params![profile.0],
         )
@@ -238,7 +239,7 @@ fn give(connection: &Connection, staff: StaffId, profile: ProfileId) -> Result<(
         return Err(refused(ProfileRefusal::UnknownProfile));
     }
     connection
-        .execute(
+        .execute_cached(
             "INSERT INTO staff_profile_members (staff_id, profile_id) VALUES (?1, ?2)
              ON CONFLICT (staff_id) DO UPDATE SET profile_id = excluded.profile_id",
             params![staff.0, profile.0],
@@ -250,20 +251,20 @@ fn give(connection: &Connection, staff: StaffId, profile: ProfileId) -> Result<(
 /// Replaces the permissions of account `staff` with those of `profile`.
 pub(crate) fn follow(connection: &Connection, staff: i64, profile: i64) -> Result<(), Failed> {
     connection
-        .execute(
+        .execute_cached(
             "DELETE FROM staff_permissions WHERE staff_id = ?1",
             params![staff],
         )
         .map_err(StoreError::from)?;
     connection
-        .execute(
+        .execute_cached(
             "INSERT INTO staff_permissions (staff_id, permission)
              SELECT ?1, permission FROM staff_profile_permissions WHERE profile_id = ?2",
             params![staff, profile],
         )
         .map_err(StoreError::from)?;
     connection
-        .execute(
+        .execute_cached(
             "UPDATE staff_accounts SET row_version = row_version + 1 WHERE id = ?1",
             params![staff],
         )
