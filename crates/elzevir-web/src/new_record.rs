@@ -87,11 +87,20 @@ pub(crate) async fn new_family(
     render(&form)
 }
 
-/// The capture station of a new family, when the institution has draft sources.
+/// The new family can offer source search, photo intake or both.
 fn station(state: &AppState, isbn: Option<String>) -> Option<DraftStation> {
-    state.drafts.as_ref().map(|drafts| DraftStation {
-        sources: drafts.sources(),
-        auto: isbn.is_some(),
+    let photos = state.photos.is_some();
+    if !photos && state.drafts.is_none() {
+        return None;
+    }
+    let sources = state
+        .drafts
+        .as_ref()
+        .map_or_else(Vec::new, |drafts| drafts.sources());
+    Some(DraftStation {
+        photos,
+        auto: !sources.is_empty() && isbn.is_some(),
+        sources,
         isbn: isbn.unwrap_or_default(),
     })
 }

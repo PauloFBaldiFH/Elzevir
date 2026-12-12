@@ -49,6 +49,16 @@ pub(crate) async fn catalog_script() -> impl IntoResponse {
     )
 }
 
+pub(crate) async fn capture_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-capture.js"),
+    )
+}
+
 pub(crate) async fn advanced_script() -> impl IntoResponse {
     (
         [

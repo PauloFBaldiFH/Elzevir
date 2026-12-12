@@ -8,6 +8,7 @@ use elzevir_app::capture_matches::{CaptureMatches, FinalIsbns, MatchSnapshot};
 use elzevir_app::capture_selection::{Choice, FieldChoices};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
 use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_web::CaptureApprovalError;
 
 use elzevir_domain::capture::CaptureFields;
 
@@ -88,6 +89,10 @@ impl CaptureWriter for Writer {
 }
 
 async fn login(app: &Router) -> (String, String) {
+    sign_in(app, "ana").await
+}
+
+async fn sign_in(app: &Router, username: &str) -> (String, String) {
     let form = send(app, get("/equipe/login", None)).await;
     let cookie = set_cookie(&form, "elzevir_login_csrf").unwrap();
     let token = hidden_csrf(&body(form).await);
@@ -96,7 +101,7 @@ async fn login(app: &Router) -> (String, String) {
         post(
             "/equipe/login",
             &cookie,
-            &format!("login=ana&password=s3cret&csrf={token}"),
+            &format!("login={username}&password=s3cret&csrf={token}"),
         ),
     )
     .await;
@@ -205,5 +210,212 @@ async fn a_definitive_writer_refusal_closes_the_revision() {
     assert_eq!(
         send(&app, get(&path, Some(&cookie))).await.status(),
         StatusCode::CONFLICT
+    );
+}
+
+const PHOTOS: &str = "/equipe/acervo/captura/fotos";
+
+fn upload(cookie: &str, csrf: &str, images: &[&[u8]]) -> Request<Body> {
+    let mut body = Vec::new();
+    for image in images {
+        body.extend_from_slice(b"--capture\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"private.jpeg\"\r\nContent-Type: image/jpeg\r\n\r\n");
+        body.extend_from_slice(image);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(b"--capture--\r\n");
+    Request::post(PHOTOS)
+        .header(header::COOKIE, cookie)
+        .header("x-elzevir-csrf", csrf)
+        .header(
+            header::CONTENT_TYPE,
+            "multipart/form-data; boundary=capture",
+        )
+        .body(Body::from(body))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn photo_upload_checks_access_and_limits_before_calling_the_reader() {
+    let app = router(state().with_capture_photos([1; 16], |_, _| async {
+        Err(CaptureApprovalError::Unavailable)
+    }));
+    let (cookie, csrf) = login(&app).await;
+    let (limited, token) = sign_in(&app, "leo").await;
+    let jpeg = b"\xff\xd8\xffsample";
+    assert_eq!(
+        send(&app, upload(&limited, &token, &[jpeg])).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, upload("", &csrf, &[jpeg])).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        send(&app, upload(&cookie, "wrong", &[jpeg])).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    for images in [vec![], vec![b"not jpeg".as_slice()]] {
+        assert_eq!(
+            send(&app, upload(&cookie, &csrf, &images)).await.status(),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    let mut large = vec![0; 2 * 1024 * 1024 + 1];
+    large[..3].copy_from_slice(&jpeg[..3]);
+    let full = &large[..large.len() - 1];
+    for images in [
+        vec![jpeg.as_slice(); 4],
+        vec![large.as_slice()],
+        vec![full, full, jpeg],
+    ] {
+        assert_eq!(
+            send(&app, upload(&cookie, &csrf, &images)).await.status(),
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
+    }
+    assert_eq!(
+        send(&app, upload(&cookie, &csrf, &[jpeg])).await.status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+}
+
+fn photo_action(cookie: &str, csrf: &str, discard: Option<&str>) -> Request<Body> {
+    let request = match discard {
+        None => Request::get(PHOTOS),
+        Some(id) => Request::post(format!("{PHOTOS}/{id}/descartar")),
+    };
+    request
+        .header(header::COOKIE, cookie)
+        .header("x-elzevir-csrf", csrf)
+        .body(Body::empty())
+        .unwrap()
+}
+
+#[tokio::test]
+async fn photos_resume_only_in_the_owning_session_until_discard() {
+    let disabled = app();
+    assert_eq!(
+        send(&disabled, get("/static/elzevir-capture.js", None))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    let (cookie, csrf) = login(&disabled).await;
+    assert_eq!(
+        send(&disabled, photo_action(&cookie, &csrf, None))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert!(
+        !body(send(&disabled, get("/equipe/acervo/nova", Some(&cookie))).await)
+            .await
+            .contains("photo-open")
+    );
+
+    let app = router(
+        state().with_capture_photos([1; 16], |actor, images| async move {
+            assert_eq!(actor, StaffId(1));
+            assert_eq!(images.len(), 2);
+            assert_eq!(images[0][3], 1);
+            assert_eq!(images[1][3], 2);
+            Ok(CaptureFields {
+                work_title: Some("<img src=x>".into()),
+                isbns: vec!["0306406152".into()],
+                ..Default::default()
+            })
+        }),
+    );
+    let (cookie, csrf) = login(&app).await;
+    let form = body(send(&app, get("/equipe/acervo/nova", Some(&cookie))).await).await;
+    assert!(form.contains("photo-open"));
+    assert!(!form.contains("draft-open"));
+    let mut first = vec![1; 2 * 1024 * 1024];
+    first[..3].copy_from_slice(b"\xff\xd8\xff");
+    let mut second = first.clone();
+    second[3] = 2;
+    let response = send(&app, upload(&cookie, &csrf, &[&first, &second])).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
+    let text = body(response).await;
+    assert!(!text.contains("private.jpeg"));
+    let reading: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(reading["title"], "<img src=x>");
+    let id = reading["id"].as_str().unwrap();
+    let (other, token) = login(&app).await;
+    assert_eq!(
+        send(&app, photo_action(&other, &token, None))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(&app, photo_action(&other, &token, Some(id)))
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        send(&app, photo_action(&cookie, "wrong", Some(id)))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        body(send(&app, photo_action(&cookie, &csrf, None)).await).await,
+        text
+    );
+    assert_eq!(
+        send(&app, photo_action(&cookie, &csrf, Some(id)))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(&app, photo_action(&cookie, &csrf, None))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+}
+
+#[tokio::test]
+async fn photo_reader_is_exclusive_and_an_empty_result_can_be_retried() {
+    let started = Arc::new(tokio::sync::Notify::new());
+    let release = Arc::new(tokio::sync::Notify::new());
+    let app = router(state().with_capture_photos([1; 16], {
+        let started = Arc::clone(&started);
+        let release = Arc::clone(&release);
+        move |_, _| {
+            let started = Arc::clone(&started);
+            let release = Arc::clone(&release);
+            async move {
+                started.notify_one();
+                release.notified().await;
+                Ok(CaptureFields::default())
+            }
+        }
+    }));
+    let (cookie, csrf) = login(&app).await;
+    let request = || upload(&cookie, &csrf, &[b"\xff\xd8\xffimage"]);
+    let (first, ()) = tokio::join!(send(&app, request()), async {
+        tokio::time::timeout(std::time::Duration::from_secs(10), started.notified())
+            .await
+            .unwrap();
+        assert_eq!(
+            send(&app, request()).await.status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        release.notify_one();
+    });
+    assert_eq!(first.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        send(&app, photo_action(&cookie, &csrf, None))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
     );
 }

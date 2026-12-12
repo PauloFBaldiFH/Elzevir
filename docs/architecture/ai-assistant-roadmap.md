@@ -260,3 +260,15 @@ Main at `6c60c46d` includes photographic ISBN selection (#772). The
 binds the reading and ISBN lookup to the existing staff session. The upload
 form, provider configuration and startup wiring remain pending. At preflight,
 #241 edits the binary entry point and #692 edits both web Fluent packs.
+
+### IA4 photographic intake
+
+Main at `6f384904` includes the staff transcription session (#817). The
+[photo station](../specs/catalog/ai-proposals.md#staff-photographic-intake)
+uses a server-supplied reader and the existing session. At preflight #820
+and #821 shared the translation files, and #821 shared the web state module.
+The later subscription dialog (#824) adds a separate serial route, serial
+messages and a subscription click action. Its changes share files with
+capture but use independent handlers and keys. The binary entry point
+overlaps #241. Provider configuration, activation
+on startup and choosing an edition from the transcription remain pending.

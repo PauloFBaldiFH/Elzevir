@@ -5177,6 +5177,16 @@ item-batches-refusals-last-item-for-hold = { $count ->
 }
 item-batches-refusals-in-transit = { $count } in transit
 
+capture-photos-open = Read photographs
+capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.
+capture-photos-files = Select 1–3 JPEG images, up to 2 MiB each and 4 MiB total
+capture-photos-read = Send for transcription
+capture-photos-wait = Opening the transcription…
+capture-photos-result = Transcription from photographs
+capture-photos-invalid = Check that the images are legible JPEGs within the size limits.
+capture-photos-failed = Could not retrieve the transcription. Reopen this panel to check for a result before sending again.
+capture-photos-busy = Another reading is in progress. Try again in a moment.
+capture-photos-discard = Discard transcription
 capture-review-title = Review bibliographic capture
 capture-matches = Catalog editions with matching ISBNs
 capture-distinct = I reviewed these matches and want to create a distinct edition.

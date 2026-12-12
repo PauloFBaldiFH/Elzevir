@@ -291,3 +291,25 @@ position and after the lookup. Neither the provider nor the lookup holds the
 session lock. A late completion cannot undo a discard, a newer reading, a
 permission change or installation of the final review. A failed lookup leaves
 the transcription available within its original lifetime.
+
+### Staff photographic intake
+
+When the institution enables a vision reader, the new family block offers
+a photo station independently of configured draft sources. The operator
+selects one to three JPEGs of the same publication and explicitly sends
+them for transcription. Display the external processing notice before
+submission. Back and Escape restore the existing form with its edits.
+
+The staff browser posts multipart fields named `photo` in order to
+`/equipe/acervo/captura/fotos` with the catalog CSRF header. Authorize
+before consuming the upload. Limit the request to 4 MiB plus 64 KiB of
+framing, the images to 4 MiB combined and 2 MiB each, and the upload to
+30 seconds. Admit one upload and reading per institution at a time.
+Reject other parts and check JPEG signatures. Full decoding, orientation,
+metadata removal and provider budgets belong to the vision adapter.
+
+Return only the validated transcription and its opaque reading ID. The
+station resumes the same staff session's pending reading on reopening.
+Discard requires the matching ID, session and CSRF header. Keep responses
+private and uncached. A failed upload, unreadable page or provider outage
+leaves the catalog unchanged. Never retry a provider call automatically.
