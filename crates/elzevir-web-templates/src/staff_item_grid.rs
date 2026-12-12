@@ -16,6 +16,9 @@ pub struct ItemGrid<'a> {
     pub endpoint: String,
     /// The record's version when the grid was read.
     pub version: i64,
+    /// Whether the session may delete Items, which shows "Delete Item"
+    /// (docs/specs/catalog/item-batches.md, item 30).
+    pub can_delete: bool,
     /// The columns, in order.
     pub columns: &'static [GridColumn],
     /// The stored Items, in creation order.

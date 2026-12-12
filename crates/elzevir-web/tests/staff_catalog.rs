@@ -336,7 +336,8 @@ fn state_with_hits(
             permissions: [Permission::StaffInterface].into(),
             active: true,
         },
-        // Catalogues and works the desk: the item batches offer the statuses.
+        // Catalogues, works the desk and deletes Items: the item batches offer the
+        // statuses, the grid "Delete Item".
         StaffAccount {
             id: StaffId(3),
             login: "caio".to_owned(),
@@ -345,6 +346,7 @@ fn state_with_hits(
                 Permission::StaffInterface,
                 Permission::Cataloguing,
                 Permission::Circulation,
+                Permission::DeleteItems,
             ]
             .into(),
             active: true,
