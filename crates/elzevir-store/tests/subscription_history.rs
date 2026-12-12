@@ -197,6 +197,7 @@ fn the_history_settings_are_kept_and_their_counts_checked() {
         manual: true,
         staff_count: Some(5),
         opac_count: Some(100),
+        offers_alerts: true,
     };
     let id = create(&library, settings).unwrap();
     let stored = library.store.subscription(id).unwrap().unwrap();

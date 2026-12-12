@@ -100,6 +100,8 @@ fn authorize(
 struct HistoryFields {
     /// Whether the history is kept by hand.
     manual: bool,
+    /// Whether patrons may ask for new-issue alerts (history-and-alerts.md, item 18).
+    alerts: bool,
     /// The counts of latest issues, as typed.
     staff_count: String,
     opac_count: String,
@@ -219,6 +221,7 @@ impl Fields {
                 "note" => fields.note = value,
                 "staff_note" => fields.staff_note = value,
                 "manual_history" => fields.history.manual = true,
+                "offers_alerts" => fields.history.alerts = true,
                 "staff_issue_count" => fields.history.staff_count = value,
                 "opac_issue_count" => fields.history.opac_count = value,
                 "frequency" => fields.frequency = value,
@@ -292,6 +295,7 @@ impl Fields {
             staff_note: terms.staff_note.clone().unwrap_or_default(),
             history: HistoryFields {
                 manual: draft.history.manual,
+                alerts: draft.history.offers_alerts,
                 staff_count: shown_count(draft.history.staff_count),
                 opac_count: shown_count(draft.history.opac_count),
             },
@@ -576,6 +580,7 @@ fn history_settings(t: &I18n, fields: &Fields, refusals: &mut Refusals) -> Histo
         manual: fields.history.manual,
         staff_count: count("staff_issue_count", &fields.history.staff_count),
         opac_count: count("opac_issue_count", &fields.history.opac_count),
+        offers_alerts: fields.history.alerts,
     }
 }
 
@@ -842,6 +847,7 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
         note: fields.note.clone(),
         staff_note: fields.staff_note.clone(),
         manual_history: fields.history.manual,
+        offers_alerts: fields.history.alerts,
         staff_count: fields.history.staff_count.clone(),
         opac_count: fields.history.opac_count.clone(),
         frequencies: offered(

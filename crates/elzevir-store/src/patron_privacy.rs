@@ -99,6 +99,8 @@ pub(crate) fn anonymize(
     .into_iter()
     // The patron's lists (docs/specs/opac/lists.md, item 27).
     .chain(crate::patron_list_privacy::ANONYMIZED)
+    // Their new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
+    .chain([crate::serial_alerts::ANONYMIZED])
     {
         connection
             .execute(sql, [patron.0])

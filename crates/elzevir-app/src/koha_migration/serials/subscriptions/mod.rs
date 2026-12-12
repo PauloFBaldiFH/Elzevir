@@ -415,6 +415,8 @@ fn subscription(
         manual: row.history.manual,
         staff_count: issue_count(row.history.staff_count.as_deref(), &mut changed),
         opac_count: issue_count(row.history.opac_count.as_deref(), &mut changed),
+        // Koha's `letter` turns alerts on with part 10.5b2 (history-and-alerts.md, item 30).
+        offers_alerts: false,
     };
     read.changed_counts += usize::from(changed);
     let locale = row.locale.as_deref().unwrap_or_default();

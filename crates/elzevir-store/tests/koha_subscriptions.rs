@@ -215,6 +215,7 @@ fn a_koha_subscription_comes_where_its_counters_stand() {
             manual: true,
             staff_count: Some(5),
             opac_count: Some(100),
+            offers_alerts: false,
         }
     );
     assert_eq!(subscription.in_unit.get(), 1);
