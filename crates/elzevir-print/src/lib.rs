@@ -371,9 +371,18 @@ mod tests {
             ],
             tracings: "1. Rios – Paraná. I. Título.".to_owned(),
             classification: vec!["CDD 869.3".to_owned()],
+            prepared_by: None,
         };
         let pdf = TypstPrinter::default().catalog_card(&card).unwrap();
         assert!(pdf.starts_with(b"%PDF-"));
+        assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
+        let signed = CatalogCard {
+            prepared_by: Some(
+                "Ficha catalográfica elaborada por Maria Fictícia – CRB-9/0000".to_owned(),
+            ),
+            ..card.clone()
+        };
+        let pdf = TypstPrinter::default().catalog_card(&signed).unwrap();
         assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
         let title_entry = CatalogCard {
             heading: None,

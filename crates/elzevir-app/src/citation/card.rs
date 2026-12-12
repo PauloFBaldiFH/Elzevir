@@ -25,6 +25,9 @@ pub struct CatalogCard {
     pub tracings: String,
     /// `CDD` and `CDU` with their numbers.
     pub classification: Vec<String>,
+    /// The line under the card naming the librarian who made it, in the reader's language
+    /// (item 19); none when the library names nobody.
+    pub prepared_by: Option<String>,
 }
 
 impl CatalogCard {
@@ -50,6 +53,10 @@ impl CatalogCard {
         if !self.classification.is_empty() {
             lines.push(String::new());
             lines.push(format!("\t\t\t\t{}", self.classification.join("   ")));
+        }
+        if let Some(prepared_by) = &self.prepared_by {
+            lines.push(String::new());
+            lines.push(prepared_by.clone());
         }
         lines.join("\n")
     }
@@ -78,6 +85,7 @@ pub fn catalog_card(record: &Record) -> CatalogCard {
         paragraphs,
         tracings,
         classification: classification(record),
+        prepared_by: None,
     }
 }
 

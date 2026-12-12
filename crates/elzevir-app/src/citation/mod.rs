@@ -11,6 +11,7 @@ mod bibtex;
 mod card;
 #[cfg(test)]
 mod card_tests;
+mod cataloguer;
 mod mods;
 mod ris;
 #[cfg(test)]
@@ -23,6 +24,7 @@ use crate::oai::{DcElement, dc_element, dublin_core};
 
 pub use abnt::{Reference, abnt};
 pub use card::{CatalogCard, catalog_card};
+pub use cataloguer::{Cataloguer, CataloguerError, CataloguerSetting, MAX_CATALOGUER_TEXT};
 
 /// The formats a record exports to (item 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
