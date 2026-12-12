@@ -1918,6 +1918,7 @@ label-print-adjustment = Printer adjustment
 label-print-no-adjustment = None
 label-print-start = Starting position
 label-print-start-hint = The positions before the chosen one are taken as already used, so a sheet used in part can go back in the printer.
+label-print-pdf = Download PDF
 label-print-preview = First page
 label-print-summary = Items: { $items }. Labels: { $labels }. Pages: { $pages }.
 label-print-report = Print report
