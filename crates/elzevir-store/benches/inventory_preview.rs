@@ -66,15 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 populate_work_subjects(&db, items)?;
             }
             if mode.as_deref() == Some("--work-languages") {
-                db.execute_batch(
-                    "INSERT INTO terms(id,vocabulary,code,label) VALUES
-                    (1,1,'por','Portuguese'),(2,1,'eng','English');",
-                )?;
-                db.execute(
-                    "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n+1<?1)
-                     INSERT INTO work_languages(work_id,position,language) SELECT 1,n,1+n%2 FROM seq",
-                    [items],
-                )?;
+                populate_work_languages(&db, items)?;
             }
             if mode.as_deref() == Some("--catalog-subjects") {
                 populate_subjects(&db, items)?;
@@ -190,6 +182,19 @@ fn populate_subjects(db: &Connection, count: i64) -> rusqlite::Result<()> {
         "INSERT INTO work_subjects(work_id,position,subject_id)
          SELECT 1,id,id FROM subjects WHERE id%2=0",
         [],
+    )?;
+    Ok(())
+}
+
+fn populate_work_languages(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "INSERT INTO terms(id,vocabulary,code,label) VALUES
+        (1,1,'por','Portuguese'),(2,1,'eng','English');",
+    )?;
+    db.execute(
+        "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n+1<?1)
+         INSERT INTO work_languages(work_id,position,language) SELECT 1,n,1+n%2 FROM seq",
+        [count],
     )?;
     Ok(())
 }

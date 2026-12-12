@@ -96,17 +96,9 @@ pub(super) async fn open(
         kind @ (InventoryTemplate::OwningBranch | InventoryTemplate::HoldingBranch) => {
             branch_template(&state, kind, query.branch).await
         }
-        InventoryTemplate::Bibliographic => block_template(
-            t.get("studio-template-bibliographic"),
-            InventorySource::Bibliographic,
-            vec![
-                Field::ItemId,
-                Field::InstanceId,
-                Field::WorkId,
-                Field::HubId,
-            ],
-            None,
-        ),
+        InventoryTemplate::Bibliographic => {
+            bibliographic_template(t.get("studio-template-bibliographic"))
+        }
         InventoryTemplate::WorksBySubject => membership_template(
             t.get("studio-template-subject-works"),
             InventorySource::Works,
@@ -210,6 +202,20 @@ async fn branch_template(
         value: branch,
         ..Input::default()
     })
+}
+
+fn bibliographic_template(name: String) -> Result<Input, StatusCode> {
+    block_template(
+        name,
+        InventorySource::Bibliographic,
+        vec![
+            Field::ItemId,
+            Field::InstanceId,
+            Field::WorkId,
+            Field::HubId,
+        ],
+        None,
+    )
 }
 
 fn unfiltered_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
