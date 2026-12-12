@@ -2585,6 +2585,10 @@ fn check_inventory_templates(
     assert!(!choices.contains("template=withdrawn"));
     assert!(chooser(analyst).contains("template=withdrawn"));
     assert_status(&chooser(cataloguer), 403);
+    assert_status(&get("template=subjects", cataloguer), 403);
+    let subjects = get("template=subjects", designer);
+    assert_status(&subjects, 200);
+    assert!(subjects.contains("Catalog subjects") && subjects.contains("has_assignments"));
     let holding = get("template=holding_branch&branch=2", designer);
     assert_status(&holding, 200);
     assert!(holding.contains("Items by holding branch"));
@@ -2685,6 +2689,13 @@ fn check_revoked_report_grants(
         ),
         403,
     );
+    let subjects = format!(
+        r#"csrf={token}&mode=blocks&format=full_json&definition={{"version":9,"columns":["subject_id"]}}"#
+    );
+    let download = || request(addr, "POST", path, form, &subjects);
+    assert_status(&download(), 200);
+    db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
+    assert_status(&download(), 403);
 }
 
 fn check_report_history(

@@ -110,7 +110,12 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
         CREATE TABLE contributions(agent_id INTEGER);
         CREATE INDEX contributions_by_agent ON contributions(agent_id);
         INSERT INTO agents SELECT id,1 FROM works;
-        INSERT INTO contributions SELECT id FROM agents WHERE id<=2000;",
+        INSERT INTO contributions SELECT id FROM agents WHERE id<=2000;
+        CREATE TABLE subjects(id INTEGER PRIMARY KEY, kind, thesaurus, uncontrolled);
+        CREATE TABLE work_subjects(subject_id INTEGER);
+        CREATE INDEX work_subjects_by_subject ON work_subjects(subject_id);
+        INSERT INTO subjects SELECT id,1,NULL,0 FROM works;
+        INSERT INTO work_subjects SELECT id FROM subjects WHERE id<=2000;",
     )
     .unwrap();
     for (name, key, column, flag, expected) in [
@@ -123,6 +128,13 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
         ),
         ("works_v1", "work_id", "hub_id", "has_items", None),
         ("instances_v1", "instance_id", "hub_id", "has_items", None),
+        (
+            "subjects_v1",
+            "subject_id",
+            "thesaurus_id",
+            "has_assignments",
+            None,
+        ),
         (
             "agents_v1",
             "agent_id",
@@ -288,6 +300,62 @@ fn agents_remain_distinct_across_roles_and_works_and_include_unused_agents() {
         "SELECT agent_kind FROM contributions_v1",
         "SELECT agent_id FROM agents",
         "SELECT agent_id FROM agents_v1, contributions_v1",
+    ] {
+        assert!(!studio::accepts_sql(denied), "{denied}");
+    }
+}
+
+#[test]
+fn subjects_include_unused_ids_and_count_repeated_assignments_once() {
+    let sql = "SELECT subject_id, subject_kind, thesaurus_id, is_uncontrolled, has_assignments
+        FROM subjects_v1 ORDER BY subject_id";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    assert_eq!(blocks.version, 9);
+    let source = InventorySource::for_version(blocks.version).unwrap();
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE subjects(id INTEGER PRIMARY KEY, kind, heading, thesaurus, uncontrolled);
+         CREATE TABLE work_subjects(work_id, position, subject_id);
+         INSERT INTO subjects VALUES (4,2,'East',7,0),(9,1,'Travel',NULL,0),(12,1,'Travel',NULL,1);
+         INSERT INTO work_subjects VALUES (17,0,4),(17,1,4),(20,0,4),(20,1,12);",
+    )
+    .unwrap();
+    let rows = studio::sample_after(&db, source, None).unwrap();
+    let reference = db
+        .prepare(
+            "SELECT s.id,s.kind,s.thesaurus,s.uncontrolled,count(w.work_id)>0
+         FROM subjects s LEFT JOIN work_subjects w ON w.subject_id=s.id
+         GROUP BY s.id ORDER BY s.id",
+        )
+        .unwrap()
+        .query_map([], |row| {
+            (0..5)
+                .map(|i| row.get::<_, Option<i64>>(i).map(|v| v.map(Cell::Integer)))
+                .collect::<rusqlite::Result<Vec<_>>>()
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    assert_eq!(reference.len(), 3);
+    assert_eq!(studio::preview(&rows, sql, 0).unwrap().rows, reference);
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+        assert!(last);
+        assert_eq!(page.rows, reference);
+        Ok(())
+    })
+    .unwrap();
+    let unused = "SELECT subject_id FROM subjects_v1
+        WHERE thesaurus_id IS NULL AND has_assignments=:value ORDER BY subject_id";
+    assert_eq!(
+        studio::preview(&rows, unused, 0).unwrap().rows,
+        [vec![Some(Cell::Integer(9))]]
+    );
+    for denied in [
+        "SELECT heading FROM subjects_v1",
+        "SELECT work_id FROM subjects_v1",
+        "SELECT subject_kind FROM work_subjects_v1",
+        "SELECT subject_id FROM subjects",
+        "SELECT subject_id FROM subjects_v1,work_subjects_v1",
     ] {
         assert!(!studio::accepts_sql(denied), "{denied}");
     }

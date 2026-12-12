@@ -28,11 +28,13 @@ pub enum InventorySource {
     Hubs = 7,
     /// One row per ordered subject assignment on a Work.
     WorkSubjects = 8,
+    /// One row per catalog subject, including those with no Work assignments.
+    Subjects = 9,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
@@ -41,6 +43,7 @@ impl InventorySource {
         Self::Agents,
         Self::Hubs,
         Self::WorkSubjects,
+        Self::Subjects,
     ];
 
     /// Source used by a saved block definition.
@@ -55,6 +58,7 @@ impl InventorySource {
             6 => Some(Self::Agents),
             7 => Some(Self::Hubs),
             8 => Some(Self::WorkSubjects),
+            9 => Some(Self::Subjects),
             _ => None,
         }
     }
@@ -71,6 +75,7 @@ impl InventorySource {
             Self::Agents => "agents_v1",
             Self::Hubs => "hubs_v1",
             Self::WorkSubjects => "work_subjects_v1",
+            Self::Subjects => "subjects_v1",
         }
     }
 
@@ -90,6 +95,7 @@ impl InventorySource {
             Self::Works => &[Field::WorkId],
             Self::Hubs => &[Field::HubId],
             Self::WorkSubjects => &[Field::WorkId, Field::SubjectPosition],
+            Self::Subjects => &[Field::SubjectId],
             Self::Agents => &[Field::AgentId],
             Self::Instances => &[Field::InstanceId],
             Self::Contributions => &[Field::WorkId, Field::ContributionPosition],
@@ -116,6 +122,7 @@ impl InventorySource {
             Self::Agents => Field::HasContributions,
             Self::Hubs => Field::HasWorks,
             Self::WorkSubjects => Field::IsUncontrolled,
+            Self::Subjects => Field::HasAssignments,
         }
     }
 
@@ -147,6 +154,13 @@ impl InventorySource {
                 Field::SubjectId,
                 Field::ThesaurusId,
                 Field::IsUncontrolled,
+            ],
+            Self::Subjects => &[
+                Field::SubjectId,
+                Field::SubjectKind,
+                Field::ThesaurusId,
+                Field::IsUncontrolled,
+                Field::HasAssignments,
             ],
             Self::Works => &[Field::WorkId, Field::HubId, Field::HasItems],
             Self::Hubs => &[Field::HubId, Field::HasWorks],
@@ -217,6 +231,10 @@ pub enum Field {
     SubjectPosition,
     /// Local catalog subject ID.
     SubjectId,
+    /// Stable catalog code for what a subject heading names.
+    SubjectKind,
+    /// One when at least one Work uses this subject.
+    HasAssignments,
     /// Optional catalog term identifying the subject vocabulary.
     ThesaurusId,
     /// One for an uncontrolled index term.
@@ -286,6 +304,8 @@ impl Field {
             Self::IsPrimary => ("is_primary", "studio-primary-flag"),
             Self::SubjectPosition => ("subject_position", "studio-subject-position"),
             Self::SubjectId => ("subject_id", "studio-subject-id"),
+            Self::SubjectKind => ("subject_kind", "studio-subject-kind"),
+            Self::HasAssignments => ("has_assignments", "studio-has-assignments"),
             Self::ThesaurusId => ("thesaurus_id", "studio-thesaurus-id"),
             Self::IsUncontrolled => ("is_uncontrolled", "studio-uncontrolled-flag"),
         }
