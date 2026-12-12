@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Serial subscriptions on SQLite (docs/specs/serials/subscriptions.md, items 13 to 19).
 
+use std::collections::BTreeMap;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
@@ -22,7 +24,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::catalog::record_changed;
 use crate::editing::instances_of;
 use crate::subscription_reads::{
-    frequency_rule, read_heading, read_lines, read_subscription, read_subscriptions_of,
+    frequency_rule, read_heading, read_lines, read_subscription, read_subscription_counts,
+    read_subscriptions_of,
 };
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
@@ -592,6 +595,15 @@ impl Subscriptions for ElzevirStore {
     ) -> Result<Vec<Subscription>, SubscriptionsError> {
         self.readers()
             .read(|connection| read_subscriptions_of(connection, instance))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn subscription_counts(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, usize>, SubscriptionsError> {
+        self.readers()
+            .read(|connection| read_subscription_counts(connection, instances))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

@@ -199,6 +199,16 @@ fn a_new_subscription_keeps_what_it_was_saved_with_and_expects_its_first_issue()
     );
     assert_eq!(store.subscriptions_of(JOURNAL).unwrap(), vec![saved]);
     assert!(store.subscriptions_of(InstanceId(20)).unwrap().is_empty());
+    // The catalog screen counts them per Instance and leaves out those with none
+    // (history-and-alerts.md, item 9).
+    assert_eq!(
+        store
+            .subscription_counts(&[JOURNAL, InstanceId(20)])
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![(JOURNAL, 1)]
+    );
 }
 
 #[test]

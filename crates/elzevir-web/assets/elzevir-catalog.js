@@ -2885,6 +2885,14 @@ document.addEventListener("click", (event) => {
     openMove(parts.dataset.parts);
     return;
   }
+  // An Instance's subscriptions (history-and-alerts.md, item 9).
+  const subscriptions = target?.closest('[data-action="instance-subscriptions"]');
+  if (subscriptions) {
+    event.preventDefault();
+    event.stopPropagation();
+    openMove(subscriptions.dataset.subscriptions);
+    return;
+  }
   const series = target?.closest('[data-action="hub-series"]');
   if (series) {
     event.preventDefault();

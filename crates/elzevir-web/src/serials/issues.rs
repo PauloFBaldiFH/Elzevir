@@ -78,19 +78,29 @@ pub(super) fn rows(t: &I18n, found: &Read, issues: &[Issue]) -> Vec<IssueRow> {
     let draft = &found.line.subscription.draft;
     issues
         .iter()
-        .map(|issue| IssueRow {
-            id: issue.id.0,
-            number: issue_number(t, found.pattern.as_ref(), draft, issue),
-            planned: day(t, issue.planned),
-            published: day(t, issue.published),
-            published_on: issue.published_on.clone().unwrap_or_default(),
-            state: state_label(t, issue.state),
-            state_class: state_class(issue.state),
-            note: issue.note.clone().unwrap_or_default(),
-            tick: None,
-            ticked: false,
-        })
+        .map(|issue| issue_row(t, found.pattern.as_ref(), draft, issue))
         .collect()
+}
+
+/// The row of `issue`, with no tick box.
+pub(super) fn issue_row(
+    t: &I18n,
+    pattern: Option<&Pattern>,
+    draft: &SubscriptionDraft,
+    issue: &Issue,
+) -> IssueRow {
+    IssueRow {
+        id: issue.id.0,
+        number: issue_number(t, pattern, draft, issue),
+        planned: day(t, issue.planned),
+        published: day(t, issue.published),
+        published_on: issue.published_on.clone().unwrap_or_default(),
+        state: state_label(t, issue.state),
+        state_class: state_class(issue.state),
+        note: issue.note.clone().unwrap_or_default(),
+        tick: None,
+        ticked: false,
+    }
 }
 
 /// A list of numbers, or the words for none (item 9).

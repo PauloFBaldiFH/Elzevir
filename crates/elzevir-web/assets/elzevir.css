@@ -1950,6 +1950,13 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .move-dialog:has(.series-form) { max-height: min(90dvh, 44rem); overflow-y: auto; }
 /* A long list of volumes scrolls under the buttons, which stay in view. */
 .series-form .move-actions { position: sticky; bottom: -20px; margin: 14px -20px -20px; padding: 12px 20px 20px; background: var(--card-bg); border-top: 1px solid var(--elzevir-color-border); }
+/* An Instance's subscriptions (docs/specs/serials/history-and-alerts.md, item 9): wide
+   enough for the issue table, scrolling under its Close button. */
+.move-dialog:has(.instance-subscriptions) { width: min(860px, calc(100vw - 32px)); max-height: min(90dvh, 48rem); overflow-y: auto; }
+.instance-subscription { min-width: 0; margin: 0 0 16px; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); }
+.instance-subscription h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 1rem; }
+.instance-subscription h4 { margin: 12px 0 6px; font-size: 0.9rem; }
+.instance-subscriptions .move-actions { position: sticky; bottom: -20px; margin: 14px -20px -20px; padding: 12px 20px 20px; background: var(--card-bg); border-top: 1px solid var(--elzevir-color-border); }
 /* On a phone the dialog sits at the bottom of the visible screen, whatever the page's width. */
 @media (max-width: 40rem) {
   .move-dialog { inset: auto auto 12px 12px; margin: 0; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }

@@ -288,6 +288,12 @@
                 <span class="field-value"><button type="button" class="card-works" data-action="host-parts" data-parts="/equipe/acervo/instancia/{{ instance.id }}/partes" title="{{ t.get("staff-host-parts-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg>{{ instance.parts_text(t) }}</button></span>
               </div>
               {% endif %}
+              {% if instance.subscriptions > 0 %}
+              <div class="field-row instance-subscriptions-row">
+                <span class="field-label"></span>
+                <span class="field-value"><button type="button" class="card-works" data-action="instance-subscriptions" data-subscriptions="/equipe/acervo/instancia/{{ instance.id }}/assinaturas" title="{{ t.get("staff-instance-subscriptions-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-serials"></use></svg>{{ instance.subscriptions_text(t) }}</button></span>
+              </div>
+              {% endif %}
               <div class="card-summary">
               {% if let Some(imprint) = instance.imprint %}
               <div class="field-row">

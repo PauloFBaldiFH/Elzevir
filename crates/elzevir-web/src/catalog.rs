@@ -272,6 +272,8 @@ struct Decor {
     deposits: Option<DepositStates>,
     /// Each Instance's hosts and part count (parts-and-host.md, items 19 and 20).
     hosts: crate::host_parts::PageHosts,
+    /// How many subscriptions each Instance has (history-and-alerts.md, item 9).
+    subscriptions: BTreeMap<InstanceId, usize>,
 }
 
 impl Decor {
@@ -279,6 +281,7 @@ impl Decor {
     fn line(&self, row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
         let line = with_covers(family_line(row, codes, t), &self.covers);
         let line = crate::host_parts::with_hosts(line, &self.hosts);
+        let line = crate::serials::instance_subscriptions::with_counts(line, &self.subscriptions);
         with_deposits(line, self.deposits.as_ref())
     }
 }
@@ -647,12 +650,15 @@ async fn read_with_covers(
         let instances = page_instances(&read.page);
         let deposits = crate::repository_staff::deposit_states(&reading, catalogues, &instances);
         let hosts = crate::host_parts::page_hosts(&reading, &instances);
+        let subscriptions =
+            crate::serials::instance_subscriptions::page_counts(&reading, &instances);
         Some((
             read,
             Decor {
                 covers,
                 deposits,
                 hosts,
+                subscriptions,
             },
         ))
     })
@@ -1158,6 +1164,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         digital: elzevir_web_templates::DigitalFiles::Hidden,
         hosts: Vec::new(),
         parts: 0,
+        subscriptions: 0,
     }
 }
 

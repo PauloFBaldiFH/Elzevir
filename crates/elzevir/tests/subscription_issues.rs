@@ -1020,3 +1020,85 @@ fn deleting_ticked_issues_deletes_their_items_only_when_asked_and_allowed() {
         .unwrap();
     assert_eq!(gone, "R0201");
 }
+
+/// The Instance subscription `id` receives.
+fn instance_of(data: &Path, id: SubscriptionId) -> i64 {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT instance_id FROM subscriptions WHERE id = ?1",
+            [id.0],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+#[test]
+fn the_catalog_block_counts_the_subscriptions_and_opens_them_in_a_dialog() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let instance = instance_of(data.path(), id);
+    let (_server, address) = start(data.path());
+    // Desk staff see the catalog, so they see the subscriptions of a record too
+    // (history-and-alerts.md, item 9), but not the subscription's page.
+    let desk = sign_in(address, "balcao");
+    // The listing reads the index, which the indexer fills shortly after start.
+    let deadline = Instant::now() + Duration::from_mins(1);
+    let catalog = loop {
+        let page = get(address, &desk, "/equipe/acervo?q=ficticia");
+        if page.contains("Revista Fictícia de Letras") || Instant::now() > deadline {
+            break page;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_status(&catalog, 200);
+    let dialog_url = format!("/equipe/acervo/instancia/{instance}/assinaturas");
+    assert!(
+        catalog.contains(&format!("data-subscriptions=\"{dialog_url}\"")),
+        "{catalog}"
+    );
+    assert!(catalog.contains("Subscription (1)"), "{catalog}");
+
+    let dialog = get(address, &desk, &dialog_url);
+    assert_status(&dialog, 200);
+    assert!(dialog.contains("Revista Fictícia de Letras"), "{dialog}");
+    assert!(dialog.contains("one subscription"), "{dialog}");
+    assert!(
+        dialog.contains(&format!("Subscription {}", id.0)),
+        "{dialog}"
+    );
+    assert!(
+        !dialog.contains("/equipe/periodicos/assinaturas/"),
+        "{dialog}"
+    );
+    assert!(dialog.contains("<dd>Central</dd>"), "{dialog}");
+    assert!(dialog.contains("<dd>No. 8</dd>"), "{dialog}");
+    // The latest issues are those that arrived or are missing, newest first, three by
+    // default (items 5 and 6): not the expected No. 11 nor the oldest, No. 7.
+    let table = dialog.split_once("<tbody>").unwrap().1;
+    let order: Vec<_> = ["No. 10", "No. 9", "No. 8"]
+        .iter()
+        .map(|number| table.find(&format!(">{number}<")).unwrap())
+        .collect();
+    assert!(order[0] < order[1] && order[1] < order[2], "{table}");
+    assert!(
+        !table.contains(">No. 11<") && !table.contains(">No. 7<"),
+        "{table}"
+    );
+    assert!(table.contains("Capa rasgada"), "{table}");
+    assert!(table.contains("março de 2026"), "{table}");
+
+    // Staff who receive issues get a link to the subscription's page.
+    let receiver = sign_in(address, "recebe");
+    let theirs = get(address, &receiver, &dialog_url);
+    assert!(
+        theirs.contains(&format!("href=\"/equipe/periodicos/assinaturas/{}\"", id.0)),
+        "{theirs}"
+    );
+    // An unknown record answers 404, and the dialog needs a session.
+    assert_status(
+        &get(address, &desk, "/equipe/acervo/instancia/9999/assinaturas"),
+        404,
+    );
+    assert_status(&request(address, "GET", &dialog_url, "", ""), 303);
+}

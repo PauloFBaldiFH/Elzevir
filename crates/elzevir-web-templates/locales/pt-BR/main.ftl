@@ -4987,6 +4987,21 @@ parts-dialog-more = { $count ->
 }
 parts-dialog-search = Buscar todas as partes deste registro
 parts-dialog-close = Fechar
+staff-instance-subscriptions = { $count ->
+    [one] Assinatura (1)
+   *[other] Assinaturas ({ $count })
+}
+staff-instance-subscriptions-label = Ver as assinaturas deste registro
+instance-subscriptions-title = Assinaturas do registro
+instance-subscriptions-total = { $count ->
+    [0] nenhuma assinatura
+    [one] uma assinatura
+   *[other] { $count } assinaturas
+}
+instance-subscriptions-none = Este registro não tem mais assinaturas. Recarregue a página.
+instance-subscriptions-heading = Assinatura { $number }
+instance-subscriptions-latest = Últimos fascículos
+instance-subscriptions-no-issues = Nenhum fascículo chegou ou foi dado como faltando ainda.
 staff-fields-hosts = Contido em
 hosts-column-host = Obra principal
 hosts-column-title = Título
