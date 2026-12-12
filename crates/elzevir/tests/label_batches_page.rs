@@ -679,3 +679,100 @@ fn entries_are_moved_removed_and_de_duplicated() {
         404,
     );
 }
+
+#[test]
+fn the_ways_in_offer_their_items_to_a_chosen_or_new_batch() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let choose = format!("{LIST}/adicionar");
+
+    let empty = request(address, "GET", &choose, &session, "");
+    assert_status(&empty, 200);
+    assert!(empty.contains("No Item was chosen"));
+    let family = request(address, "GET", &format!("{choose}?head=w1"), &session, "");
+    assert!(
+        family.contains("3 Items will be added at the end of the batch."),
+        "{family}"
+    );
+    assert!(
+        family.contains("<option value=\"new\" selected>"),
+        "no batch yet"
+    );
+    let token = csrf(&family);
+    let created = post(
+        address,
+        &session,
+        &choose,
+        &[
+            ("csrf", &token),
+            ("item", "3"),
+            ("item", "1"),
+            ("batch", "new"),
+            ("description", "Seleção"),
+        ],
+    );
+    assert_eq!(location(&created), format!("{LIST}/1?adicionados=2"));
+    let opened = request(address, "GET", &location(&created), &session, "");
+    assert!(opened.contains("2 entries were added at the end of the batch."));
+    assert_eq!(barcodes(&opened), ["FICT-E3", "FICT-E1"]);
+    assert!(opened.contains("value=\"Seleção\""));
+
+    let offered = request(address, "GET", &format!("{choose}?item=2"), &session, "");
+    assert!(offered.contains("<option value=\"1\" selected>1 · Seleção (2 entries)</option>"));
+    let added = post(
+        address,
+        &session,
+        &choose,
+        &[
+            ("csrf", &token),
+            ("item", "2"),
+            ("batch", "1"),
+            ("description", ""),
+        ],
+    );
+    assert_eq!(location(&added), format!("{LIST}/1?adicionados=1"));
+    let gone = post(
+        address,
+        &session,
+        &choose,
+        &[
+            ("csrf", &token),
+            ("item", "2"),
+            ("batch", "9"),
+            ("description", ""),
+        ],
+    );
+    assert_status(&gone, 200);
+    assert!(gone.contains("This batch no longer exists."));
+    assert_status(
+        &post(
+            address,
+            &session,
+            &choose,
+            &[("csrf", &token), ("item", "x"), ("batch", "1")],
+        ),
+        400,
+    );
+    assert_status(
+        &request(address, "GET", &choose, &sign_in(address, "labels"), ""),
+        403,
+    );
+
+    // The item batches report offers its Items to a label batch.
+    let report = multipart(
+        address,
+        &session,
+        "/equipe/acervo/exemplares/lote/leitura",
+        &[
+            ("csrf", &token),
+            ("kind", "barcodes"),
+            ("list", "FICT-E2 FICT-E1"),
+        ],
+    );
+    assert_status(&report, 200);
+    assert!(report.contains(
+        "<form method=\"get\" action=\"/equipe/etiquetas/lotes/adicionar\" class=\"item-batch-labels\">\n    <input type=\"hidden\" name=\"item\" value=\"2\"><input type=\"hidden\" name=\"item\" value=\"1\">"
+    ), "{report}");
+}

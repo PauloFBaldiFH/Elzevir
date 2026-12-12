@@ -1866,6 +1866,14 @@ label-batch-barcode = Barcode
 label-batch-item-type = Item type
 label-batch-branch = Home branch
 label-batch-pages = Pages of the batch
+label-batch-add-to = Add to label batch
+label-batch-choose-items = { $count ->
+    [one] { $count } Item will be added at the end of the batch.
+   *[other] { $count } Items will be added at the end of the batch.
+}
+label-batch-choose-none = No Item was chosen: choose families on the catalog or read a list of Items first.
+label-batch-choose-batch = Batch
+label-batch-choose-hint = For a new batch only.
 label-batch-add-title = Add Items
 label-batch-add = Add to the batch
 label-batch-not-found = No Item answers these lines; they stay in the box to be corrected:

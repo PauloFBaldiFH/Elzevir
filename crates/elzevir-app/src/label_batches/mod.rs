@@ -15,6 +15,9 @@ use std::collections::{BTreeSet, HashSet};
 use elzevir_domain::catalog::ItemId;
 use serde::{Deserialize, Serialize};
 
+use crate::catalog::CatalogReadError;
+use crate::listing::{CatalogListing, FamilyHead};
+
 /// The most entries a batch holds, as one print takes today (item 54).
 pub const MAX_ENTRIES: usize = 5_000;
 
@@ -223,6 +226,39 @@ pub enum LabelBatchOutput {
     /// The batch is gone.
     Deleted(LabelBatchId),
 }
+
+/// The Items of the selected families, families in selection order and Items in listing
+/// order, with or without a call number (item 56).
+///
+/// # Errors
+/// When storage fails.
+pub fn selected_items<L: CatalogListing + ?Sized>(
+    listing: &L,
+    heads: &[FamilyHead],
+) -> Result<Vec<ItemId>, CatalogReadError> {
+    Ok(listing
+        .families(heads)?
+        .iter()
+        .flat_map(|family| &family.works)
+        .flat_map(|work| &work.instances)
+        .flat_map(|instance| &instance.items)
+        .map(|item| item.id)
+        .collect())
+}
+
+/// The batches as the short list of a way in offers them: the ten most recently changed,
+/// then the rest by number, newest first (item 56).
+#[must_use]
+pub fn offered(mut batches: Vec<BatchSummary>) -> Vec<BatchSummary> {
+    batches.sort_by(|a, b| b.changed_at.cmp(&a.changed_at).then(b.id.cmp(&a.id)));
+    let mut rest = batches.split_off(batches.len().min(RECENT));
+    rest.sort_by_key(|batch| std::cmp::Reverse(batch.id));
+    batches.extend(rest);
+    batches
+}
+
+/// How many recently changed batches a way in offers first (item 56).
+pub const RECENT: usize = 10;
 
 /// Entries on one page of the batch screen (item 57).
 pub const PAGE_SIZE: usize = 100;
