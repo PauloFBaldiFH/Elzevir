@@ -373,11 +373,15 @@ fn add_work_and_instance_from(
         Vocabulary::ClassificationScheme,
         record.classification_scheme.as_deref(),
     )?;
+    // The number is above every deleted Instance's Work too: the history keeps it, so it
+    // is never given again (item-batches.md, item 32).
     connection
         .execute(
-            "INSERT INTO works (title, hub_id, classification, classification_scheme, summary,
-                                audience, sort_key)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
+                                summary, audience, sort_key)
+             VALUES (max(coalesce((SELECT max(id) FROM works), 0),
+                         coalesce((SELECT max(work_id) FROM deleted_instances), 0)) + 1,
+                     ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 record.work_title,
                 hub,
@@ -959,11 +963,15 @@ fn add_instance(
     work: i64,
     instance: &NewInstance,
 ) -> Result<i64, CommandFailed<WriteRefusal>> {
+    // The number is above every Instance's, deleted ones included: the history keeps a
+    // deleted Instance's number, so it is never given again (item-batches.md, item 32).
     connection
         .execute(
-            "INSERT INTO instances (work_id, title, edition, place, publisher, date, extent,
+            "INSERT INTO instances (id, work_id, title, edition, place, publisher, date, extent,
                                     series, opac_hidden)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             VALUES (max(coalesce((SELECT max(id) FROM instances), 0),
+                         coalesce((SELECT max(id) FROM deleted_instances), 0)) + 1,
+                     ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 work,
                 instance.title,
