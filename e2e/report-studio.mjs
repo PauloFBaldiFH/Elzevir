@@ -64,8 +64,10 @@ try {
   await templates.click();
   for (const [name,source,relation] of [
     ["Works by subject","works_v1","subject"],
+    ["Instances by Work subject","instances_v1","subject"],
     ["Items by Work subject","inventory_v2","subject"],
     ["Works by Agent","works_v1","agent"],
+    ["Instances by Work Agent","instances_v1","agent"],
     ["Items by Work Agent","inventory_v2","agent"],
   ]) {
     const link = page.getByRole("link",{name,exact:true});
@@ -89,6 +91,14 @@ try {
     const body = JSON.parse(await readFile(await (await pending).path(), "utf8"));
     assert.equal(body.rows.length,total);
     assert.equal(new Set(body.rows.map(row => row[0])).size,total);
+    if (source === "instances_v1") {
+      assert.equal(body.scope, "full_instances");
+      assert.deepEqual(body.columns, ["instance_id", "work_id", "hub_id", "has_items"]);
+      for (const [label, flag] of [["Without Items", 0], ["With Items", 1]]) {
+        const chart = page.getByRole("meter", {name:label, exact:true});
+        assert.equal(Number(await chart.getAttribute("value")), body.rows.filter(row => row[3] === flag).length);
+      }
+    }
     if (relation === "agent") {
       const apply = async label => {
         await page.getByRole("button", {name:label, exact:true}).press("Enter");

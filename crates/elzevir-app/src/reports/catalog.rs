@@ -123,7 +123,7 @@ impl InventorySource {
     #[must_use]
     pub const fn work_relations(self) -> &'static [WorkRelation] {
         match self {
-            Self::Works | Self::Bibliographic => &WorkRelation::ALL,
+            Self::Works | Self::Instances | Self::Bibliographic => &WorkRelation::ALL,
             _ => &[],
         }
     }

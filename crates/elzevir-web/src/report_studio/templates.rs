@@ -22,8 +22,10 @@ enum InventoryTemplate {
     HubsWithoutWorks,
     InstancesWithoutItems,
     WorksBySubject,
+    InstancesBySubject,
     ItemsBySubject,
     WorksByAgent,
+    InstancesByAgent,
     ItemsByAgent,
     Contributions,
     WorkSubjects,
@@ -108,6 +110,11 @@ pub(super) async fn open(
             InventorySource::Works,
             WorkRelation::Subject,
         ),
+        InventoryTemplate::InstancesBySubject => membership_template(
+            t.get("studio-template-subject-instances"),
+            InventorySource::Instances,
+            WorkRelation::Subject,
+        ),
         InventoryTemplate::ItemsBySubject => membership_template(
             t.get("studio-template-subject-items"),
             InventorySource::Bibliographic,
@@ -116,6 +123,11 @@ pub(super) async fn open(
         InventoryTemplate::WorksByAgent => membership_template(
             t.get("studio-template-agent-works"),
             InventorySource::Works,
+            WorkRelation::Agent,
+        ),
+        InventoryTemplate::InstancesByAgent => membership_template(
+            t.get("studio-template-agent-instances"),
+            InventorySource::Instances,
             WorkRelation::Agent,
         ),
         InventoryTemplate::ItemsByAgent => membership_template(
