@@ -233,6 +233,8 @@ pub struct Appearance {
     pub logo: Option<ImageId>,
     /// The accent of the OPAC.
     pub accent: Accent,
+    /// The carousel of the OPAC home (docs/specs/opac/cover-carousel.md, item 14).
+    pub carousel: crate::carousel::HomeCarousel,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -260,6 +262,14 @@ pub enum AppearanceCommand {
     },
     /// The logo taken away.
     RemoveLogo,
+    /// The home carousel, with the version the person read
+    /// (docs/specs/opac/cover-carousel.md, item 15).
+    Carousel {
+        /// The carousel as chosen.
+        carousel: crate::carousel::HomeCarousel,
+        /// The version the person edited.
+        row_version: i64,
+    },
     /// The switch: Koha's `LibraryName`, which leaves the logo and accent as they are
     /// (spec, item 8).
     MigrateKohaName(LibraryName),
@@ -273,6 +283,7 @@ impl AppearanceCommand {
             Self::Save { .. } => "appearance.save",
             Self::SetLogo { .. } => "appearance.logo",
             Self::RemoveLogo => "appearance.remove_logo",
+            Self::Carousel { .. } => "appearance.carousel",
             Self::MigrateKohaName(_) => "appearance.migrate_koha",
         }
     }
@@ -299,6 +310,10 @@ pub enum AppearanceRefusal {
         crate::content_images::MAX_IMAGES
     )]
     ImagesFull,
+    /// The carousel's source is not a published library list
+    /// (docs/specs/opac/cover-carousel.md, item 14).
+    #[error("list {} is not a published library list", .0.0)]
+    UnknownList(crate::record_lists::ListId),
 }
 
 /// The appearance failed or was refused.

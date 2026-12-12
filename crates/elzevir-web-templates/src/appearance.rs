@@ -28,4 +28,24 @@ pub struct StaffAppearance<'a> {
     pub notice: Option<String>,
     /// Why the last change was refused, as shown.
     pub refused: Option<String>,
+    /// The home carousel's group (docs/specs/opac/cover-carousel.md, item 14).
+    pub carousel: CarouselGroup,
+}
+
+/// The "Home carousel" group of the appearance page (docs/specs/opac/cover-carousel.md,
+/// item 14).
+pub struct CarouselGroup {
+    /// The models, with the chosen one selected.
+    pub models: Vec<ContentChoice>,
+    /// The new titles, then each published library list by name, with the chosen one
+    /// selected.
+    pub sources: Vec<ContentChoice>,
+    /// How many titles.
+    pub count: u8,
+    /// Whether it turns by itself.
+    pub moves: bool,
+    /// How many titles it shows now, as a sentence; `None` when they cannot be read.
+    pub titles: Option<String>,
+    /// Why the home shows the text strip or the new titles in place of the choice.
+    pub warning: Option<String>,
 }

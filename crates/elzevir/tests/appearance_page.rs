@@ -390,3 +390,136 @@ fn the_logo_is_checked_by_its_bytes_and_becomes_the_bar_and_tab_image() {
     assert!(home.contains("elzevir-mark.svg"), "{home}");
     assert!(!home.contains("brand-logo"), "{home}");
 }
+
+/// Library list 1 published and list 2 not (docs/specs/opac/cover-carousel.md, item 14).
+fn lists(data: &Path) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO record_lists (id, name, sort, published, created_at, changed_at)
+             VALUES (1, 'Leituras de verão', 'added', 1, 1796000000, 1796000000),
+                    (2, 'Rascunho da equipe', 'added', 0, 1796000000, 1796000000);",
+    )
+    .unwrap();
+}
+
+/// Posts the carousel's form.
+fn carousel(
+    address: SocketAddr,
+    session: &str,
+    token: &str,
+    version: &str,
+    choice: [&str; 3],
+    moves: bool,
+) -> String {
+    let [model, source, count] = choice;
+    let mut fields = vec![
+        ("csrf", token),
+        ("row_version", version),
+        ("model", model),
+        ("source", source),
+        ("count", count),
+    ];
+    if moves {
+        fields.push(("moves", "1"));
+    }
+    post(address, session, &format!("{PAGE}/carrossel"), &fields)
+}
+
+#[test]
+fn the_home_carousel_is_set_on_the_appearance_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    lists(data.path());
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let editor = sign_in(address, "editor");
+    let form = request(address, "GET", PAGE, &admin, "");
+    assert!(form.contains("Home carousel"), "{form}");
+    assert!(form.contains("value=\"strip\" checked"), "{form}");
+    assert!(form.contains("<option value=\"novidades\" selected>New titles</option>"));
+    assert!(
+        form.contains("<option value=\"1\">Leituras de verão</option>"),
+        "{form}"
+    );
+    assert!(!form.contains("Rascunho da equipe"), "{form}");
+    // An empty catalog: no title yet, so the home keeps its text strip (item 5).
+    assert!(form.contains("The carousel shows 0 titles now."), "{form}");
+    assert!(form.contains("fewer than 4 titles"), "{form}");
+    let token = csrf(&form);
+
+    // The editor has no administration (item 15).
+    let editor_token = csrf(&request(
+        address,
+        "GET",
+        "/equipe/conteudo/nova?kind=news",
+        &editor,
+        "",
+    ));
+    let choice = ["coverflow", "1", "8"];
+    assert_status(
+        &carousel(address, &editor, &editor_token, "1", choice, true),
+        403,
+    );
+    assert_status(&carousel(address, &admin, "forged", "1", choice, true), 403);
+    // Hand-made values are refused with their reason.
+    for (choice, message) in [
+        (["coverflow", "1", "25"], "from 4 to 24 titles"),
+        (["carousel3d", "1", "8"], "Choose one of the models"),
+        (["strip", "2", "8"], "Choose a published library list"),
+        (["strip", "99", "8"], "Choose a published library list"),
+    ] {
+        let refused = carousel(address, &admin, &token, "1", choice, false);
+        assert_status(&refused, 422);
+        assert!(refused.contains(message), "{refused}");
+    }
+
+    let saved = carousel(address, &admin, &token, "1", choice, true);
+    assert_status(&saved, 303);
+    assert!(
+        saved.contains("location: /equipe/admin/aparencia?feito=carrossel"),
+        "{saved}"
+    );
+    let form = request(
+        address,
+        "GET",
+        &format!("{PAGE}?feito=carrossel"),
+        &admin,
+        "",
+    );
+    assert!(form.contains("Carousel saved."), "{form}");
+    assert!(form.contains("value=\"coverflow\" checked"), "{form}");
+    assert!(form.contains("<option value=\"1\" selected>Leituras de verão</option>"));
+    assert!(form.contains(
+        "name=\"count\" type=\"number\" min=\"4\" max=\"24\" step=\"1\" required value=\"8\""
+    ));
+    assert!(
+        form.contains("name=\"moves\" value=\"1\" checked"),
+        "{form}"
+    );
+
+    // A form read before the save is refused as stale and keeps what was chosen.
+    let stale = carousel(
+        address,
+        &admin,
+        &token,
+        "1",
+        ["spotlight", "novidades", "5"],
+        false,
+    );
+    assert_status(&stale, 422);
+    assert!(stale.contains("Someone changed the appearance meanwhile"));
+    assert!(stale.contains("value=\"spotlight\" checked"), "{stale}");
+    assert!(stale.contains("required value=\"5\""), "{stale}");
+    assert!(
+        stale.contains("name=\"row_version\" value=\"2\""),
+        "{stale}"
+    );
+
+    // Unpublishing the list brings back the new titles and the page says so (item 2).
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute("UPDATE record_lists SET published = 0 WHERE id = 1", [])
+        .unwrap();
+    let form = request(address, "GET", PAGE, &admin, "");
+    assert!(form.contains("no longer published"), "{form}");
+    assert!(form.contains("<option value=\"novidades\" selected>New titles</option>"));
+}

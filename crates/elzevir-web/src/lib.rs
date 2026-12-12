@@ -26,6 +26,7 @@ mod budgets;
 mod calendar;
 mod capture_station;
 mod card_summary;
+mod carousel_settings;
 mod catalog;
 mod checkout_slip;
 mod circulation;
@@ -240,6 +241,9 @@ pub struct WebConfig {
     /// The hosts the reader's browser may load covers from: those of the outside cover
     /// sources that are on (docs/specs/catalog/covers.md, item 12).
     pub cover_hosts: Vec<&'static str>,
+    /// The outside sources whose addresses count for the home carousel: Google Books and
+    /// Amazon when they are on (docs/specs/opac/cover-carousel.md, item 4).
+    pub cover_links: Vec<elzevir_app::cover_lookup::LinkSource>,
 }
 
 impl Default for WebConfig {
@@ -265,6 +269,7 @@ impl Default for WebConfig {
             list_sharing: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
             cover_hosts: Vec::new(),
+            cover_links: Vec::new(),
         }
     }
 }
@@ -360,6 +365,9 @@ struct Inner {
     report_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
     i18n: I18n,
+    /// The home carousel's titles, kept until the index commits
+    /// (docs/specs/opac/cover-carousel.md, item 4).
+    carousel: elzevir_app::carousel::Carousel,
     config: WebConfig,
 }
 
@@ -442,6 +450,7 @@ impl AppState {
                 report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
                 attempts: patron_login::Attempts::default(),
                 i18n,
+                carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
                 config,
             }),
         }
@@ -1184,6 +1193,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/logo/remover",
             post(appearance::remove_logo),
+        )
+        .route(
+            "/equipe/admin/aparencia/carrossel",
+            post(carousel_settings::save),
         )
 }
 

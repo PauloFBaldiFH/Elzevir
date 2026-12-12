@@ -3941,6 +3941,29 @@ appearance-error-stale = Someone changed the appearance meanwhile. Review it and
 appearance-error-logo-big = The logo is larger than 1 MiB.
 appearance-error-logo-kind = The logo must be a PNG, JPEG, GIF or WebP image.
 appearance-error-images-full = The library already keeps 10,000 images.
+appearance-carousel = Home carousel
+appearance-carousel-intro = Covers of new titles or of a published list on the OPAC home. Only titles shown on the OPAC, with a cover from a source and a copy that is not lost or withdrawn, appear.
+appearance-carousel-model = Model
+appearance-carousel-model-strip = Strip
+appearance-carousel-model-coverflow = Coverflow
+appearance-carousel-model-spotlight = Spotlight
+appearance-carousel-source = Titles from
+appearance-carousel-new-titles = New titles
+appearance-carousel-count = How many titles
+appearance-carousel-count-hint = From 4 to 24.
+appearance-carousel-moves = Turns by itself
+appearance-carousel-moves-hint = Every 5 seconds, with a Pause button; never for readers who ask for reduced motion.
+appearance-carousel-save = Save carousel
+appearance-carousel-saved = Carousel saved.
+appearance-carousel-titles = { $count ->
+    [one] The carousel shows 1 title now.
+   *[other] The carousel shows { $count } titles now.
+}
+appearance-carousel-too-few = With fewer than 4 titles, the home shows the text strip of new titles in place of the carousel.
+appearance-carousel-list-gone = The chosen list is no longer published, so the carousel shows new titles.
+appearance-carousel-error-list = Choose a published library list or the new titles.
+appearance-carousel-error-model = Choose one of the models.
+appearance-carousel-error-count = The carousel shows from 4 to 24 titles.
 
 detail-add = + Detail
 detail-add-inner = Add a detail to this resource

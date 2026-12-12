@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 170: deleted Instances (docs/specs/catalog/item-batches.md, items 31 and 32). An
+-- 171: deleted Instances (docs/specs/catalog/item-batches.md, items 31 and 32). An
 -- Instance deleted with the last of its Items moves to `deleted_instances` with its title,
 -- its Work, its MARC record as exported, and when and by whom (Koha: `deletedbiblio` and
 -- `deletedbiblio_metadata`). The ended holds keep an Instance's number once it is gone, as

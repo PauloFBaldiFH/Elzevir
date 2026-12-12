@@ -2315,6 +2315,21 @@ main:has(.content-reading) { max-width: 46rem; }
 .appearance-logo .appearance-logo-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .appearance-logo .quiet { padding: 7px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
 .appearance-logo .danger { margin-top: 10px; padding: 7px 14px; border-radius: 9px; background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); font: inherit; font-weight: 700; cursor: pointer; }
+.appearance-carousel { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
+.appearance-carousel h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.carousel-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 10px 0 12px; padding: 0; border: 0; }
+.carousel-models legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.carousel-model { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; background: var(--elzevir-color-surface); cursor: pointer; font-size: 0.92rem; }
+.carousel-model:has(input:checked) { border-color: var(--elzevir-color-text); box-shadow: 0 0 0 1px var(--elzevir-color-text); }
+/* Three covers drawn small: a row, a larger middle one between tilted ones, one alone. */
+.carousel-model-drawing { display: flex; align-items: center; gap: 4px; height: 34px; }
+.carousel-model-drawing span { display: block; width: 18px; height: 26px; border-radius: 2px; background: var(--elzevir-color-muted); opacity: 0.55; }
+.carousel-model-coverflow span:nth-child(2) { width: 22px; height: 32px; opacity: 0.9; }
+.carousel-model-coverflow span:first-child { transform: perspective(60px) rotateY(35deg); }
+.carousel-model-coverflow span:last-child { transform: perspective(60px) rotateY(-35deg); }
+.carousel-model-spotlight span:first-child { width: 22px; height: 32px; opacity: 0.9; }
+.carousel-model-spotlight span:not(:first-child) { width: 26px; height: 4px; border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { .carousel-model-coverflow span { transform: none; } }
 .appearance-admin .form-hint { margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .appearance-logo-send input[type=file] { min-width: 0; max-width: 100%; }
 
