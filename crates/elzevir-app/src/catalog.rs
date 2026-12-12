@@ -1447,6 +1447,9 @@ pub struct InstanceView {
     pub hosts: crate::host_view::IndexedHosts,
     /// Hidden from the public catalogue.
     pub opac_hidden: bool,
+    /// Where the cover it shows comes from, if it has one from a source: a kept main
+    /// cover, or else an outside address (docs/specs/opac/cover-carousel.md, item 1).
+    pub cover: Option<crate::carousel::CoverOrigin>,
 }
 
 /// An Item as the catalog shows it.

@@ -25,6 +25,7 @@ pub mod capture_lookup;
 pub mod capture_matches;
 pub mod capture_review;
 pub mod capture_selection;
+pub mod carousel;
 pub mod catalog;
 pub mod circulation_rules;
 pub mod citation;
