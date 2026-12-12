@@ -102,7 +102,7 @@ pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
     STATUS_DATES_PER_COMMAND, numbered_label,
 };
-pub use label_batches::{KohaLabelBatch, LabelBatchesRead};
+pub use label_batches::{KohaBatchOutcome, KohaBatchWritten, KohaLabelBatch, LabelBatchesRead};
 pub use label_layouts::{KohaDesign, KohaLayoutRow, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead};
 pub use lists::{
     KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,

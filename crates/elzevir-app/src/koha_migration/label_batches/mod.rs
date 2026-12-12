@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
 use super::{KohaPlan, number, text};
-use crate::label_batches::MAX_DESCRIPTION;
+use crate::label_batches::{LabelBatchId, MAX_DESCRIPTION};
 
 /// A Koha label batch, ready for the writer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +33,49 @@ pub struct KohaLabelBatch {
     pub items: Vec<u64>,
     /// The entries with no `item_number`, left out (item 68).
     pub numberless: usize,
+}
+
+/// What the switch did with one Koha batch (items 67 and 68).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KohaBatchOutcome {
+    /// Brought as a new batch with this number.
+    Added(LabelBatchId),
+    /// Brought by an earlier switch and changed in Koha since: updated in place.
+    Updated(LabelBatchId),
+    /// Brought by an earlier switch and still as Koha has it.
+    Unchanged(LabelBatchId),
+    /// No entry left: not brought.
+    Empty,
+}
+
+/// One Koha batch as the switch wrote it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaBatchWritten {
+    /// `batch_id`, Koha's number.
+    pub koha_id: u64,
+    /// What became of it.
+    pub outcome: KohaBatchOutcome,
+    /// The entries the batch holds after the switch; none when it was not brought.
+    pub entries: usize,
+    /// Entries left out: no `item_number`, or an Item that did not arrive.
+    pub left_out: usize,
+    /// Entries past the 5,000 a batch holds, left out.
+    pub cut: usize,
+}
+
+impl KohaBatchWritten {
+    /// The batch's number when it is not Koha's (item 67).
+    #[must_use]
+    pub fn renumbered(&self) -> Option<LabelBatchId> {
+        match self.outcome {
+            KohaBatchOutcome::Added(number)
+            | KohaBatchOutcome::Updated(number)
+            | KohaBatchOutcome::Unchanged(number) => {
+                (u64::try_from(number.0).ok() != Some(self.koha_id)).then_some(number)
+            }
+            KohaBatchOutcome::Empty => None,
+        }
+    }
 }
 
 /// What reading `creator_batches` found (items 67 to 69).
