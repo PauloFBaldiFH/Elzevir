@@ -17,8 +17,8 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::label_batches::{
-    BatchChanged, Direction, EntryId, LabelBatchCommand, LabelBatchId, LabelBatchOutput,
-    LabelBatchRefusal, MAX_ENTRIES,
+    BatchChanged, Direction, EntryId, LabelBatchCommand, LabelBatchError, LabelBatchId,
+    LabelBatchOutput, LabelBatchRefusal, LabelBatches, MAX_ENTRIES,
 };
 use elzevir_app::print_settings::{
     FactoryDesign, FactorySheet, PrintSettings, PrintSettingsCommand, PrintSettingsError,
@@ -482,4 +482,93 @@ fn the_printing_defaults_keep_their_design_and_sheet_in_use() {
             },
         )
         .unwrap();
+}
+
+#[test]
+fn the_batches_tab_lists_newest_first_and_the_batch_screen_reads_pages_of_a_hundred() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, cataloguer, items) = library(dir.path());
+    let four: Vec<ItemId> = ["FICT-B1", "FICT-B2", "FICT-B3", "FICT-B4"]
+        .iter()
+        .map(|barcode| items[*barcode])
+        .collect();
+    let long: Vec<ItemId> = four.iter().copied().cycle().take(205).collect();
+    let first = store
+        .change_label_batch(
+            cataloguer,
+            LabelBatchCommand::Create {
+                description: Some("Doação".to_owned()),
+                items: long,
+            },
+        )
+        .unwrap();
+    let first = changed(first).batch;
+    let second = changed(
+        store
+            .change_label_batch(
+                cataloguer,
+                LabelBatchCommand::Create {
+                    description: None,
+                    items: Vec::new(),
+                },
+            )
+            .unwrap(),
+    )
+    .batch;
+    let listed = store.label_batches().unwrap();
+    let shown: Vec<_> = listed
+        .iter()
+        .map(|batch| (batch.id, batch.description.as_deref(), batch.entries))
+        .collect();
+    assert_eq!(
+        shown,
+        [(second, None, 0), (first, Some("Doação"), 205)],
+        "newest first, with their entry counts"
+    );
+    assert_eq!(listed[0].changed_by.as_deref(), Some("catalogo"));
+
+    let page = store.label_batch(first, 3).unwrap().unwrap();
+    assert_eq!((page.page, page.pages(), page.entries.len()), (3, 3, 5));
+    assert_eq!(page.entries[0].position, 201);
+    assert_eq!(page.entries[0].barcode.as_deref(), Some("FICT-B1"));
+    assert_eq!(page.entries[0].title, "Lote fictício");
+    assert_eq!(page.entries[0].item_type.as_deref(), Some("FICL"));
+    assert_eq!(page.entries[0].branch.as_deref(), Some("FICB"));
+    assert_eq!(page.created_by.as_deref(), Some("catalogo"));
+    assert_eq!(
+        store.label_batch(first, 9).unwrap().unwrap().page,
+        3,
+        "past the end gives the last page"
+    );
+    let empty = store.label_batch(second, 0).unwrap().unwrap();
+    assert_eq!((empty.page, empty.pages(), empty.entries.len()), (1, 1, 0));
+
+    // A removal closes the gap in the positions shown.
+    let gone = page.entries[0].entry;
+    store
+        .change_label_batch(
+            cataloguer,
+            LabelBatchCommand::Remove {
+                batch: first,
+                entries: vec![EntryId(entries(dir.path(), first)[0].0.0)],
+            },
+        )
+        .unwrap();
+    let page = store.label_batch(first, 3).unwrap().unwrap();
+    assert_eq!(page.entries.len(), 4);
+    assert_eq!(page.entries[0].position, 201);
+    assert_ne!(page.entries[0].entry, gone);
+
+    assert_eq!(store.label_batch(LabelBatchId(99), 1).unwrap(), None);
+    assert_eq!(
+        store.change_label_batch(
+            cataloguer,
+            LabelBatchCommand::Delete {
+                batch: LabelBatchId(99)
+            }
+        ),
+        Err(LabelBatchError::Refused(LabelBatchRefusal::UnknownBatch(
+            LabelBatchId(99)
+        )))
+    );
 }

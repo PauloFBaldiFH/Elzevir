@@ -110,6 +110,7 @@ mod koha_transfers;
 mod koha_types;
 mod koha_vendors;
 mod koha_verify;
+mod label_batch_reads;
 mod label_batches;
 mod label_designs;
 mod label_reading;

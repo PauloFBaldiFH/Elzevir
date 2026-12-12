@@ -224,6 +224,122 @@ pub enum LabelBatchOutput {
     Deleted(LabelBatchId),
 }
 
+/// Entries on one page of the batch screen (item 57).
+pub const PAGE_SIZE: usize = 100;
+
+/// A batch as the Batches tab lists it (item 58).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchSummary {
+    /// The batch.
+    pub id: LabelBatchId,
+    /// The description, if any.
+    pub description: Option<String>,
+    /// How many entries it holds.
+    pub entries: usize,
+    /// When it last changed, in UTC (`2026-12-12T10:00:00Z`).
+    pub changed_at: String,
+    /// The login of who changed it last, while the account exists.
+    pub changed_by: Option<String>,
+}
+
+/// One entry as the batch screen shows it (item 57).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchEntry {
+    /// The entry.
+    pub entry: EntryId,
+    /// Its place in the batch, from 1, counted in order (gaps left by removals closed).
+    pub position: usize,
+    /// The Item.
+    pub item: ItemId,
+    /// The Instance's title.
+    pub title: String,
+    /// The Item's call number.
+    pub call_number: Option<String>,
+    /// The Item's barcode.
+    pub barcode: Option<String>,
+    /// The Item type's name.
+    pub item_type: Option<String>,
+    /// The home branch's name.
+    pub branch: Option<String>,
+}
+
+/// One page of a batch (item 57).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchPage {
+    /// The batch.
+    pub batch: BatchSummary,
+    /// When it was created, in UTC.
+    pub created_at: String,
+    /// The login of who created it, while the account exists.
+    pub created_by: Option<String>,
+    /// The page shown, from 1, at most the last page.
+    pub page: usize,
+    /// The entries of the page, in order.
+    pub entries: Vec<BatchEntry>,
+}
+
+impl BatchPage {
+    /// How many pages the batch takes (one when it is empty).
+    #[must_use]
+    pub const fn pages(&self) -> usize {
+        pages(self.batch.entries)
+    }
+}
+
+/// How many pages of [`PAGE_SIZE`] entries `entries` take (one when there are none).
+#[must_use]
+pub const fn pages(entries: usize) -> usize {
+    if entries == 0 {
+        1
+    } else {
+        entries.div_ceil(PAGE_SIZE)
+    }
+}
+
+/// Why the label batches could not be read or changed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum LabelBatchError {
+    /// The writer refused the change.
+    #[error(transparent)]
+    Refused(#[from] LabelBatchRefusal),
+    /// The writer's queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("label batches unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// The label batches, read and changed (items 54 to 58).
+pub trait LabelBatches: Send + Sync {
+    /// Every batch, newest first.
+    ///
+    /// # Errors
+    /// [`LabelBatchError::Unavailable`] when storage fails.
+    fn label_batches(&self) -> Result<Vec<BatchSummary>, LabelBatchError>;
+
+    /// Page `page` (from 1; past the end gives the last) of a batch, or `None` when there
+    /// is no such batch.
+    ///
+    /// # Errors
+    /// [`LabelBatchError::Unavailable`] when storage fails.
+    fn label_batch(
+        &self,
+        id: LabelBatchId,
+        page: usize,
+    ) -> Result<Option<BatchPage>, LabelBatchError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`LabelBatchError`] when it is refused or storage fails.
+    fn change_label_batch(
+        &self,
+        actor: crate::staff::StaffId,
+        command: LabelBatchCommand,
+    ) -> Result<LabelBatchOutput, LabelBatchError>;
+}
+
 /// Why a label batch command was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum LabelBatchRefusal {

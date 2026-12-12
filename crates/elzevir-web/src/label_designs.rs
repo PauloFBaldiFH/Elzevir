@@ -116,7 +116,7 @@ async fn list(
     headers: HeaderMap,
     Query(params): Query<ListParams>,
 ) -> Response {
-    let (_, settings) = match open(&state, &headers) {
+    let (session, settings) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -130,7 +130,7 @@ async fn list(
         .unwrap_or_default();
     render(&StaffLabelDesigns {
         t,
-        tabs: tabs(t, LIST),
+        tabs: tabs(t, &session, LIST),
         notices,
         rows: stored.iter().map(|design| row(t, design)).collect(),
     })
@@ -497,7 +497,7 @@ fn design_page(
     let mut response = render(&StaffLabelDesign {
         t,
         csrf: &session.csrf,
-        tabs: tabs(t, LIST),
+        tabs: tabs(t, session, LIST),
         notices,
         title,
         form,

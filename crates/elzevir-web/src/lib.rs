@@ -76,6 +76,7 @@ mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod label_batches;
 mod label_design_form;
 mod label_design_preview;
 mod label_designs;
@@ -294,6 +295,8 @@ pub struct AppState {
     /// Sheets and printer adjustments for labels and patron cards
     /// (docs/specs/catalog/labels.md, section 2).
     print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
+    /// Label batches (docs/specs/catalog/labels.md, section 4).
+    label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
     /// The claims page's reads (docs/specs/serials/late-issues.md, items 11 and 17).
     serial_claims: Option<Arc<dyn elzevir_app::serial_claims::SerialClaims>>,
     /// The mail server of claims of serial issues (docs/specs/serials/late-issues.md,
@@ -391,6 +394,7 @@ impl AppState {
             library_lists: None,
             patron_lists: None,
             print_settings: None,
+            label_batches: None,
             serial_claims: None,
             claim_mail: None,
             suggestion_settings: None,
@@ -617,6 +621,17 @@ impl AppState {
         settings: Arc<dyn elzevir_app::print_settings::PrintSettings>,
     ) -> Self {
         self.print_settings = Some(settings);
+        self
+    }
+
+    /// Connects the label batches (docs/specs/catalog/labels.md, section 4). Without them
+    /// the Batches tab answers 404.
+    #[must_use]
+    pub fn with_label_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::label_batches::LabelBatches>,
+    ) -> Self {
+        self.label_batches = Some(batches);
         self
     }
 
