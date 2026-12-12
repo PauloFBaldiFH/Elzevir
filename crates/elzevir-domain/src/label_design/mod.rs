@@ -8,11 +8,12 @@ mod plan;
 #[cfg(test)]
 mod tests;
 
-pub use lines::{Face, Measure, element_lines, element_text};
+pub use lines::{Face, Measure, Wrapped, Wrapping, element_lines, element_text, wrap};
 pub use plan::{
     BARCODE_TEXT, LabelValues, NARROWEST_BAR, NoSuchPosition, Plan, PlanWarning, PlannedBarcode,
     PlannedLabel, PlannedLine, plan,
 };
+pub(crate) use plan::{lay_bars, rounded, share};
 
 use serde::{Deserialize, Serialize};
 

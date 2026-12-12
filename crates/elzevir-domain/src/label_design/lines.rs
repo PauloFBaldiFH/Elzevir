@@ -51,19 +51,56 @@ pub fn element_lines(
     if element.split && element.is_call_number() {
         return split_dewey_call_number(&text);
     }
-    let fits = |line: &str| measure.width(face, size, line) <= width;
+    let wrapping = Wrapping {
+        most_lines: element.most_lines,
+        ellipsis: element.ellipsis,
+        face,
+        size,
+        width,
+    };
+    wrap(&text, &wrapping, measure).lines
+}
+
+/// How a text is wrapped: in which face and size, how wide, and how many lines at most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wrapping {
+    /// The most lines, from 1.
+    pub most_lines: u8,
+    /// Whether a cut last line ends with "…".
+    pub ellipsis: bool,
+    /// The face it is set in.
+    pub face: Face,
+    /// The size in points.
+    pub size: u8,
+    /// The width of a line.
+    pub width: Length,
+}
+
+/// A text set in lines, and whether some of it did not fit in them.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Wrapped {
+    /// The lines, top to bottom.
+    pub lines: Vec<String>,
+    /// Whether words were left over after the last line.
+    pub cut: bool,
+}
+
+/// `text` wrapped between words at `wrapping.width`, measured with the font's advance
+/// widths; a word longer than a line is broken where it reaches the edge, and text past
+/// the last line is dropped (docs/specs/catalog/labels.md, item 33.3, and
+/// docs/specs/circulation/patron-cards.md, item 13.3).
+pub fn wrap(text: &str, wrapping: &Wrapping, measure: &(impl Measure + ?Sized)) -> Wrapped {
+    let fits = |line: &str| measure.width(wrapping.face, wrapping.size, line) <= wrapping.width;
     let mut lines = Vec::new();
     let mut rest: VecDeque<String> = text.split_whitespace().map(str::to_owned).collect();
-    while !rest.is_empty() && lines.len() < usize::from(element.most_lines) {
+    while !rest.is_empty() && lines.len() < usize::from(wrapping.most_lines) {
         lines.push(take_line(&mut rest, &fits));
     }
-    if let Some(last) = lines
-        .last_mut()
-        .filter(|_| !rest.is_empty() && element.ellipsis)
-    {
+    let cut = !rest.is_empty();
+    if let Some(last) = lines.last_mut().filter(|_| cut && wrapping.ellipsis) {
         *last = with_ellipsis(last, &fits);
     }
-    lines
+    Wrapped { lines, cut }
 }
 
 /// The parts of `element` with a value, joined with a space on one line; a trailing slash
