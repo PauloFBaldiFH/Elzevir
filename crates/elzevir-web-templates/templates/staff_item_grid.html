@@ -1,10 +1,11 @@
-<elz-item-grid class="item-grid" data-endpoint="{{ endpoint }}" data-version="{{ version }}"
+<elz-item-grid class="item-grid" data-endpoint="{{ endpoint }}" data-version="{{ version }}" data-barcodes="/equipe/acervo/exemplares/codigos"
      data-failed="{{ t.get("edit-failed") }}" data-stale="{{ t.get("edit-stale") }}" data-refused="{{ t.get("items-refused") }}" data-saved="{{ t.get("edit-saved") }}"{% if let Some(suggestion) = suggestion %} data-suggested="{{ suggestion.call_number }}"{% endif %}>
   <div class="grid-tools">
     <strong class="grid-title">{{ t.get("items-grid-title") }}</strong>
     <label>{{ t.get("items-add-count") }} <input type="number" class="grid-add-count" min="1" max="500" value="1"></label>
     <label>{{ t.get("items-add-inventory") }} <input type="text" class="grid-add-inventory" maxlength="64" placeholder="2026/0001"></label>
     <label>{{ t.get("items-add-step") }} <input type="number" class="grid-add-step" min="1" max="1000" value="1"></label>
+    <label>{{ t.get("items-add-barcode") }} <input type="text" class="grid-add-barcode" maxlength="64" autocomplete="off" spellcheck="false" title="{{ t.get("items-add-barcode-hint") }}"></label>
     <button type="button" data-grid="add">+ {{ t.get("items-add-rows") }}</button>
     <button type="button" data-grid="describe">{{ t.get("items-describe") }}</button>
     {% if can_delete %}<button type="button" class="grid-delete-ask" data-grid="delete">{{ t.get("items-delete") }}</button>{% endif %}

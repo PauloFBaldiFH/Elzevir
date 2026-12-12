@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The item batches screen: a list read into a report and changed
-//! (docs/specs/catalog/item-batches.md, items 1 to 10, 15 to 18, 22 to 26, 30 and 36).
+//! (docs/specs/catalog/item-batches.md, items 1 to 10, 15 to 18, 22 to 26, 30, 34 and 36).
 
 use super::*;
 
@@ -762,6 +762,17 @@ async fn the_grid_gets_free_barcodes_for_its_new_copies() {
         StatusCode::FORBIDDEN
     );
     let ana = signed_in(&app).await;
+    // The grid's "+N rows" asks this route for the first barcode's run (item 34).
+    let grid = body(
+        send(
+            &app,
+            get("/equipe/acervo/instancia/10/exemplares", Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(grid.contains(r#" data-barcodes="/equipe/acervo/exemplares/codigos""#));
+    assert!(grid.contains(r#"<input type="text" class="grid-add-barcode" maxlength="64""#));
     // The stub holds 000123 and 000124, which are passed over (item 36).
     let response = send(&app, get(&uri, Some(&ana), None)).await;
     assert_eq!(response.status(), StatusCode::OK);

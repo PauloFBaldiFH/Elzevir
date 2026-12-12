@@ -2032,16 +2032,61 @@ class ItemGridElement extends HTMLElement {
     return row;
   }
 
-  addRows(count, start, step) {
+  addRows(count, start, step, barcodes = []) {
     let last = this.body.rows[this.body.rows.length - 1] ?? null;
     let first = null;
-    const inventory = this.columns.findIndex((column) => column.name === "inventory_number");
-    for (let index = 0; index < count; index += 1) {
+    const index = (name) => this.columns.findIndex((column) => column.name === name);
+    const inventory = index("inventory_number");
+    const barcode = index("barcode");
+    const copy = index("copy_number");
+    // A copy number made of digits counts on from the last row (item-batches.md, item 37).
+    const lastCopy = last && copy >= 0 ? this.value(this.cells(last)[copy]).trim() : "";
+    const countsCopies = /^\d+$/.test(lastCopy);
+    for (let row = 0; row < count; row += 1) {
       last = this.newRow(last);
-      if (start && inventory >= 0) this.cells(last)[inventory].textContent = nextInventory(start, index * step);
+      const cells = this.cells(last);
+      if (start && inventory >= 0) cells[inventory].textContent = nextInventory(start, row * step);
+      if (barcodes[row] && barcode >= 0) cells[barcode].textContent = barcodes[row];
+      if (countsCopies) cells[copy].textContent = nextInventory(lastCopy, row + 1);
       first ??= last;
     }
     if (first) this.place(this.cells(first)[0]);
+  }
+
+  // The free barcodes from the typed one on, from the server, so the grid never saves a
+  // taken one (item-batches.md, items 35 and 36); null after telling why there are none.
+  async freeBarcodes(start, count) {
+    let response;
+    try {
+      const query = new URLSearchParams({ de: start, quantos: String(count) });
+      response = await fetch(`${this.dataset.barcodes}?${query}`, { credentials: "same-origin" });
+    } catch {
+      this.alert(this.dataset.failed);
+      return null;
+    }
+    const answer = response.ok || response.status === 422 ? await response.json().catch(() => null) : null;
+    if (!response.ok || !answer) {
+      this.alert(answer?.message || this.dataset.failed);
+      return null;
+    }
+    if (answer.message) this.alert(answer.message);
+    return answer.barcodes;
+  }
+
+  // "+N rows" with the tools' count, first inventory number and step, and first barcode.
+  async add() {
+    this.commit();
+    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), 500);
+    const start = this.querySelector(".grid-add-inventory")?.value.trim() ?? "";
+    const step = Math.max(Number(this.querySelector(".grid-add-step")?.value) || 1, 1);
+    const firstBarcode = this.querySelector(".grid-add-barcode")?.value.trim() ?? "";
+    this.querySelector(".grid-alert").hidden = true;
+    let barcodes = [];
+    if (firstBarcode) {
+      barcodes = await this.freeBarcodes(firstBarcode, count);
+      if (!barcodes) return;
+    }
+    this.addRows(count, start, step, barcodes);
   }
 
   key(event) {
@@ -2188,11 +2233,7 @@ class ItemGridElement extends HTMLElement {
       this.commit();
       this.save();
     } else if (action === "add") {
-      this.commit();
-      const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), 500);
-      const start = this.querySelector(".grid-add-inventory")?.value.trim() ?? "";
-      const step = Math.max(Number(this.querySelector(".grid-add-step")?.value) || 1, 1);
-      this.addRows(count, start, step);
+      this.add();
     } else if (action === "describe") {
       this.describe();
     } else if (action === "delete") {

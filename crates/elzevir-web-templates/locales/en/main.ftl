@@ -915,6 +915,8 @@ items-edit = Edit items
 items-add-count = Rows
 items-add-inventory = First inventory number
 items-add-step = Step
+items-add-barcode = First barcode
+items-add-barcode-hint = The first new row gets it when it is free; the next rows count on from its final number, passing over barcodes other Items have.
 items-add-rows = Add rows
 items-copies-skipped = { $count ->
     [one] One barcode was taken by another Item and was passed over.
