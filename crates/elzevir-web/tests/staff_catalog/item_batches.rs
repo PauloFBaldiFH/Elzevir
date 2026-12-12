@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The item batches screen: a list read into a report and changed
-//! (docs/specs/catalog/item-batches.md, items 1 to 10, 15 to 18).
+//! (docs/specs/catalog/item-batches.md, items 1 to 10, 15 to 18, 22 to 26 and 30).
 
 use super::*;
 
@@ -600,4 +600,95 @@ async fn deleting_needs_its_permission_and_a_second_click_that_names_the_count()
             .await
             .contains("The list names no barcode or Item number.")
     );
+}
+
+const GRID: &str = "/equipe/acervo/instancia/10/exemplares";
+
+/// The deletion of one Item from the grid, with the grid's version.
+fn grid_delete(
+    item: i64,
+    session: Option<&str>,
+    token: Option<&str>,
+    version: i64,
+) -> Request<Body> {
+    post_json(
+        &format!("{GRID}/{item}/exclusao"),
+        session,
+        token,
+        &format!(r#"{{"version": {version}}}"#),
+    )
+}
+
+#[tokio::test]
+async fn the_grid_deletes_its_current_item_with_the_batch_command() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    assert_eq!(
+        send(&app, grid_delete(4, None, None, 1)).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    // Item 30 with item 22: a cataloguer alone is not offered "Delete Item".
+    let ana = signed_in(&app).await;
+    let grid = body(send(&app, get(GRID, Some(&ana), None)).await).await;
+    assert!(!grid.contains(r#"data-grid="delete""#));
+    let token = page_token(&app, &ana).await;
+    assert_eq!(
+        send(&app, grid_delete(4, Some(&ana), Some(&token), 1))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    let caio = signed_in_as(&app, "caio").await;
+    let grid = body(send(&app, get(GRID, Some(&caio), None)).await).await;
+    assert!(grid.contains(r#"data-grid="delete">Delete Item</button>"#));
+    assert!(grid.contains(r#"data-grid="delete-confirm">Delete</button>"#));
+    assert_eq!(
+        send(&app, grid_delete(4, Some(&caio), Some("wrong"), 1))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    let token = page_token(&app, &caio).await;
+    // An older version is refused before anything is sent, as saving the grid is.
+    let stale = send(&app, grid_delete(4, Some(&caio), Some(&token), 4)).await;
+    assert_eq!(stale.status(), StatusCode::CONFLICT);
+    assert_eq!(body(stale).await, r#"{"current":1}"#);
+    // An Item that is not one of the record's is reported gone, and nothing is sent.
+    let gone = send(&app, grid_delete(7, Some(&caio), Some(&token), 1)).await;
+    assert_eq!(gone.status(), StatusCode::OK);
+    assert_eq!(
+        body(gone).await,
+        r#"{"result":"gone","message":"This Item no longer exists in this record."}"#
+    );
+    assert!(editor.0.lock().unwrap().is_empty(), "nothing was sent");
+    let missing = send(
+        &app,
+        post_json(
+            "/equipe/acervo/instancia/99/exemplares/4/exclusao",
+            Some(&caio),
+            Some(&token),
+            r#"{"version": 1}"#,
+        ),
+    )
+    .await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    // The batch's refusals, for one Item.
+    let refused = send(&app, grid_delete(3, Some(&caio), Some(&token), 1)).await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        body(refused).await,
+        r#"{"result":"refused","reason":"on-loan","message":"Not deleted: On loan."}"#
+    );
+    let deleted = send(&app, grid_delete(4, Some(&caio), Some(&token), 1)).await;
+    assert_eq!(deleted.status(), StatusCode::OK);
+    assert_eq!(
+        body(deleted).await,
+        r#"{"result":"deleted","version":1,"message":"Item deleted."}"#
+    );
+    let Some((actor, Edit::DeleteItems(deletion))) = editor.0.lock().unwrap().last().cloned()
+    else {
+        panic!("no deletion");
+    };
+    assert_eq!(actor, StaffId(3));
+    assert_eq!(deletion.items, [ItemId(4)]);
 }

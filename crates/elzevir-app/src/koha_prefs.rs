@@ -248,6 +248,25 @@ pub struct PrefsReport {
     /// How many outside cover sources `[covers] sources` lists, when it is written; `0`
     /// when Koha had none on, which turns lookups off (covers.md, item 28).
     pub cover_sources: Option<usize>,
+    /// Koha's list preferences Elzevir does not follow, to tell the library
+    /// (lists.md, item 37).
+    pub lists_review: Vec<ListReview>,
+}
+
+/// A Koha list preference the switch reports without writing a setting
+/// (docs/specs/opac/lists.md, item 37).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListReview {
+    /// `OpacAllowSharingPrivateLists` was on, but `OPACBaseURL` is no address invitation
+    /// links can point at, so `list_sharing` stays off.
+    SharingWithoutAddress,
+    /// `OpacAllowPublicListCreation` was on: patron lists are private here (item 16).
+    PatronPublicLists,
+    /// `ListOwnershipUponPatronDeletion` was not `delete`: anonymizing deletes a patron's
+    /// lists here (item 27).
+    OwnershipPassed,
+    /// `virtualshelves` was off: lists are always on here.
+    ListsOff,
 }
 
 /// The `elzevir.toml` text and its report.
@@ -446,6 +465,8 @@ struct Opac {
     mail: bool,
     /// A category or branch written as Koha's code.
     codes: bool,
+    /// Whether `list_sharing` is written, which needs `address`.
+    sharing: bool,
 }
 
 /// The name of Koha's `code` in `names`; the code itself when the dump lacks the
@@ -533,13 +554,52 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
         opac.settings
             .push(("approve_details", Setting::Boolean(true)));
     }
-    if opac.mail
+    opac.sharing = list_sharing(values);
+    if opac.sharing {
+        opac.settings.push(("list_sharing", Setting::Boolean(true)));
+    }
+    if (opac.mail || opac.sharing)
         && let Some(base) = values.take("OPACBaseURL")
     {
         let address = Setting::Text(base.trim_end_matches('/').to_owned());
         opac.settings.insert(0, ("address", address));
     }
     opac
+}
+
+/// Whether Koha let patrons share their lists and `OPACBaseURL` is an address the
+/// invitation links can point at, which `list_sharing` needs (lists.md, items 21 and 37).
+///
+/// Koha: `OpacAllowSharingPrivateLists`, whose e-mailed link is built on `OPACBaseURL`
+/// (`opac-shareshelf.pl`).
+fn list_sharing(values: &mut Values) -> bool {
+    let sharing = is_on(values.get("OpacAllowSharingPrivateLists"))
+        && crate::opac::public_address(values.get("OPACBaseURL")).is_some();
+    if sharing {
+        values.place("OpacAllowSharingPrivateLists");
+    }
+    sharing
+}
+
+/// Koha's list preferences that Elzevir does not follow, by what the library should
+/// know (lists.md, item 37). They write no setting; those not at Koha's default stay in
+/// `[koha_legacy]` like any other (item 6).
+fn lists_review(values: &Values, sharing: bool) -> Vec<ListReview> {
+    let mut review = Vec::new();
+    if !sharing && is_on(values.get("OpacAllowSharingPrivateLists")) {
+        review.push(ListReview::SharingWithoutAddress);
+    }
+    if is_on(values.get("OpacAllowPublicListCreation")) {
+        review.push(ListReview::PatronPublicLists);
+    }
+    let ownership = values.get("ListOwnershipUponPatronDeletion").trim();
+    if !ownership.is_empty() && ownership != "delete" {
+        review.push(ListReview::OwnershipPassed);
+    }
+    if values.get("virtualshelves").trim() == "0" {
+        review.push(ListReview::ListsOff);
+    }
+    review
 }
 
 /// The `[circulation]` settings (items 4 to 8).
@@ -700,6 +760,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         opac_to_review: opac.mail,
         opac_codes: opac.codes,
         cover_sources,
+        lists_review: lists_review(&values, opac.sharing),
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
@@ -1236,6 +1297,71 @@ mod tests {
             .iter()
             .filter(|(name, _)| name == "OPACBaseURL");
         assert_eq!(opac_base_url.count(), 1);
+    }
+
+    #[test]
+    fn list_sharing_is_written_with_the_address_its_links_need() {
+        let config = prefs_config(&preferences(&[
+            ("OpacAllowSharingPrivateLists", "1"),
+            ("OPACBaseURL", "https://opac.example.org/"),
+        ]));
+        let expected = table("address = \"https://opac.example.org\"\nlist_sharing = true");
+        assert_eq!(table(&config.toml)["opac"], expected.into());
+        assert!(config.report.lists_review.is_empty());
+        assert!(
+            config
+                .report
+                .placed
+                .iter()
+                .any(|(name, field)| name == "OpacAllowSharingPrivateLists"
+                    && *field == "[opac] list_sharing")
+        );
+        for base in [
+            None,
+            Some("opac.example.org"),
+            Some("https://opac.example.org/?a"),
+        ] {
+            let mut rows = vec![("OpacAllowSharingPrivateLists", "1")];
+            rows.extend(base.map(|base| ("OPACBaseURL", base)));
+            let config = prefs_config(&preferences(&rows));
+            assert!(!table(&config.toml).contains_key("opac"), "{base:?}");
+            assert_eq!(
+                config.report.lists_review,
+                [ListReview::SharingWithoutAddress]
+            );
+            assert_eq!(
+                table(&config.toml)["koha_legacy"]["OpacAllowSharingPrivateLists"],
+                "1".into()
+            );
+        }
+    }
+
+    #[test]
+    fn list_preferences_elzevir_does_not_follow_are_reported_only() {
+        let config = prefs_config(&preferences(&[
+            ("OpacAllowPublicListCreation", "1"),
+            ("ListOwnershipUponPatronDeletion", "transfer"),
+            ("virtualshelves", "0"),
+        ]));
+        assert!(!table(&config.toml).contains_key("opac"));
+        assert_eq!(
+            config.report.lists_review,
+            [
+                ListReview::PatronPublicLists,
+                ListReview::OwnershipPassed,
+                ListReview::ListsOff
+            ]
+        );
+        let config = prefs_config(&preferences(&[
+            ("OpacAllowSharingPrivateLists", "0"),
+            ("OpacAllowPublicListCreation", "0"),
+            ("ListOwnershipUponPatronDeletion", "delete"),
+            ("virtualshelves", "1"),
+        ]));
+        assert!(config.report.lists_review.is_empty());
+        // Koha's defaults, but for patrons publishing, which is the review list's own.
+        assert_eq!(config.report.at_default, 3);
+        assert_eq!(config.report.legacy, ["OpacAllowPublicListCreation"]);
     }
 
     #[test]

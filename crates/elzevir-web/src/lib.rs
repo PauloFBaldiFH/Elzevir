@@ -71,6 +71,7 @@ mod inventory_snapshot;
 mod item_batch_change;
 mod item_batch_delete;
 mod item_batches;
+mod item_delete;
 mod item_move;
 mod item_status;
 mod items;
@@ -1408,6 +1409,10 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/obra/{id}/obras",
             post(new_work::create_work),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/exemplares/{item}/exclusao",
+            post(item_delete::delete_item),
         )
         .route(
             "/equipe/acervo/exemplar/{id}/mover",
