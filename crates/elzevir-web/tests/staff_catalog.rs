@@ -313,14 +313,16 @@ fn state(editor: Arc<common::Editor>) -> AppState {
 
 /// The staff state over these families.
 fn state_with(editor: Arc<common::Editor>, families: Vec<Family>) -> AppState {
-    state_with_hits(editor, families, vec![hit(2)])
+    state_with_hits(editor, families, vec![hit(2)], WebConfig::default())
 }
 
-/// The state with these hits for every search.
+/// The state with these hits for every search and the settings of `config`, beside the
+/// test author table.
 fn state_with_hits(
     editor: Arc<common::Editor>,
     families: Vec<Family>,
     hits: Vec<SearchHit>,
+    config: WebConfig,
 ) -> AppState {
     let accounts = Accounts(vec![
         StaffAccount {
@@ -388,7 +390,7 @@ fn state_with_hits(
                     .unwrap()
                     .0,
             )),
-            ..WebConfig::default()
+            ..config
         },
     )
 }

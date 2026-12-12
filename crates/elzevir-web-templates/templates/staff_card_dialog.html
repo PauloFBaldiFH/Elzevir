@@ -14,6 +14,8 @@
       {% if !card.tracings.is_empty() %}<p class="catalog-card-paragraph catalog-card-tracings">{{ card.tracings }}</p>{% endif %}
       {% if !card.classification.is_empty() %}<p class="catalog-card-class">{% for number in card.classification %}<span>{{ number }}</span>{% endfor %}</p>{% endif %}
     </div>
+    {% if let Some((lead, registration)) = card.prepared_by %}<p class="catalog-card-by">{{ lead }}{% if !registration.is_empty() %}<span>{{ registration }}</span>{% endif %}</p>{% endif %}
+    {% if cataloguer_missing %}<p class="card-notice" role="note">{{ t.get("card-cataloguer-missing") }}</p>{% endif %}
     <div class="card-buttons">
       <a class="tool-btn" href="/equipe/acervo/instancia/{{ id }}/ficha.pdf" target="_blank" rel="noopener"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-slip"></use></svg>{{ t.get("card-print") }}</a>
       <button type="button" class="tool-btn" data-action="card-copy" data-text="{{ card_text }}" autofocus>{{ t.get("card-copy-text") }}</button>

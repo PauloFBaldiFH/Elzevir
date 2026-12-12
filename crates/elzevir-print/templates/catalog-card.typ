@@ -9,7 +9,8 @@
 //
 // `card` has `call_number` (lines for the left margin), `heading` (the main entry, or
 // `none` for a title main entry), `body`, `paragraphs`, `tracings` and `classification`,
-// all already punctuated.
+// all already punctuated, and `prepared_by`, the line naming the librarian who made the
+// card, or `none` (item 19).
 
 // The card: 12.5 cm by 7.5 cm, growing downwards when the text needs it.
 #let width = 125mm
@@ -66,4 +67,9 @@
     inset: inset,
     content,
   )
+}
+
+// Under the border, as CFB Resolution 184/2017 asks for the librarian's registration.
+#if card.prepared_by != none {
+  block(width: width, above: 2mm, align(center, text(size: 9pt, card.prepared_by)))
 }

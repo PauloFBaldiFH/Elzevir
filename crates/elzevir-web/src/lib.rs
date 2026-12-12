@@ -237,6 +237,9 @@ pub struct WebConfig {
     /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
     /// `None` when off.
     pub list_sharing: Option<String>,
+    /// The librarian named under the catalog card (docs/specs/catalog/catalog-card.md,
+    /// item 19); `None` when the library names nobody.
+    pub cataloguer: Option<elzevir_app::citation::Cataloguer>,
     /// The country and area code a typed mobile number is completed with
     /// (docs/specs/circulation/message-preferences.md, item 14).
     pub numbers: elzevir_domain::mobile_number::NumberDefaults,
@@ -269,6 +272,7 @@ impl Default for WebConfig {
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             list_sharing: None,
+            cataloguer: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
             cover_hosts: Vec::new(),
             cover_links: Vec::new(),

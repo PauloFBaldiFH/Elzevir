@@ -167,6 +167,7 @@ fn a_book_s_card_follows_aacr2_with_the_record_s_punctuation() {
             ],
             tracings: "1. Rios – Paraná. 2. Rios. I. Souza, J. P. II. Título.".to_owned(),
             classification: vec!["CDD 869.3".to_owned()],
+            prepared_by: None,
         }
     );
 }
@@ -229,4 +230,19 @@ fn a_title_main_entry_card_has_no_heading_and_traces_no_title() {
     );
     assert_eq!(card.classification, ["CDD 323.042098162", "CDU 321.7"]);
     assert!(card.text().starts_with("F97\tDemocracia e participação"));
+}
+
+#[test]
+fn the_cataloguer_line_ends_the_copied_text() {
+    let card = CatalogCard {
+        prepared_by: Some(
+            "Ficha catalográfica elaborada por Maria Fictícia – CRB-9/0000".to_owned(),
+        ),
+        ..catalog_card(&book())
+    };
+    assert!(
+        card.text().ends_with(
+            "CDD 869.3\n\nFicha catalográfica elaborada por Maria Fictícia – CRB-9/0000"
+        )
+    );
 }

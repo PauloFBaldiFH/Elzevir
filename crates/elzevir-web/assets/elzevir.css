@@ -2407,6 +2407,11 @@ main:has(.content-reading) { max-width: 46rem; }
 .catalog-card-paragraph { margin-left: var(--card-margin) !important; text-indent: var(--card-indent); margin-top: 0.45em !important; }
 .catalog-card-tracings { margin-top: 0.9em !important; }
 .catalog-card-class { display: flex; justify-content: flex-end; gap: 1.2rem; margin-top: 0.9em !important; }
+/* The line naming the librarian under the card, and the notice when it is not set
+   (catalog-card.md, items 19 and 20). */
+.catalog-card-by { margin: 6px 0 0; text-align: center; font-family: "Libertinus Serif", "Times New Roman", Georgia, serif; font-size: 0.82rem; }
+.catalog-card-by span { white-space: nowrap; }
+.card-notice { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.82rem; line-height: 1.4; overflow-wrap: anywhere; }
 .card-reference { margin: 0; padding: 0.7rem 0.9rem; border-left: 3px solid var(--elzevir-color-border); background: var(--work-bg); line-height: 1.45; overflow-wrap: anywhere; }
 .card-copied { min-height: 1.2em; margin: 10px 0 0; font-size: 0.82rem; color: var(--text-muted); }
 .export-menu .menu-link { display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 0.8rem; font-weight: 600; text-align: left; cursor: pointer; }
