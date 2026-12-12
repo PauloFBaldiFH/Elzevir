@@ -1468,8 +1468,8 @@
       "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
     },
     "ImageLimit": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "fixo",
+      "nota": "Replaced by a fixed limit: a library keeps at most 50 library images for card designs (patron-cards.md, item 8)."
     },
     "IncludeSeeAlsoFromInSearches": {
       "destino": "revisar",
