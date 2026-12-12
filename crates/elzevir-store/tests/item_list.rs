@@ -448,3 +448,35 @@ fn a_list_finds_its_items_by_barcode_in_any_case_or_by_number() {
         [Some(first), None, None]
     );
 }
+
+#[test]
+fn the_free_barcodes_of_several_copies_pass_over_the_taken_ones() {
+    use elzevir_app::item_copies::{CopiesRefusal, FreeBarcodesError, free_barcodes};
+    use elzevir_domain::barcode::BarcodeRunRefusal;
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let [(first, _), (second, _), (third, _)] = three_items(&store);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    for (item, barcode) in [(first, "ABC0101"), (second, "abc0103"), (third, "AB_0100")] {
+        db.execute(
+            "UPDATE items SET barcode = ?2 WHERE id = ?1",
+            rusqlite::params![item.0, barcode],
+        )
+        .unwrap();
+    }
+    // Docs/specs/catalog/item-batches.md, edge case 13: a barcode taken in another case is
+    // taken too, and `_` in the head is no wildcard (`AB_0100` does not take `ABC0100`).
+    let run = free_barcodes(&store, "ABC0099", 4).unwrap();
+    assert_eq!(run.barcodes, ["ABC0099", "ABC0100", "ABC0102", "ABC0104"]);
+    assert_eq!(run.skipped, 2);
+    let run = free_barcodes(&store, "AB_0100", 1).unwrap();
+    assert_eq!(run.barcodes, ["AB_0101"]);
+    assert_eq!(run.skipped, 1);
+    // Edge case 14.
+    assert_eq!(
+        free_barcodes(&store, "ABC", 2),
+        Err(FreeBarcodesError::Refused(CopiesRefusal::Run(
+            BarcodeRunRefusal::NoNumber
+        )))
+    );
+}

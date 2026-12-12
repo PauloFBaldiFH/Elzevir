@@ -39,6 +39,10 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/acervo/exemplares/lote", get(form))
         .route(
+            "/equipe/acervo/exemplares/codigos",
+            get(crate::item_copies::free),
+        )
+        .route(
             "/equipe/acervo/exemplares/lote/leitura",
             post(read).layer(DefaultBodyLimit::max(MAX_READING_BODY)),
         )

@@ -52,6 +52,68 @@ pub fn next_barcode(barcode: &str) -> Option<String> {
     Some(next)
 }
 
+/// The most barcodes a run tries before it gives up (docs/specs/catalog/item-batches.md,
+/// item 36). Koha keeps trying, and can loop for ever.
+pub const MAX_BARCODE_TRIES: usize = 10_000;
+
+/// The barcodes of a run of new Items: the free ones, in order, and how many taken ones
+/// were passed over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BarcodeRun {
+    /// The free barcodes, the first of them `start` when it is free.
+    pub barcodes: Vec<String>,
+    /// The barcodes passed over because an Item has them.
+    pub skipped: usize,
+}
+
+/// Why a run of barcodes cannot be made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BarcodeRunRefusal {
+    /// The starting barcode does not end in a digit, so it cannot be counted on (Koha:
+    /// `no_next_barcode`).
+    NoNumber,
+    /// [`MAX_BARCODE_TRIES`] barcodes were tried before `count` free ones were found.
+    TooManyTaken,
+}
+
+/// `count` free barcodes from `start` on: `start` itself, then each [`next_barcode`]
+/// after the last one tried, passing over those that `taken` says an Item has (item 36).
+///
+/// Koha: `cataloguing/additem.pl`, "Add multiple copies" (the typed barcode is the first
+/// copy's; a taken one is passed over and the count goes on from it).
+///
+/// # Errors
+///
+/// [`BarcodeRunRefusal::NoNumber`] when `start` has no final digits, even if one copy is
+/// asked for, as Koha checks the next value first; [`BarcodeRunRefusal::TooManyTaken`]
+/// after [`MAX_BARCODE_TRIES`] tries.
+pub fn barcode_run(
+    start: &str,
+    count: usize,
+    taken: impl Fn(&str) -> bool,
+) -> Result<BarcodeRun, BarcodeRunRefusal> {
+    next_barcode(start).ok_or(BarcodeRunRefusal::NoNumber)?;
+    let mut barcodes = Vec::with_capacity(count);
+    let mut skipped = 0;
+    let mut candidate = start.to_owned();
+    for _ in 0..MAX_BARCODE_TRIES {
+        if barcodes.len() == count {
+            break;
+        }
+        if taken(&candidate) {
+            skipped += 1;
+        } else {
+            barcodes.push(candidate.clone());
+        }
+        // `candidate` ends in digits: `start` does, and so does every next barcode.
+        candidate = next_barcode(&candidate).ok_or(BarcodeRunRefusal::NoNumber)?;
+    }
+    if barcodes.len() < count {
+        return Err(BarcodeRunRefusal::TooManyTaken);
+    }
+    Ok(BarcodeRun { barcodes, skipped })
+}
+
 /// Whether `barcode` is made of ASCII digits only, as the automatic count reads it.
 #[must_use]
 pub fn is_all_digits(barcode: &str) -> bool {
@@ -104,6 +166,40 @@ mod tests {
         assert_eq!(next_barcode("12a"), None);
         // Only ASCII digits count, as Perl's string increment.
         assert_eq!(next_barcode("12\u{0663}"), None);
+    }
+
+    #[test]
+    fn a_run_starts_at_its_barcode_and_passes_over_taken_ones() {
+        // Spec edge case 13.
+        let run = barcode_run("ABC0099", 3, |barcode| barcode == "ABC0100").unwrap();
+        assert_eq!(run.barcodes, ["ABC0099", "ABC0101", "ABC0102"]);
+        assert_eq!(run.skipped, 1);
+        let run = barcode_run("ABC0099", 2, |barcode| barcode == "ABC0099").unwrap();
+        assert_eq!(run.barcodes, ["ABC0100", "ABC0101"]);
+        assert_eq!(run.skipped, 1);
+        let run = barcode_run("X-9", 2, |_| false).unwrap();
+        assert_eq!(run.barcodes, ["X-9", "X-10"]);
+        assert_eq!(run.skipped, 0);
+    }
+
+    #[test]
+    fn a_run_needs_a_final_number_and_free_barcodes() {
+        // Spec edge case 14: refused even for one copy, as Koha checks the next value.
+        assert_eq!(
+            barcode_run("ABC", 1, |_| false),
+            Err(BarcodeRunRefusal::NoNumber)
+        );
+        assert_eq!(
+            barcode_run("A1", 1, |_| true),
+            Err(BarcodeRunRefusal::TooManyTaken)
+        );
+        let free_last = barcode_run("A1", 1, |barcode| barcode != "A10000").unwrap();
+        assert_eq!(free_last.barcodes, ["A10000"]);
+        assert_eq!(free_last.skipped, MAX_BARCODE_TRIES - 1);
+        assert_eq!(
+            barcode_run("A1", 0, |_| true).unwrap().barcodes,
+            Vec::<String>::new()
+        );
     }
 
     #[test]

@@ -408,3 +408,27 @@ fn found_item(connection: &Connection, item: ItemId) -> Result<Option<FoundItem>
         })
         .optional()
 }
+
+/// The stored barcodes that start with `head`, regardless of case (item 36). SQLite's
+/// `LIKE` folds ASCII letters only, so a head with other letters reads every barcode and
+/// leaves the folding to the caller.
+pub(crate) fn barcodes_starting(
+    connection: &Connection,
+    head: &str,
+) -> Result<Vec<String>, rusqlite::Error> {
+    let mut pattern = String::with_capacity(head.len() + 2);
+    if head.is_ascii() {
+        for c in head.chars() {
+            if matches!(c, '%' | '_' | '\\') {
+                pattern.push('\\');
+            }
+            pattern.push(c);
+        }
+    }
+    pattern.push('%');
+    let mut statement = connection.prepare_cached(
+        "SELECT barcode FROM items WHERE barcode IS NOT NULL AND barcode LIKE ?1 ESCAPE '\\'",
+    )?;
+    let rows = statement.query_map(params![pattern], |row| row.get(0))?;
+    rows.collect()
+}
