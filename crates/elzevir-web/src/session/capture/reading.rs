@@ -16,6 +16,7 @@ pub(in crate::session) struct Reading {
     pub(super) institution: [u8; 16],
     pub(super) deadline: Instant,
     fields: Arc<CaptureFields>,
+    page: Option<([u8; 16], Arc<PhotographicLookup>)>,
 }
 
 // The application queries configured sources immediately after a successful local read.
@@ -77,6 +78,7 @@ impl Sessions {
                 institution,
                 deadline,
                 fields,
+                page: None,
             });
             Ok(id)
         })
@@ -143,6 +145,47 @@ impl Sessions {
         result.map_err(|error| match error {
             LookupError::InvalidIsbn => Error::Stale,
             LookupError::Catalog(_) => Error::Unavailable,
+        })
+    }
+
+    /// Bind just the latest result page to the reading, without renewing its deadline.
+    pub(crate) fn keep_page(
+        &self,
+        session: &str,
+        csrf: &str,
+        institution: [u8; 16],
+        id: [u8; 16],
+        page: Arc<PhotographicLookup>,
+    ) -> Result<[u8; 16], Error> {
+        let key = random_id()?;
+        self.with_capture(session, csrf, |entry| {
+            let reading = entry
+                .reading
+                .as_mut()
+                .filter(|r| r.id == id && r.institution == institution)
+                .ok_or(Error::Stale)?;
+            reading.page = Some((key, page));
+            entry.capture_generation += 1;
+            Ok(key)
+        })
+    }
+
+    pub(crate) fn lookup_page(
+        &self,
+        session: &str,
+        csrf: &str,
+        institution: [u8; 16],
+        key: [u8; 16],
+    ) -> Result<Arc<PhotographicLookup>, Error> {
+        self.with_capture(session, csrf, |entry| {
+            entry
+                .reading
+                .as_ref()
+                .filter(|r| r.institution == institution)
+                .and_then(|r| r.page.as_ref())
+                .filter(|(held, _)| *held == key)
+                .map(|(_, page)| Arc::clone(page))
+                .ok_or(Error::Stale)
         })
     }
 

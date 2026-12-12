@@ -12,6 +12,7 @@ use elzevir_app::capture_lookup::{CaptureLookup, IsbnEvidence, SourceCandidate};
 use elzevir_app::drafts::{SourceOutcome, SourceResult};
 use elzevir_web_templates::I18n;
 use serde_json::{Value, json};
+use std::mem::size_of_val;
 use std::sync::Arc;
 
 pub(super) async fn check(
@@ -31,25 +32,75 @@ pub(super) async fn check(
     let result = tokio::task::spawn_blocking(move || {
         let _permit = permit;
         let sources = state.drafts.as_ref().map(|drafts| drafts.port());
-        inner.sessions.lookup_reading(
+        let page = Arc::new(inner.sessions.lookup_reading(
             &session,
             &active.csrf,
             institution,
             id,
             position,
             (catalog.as_ref(), sources),
-        )
+        )?);
+        if !fits_session(page.candidates()) {
+            return Err(super::CaptureApprovalError::Unavailable);
+        }
+        let key =
+            inner
+                .sessions
+                .keep_page(&session, &active.csrf, institution, id, Arc::clone(&page))?;
+        Ok((key, page))
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let t = &state.inner.i18n;
     Ok(match result {
-        Ok(page) => Json(summary(t, page.candidates())).into_response(),
+        Ok((key, page)) => Json(summary(t, key, page.candidates())).into_response(),
         Err(e) => failed(t, &e),
     })
 }
 
-fn summary(t: &I18n, page: &CaptureLookup) -> Value {
+// Account for the strings and their entries, including data omitted from the JSON.
+fn fits_session(page: &CaptureLookup) -> bool {
+    fn strings(values: &[String]) -> usize {
+        size_of_val(values) + values.iter().map(String::capacity).sum::<usize>()
+    }
+
+    let mut bytes = page.isbn.capacity();
+    for local in &page.local.records {
+        bytes += size_of_val(local) + local.title.capacity();
+    }
+    for source in &page.sources {
+        bytes += size_of_val(source) + source.source.capacity();
+        match &source.outcome {
+            SourceOutcome::NoResponse => (),
+            SourceOutcome::Refused(message) => bytes += message.capacity(),
+            SourceOutcome::Found { drafts, .. } => {
+                for draft in drafts {
+                    let s = &draft.summary;
+                    bytes += size_of_val(draft) + draft.origin.capacity() + s.title.capacity();
+                    bytes += [&s.author, &s.edition, &s.publication]
+                        .into_iter()
+                        .flatten()
+                        .map(String::capacity)
+                        .sum::<usize>();
+                    bytes += strings(&s.isbns);
+                    if let Some(fields) = &draft.description {
+                        bytes += fields.work_title.as_ref().map_or(0, String::capacity);
+                        bytes += strings(&fields.isbns);
+                        bytes += size_of_val(fields.contributions.as_slice())
+                            + fields
+                                .contributions
+                                .iter()
+                                .map(|(_, name)| name.capacity())
+                                .sum::<usize>();
+                    }
+                }
+            }
+        }
+    }
+    bytes <= 1024 * 1024
+}
+
+fn summary(t: &I18n, key: [u8; 16], page: &CaptureLookup) -> Value {
     let local: Vec<_> = page
         .local
         .records
@@ -61,7 +112,7 @@ fn summary(t: &I18n, page: &CaptureLookup) -> Value {
         .iter()
         .map(|result| source(t, result))
         .collect();
-    json!({"isbn": page.isbn, "local": local, "more": page.local.has_more, "sources": sources})
+    json!({"page":format!("{:032x}", u128::from_be_bytes(key)), "isbn": page.isbn, "local": local, "more": page.local.has_more, "sources": sources})
 }
 
 fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
@@ -86,7 +137,8 @@ fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
                         IsbnEvidence::Unverified => "capture-isbn-unverified",
                     });
                     json!({"title":record.title, "author":record.author, "edition":record.edition,
-                    "publication":record.publication, "isbns":record.isbns, "evidence": evidence})
+                    "publication":record.publication, "isbns":record.isbns, "evidence": evidence,
+                    "selectable": candidate.description.is_some()})
                 })
                 .collect();
             json!({"name":name, "status":t.get_numbers("draft-found", &[("total", *total)]),
@@ -98,7 +150,23 @@ fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_app::capture_lookup::LocalCandidates;
     use elzevir_app::drafts::DraftSummary;
+
+    #[test]
+    fn oversized_pages_cannot_stay_in_a_staff_session() {
+        let mut page = CaptureLookup {
+            isbn: "9780306406157".into(),
+            local: LocalCandidates::default(),
+            sources: vec![],
+        };
+        assert!(fits_session(&page));
+        page.sources.push(SourceResult {
+            source: "North".into(),
+            outcome: SourceOutcome::Refused("x".repeat(1024 * 1024)),
+        });
+        assert!(!fits_session(&page));
+    }
 
     #[test]
     fn source_summaries_keep_the_evidence_and_exclude_internal_values() {
