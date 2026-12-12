@@ -37,6 +37,9 @@ pub struct BranchPart {
     pub email: String,
     /// Web page.
     pub url: String,
+    /// Barcode prefix, for the branch, year and month format of automatic barcodes;
+    /// empty when it has none.
+    pub barcode_prefix: String,
     /// Its shelving places, in name order.
     pub sublocations: Vec<RegistryRow>,
     /// Its collections, in name order.

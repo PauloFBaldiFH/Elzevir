@@ -1041,11 +1041,15 @@ registries-address = Address
 registries-phone = Phone
 registries-email = E-mail
 registries-url = Web page
+registries-barcode-prefix = Barcode prefix
+registries-barcode-prefix-hint = 1 to 10 letters or digits, without accents or spaces, that start this branch's barcodes when automatic barcodes use the branch, year and month format. Leave it empty for none.
 registries-saved = Saved.
 registries-error-name = Give a name of at most 256 characters; contact fields take at most 512.
 registries-error-taken = Another row of this list already has this name.
 registries-error-in-use = It is in use, so it stays. Move what uses it first.
 registries-error-unknown = That row no longer exists.
+registries-error-prefix = Type a barcode prefix of 1 to 10 letters or digits, without accents, spaces or dashes.
+registries-error-prefix-taken = Another branch already has this barcode prefix (case is ignored).
 
 # Prepared import
 import-title = Import catalog records
@@ -4238,8 +4242,10 @@ barcode-format-branch-hint = The home branch's barcode prefix, the year and mont
 barcode-format-ean13 = EAN-13
 barcode-format-ean13-hint = Thirteen digits, the last one a check digit, counting on from the highest valid one.
 catalog-settings-next = Next barcode: { $barcode }
+catalog-settings-next-branch = Next barcode, for { $branch }: { $barcode }
 catalog-settings-next-none = No barcode is made.
 catalog-settings-next-no-prefix = No branch has a barcode prefix yet, so this format cannot make a barcode.
+catalog-settings-to-branches = Give a branch a barcode prefix
 catalog-settings-next-exhausted = No EAN-13 barcode is left after the highest one.
 catalog-settings-next-all-taken = Every barcode tried after the next one is taken.
 catalog-settings-save = Save

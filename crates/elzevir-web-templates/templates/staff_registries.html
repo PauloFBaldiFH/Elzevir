@@ -44,6 +44,14 @@
       <label>{{ t.get("registries-url") }} <input type="url" name="url" value="{{ branch.url }}" maxlength="512"></label>
       <button type="submit" name="action" value="contact">{{ t.get("registries-save") }}</button>
     </form>
+    <form method="post" action="/equipe/admin/cadastros" class="registry-contact registry-prefix">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="list" value="branches">
+      <input type="hidden" name="id" value="{{ branch.row.id }}">
+      <label>{{ t.get("registries-barcode-prefix") }} <input type="text" name="barcode_prefix" value="{{ branch.barcode_prefix }}" maxlength="10" pattern="\s*[A-Za-z0-9]*\s*" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="barcode-prefix-hint-{{ branch.row.id }}"></label>
+      <button type="submit" name="action" value="prefix">{{ t.get("registries-save") }}</button>
+      <p class="form-hint registry-prefix-hint" id="barcode-prefix-hint-{{ branch.row.id }}">{{ t.get("registries-barcode-prefix-hint") }}</p>
+    </form>
     <h3>{{ t.get("registries-sublocations") }}</h3>
     <ul class="code-rows">
       {% for row in branch.sublocations %}{% call rename("sublocations", row) %}{% endcall %}{% endfor %}

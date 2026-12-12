@@ -386,6 +386,7 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
     Ok(CodeLists {
         branches,
         contacts: crate::registries::contacts(c)?,
+        barcode_prefixes: crate::registries::barcode_prefixes(c)?,
         policies,
         locations: places_of(
             c,

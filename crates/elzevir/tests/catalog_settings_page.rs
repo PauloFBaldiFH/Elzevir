@@ -70,7 +70,8 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
     response
 }
 
-/// An administrator and an editor of news and pages, who has no administration.
+/// An administrator, an editor of news and pages, who has no administration, and a
+/// chief who administers and catalogues.
 fn library(data: &Path) {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
@@ -78,15 +79,22 @@ fn library(data: &Path) {
         ElzevirHandler,
     )
     .unwrap();
-    for (login, permission) in [
-        ("admin", Permission::Administration),
-        ("editor", Permission::NewsAndPages),
+    for (login, permissions) in [
+        ("admin", vec![Permission::Administration]),
+        ("editor", vec![Permission::NewsAndPages]),
+        (
+            "chief",
+            vec![Permission::Administration, Permission::Cataloguing],
+        ),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
-                permissions: [Permission::StaffInterface, permission].into(),
+                permissions: permissions
+                    .into_iter()
+                    .chain([Permission::StaffInterface])
+                    .collect(),
             }))
             .unwrap()
             .wait()
@@ -255,4 +263,91 @@ fn only_administrators_choose_the_barcode_format() {
     assert_status(&save(address, &admin, &token, "2", "ean13"), 303);
     let form = request(address, "GET", PAGE, &admin, "");
     assert_eq!(checked(&form), "ean13");
+}
+
+const BRANCHES: &str = "/equipe/admin/cadastros";
+const TO_BRANCHES: &str = "href=\"/equipe/admin/cadastros#registry-branches\"";
+
+/// The id of the branch named `name` on the registries page.
+fn branch_id(page: &str, name: &str) -> String {
+    page.split("id=\"branch-")
+        .skip(1)
+        .find_map(|rest| {
+            let (id, after) = rest.split_once('"')?;
+            let (article, _) = after.split_once("</article>")?;
+            article
+                .contains(&format!("value=\"{name}\""))
+                .then(|| id.to_owned())
+        })
+        .unwrap()
+}
+
+fn prefix(address: SocketAddr, session: &str, token: &str, id: &str, typed: &str) -> String {
+    post(
+        address,
+        session,
+        BRANCHES,
+        &[
+            ("csrf", token),
+            ("action", "prefix"),
+            ("list", "branches"),
+            ("id", id),
+            ("barcode_prefix", typed),
+        ],
+    )
+}
+
+#[test]
+fn branch_prefixes_are_typed_on_the_registries_and_preview_the_branch_format() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let chief = sign_in(address, "chief");
+    // No prefix yet: the link to the branches only for who can open them.
+    let form = request(address, "GET", PAGE, &chief, "");
+    assert!(form.contains(TO_BRANCHES), "{form}");
+    assert!(!request(address, "GET", PAGE, &admin, "").contains(TO_BRANCHES));
+
+    let token = csrf(&form);
+    for name in ["Biblioteca Norte", "Biblioteca Central"] {
+        let created = post(
+            address,
+            &chief,
+            BRANCHES,
+            &[
+                ("csrf", &token),
+                ("action", "create"),
+                ("list", "branches"),
+                ("name", name),
+            ],
+        );
+        assert_status(&created, 303);
+    }
+    let registries = request(address, "GET", BRANCHES, &chief, "");
+    assert!(
+        registries.contains("name=\"barcode_prefix\""),
+        "{registries}"
+    );
+    let north = branch_id(&registries, "Biblioteca Norte");
+    let central = branch_id(&registries, "Biblioteca Central");
+    assert_status(&prefix(address, &chief, &token, &north, "NOR-TE"), 422);
+    let saved = prefix(address, &chief, &token, &north, " norte ");
+    assert_status(&saved, 303);
+    assert!(saved.contains(&format!("#branch-{north}")), "{saved}");
+    assert_status(&prefix(address, &chief, &token, &central, "NORTE"), 409);
+    // Administration without cataloguing cannot type one.
+    let admin_token = csrf(&request(address, "GET", PAGE, &admin, ""));
+    assert_status(
+        &prefix(address, &admin, &admin_token, &central, "CENTRO"),
+        403,
+    );
+    let registries = request(address, "GET", BRANCHES, &chief, "");
+    assert!(registries.contains("name=\"barcode_prefix\" value=\"norte\""));
+
+    // The preview names the first prefixed branch and counts from its prefix.
+    let form = request(address, "GET", PAGE, &chief, "");
+    assert!(form.contains("Biblioteca Norte: norte"), "{form}");
+    assert!(!form.contains(TO_BRANCHES));
+    assert!(!form.contains("barcode-format-warns"));
 }

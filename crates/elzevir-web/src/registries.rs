@@ -75,6 +75,8 @@ pub(crate) struct RegistryForm {
     email: Option<String>,
     #[serde(default)]
     url: Option<String>,
+    #[serde(default)]
+    barcode_prefix: Option<String>,
 }
 
 /// The change a form asks for, or `None` when the form does not make sense.
@@ -114,6 +116,10 @@ fn change_of(form: RegistryForm) -> Option<RegistryChange> {
                 url: form.url,
             },
         }),
+        "prefix" if form.list == "branches" => Some(RegistryChange::BarcodePrefix {
+            branch: BranchId(form.id?),
+            prefix: form.barcode_prefix,
+        }),
         _ => None,
     }
 }
@@ -125,7 +131,8 @@ fn anchor(change: &RegistryChange) -> String {
             list: RegistryList::Sublocations(branch) | RegistryList::Collections(branch),
             ..
         }
-        | RegistryChange::Contact { branch, .. } => format!("branch-{}", branch.0),
+        | RegistryChange::Contact { branch, .. }
+        | RegistryChange::BarcodePrefix { branch, .. } => format!("branch-{}", branch.0),
         RegistryChange::Rename {
             entry: RegistryEntry::Policy(_),
             ..
@@ -187,8 +194,10 @@ pub(crate) async fn change_registry(
 
 const fn status_of(refusal: RegistryRefusal) -> StatusCode {
     match refusal {
-        RegistryRefusal::BadName => StatusCode::UNPROCESSABLE_ENTITY,
-        RegistryRefusal::NameTaken | RegistryRefusal::InUse => StatusCode::CONFLICT,
+        RegistryRefusal::BadName | RegistryRefusal::BadPrefix => StatusCode::UNPROCESSABLE_ENTITY,
+        RegistryRefusal::NameTaken | RegistryRefusal::InUse | RegistryRefusal::PrefixTaken => {
+            StatusCode::CONFLICT
+        }
         RegistryRefusal::Unknown => StatusCode::NOT_FOUND,
     }
 }
@@ -261,6 +270,12 @@ fn branches(codes: &CodeLists) -> Vec<BranchPart> {
                 phone: contact.phone.unwrap_or_default(),
                 email: contact.email.unwrap_or_default(),
                 url: contact.url.unwrap_or_default(),
+                barcode_prefix: codes
+                    .barcode_prefixes
+                    .iter()
+                    .find(|(id, _)| *id == branch.id)
+                    .map(|(_, prefix)| prefix.as_str().to_owned())
+                    .unwrap_or_default(),
                 sublocations: of_branch(&codes.locations, branch.id, |id| id.0),
                 collections: of_branch(&codes.collections, branch.id, |id| id.0),
             }

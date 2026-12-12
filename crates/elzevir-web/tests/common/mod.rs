@@ -183,6 +183,7 @@ impl CatalogReader for Catalog {
         };
         Ok(CodeLists {
             contacts: Vec::new(),
+            barcode_prefixes: Vec::new(),
             branches: vec![
                 Named {
                     id: BranchId(1),
