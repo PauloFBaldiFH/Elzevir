@@ -8,6 +8,37 @@
 <p class="form-hint">{{ t.get("label-batches-hint") }}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 <p class="print-new"><a class="currency-link" href="/equipe/etiquetas/lotes/novo">{{ t.get("label-batches-new") }}</a></p>
+{% if let Some(defaults) = defaults %}
+<section class="currency-form label-print-defaults" aria-labelledby="label-print-defaults-title">
+  <h2 id="label-print-defaults-title">{{ t.get("label-print-defaults-title") }}</h2>
+  <p class="print-hint">{{ t.get("label-print-defaults-hint") }}</p>
+  {% if defaults.editable %}
+  <form method="post" action="/equipe/etiquetas/lotes/padroes">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="currency-fields">
+      <label class="currency-field">
+        <span>{{ t.get("label-print-design") }}</span>
+        <select name="desenho" required>
+          {% for choice in defaults.designs %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("label-print-sheet") }}</span>
+        <select name="folha" required>
+          {% for choice in defaults.sheets %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="currency-buttons"><button type="submit">{{ t.get("label-print-defaults-save") }}</button></div>
+  </form>
+  {% else %}
+  <dl class="label-print-defaults-shown">
+    <dt>{{ t.get("label-print-design") }}</dt><dd>{{ defaults.design }}</dd>
+    <dt>{{ t.get("label-print-sheet") }}</dt><dd>{{ defaults.sheet }}</dd>
+  </dl>
+  {% endif %}
+</section>
+{% endif %}
 <form method="get" action="/equipe/etiquetas/etiqueta" class="currency-form label-one" aria-labelledby="label-one-title">
   <h2 id="label-one-title">{{ t.get("label-one-title") }}</h2>
   <p class="print-hint">{{ t.get("label-one-hint") }}</p>
