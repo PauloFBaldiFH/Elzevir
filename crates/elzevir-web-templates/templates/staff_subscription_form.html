@@ -144,6 +144,24 @@
       </div>
     </div>
   </fieldset>
+  <fieldset class="subscription-step">
+    <legend>{{ t.get("subscription-form-step-history") }}</legend>
+    <label class="subscription-check"><input type="checkbox" name="manual_history" value="1" aria-describedby="sub-manual-hint"{% if manual_history %} checked{% endif %}> {{ t.get("subscription-form-manual-history") }}</label>
+    <p class="form-hint" id="sub-manual-hint">{{ t.get("subscription-form-manual-history-hint") }}</p>
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-staff-count">{{ t.get("subscription-form-staff-count") }}</label>
+        <input id="sub-staff-count" name="staff_issue_count" type="number" min="1" max="100" inputmode="numeric" value="{{ staff_count }}" aria-describedby="sub-count-hint{% if errors.contains_key("staff_issue_count") %} sub-staff-count-error{% endif %}"{% if errors.contains_key("staff_issue_count") %} aria-invalid="true"{% endif %}>
+        {% if let Some(message) = errors.get("staff_issue_count") %}<p class="field-error" id="sub-staff-count-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-opac-count">{{ t.get("subscription-form-opac-count") }}</label>
+        <input id="sub-opac-count" name="opac_issue_count" type="number" min="1" max="100" inputmode="numeric" value="{{ opac_count }}" aria-describedby="sub-count-hint{% if errors.contains_key("opac_issue_count") %} sub-opac-count-error{% endif %}"{% if errors.contains_key("opac_issue_count") %} aria-invalid="true"{% endif %}>
+        {% if let Some(message) = errors.get("opac_issue_count") %}<p class="field-error" id="sub-opac-count-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
+    <p class="form-hint" id="sub-count-hint">{{ t.get("subscription-form-count-hint") }}</p>
+  </fieldset>
   <fieldset class="subscription-step subscription-preview-step" data-subscription-preview aria-labelledby="sub-preview-title">
     <legend id="sub-preview-title">{{ t.get("subscription-preview-title") }}</legend>
     <p class="form-hint">{{ t.get("subscription-preview-hint") }}</p>

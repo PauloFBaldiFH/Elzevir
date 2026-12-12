@@ -4,6 +4,7 @@
 
 pub(crate) mod claims;
 pub(crate) mod frequencies;
+pub(crate) mod history;
 pub(crate) mod issue_actions;
 pub(crate) mod issues;
 mod pattern_parts;

@@ -322,10 +322,11 @@ pub struct StaffSubscription<'a> {
     pub issues_url: String,
     /// The link to the list of issues, with how many there are.
     pub all_issues: String,
-    /// The received list, or the words for none.
-    pub received: String,
-    /// The missing list, or the words for none.
-    pub missing: String,
+    /// The history: its period, both lists, both notes and how its lists are kept
+    /// (history-and-alerts.md, item 8).
+    pub history: Vec<SubscriptionFact>,
+    /// The history form's address, for staff who may edit.
+    pub history_url: Option<String>,
     /// The receiving form's address, for staff who may receive while it is open.
     pub receive_url: Option<String>,
 }
