@@ -1416,11 +1416,14 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
 }
 
 /// The Items of a deletion: Item 3 is on loan and kept, Item 9 is gone, the others are
-/// deleted from Instance 1.
+/// deleted from Instance 1; with `delete_empty`, two records left without Items.
 fn deletion_output(
     deletion: &elzevir_app::item_deletion::ItemDeletion,
 ) -> elzevir_app::catalog::CatalogOutput {
-    use elzevir_app::item_deletion::{DeleteRefusal, DeletedList, DeletedOutcome, DeletedResult};
+    use elzevir_app::item_deletion::{
+        DeleteRefusal, DeletedList, DeletedOutcome, DeletedResult, KeepRecord, RecordOutcome,
+        RecordResult,
+    };
     elzevir_app::catalog::CatalogOutput::ItemsDeleted(DeletedList {
         items: deletion
             .items
@@ -1436,7 +1439,27 @@ fn deletion_output(
                 },
             })
             .collect(),
-        records: Vec::new(),
+        // With the box of item 31: Instance 1 deleted with its Work, Instance 2 kept.
+        records: if deletion.delete_empty {
+            vec![
+                RecordOutcome {
+                    instance: InstanceId(1),
+                    title: "Registro fictício".to_owned(),
+                    result: RecordResult::Deleted {
+                        work: Some(WorkId(1)),
+                    },
+                },
+                RecordOutcome {
+                    instance: InstanceId(2),
+                    title: "Revista fictícia".to_owned(),
+                    result: RecordResult::Kept {
+                        reason: KeepRecord::Subscription,
+                    },
+                },
+            ]
+        } else {
+            Vec::new()
+        },
     })
 }
 

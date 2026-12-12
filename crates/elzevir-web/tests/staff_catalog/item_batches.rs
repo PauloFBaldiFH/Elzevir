@@ -548,10 +548,19 @@ async fn deleting_needs_its_permission_and_a_second_click_that_names_the_count()
     assert!(report.contains(&format!(r#"action="{DELETE}""#)));
     assert!(report.contains("Delete 1 Item…"));
     assert!(!report.contains(CHANGE));
+    // Item 31: deleting the records left without Items needs cataloguing too.
+    assert!(!report.contains(r#"name="delete_empty""#));
     let token = form_token(&report);
     let change = format!("csrf={token}&kind=barcodes&list=000123&item=3&price=1");
     assert_eq!(
         send(&app, post_form(CHANGE, Some(&duda), &change))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    let records = format!("csrf={token}&kind=barcodes&list=000123&item=3&delete_empty=1");
+    assert_eq!(
+        send(&app, post_form(DELETE, Some(&duda), &records))
             .await
             .status(),
         StatusCode::FORBIDDEN
@@ -600,6 +609,49 @@ async fn deleting_needs_its_permission_and_a_second_click_that_names_the_count()
             .await
             .contains("The list names no barcode or Item number.")
     );
+}
+
+#[tokio::test]
+async fn the_records_left_without_items_go_when_the_box_is_ticked() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    // Item 31: staff who catalogue and delete Items get the box, not ticked.
+    let caio = signed_in_as(&app, "caio").await;
+    let report = report_page(&app, &caio).await;
+    assert!(report.contains("Also delete records left without Items"));
+    assert!(report.contains(
+        r#"<input type="checkbox" name="delete_empty" value="1" form="item-batch-delete-form" aria-describedby="item-batch-delete-empty-hint">"#
+    ));
+    let token = form_token(&report);
+    // The first click keeps the box as it was sent.
+    let first = format!("csrf={token}&kind=barcodes&list=000123&item=4&delete_empty=1");
+    let asked = body(send(&app, post_form(DELETE, Some(&caio), &first)).await).await;
+    assert!(asked.contains("Yes, delete 1 Item"));
+    assert!(asked.contains(r#"aria-describedby="item-batch-delete-empty-hint" checked>"#));
+    assert!(editor.0.lock().unwrap().is_empty(), "nothing was deleted");
+    // The second click sends the box with the command and lists each record.
+    let second = format!("csrf={token}&kind=barcodes&list=000123&item=4&delete_empty=1&confirm=1");
+    let response = send(&app, post_form(DELETE, Some(&caio), &second)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let done = body(response).await;
+    let Some((_, Edit::DeleteItems(deletion))) = editor.0.lock().unwrap().last().cloned() else {
+        panic!("no deletion");
+    };
+    assert!(deletion.delete_empty);
+    assert!(done.contains("Records left without Items"));
+    assert!(done.contains("1 record deleted, 1 record kept"));
+    assert!(done.contains("Registro fictício"));
+    assert!(done.contains("Its Work went too"));
+    assert!(done.contains("item-batch-state-kept"));
+    assert!(done.contains("It has a subscription"));
+    // Without the box, no record is looked at, and the result has no records table.
+    let plain = format!("csrf={token}&kind=barcodes&list=000123&item=4&confirm=1");
+    let done = body(send(&app, post_form(DELETE, Some(&caio), &plain)).await).await;
+    let Some((_, Edit::DeleteItems(deletion))) = editor.0.lock().unwrap().last().cloned() else {
+        panic!("no deletion");
+    };
+    assert!(!deletion.delete_empty);
+    assert!(!done.contains("Records left without Items"));
 }
 
 const GRID: &str = "/equipe/acervo/instancia/10/exemplares";

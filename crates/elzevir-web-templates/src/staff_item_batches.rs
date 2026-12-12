@@ -45,6 +45,11 @@ pub struct ItemBatchDelete {
     pub question: String,
     /// The button's words, naming the count.
     pub button: String,
+    /// Whether the box "Also delete records left without Items" is offered: only to
+    /// staff who catalogue as well (item 31).
+    pub offers_records: bool,
+    /// Whether that box is ticked.
+    pub delete_empty: bool,
 }
 
 /// The change form (items 7 and 8).
@@ -133,6 +138,11 @@ pub struct ItemBatchResult {
     pub summary: String,
     /// Each Item, in the list's order.
     pub rows: Vec<BatchOutcomeRow>,
+    /// The counts of the records left without Items, in words; empty when none was
+    /// looked at (item 31).
+    pub records_summary: String,
+    /// Each record left without Items, deleted or kept, labelled by its title.
+    pub records: Vec<BatchOutcomeRow>,
 }
 
 /// What happened to one Item.
@@ -140,7 +150,7 @@ pub struct ItemBatchResult {
 pub struct BatchOutcomeRow {
     /// How a person finds it.
     pub label: String,
-    /// `changed`, `unchanged`, `refused` or `gone`.
+    /// `changed`, `unchanged`, `refused`, `gone`, `deleted` or, for a record, `kept`.
     pub kind: &'static str,
     /// The outcome's name.
     pub outcome: String,
