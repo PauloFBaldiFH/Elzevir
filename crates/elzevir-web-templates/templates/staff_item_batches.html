@@ -81,6 +81,12 @@
   <h3 class="item-batch-missing-title">{{ t.get("item-batches-not-found") }}</h3>
   <ul class="item-batch-missing">{% for entry in view.missing %}<li><code>{{ entry }}</code></li>{% endfor %}</ul>
   {% endif %}
+  {% if !view.label_items.is_empty() %}
+  <form method="get" action="/equipe/etiquetas/lotes/adicionar" class="item-batch-labels">
+    {% for item in view.label_items %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}
+    <button type="submit" class="quiet">{{ t.get("label-batch-add-to") }}</button>
+  </form>
+  {% endif %}
 </section>
 {% endif %}
 {% if let Some(form) = change %}

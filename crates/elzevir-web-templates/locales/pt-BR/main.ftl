@@ -985,6 +985,15 @@ label-batch-barcode = Código de barras
 label-batch-item-type = Tipo de material
 label-batch-branch = Unidade de origem
 label-batch-pages = Páginas do lote
+label-batch-add-to = Adicionar a um lote de etiquetas
+label-batch-choose-items = { $count ->
+    [0] Nenhum exemplar será adicionado.
+    [one] { $count } exemplar será adicionado ao fim do lote.
+   *[other] { $count } exemplares serão adicionados ao fim do lote.
+}
+label-batch-choose-none = Nenhum exemplar foi escolhido: escolha famílias no catálogo ou leia uma lista de exemplares antes.
+label-batch-choose-batch = Lote
+label-batch-choose-hint = Só para um lote novo.
 label-batch-add-title = Adicionar exemplares
 label-batch-add = Adicionar ao lote
 label-batch-not-found = Nenhum exemplar corresponde a estas linhas; elas ficam na caixa para correção:

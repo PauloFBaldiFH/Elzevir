@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice, PrintTab};
+use crate::{I18n, Notice, PrintChoice, PrintTab};
 
 /// One batch in the list (item 58).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -142,4 +142,28 @@ pub struct StaffLabelBatch<'a> {
     pub numbers: bool,
     /// What the last addition by list did.
     pub added: Option<BatchAdded>,
+}
+
+/// The short list of batches a way in offers its Items to (item 56).
+#[derive(Template)]
+#[template(path = "staff_label_batch_choose.html")]
+pub struct StaffLabelBatchChoose<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The tabs of the labels and cards pages the operator may open.
+    pub tabs: Vec<PrintTab>,
+    /// Why the Items cannot be added, or why the last try was refused.
+    pub notices: Vec<Notice>,
+    /// How many Items are offered, as a phrase.
+    pub count: String,
+    /// The Items, by number, in order.
+    pub items: Vec<i64>,
+    /// The batches, then a new one.
+    pub choices: Vec<PrintChoice>,
+    /// The description of a new batch.
+    pub description: String,
+    /// The longest description, in characters.
+    pub limit: usize,
 }

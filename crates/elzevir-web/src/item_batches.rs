@@ -213,7 +213,10 @@ async fn shown_list(state: &AppState, session: &ActiveSession, posted: &Posted) 
         Ok(read) => read,
         Err(response) => return *response,
     };
-    let (report, found) = report(t, &lines, repeated, &codes);
+    let (mut report, found) = report(t, &lines, repeated, &codes);
+    if crate::label_batches::keeps_batches(state, session) {
+        report.label_items = found.items.iter().map(|item| item.0).collect();
+    }
     let change = if session.identity.can(Permission::Cataloguing) {
         let statuses = crate::item_batch_change::status_names_for(state, session).await;
         crate::item_batch_change::form_of(t, &codes, &found, statuses.as_deref(), &[])
@@ -343,6 +346,7 @@ pub(crate) fn report(
         ),
         rows,
         missing,
+        label_items: Vec::new(),
     };
     (report, found)
 }
