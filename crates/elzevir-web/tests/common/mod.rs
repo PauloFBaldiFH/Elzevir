@@ -1001,11 +1001,12 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         if instance != InstanceId(10) {
             return Ok(Vec::new());
         }
-        Ok(vec![elzevir_app::items::GridItem {
-            id: elzevir_domain::catalog::ItemId(3),
+        // Item 3, which the stub deletion refuses as on loan, and Item 4, which it deletes.
+        let item = |id: i64, barcode: &str| elzevir_app::items::GridItem {
+            id: elzevir_domain::catalog::ItemId(id),
             fields: elzevir_app::items::ItemFields {
-                barcode: Some("000123".to_owned()),
-                inventory_number: Some("T-77".to_owned()),
+                barcode: Some(barcode.to_owned()),
+                inventory_number: (id == 3).then(|| "T-77".to_owned()),
                 home_branch: BranchId(1),
                 holding_branch: BranchId(1),
                 policy: PolicyId(1),
@@ -1013,10 +1014,11 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
                 location: None,
                 collection: None,
                 copy_number: None,
-                price: Some(elzevir_domain::catalog::Money(4590)),
+                price: (id == 3).then_some(elzevir_domain::catalog::Money(4590)),
             },
             status: ItemStatus::default(),
-        }])
+        };
+        Ok(vec![item(3, "000123"), item(4, "000124")])
     }
 }
 

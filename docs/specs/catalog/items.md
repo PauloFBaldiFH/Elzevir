@@ -7,7 +7,7 @@ Task 2.7 has two parts, each in its own PR:
 - **2.7a, writes:** the `catalog.save_items` command, per-row validation, and the route that writes a batch (items 1 to 11 and 13 to 16).
 - **2.7b, screen:** grid reading (item 12) and the `<elz-item-grid>` grid in the items column, with keyboard navigation, barcode scans, `Ctrl+D`, and "+N rows" (items 17 to 29).
 
-Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), visible columns and widths saved per user (§5), quick circulation (Phase 3), and deleting items (which has its own rules in Koha: loans, holds, last item).
+Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), visible columns and widths saved per user (§5), and quick circulation (Phase 3). Deleting an Item from the grid ("Delete Item") follows its own rules in Koha (loans, holds, last item) and is specified in [item batches](item-batches.md), item 30.
 
 ## 1. Behavior
 
