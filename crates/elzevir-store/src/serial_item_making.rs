@@ -127,7 +127,15 @@ pub(crate) fn make(
             (None, AutoBarcode::Incremental) => {
                 Some(next_automatic(highest_barcode(connection)?.as_deref()))
             }
-            (None, AutoBarcode::Off) => None,
+            // Koha's `serials-edit.pl` numbers an empty barcode only for `incremental`;
+            // the other formats reach serial issues with automatic-barcodes.md, part d4.
+            (
+                None,
+                AutoBarcode::Off
+                | AutoBarcode::Annual
+                | AutoBarcode::BranchYearMonth
+                | AutoBarcode::Ean13,
+            ) => None,
         };
         for barcode in copy_barcodes(first, block.copies) {
             if let Some(code) = barcode.as_deref()

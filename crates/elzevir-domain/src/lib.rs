@@ -7,6 +7,7 @@ pub mod account;
 pub mod acquisitions;
 pub mod auto_renewal;
 pub mod barcode;
+pub mod barcode_format;
 pub mod calendar;
 pub mod call_number;
 pub mod capture;

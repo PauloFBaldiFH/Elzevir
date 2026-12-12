@@ -42,7 +42,7 @@ pub(super) fn encode(data: &str) -> Result<Symbol, SymbolRefusal> {
 
 /// The EAN-13 check digit of 12 digits: weights 1 and 3 from the left, then what brings
 /// the sum to a multiple of ten.
-pub(super) fn check_digit(body: &[u8]) -> u8 {
+pub(crate) fn check_digit(body: &[u8]) -> u8 {
     let sum: u32 = body
         .iter()
         .enumerate()
