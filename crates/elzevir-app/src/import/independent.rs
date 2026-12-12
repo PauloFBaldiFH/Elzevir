@@ -211,12 +211,13 @@ impl Plan {
 pub enum CatalogMember {
     /// Standalone bibliographic member.
     Direct(String),
-    /// Explicit relational catalog mapping of one VALUES dump.
-    MariaDb {
+    /// Separate descriptions and holdings in one SQL member.
+    Relational {
         /// Digest of the staged dump.
         source_sha256: String,
         /// Selected description and item columns.
-        mariadb: Box<super::joint_catalog::MariaDbMapping>,
+        #[serde(flatten)]
+        mapping: Box<super::joint_catalog::RelationalMapping>,
     },
     /// MARCXML cells in a text COPY table.
     Copy {
@@ -237,9 +238,7 @@ impl CatalogMember {
                 #[derive(serde::Deserialize)]
                 #[serde(untagged, deny_unknown_fields)]
                 enum Mapping {
-                    Values {
-                        mariadb: Box<super::joint_catalog::MariaDbMapping>,
-                    },
+                    Tables(Box<super::joint_catalog::RelationalMapping>),
                     Copy(super::postgres::RecordColumn),
                 }
                 if bytes.len() > 4096 {
@@ -247,9 +246,9 @@ impl CatalogMember {
                 }
                 Some(
                     match serde_json::from_slice(bytes).map_err(|_| "invalid catalog mapping")? {
-                        Mapping::Values { mariadb } => Self::MariaDb {
+                        Mapping::Tables(mapping) => Self::Relational {
                             source_sha256,
-                            mariadb,
+                            mapping,
                         },
                         Mapping::Copy(copy) => {
                             copy.validate()?;
@@ -272,7 +271,7 @@ impl CatalogMember {
     pub fn digest(&self) -> &str {
         match self {
             Self::Direct(sha)
-            | Self::MariaDb {
+            | Self::Relational {
                 source_sha256: sha, ..
             }
             | Self::Copy {
@@ -288,7 +287,7 @@ impl CatalogMember {
         match self {
             Self::Direct(_) => Binding::Direct,
             Self::Copy { copy, .. } => Binding::Copy(copy),
-            Self::MariaDb { mariadb, .. } => Binding::MariaDb(mariadb),
+            Self::Relational { mapping, .. } => Binding::Relational(mapping),
         }
     }
 }

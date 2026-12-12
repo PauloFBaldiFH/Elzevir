@@ -22,8 +22,14 @@ fn seven_native_selections_from_one_mariadb_dump_keep_registrations_private_and_
     run_selections(Source::MariaDb);
 }
 
+#[test]
+fn relational_copy_seven_selections_then_separate_circulation() {
+    run_selections(Source::CopyTables);
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
+    CopyTables,
     Members,
     Dump,
     MariaDb,
@@ -37,7 +43,7 @@ impl Source {
             Self::Dump => {
                 cmd.arg("--catalog-copy").arg(path);
             }
-            Self::MariaDb => {
+            Self::CopyTables | Self::MariaDb => {
                 cmd.arg("--catalog-mapping").arg(path);
             }
         }
@@ -48,6 +54,7 @@ impl Source {
             Self::Members => "",
             Self::Dump => CATALOG_COPY,
             Self::MariaDb => CATALOG_VALUES,
+            Self::CopyTables => CATALOG_TABLES,
         }
     }
 }
@@ -76,6 +83,9 @@ fn command(data: &Path, step: &str) -> Command {
 
 const CATALOG_COPY: &str = r#"{"table":"editions","column":"payload"}"#;
 const CATALOG_VALUES: &str = r#"{"mariadb":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}}"#;
+const CATALOG_TABLES: &str = r#"{"copy":{"descriptions":{"table":"editions","key":"eid","xml":"payload"},"items":{"table":"copies","key":"cid","parent":"edition","barcode":"label","home":"owner","holding":"location","policy":"kind"}}}"#;
+const COPY_TABLES: &[u8] =
+    include_bytes!("../../../elzevir-store/tests/data/import-v4/native-relational-copy.sql");
 const VALUES: &[u8] =
     include_bytes!("../../../elzevir-store/tests/data/import-v4/native-values.sql");
 const DUMP: &[u8] = include_bytes!("../../../elzevir-store/tests/data/import-v4/native-mixed.sql");
@@ -113,12 +123,17 @@ fn stage_sources(source: Source, data: &Path, db: &Connection) -> Sources {
                 "mariadb":{"table":"headings","column":"payload"}});
             (sha, authority)
         }
-        Source::Dump => {
+        Source::Dump | Source::CopyTables => {
             add_catalog_registries(db);
+            let dump = if source == Source::Dump {
+                DUMP
+            } else {
+                COPY_TABLES
+            };
             let path = data.join("one.sql");
-            std::fs::write(&path, DUMP).unwrap();
+            std::fs::write(&path, dump).unwrap();
             stage.arg(path);
-            let sha = digest(DUMP);
+            let sha = digest(dump);
             fields.insert("source_sha256".into(), json!(sha));
             fields.insert(
                 "copy".into(),
@@ -216,7 +231,7 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
         let confirm = || cli(true, true, true, Some(stamp));
         if source == Source::Dump {
             verify_copy_mapping(&db, &mapping, confirm);
-        } else {
+        } else if source == Source::MariaDb {
             verify_patron_mapping(&db, &p, &patron_plan, confirm);
         }
         verify_joint_rollback(&db, confirm);
@@ -231,8 +246,8 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
         if catalog { binding } else { ("", "") },
     );
     verify_native_rows(&db, catalog, patrons, authorities);
-    if authorities && source == Source::Dump {
-        verify_copy_evidence(&db);
+    if authorities && matches!(source, Source::Dump | Source::CopyTables) {
+        verify_copy_evidence(&db, &catalog_digest);
     }
     let replay = review();
     verify_replay(&replay, catalog, patrons, authorities);
@@ -244,6 +259,9 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
     );
     assert!(result.status.success(), "{result:?}");
     verify_native_rows(&db, catalog, patrons, authorities);
+    if source == Source::CopyTables && catalog && patrons && authorities {
+        verify_separate_loan(data, &db, &id, &catalog_digest);
+    }
     // Catalog-only selection can resolve authorities already present in the institution.
     if authorities && !patrons && !catalog {
         let result = cli(true, false, false, None);
@@ -256,6 +274,39 @@ fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: b
                 .success()
         );
         verify_native_rows(&db, true, false, true);
+    }
+}
+
+fn verify_separate_loan(data: &Path, db: &Connection, id: &str, sha: &str) {
+    let path = data.join("movement.json");
+    let plan = json!({"version":1,"source_sha256":sha,"loan_agency":"desk",
+        "patron_agency":"legacy","item_system":"relational.item","branch":1,"return_branch":1,
+        "open_status":"lent","returned_status":"back",
+        "copy":{"table":"loans_archive","columns":["event","reader","copy","state","checkout",
+            "due","checkin","renewals","renewed","on_site","private_note"]},
+        "columns":["loan","patron","item","status","issued","due","returned","renewals","renewed","on_site","omit"]});
+    std::fs::write(&path, plan.to_string()).unwrap();
+    let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM loans"), 0);
+    for committed in [0, 1] {
+        let mut cli = command(data, "movements");
+        cli.args([id, "1", "--plan"]).arg(&path);
+        let out = cli.output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        assert!(!String::from_utf8_lossy(&out.stdout).contains("private-desk-note"));
+        let review: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(*review.get("already_imported").unwrap(), committed);
+        let stamp = review.get("stamp").unwrap().as_str().unwrap();
+        let result = cli.args(["--confirm", stamp]).output().unwrap();
+        assert!(result.status.success(), "{result:?}");
+        assert_eq!(
+            count(
+                "SELECT count(*) FROM loans l JOIN patrons p ON p.id=l.patron_id
+            JOIN items i ON i.id=l.item_id WHERE p.cardnumber='9001' AND i.barcode='copy1'"
+            ),
+            1
+        );
+        assert_eq!(count("SELECT count(*) FROM movement_receipts"), 1);
     }
 }
 
@@ -300,7 +351,7 @@ fn verify_joint_rollback(db: &Connection, confirm: impl Fn() -> std::process::Ou
     db.execute_batch("DROP TRIGGER injected").unwrap();
 }
 
-fn verify_copy_evidence(db: &Connection) {
+fn verify_copy_evidence(db: &Connection, dump_digest: &str) {
     let (sha, bytes): (String, Vec<u8>) = db
         .query_row(
             "SELECT sha256,original FROM authority_documents",
@@ -330,7 +381,7 @@ fn verify_copy_evidence(db: &Connection) {
             )
         );
         let plan: Value = serde_json::from_str(&recipe).unwrap();
-        assert_eq!(*plan.get("source_sha256").unwrap(), digest(DUMP));
+        assert_eq!(*plan.get("source_sha256").unwrap(), dump_digest);
         assert_eq!(
             *plan.get("copy").unwrap(),
             json!({"table":"headings","column":"payload"})
@@ -745,6 +796,15 @@ fn mariadb_relational_catalog_confirms_on_staff_and_replays_with_external_keys()
 
 #[test]
 fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
+    verify_catalog_pages("mariadb");
+}
+
+#[test]
+fn relational_copy_catalog_pages_resume_after_restart_and_rollback() {
+    verify_catalog_pages("copy");
+}
+
+fn verify_catalog_pages(reader: &str) {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path();
     account(data);
@@ -753,15 +813,20 @@ fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
     let db = Connection::open(path).unwrap();
     add_catalog_registries(&db);
     let xml = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 a 4500</leader><datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">Page</subfield></datafield></record>";
-    let mut sql = format!(
-        "INSERT INTO copies (cid,parent,bc,h,b,p) VALUES ('j','B','second','B','B','BK'),('i','A','first','B','B','BK'); INSERT INTO books (id,xml) VALUES ('B','{xml}'),('A','{xml}');\n"
-    );
     // A large, unrelated table takes the source past the single-transaction byte bound.
-    let filler = format!(
-        "INSERT INTO unrelated (value) VALUES ('{}');\n",
-        "x".repeat(940)
-    );
-    sql.push_str(&filler.repeat(9000));
+    let filler = "x".repeat(940);
+    let sql = if reader == "copy" {
+        format!(
+            "COPY copies (cid,parent,bc,h,b,p) FROM stdin;\nj\tB\tsecond\tB\tB\tBK\ni\tA\tfirst\tB\tB\tBK\n\\.\nCOPY books (id,xml) FROM stdin;\nB\t{xml}\nA\t{xml}\n\\.\nCOPY unrelated (value) FROM stdin;\n{}\\.\n",
+            format!("{filler}\n").repeat(9000)
+        )
+    } else {
+        let mut sql = format!(
+            "INSERT INTO copies (cid,parent,bc,h,b,p) VALUES ('j','B','second','B','B','BK'),('i','A','first','B','B','BK'); INSERT INTO books (id,xml) VALUES ('B','{xml}'),('A','{xml}');\n"
+        );
+        sql.push_str(&format!("INSERT INTO unrelated (value) VALUES ('{filler}');\n").repeat(9000));
+        sql
+    };
     let source = data.join("pages.sql");
     std::fs::write(&source, &sql).unwrap();
     let sha = digest(sql.as_bytes());
@@ -778,8 +843,9 @@ fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
         .unwrap()
         .to_owned();
     let mapping = r#"{"mariadb":{"page_size":1,"descriptions":{"table":"books","key":"id","xml":"xml"},"items":{"table":"copies","key":"cid","parent":"parent","barcode":"bc","home":"h","holding":"b","policy":"p"}}}"#;
+    let mapping = mapping.replace("mariadb", reader);
     let plan = data.join("mapping.json");
-    std::fs::write(&plan, mapping).unwrap();
+    std::fs::write(&plan, &mapping).unwrap();
     let run = |stamp: Option<&str>| {
         let mut c = command(data, "register-selected");
         c.args([&id, "1", "--catalog-sha256", &sha, "--catalog-mapping"])
@@ -796,10 +862,10 @@ fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
     };
     let first = review();
     assert_eq!(
-        first["catalog"]["page"],
+        *first.pointer("/catalog/page").unwrap(),
         json!({"committed":0,"end":1,"total":2})
     );
-    let first_stamp = first["stamp"].as_str().unwrap();
+    let first_stamp = first.get("stamp").unwrap().as_str().unwrap();
     assert!(run(Some(first_stamp)).status.success());
     assert!(!run(Some(first_stamp)).status.success());
     let changed_mapping =
@@ -819,17 +885,17 @@ fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
     std::fs::write(&original, preserved).unwrap();
     let second = review();
     assert_eq!(
-        second["catalog"]["page"],
+        *second.pointer("/catalog/page").unwrap(),
         json!({"committed":1,"end":2,"total":2})
     );
-    let second_stamp = second["stamp"].as_str().unwrap();
+    let second_stamp = second.get("stamp").unwrap().as_str().unwrap();
     db.execute_batch("CREATE TRIGGER refuse_second BEFORE UPDATE OF committed ON import_catalog_cursors BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
     assert!(!run(Some(second_stamp)).status.success());
     db.execute_batch("DROP TRIGGER refuse_second").unwrap();
     assert_eq!(review(), second);
     confirm_registrations_on_staff(data, &id, "", "", second_stamp, (&sha, &resized));
     assert_eq!(
-        review()["catalog"]["page"],
+        *review().pointer("/catalog/page").unwrap(),
         json!({"committed":2,"end":2,"total":2})
     );
     assert_eq!(
@@ -842,13 +908,13 @@ fn mariadb_catalog_pages_resume_after_restart_and_rollback() {
 #[test]
 #[ignore = "full-size sanitized MariaDB catalog page"]
 fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
-    use elzevir_app::import::joint_catalog::{MAX_RECORDS, MariaDbMapping, project_page};
+    use elzevir_app::import::joint_catalog::{MAX_RECORDS, RelationalMapping, project_page};
     use elzevir_app::koha_types::TypeTranslations;
     use std::collections::BTreeSet;
     let root = tempfile::tempdir().unwrap();
     let (path, _) = cutover::snapshot(root.path());
     let mut binding = cutover::mapping();
-    let mapping: MariaDbMapping = serde_json::from_value(binding.clone()).unwrap();
+    let mapping = RelationalMapping::MariaDb(serde_json::from_value(binding.clone()).unwrap());
     let open = || {
         std::fs::File::open(&path)
             .map(std::io::BufReader::new)
@@ -859,7 +925,7 @@ fn catalog_pages_report_the_missing_barcode_in_the_full_koha_snapshot() {
         Some("MariaDB VALUES at byte 137096022: missing mapped item barcode")
     );
     binding["items"]["preserve_null_barcodes"] = json!(true);
-    let mapping: MariaDbMapping = serde_json::from_value(binding).unwrap();
+    let mapping = RelationalMapping::MariaDb(serde_json::from_value(binding).unwrap());
     let mut committed = 0;
     let mut previous = None;
     let mut item_keys = BTreeSet::new();

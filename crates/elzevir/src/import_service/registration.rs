@@ -118,11 +118,11 @@ pub(super) fn both(
     }
     let actor =
         i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
-    if let Some(elzevir_app::import::independent::CatalogMember::MariaDb {
-        mariadb,
+    if let Some(elzevir_app::import::independent::CatalogMember::Relational {
+        mapping,
         source_sha256,
     }) = &plans.catalog
-        && mariadb.page_size.is_some()
+        && mapping.paged()
     {
         if plans.patrons.is_some() || plans.authorities.is_some() {
             return Err(BatchError::Invalid(
@@ -135,7 +135,7 @@ pub(super) fn both(
             live,
             batches,
             batch,
-            (mariadb, source_sha256, approval),
+            (mapping, source_sha256, approval),
         );
     }
     atomic(
