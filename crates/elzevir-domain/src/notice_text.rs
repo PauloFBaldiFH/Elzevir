@@ -42,11 +42,14 @@ pub enum NoticeTextKind {
     /// A claim of late or missing serial issues sent to a vendor (Koha: `CLAIMISSUES` of
     /// the `claimissues` module; docs/specs/serials/late-issues.md, item 19).
     Claim,
+    /// A new issue of a subscription a patron asked to be told about (Koha: `SERIAL_ALERT`
+    /// of the `serial` module; docs/specs/serials/history-and-alerts.md, item 27).
+    SerialAlert,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -61,6 +64,7 @@ impl NoticeTextKind {
         Self::Suggestion(SuggestionDecision::Ordered),
         Self::Suggestion(SuggestionDecision::Available),
         Self::Claim,
+        Self::SerialAlert,
     ];
 
     /// The name stored and sent by forms.
@@ -81,6 +85,7 @@ impl NoticeTextKind {
             Self::Suggestion(SuggestionDecision::Ordered) => "SUGGESTION_ORDERED",
             Self::Suggestion(SuggestionDecision::Available) => "SUGGESTION_AVAILABLE",
             Self::Claim => "CLAIM",
+            Self::SerialAlert => "SERIAL_ALERT",
         }
     }
 
@@ -103,6 +108,7 @@ impl NoticeTextKind {
             Self::Hold => &["name", "library", "items", "date"],
             Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
             Self::Claim => &["vendor", "contact", "issues"],
+            Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
         }
     }
 
@@ -315,6 +321,20 @@ mod tests {
             checked_text(NoticeTextKind::Claim, &text("Claim", "{name}")),
             Err(NoticeTextError::UnknownPlaceholder("{name}".to_owned()))
         );
+        assert!(
+            checked_text(
+                NoticeTextKind::SerialAlert,
+                &text(
+                    "{title}",
+                    "{name}, {issue} ({published}) at {branch}, {library}"
+                )
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            checked_text(NoticeTextKind::SerialAlert, &text("New", "{items}")),
+            Err(NoticeTextError::UnknownPlaceholder("{items}".to_owned()))
+        );
         assert_eq!(
             checked_text(rejected, &text("No", "{items}")),
             Err(NoticeTextError::UnknownPlaceholder("{items}".to_owned()))
@@ -353,6 +373,11 @@ mod tests {
         );
         assert!(!NoticeTextKind::Claim.has_short_text());
         assert!(NoticeTextKind::Hold.has_short_text());
+        assert_eq!(
+            NoticeTextKind::from_name("SERIAL_ALERT"),
+            Some(NoticeTextKind::SerialAlert)
+        );
+        assert!(NoticeTextKind::SerialAlert.has_short_text());
     }
 
     #[test]
