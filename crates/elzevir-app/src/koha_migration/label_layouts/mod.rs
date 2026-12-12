@@ -15,6 +15,7 @@ use elzevir_domain::label_design::{
 use elzevir_domain::symbology::Symbology;
 use serde::{Deserialize, Serialize};
 
+use super::card_layouts::KohaCardLayoutRow;
 use super::dump::{Row, Table};
 use super::print_settings::decimal;
 use super::{KohaPlan, number, text};
@@ -167,12 +168,12 @@ pub struct LayoutsRead {
     pub tokens: Vec<(u64, Option<String>, String)>,
     /// Format strings Koha itself cannot parse: Koha number, layout name, format string.
     pub unparsed: Vec<(u64, Option<String>, String)>,
-    /// Patron card layouts, which are part d's.
+    /// Patron card layouts, read by [`KohaPlan::card_designs`].
     pub card_layouts: usize,
 }
 
-/// Reads the `creator_layouts` rows into the plan, by Koha number; card layouts are only
-/// counted.
+/// Reads the `creator_layouts` rows into the plan, by Koha number: the label layouts here,
+/// the card layouts for [`super::card_layouts`].
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     let rows = tables
         .get(&Table::LabelLayouts)
@@ -184,7 +185,11 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         };
         // Koha's column defaults to `Labels`.
         if text(row, "creator").is_some_and(|creator| creator != "Labels") {
-            plan.card_layouts += 1;
+            plan.card_layouts.push(KohaCardLayoutRow {
+                id,
+                name: text(row, "layout_name"),
+                xml: text(row, "layout_xml"),
+            });
             continue;
         }
         plan.label_layouts.push(KohaLayoutRow {
@@ -204,11 +209,12 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         });
     }
     plan.label_layouts.sort_by_key(|row| row.id);
+    plan.card_layouts.sort_by_key(|row| row.id);
 }
 
 /// `text` × `factor`, rounded half away from zero; `None` when it is not a number or does
 /// not fit.
-fn scaled(text: &str, factor: i128) -> Option<u16> {
+pub(super) fn scaled(text: &str, factor: i128) -> Option<u16> {
     let (mantissa, exponent) = decimal(text)?;
     let power = 10_i128.checked_pow(exponent.unsigned_abs())?;
     let product = mantissa.checked_mul(factor)?;
@@ -227,7 +233,7 @@ fn scaled(text: &str, factor: i128) -> Option<u16> {
 }
 
 /// The family and style of Koha's font code (item 50).
-fn font(code: &str) -> Option<(FontFamily, Style)> {
+pub(super) fn font(code: &str) -> Option<(FontFamily, Style)> {
     let family = match code {
         "TR" | "TB" | "TI" | "TBI" => FontFamily::Serif,
         "H" | "HB" | "HO" | "HBO" => FontFamily::Sans,
@@ -438,7 +444,7 @@ impl KohaPlan {
     #[must_use]
     pub fn label_designs(&self) -> (Vec<KohaDesign>, LayoutsRead) {
         let mut read = LayoutsRead {
-            card_layouts: self.card_layouts,
+            card_layouts: self.card_layouts.len(),
             ..LayoutsRead::default()
         };
         let mut designs = Vec::new();
