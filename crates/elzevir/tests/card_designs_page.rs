@@ -312,6 +312,11 @@ fn card_designs_are_listed_added_changed_retired_and_deleted() {
         "{new}"
     );
     assert_eq!(selected(&new, "element-0-part-0"), "Full name");
+    // The preview draws one A4 page of the factory cards sheet.
+    assert!(
+        new.contains("<svg viewBox=\"0 0 595.27") && new.contains("One page of A4, 10 ID-1 cards"),
+        "{new}"
+    );
     assert_eq!(selected(&new, "element-0-style"), "Bold");
     // The design has its barcode, so only texts and images can be added.
     assert!(
@@ -429,6 +434,20 @@ fn element_buttons_keep_what_was_typed() {
     let token = csrf(&request(address, "GET", NEW, &labels, ""));
     let typed = with(new_design("Carteirinha"), &[("element-0-size", "dez")]);
 
+    // Updating the preview marks what keeps it from drawing, without refusing the page.
+    let preview = send(
+        address,
+        &labels,
+        &token,
+        NEW,
+        &with(typed.clone(), &[("action", "preview")]),
+    );
+    assert_status(&preview, 200);
+    assert!(
+        preview.contains("Write a whole number.")
+            && preview.contains("Fix the fields marked in the form to see the preview."),
+        "{preview}"
+    );
     // Buttons answer with the rearranged form, nothing saved, values kept as typed.
     let moved = send(
         address,

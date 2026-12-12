@@ -185,6 +185,26 @@
     </div>
     {% endif %}
 </section>
+<section class="print-preview" aria-labelledby="print-preview-title">
+  <h2 id="print-preview-title">{{ t.get("print-sheets-preview") }}</h2>
+  <div class="print-preview-controls">
+    <label class="currency-field">
+      <span>{{ t.get("label-design-preview-sheet") }}</span>
+      <select name="preview_sheet">
+        {% for choice in form.preview_sheets %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="quiet" name="action" value="preview" formnovalidate>{{ t.get("print-sheets-preview-update") }}</button>
+  </div>
+  {% if let Some(note) = form.preview_note %}<p class="print-hint">{{ note }}</p>{% endif %}
+  <div class="print-preview-drawing label-design-drawing card-design-drawing">
+  {% match form.preview %}
+  {% when Some(svg) %}{{ svg|safe }}
+  {% when None %}<p class="currency-empty">{{ t.get("print-sheets-preview-invalid") }}</p>
+  {% endmatch %}
+  </div>
+  {% for warning in form.warnings %}<p class="print-warning" role="status">{{ warning }}</p>{% endfor %}
+</section>
 </form>
 </div>
 {% endblock %}

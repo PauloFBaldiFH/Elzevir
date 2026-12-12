@@ -26,6 +26,7 @@ mod budgets;
 mod calendar;
 mod capture_station;
 mod card_design_form;
+mod card_design_preview;
 mod card_designs;
 mod card_summary;
 mod carousel_settings;
