@@ -6,8 +6,8 @@ use std::fmt::Write as _;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{
-    KohaPlan, LayoutLeftOut, LayoutsRead, LeftOut, LeftOutRow, PrintSettingsRead, profile_column,
-    template_column,
+    CardLayoutsRead, ImagesRead, KohaPlan, LayoutLeftOut, LayoutsRead, LeftOut, LeftOutRow,
+    PrintSettingsRead, profile_column, template_column,
 };
 use elzevir_app::print_settings::{
     PrintSettingsCommand, PrintSettingsOutput, PrintSwitched, SwitchCounts, SwitchedRow,
@@ -24,9 +24,13 @@ pub(crate) struct PrintRead {
     pub(crate) settings: PrintSettingsRead,
     /// Label layouts.
     pub(crate) layouts: LayoutsRead,
+    /// Koha images (patron-cards.md, item 28).
+    pub(crate) images: ImagesRead,
+    /// Card layouts (patron-cards.md, item 29).
+    pub(crate) cards: CardLayoutsRead,
 }
 
-/// The profiles, templates and label layouts, in one command.
+/// The profiles, templates, label layouts, images and card layouts, in one command.
 pub(crate) fn migrate(
     store: &ElzevirStore,
     plan: &KohaPlan,
@@ -34,7 +38,16 @@ pub(crate) fn migrate(
     let (mut batch, settings) = plan.print_batch();
     let (designs, layouts) = plan.label_designs();
     batch.designs = designs;
-    let read = PrintRead { settings, layouts };
+    let (images, images_read) = plan.library_images();
+    let (card_designs, cards) = plan.card_designs(&batch.sheets, &images);
+    batch.images = images;
+    batch.card_designs = card_designs;
+    let read = PrintRead {
+        settings,
+        layouts,
+        images: images_read,
+        cards,
+    };
     let answer = store
         .submit(WriteCommand::PrintSettings(
             PrintSettingsCommand::MigrateKoha(Box::new(batch)),
@@ -226,20 +239,13 @@ fn layouts_report(text: &mut String, read: &LayoutsRead) {
         )
         .unwrap_or_default();
     }
-    if read.card_layouts > 0 {
-        writeln!(
-            text,
-            "patron card layouts: {} (they come with patron card designs)",
-            read.card_layouts
-        )
-        .unwrap_or_default();
-    }
 }
 
 /// The report: counts, then each row left out, renamed or past the page's edge, by Koha
 /// number and name (items 29 and 51). Templates, profiles and layouts hold no personal
 /// data.
 pub(crate) fn report(done: &PrintSwitched, read: &PrintRead) -> String {
+    let card_lines = crate::koha_card_layouts_cli::report(done, &read.images, &read.cards);
     let layouts = &read.layouts;
     let read = &read.settings;
     let mut text = counts("printer profiles", done.adjustments);
@@ -275,6 +281,8 @@ pub(crate) fn report(done: &PrintSwitched, read: &PrintRead) -> String {
             SwitchedRow::Adjustment => "profile",
             SwitchedRow::Sheet => "template",
             SwitchedRow::Design => "layout",
+            SwitchedRow::Image => "image",
+            SwitchedRow::CardDesign => "card layout",
         };
         writeln!(
             text,
@@ -297,6 +305,7 @@ pub(crate) fn report(done: &PrintSwitched, read: &PrintRead) -> String {
         .unwrap_or_default();
     }
     layouts_report(&mut text, layouts);
+    text.push_str(&card_lines);
     text
 }
 
@@ -332,7 +341,6 @@ mod tests {
             two_of_five: vec![(3, "COOP2OF5".to_owned())],
             tokens: vec![(6, Some("Lombada".to_owned()), "booksellerid".to_owned())],
             unparsed: vec![(8, None, "\"title".to_owned())],
-            card_layouts: 1,
         }
     }
 
@@ -366,6 +374,7 @@ mod tests {
                     name: "Lombada (2)".to_owned(),
                 },
             ],
+            ..PrintSwitched::default()
         };
         let read = PrintSettingsRead {
             templates_left: vec![
@@ -401,6 +410,7 @@ mod tests {
         let read = PrintRead {
             settings: read,
             layouts: layouts(),
+            ..PrintRead::default()
         };
         assert_eq!(
             report(&done, &read),
@@ -421,7 +431,8 @@ mod tests {
              layout 3: barcode_type COOP2OF5 arrives as Code 39 (2 of 5 comes later)\n\
              layout 6 \"Lombada\": token booksellerid prints nothing in Elzevir, left out\n\
              layout 8 \"\": Koha cannot read format_string \"title\n\
-             patron card layouts: 1 (they come with patron card designs)\n"
+             card images: 0 brought, 0 updated, 0 already here\n\
+             card layouts: 0 brought, 0 updated, 0 already here\n"
         );
     }
 }

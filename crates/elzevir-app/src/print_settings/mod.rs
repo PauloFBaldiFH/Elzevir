@@ -299,6 +299,10 @@ pub enum SwitchedRow {
     Sheet,
     /// A label design, from a Koha label layout (item 50).
     Design,
+    /// A library image, from a Koha image (patron-cards.md, item 28).
+    Image,
+    /// A card design, from a Koha card layout (patron-cards.md, item 29).
+    CardDesign,
 }
 
 /// A row the switch brought under another name, since another row had Koha's (item 29).
@@ -321,8 +325,22 @@ pub struct PrintSwitched {
     pub sheets: SwitchCounts,
     /// Label layouts, as designs.
     pub designs: SwitchCounts,
-    /// Rows renamed, adjustments first, then sheets and designs, by Koha number.
+    /// Koha images, as library images (patron-cards.md, item 28).
+    pub images: SwitchCounts,
+    /// Card layouts, as card designs (patron-cards.md, item 29).
+    pub card_designs: SwitchCounts,
+    /// Rows renamed, adjustments first, then sheets, designs, images and card designs, by
+    /// Koha number.
     pub renamed: Vec<SwitchRenamed>,
+    /// Koha images not brought because the library would keep more than
+    /// [`MAX_LIBRARY_IMAGES`], by Koha number.
+    pub images_past_limit: Vec<u64>,
+    /// Image elements left out because their image did not come: the card layout's and the
+    /// image's Koha numbers.
+    pub images_not_placed: Vec<(u64, u64)>,
+    /// Card layouts not brought because no element was left once those images were left
+    /// out, by Koha number.
+    pub card_designs_emptied: Vec<u64>,
 }
 
 /// What a sheet or adjustment write did.
