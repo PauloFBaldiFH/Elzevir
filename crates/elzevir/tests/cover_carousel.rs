@@ -5,7 +5,6 @@
 //! The catalog is fictional and the covers are drawn here.
 #![expect(
     clippy::unwrap_used,
-    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
