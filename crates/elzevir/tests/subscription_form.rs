@@ -812,3 +812,188 @@ fn a_subscription_names_its_vendor_and_keeps_it_once_inactive() {
         "{edit}"
     );
 }
+
+/// The fields of subscription 1 as stored, with `changes`, for an edit.
+fn stored_fields(token: &str, version: &str, changes: &[(&str, &str)]) -> String {
+    let stored = with(
+        &fields(token, "1"),
+        &[
+            ("row_version", version),
+            ("call_number", "050 R454"),
+            ("first_issue", "2026-01-15"),
+            ("start", "2026-01-15"),
+            ("length", "120"),
+            ("counters_for", "1"),
+            ("value_x", "7"),
+        ],
+    );
+    encoded(&with(&stored, changes))
+}
+
+fn version_of(form: &str) -> String {
+    form.split_once("name=\"row_version\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+#[test]
+fn the_form_keeps_the_history_by_hand_and_its_own_counts() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "editor");
+    let edit = "/equipe/periodicos/assinaturas/1/editar";
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    let form = get(address, &session, edit);
+    assert!(
+        !form.contains(
+            "name=\"manual_history\" value=\"1\" aria-describedby=\"sub-manual-hint\" checked"
+        ),
+        "{form}"
+    );
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    assert!(page.contains("<dd>By receiving</dd>"), "{page}");
+
+    // A count out of 1 to 100 is refused beside its field, as typed.
+    let body = stored_fields(
+        &csrf(&form),
+        &version_of(&form),
+        &[("staff_issue_count", "0"), ("opac_issue_count", "12")],
+    );
+    let refused = request(address, "POST", edit, &headers, &body);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains(
+            "id=\"sub-staff-count-error\">The number of latest issues shown must be 1 to 100."
+        ),
+        "{refused}"
+    );
+    assert!(refused.contains("name=\"opac_issue_count\" type=\"number\" min=\"1\" max=\"100\" inputmode=\"numeric\" value=\"12\""), "{refused}");
+
+    let body = stored_fields(
+        &csrf(&form),
+        &version_of(&form),
+        &[("manual_history", "1"), ("staff_issue_count", "5")],
+    );
+    assert_status(&request(address, "POST", edit, &headers, &body), 303);
+    let form = get(address, &session, edit);
+    assert!(
+        form.contains(
+            "name=\"manual_history\" value=\"1\" aria-describedby=\"sub-manual-hint\" checked"
+        ),
+        "{form}"
+    );
+    assert!(form.contains("name=\"staff_issue_count\" type=\"number\" min=\"1\" max=\"100\" inputmode=\"numeric\" value=\"5\""), "{form}");
+    assert!(form.contains("name=\"opac_issue_count\" type=\"number\" min=\"1\" max=\"100\" inputmode=\"numeric\" value=\"\""), "{form}");
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    assert!(page.contains("<dd>By hand</dd>"), "{page}");
+}
+
+#[test]
+fn staff_edit_the_history_on_its_own_form() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "editor");
+    let history = "/equipe/periodicos/assinaturas/1/historico";
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    // A subscription that never received an issue starts its history on its start date.
+    assert!(page.contains("<dd>2026-01-15 to: current</dd>"), "{page}");
+    assert!(page.contains(&format!("href=\"{history}\"")), "{page}");
+    let form = get(address, &session, history);
+    assert_status(&form, 200);
+    assert!(
+        form.contains("History of Revista Fictícia de Letras"),
+        "{form}"
+    );
+    assert!(
+        form.contains("receiving and deleting issues keep changing"),
+        "{form}"
+    );
+    assert!(
+        form.contains("name=\"start\" type=\"date\" required value=\"2026-01-15\""),
+        "{form}"
+    );
+    let token = csrf(&form);
+
+    // Every refusal shows beside its field, with what was typed.
+    let refused = post(
+        address,
+        &session,
+        history,
+        &[
+            ("csrf", &token),
+            ("start", "2026-02-01"),
+            ("end", "2026-01-01"),
+            ("received", "No. 1; No. 2"),
+            ("missing", ""),
+            ("staff_note", ""),
+            ("public_note", &"n".repeat(2001)),
+        ],
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("id=\"history-end-error\">The end date comes before the start date."),
+        "{refused}"
+    );
+    assert!(
+        refused.contains(
+            "id=\"history-public-note-error\">The public note has at most 2000 characters."
+        ),
+        "{refused}"
+    );
+    assert!(refused.contains(">No. 1; No. 2</textarea>"), "{refused}");
+
+    let saved = post(
+        address,
+        &session,
+        history,
+        &[
+            ("csrf", &token),
+            ("start", "2025-01-15"),
+            ("end", "2026-06-30"),
+            ("received", "; No. 1; No. 2"),
+            ("missing", "No. 3"),
+            ("staff_note", "Doação da 1 à 2."),
+            ("public_note", "; Coleção desde 2025."),
+        ],
+    );
+    assert_status(&saved, 303);
+    assert_eq!(
+        location(&saved),
+        "/equipe/periodicos/assinaturas/1#historico"
+    );
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    for shown in [
+        "<dd>2025-01-15 to 2026-06-30</dd>",
+        "<dd>No. 1; No. 2</dd>",
+        "<dd>No. 3</dd>",
+        "<dd>Doação da 1 à 2.</dd>",
+        "<dd>Coleção desde 2025.</dd>",
+    ] {
+        assert!(page.contains(shown), "{shown}: {page}");
+    }
+
+    // A bad token, a staff member who may not edit, and an unknown subscription.
+    let forged = post(
+        address,
+        &session,
+        history,
+        &[("csrf", "forged"), ("start", "2025-01-15")],
+    );
+    assert_status(&forged, 403);
+    let desk = sign_in(address, "balcao");
+    assert_status(&get(address, &desk, history), 403);
+    assert_status(
+        &get(
+            address,
+            &session,
+            "/equipe/periodicos/assinaturas/9/historico",
+        ),
+        404,
+    );
+}

@@ -70,6 +70,7 @@ mod staff_registries;
 mod staff_reports;
 mod staff_serials;
 mod staff_subscription_form;
+mod staff_subscription_history;
 mod staff_transfers;
 mod staff_vendors;
 
@@ -158,8 +159,8 @@ pub use staff_item_status::{
     StatusKindNames,
 };
 pub use staff_label_batches::{
-    BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, StaffLabelBatch, StaffLabelBatchNew,
-    StaffLabelBatches,
+    BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, StaffLabelBatch, StaffLabelBatchChoose,
+    StaffLabelBatchNew, StaffLabelBatches,
 };
 pub use staff_label_designs::{
     DesignForm, DesignRow, ElementRow, NumberInput, PartSlot, StaffLabelDesign, StaffLabelDesigns,
@@ -208,6 +209,7 @@ pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
+pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_vendors::{
     ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow, VendorSubscriptions,

@@ -5,8 +5,8 @@ use elzevir_domain::catalog::ItemId;
 use proptest::prelude::*;
 
 use super::{
-    Direction, EntryId, LabelBatchCommand, LabelBatchId, LabelBatchRefusal, MAX_ENTRIES,
-    duplicates, moved, within_limit,
+    BatchSummary, Direction, EntryId, LabelBatchCommand, LabelBatchId, LabelBatchRefusal,
+    MAX_ENTRIES, duplicates, moved, offered, within_limit,
 };
 
 fn entries(ids: &[i64]) -> Vec<EntryId> {
@@ -167,4 +167,21 @@ fn adding_removing_or_moving_nothing_is_refused() {
         items: Vec::new(),
     };
     assert_eq!(empty.checked(), Ok(empty));
+}
+
+#[test]
+fn a_way_in_offers_the_ten_most_recently_changed_then_the_rest_by_number() {
+    let batches: Vec<BatchSummary> = (1..=13)
+        .map(|number| BatchSummary {
+            id: LabelBatchId(number),
+            description: None,
+            entries: 0,
+            // Batch 1 changed last, then 2, and so on; 13 changed first.
+            changed_at: format!("2026-12-{:02}T10:00:00Z", 30 - number),
+            changed_by: None,
+        })
+        .collect();
+    let numbers: Vec<i64> = offered(batches).iter().map(|batch| batch.id.0).collect();
+    assert_eq!(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 12, 11]);
+    assert!(offered(Vec::new()).is_empty());
 }

@@ -23,9 +23,9 @@ use elzevir_domain::serial::subscription::{PreviewIssue, PreviewStart, Terms};
 use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, SubscriptionIssue};
 
 use super::frequencies::{frequency_name, rule_text};
-use super::issues;
 use super::patterns::{pattern_name, today};
 use super::subscriptions::{DELETED, LIST, Ports, expected_issue, number_of, open, state_chip};
+use super::{history, issues};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -35,7 +35,8 @@ use serde::Deserialize;
 /// Issues of the preview the page shows (item 24.3).
 const PREVIEW_ROWS: usize = 12;
 
-/// Latest issues the page shows (receiving.md, item 27; Koha's
+/// Latest issues the page shows unless the subscription sets its own count
+/// (receiving.md, item 27; history-and-alerts.md, item 5; Koha's
 /// `StaffSerialIssueDisplayCount` default).
 const LATEST_ISSUES: usize = 3;
 
@@ -377,16 +378,22 @@ async fn shown_page(
     refused: Option<String>,
 ) -> Response {
     let issues_port = Arc::clone(&ports.issues);
+    let subscriptions = Arc::clone(&ports.subscriptions);
     let found = match read(state, ports, id).await {
         Ok(Some(found)) => found,
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(()) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Ok((all_issues, lists)) = issues::read_issues(&issues_port, id).await else {
+    let Ok((all_issues, _)) = issues::read_issues(&issues_port, id).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let Ok(Some(history)) = history::read_history(&subscriptions, id).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let latest = all_issues.get(..LATEST_ISSUES).unwrap_or(&all_issues);
+    let settings = found.line.subscription.draft.history;
+    let latest_count = settings.staff_count.map_or(LATEST_ISSUES, usize::from);
+    let latest = all_issues.get(..latest_count).unwrap_or(&all_issues);
     let issue_count = u64::try_from(all_issues.len()).unwrap_or(u64::MAX);
     let subscription = &found.line.subscription;
     let status = SubscriptionState::of(subscription.closed, subscription.end_date, today(state));
@@ -433,8 +440,11 @@ async fn shown_page(
         issues_url: issues::issues_url(id),
         receive_url: issues::receive_link(session, &found, id),
         all_issues: t.get_numbers("subscription-page-all-issues", &count(issue_count)),
-        received: issues::list_text(t, &lists.received),
-        missing: issues::list_text(t, &lists.missing),
+        history: history::facts(t, &history, settings.manual),
+        history_url: session
+            .identity
+            .can(Permission::EditSubscriptions)
+            .then(|| history::history_url(id)),
     });
     (code, body).into_response()
 }

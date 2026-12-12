@@ -39,6 +39,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/etiquetas/lotes/novo", get(new).post(add))
         .route("/equipe/etiquetas/lotes/{id}", get(show).post(change))
         .merge(crate::label_batch_entries::routes())
+        .merge(crate::label_batch_ways::routes())
 }
 
 /// Whether the operator may build and print batches (item 58).
@@ -281,6 +282,8 @@ async fn add(
 pub(crate) struct ShowParams {
     pagina: Option<usize>,
     salvo: Option<u8>,
+    /// Entries just added by a way in (item 56): the page opens at its end.
+    adicionados: Option<usize>,
 }
 
 /// Reads page `page` of a batch: 404 when there is none.
@@ -398,15 +401,25 @@ async fn show(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let batch = match read(batches, LabelBatchId(id), params.pagina.unwrap_or(1)).await {
+    let page = params.pagina.unwrap_or(if params.adicionados.is_some() {
+        usize::MAX
+    } else {
+        1
+    });
+    let batch = match read(batches, LabelBatchId(id), page).await {
         Ok(batch) => batch,
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
-    let notices = params
+    let mut notices: Vec<Notice> = params
         .salvo
-        .map(|_| vec![ok(t.get("label-batch-saved"))])
-        .unwrap_or_default();
+        .map(|_| ok(t.get("label-batch-saved")))
+        .into_iter()
+        .collect();
+    if let Some(added) = params.adicionados {
+        let count = u64::try_from(added).unwrap_or(u64::MAX);
+        notices.push(ok(t.get_numbers("label-batch-added", &[("count", count)])));
+    }
     let shown = Shown {
         notices,
         ..Shown::default()

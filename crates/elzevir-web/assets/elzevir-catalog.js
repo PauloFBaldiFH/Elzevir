@@ -2539,6 +2539,8 @@ function showSelection() {
   if (labels) labels.href = `/equipe/acervo/lote/etiquetas?${heads}`;
   const itemBatch = bar.querySelector("a.selection-item-batch");
   if (itemBatch) itemBatch.href = `/equipe/acervo/exemplares/lote?${heads}`;
+  const labelBatch = bar.querySelector("a.selection-label-batch");
+  if (labelBatch) labelBatch.href = `/equipe/etiquetas/lotes/adicionar?${heads}`;
 }
 
 document.addEventListener("click", (event) => {

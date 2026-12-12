@@ -77,6 +77,7 @@ mod item_status;
 mod items;
 mod koha_addresses;
 mod label_batch_entries;
+mod label_batch_ways;
 mod label_batches;
 mod label_design_form;
 mod label_design_preview;
@@ -1170,7 +1171,7 @@ fn appearance_routes() -> Router<AppState> {
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
     use serials::{
-        claims, frequencies, issue_actions, issues, patterns, receive, subscription_form,
+        claims, frequencies, history, issue_actions, issues, patterns, receive, subscription_form,
         subscription_page, subscriptions,
     };
     Router::new()
@@ -1202,6 +1203,10 @@ fn serial_routes() -> Router<AppState> {
         .route(
             "/equipe/periodicos/assinaturas/{id}/apagar",
             post(subscription_page::delete),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/historico",
+            get(history::form).post(history::save),
         )
         .route(
             "/equipe/periodicos/frequencias",
