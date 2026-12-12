@@ -662,3 +662,34 @@ fn staff_see_who_asked_and_remove_a_request_from_the_patron_page() {
         "{command}"
     );
 }
+
+/// Item 28: every reader starts with the new serial issue message by e-mail and may turn
+/// it off on the account page, keeping the requests.
+#[test]
+fn the_reader_turns_the_serial_message_off() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let ana = reader(address, "000123");
+    let account = get(address, "/conta", &ana);
+    assert!(
+        account.contains("name=\"fasciculo\" value=\"1\" checked"),
+        "{account}"
+    );
+    let token = csrf(&account).to_owned();
+    let saved = post(address, "/conta/avisos", &ana, &format!("csrf={token}"));
+    assert_status(&saved, 303);
+    let account = get(address, "/conta", &ana);
+    assert!(
+        account.contains("name=\"fasciculo\" value=\"1\">"),
+        "{account}"
+    );
+    let again = post(
+        address,
+        "/conta/avisos",
+        &ana,
+        &format!("csrf={token}&fasciculo=1"),
+    );
+    assert_status(&again, 303);
+    assert!(get(address, "/conta", &ana).contains("name=\"fasciculo\" value=\"1\" checked"));
+}

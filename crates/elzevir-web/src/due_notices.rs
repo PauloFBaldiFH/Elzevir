@@ -28,15 +28,18 @@ const DEFAULT_DAYS: u8 = 3;
 
 /// Which boxes the fields show beyond the e-mail of the six circulation messages: the
 /// messages to the phone, only with a channel (message-preferences.md, items 5 and 22),
-/// and the purchase suggestion message, only while the library takes suggestions
-/// (docs/specs/acquisitions/suggestions.md, item 24). A message whose boxes are not shown
-/// keeps what is stored.
+/// the purchase suggestion message, only while the library takes suggestions
+/// (docs/specs/acquisitions/suggestions.md, item 24), and the new serial issue message,
+/// only with serials (docs/specs/serials/history-and-alerts.md, item 28). A message whose
+/// boxes are not shown keeps what is stored.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Boxes {
     /// The boxes of the messages to the phone.
     pub(crate) mobile: bool,
     /// The purchase suggestion message.
     pub(crate) suggestion: bool,
+    /// The new serial issue message.
+    pub(crate) serial: bool,
 }
 
 impl Boxes {
@@ -45,6 +48,7 @@ impl Boxes {
         Self {
             mobile: state.phone.is_some(),
             suggestion: state.suggestion_settings.is_some(),
+            serial: state.serial_alerts.is_some(),
         }
     }
 }
@@ -65,6 +69,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         suffix,
         mobile: boxes.mobile,
         suggestions: boxes.suggestion,
+        serials: boxes.serial,
         advance: DueNoticeChoice {
             chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
@@ -77,12 +82,13 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         checkout: choice(notices.checkout),
         checkin: choice(notices.checkin),
         suggestion: choice(notices.suggestion),
+        serial: choice(notices.serial),
     }
 }
 
 /// The preferences the fields ending with `suffix` hold; what `boxes` does not show stays
 /// as in `stored`: the mobile transport without the mobile boxes (message-preferences.md,
-/// items 5 and 22) and the suggestion message without its box. `None` when the days are
+/// items 5 and 22) and the suggestion and serial messages without their boxes. `None` when the days are
 /// not a number from 1 to 30 and a notice before the due date is asked for.
 pub(crate) fn read_fields(
     fields: &[(String, String)],
@@ -143,6 +149,11 @@ pub(crate) fn read_fields(
             message("sugestao", None, stored.suggestion)
         } else {
             stored.suggestion
+        },
+        serial: if boxes.serial {
+            message("fasciculo", None, stored.serial)
+        } else {
+            stored.serial
         },
     })
 }
@@ -349,6 +360,7 @@ mod tests {
     const MOBILE: Boxes = Boxes {
         mobile: true,
         suggestion: false,
+        serial: false,
     };
 
     fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -509,8 +521,8 @@ mod tests {
         let hidden = read_fields(&fields(&[]), "", stored, Boxes::default()).unwrap();
         assert_eq!(hidden.suggestion, stored.suggestion);
         let shown = Boxes {
-            mobile: false,
             suggestion: true,
+            ..Boxes::default()
         };
         let off = read_fields(&fields(&[]), "", stored, shown).unwrap();
         assert_eq!(off.suggestion, None);
@@ -523,5 +535,31 @@ mod tests {
         assert_eq!(on.unwrap().suggestion, Some(DueNotice::email(false)));
         let form = form_of(stored, String::new(), shown);
         assert!(form.suggestions && form.suggestion.chosen);
+    }
+
+    #[test]
+    fn the_serial_box_is_read_only_when_shown() {
+        // History and alerts item 28: without the box, the stored message stays.
+        let stored = DueNotices {
+            serial: Some(DueNotice::email(false)),
+            ..DueNotices::default()
+        };
+        let hidden = read_fields(&fields(&[]), "", stored, Boxes::default()).unwrap();
+        assert_eq!(hidden.serial, stored.serial);
+        let shown = Boxes {
+            serial: true,
+            ..Boxes::default()
+        };
+        let off = read_fields(&fields(&[]), "", stored, shown).unwrap();
+        assert_eq!(off.serial, None);
+        let on = read_fields(
+            &fields(&[("fasciculo", "1")]),
+            "",
+            DueNotices::default(),
+            shown,
+        );
+        assert_eq!(on.unwrap().serial, Some(DueNotice::email(false)));
+        let form = form_of(stored, String::new(), shown);
+        assert!(form.serials && form.serial.chosen && !form.suggestions);
     }
 }

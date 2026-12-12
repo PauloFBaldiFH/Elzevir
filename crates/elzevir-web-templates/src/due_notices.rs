@@ -25,6 +25,9 @@ pub struct DueNoticesForm {
     /// Whether the purchase suggestion message is shown: only while the library takes
     /// suggestions (docs/specs/acquisitions/suggestions.md, item 24).
     pub suggestions: bool,
+    /// Whether the new serial issue message is shown: only with serials
+    /// (docs/specs/serials/history-and-alerts.md, item 28).
+    pub serials: bool,
     /// The notice before the due date.
     pub advance: DueNoticeChoice,
     /// Its days before the due date.
@@ -41,6 +44,8 @@ pub struct DueNoticesForm {
     pub checkin: DueNoticeChoice,
     /// The library's answer to a purchase suggestion; no digest.
     pub suggestion: DueNoticeChoice,
+    /// The alert of a new serial issue; no digest.
+    pub serial: DueNoticeChoice,
 }
 
 /// The part of a page that sets a patron's notices before and on the due date.
