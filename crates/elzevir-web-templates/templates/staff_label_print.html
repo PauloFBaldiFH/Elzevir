@@ -42,7 +42,7 @@
   {% endif %}
   <div class="currency-buttons">
     <button type="submit">{{ t.get("print-sheets-preview-update") }}</button>
-    {% if empty.is_none() && too_many.is_none() && !missing %}<button type="submit" formaction="{{ action }}/pdf">{{ t.get("label-print-pdf") }}</button>{% endif %}
+    {% if empty.is_none() && too_many.is_none() && !missing %}<button type="submit" formaction="{{ action }}/pdf">{{ t.get("label-print-pdf") }}</button><button type="submit" class="quiet" formaction="{{ action }}/csv">{{ t.get("label-print-csv") }}</button>{% endif %}
     <a class="currency-link" href="{{ back.0 }}">{{ back.1 }}</a>
   </div>
 </form>
