@@ -1908,6 +1908,30 @@ label-batch-already-gone = { $count ->
     [one] { $count } entry was already gone.
    *[other] { $count } entries were already gone.
 }
+label-print-open = Print labels…
+label-print-title = Print batch { $number }
+label-print-back = Back to the batch
+label-print-missing = No label design or no labels sheet is in use. Add or bring one back under Label designs or Sheets first.
+label-print-design = Label design
+label-print-sheet = Labels sheet
+label-print-adjustment = Printer adjustment
+label-print-no-adjustment = None
+label-print-start = Starting position
+label-print-start-hint = The positions before the chosen one are taken as already used, so a sheet used in part can go back in the printer.
+label-print-preview = First page
+label-print-summary = Items: { $items }. Labels: { $labels }. Pages: { $pages }.
+label-print-report = Print report
+label-print-report-clean = Every label prints as the design asks.
+label-print-no-barcode = Page { $page }, position { $position }: the Item has no barcode, so the label prints without one.
+label-print-bad-barcode = Page { $page }, position { $position }: the barcode { $barcode } cannot be printed. { $reason }
+label-print-cut = Page { $page }, position { $position }: the text does not fit the label and is cut.
+label-print-refusal-empty = The barcode is empty.
+label-print-refusal-code39 = Code 39 cannot carry “{ $character }”: it carries digits, capital letters, space and - . $ / + % only.
+label-print-refusal-mod10 = Code 39 modulo 10 carries digits only, not “{ $character }”.
+label-print-refusal-code128 = Code 128 cannot carry “{ $character }”: it carries printable ASCII only.
+label-print-refusal-ean13-length = EAN-13 takes 12 or 13 digits, not { $length }.
+label-print-refusal-ean13-character = EAN-13 takes digits only, not “{ $character }”.
+label-print-refusal-ean13-check = The EAN-13 check digit should be { $expected }, not { $found }.
 label-designs-title = Label designs
 label-designs-hint = A label design says what a label shows and how: text, barcode, font and the lines read from the catalog. A design describes no paper, so it prints on any labels sheet.
 label-designs-new = New label design

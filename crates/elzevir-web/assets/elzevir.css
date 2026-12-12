@@ -2679,6 +2679,13 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .label-element-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); align-items: start; gap: 8px 12px; }
 .label-part { display: grid; gap: 4px; }
 .label-design-drawing svg { display: block; width: 100%; height: auto; max-height: 75vh; background: #fff; box-shadow: 0 0 0 1px var(--elzevir-color-border-strong); }
+/* The print form's starting positions (labels.md, item 61): the sheet's grid, the
+   positions before the start greyed as already used. */
+.label-print-grid { display: grid; grid-template-columns: repeat(var(--columns, 1), minmax(2.25rem, 1fr)); gap: 4px; max-width: 32rem; }
+.label-print-position { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 4px; background: var(--elzevir-color-surface); font-size: 0.8rem; cursor: pointer; }
+.label-print-position.is-used { opacity: 0.45; background: var(--elzevir-color-bg); }
+.label-print-position:has(input:checked) { border-color: var(--elzevir-color-primary); box-shadow: 0 0 0 1px var(--elzevir-color-primary); }
+.label-print-report { padding-left: 1.25rem; }
 /* The fixed text box shows only while its slot reads "Fixed text", without script. */
 .label-part-text { display: none; }
 .label-part:has(option[value="fixed"]:checked) .label-part-text { display: grid; }

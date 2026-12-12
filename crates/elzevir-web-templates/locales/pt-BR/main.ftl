@@ -1030,6 +1030,30 @@ label-batch-already-gone = { $count ->
     [one] { $count } entrada já não existia.
    *[other] { $count } entradas já não existiam.
 }
+label-print-open = Imprimir etiquetas…
+label-print-title = Imprimir o lote { $number }
+label-print-back = Voltar ao lote
+label-print-missing = Nenhum desenho de etiqueta ou nenhuma folha de etiquetas está em uso. Acrescente ou volte a usar um em Desenhos de etiqueta ou Folhas antes.
+label-print-design = Desenho de etiqueta
+label-print-sheet = Folha de etiquetas
+label-print-adjustment = Ajuste da impressora
+label-print-no-adjustment = Nenhum
+label-print-start = Posição inicial
+label-print-start-hint = As posições antes da escolhida contam como já usadas, para que uma folha usada em parte possa voltar à impressora.
+label-print-preview = Primeira página
+label-print-summary = Itens: { $items }. Etiquetas: { $labels }. Páginas: { $pages }.
+label-print-report = Relatório da impressão
+label-print-report-clean = Todas as etiquetas saem como o desenho pede.
+label-print-no-barcode = Página { $page }, posição { $position }: o exemplar não tem código de barras, então a etiqueta sai sem ele.
+label-print-bad-barcode = Página { $page }, posição { $position }: o código de barras { $barcode } não pode ser impresso. { $reason }
+label-print-cut = Página { $page }, posição { $position }: o texto não cabe na etiqueta e é cortado.
+label-print-refusal-empty = O código de barras está vazio.
+label-print-refusal-code39 = O Code 39 não leva “{ $character }”: leva só algarismos, letras maiúsculas, espaço e - . $ / + %.
+label-print-refusal-mod10 = O Code 39 módulo 10 leva só algarismos, não “{ $character }”.
+label-print-refusal-code128 = O Code 128 não leva “{ $character }”: leva só ASCII imprimível.
+label-print-refusal-ean13-length = O EAN-13 leva 12 ou 13 algarismos, não { $length }.
+label-print-refusal-ean13-character = O EAN-13 leva só algarismos, não “{ $character }”.
+label-print-refusal-ean13-check = O dígito verificador do EAN-13 deveria ser { $expected }, não { $found }.
 label-designs-title = Desenhos de etiqueta
 label-designs-hint = Um desenho de etiqueta diz o que a etiqueta mostra e como: texto, código de barras, fonte e as linhas lidas do catálogo. O desenho não descreve papel, então imprime em qualquer folha de etiquetas.
 label-designs-new = Novo desenho de etiqueta

@@ -40,6 +40,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/etiquetas/lotes/{id}", get(show).post(change))
         .merge(crate::label_batch_entries::routes())
         .merge(crate::label_batch_ways::routes())
+        .merge(crate::label_print::routes())
 }
 
 /// Whether the operator may build and print batches (item 58).

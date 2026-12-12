@@ -895,6 +895,7 @@ fn web_app(
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
+    .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages);
     let printer = Arc::new(printer);
