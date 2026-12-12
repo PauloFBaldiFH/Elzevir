@@ -10,7 +10,7 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::ConversionError;
-use elzevir_app::reports::catalog::{IntegerComparison, InventorySource, WorkRelation};
+use elzevir_app::reports::catalog::{FieldType, IntegerComparison, InventorySource, WorkRelation};
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
@@ -118,6 +118,7 @@ fn screen<'a>(
             InventorySource::Agents => "studio-agent-grain",
             InventorySource::Hubs => "studio-hub-grain",
             InventorySource::WorkSubjects => "studio-assignment-grain",
+            InventorySource::WorkLanguages => "studio-language-grain",
             InventorySource::Subjects => "studio-subject-grain",
             InventorySource::Works => "studio-work-grain",
             InventorySource::Instances => "studio-instance-grain",
@@ -129,7 +130,12 @@ fn screen<'a>(
             .copied()
             .map(|field| {
                 let (name, label) = source.dictionary_entry(field);
-                (name, label, source.nullable(field))
+                (
+                    name,
+                    label,
+                    source.nullable(field),
+                    field.field_type() == FieldType::Integer,
+                )
             })
             .collect(),
         membership_filters: source

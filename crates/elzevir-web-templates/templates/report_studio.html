@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=6" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=7" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -103,8 +103,8 @@
 <details><summary>{{ t.get("studio-dictionary") }}</summary>
 <p><code>{{ source }}</code> · {{ t.get(grain_label) }}</p>
 <dl>
-{% for (field, key, nullable) in fields %}
-<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}"{% if nullable %} data-nullable{% endif %}>{{ t.get(key) }}</dd>{% endfor %}
+{% for (field, key, nullable, integer) in fields %}
+<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}"{% if nullable %} data-nullable{% endif %}{% if integer %} data-integer{% endif %}>{{ t.get(key) }}</dd>{% endfor %}
 </dl></details>
 {% if can_export %}<fieldset><legend>{{ t.get("studio-export") }}</legend><p class="form-hint">{{ t.get("studio-rerun") }}</p>
 {% for fmt in ["csv","tsv","json","ods","xlsx"] %}<button name="format" value="{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}

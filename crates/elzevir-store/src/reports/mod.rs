@@ -433,7 +433,7 @@ mod studio_tests {
         ];
         assert_eq!(Field::ALL.map(Field::name), expected);
         let values = [11, 37, 2, 5, 0];
-        let sample = [values.map(Some).to_vec()];
+        let sample = [values.map(rusqlite::types::Value::Integer).to_vec()];
         for (field, value) in expected.into_iter().zip(values) {
             let sql =
                 format!("SELECT {field} FROM inventory_v1 WHERE {field} = :value ORDER BY item_id");
@@ -482,8 +482,8 @@ mod studio_tests {
     #[test]
     fn converted_nested_filters_preserve_results_and_order() {
         use elzevir_app::reports::studio::Definition;
-        let sample =
-            [[1, 8, 2, 2, 0], [2, 9, 3, 3, 1], [3, 8, 2, 2, 1]].map(|row| row.map(Some).to_vec());
+        let sample = [[1, 8, 2, 2, 0], [2, 9, 3, 3, 1], [3, 8, 2, 2, 1]]
+            .map(|row| row.map(rusqlite::types::Value::Integer).to_vec());
         let sql = "SELECT instance_id,item_id FROM inventory_v1 WHERE (withdrawn = :value) AND (NOT (home_branch_id = :value)) ORDER BY item_id";
         let generated = Definition::from_sql(sql).unwrap().sql().unwrap();
         let expected = vec![
@@ -504,8 +504,8 @@ mod studio_tests {
 
     #[test]
     fn inventory_comparisons_keep_boundary_rows_when_converted() {
-        let sample =
-            [[1, 1, 1, 1, 0], [2, 1, 1, 1, 0], [3, 1, 1, 1, 0]].map(|row| row.map(Some).to_vec());
+        let sample = [[1, 1, 1, 1, 0], [2, 1, 1, 1, 0], [3, 1, 1, 1, 0]]
+            .map(|row| row.map(rusqlite::types::Value::Integer).to_vec());
         for (op, ids) in [
             ("<", vec![1]),
             ("<=", vec![1, 2]),
@@ -540,7 +540,11 @@ mod studio_tests {
     #[test]
     fn preview_limits_separate_the_source_from_the_output() {
         let items: Vec<_> = (1..=1001)
-            .map(|id| [id, 1, 1, 1, 0].map(Some).to_vec())
+            .map(|id| {
+                [id, 1, 1, 1, 0]
+                    .map(rusqlite::types::Value::Integer)
+                    .to_vec()
+            })
             .collect();
         let result = studio::preview(
             &items,

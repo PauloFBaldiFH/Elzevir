@@ -403,6 +403,123 @@ fn subject_detail_keeps_repeated_assignments_and_optional_vocabularies() {
 }
 
 #[test]
+fn languages_keep_positions_and_group_valid_codes_without_repeating_works() {
+    let sql = "SELECT work_id,language_position,language_id,language_code,is_first
+        FROM work_languages_v1 ORDER BY work_id,language_position";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    assert_eq!(blocks.version, 10);
+    let source = InventorySource::for_version(blocks.version).unwrap();
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code);
+         CREATE TABLE work_languages(work_id,position,language,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO terms VALUES (3,1,'por'),(4,1,'eng'),(5,1,'=xx'),(6,2,'aut'),(7,1,zeroblob(100000));
+         INSERT INTO work_languages VALUES (7,0,3),(7,1,3),(7,2,4),(9,5,3),(9,7,5),(9,9,6),(9,11,7);"
+    ).unwrap();
+    let rows = studio::sample_after(&db, source, None).unwrap();
+    let n = |i| Some(Cell::Integer(i));
+    let code = |s: &str| Some(Cell::Text(s.into()));
+    let expected = [
+        vec![n(7), n(0), n(3), code("por"), n(1)],
+        vec![n(7), n(1), n(3), code("por"), n(0)],
+        vec![n(7), n(2), n(4), code("eng"), n(0)],
+        vec![n(9), n(5), n(3), code("por"), n(1)],
+        vec![n(9), n(7), n(5), None, n(0)],
+        vec![n(9), n(9), n(6), None, n(0)],
+        vec![n(9), n(11), n(7), None, n(0)],
+    ];
+    assert_eq!(studio::preview(&rows, sql, 0).unwrap().rows, expected);
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+        assert!(last);
+        assert_eq!(page.rows, expected);
+        Ok(())
+    })
+    .unwrap();
+    let totals = studio::preview(
+        &rows,
+        "SELECT language_code,count(*),count(DISTINCT work_id) FROM work_languages_v1
+         GROUP BY language_code ORDER BY language_code",
+        0,
+    )
+    .unwrap();
+    assert_eq!(
+        totals.rows,
+        [
+            vec![None, n(3), n(1)],
+            vec![code("eng"), n(1), n(1)],
+            vec![code("por"), n(3), n(2)]
+        ]
+    );
+    let filtered = studio::preview(
+        &rows,
+        "SELECT language_code,count(*) FROM work_languages_v1 WHERE work_id=:value
+         GROUP BY language_code ORDER BY language_code",
+        7,
+    )
+    .unwrap();
+    assert_eq!(
+        filtered.rows,
+        [vec![code("eng"), n(1)], vec![code("por"), n(2)]]
+    );
+    let first = studio::preview(
+        &rows,
+        "SELECT language_code,sum(is_first) FROM work_languages_v1
+         WHERE language_code IS NOT NULL GROUP BY language_code ORDER BY language_code",
+        0,
+    )
+    .unwrap();
+    assert_eq!(
+        first.rows,
+        [vec![code("eng"), n(0)], vec![code("por"), n(2)]]
+    );
+    for denied in [
+        "SELECT code FROM terms",
+        "SELECT language_code FROM works_v1",
+        "SELECT language_id FROM work_languages_v1, works_v1",
+        "SELECT sum(language_code) FROM work_languages_v1",
+        "SELECT AVG(coalesce(language_code,0)) FROM work_languages_v1",
+        "SELECT language_code*2 FROM work_languages_v1",
+        "SELECT language_code FROM work_languages_v1 WHERE language_code IS 0",
+        "SELECT work_id FROM work_languages_v1 WHERE language_code BETWEEN 1 AND 3",
+        "SELECT work_id FROM work_languages_v1 WHERE language_code=:value ORDER BY work_id,language_position",
+    ] {
+        assert!(!studio::accepts_sql(denied), "{denied}");
+        assert!(Definition::try_from_sql(denied).is_err(), "{denied}");
+    }
+}
+
+#[test]
+fn language_export_keeps_the_first_position_when_the_first_sample_does_not_match() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code);
+         CREATE TABLE work_languages(work_id,position,language,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO terms VALUES (3,1,'por'),(4,1,'eng');
+         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1101)
+         INSERT INTO work_languages SELECT 7,n*2,3+(n>1000) FROM seq;
+         INSERT INTO work_languages VALUES (9,0,4);"
+    ).unwrap();
+    let blocks = Definition::try_from_sql(
+        "SELECT language_code,is_first FROM work_languages_v1
+        WHERE language_id=:value AND language_code IS NOT NULL ORDER BY work_id,language_position",
+    )
+    .unwrap();
+    let mut pages = Vec::new();
+    let mut entries = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 4, &mut |page, last| {
+        assert_eq!(page.columns, ["language_code", "is_first"]);
+        pages.push((page.rows.len(), last));
+        entries.extend_from_slice(&page.rows);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(pages, [(0, false), (100, false), (2, true)]);
+    let entry = |first| vec![Some(Cell::Text("eng".into())), Some(Cell::Integer(first))];
+    assert_eq!(entries[..101], vec![entry(0); 101]);
+    assert_eq!(entries[101], entry(1));
+}
+
+#[test]
 fn subject_detail_resumes_inside_a_work_after_an_empty_sample() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(
