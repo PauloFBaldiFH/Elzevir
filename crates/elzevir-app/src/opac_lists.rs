@@ -73,7 +73,7 @@ pub struct ListPage {
 /// The index order of `sort`; `None` keeps the order the entries were added in, the
 /// newest first. Dates go from the oldest, as Koha's list sorts do; only "date added" is
 /// newest first (item 3).
-const fn index_order(sort: ListSort) -> Option<Sort> {
+pub(crate) const fn index_order(sort: ListSort) -> Option<Sort> {
     match sort {
         ListSort::Title => Some(Sort::Title),
         ListSort::Author => Some(Sort::Author),

@@ -8,7 +8,7 @@ use elzevir_app::search::{SearchError, SearchResults, SearchScope, Sort};
 use elzevir_domain::catalog::InstanceId;
 use tantivy::collector::DocSetCollector;
 use tantivy::columnar::Column;
-use tantivy::query::TermSetQuery;
+use tantivy::query::{Query, TermSetQuery};
 use tantivy::{DocAddress, TantivyDocument, Term};
 
 use crate::{TantivyIndex, error, id};
@@ -25,15 +25,34 @@ impl TantivyIndex {
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
-        let terms = instances
-            .iter()
-            .map(|instance| Term::from_field_u64(self.fields.instance, id(instance.0)));
-        let query = self.scoped(Box::new(TermSetQuery::new(terms)), scope);
+        let query = self.scoped(Box::new(self.instances_query(instances)), scope);
+        self.in_order(&*query, instances, sort, offset, limit)
+    }
+
+    /// The documents of `instances`, in no order.
+    pub(crate) fn instances_query(&self, instances: &[InstanceId]) -> TermSetQuery {
+        TermSetQuery::new(
+            instances
+                .iter()
+                .map(|instance| Term::from_field_u64(self.fields.instance, id(instance.0))),
+        )
+    }
+
+    /// What `query` finds, which holds only documents of `instances`: in `sort`, or in
+    /// the order of `instances` when `sort` is `None`.
+    pub(crate) fn in_order(
+        &self,
+        query: &dyn Query,
+        instances: &[InstanceId],
+        sort: Option<Sort>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<SearchResults, SearchError> {
         if let Some(sort) = sort {
-            return self.run(&*query, sort, offset, limit);
+            return self.run(query, sort, offset, limit);
         }
         let searcher = self.reader.searcher();
-        let found = searcher.search(&*query, &DocSetCollector).map_err(error)?;
+        let found = searcher.search(query, &DocSetCollector).map_err(error)?;
         let mut columns: HashMap<u32, Column<u64>> = HashMap::new();
         let mut seen: HashMap<u64, DocAddress> = HashMap::with_capacity(found.len());
         for address in found {
