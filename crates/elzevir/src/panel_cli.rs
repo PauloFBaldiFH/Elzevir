@@ -98,6 +98,7 @@ struct Collector {
     process_sample: Option<(sysinfo::Pid, u64, Instant)>,
     diagnostics: crate::diagnostics::Context,
     recovery_job: Option<(String, elzevir_panel::CloudOperation)>,
+    webdav_setup: Option<String>,
     manual_job: Option<String>,
     manual_export_refused: bool,
     operation_result: Option<&'static str>,
@@ -119,6 +120,7 @@ impl Collector {
             diagnostics: crate::diagnostics::Context::default(),
             operation_result: None,
             recovery_job: None,
+            webdav_setup: None,
             manual_job: None,
             manual_export_refused: false,
             config: None,
@@ -291,6 +293,17 @@ impl Collector {
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
+        if let Some(id) = &self.webdav_setup
+            && let Some(job) = view.jobs.iter().find(|job| &job.id == id)
+        {
+            use crate::operations::{State, StorageFailure};
+            result.result = Some(match (job.state, job.storage_failure) {
+                (State::Queued | State::Running, _) => "dav-checking",
+                (State::Completed, _) => "dav-ready",
+                (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
+                _ => "dav-failed",
+            });
+        }
         observe_recovery(
             &self.directory,
             self.recovery_job.as_ref(),
@@ -469,6 +482,7 @@ impl Collector {
             });
         }
         if let ObservationRequest::Operate(operation) = request {
+            self.webdav_setup = None;
             if matches!(operation, elzevir_panel::Operation::BackupNow { .. }) {
                 self.manual_job = None;
                 self.manual_export_refused = false;
@@ -568,7 +582,12 @@ impl Collector {
         if let Operation::Cloud(action) = operation {
             let info = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))?;
             let job = crate::admin::cloud(&info, crate::cloud::intention(action)?)?;
-            if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
+            if matches!(
+                action,
+                elzevir_panel::CloudOperation::ConfigureWebdav { .. }
+            ) {
+                self.webdav_setup = Some(job.id);
+            } else if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
                 self.recovery_job = Some((job.id, action.clone()));
             }
             return Ok(());

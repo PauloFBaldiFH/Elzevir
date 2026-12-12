@@ -69,6 +69,15 @@ impl RemotePage {
 /// Confirmed cloud connection intention; sensitive values have no debug representation.
 #[derive(Clone, PartialEq, Eq)]
 pub enum CloudOperation {
+    /// Authorize the first `WebDAV` folder for manual backups.
+    ConfigureWebdav {
+        /// HTTPS folder URL.
+        endpoint: String,
+        /// Account name.
+        username: String,
+        /// Masked during editing and excluded from debug output.
+        password: zeroize::Zeroizing<String>,
+    },
     /// Change the daily copy policy for a reviewed folder.
     DailyWebdav {
         /// Account and folder shown on confirmation.
@@ -185,6 +194,7 @@ impl CloudOperation {
     pub(crate) const fn key(&self) -> &'static str {
         match self {
             Self::RecoverObject { .. } => "storage-recover",
+            Self::ConfigureWebdav { .. } => "dav-configure",
             Self::DailyWebdav { enabled: true, .. } => "dav-enable",
             Self::DailyWebdav { enabled: false, .. } => "dav-pause",
             Self::StoreObject { .. } => "storage-copy",
@@ -283,6 +293,10 @@ impl CloudOperation {
             Self::RecoverObject { folder, .. } => {
                 (vec!["storage-output-folder"], vec![folder.clone()])
             }
+            Self::ConfigureWebdav { .. } => (
+                vec!["dav-url", "dav-user", "dav-password"],
+                vec![String::new(); 3],
+            ),
             Self::Providers | Self::DailyWebdav { .. } | Self::StoreObject { .. } => {
                 (vec![], vec![])
             }
@@ -315,6 +329,11 @@ impl CloudOperation {
     pub(crate) fn finish(self, values: Vec<String>) -> Option<Self> {
         let mut values = values.into_iter();
         Some(match self {
+            Self::ConfigureWebdav { .. } => Self::ConfigureWebdav {
+                endpoint: values.next()?.trim().to_owned(),
+                username: values.next()?,
+                password: zeroize::Zeroizing::new(values.next()?),
+            },
             Self::RecoverObject {
                 id,
                 binding,

@@ -169,6 +169,58 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
 }
 fn save_target(dir: &Path, t: &Target, password: &[u8]) -> Result<(), String> {
     let _guard = settings_lock(dir)?;
+    publish_credentials(dir, t, password)
+}
+
+pub(crate) fn configure_initial(
+    dir: &Path,
+    endpoint: &str,
+    username: &str,
+    password: &str,
+) -> Result<(), String> {
+    let folder = Target {
+        endpoint: endpoint.to_owned(),
+        username: username.to_owned(),
+        copy_daily_backups: false,
+    };
+    folder.validate()?;
+    if password.is_empty() || password.len() > 4096 {
+        return Err(DENIED.into());
+    }
+    let _guard = settings_lock(dir)?;
+    if !matches!(dir.join(PUBLIC).symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+    {
+        return Err("Storage settings already exist.".into());
+    }
+    runtime()?
+        .block_on(async { check_folder(webdav(&folder, password), secure_transport()?).await })?;
+    publish_credentials(dir, &folder, password.as_bytes())
+}
+
+async fn check_folder(builder: Webdav, transport: HttpTransporter) -> Result<(), String> {
+    use opendal::{
+        Builder, OperationContext,
+        raw::{OpStat, Service},
+    };
+    // Operator::stat("/") synthesizes a directory. Ask the WebDAV service for a real PROPFIND.
+    let service = builder
+        .build()
+        .map_err(|_| "Check the WebDAV folder settings.")?;
+    let ctx = OperationContext::default().with_http_transport(transport);
+    let metadata = tokio::time::timeout(
+        Duration::from_secs(12),
+        service.stat(&ctx, "/", OpStat::default()),
+    )
+    .await
+    .map_err(|_| INTERRUPTED)?
+    .map_err(|e| message(e.kind()))?;
+    if !metadata.into_metadata().is_dir() {
+        return Err(MISSING.to_owned());
+    }
+    Ok(())
+}
+
+fn publish_credentials(dir: &Path, t: &Target, password: &[u8]) -> Result<(), String> {
     let secret_dir = dir.join(CREDENTIALS);
     crate::backup_cli::make_directory(&secret_dir)?;
     crate::private_record::publish(
@@ -222,6 +274,20 @@ fn operator(dir: &Path, t: &Target) -> Result<Operator, String> {
         4096,
     )?);
     let password = std::str::from_utf8(&password).map_err(|_| "Authorize the folder again.")?;
+    let op = Operator::new(webdav(t, password)).map_err(|_| "Check the WebDAV folder settings.")?;
+    let ctx = op.context().with_http_transport(secure_transport()?);
+    Ok(op.with_context(ctx))
+}
+
+fn webdav(t: &Target, password: &str) -> Webdav {
+    Webdav::default()
+        .endpoint(t.endpoint.trim_end_matches('/'))
+        .disable_create_dir(true)
+        .username(&t.username)
+        .password(password)
+}
+
+fn secure_transport() -> Result<HttpTransporter, String> {
     drop(rustls::crypto::ring::default_provider().install_default());
     let client = reqwest::Client::builder()
         .https_only(true)
@@ -229,20 +295,9 @@ fn operator(dir: &Path, t: &Target) -> Result<Operator, String> {
         .timeout(Duration::from_mins(1))
         .build()
         .map_err(|_| "Cannot initialize secure storage.")?;
-    let op = Operator::new(
-        Webdav::default()
-            .endpoint(t.endpoint.trim_end_matches('/'))
-            .disable_create_dir(true)
-            .username(&t.username)
-            .password(password),
-    )
-    .map_err(|_| "Check the WebDAV folder settings.")?;
-    let ctx = op
-        .context()
-        .with_http_transport(HttpTransporter::new(WebdavTransport(
-            opendal_http_transport_reqwest::ReqwestTransport::new(client),
-        )));
-    Ok(op.with_context(ctx))
+    Ok(HttpTransporter::new(WebdavTransport(
+        opendal_http_transport_reqwest::ReqwestTransport::new(client),
+    )))
 }
 // OpenDAL WebDAV 0.59.5 classifies HTTP 401 as Unexpected. Preserve the
 // access refusal before the backend converts the response into a generic error.
@@ -575,6 +630,46 @@ mod tests {
         assert!(get(&op, &digest, &second).await.is_err());
         assert!(!second.exists());
         assert!(put(&op, data, &digest).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn initial_setup_requires_a_real_folder_response() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        let route = axum::routing::any(|method: axum::http::Method| async move {
+            assert_eq!(method.as_str(), "PROPFIND");
+            StatusCode::UNAUTHORIZED
+        });
+        let service = axum::Router::new().route("/", route);
+        let server = tokio::spawn(async move { axum::serve(listener, service).await.unwrap() });
+        drop(rustls::crypto::ring::default_provider().install_default());
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let transport = HttpTransporter::new(WebdavTransport(
+            opendal_http_transport_reqwest::ReqwestTransport::new(client),
+        ));
+        let folder = Webdav::default().endpoint(&endpoint);
+        assert_eq!(check_folder(folder, transport).await.unwrap_err(), DENIED);
+        server.abort();
+    }
+
+    #[test]
+    fn initial_setup_refuses_plain_http_and_existing_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        assert!(configure_initial(root, "http://example.org", "user", "fixture").is_err());
+        assert!(!root.join(CREDENTIALS).exists());
+        let existing = Target {
+            endpoint: "https://example.org".into(),
+            username: "user".into(),
+            copy_daily_backups: true,
+        };
+        save_target(root, &existing, b"original").unwrap();
+        assert!(configure_initial(root, &existing.endpoint, "user", "replacement").is_err());
+        assert_eq!(daily_binding(root), Some(existing.binding()));
+        let credential = root
+            .join(CREDENTIALS)
+            .join(format!("webdav-{}", existing.binding()));
+        assert_eq!(std::fs::read(credential).unwrap(), b"original");
     }
 
     #[test]

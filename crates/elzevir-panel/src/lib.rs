@@ -668,6 +668,16 @@ impl Panel {
         if let Some(form) = &mut self.form {
             if matches!(
                 form.operation,
+                Operation::Cloud(CloudOperation::ConfigureWebdav { .. })
+            ) && let Some(index) = form.values.iter().enumerate().position(|(i, value)| {
+                value.is_empty() || (i == 0 && !value.trim().starts_with("https://"))
+            }) {
+                form.field = index;
+                form.notice = Some("dav-required");
+                return;
+            }
+            if matches!(
+                form.operation,
                 Operation::Cloud(CloudOperation::RecoverObject { .. })
             ) && !form
                 .values

@@ -55,3 +55,8 @@ When a manual WebDAV upload loses its acknowledgement, the worker can still
 confirm delivery by reading the object from the same destination and matching
 its SHA-256. During that check it sends no second upload. A missing, unreadable
 or mismatched object leaves the copy unconfirmed.
+
+For initial WebDAV setup in Schedules, the limited worker checks folder metadata
+over HTTPS before publishing the account and private credential. It refuses to
+replace existing settings. A successful read check enables manual use only.
+Daily copies require separate confirmation and uploads require digest verification.

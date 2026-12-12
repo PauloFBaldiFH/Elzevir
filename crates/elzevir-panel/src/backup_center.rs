@@ -503,8 +503,10 @@ fn footer(
         let writable =
             online && ops.is_some_and(|o| o.keep.is_some()) && !panel.diagnostics.pending;
         let mut buttons = vec![("schedule-edit", key('s'), Variant::Primary, writable)];
-        if let Some(o) = ops.filter(|o| o.object_destination.is_some()) {
-            let label = if o.daily_webdav.is_some() {
+        if let Some(o) = ops.filter(|o| o.keep.is_some()) {
+            let label = if o.object_destination.is_none() {
+                "dav-setup"
+            } else if o.daily_webdav.is_some() {
                 "dav-pause"
             } else {
                 "dav-enable"
