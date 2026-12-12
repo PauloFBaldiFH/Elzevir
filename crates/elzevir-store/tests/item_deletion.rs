@@ -243,9 +243,10 @@ fn each_item_is_deleted_or_kept_for_the_first_of_kohas_reasons() {
     let refused = DeletedResult::Refused;
     assert_eq!(
         results,
+        // By Item number, whatever the list's order, as Koha's job goes (item 25).
         vec![
             ("FICT-D1".to_owned(), DeletedResult::Deleted),
-            ("99999".to_owned(), DeletedResult::Gone),
+            ("FICT-D2".to_owned(), DeletedResult::Deleted),
             ("FICT-L1".to_owned(), refused(DeleteRefusal::OnLoan)),
             ("FICT-H1".to_owned(), refused(DeleteRefusal::FillsHold)),
             ("FICT-I1".to_owned(), refused(DeleteRefusal::HasHolds)),
@@ -258,7 +259,7 @@ fn each_item_is_deleted_or_kept_for_the_first_of_kohas_reasons() {
                 "FICT-X2".to_owned(),
                 refused(DeleteRefusal::LastItemForHold)
             ),
-            ("FICT-D2".to_owned(), DeletedResult::Deleted),
+            ("99999".to_owned(), DeletedResult::Gone),
         ]
     );
     drop(store);

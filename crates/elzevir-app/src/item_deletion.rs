@@ -13,24 +13,21 @@ use crate::item_list::{ListRefusal, MAX_LIST};
 /// A deletion of the Items of a list (item 26).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemDeletion {
-    /// The Items, as the report read them, each once.
+    /// The Items the report read, each once, by Item number (item 25).
     pub items: Vec<ItemId>,
 }
 
 impl ItemDeletion {
-    /// A deletion of `items`, each once, in the order first met: some, at most
-    /// [`MAX_LIST`].
+    /// A deletion of `items`, each once, by Item number: some, at most [`MAX_LIST`].
+    /// The order decides which of a record's Items is its last one (item 25).
+    /// Koha: `Koha::BackgroundJob::BatchDeleteItem::process` sorts the numbers.
     ///
     /// # Errors
     /// [`ListRefusal::Empty`] or [`ListRefusal::TooMany`].
     pub fn new(items: Vec<ItemId>) -> Result<Self, ListRefusal> {
-        let mut distinct: Vec<ItemId> = Vec::with_capacity(items.len());
-        let mut seen = std::collections::HashSet::new();
-        for item in items {
-            if seen.insert(item) {
-                distinct.push(item);
-            }
-        }
+        let mut distinct = items;
+        distinct.sort_unstable_by_key(|item| item.0);
+        distinct.dedup();
         if distinct.is_empty() {
             return Err(ListRefusal::Empty);
         }
@@ -172,7 +169,7 @@ mod tests {
     #[test]
     fn a_deletion_keeps_each_item_once_and_has_limits() {
         let deletion = ItemDeletion::new(vec![ItemId(3), ItemId(1), ItemId(3)]).unwrap();
-        assert_eq!(deletion.items, vec![ItemId(3), ItemId(1)]);
+        assert_eq!(deletion.items, vec![ItemId(1), ItemId(3)]);
         assert_eq!(deletion.rechecked(), Ok(deletion));
         assert_eq!(ItemDeletion::new(Vec::new()), Err(ListRefusal::Empty));
         let many: Vec<ItemId> = (1..=1_001).map(ItemId).collect();

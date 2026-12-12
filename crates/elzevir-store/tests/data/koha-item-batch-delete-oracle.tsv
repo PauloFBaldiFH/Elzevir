@@ -1,0 +1,54 @@
+pref	IndependentBranches	0
+pref	RealTimeHoldsQueue	0
+job	free	FICT-E01
+deleted	free	FICT-E01
+left	free	
+kept	free	1
+job	on loan	FICT-E02
+refused	on loan	FICT-E02	book_on_loan
+left	on loan	FICT-E02
+kept	on loan	0
+job	on loan, waiting	FICT-E03
+refused	on loan, waiting	FICT-E03	book_on_loan
+left	on loan, waiting	FICT-E03
+kept	on loan, waiting	0
+job	waiting	FICT-E04
+refused	waiting	FICT-E04	book_reserved
+left	waiting	FICT-E04
+kept	waiting	0
+job	hold in transit	FICT-E05
+refused	hold in transit	FICT-E05	book_reserved
+left	hold in transit	FICT-E05
+kept	hold in transit	0
+job	item hold	FICT-E06
+refused	item hold	FICT-E06	item_has_holds
+left	item hold	FICT-E06 FICT-E07
+kept	item hold	0
+job	last item	FICT-E08
+refused	last item	FICT-E08	last_item_for_hold
+left	last item	FICT-E08
+kept	last item	0
+job	both, listed backwards	FICT-E10 FICT-E09
+deleted	both, listed backwards	FICT-E09
+refused	both, listed backwards	FICT-E10	last_item_for_hold
+left	both, listed backwards	FICT-E10
+kept	both, listed backwards	1
+job	one of two	FICT-E11
+deleted	one of two	FICT-E11
+left	one of two	FICT-E12
+kept	one of two	1
+job	in transfer	FICT-E13
+deleted	in transfer	FICT-E13
+left	in transfer	
+kept	in transfer	1
+job	hold on the other	FICT-E14
+deleted	hold on the other	FICT-E14
+left	hold on the other	FICT-E15
+kept	hold on the other	1
+job	all reasons in one list	FICT-E19 FICT-E18 FICT-E17 FICT-E16
+deleted	all reasons in one list	FICT-E16
+deleted	all reasons in one list	FICT-E19
+refused	all reasons in one list	FICT-E17	book_on_loan
+refused	all reasons in one list	FICT-E18	item_has_holds
+left	all reasons in one list	FICT-E17 FICT-E18
+kept	all reasons in one list	2
