@@ -56,6 +56,9 @@ pub struct Plan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mariadb: Option<super::inspection::MariaDbColumns>,
     columns: Vec<Column>,
+    /// Leave incomplete timelines in staging until another reviewed import supplies their keys.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub defer_missing_references: bool,
 }
 
 fn valid_key(value: &str) -> bool {
@@ -301,6 +304,27 @@ fn delimited(
     Ok(())
 }
 
+/// Disjoint counts of valid events waiting for source-scoped identities.
+#[derive(Default, Serialize)]
+pub struct Pending {
+    /// Only the patron is missing.
+    pub patron: usize,
+    /// Only the item is missing.
+    pub item: usize,
+    /// Neither reference can be resolved.
+    pub both: usize,
+    /// Another event for the same native item is waiting for its patron.
+    pub same_item: usize,
+}
+
+impl Pending {
+    /// Whether every event has known endpoints.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.patron + self.item + self.both + self.same_item == 0
+    }
+}
+
 /// Only aggregate counts and a stamp leave the institution.
 #[derive(Default, Serialize)]
 pub struct Review {
@@ -312,8 +336,19 @@ pub struct Review {
     pub anonymous: usize,
     /// Receipts from an identical source and mapping.
     pub already_imported: usize,
+    /// Rows retained in staging without a receipt.
+    #[serde(skip_serializing_if = "Pending::is_empty")]
+    pub pending: Pending,
     /// Reviewed native facts and private source revision.
     pub stamp: String,
+}
+
+impl Review {
+    /// A completed replay can be acknowledged, but a pending-only review cannot.
+    #[must_use]
+    pub fn can_confirm(&self) -> bool {
+        self.pending.is_empty() || self.open + self.identified + self.anonymous > 0
+    }
 }
 
 /// Reviewed command for the native writer.

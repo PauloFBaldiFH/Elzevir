@@ -56,6 +56,10 @@ pub enum ImportView {
     },
     /// Reviewed movement selection or committed receipt.
     Movements {
+        /// Whether the source still contains unresolved events.
+        pending: bool,
+        /// Whether a new confirmation is available.
+        can_confirm: bool,
         /// Batch whose private bytes were verified.
         id: String,
         /// Current revision.
