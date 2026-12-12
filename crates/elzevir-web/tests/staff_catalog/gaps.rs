@@ -33,6 +33,10 @@ impl DraftSource for PartialSource {
 const PARTIAL: &str = r#"{"kind":"source","source":0,"position":1}"#;
 const PICKS: &str = r#"{"choose":{"title":"edition","contributions":"suggestion","isbns":{"replace":["0-306-40615-2"]}}}"#;
 
+fn text_field(object: &Value, key: &str) -> String {
+    object.get(key).and_then(Value::as_str).unwrap().to_owned()
+}
+
 struct Station {
     app: Router,
     cookie: String,
@@ -65,10 +69,7 @@ impl Station {
         );
         let cookie = signed_in(&app).await;
         let csrf = page_token(&app, &cookie).await;
-        let reading = upload(&app, &cookie, &csrf).await["id"]
-            .as_str()
-            .unwrap()
-            .to_owned();
+        let reading = text_field(&upload(&app, &cookie, &csrf).await, "id");
         let path = format!("{ROOT}/{reading}/isbn/0");
         let lookup = post_json(&path, Some(&cookie), Some(&csrf), "");
         let page = json(send(&app, lookup).await).await;
@@ -77,7 +78,7 @@ impl Station {
             cookie,
             csrf,
             reading,
-            page: page["page"].as_str().unwrap().to_owned(),
+            page: text_field(&page, "page"),
             store,
         }
     }
@@ -91,11 +92,11 @@ impl Station {
     async fn compare(&self, selection: &str) -> String {
         let review = json(self.post(&self.page, "comparar", selection).await).await;
         if selection == PARTIAL {
-            assert_eq!(review["suggest"], "9788535910667");
+            assert_eq!(text_field(&review, "suggest"), "9788535910667");
         } else {
-            assert!(review["suggest"].is_null());
+            assert!(review.get("suggest").is_none());
         }
-        review["comparison"].as_str().unwrap().to_owned()
+        text_field(&review, "comparison")
     }
 }
 
