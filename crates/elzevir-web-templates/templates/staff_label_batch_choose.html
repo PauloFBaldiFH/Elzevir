@@ -1,0 +1,37 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("label-batch-add-to") }}{% endblock %}
+{% block content %}
+<div class="print-settings">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<section class="currency-form print-form" aria-labelledby="label-batch-choose-title">
+  <h2 id="label-batch-choose-title">{{ t.get("label-batch-add-to") }}</h2>
+  <p class="print-hint">{{ count }}</p>
+  {% if !items.is_empty() %}
+  <form method="post" action="/equipe/etiquetas/lotes/adicionar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for item in items %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}
+    <div class="currency-fields">
+      <label class="currency-field">
+        <span>{{ t.get("label-batch-choose-batch") }}</span>
+        <select name="batch">
+          {% for choice in choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("label-batches-description") }}</span>
+        <input type="text" name="description" value="{{ description }}" maxlength="{{ limit }}" aria-describedby="label-batch-choose-hint">
+        <span class="print-hint" id="label-batch-choose-hint">{{ t.get("label-batch-choose-hint") }}</span>
+      </label>
+    </div>
+    <div class="currency-buttons">
+      <button type="submit">{{ t.get("label-batch-add") }}</button>
+      <a class="currency-link" href="/equipe/etiquetas/lotes">{{ t.get("print-settings-back") }}</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

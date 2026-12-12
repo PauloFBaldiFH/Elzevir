@@ -159,7 +159,8 @@ pub use staff_item_status::{
     StatusKindNames,
 };
 pub use staff_label_batches::{
-    BatchEntryRow, BatchPageLink, BatchRow, StaffLabelBatch, StaffLabelBatchNew, StaffLabelBatches,
+    BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, StaffLabelBatch, StaffLabelBatchChoose,
+    StaffLabelBatchNew, StaffLabelBatches,
 };
 pub use staff_label_designs::{
     DesignForm, DesignRow, ElementRow, NumberInput, PartSlot, StaffLabelDesign, StaffLabelDesigns,
