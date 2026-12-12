@@ -93,6 +93,9 @@ pub enum WriteCommand {
     /// A signed-in patron creates, changes or deletes one of their lists
     /// (docs/specs/opac/lists.md, item 20).
     PatronLists(crate::patron_lists::PatronListCommand),
+    /// A patron asks to be told of a subscription's new issues, or the patron or staff
+    /// stop it (docs/specs/serials/history-and-alerts.md, item 23).
+    SerialAlerts(crate::serial_alerts::SerialAlertCommand),
     /// Adds, edits, retires or deletes a sheet or a printer adjustment
     /// (docs/specs/catalog/labels.md, section 2).
     PrintSettings(crate::print_settings::PrintSettingsCommand),
@@ -253,6 +256,8 @@ pub enum WriteOutput {
     LibraryLists(crate::record_lists::LibraryListOutput),
     /// A patron list command succeeded.
     PatronLists(crate::patron_lists::PatronListOutput),
+    /// An alert request command succeeded.
+    SerialAlerts(crate::serial_alerts::SerialAlertOutput),
     /// A sheet or printer adjustment command succeeded.
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A label batch command succeeded.
@@ -344,6 +349,9 @@ pub enum WriteRefusal {
     /// A patron list command was refused.
     #[error(transparent)]
     PatronLists(#[from] crate::patron_lists::PatronListRefusal),
+    /// An alert request command was refused.
+    #[error(transparent)]
+    SerialAlerts(#[from] crate::serial_alerts::SerialAlertRefusal),
     /// A sheet or printer adjustment command was refused.
     #[error(transparent)]
     PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
@@ -633,6 +641,7 @@ impl WriteCommand {
             Self::Vendors(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
+            Self::SerialAlerts(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::LabelBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
@@ -678,7 +687,12 @@ impl WriteCommand {
             }
             // A patron's own list command comes with no staff account; staff never send it,
             // as `allowed` says (lists.md, item 26).
-            Self::Patrons(_) | Self::ImportPatrons(_) | Self::PatronLists(_) => Permission::Patrons,
+            // Koha: `borrowers.edit_borrowers` to see and remove a patron's requests
+            // (history-and-alerts.md, item 22).
+            Self::Patrons(_)
+            | Self::ImportPatrons(_)
+            | Self::PatronLists(_)
+            | Self::SerialAlerts(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
@@ -762,6 +776,8 @@ impl WriteCommand {
             // No staff page changes a patron's lists (lists.md, item 26), and only the
             // switch brings Koha's.
             Self::PatronLists(_) | Self::MigrateKohaList(_) => false,
+            // Only the patron asks for alerts (history-and-alerts.md, item 23).
+            Self::SerialAlerts(command) if !command.staff_may_send() => false,
             // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
             // item 15); the writer then checks the fund itself.
             Self::Budgets(command) if command.changes_a_fund() => {

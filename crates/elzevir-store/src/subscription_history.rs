@@ -113,14 +113,15 @@ pub(crate) fn read_settings(
 ) -> rusqlite::Result<HistorySettings> {
     connection
         .prepare_cached(
-            "SELECT manual_history, staff_issue_count, opac_issue_count FROM subscriptions
-             WHERE id = ?1",
+            "SELECT manual_history, staff_issue_count, opac_issue_count, offers_alerts
+             FROM subscriptions WHERE id = ?1",
         )?
         .query_row([id.0], |row| {
             Ok(HistorySettings {
                 manual: row.get(0)?,
                 staff_count: row.get(1)?,
                 opac_count: row.get(2)?,
+                offers_alerts: row.get(3)?,
             })
         })
 }
@@ -134,13 +135,14 @@ pub(crate) fn write_settings(
     connection
         .execute(
             "UPDATE subscriptions SET manual_history = ?2, staff_issue_count = ?3,
-                 opac_issue_count = ?4
+                 opac_issue_count = ?4, offers_alerts = ?5
              WHERE id = ?1",
             params![
                 id.0,
                 settings.manual,
                 settings.staff_count,
-                settings.opac_count
+                settings.opac_count,
+                settings.offers_alerts,
             ],
         )
         .map_err(StoreError::from)?;

@@ -174,6 +174,7 @@ fn dispatch(
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
         WriteCommand::LibraryLists(command) => crate::record_lists::apply(tx, command),
         WriteCommand::PatronLists(command) => crate::patron_lists::apply(tx, command),
+        WriteCommand::SerialAlerts(command) => crate::serial_alerts::apply(tx, command),
         WriteCommand::PrintSettings(command) => crate::print_settings::apply(tx, command),
         WriteCommand::LabelBatches(command) => crate::label_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),

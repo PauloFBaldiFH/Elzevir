@@ -296,6 +296,7 @@ fn the_manual_history_and_the_counts_come_within_one_to_one_hundred() {
         manual,
         staff_count,
         opac_count,
+        offers_alerts: false,
     };
     assert_eq!(
         settings,
