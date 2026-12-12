@@ -7,6 +7,7 @@ use elzevir_domain::serial::frequency::Count;
 use elzevir_domain::serial::names::{NameTable, Numbering};
 use elzevir_domain::serial::numbering::FactoryPattern;
 use elzevir_domain::serial::receiving::{ChangeRefusal, HistoryLists, IssueEdit, IssueState};
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -111,6 +112,11 @@ pub enum IssueCommand {
         added: Option<IssueEdit>,
         /// The Items of arrived issues and their settings (items 22 and 23).
         items: ReceivedItems,
+        /// When the change is made, for the alerts of new issues it queues
+        /// (history-and-alerts.md, item 26); a command logged before the alerts has none,
+        /// and none queues no alert.
+        #[serde(default)]
+        at: Option<Zoned>,
     },
     /// Adds an issue the subscription did not expect (item 12).
     Add {
@@ -149,6 +155,11 @@ pub enum IssueCommand {
         planned_today: bool,
         /// How numbers staff did not type read, for the lists.
         numbering: Box<Numbering>,
+        /// When the change is made, for the alerts of new issues it queues
+        /// (history-and-alerts.md, item 26); a command logged before the alerts has none,
+        /// and none queues no alert.
+        #[serde(default)]
+        at: Option<Zoned>,
     },
     /// The daily run: marks late every expected issue past its date and grace period, once
     /// a day (late-issues.md, items 1 to 7).

@@ -10,8 +10,11 @@ use elzevir_domain::serial::prediction::has_expired;
 use elzevir_domain::serial::receiving::{
     HistoryLists, IssueState, MAX_SKIPPED, Standing, next_expected,
 };
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{OptionalExtension, params};
+
+use crate::serial_alert_queue::{self, ArrivedIssue};
 
 use super::{Failed, ISSUE_COLUMNS, Receiving, issue, refused, storage};
 
@@ -23,6 +26,8 @@ pub(super) struct GenerateRun<'a> {
     pub(super) today: Date,
     pub(super) planned_today: bool,
     pub(super) numbering: &'a Numbering,
+    /// When the run is made; without it no alert is queued.
+    pub(super) at: Option<&'a Zoned>,
 }
 
 impl Receiving<'_> {
@@ -154,7 +159,19 @@ impl Receiving<'_> {
         };
         let number = self.number_of(&expected, shown, run.numbering);
         *lists = std::mem::take(lists).after_change(&number, IssueState::Expected, state);
-        self.mark(&expected, state, run)
+        let next = self.mark(&expected, state, run)?;
+        // `cud-gennext` calls `ModSerialStatus`, which sends the alerts of an arrival
+        // (history-and-alerts.md, item 26).
+        if state == IssueState::Arrived
+            && let Some(at) = run.at
+        {
+            let issue = ArrivedIssue {
+                number: &number,
+                published: expected.published,
+            };
+            serial_alert_queue::queue(self.connection, self.id, &issue, at).map_err(storage)?;
+        }
+        Ok(next)
     }
 
     /// Gives the expected issue `state`, planned today when asked, and makes the next one

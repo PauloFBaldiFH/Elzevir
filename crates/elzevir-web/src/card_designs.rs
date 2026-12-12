@@ -14,8 +14,9 @@ use elzevir_app::patron_fields::PatronFieldLine;
 use elzevir_app::print_settings::{
     CardDesignCommand, CardDesignFields, CardDesignId, FieldProblem, PrintSettings,
     PrintSettingsCommand, PrintSettingsError, PrintSettingsOutput, PrintSettingsRefusal, RowState,
-    StoredCardDesign, StoredImage, StoredSheet,
+    StoredAdjustment, StoredCardDesign, StoredImage, StoredSheet,
 };
+use elzevir_app::printing::LabelPrinter;
 use elzevir_domain::card_design::{CardRefusal, ElementKind, MAX_PARTS, Side};
 use elzevir_domain::label_design::{FontFamily, Style};
 use elzevir_domain::length::LengthUnit;
@@ -31,6 +32,7 @@ use crate::card_design_form::{
     DATE_LANGUAGES, FIXED, KINDS, Posted, PostedElement, field_code, kind_code, part_codes,
     side_code,
 };
+use crate::card_design_preview::{Drawn, Preview, draw};
 use crate::circulation::{ok, refused};
 use crate::label_design_form::{ACROSS, across_code, font_code, style_code, symbology_key};
 use crate::label_designs::{self, sheet_name};
@@ -348,16 +350,15 @@ fn element_row(
     let kind = element.kind().unwrap_or(ElementKind::Text);
     let code = kind_code(kind);
     let typed = |field: &str, value: &str| input(marks, index, field, value);
+    let kind_label = t.get(&format!("card-design-kind-{code}"));
     CardElementRow {
         index,
         kind: code,
         legend: t.get_texts(
             "card-design-element",
-            &[
-                ("number", &(index + 1).to_string()),
-                ("kind", &t.get(&format!("card-design-kind-{code}"))),
-            ],
+            &[("number", &(index + 1).to_string()), ("kind", &kind_label)],
         ),
+        kind_label,
         across: typed("across", &element.across),
         down: typed("down", &element.down),
         parts: (0..MAX_PARTS)
@@ -428,6 +429,50 @@ struct Context<'a> {
     offers: Offers<'a>,
     marks: Marks,
     confirm_delete: bool,
+    /// The sheet the preview shows.
+    preview_sheet: Option<&'a StoredSheet>,
+    drawn: Drawn,
+}
+
+/// The sheet the preview shows: the one chosen above it, else the preferred one, else the
+/// first cards sheet in use (item 26).
+fn preview_sheet<'a>(sheets: &'a [StoredSheet], posted: &Posted) -> Option<&'a StoredSheet> {
+    let cards = || sheets.iter().filter(|sheet| sheet.kind == SheetKind::Cards);
+    let named = |text: &str| {
+        let id: i64 = text.parse().ok()?;
+        cards().find(|sheet| sheet.id.0 == id)
+    };
+    named(&posted.preview_sheet)
+        .or_else(|| named(&posted.sheet))
+        .or_else(|| cards().find(|sheet| sheet.state == RowState::InUse))
+}
+
+/// The cards sheets the preview offers: in use ones and the one it shows.
+fn preview_choices(
+    t: &I18n,
+    sheets: &[StoredSheet],
+    shown: Option<&StoredSheet>,
+) -> Vec<PrintChoice> {
+    let shown_id = shown.map(|sheet| sheet.id);
+    sheets
+        .iter()
+        .filter(|sheet| {
+            sheet.kind == SheetKind::Cards
+                && (sheet.state == RowState::InUse || Some(sheet.id) == shown_id)
+        })
+        .map(|sheet| PrintChoice {
+            value: sheet.id.0.to_string(),
+            label: sheet_name(t, sheet),
+            selected: Some(sheet.id) == shown_id,
+        })
+        .collect()
+}
+
+/// The design to preview: one that reads and that item 18 accepts as far as the design
+/// alone tells.
+fn previewed(posted: &Posted) -> Option<elzevir_domain::card_design::CardDesign> {
+    let fields = posted.fields()?.ok()?;
+    fields.design.refusals().is_empty().then_some(fields.design)
 }
 
 /// The form, filled with what was posted or stored (item 26).
@@ -483,12 +528,19 @@ fn form(t: &I18n, posted: &Posted, context: Context<'_>) -> CardDesignForm {
             .collect(),
         retired: stored.map(|design| design.state == RowState::Retired),
         confirm_delete: context.confirm_delete,
+        preview_sheets: preview_choices(t, offers.sheets, context.preview_sheet),
+        preview_note: context
+            .preview_sheet
+            .map(|sheet| t.get_with("card-design-preview-note", "sheet", &sheet_name(t, sheet))),
+        preview: context.drawn.svg,
+        warnings: context.drawn.warnings,
     }
 }
 
 /// What the editor reads besides the design: sheets, images and patron fields.
 struct Read {
     sheets: Vec<StoredSheet>,
+    adjustments: Vec<StoredAdjustment>,
     images: Vec<StoredImage>,
     fields: Vec<PatronFieldLine>,
 }
@@ -504,6 +556,7 @@ async fn offers(state: &AppState, settings: Arc<dyn PrintSettings>) -> Result<Re
         };
         Some(Read {
             sheets: settings.sheets().ok()?,
+            adjustments: settings.adjustments().ok()?,
             images: settings.images().ok()?,
             fields,
         })
@@ -550,6 +603,7 @@ struct Request<'a> {
     action: String,
     stored: Option<&'a StoredCardDesign>,
     read: &'a Read,
+    printer: Option<Arc<dyn LabelPrinter>>,
 }
 
 /// What a post asks for besides saving.
@@ -565,20 +619,34 @@ impl Request<'_> {
         separator(self.t)
     }
 
-    /// The form with `posted`, marked as `marks` says; 422 when it carries a refusal.
-    fn page(&self, posted: &Posted, marks: Marks, confirm_delete: bool) -> Response {
+    /// The form with `posted`, marked as `marks` says, with its preview; 422 when it
+    /// carries a refusal.
+    async fn page(&self, posted: &Posted, marks: Marks, confirm_delete: bool) -> Response {
         let notices = marks.notice.clone().map(refused).into_iter().collect();
-        self.page_with(posted, marks, confirm_delete, notices)
+        self.page_with(posted, marks, confirm_delete, notices).await
     }
 
-    /// The form with `posted` and `notices`.
-    fn page_with(
+    /// The form with `posted` and `notices`, with its preview.
+    async fn page_with(
         &self,
         posted: &Posted,
         marks: Marks,
         confirm_delete: bool,
         notices: Vec<Notice>,
     ) -> Response {
+        let shown = preview_sheet(&self.read.sheets, posted);
+        let drawn = draw(
+            self.t,
+            self.printer.clone(),
+            Preview {
+                design: previewed(posted),
+                sheet: shown,
+                adjustments: &self.read.adjustments,
+                images: &self.read.images,
+                fields: &self.read.fields,
+            },
+        )
+        .await;
         let form = form(
             self.t,
             posted,
@@ -592,6 +660,8 @@ impl Request<'_> {
                 },
                 marks,
                 confirm_delete,
+                preview_sheet: shown,
+                drawn,
             },
         );
         let refusal = notices.iter().any(|notice| notice.refused);
@@ -612,7 +682,7 @@ impl Request<'_> {
     /// The element buttons answer at once with the rearranged form, its lengths written
     /// in the display unit (item 26); anything else is a command. `None` for an action no
     /// page sends.
-    fn asked(&self, posted: &Posted) -> Option<Asked> {
+    async fn asked(&self, posted: &Posted) -> Option<Asked> {
         let action = posted.action.as_deref().unwrap_or("save");
         match action {
             "save" | "retire" | "restore" | "delete-confirmed" => {
@@ -620,33 +690,52 @@ impl Request<'_> {
             }
             "delete" => {
                 let shown = Posted::of(self.stored?, self.separator());
-                Some(Asked::Page(self.page(&shown, Marks::default(), true)))
+                Some(Asked::Page(self.page(&shown, Marks::default(), true).await))
+            }
+            "preview" => {
+                // The preview marks what keeps it from drawing, without refusing the page.
+                let shown = posted.converted(self.separator());
+                let marks = match self.problems(&shown)? {
+                    Ok(_) => Marks::default(),
+                    Err(marks) => Marks {
+                        notice: None,
+                        ..marks
+                    },
+                };
+                Some(Asked::Page(self.page(&shown, marks, false).await))
             }
             _ => {
                 let rearranged = posted
                     .rearranged(action, self.separator())?
                     .converted(self.separator());
-                Some(Asked::Page(self.page(&rearranged, Marks::default(), false)))
+                let page = self.page(&rearranged, Marks::default(), false);
+                Some(Asked::Page(page.await))
             }
         }
     }
 
     /// The fields to save, or the page that refuses them; `None` for a form no page
     /// sends.
-    fn checked(&self, posted: &Posted) -> Option<Result<CardDesignFields, Response>> {
+    async fn checked(&self, posted: &Posted) -> Option<Result<CardDesignFields, Response>> {
+        Some(match self.problems(posted)? {
+            Ok(fields) => Ok(fields),
+            Err(marks) => Err(self.page(posted, marks, false).await),
+        })
+    }
+
+    /// The fields to save, or what refuses them; `None` for a form no page sends.
+    fn problems(&self, posted: &Posted) -> Option<Result<CardDesignFields, Marks>> {
         let factory = self.stored.is_some_and(|design| design.factory.is_some());
-        let marks = match posted.fields()? {
-            Err(bad) => Marks::not_read(self.t, bad),
-            Ok(fields) => match fields.checked(factory) {
-                Ok(fields) => return Some(Ok(fields)),
-                Err(refusal) => Marks::of_refusal(self.t, &refusal),
-            },
-        };
-        Some(Err(self.page(posted, marks, false)))
+        Some(match posted.fields()? {
+            Err(bad) => Err(Marks::not_read(self.t, bad)),
+            Ok(fields) => fields
+                .checked(factory)
+                .map_err(|refusal| Marks::of_refusal(self.t, &refusal)),
+        })
     }
 
     /// The answer to the writer's answer.
-    fn answered(
+    async fn answered(
         &self,
         posted: &Posted,
         done: Result<PrintSettingsOutput, PrintSettingsRefusal>,
@@ -661,7 +750,10 @@ impl Request<'_> {
                 Redirect::to(&format!("{}?{query}#carteirinhas", label_designs::LIST))
                     .into_response()
             }
-            Err(refusal) => self.page(posted, Marks::of_refusal(self.t, &refusal), false),
+            Err(refusal) => {
+                self.page(posted, Marks::of_refusal(self.t, &refusal), false)
+                    .await
+            }
             // The card design commands never answer for anything else.
             Ok(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         }
@@ -686,12 +778,15 @@ async fn new(State(state): State<AppState>, headers: HeaderMap) -> Response {
         action: format!("{LIST}/nova"),
         stored: None,
         read: &read,
+        printer: state.label_printer.clone(),
     };
     let blank = Posted::of_design(
         &elzevir_domain::card_design::CardDesign::new_default(),
         separator(t),
     );
-    request.page_with(&blank, Marks::default(), false, Vec::new())
+    request
+        .page_with(&blank, Marks::default(), false, Vec::new())
+        .await
 }
 
 /// Query string of one design's page: set after a save.
@@ -731,13 +826,16 @@ async fn show(
         action: page_of(stored.id),
         stored: Some(&stored),
         read: &read,
+        printer: state.label_printer.clone(),
     };
-    request.page_with(
-        &Posted::of(&stored, separator(t)),
-        Marks::default(),
-        false,
-        notices,
-    )
+    request
+        .page_with(
+            &Posted::of(&stored, separator(t)),
+            Marks::default(),
+            false,
+            notices,
+        )
+        .await
 }
 
 /// The posted form, once its token matches; the answer that ends the request otherwise.
@@ -781,20 +879,21 @@ async fn add(
         action: format!("{LIST}/nova"),
         stored: None,
         read: &read,
+        printer: state.label_printer.clone(),
     };
-    match request.asked(&posted) {
+    match request.asked(&posted).await {
         Some(Asked::Page(page)) => return page,
         Some(Asked::Command(action)) if action == "save" => {}
         // Only a stored design can be retired, brought back or deleted.
         None | Some(Asked::Command(_)) => return StatusCode::BAD_REQUEST.into_response(),
     }
-    let fields = match request.checked(&posted) {
+    let fields = match request.checked(&posted).await {
         None => return StatusCode::BAD_REQUEST.into_response(),
         Some(Err(page)) => return page,
         Some(Ok(fields)) => fields,
     };
     match submit(&session, settings, CardDesignCommand::Add(Box::new(fields))).await {
-        Ok(done) => request.answered(&posted, done),
+        Ok(done) => request.answered(&posted, done).await,
         Err(response) => *response,
     }
 }
@@ -835,14 +934,15 @@ async fn change(
         action: page_of(id),
         stored: Some(&stored),
         read: &read,
+        printer: state.label_printer.clone(),
     };
-    let action = match request.asked(&posted) {
+    let action = match request.asked(&posted).await {
         None => return StatusCode::BAD_REQUEST.into_response(),
         Some(Asked::Page(page)) => return page,
         Some(Asked::Command(action)) => action,
     };
     let command = match action.as_str() {
-        "save" => match request.checked(&posted) {
+        "save" => match request.checked(&posted).await {
             None => return StatusCode::BAD_REQUEST.into_response(),
             Some(Err(page)) => return page,
             Some(Ok(fields)) => CardDesignCommand::Edit {
@@ -869,7 +969,7 @@ async fn change(
         Posted::of(&stored, separator(t))
     };
     match submit(&session, settings, command).await {
-        Ok(done) => request.answered(&shown, done),
+        Ok(done) => request.answered(&shown, done).await,
         Err(response) => *response,
     }
 }

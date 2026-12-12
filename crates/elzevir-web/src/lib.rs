@@ -26,6 +26,7 @@ mod budgets;
 mod calendar;
 mod capture_station;
 mod card_design_form;
+mod card_design_preview;
 mod card_designs;
 mod card_summary;
 mod carousel_settings;
@@ -1542,6 +1543,10 @@ fn static_routes() -> Router<AppState> {
         .route(
             "/static/elzevir-label-design.js",
             get(assets::label_design_script),
+        )
+        .route(
+            "/static/elzevir-card-design.js",
+            get(assets::card_design_script),
         )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))

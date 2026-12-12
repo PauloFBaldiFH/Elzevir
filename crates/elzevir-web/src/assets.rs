@@ -158,6 +158,18 @@ pub(crate) async fn label_design_script() -> impl IntoResponse {
     )
 }
 
+/// The card design editor's live preview and element moves
+/// (docs/specs/circulation/patron-cards.md, item 26).
+pub(crate) async fn card_design_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-card-design.js"),
+    )
+}
+
 pub(crate) async fn import_script() -> impl IntoResponse {
     (
         [

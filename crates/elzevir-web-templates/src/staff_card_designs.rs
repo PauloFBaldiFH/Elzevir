@@ -43,6 +43,8 @@ pub struct CardElementRow {
     pub kind: &'static str,
     /// "Element 2: text".
     pub legend: String,
+    /// Its kind in words, for the legend the editor script writes again.
+    pub kind_label: String,
     /// Across, from the card's left edge.
     pub across: CardInput,
     /// Down, from the card's top edge.
@@ -135,6 +137,14 @@ pub struct CardDesignForm {
     pub retired: Option<bool>,
     /// Whether the first delete click asks for the second.
     pub confirm_delete: bool,
+    /// The cards sheets the preview offers, the one shown selected.
+    pub preview_sheets: Vec<PrintChoice>,
+    /// "One page of A4, 10 ID-1 cards, with fictional sample patrons".
+    pub preview_note: Option<String>,
+    /// The preview as SVG, drawn by Typst; `None` while the form does not read.
+    pub preview: Option<String>,
+    /// The plan's warnings in words.
+    pub warnings: Vec<String>,
 }
 
 /// One card design's page (item 26).

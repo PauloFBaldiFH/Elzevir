@@ -179,6 +179,7 @@ mod saved_lists;
 mod saved_searches;
 mod schema;
 mod self_check;
+mod serial_alert_queue;
 mod serial_alerts;
 mod staff_accounts;
 mod staff_profiles;
