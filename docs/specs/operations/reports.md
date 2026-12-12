@@ -156,7 +156,9 @@ priority. Full JSON uses `full_work_languages`.
 as `por` if it consists of three lowercase ASCII letters in the language
 vocabulary. Other values appear as NULL and keep their row and ID.
 Use `language_id` for integer comparisons. Both editors support presence tests
-on the code. SQL can group by code and count entries or distinct Works.
+on the code. The block editor labels the field selector by condition and only
+offers fields compatible with the selected operator. SQL can group by code
+and count entries or distinct Works.
 Repeated entries count separately. A Work with two different languages
 contributes once to each language's distinct Work count. Compute the overall
 distinct count separately. SQL aggregates cover the preview sample only.

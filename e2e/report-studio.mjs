@@ -192,7 +192,8 @@ try {
       for (const [op,options] of [["equal",columns.filter(c => c !== "language_code")],["is_null",["language_code"]]]) {
         await page.locator('[data-op="' + op + '"]').press("Enter");
         await page.locator("#socket-1").press("Enter");
-        assert.deepEqual(await page.locator("#field-1 option").evaluateAll(nodes => nodes.map(el => el.value)),options);
+        const picker = page.getByRole("combobox", {name:"Field · Condition 1",exact:true});
+        assert.deepEqual(await picker.locator("option").evaluateAll(nodes => nodes.map(el => el.value)),options);
         await page.locator("#studio-undo").press("Enter");
         assert.deepEqual(JSON.parse(await definition.inputValue()),blocks);
       }
