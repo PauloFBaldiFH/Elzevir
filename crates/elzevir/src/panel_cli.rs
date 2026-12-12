@@ -247,12 +247,17 @@ fn component(check: crate::health::Check) -> Component {
 impl Collector {
     fn operations(&mut self, request: &ObservationRequest) -> elzevir_panel::Operations {
         self.observe_request(request);
+        let destination = crate::object_storage::descriptor(&self.directory);
         let mut result = elzevir_panel::Operations {
             result: self.operation_result,
             manual_job: self.manual_job.clone(),
             manual_export_refused: self.manual_export_refused,
             review: self.restore.as_ref().map(|r| r.review.clone()),
-            object_destination: crate::object_storage::descriptor(&self.directory),
+            daily_webdav: destination
+                .as_ref()
+                .filter(|(_, daily)| *daily)
+                .map(|((name, _), _)| name.clone()),
+            object_destination: destination.map(|(folder, _)| folder),
             backup_folder: Some(self.directory.join("backups")),
             has_legacy_key: crate::backup_archive::regular(&self.directory.join("backup.key"))
                 .is_ok(),
@@ -322,6 +327,7 @@ impl Collector {
                     action: match job.task {
                         crate::operations::Task::Backup { .. } => "op-backup-now",
                         crate::operations::Task::ConfigureCloud => "cloud-operation",
+                        crate::operations::Task::ScheduledWebdav { .. } => "schedule-webdav-copy",
                         crate::operations::Task::CloudBackup { .. } => "cloud-backup",
                         crate::operations::Task::Verify { .. } => "op-backup-verify",
                     },
