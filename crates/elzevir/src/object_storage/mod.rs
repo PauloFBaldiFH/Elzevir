@@ -402,9 +402,7 @@ async fn read_object(
         }
         let bytes = buf.get(..n).ok_or("Invalid remote read length.")?;
         sum.update(bytes);
-        output
-            .write_all(bytes)
-            .map_err(|_| "Cannot save file. Check free space.")?;
+        output.write_all(bytes).map_err(|_| FOLDER_UNWRITABLE)?;
     }
     Ok(total)
 }
@@ -444,33 +442,44 @@ pub(crate) const OCCUPIED: &str =
 pub(crate) const CORRUPT: &str = "The remote contents differ from the selected file.";
 pub(crate) const DENIED: &str = "Check the account and its folder permissions.";
 pub(crate) const FOLDER_MISSING: &str = "Choose an existing destination folder.";
-pub(crate) const FOLDER_UNWRITABLE: &str = "Choose a writable destination folder.";
+pub(crate) const FOLDER_UNWRITABLE: &str =
+    "Cannot save here. Check folder permissions and free space.";
 pub(crate) const MISSING: &str = "The object or folder was not found.";
 pub(crate) const INTERRUPTED: &str = "Reading the remote file was interrupted.";
-async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
-    match output.symlink_metadata() {
-        Ok(_) => return Err(OCCUPIED.into()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(_) => return Err("Cannot inspect the destination. Check folder permissions.".into()),
+
+fn destination_error(error: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind as IoError;
+    match error.kind() {
+        IoError::AlreadyExists => OCCUPIED,
+        IoError::NotFound | IoError::NotADirectory => FOLDER_MISSING,
+        _ => FOLDER_UNWRITABLE,
     }
+}
+
+async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
     let parent = output
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let mut stage = tempfile::NamedTempFile::new_in(parent).map_err(|_| FOLDER_UNWRITABLE)?;
+    if !parent
+        .metadata()
+        .map_err(|e| destination_error(&e))?
+        .is_dir()
+    {
+        return Err(FOLDER_MISSING.into());
+    }
+    match output.symlink_metadata() {
+        Ok(_) => return Err(OCCUPIED.into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(destination_error(&error).into()),
+    }
+    let mut stage = tempfile::NamedTempFile::new_in(parent).map_err(|e| destination_error(&e))?;
     parts::download(op, digest, stage.as_file_mut()).await?;
+    stage.as_file().sync_all().map_err(|_| FOLDER_UNWRITABLE)?;
     stage
-        .as_file()
-        .sync_all()
-        .map_err(|_| "Cannot finish saving the file.")?;
-    stage.persist_noclobber(output).map_err(|error| {
-        if error.error.kind() == std::io::ErrorKind::AlreadyExists {
-            OCCUPIED
-        } else {
-            "Cannot save the archive. Choose a writable folder."
-        }
-    })?;
-    crate::installation::sync_directory(parent)
+        .persist_noclobber(output)
+        .map_err(|e| destination_error(&e.error))?;
+    crate::installation::sync_directory(parent).map_err(|_| FOLDER_UNWRITABLE.into())
 }
 
 #[derive(Serialize, Deserialize)]
@@ -533,7 +542,7 @@ pub(crate) fn recover_copy(
     folder: &Path,
     progress: Option<&crate::process_runner::Progress>,
 ) -> Result<(), String> {
-    if !folder.is_absolute() || !folder.is_dir() {
+    if !folder.is_absolute() {
         return Err(FOLDER_MISSING.into());
     }
     let t = target(dir)?;
@@ -675,6 +684,46 @@ mod tests {
         assert!(get(&op, &digest, &second).await.is_err());
         assert!(!second.exists());
         assert!(put(&op, data, &digest).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn recovery_reports_local_folder_failures_before_reading_remote_data() {
+        let op = Operator::new(opendal::services::Memory::default()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Biblioteca São José");
+        let output = folder.join("backup.elzevir.zst");
+        let digest = hash(b"missing");
+        assert_eq!(
+            get(&op, &digest, &output).await.unwrap_err(),
+            FOLDER_MISSING
+        );
+        std::fs::write(&folder, "keep me").unwrap();
+        assert_eq!(
+            get(&op, &digest, &output).await.unwrap_err(),
+            FOLDER_MISSING
+        );
+        assert_eq!(std::fs::read_to_string(folder).unwrap(), "keep me");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn recovery_distinguishes_a_private_local_folder_from_webdav_access_denied() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let op = Operator::new(opendal::services::Memory::default()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("private");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let output = folder.join("copy.elzevir.zst");
+        // A privileged test runner may bypass the mode bits.
+        if output.symlink_metadata().unwrap_err().kind() == std::io::ErrorKind::PermissionDenied {
+            assert_eq!(
+                get(&op, &hash(b"missing"), &output).await.unwrap_err(),
+                FOLDER_UNWRITABLE
+            );
+        }
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(std::fs::read_dir(folder).unwrap().count(), 0);
     }
 
     #[tokio::test]

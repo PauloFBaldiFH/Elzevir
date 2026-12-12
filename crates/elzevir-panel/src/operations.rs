@@ -272,6 +272,19 @@ pub struct WebdavAttempt {
     pub state: &'static str,
 }
 
+/// Last recovery requested by this panel for the current `WebDAV` destination.
+#[derive(Debug, Clone)]
+pub struct WebdavRecovery {
+    /// Archive ID from the reviewed receipt.
+    pub archive: String,
+    /// Expected local output, including the filename.
+    pub path: String,
+    /// Translation key for the worker outcome or file availability.
+    pub state: &'static str,
+    /// Previous inputs for explicit review after failure or interruption.
+    pub retry: Option<crate::CloudOperation>,
+}
+
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
@@ -282,9 +295,7 @@ pub struct Operations {
     /// Receipts for the currently authorized folder, newest first.
     pub recovery_copies: Vec<(String, String)>,
     /// Latest recovery requested in this panel and its worker state.
-    pub recovery_result: Option<(String, &'static str)>,
-    /// Last failed recovery still eligible for explicit review and retry.
-    pub recovery_retry: Option<crate::CloudOperation>,
+    pub recovery_result: Option<WebdavRecovery>,
     /// Authorized destination and byte limit for daily local backups.
     pub daily_webdav: Option<(String, u64)>,
     /// Optional manual `WebDAV` destination (display name and identity).

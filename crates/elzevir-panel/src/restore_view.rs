@@ -8,25 +8,54 @@ use crate::{
 };
 use ratatui::layout::Rect;
 
-pub(super) fn recover(panel: &mut Panel, id: u128) {
+pub(super) fn recovery_action(panel: &Panel, id: &str, folder: &str) -> Option<Operation> {
+    let ops = &sample(panel)?.operations;
+    if crate::webdav_view::worker_blocked(panel).is_some()
+        || selected_receipt(&ops.recovery_copies, panel.backups.recovery_id.as_deref())?.0 != id
+    {
+        return None;
+    }
+    let (destination, binding) = ops.object_destination.clone()?;
+    Some(Operation::Cloud(crate::CloudOperation::RecoverObject {
+        id: id.into(),
+        destination,
+        binding,
+        folder: folder.into(),
+    }))
+}
+
+pub(super) fn recover(panel: &mut Panel, token: u128, command: Command) {
     let Some(ops) = sample(panel).map(|s| &s.operations) else {
         return;
     };
-    let id = format!("{id:032x}");
-    if panel.diagnostics.pending || !ops.recovery_copies.iter().any(|(copy, _)| copy == &id) {
-        return;
-    }
-    let Some((destination, binding)) = ops.object_destination.clone() else {
-        return;
+    let id = format!("{token:032x}");
+    let result = ops.recovery_result.as_ref().filter(|r| r.archive == id);
+    let action = match command {
+        Command::RecoverObject(_) => recovery_action(panel, &id, ""),
+        Command::RetryRecovery(_) => result
+            .and_then(|r| r.retry.as_ref())
+            .cloned()
+            .map(Operation::Cloud)
+            .filter(|op| crate::webdav_view::obsolete(panel, op).is_none()),
+        Command::OpenRecovered(_) if !panel.diagnostics.pending => result
+            .filter(|r| {
+                r.state == "op-completed"
+                    && selected_receipt(&ops.recovery_copies, panel.backups.recovery_id.as_deref())
+                        .is_some_and(|(current, _)| *current == id)
+            })
+            .map(|r| Operation::Restore {
+                input: r.path.clone(),
+                key: String::new(),
+            }),
+        _ => None,
     };
-    panel.form = Some(Form::new(Operation::Cloud(
-        crate::CloudOperation::RecoverObject {
-            id,
-            destination,
-            binding,
-            folder: String::new(),
-        },
-    )));
+    if let Some(action) = action {
+        panel.backups.recovery_id = Some(id);
+        panel.access_notice = None;
+        panel.form = Some(Form::new(action));
+    } else {
+        panel.access_notice = Some("dav-review-again");
+    }
 }
 
 pub(super) fn downloaded(panel: &Panel) -> Option<(u128, u128, &str)> {
@@ -107,6 +136,7 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
                 match ops.and_then(|o| o.result) {
                     Some(
                         reason @ ("restore-invalid"
+                        | "storage-recovered-changed"
                         | "restore-invalid-key"
                         | "restore-private-key"
                         | "restore-refused-key"),
@@ -185,56 +215,61 @@ fn webdav(
 ) -> u16 {
     let m = ui.m;
     let mut top = 5;
-    if let Some(ops) = ops {
-        if let Some((id, at)) =
+    if let Some(ops) = ops
+        && let Some((id, at)) =
             selected_receipt(&ops.recovery_copies, panel.backups.recovery_id.as_deref())
-            && let Ok(token) = u128::from_str_radix(id, 16)
-        {
-            line(
-                ui.f,
-                row(r, top, 1),
-                m.values(
-                    "storage-receipt",
-                    &[("value", format!("{} · {}", text(at), text(id)))],
+        && let Ok(token) = u128::from_str_radix(id, 16)
+    {
+        let blocked = crate::webdav_view::worker_blocked(panel);
+        line(
+            ui.f,
+            row(r, top, 1),
+            m.values(
+                "storage-receipt",
+                &[("value", format!("{} · {}", text(at), text(id)))],
+            ),
+            theme::TEXT,
+            true,
+        );
+        ui.buttons(
+            row(r, top + 1, 1),
+            &[
+                (
+                    "bc-prev",
+                    Action::Backup(Command::RecoverySelect(token, false)),
+                    Variant::Quiet,
+                    ops.recovery_copies.len() > 1,
                 ),
-                theme::TEXT,
-                true,
-            );
-            ui.buttons(
-                row(r, top + 1, 1),
-                &[
-                    (
-                        "bc-prev",
-                        Action::Backup(Command::RecoverySelect(token, false)),
-                        Variant::Quiet,
-                        ops.recovery_copies.len() > 1,
-                    ),
-                    (
-                        "storage-recover",
-                        Action::Backup(Command::RecoverObject(token)),
-                        Variant::Primary,
-                        !panel.diagnostics.pending,
-                    ),
-                    (
-                        "bc-next",
-                        Action::Backup(Command::RecoverySelect(token, true)),
-                        Variant::Quiet,
-                        ops.recovery_copies.len() > 1,
-                    ),
-                ],
-            );
-            top += 2;
+                (
+                    "storage-recover",
+                    Action::Backup(Command::RecoverObject(token)),
+                    Variant::Primary,
+                    blocked.is_none(),
+                ),
+                (
+                    "bc-next",
+                    Action::Backup(Command::RecoverySelect(token, true)),
+                    Variant::Quiet,
+                    ops.recovery_copies.len() > 1,
+                ),
+            ],
+        );
+        top += 2;
+        if let Some(reason) = blocked {
+            line(ui.f, row(r, top, 1), m.get(reason), theme::MUTED, false);
+            top += 1;
         }
-        if let Some((path, state)) = &ops.recovery_result {
+        if let Some(result) = ops.recovery_result.as_ref().filter(|r| &r.archive == id) {
+            let state = result.state;
             line(
                 ui.f,
                 row(r, top, 1),
-                recovery_line(&m.get(state), path, r.width),
+                recovery_line(&m.get(state), &result.path, r.width),
                 theme::TEXT,
                 true,
             );
             top += 1;
-            if *state == "op-failed" {
+            if state == "op-failed" {
                 line(
                     ui.f,
                     row(r, top, 1),
@@ -244,24 +279,24 @@ fn webdav(
                 );
                 top += 1;
             }
-            if ops.recovery_retry.is_some() {
+            if result.retry.is_some() {
                 ui.buttons(
                     row(r, top, 1),
                     &[(
                         "storage-review-retry",
-                        Action::Backup(Command::RetryRecovery),
+                        Action::Backup(Command::RetryRecovery(token)),
                         Variant::Secondary,
-                        !panel.diagnostics.pending,
+                        blocked.is_none(),
                     )],
                 );
                 top += 1;
             }
-            if *state == "op-completed" {
+            if state == "op-completed" {
                 ui.buttons(
                     row(r, top, 1),
                     &[(
                         "storage-open-recovered",
-                        Action::Backup(Command::OpenRecovered),
+                        Action::Backup(Command::OpenRecovered(token)),
                         Variant::Secondary,
                         !panel.diagnostics.pending,
                     )],

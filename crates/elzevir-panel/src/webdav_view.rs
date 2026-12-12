@@ -32,7 +32,7 @@ pub(super) fn tint(state: &str) -> Color {
     }
 }
 
-fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
+pub(super) fn worker_blocked(panel: &Panel) -> Option<&'static str> {
     let Some(snapshot) = sample(panel).filter(|s| {
         s.operations.keep.is_some()
             && matches!(
@@ -42,12 +42,6 @@ fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
     }) else {
         return Some("dav-help-offline");
     };
-    if artifact.bytes.is_none() || artifact.recheck == Some("op-failed") {
-        return Some("dav-not-ready");
-    }
-    if artifact.bytes.is_some_and(|n| n > crate::WEBDAV_LIMIT) {
-        return Some("storage-large");
-    }
     if panel.diagnostics.pending
         || snapshot
             .operations
@@ -58,6 +52,16 @@ fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
         return Some("dav-help-busy");
     }
     None
+}
+
+fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
+    if artifact.bytes.is_none() || artifact.recheck == Some("op-failed") {
+        return Some("dav-not-ready");
+    }
+    if artifact.bytes.is_some_and(|n| n > crate::WEBDAV_LIMIT) {
+        return Some("storage-large");
+    }
+    worker_blocked(panel)
 }
 
 pub(super) fn review(panel: &Panel, id: &str) -> Option<Operation> {
@@ -74,11 +78,15 @@ pub(super) fn review(panel: &Panel, id: &str) -> Option<Operation> {
     }))
 }
 
-pub(super) fn obsolete_upload(panel: &Panel, op: &Operation) -> Option<&'static str> {
-    let Operation::Cloud(CloudOperation::StoreObject { id, .. }) = op else {
-        return None;
+pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
+    let current = match op {
+        Operation::Cloud(CloudOperation::StoreObject { id, .. }) => review(panel, id),
+        Operation::Cloud(CloudOperation::RecoverObject { id, folder, .. }) => {
+            crate::restore_view::recovery_action(panel, id, folder)
+        }
+        _ => return None,
     };
-    (review(panel, id).as_ref() != Some(op)).then_some("dav-review-again")
+    (current.as_ref() != Some(op)).then_some("dav-review-again")
 }
 
 pub(super) fn transfer(
