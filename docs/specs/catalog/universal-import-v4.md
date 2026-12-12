@@ -598,6 +598,43 @@ authority selection. MARCXML permits five spaces in each computed leader
 field (record length and base address). A partially numeric field is invalid.
 The retained original includes the leader supplied by the source.
 
+### Resolving local authority references after catalog import
+
+An authority selection can bind an opaque source key to a local reference in
+previously imported Works. This is opt-in. For a MariaDB XML selection, add
+`"local_references":{"marc21_9":"authid"}` alongside `"reader":"mariadb_marcxml"`.
+The column name belongs to the recipe. Each key selects the authority XML
+in the same row. Its qualified control remains the one in the XML. Compare
+the local key exactly within the approved installation. Preserve leading
+zeroes. Reject duplicate keys, empty keys and repeated references. Keep the
+length-prefixed keys in row order with the private XML evidence.
+
+The MARC21 adapter considers controlled contributions and subjects in the
+native Work order. It ignores holdings and unrelated local subfields.
+Use the retained source only from the same origin. Each occurrence either
+names a compatible selected record, already points to it, or has no target
+in this selection. Report these counts separately, without values. Reject
+incompatible kinds, name-title forms, subdivisions, conflicting typed identifiers, another
+native target and ambiguous or changed positions. An agreeing typed link
+counts once. Approval binds the mapping and observed occurrences. The writer
+rechecks the observation and updates individual Work positions in the same
+transaction as the authority records. Preserve the source, roles and typed
+identifiers. Never merge other uses of a shared heading by its label.
+Complete the catalog import before requesting this reconciliation.
+
+Keys must be unpadded UTF-8 strings of 1 to 256 bytes without control
+characters. The 8 MiB framed evidence limit includes all key frames.
+Review covers at most 100,000 retained MARC21 sources and 512 MiB in one
+installation. Each local reference consumes one of the 16,384 review
+slots shared with typed candidates. Missing source records, a shared Work
+or a locally edited heading or Work prevent automatic reassignment.
+
+Run the independent rehearsal above with the pinned snapshot. After the
+typed-only approval, the explicit binding resolves one position and reports
+21 references without a selected record. Replay reports one existing link
+and zero new links. The two approvals share one native authority and keep
+separate private evidence for their respective mappings.
+
 ### Confirming circulation against the institution
 
 Stage the circulation member with the installation origin used for its patrons

@@ -89,7 +89,7 @@ fn full_catalog_cutover() {
         (18_919, 30_034, 24),
         (421, 3, 6),
     );
-    reconcile_authorities(root.path(), &path, &sha);
+    reconcile_authorities(root.path(), &path, &sha, false);
 }
 
 #[test]
@@ -131,10 +131,10 @@ fn full_catalog_authorities_after_independent_import() {
     );
     assert!(report.failures.is_empty() && report.item_failures.is_empty());
     store.shutdown().unwrap();
-    reconcile_authorities(data, &path, &sha);
+    reconcile_authorities(data, &path, &sha, true);
 }
 
-fn reconcile_authorities(data: &Path, path: &Path, sha: &str) {
+fn reconcile_authorities(data: &Path, path: &Path, sha: &str, check_local: bool) {
     let db = Connection::open_with_flags(
         data.join("elzevir.db"),
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
@@ -149,7 +149,7 @@ fn reconcile_authorities(data: &Path, path: &Path, sha: &str) {
     assert_eq!((contributions, subjects), (348, 73));
     let (id, _) = stage_catalog_file(data, path, sha.to_owned());
     let plan = data.join("authority.json");
-    let binding = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,
+    let mut binding = json!({"version":1,"reader":"mariadb_marcxml","source_sha256":sha,
         "mariadb":{"table":"auth_header","column":"marcxml"}});
     std::fs::write(&plan, binding.to_string()).unwrap();
     let register = |stamp: Option<&str>| {
@@ -214,6 +214,48 @@ fn reconcile_authorities(data: &Path, path: &Path, sha: &str) {
         digest(cell),
         "c85fe4a37b40a249ca3844cb08c5a538e3a9b6091a9dc9e2280075574921dae7"
     );
+    if check_local {
+        binding
+            .as_object_mut()
+            .unwrap()
+            .insert("local_references".into(), json!({"marc21_9":"authid"}));
+        std::fs::write(&plan, binding.to_string()).unwrap();
+        verify_local_authority_replay(&db, register, contributions, subjects);
+    }
+}
+
+fn verify_local_authority_replay(
+    db: &Connection,
+    register: impl Fn(Option<&str>) -> Value,
+    contributions: i64,
+    subjects: i64,
+) {
+    let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    for linked in [1, 0] {
+        let review = register(None);
+        let a = review.get("authorities").unwrap();
+        assert_eq!(a.get("linked"), Some(&json!(linked)));
+        let stamp = review.get("stamp").and_then(Value::as_str).unwrap();
+        assert_eq!(register(Some(stamp)), review);
+        assert_eq!(count("SELECT count(*) FROM authority_nodes"), 1);
+        assert_eq!(count("SELECT count(*) FROM authority_evidence"), 2);
+        let agents = count(
+            "SELECT count(*) FROM contributions c JOIN authority_nodes n ON n.agent_id=c.agent_id",
+        );
+        let topics = count(
+            "SELECT count(*) FROM work_subjects s JOIN authority_nodes n ON n.subject_id=s.subject_id",
+        );
+        assert_eq!(agents + topics, 1);
+        assert_eq!(
+            a.get("reconciliation").unwrap(),
+            &json!({
+                "linked_contributions":agents*linked,"linked_subjects":topics*linked,
+                "pending_contributions":contributions,"pending_subjects":subjects,
+                "local_references":{"linked":linked,"already_linked":1-linked,"missing":21}
+            })
+        );
+        assert_eq!(count("SELECT count(*) FROM pragma_foreign_key_check"), 0);
+    }
 }
 
 const ITEMS: &str = "CREATE TABLE items (itemnumber int,biblionumber int,barcode text,homebranch text,holdingbranch text,itype text);";

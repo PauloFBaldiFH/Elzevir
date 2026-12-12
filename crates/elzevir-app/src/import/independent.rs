@@ -2,6 +2,17 @@
 //! Shared review evidence for native import classes.
 use serde::Serialize;
 
+/// Local references in previously imported Works, including those also carrying typed links.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LocalReferenceReview {
+    /// References resolved by this approval.
+    pub linked: usize,
+    /// References already pointing to the selected native record.
+    pub already_linked: usize,
+    /// References without a record in this selection.
+    pub missing: usize,
+}
+
 /// Effect of an authority selection on identified occurrences already in the catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Reconciliation {
@@ -13,6 +24,9 @@ pub struct Reconciliation {
     pub pending_contributions: usize,
     /// Subjects from the same installation still awaiting an authority.
     pub pending_subjects: usize,
+    /// Independent breakdown when a local key column was selected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub local_references: Option<LocalReferenceReview>,
 }
 
 /// Value-free snapshot shown for confirmation.
@@ -26,7 +40,7 @@ pub struct Review {
     pub linked: usize,
     /// Breakdown for authority selections only, excluding newly submitted Works.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reconciliation: Option<Reconciliation>,
+    pub reconciliation: Option<Box<Reconciliation>>,
     /// Source fields retained in the authority document with incomplete semantic projection.
     pub unprojected_fields: usize,
     /// Digest binding the private row projections and native observations.

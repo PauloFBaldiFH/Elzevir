@@ -373,6 +373,9 @@ fn observe(
     records: &[Unit],
     authorities: Option<&Document>,
 ) -> Result<(String, Vec<bool>, usize, usize), String> {
+    if authorities.is_some_and(|a| a.local_reference_source().is_some()) {
+        return Err("finish catalog import before reconciling local authority references".into());
+    }
     let claims = headings::Claims::new(authorities)?;
     let mut pending = 0;
     let mut keys = Identities::default();

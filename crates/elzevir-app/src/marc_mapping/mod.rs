@@ -18,6 +18,8 @@ mod form;
 mod hosts;
 mod instance;
 pub(crate) mod items;
+mod local_authorities;
+pub use local_authorities::LocalOccurrence;
 mod locators;
 mod national;
 mod notes;
