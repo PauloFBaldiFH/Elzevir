@@ -105,6 +105,9 @@ pub enum WriteCommand {
     /// Creates, changes or deletes a label batch (docs/specs/catalog/labels.md, items 54 to
     /// 57).
     LabelBatches(crate::label_batches::LabelBatchCommand),
+    /// Creates, changes or deletes a card batch (docs/specs/circulation/patron-cards.md,
+    /// items 32 to 36).
+    CardBatches(crate::card_batches::CardBatchCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
 }
@@ -270,6 +273,8 @@ pub enum WriteOutput {
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A label batch command succeeded.
     LabelBatches(crate::label_batches::LabelBatchOutput),
+    /// A card batch command succeeded.
+    CardBatches(crate::card_batches::CardBatchOutput),
     /// A budget or fund command succeeded.
     Budgets(crate::budgets::BudgetOutput),
     /// A subscription command succeeded.
@@ -369,6 +374,9 @@ pub enum WriteRefusal {
     /// A label batch command was refused.
     #[error(transparent)]
     LabelBatches(#[from] crate::label_batches::LabelBatchRefusal),
+    /// A card batch command was refused.
+    #[error(transparent)]
+    CardBatches(#[from] crate::card_batches::CardBatchRefusal),
     /// A budget or fund command was refused.
     #[error(transparent)]
     Budgets(#[from] crate::budgets::BudgetChangeRefusal),
@@ -661,6 +669,7 @@ impl WriteCommand {
             Self::SerialAlerts(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::LabelBatches(command) => command.kind(),
+            Self::CardBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
@@ -706,10 +715,13 @@ impl WriteCommand {
             // as `allowed` says (lists.md, item 26).
             // Koha: `borrowers.edit_borrowers` to see and remove a patron's requests
             // (history-and-alerts.md, item 22).
+            // A card batch also passes with circulation, as `allowed` says
+            // (patron-cards.md, item 37).
             Self::Patrons(_)
             | Self::ImportPatrons(_)
             | Self::PatronLists(_)
-            | Self::SerialAlerts(_) => Permission::Patrons,
+            | Self::SerialAlerts(_)
+            | Self::CardBatches(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
@@ -789,7 +801,10 @@ impl WriteCommand {
             return false;
         }
         match self {
-            Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
+            // A card batch shows patrons' names, so it needs what opens their records
+            // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
+            Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
+            | Self::CardBatches(_) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
             }
             // No staff page changes a patron's lists (lists.md, item 26), and only the

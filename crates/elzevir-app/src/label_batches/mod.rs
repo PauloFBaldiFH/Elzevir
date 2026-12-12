@@ -11,6 +11,7 @@
 mod tests;
 
 use std::collections::{BTreeSet, HashSet};
+use std::hash::Hash;
 
 use elzevir_domain::catalog::ItemId;
 use serde::{Deserialize, Serialize};
@@ -157,19 +158,25 @@ pub fn within_limit(has: usize, items: &[ItemId]) -> Result<Vec<ItemId>, LabelBa
 
 /// The description trimmed, none when empty.
 fn description_checked(description: Option<&str>) -> Result<Option<String>, LabelBatchRefusal> {
+    trimmed_description(description).ok_or(LabelBatchRefusal::DescriptionTooLong)
+}
+
+/// A batch's description trimmed (`Some(None)` when empty), or `None` when it is longer
+/// than [`MAX_DESCRIPTION`]; card batches share the rule (patron-cards.md, item 32).
+#[must_use]
+pub fn trimmed_description(description: Option<&str>) -> Option<Option<String>> {
     let trimmed = description.map(str::trim).filter(|text| !text.is_empty());
     match trimmed {
-        Some(text) if text.chars().count() > MAX_DESCRIPTION => {
-            Err(LabelBatchRefusal::DescriptionTooLong)
-        }
-        _ => Ok(trimmed.map(str::to_owned)),
+        Some(text) if text.chars().count() > MAX_DESCRIPTION => None,
+        _ => Some(trimmed.map(str::to_owned)),
     }
 }
 
-/// The entries "Remove duplicates" takes: every entry of an Item after its first, in batch
-/// order (item 57; Koha: `C4::Creators::Batch::remove_duplicates`).
+/// The entries "Remove duplicates" takes: every entry of an Item (or a patron, for card
+/// batches) after its first, in batch order (item 57; Koha:
+/// `C4::Creators::Batch::remove_duplicates`).
 #[must_use]
-pub fn duplicates(entries: &[(EntryId, ItemId)]) -> Vec<EntryId> {
+pub fn duplicates<E: Copy, K: Eq + Hash + Copy>(entries: &[(E, K)]) -> Vec<E> {
     let mut seen = HashSet::new();
     entries
         .iter()
@@ -182,15 +189,15 @@ pub fn duplicates(entries: &[(EntryId, ItemId)]) -> Vec<EntryId> {
 /// Chosen entries side by side move together; one already at the end it moves to stays,
 /// and so do the chosen entries against it.
 #[must_use]
-pub fn moved(order: &[EntryId], chosen: &BTreeSet<EntryId>, direction: Direction) -> Vec<EntryId> {
-    let forward: Vec<EntryId> = match direction {
+pub fn moved<E: Copy + Ord>(order: &[E], chosen: &BTreeSet<E>, direction: Direction) -> Vec<E> {
+    let forward: Vec<E> = match direction {
         Direction::Up => order.to_vec(),
         Direction::Down => order.iter().rev().copied().collect(),
     };
     // Walking towards the end, an unchosen entry waits while the chosen ones after it pass
     // it, then takes its place behind them.
     let mut result = Vec::with_capacity(forward.len());
-    let mut waiting: Option<EntryId> = None;
+    let mut waiting: Option<E> = None;
     for entry in forward {
         if chosen.contains(&entry) {
             result.push(entry);

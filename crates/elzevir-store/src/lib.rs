@@ -25,6 +25,8 @@ mod authority_unused;
 mod authority_works;
 mod automatic_barcodes;
 mod availability;
+mod card_batch_reads;
+mod card_batches;
 mod card_designs;
 mod catalog_settings;
 mod joint_catalog;
