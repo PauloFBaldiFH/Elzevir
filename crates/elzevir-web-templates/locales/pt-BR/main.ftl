@@ -1037,6 +1037,11 @@ label-batch-already-gone = { $count ->
     [one] { $count } entrada já não existia.
    *[other] { $count } entradas já não existiam.
 }
+label-one-title = Etiqueta de um exemplar
+label-one-hint = Para o livro que volta com a lombada gasta: só a etiqueta dele, com o desenho padrão na folha padrão, a partir da posição que você escolher.
+label-one-print = Imprimir etiqueta
+label-one-not-found = Nenhum exemplar tem o código de barras { $barcode }.
+label-one-no-defaults = O desenho de etiqueta padrão ou a folha de etiquetas padrão não pode imprimir. Confira em Desenhos de etiqueta e Folhas.
 label-print-open = Imprimir etiquetas…
 label-print-selected = Imprimir selecionadas
 label-print-title = Imprimir o lote { $number }

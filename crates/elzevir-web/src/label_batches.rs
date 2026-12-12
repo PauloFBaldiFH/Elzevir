@@ -41,6 +41,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(crate::label_batch_entries::routes())
         .merge(crate::label_batch_ways::routes())
         .merge(crate::label_print::routes())
+        .merge(crate::quick_labels::routes())
 }
 
 /// Whether the operator may build and print batches (item 58).
@@ -133,6 +134,10 @@ fn matches(batch: &BatchSummary, filter: &str) -> bool {
 pub(crate) struct ListParams {
     filtro: Option<String>,
     apagado: Option<i64>,
+    /// A barcode the one-Item label did not find (item 66).
+    sem_exemplar: Option<String>,
+    /// A barcode the one-Item label could not print for want of defaults.
+    sem_padroes: Option<String>,
 }
 
 /// `GET /equipe/etiquetas/lotes` (item 58).
@@ -150,16 +155,21 @@ async fn list(
     };
     let t = &state.inner.i18n;
     let filter = params.filtro.unwrap_or_default();
-    let notices = params
+    let mut notices: Vec<Notice> = params
         .apagado
-        .map(|number| {
-            vec![ok(t.get_with(
-                "label-batches-deleted",
-                "number",
-                &number.to_string(),
-            ))]
-        })
-        .unwrap_or_default();
+        .map(|number| ok(t.get_with("label-batches-deleted", "number", &number.to_string())))
+        .into_iter()
+        .collect();
+    if let Some(barcode) = &params.sem_exemplar {
+        notices.push(refused(t.get_with(
+            "label-one-not-found",
+            "barcode",
+            barcode,
+        )));
+    }
+    if params.sem_padroes.is_some() {
+        notices.push(refused(t.get("label-one-no-defaults")));
+    }
     render(&StaffLabelBatches {
         t,
         tabs: tabs(t, &session, LIST),
@@ -170,6 +180,10 @@ async fn list(
             .filter(|batch| matches(batch, &filter))
             .map(|batch| row(&state, t, batch))
             .collect(),
+        one_barcode: params
+            .sem_exemplar
+            .or(params.sem_padroes)
+            .unwrap_or_default(),
         filter,
     })
 }
