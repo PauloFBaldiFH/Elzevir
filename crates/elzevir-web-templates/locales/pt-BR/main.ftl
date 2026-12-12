@@ -5287,6 +5287,30 @@ item-batches-refusals-in-transit = { $count ->
     [one] 1 em trânsito
    *[other] { $count } em trânsito
 }
+item-batches-delete-empty = Também apagar registros que ficarem sem exemplares
+item-batches-delete-empty-hint = Um registro cujo último exemplar esta lista apaga também sai, com a obra dele quando nada mais resta dela. Um registro com assinatura, ligado como hospedeiro ou parte, com depósito no repositório ou apontado por outra descrição é mantido, e o resultado diz por quê.
+item-batches-records = Registros que ficaram sem exemplares
+item-batches-record = Registro
+item-batches-record-detail = O que aconteceu
+item-batches-records-deleted-count = { $count ->
+    [0] 0 registros apagados
+    [one] 1 registro apagado
+   *[other] { $count } registros apagados
+}
+item-batches-records-kept-count = { $count ->
+    [0] 0 registros mantidos
+    [one] 1 registro mantido
+   *[other] { $count } registros mantidos
+}
+item-batches-records-summary = { $deleted }, { $kept }
+item-batches-record-deleted = Apagado
+item-batches-record-deleted-detail = Guardado entre os registros apagados, com o MARC.
+item-batches-record-work-deleted = Guardado entre os registros apagados, com o MARC. A obra dele também saiu, porque nada mais restava dela.
+item-batches-record-kept = Mantido
+item-batches-keep-subscription = Tem uma assinatura
+item-batches-keep-host-or-part = É hospedeiro de partes ou parte de outro registro
+item-batches-keep-deposit = Tem um depósito no repositório digital
+item-batches-keep-linked = Outra descrição aponta para este registro
 
 capture-photos-open = Ler fotografias
 capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.
