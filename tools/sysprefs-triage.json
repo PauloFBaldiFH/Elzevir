@@ -2347,8 +2347,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "opacSerialDefaultTab": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "fixo",
+      "nota": "The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12)."
     },
     "OPACSerialIssueDisplayCount": {
       "destino": "fora-v1",
@@ -3266,8 +3266,8 @@
       "nota": "Serials are outside v1."
     },
     "SubscriptionHistory": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "fixo",
+      "nota": "The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12)."
     },
     "SubscriptionLog": {
       "destino": "fixo",

@@ -35,6 +35,7 @@
     {% if !subscription.latest.is_empty() %}<h4>{{ subscription.latest_text }}</h4>{% let rows = subscription.latest.clone() %}{% let ticks = false %}{% include "staff_issue_table.html" %}{% endif %}
   </section>
   {% endfor %}
+  <p class="record-subscriptions-more"><a href="/record/{{ id }}/issues">{{ t.get("opac-subscriptions-more") }}</a></p>
 </section>{% endif %}
 {% if let Some(url) = deposit_url %}<section class="record-items record-files">
   <div class="record-items-head">
