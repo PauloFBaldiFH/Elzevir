@@ -172,6 +172,25 @@ opac-subscription-latest = { $count ->
     [one] The latest issue
    *[other] The { $count } latest issues
 }
+opac-subscriptions-more = More details: every issue by year
+opac-serial-issues-title = Issues
+opac-serial-issues-back = Back to the record
+opac-serial-issues-summary = Subscriptions in short
+opac-serial-issues-by-year = Every issue by year
+opac-serial-issues-none = No issue has a date yet.
+opac-serial-issues-count = { $count ->
+    [one] one issue
+   *[other] { $count } issues
+}
+opac-serial-issues-note = Note
+opac-serial-issues-started = The first subscription was started on
+opac-serial-issues-ended = The subscription ended on
+opac-serial-issues-available = Available issues
+opac-serial-issues-unavailable = Unavailable issues
+opac-serial-issues-history-note = Issues summary
+opac-serial-issues-date = Date
+opac-serial-issues-received = Date received
+opac-serial-issues-subscription = Subscription
 opac-record-no-files = No files are currently available for download.
 opac-record-file-label = File
 opac-record-file-role = Role

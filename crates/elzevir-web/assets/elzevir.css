@@ -1996,6 +1996,14 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 /* An Instance's subscriptions (docs/specs/serials/history-and-alerts.md, item 9): wide
    enough for the issue table, scrolling under its Close button. */
 .move-dialog:has(.instance-subscriptions) { width: min(860px, calc(100vw - 32px)); max-height: min(90dvh, 48rem); overflow-y: auto; }
+/* Every issue by year on the OPAC (item 11): the newest year open, the others folded. */
+main:has(.opac-serial-issues) { max-width: 72rem; }
+@media (min-width: 40.01rem) { .serial-year-issues { min-width: 52rem; } }
+/* On a phone, where rows become cards, an empty cell would leave a bare label. */
+@media (max-width: 40rem) { .serial-year-issues td:empty { display: none; } }
+.serial-year { margin: 0 0 10px; }
+.serial-year > summary { cursor: pointer; padding: 6px 0; font-weight: 650; }
+.record-subscriptions-more { margin: 4px 0 0; }
 /* The same subscription on the OPAC record (item 10). */
 .instance-subscription, .record-subscription { min-width: 0; margin: 0 0 16px; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); }
 .instance-subscription h3, .record-subscription h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 1rem; }

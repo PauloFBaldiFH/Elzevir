@@ -2357,6 +2357,26 @@ opac-subscription-latest = { $count ->
     [one] O último fascículo
    *[other] Os { $count } últimos fascículos
 }
+opac-subscriptions-more = Mais detalhes: todos os fascículos por ano
+opac-serial-issues-title = Fascículos
+opac-serial-issues-back = Voltar ao registro
+opac-serial-issues-summary = Resumo das assinaturas
+opac-serial-issues-by-year = Todos os fascículos por ano
+opac-serial-issues-none = Nenhum fascículo tem data ainda.
+opac-serial-issues-count = { $count ->
+    [0] nenhum fascículo
+    [one] um fascículo
+   *[other] { $count } fascículos
+}
+opac-serial-issues-note = Nota
+opac-serial-issues-started = A primeira assinatura começou em
+opac-serial-issues-ended = A assinatura terminou em
+opac-serial-issues-available = Fascículos disponíveis
+opac-serial-issues-unavailable = Fascículos indisponíveis
+opac-serial-issues-history-note = Resumo da coleção
+opac-serial-issues-date = Data
+opac-serial-issues-received = Data de recebimento
+opac-serial-issues-subscription = Assinatura
 opac-record-no-files = Nenhum arquivo está disponível para download no momento.
 opac-record-file-label = Arquivo
 opac-record-file-role = Função

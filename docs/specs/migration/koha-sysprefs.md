@@ -935,9 +935,9 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SerialsSearchResultsLimit` | (empty) | Outside v1: Serials are outside v1. |
 | `StaffSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
 | `SubscriptionDuplicateDroppedInput` | (empty) | Outside v1: Serials are outside v1. |
-| `SubscriptionHistory` | `simplified` | Outside v1: Serials are outside v1. |
+| `SubscriptionHistory` | `simplified` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
 | `makePreviousSerialAvailable` | `0` | **`[serials] previous_issue_loanable`**. See docs/specs/serials/receiving.md, item 23. |
-| `opacSerialDefaultTab` | `subscriptions` | Outside v1: Serials are outside v1. |
+| `opacSerialDefaultTab` | `subscriptions` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
 
 ## Staff interface
 

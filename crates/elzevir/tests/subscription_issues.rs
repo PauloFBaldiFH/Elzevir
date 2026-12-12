@@ -1189,3 +1189,99 @@ fn the_opac_record_shows_its_subscriptions_without_what_is_for_staff() {
     assert_status(&plain, 200);
     assert!(!plain.contains("record-subscriptions"), "{plain}");
 }
+
+#[test]
+fn the_opac_issues_page_sums_up_the_subscription_and_lists_every_issue_by_year() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let instance = instance_of(data.path(), id);
+    let other = unsubscribed(data.path());
+    // An issue of the year before, and one with no date at all, which the page leaves out
+    // as Koha drops its `manage` group (history-and-alerts.md, item 11).
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO serial_issues (subscription_id, status, planned, published,
+                 value_x, value_y, value_z, number)
+             VALUES ({0}, 'arrived', '2025-12-15', '2025-12-15', 6, 0, 0, 'No. 6'),
+                    ({0}, 'not_issued', NULL, NULL, 99, 0, 0, 'No. 99');",
+            id.0
+        ))
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let record = request(address, "GET", &format!("/record/{instance}"), "", "");
+    let issues_url = format!("/record/{instance}/issues");
+    assert!(
+        record.contains(&format!("href=\"{issues_url}\"")),
+        "{record}"
+    );
+    let page = request(address, "GET", &issues_url, "", "");
+    assert_status(&page, 200);
+    assert!(page.contains("Revista Fictícia de Letras"), "{page}");
+    // The summary (Koha's simplified view).
+    let summary = page.split_once("Every issue by year").unwrap().0;
+    for shown in [
+        "<h3>Central</h3>",
+        "The first subscription was started on",
+        "Available issues",
+        "<dd>No. 7; No. 9; No. 10</dd>",
+        "Unavailable issues",
+        "<dd>No. 8</dd>",
+    ] {
+        assert!(summary.contains(shown), "{shown}: {summary}");
+    }
+    // Every issue by year (Koha's full view): the newest year open, the others folded.
+    let years = page.split_once("Every issue by year").unwrap().1;
+    let (before_older, year_2025) = years.split_once("<summary>2025").unwrap();
+    let year_2026 = before_older.split_once("<summary>2026").unwrap().1;
+    assert!(
+        years.contains("<details class=\"serial-year\" open>\n    <summary>2026"),
+        "{years}"
+    );
+    assert!(
+        years.contains("<details class=\"serial-year\">\n    <summary>2025"),
+        "{years}"
+    );
+    let positions: Vec<_> = ["No. 11", "No. 10", "No. 9", "No. 8", "No. 7"]
+        .iter()
+        .map(|number| year_2026.find(&format!(">{number}<")).unwrap())
+        .collect();
+    assert!(
+        positions.windows(2).all(|pair| pair[0] < pair[1]),
+        "{year_2026}"
+    );
+    // The "published on" text stands for the date when there is one.
+    assert!(year_2026.contains(">março de 2026<"), "{year_2026}");
+    assert!(year_2025.contains(">No. 6<"), "{year_2025}");
+    assert!(!page.contains("No. 99"), "{page}");
+    // One subscription: no column names it.
+    assert!(!years.contains(">Subscription<"), "{years}");
+    // A record with no subscription, or none at all, has no issues page (item 13).
+    for missing in [
+        format!("/record/{}/issues", other.0),
+        "/record/9999/issues".to_owned(),
+    ] {
+        assert_status(&request(address, "GET", &missing, "", ""), 404);
+    }
+}
+
+#[test]
+fn a_record_the_opac_hides_shows_neither_its_subscriptions_nor_its_issues() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let instance = instance_of(data.path(), id);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE instances SET opac_hidden = 1 WHERE id = ?1",
+            [instance],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    for path in [
+        format!("/record/{instance}"),
+        format!("/record/{instance}/issues"),
+    ] {
+        assert_status(&request(address, "GET", &path, "", ""), 404);
+    }
+}
