@@ -1420,9 +1420,9 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
 fn deletion_output(
     deletion: &elzevir_app::item_deletion::ItemDeletion,
 ) -> elzevir_app::catalog::CatalogOutput {
-    use elzevir_app::item_deletion::{DeleteRefusal, DeletedOutcome, DeletedResult};
-    elzevir_app::catalog::CatalogOutput::ItemsDeleted(
-        deletion
+    use elzevir_app::item_deletion::{DeleteRefusal, DeletedList, DeletedOutcome, DeletedResult};
+    elzevir_app::catalog::CatalogOutput::ItemsDeleted(DeletedList {
+        items: deletion
             .items
             .iter()
             .map(|&item| DeletedOutcome {
@@ -1436,7 +1436,8 @@ fn deletion_output(
                 },
             })
             .collect(),
-    )
+        records: Vec::new(),
+    })
 }
 
 /// Every Item of a list change, changed in the fields it sets, on Instance 1.
