@@ -18,10 +18,10 @@ const MAX_SMALL_ROWS: usize = 100_000;
 const MAX_CONTENT_HTML_BYTES: usize = 16 * 1024 * 1024;
 /// Most bytes of news and page texts read from one dump, all together.
 const MAX_CONTENTS_HTML_BYTES: usize = 256 * 1024 * 1024;
-/// Most bytes of one cover image: `cover_images.imagefile` is a `mediumblob`
-/// (covers.md, item 14).
+/// Most bytes of one cover or card image: `cover_images.imagefile` and
+/// `creator_images.imagefile` are `mediumblob`s (covers.md, item 14).
 const MAX_COVER_IMAGE_BYTES: usize = 16 * 1024 * 1024;
-/// Most bytes of cover images read from one dump, all together.
+/// Most bytes of cover and card images read from one dump, all together.
 const MAX_COVER_IMAGES_BYTES: usize = 512 * 1024 * 1024;
 
 /// The columns kept of `uploaded_files` (deposit.md, item 28).
@@ -358,6 +358,8 @@ pub(super) enum Table {
     LabelLayouts,
     /// `creator_batches`, the label and card batches (labels.md, item 67).
     LabelBatches,
+    /// `creator_images`, the images of card layouts (patron-cards.md, item 28).
+    LibraryImages,
     /// `virtualshelves`, the lists (lists.md, item 30).
     Lists,
     /// `virtualshelfcontents`, their titles.
@@ -403,7 +405,8 @@ const PRINT_PROFILES: &[&str] = &[
 ];
 
 /// The columns of `creator_layouts` the switch reads (labels.md, item 50): `units` and
-/// `start_label` are not brought, and `layout_xml` is the card layouts' (part d).
+/// `start_label` are not brought, and `layout_xml` is the card layouts' (patron-cards.md,
+/// item 29), whose unit it holds.
 const LABEL_LAYOUTS: &[&str] = &[
     "layout_id",
     "barcode_type",
@@ -418,6 +421,7 @@ const LABEL_LAYOUTS: &[&str] = &[
     "callnum_split",
     "text_justify",
     "format_string",
+    "layout_xml",
     "creator",
 ];
 
@@ -732,6 +736,7 @@ impl Table {
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
             Self::LabelBatches => LABEL_BATCHES,
+            Self::LibraryImages => &["image_id", "image_name", "imagefile"],
             Self::Lists => LISTS,
             Self::ListEntries => &["shelfnumber", "biblionumber", "dateadded", "borrowernumber"],
             Self::ListShares => &[
@@ -781,6 +786,7 @@ impl Table {
                 | Self::PrintTemplates
                 | Self::PrintProfiles
                 | Self::LabelLayouts
+                | Self::LibraryImages
         )
     }
 
@@ -814,6 +820,7 @@ impl Table {
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
             Self::LabelBatches => "label_id",
+            Self::LibraryImages => "image_id",
             Self::Lists | Self::ListEntries => "shelfnumber",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
@@ -977,6 +984,7 @@ impl Target for KohaTables {
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
             "creator_batches" => Some(Table::LabelBatches),
+            "creator_images" => Some(Table::LibraryImages),
             "virtualshelves" => Some(Table::Lists),
             "virtualshelfcontents" => Some(Table::ListEntries),
             "virtualshelfshares" => Some(Table::ListShares),
@@ -1010,8 +1018,8 @@ impl Target for KohaTables {
     }
 
     fn max_value_bytes(&self, column: &'static str) -> usize {
-        // Of the kept columns, only `additional_contents_localizations` has `content` and
-        // only `cover_images` has `imagefile`.
+        // Of the kept columns, only `additional_contents_localizations` has `content`, and
+        // `imagefile` is the image of `cover_images` or `creator_images`.
         match column {
             "content" => MAX_CONTENT_HTML_BYTES,
             "imagefile" => MAX_COVER_IMAGE_BYTES,
@@ -1065,7 +1073,7 @@ impl Target for KohaTables {
                 });
             }
         }
-        if table == Table::CoverImages {
+        if matches!(table, Table::CoverImages | Table::LibraryImages) {
             let bytes = cells
                 .iter()
                 .find(|(column, _)| *column == "imagefile")
@@ -1075,7 +1083,7 @@ impl Target for KohaTables {
             if self.cover_images > MAX_COVER_IMAGES_BYTES {
                 return Err(DumpError {
                     offset,
-                    problem: DumpProblem::Limit("bytes of cover images"),
+                    problem: DumpProblem::Limit("bytes of images"),
                 });
             }
         }
