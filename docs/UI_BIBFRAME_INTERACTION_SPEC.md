@@ -438,6 +438,12 @@ Specified now to be enabled as soon as the draft source port exists (Paulo's dec
    - description and classification standards (RDA or AACR2, CDD edition, the library's Cutter table such as PHA) and the library's permanent instruction.
 7. **Photos**: use and discard them in the request, except the cover, which may become the Instance cover (§6.4) if the cataloger approves.
 
+For the initial [photographic intake](specs/catalog/ai-proposals.md#staff-photographic-intake),
+a cataloger opens the photo station inside a new family and reviews the
+transcribed title, contributors and ISBNs. Back returns focus to the opener.
+Discard releases only the reading. Edition selection and final approval
+are separate operations.
+
 ## 18. Catalog ↔ Patrons boundary and checkout
 
 Catalog and patron sit on opposite sides of a visual **boundary** on the catalog's right edge. The boundary is enforced **on the server** as well as in CSS.

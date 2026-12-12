@@ -5201,6 +5201,16 @@ item-batches-refusals-in-transit = { $count ->
    *[other] { $count } em trânsito
 }
 
+capture-photos-open = Ler fotografias
+capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.
+capture-photos-files = Selecione de 1 a 3 imagens JPEG, até 2 MiB por imagem e 4 MiB no total
+capture-photos-read = Enviar para transcrição
+capture-photos-wait = Abrindo a transcrição…
+capture-photos-result = Transcrição das fotografias
+capture-photos-invalid = Confira se as imagens estão legíveis, em JPEG e dentro dos limites de tamanho.
+capture-photos-failed = Não foi possível obter a transcrição. Reabra o painel para conferir se há um resultado antes de enviar novamente.
+capture-photos-busy = Há outra leitura em andamento. Tente novamente em instantes.
+capture-photos-discard = Descartar transcrição
 capture-review-title = Revisar captura bibliográfica
 capture-matches = Edições do catálogo com ISBNs correspondentes
 capture-distinct = Revisei as correspondências e quero criar uma edição distinta.

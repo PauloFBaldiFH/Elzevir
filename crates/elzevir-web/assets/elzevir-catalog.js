@@ -4,6 +4,7 @@
 // The bar's toggles hide the Hub and Authorities columns; the choice is a per-viewer
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
+import { closePhotos, photoAction } from "/static/elzevir-capture.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
 function storedHidden(name) {
@@ -1212,7 +1213,7 @@ document.addEventListener("submit", (event) => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.classList.contains("record-form")) return;
   event.preventDefault();
-  submitForm(form);
+  if (!form.querySelector(".photo-station:not([hidden])")) submitForm(form);
 });
 
 document.addEventListener("click", (event) => {
@@ -1293,6 +1294,14 @@ document.addEventListener("click", (event) => {
         form.querySelector(".form-discard").hidden = true;
         form.querySelector("input, textarea, select")?.focus();
         break;
+      case "photo-open":
+      case "photo-read":
+      case "photo-discard":
+        photoAction(form, action.dataset.action);
+        break;
+      case "photo-back":
+        closePhotos(form);
+        break;
       case "draft-open":
         toggleStation(form, true);
         break;
@@ -1342,6 +1351,13 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   const form = event.target instanceof Element ? event.target.closest(".record-form") : null;
   if (!form) return;
+  if (form.querySelector(".photo-station:not([hidden])")) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closePhotos(form);
+    }
+    return;
+  }
   if (stationOpen(form) && (event.key === "Escape" || event.key === "Enter")) {
     // The station is passing: Esc goes back to the form, Enter searches (items 2 and 3).
     if (event.key === "Enter" && !event.target.closest(".draft-query input")) return;

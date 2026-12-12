@@ -278,6 +278,7 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    photos: Option<Arc<capture_station::Photos>>,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
@@ -390,6 +391,7 @@ impl AppState {
     ) -> Self {
         Self {
             imports: None,
+            photos: None,
             capture_writer: None,
             repository: None,
             desk: None,
