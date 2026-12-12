@@ -112,6 +112,7 @@ fn spec(name: &str, kind: FieldKind) -> PatronFieldSpec {
         category: None,
         opac_shown: false,
         searchable: true,
+        printed_on_cards: false,
     }
 }
 
@@ -647,4 +648,25 @@ fn the_opac_account_shows_only_the_fields_marked_for_it() {
         .map(|line| (line.name.as_str(), line.value.as_str()))
         .collect();
     assert_eq!(lines, [("Shift", "Evening")]);
+}
+
+#[test]
+fn printed_on_cards_is_kept_and_starts_off() {
+    let library = library();
+    let field = create(&library, spec("Turma", FieldKind::Text));
+    assert!(!stored(&library, field).printed_on_cards);
+    let printed = PatronFieldSpec {
+        printed_on_cards: true,
+        ..spec("Turma", FieldKind::Text)
+    };
+    update(&library, field, printed).unwrap();
+    assert!(stored(&library, field).printed_on_cards);
+    // With no design printing it, it may be turned off and the field deleted.
+    update(&library, field, spec("Turma", FieldKind::Text)).unwrap();
+    assert!(!stored(&library, field).printed_on_cards);
+    submit(
+        &library.store,
+        PatronCommand::ChangeField(Box::new(FieldChange::Delete(field))),
+    )
+    .unwrap();
 }

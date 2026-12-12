@@ -69,6 +69,10 @@ pub struct PatronFieldSpec {
     pub opac_shown: bool,
     /// Whether the staff patron search finds patrons by it.
     pub searchable: bool,
+    /// Whether card designs may print it (spec, item 1; patron-cards.md, item 15). Koha
+    /// has no such setting, so it is off for every field the switch brings.
+    #[serde(default)]
+    pub printed_on_cards: bool,
 }
 
 /// One change to the additional fields.
@@ -225,6 +229,7 @@ mod tests {
             category: None,
             opac_shown: false,
             searchable: true,
+            printed_on_cards: false,
         }
     }
 

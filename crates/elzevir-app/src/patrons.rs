@@ -456,6 +456,13 @@ pub enum PatronRefusal {
     /// Patrons hold values for the field, so it stays.
     #[error("patrons hold values for this field")]
     FieldInUse,
+    /// Card designs print the field, so it stays printed on cards and is not deleted
+    /// (patron-cards.md, item 15).
+    #[error("{designs} card designs print this field")]
+    FieldPrintedOnCards {
+        /// How many card designs print it.
+        designs: u32,
+    },
     /// No such field, or an option of another field.
     #[error("no such patron field")]
     UnknownField,
@@ -534,6 +541,7 @@ impl PatronRefusal {
             Self::FieldHasShared => "patron-field-error-shared",
             Self::FieldOptionInUse => "patron-field-error-option-in-use",
             Self::FieldInUse => "patron-field-error-in-use",
+            Self::FieldPrintedOnCards { .. } => "patron-field-error-printed-on-cards",
             Self::UnknownField => "patron-field-error-unknown",
             Self::DueNoticeDays => "due-notices-error-days",
             Self::DueNoticeDigest => "due-notices-error-digest",

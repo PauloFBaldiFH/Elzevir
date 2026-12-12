@@ -375,7 +375,13 @@ fn additional_fields_are_defined_by_who_manages_patrons() {
     let page = request(address, "GET", "/equipe/leitores/campos", &lei, "");
     assert!(page.contains("value=\"Shift\"") && page.contains("value=\"Evening\""));
     assert!(page.contains("name=\"unique\" value=\"1\" checked"));
-    let empty = post("action=create&name=Grade&kind=list&category=0");
+    // A field is not printed on cards until the library says so (patron-cards.md, item 15).
+    assert!(!page.contains("name=\"printed_on_cards\" value=\"1\" checked"));
+    let printed = post("action=create&name=Grade&kind=text&category=0&printed_on_cards=1");
+    assert_status(&printed, 303);
+    let page = request(address, "GET", "/equipe/leitores/campos", &lei, "");
+    assert!(page.contains("name=\"printed_on_cards\" value=\"1\" checked"));
+    let empty = post("action=create&name=Level&kind=list&category=0");
     assert_status(&empty, 422);
     assert!(empty.contains("1 to 200 options"));
     let same_name = post("action=create&name=Shift&kind=text&category=0");
