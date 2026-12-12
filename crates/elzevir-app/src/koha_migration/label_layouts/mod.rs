@@ -76,8 +76,9 @@ const ITEM_TOKENS: [(&str, Part); 3] = [
     ("barcode", Part::Barcode),
 ];
 
-/// The part a Koha token reads, if any.
-fn part_of(token: &str) -> Option<Part> {
+/// The part a Koha token reads, if any (item 51).
+#[must_use]
+pub fn koha_token_part(token: &str) -> Option<Part> {
     TOKENS
         .iter()
         .chain(&ITEM_TOKENS)
@@ -315,7 +316,7 @@ fn field_parts(field: &str) -> Field {
         title: field == "title",
         ..Field::default()
     };
-    let push = |read: &mut Field, word: &str| match part_of(word) {
+    let push = |read: &mut Field, word: &str| match koha_token_part(word) {
         Some(part) => read.parts.push(part),
         None => read.unknown.push(word.to_owned()),
     };
