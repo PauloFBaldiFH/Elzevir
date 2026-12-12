@@ -7,6 +7,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 - **9.6a**: a list of barcodes, the change of its Items and a report per barcode (items 1 to 21), in three parts: a1 the list, the report and the catalog fields (items 1 to 14); a2 the statuses, by the circulation rules (items 15 to 18); a3 the Item notes (items 19 to 21).
 - **9.6b**: deleting the Items of a list (items 22 to 33), in two parts: b1 the Items, with Koha's refusals and a record of what was deleted (items 22 to 30); b2 the Instances left without Items (items 31 to 33).
 - **9.6c**: several copies at once, with incremented barcodes (items 34 to 38).
+- **9.6d**: Koha's other automatic barcode formats (`annual`, `hbyymmincr`, `EAN13`), chosen on a staff screen, and the automatic barcode for Items saved without one, in [automatic barcodes](automatic-barcodes.md) (planned on 2026-12-12).
 - Each part ends with its proof on the oracle (item 39) and its screen in the real binary, on desktop and phone, in light and dark.
 
 ## 1. Behavior
@@ -165,6 +166,6 @@ Parity is required for which Items a batch changes, the reasons a deletion is re
 ## 6. Out of this version
 
 - Koha's regular expressions on any field, beyond "Add to the end" for the notes (item 21).
-- Koha's other `autoBarcode` formats (`annual`, `hbyymmincr`, `EAN13`) and barcodes made without a starting one.
+- Koha's other `autoBarcode` formats (`annual`, `hbyymmincr`, `EAN13`) and barcodes made without a starting one: planned as part d, in [automatic barcodes](automatic-barcodes.md).
 - Changing the barcodes themselves in a batch.
 - Deleting serial issues with their Items (Koha: `del_serial_issues`); an Item of a received issue is refused until Phase 10 says what to do with it.
