@@ -37,6 +37,7 @@ mod batch;
 mod biblivre;
 mod board;
 mod budgets;
+mod cached;
 mod calendar;
 mod capture_confirmation;
 mod capture_lookup;

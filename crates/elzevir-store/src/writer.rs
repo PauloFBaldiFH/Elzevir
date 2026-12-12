@@ -8,6 +8,7 @@ use rusqlite::{Connection, Transaction, params};
 use serde::Serialize;
 use tokio::sync::oneshot;
 
+use crate::cached::CachedStatements;
 use crate::{CommandFailed, StoreConfig, StoreError, SubmitError};
 
 /// Applies typed commands to the database. Implemented once per application, by the layer
@@ -75,7 +76,7 @@ impl WriteTx<'_> {
     /// Fails if `payload` cannot be serialized or the insert fails.
     pub fn emit_effect(&self, kind: &str, payload: &impl Serialize) -> Result<(), StoreError> {
         let payload = serde_json::to_string(payload)?;
-        self.connection.execute(
+        self.connection.execute_cached(
             "INSERT INTO effect_outbox (audit_seq, kind, payload) VALUES (?1, ?2, ?3)",
             params![self.audit_seq, kind, payload],
         )?;
@@ -143,6 +144,7 @@ impl<H: CommandHandler> WriterHandle<H> {
         config: &StoreConfig,
         handler: H,
     ) -> Result<Self, StoreError> {
+        connection.set_prepared_statement_cache_capacity(crate::cached::WRITER_STATEMENTS);
         let (queue, requests) = mpsc::sync_channel(config.queue_capacity.get());
         let max_batch = config.max_batch.get();
         let thread = std::thread::Builder::new()
@@ -220,7 +222,7 @@ fn run<H: CommandHandler>(
         commit_batch(&mut connection, &mut handler, batch);
     }
     connection.execute_batch("PRAGMA optimize;")?;
-    let busy = connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+    let busy = connection.query_row_cached("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
         row.get::<_, i32>(0)
     })?;
     if busy == 0 {

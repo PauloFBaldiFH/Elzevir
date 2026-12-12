@@ -15,6 +15,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
+use crate::cached::CachedStatements;
 use crate::schema::PARTS_VERSION;
 use crate::statements::read_statements;
 use crate::writer::WriteTx;
@@ -153,7 +154,7 @@ pub(crate) fn refresh(
     instance: i64,
     statements: &[Statement],
 ) -> Result<(), StoreError> {
-    let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let version: i64 = connection.query_row_cached("PRAGMA user_version", [], |row| row.get(0))?;
     if version < PARTS_VERSION {
         return Ok(());
     }
@@ -177,7 +178,7 @@ pub(crate) fn refresh(
         for owner in owners {
             let moved = relink(connection, side, owner)?;
             if moved.changed {
-                connection.execute(
+                connection.execute_cached(
                     "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
                     params![owner],
                 )?;
@@ -230,12 +231,12 @@ fn set_number(
     instance: i64,
     own: Option<&ControlNumber>,
 ) -> Result<(), StoreError> {
-    connection.execute(
+    connection.execute_cached(
         "DELETE FROM control_numbers WHERE instance_id = ?1",
         params![instance],
     )?;
     if let Some(own) = own {
-        connection.execute(
+        connection.execute_cached(
             "INSERT INTO control_numbers (instance_id, number, agency) VALUES (?1, ?2, ?3)",
             params![
                 instance,
@@ -254,7 +255,7 @@ fn index(
     owner: i64,
     statements: &[Statement],
 ) -> Result<(), StoreError> {
-    connection.execute(side.delete_keys(), params![owner])?;
+    connection.execute_cached(side.delete_keys(), params![owner])?;
     let mut insert = connection.prepare_cached(side.insert_key())?;
     for (entry, keys) in (0_i64..).zip(side.keys(statements)) {
         for (rank, key) in (0_i64..).zip(keys) {
@@ -283,7 +284,7 @@ struct Relinked {
 /// linked by an earlier entry, or would make an Instance part of itself (item 4).
 fn relink(connection: &Connection, side: Side, owner: i64) -> Result<Relinked, StoreError> {
     let before = links(connection, side, owner)?;
-    connection.execute(side.delete_links(), params![owner])?;
+    connection.execute_cached(side.delete_links(), params![owner])?;
     let mut chosen = BTreeSet::new();
     for (entry, keys) in entry_keys(connection, side, owner)? {
         let target = resolve(&keys, |number, agency| find(connection, number, agency))?;
@@ -295,7 +296,7 @@ fn relink(connection: &Connection, side: Side, owner: i64) -> Result<Relinked, S
             continue;
         }
         chosen.insert(target);
-        connection.execute(side.insert_link(), params![owner, entry, target])?;
+        connection.execute_cached(side.insert_link(), params![owner, entry, target])?;
     }
     let after = links(connection, side, owner)?;
     let targets = |links: &[(i64, i64)]| -> BTreeSet<i64> {
@@ -329,7 +330,7 @@ fn queue_reindex(connection: &Connection, parts: &BTreeSet<i64>) -> Result<(), S
 /// Queues every part of `host` for the index, by either field: a change to its title
 /// changes theirs (item 25).
 pub(crate) fn reindex_parts(tx: &WriteTx<'_>, host: InstanceId) -> Result<(), StoreError> {
-    tx.connection().execute(
+    tx.connection().execute_cached(
         "INSERT INTO effect_outbox (audit_seq, kind, payload)
          SELECT ?1, ?2, json_object('instance', part_id)
          FROM (SELECT part_id FROM instance_hosts WHERE host_id = ?3
