@@ -2585,6 +2585,10 @@ fn check_inventory_templates(
     assert!(!choices.contains("template=withdrawn"));
     assert!(chooser(analyst).contains("template=withdrawn"));
     assert_status(&chooser(cataloguer), 403);
+    assert_status(&get("template=subjects", cataloguer), 403);
+    let subjects = get("template=subjects", designer);
+    assert_status(&subjects, 200);
+    assert!(subjects.contains("Catalog subjects") && subjects.contains("has_assignments"));
     let holding = get("template=holding_branch&branch=2", designer);
     assert_status(&holding, 200);
     assert!(holding.contains("Items by holding branch"));
@@ -2978,7 +2982,12 @@ fn check_full_inventory_exports(
     for format in ["csv", "tsv", "json"] {
         assert_status(&run(format, "mode=sql"), 400);
     }
+    let subjects = r#"definition={"version":9,"columns":["subject_id"]}"#;
+    let response = run("json", subjects);
+    assert_status(&response, 200);
+    assert!(response.contains(r#""scope":"full_subjects""#));
     db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
+    assert_status(&run("json", subjects), 403);
     for format in ["csv", "tsv", "json"] {
         assert_status(&run(format, ""), 403);
     }

@@ -4,6 +4,7 @@
 //! changing the record's cached body.
 
 use axum::extract::{Path, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use elzevir_app::serial_issues::Issue;
 use elzevir_app::subscription_views::{issues_by_year, latest_issues};
@@ -18,14 +19,20 @@ use elzevir_web_templates::{
 use super::history::period;
 use super::instance_subscriptions::{Found, Ports, Read, read};
 use super::issues::{issue_number, issue_row, list_text, state_class, state_label};
+use super::opac_alerts::{Offers, Reader};
 use crate::opac::{not_found, unavailable};
+use crate::patron_login::no_store;
 use crate::patrons::shown;
 use crate::{AppState, render};
 
-/// The subscriptions of `id` as the OPAC shows them, oldest first; none when the server
-/// keeps no subscriptions or they cannot be read, so the record still draws, as with
-/// unreadable covers. The caller shows only a record the OPAC shows (item 13).
-pub(crate) fn record_subscriptions(state: &AppState, id: InstanceId) -> Vec<OpacSubscriptionView> {
+/// The subscriptions of `id` as the OPAC shows them to `reader`, oldest first; none when
+/// the server keeps no subscriptions or they cannot be read, so the record still draws, as
+/// with unreadable covers. The caller shows only a record the OPAC shows (item 13).
+pub(crate) fn record_subscriptions(
+    state: &AppState,
+    id: InstanceId,
+    reader: Reader,
+) -> Vec<OpacSubscriptionView> {
     let Some(ports) = Ports::of(state) else {
         return Vec::new();
     };
@@ -33,16 +40,37 @@ pub(crate) fn record_subscriptions(state: &AppState, id: InstanceId) -> Vec<Opac
     let Ok(Some(found)) = read(state, &ports, id) else {
         return Vec::new();
     };
+    let offers = Offers::read(state, reader, subscriptions_of(&found));
+    let back = format!("/record/{}", id.0);
     found
         .subscriptions
         .iter()
-        .map(|subscription| view(state, &found, subscription))
+        .map(|subscription| {
+            view(
+                state,
+                &found,
+                subscription,
+                offers.offer(&subscription.subscription, &back),
+            )
+        })
         .collect()
 }
 
+/// The subscriptions `found` holds.
+fn subscriptions_of(
+    found: &Found,
+) -> impl Iterator<Item = &elzevir_app::subscriptions::Subscription> {
+    found.subscriptions.iter().map(|read| &read.subscription)
+}
+
 /// One subscription: what Koha's `opac-detail.pl` tab shows, without the staff note, the
-/// history's staff note and the received list.
-fn view(state: &AppState, found: &Found, read: &Read) -> OpacSubscriptionView {
+/// history's staff note and the received list, and its alert button (item 20).
+fn view(
+    state: &AppState,
+    found: &Found,
+    read: &Read,
+    alert: Option<elzevir_web_templates::AlertOffer>,
+) -> OpacSubscriptionView {
     let t = &state.inner.i18n;
     let subscription = &read.subscription;
     let draft = &subscription.draft;
@@ -71,6 +99,7 @@ fn view(state: &AppState, found: &Found, read: &Read) -> OpacSubscriptionView {
             &[("count", u64::try_from(latest.len()).unwrap_or(u64::MAX))],
         ),
         latest,
+        alert,
     }
 }
 
@@ -124,33 +153,50 @@ fn read_issues(state: &AppState, id: InstanceId) -> Result<Option<Found>, ()> {
     Ok(read(state, &ports, id)?.filter(|found| !found.subscriptions.is_empty()))
 }
 
-/// `GET /record/{id}/issues`: the summary of each subscription, then every issue by year
-/// (item 11). Koha: `opac-serial-issues.pl`, both views on one page.
-pub(crate) async fn issues_page(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+/// `GET /record/{id}/issues`: the summary of each subscription with its alert button,
+/// then every issue by year (items 11 and 20). Koha: `opac-serial-issues.pl`, both views
+/// on one page.
+pub(crate) async fn issues_page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
     let Ok(id) = id.parse::<i64>().map(InstanceId) else {
         return not_found(&state);
     };
+    let reader = Reader::of(&state, &headers);
+    let signed_in = reader.signed_in();
     let reading = state.clone();
-    let found = tokio::task::spawn_blocking(move || read_issues(&reading, id)).await;
-    let found = match found {
+    let found = tokio::task::spawn_blocking(move || {
+        let found = read_issues(&reading, id)?;
+        Ok::<_, ()>(found.map(|found| {
+            let offers = Offers::read(&reading, reader, subscriptions_of(&found));
+            (found, offers)
+        }))
+    })
+    .await;
+    let (found, offers) = match found {
         Ok(Ok(Some(found))) => found,
         Ok(Ok(None)) => return not_found(&state),
         _ => return unavailable(),
     };
     let t = &state.inner.i18n;
     let several = found.subscriptions.len() > 1;
-    render(&OpacSerialIssues {
+    let back = format!("/record/{}/issues", id.0);
+    let page = render(&OpacSerialIssues {
         t,
         title: found.title.clone(),
         record_url: format!("/record/{}", id.0),
         summaries: found
             .subscriptions
             .iter()
-            .map(|read| summary(t, &found, read))
+            .map(|read| summary(t, &found, read, offers.offer(&read.subscription, &back)))
             .collect(),
         years: years(t, &found, several),
         several,
-    })
+    });
+    // A patron's own buttons are never kept by a cache.
+    if signed_in { no_store(page) } else { page }
 }
 
 /// "Subscription 3".
@@ -161,8 +207,14 @@ fn heading(t: &I18n, id: SubscriptionId) -> String {
     )
 }
 
-/// A subscription in short: Koha's simplified view, which leaves out what is empty.
-fn summary(t: &I18n, found: &Found, read: &Read) -> OpacIssueSummary {
+/// A subscription in short: Koha's simplified view, which leaves out what is empty, and
+/// its alert button.
+fn summary(
+    t: &I18n,
+    found: &Found,
+    read: &Read,
+    alert: Option<elzevir_web_templates::AlertOffer>,
+) -> OpacIssueSummary {
     let draft = &read.subscription.draft;
     let history = &read.history;
     let fact = |key: &str, value: String| SubscriptionFact {
@@ -201,6 +253,7 @@ fn summary(t: &I18n, found: &Found, read: &Read) -> OpacIssueSummary {
         heading: heading(t, read.subscription.id),
         library: found.codes.branch(draft.branch).to_owned(),
         facts,
+        alert,
     }
 }
 

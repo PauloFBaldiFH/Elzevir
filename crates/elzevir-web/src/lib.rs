@@ -122,6 +122,7 @@ mod patron_sheet;
 mod patrons;
 mod pill_loans;
 mod print_adjustments;
+mod print_images;
 mod print_notices;
 mod print_preview;
 mod print_sheets;
@@ -348,6 +349,8 @@ pub struct AppState {
     serial_issues: Option<Arc<dyn elzevir_app::serial_issues::SerialIssues>>,
     /// The subscriptions' search index, for their list (subscriptions.md, item 20).
     subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
+    /// Patrons' requests for alerts of new issues (history-and-alerts.md, items 18 to 25).
+    serial_alerts: Option<Arc<dyn elzevir_app::serial_alerts::SerialAlerts>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -437,6 +440,7 @@ impl AppState {
             subscriptions: None,
             serial_issues: None,
             subscription_index: None,
+            serial_alerts: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -828,10 +832,12 @@ impl AppState {
         S: elzevir_app::subscriptions::Subscriptions
             + elzevir_app::serial_issues::SerialIssues
             + elzevir_app::serial_claims::SerialClaims
+            + elzevir_app::serial_alerts::SerialAlerts
             + 'static,
     {
         self.subscriptions = Some(Arc::clone(&store) as _);
         self.serial_claims = Some(Arc::clone(&store) as _);
+        self.serial_alerts = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
         self
@@ -1296,6 +1302,8 @@ fn serial_routes() -> Router<AppState> {
             "/equipe/periodicos/padroes/{id}/apagar",
             post(serials::pattern_delete),
         )
+        // The OPAC's alerts of new issues (history-and-alerts.md, items 20 and 21).
+        .merge(serials::opac_alerts::routes())
 }
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).

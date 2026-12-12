@@ -124,31 +124,39 @@ try {
     await newReport.click();
     await templates.click();
   }
-  const agents = page.getByRole("link", {name:"Bibliographic Agents", exact:true});
-  await agents.focus();
-  await page.keyboard.press("Enter");
-  const agentBlocks = JSON.parse(await definition.inputValue());
-  assert.deepEqual(agentBlocks.columns, ["agent_id","agent_kind","has_contributions"]);
-  await page.locator('button[value="to_sql"]').click();
-  assert.match(await page.locator("#studio-sql").inputValue(), /FROM agents_v1\s+ORDER BY agent_id$/);
-  await page.locator('button[value="to_blocks"]').click();
-  assert.deepEqual(JSON.parse(await definition.inputValue()), agentBlocks);
-  await page.locator('button[value="count"]').focus();
-  await page.keyboard.press("Enter");
-  const agentCount = Number(await page.locator('p[role="status"] strong').innerText());
-  const withCredits = Number(await page.getByRole("meter", {name:"With Work contributions",exact:true}).getAttribute("value"));
-  const withoutCredits = Number(await page.getByRole("meter", {name:"Without Work contributions",exact:true}).getAttribute("value"));
-  const agentDownload = page.waitForEvent("download");
-  await page.locator('button[value="full_json"]').click();
-  const population = JSON.parse(await readFile(await (await agentDownload).path(), "utf8"));
-  assert.equal(population.scope, "full_agents");
-  assert.deepEqual(population.columns, agentBlocks.columns);
-  assert.equal(population.rows.length, agentCount);
-  assert.equal(new Set(population.rows.map(row => row[0])).size, agentCount);
-  assert.equal(population.rows.filter(row => row[2] === 1).length, withCredits);
-  assert.equal(withCredits + withoutCredits, agentCount);
-  await newReport.click();
-  await templates.click();
+  for (const {name,source,scope,columns,one,zero} of [
+    {name:"Bibliographic Agents", source:"agents_v1", scope:"full_agents",
+      columns:["agent_id","agent_kind","has_contributions"],
+      one:"With Work contributions", zero:"Without Work contributions"},
+    {name:"Catalog subjects", source:"subjects_v1", scope:"full_subjects",
+      columns:["subject_id","subject_kind","thesaurus_id","is_uncontrolled","has_assignments"],
+      one:"Assigned to Works", zero:"No Work assignments"},
+  ]) {
+    await page.getByRole("link", {name,exact:true}).press("Enter");
+    const blocks = JSON.parse(await definition.inputValue());
+    assert.deepEqual(blocks.columns, columns);
+    assert.deepEqual(await page.locator("[data-field]").evaluateAll(nodes => nodes.map(el => el.dataset.field)), columns);
+    await page.locator('button[value="to_sql"]').press("Enter");
+    assert.ok((await page.locator("#studio-sql").inputValue()).endsWith("FROM " + source + "\nORDER BY " + columns[0]));
+    assert.ok((await page.locator("[data-sql] .form-hint").innerText()).split(/[^a-z0-9_]/).includes(source));
+    await page.locator('button[value="to_blocks"]').press("Enter");
+    assert.deepEqual(JSON.parse(await definition.inputValue()), blocks);
+    await page.locator('button[value="count"]').press("Enter");
+    const total = Number(await page.locator('p[role="status"] strong').innerText());
+    const flagged = Number(await page.getByRole("meter", {name:one,exact:true}).getAttribute("value"));
+    const others = Number(await page.getByRole("meter", {name:zero,exact:true}).getAttribute("value"));
+    const download = page.waitForEvent("download");
+    await page.locator('button[value="full_json"]').press("Enter");
+    const population = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    assert.equal(population.scope, scope);
+    assert.deepEqual(population.columns, columns);
+    assert.equal(population.rows.length, total);
+    assert.equal(new Set(population.rows.map(row => row[0])).size, total);
+    assert.equal(population.rows.filter(row => row.at(-1) === 1).length, flagged);
+    assert.equal(flagged + others, total);
+    await newReport.click();
+    await templates.click();
+  }
   for (const {name,scope,columns,one,zero} of [
     {name:"Contributions by Work", scope:"full_contributions",
       columns:["work_id","contribution_position","agent_id","role_id","is_primary"],

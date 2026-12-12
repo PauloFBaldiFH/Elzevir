@@ -313,3 +313,19 @@ station resumes the same staff session's pending reading on reopening.
 Discard requires the matching ID, session and CSRF header. Keep responses
 private and uncached. A failed upload, unreadable page or provider outage
 leaves the catalog unchanged. Never retry a provider call automatically.
+
+### Staff ISBN check
+
+When a photo reader has the institution's catalog port, offer one explicit
+action per printed ISBN. A POST to
+`/equipe/acervo/captura/fotos/{id}/isbn/{position}` supplies only the
+reading ID and zero-based position with the catalog CSRF header. Use the
+existing session lookup and the institution's draft sources. Hold the
+photo slot through blocking I/O, including when the browser disconnects.
+A busy station returns 429. An absent catalog port returns 404.
+
+Display the canonical query, local candidates and each source's first page
+as described in [IA3b](#comparing-a-selected-isbn-ia3b). Keep source
+diagnostics private. A failed local read permits a manual retry. Release
+results when leaving the station. The reading keeps its original deadline.
+Checking an ISBN never selects an edition or changes the catalog.

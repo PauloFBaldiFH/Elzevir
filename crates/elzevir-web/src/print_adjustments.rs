@@ -40,6 +40,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/etiquetas/ajustes/{id}", get(show).post(change))
         .merge(crate::print_sheets::routes())
         .merge(crate::label_designs::routes())
+        .merge(crate::print_images::routes())
         .merge(crate::label_batches::routes())
 }
 
@@ -80,6 +81,7 @@ pub(crate) fn tabs(t: &I18n, session: &ActiveSession, current: &str) -> Vec<Prin
     [
         (crate::label_batches::LIST, "label-batches-title", batches),
         (crate::label_designs::LIST, "label-designs-title", settings),
+        (crate::print_images::LIST, "library-images-title", settings),
         (crate::print_sheets::LIST, "print-sheets-title", settings),
         (LIST, "print-adjustments-title", settings),
     ]

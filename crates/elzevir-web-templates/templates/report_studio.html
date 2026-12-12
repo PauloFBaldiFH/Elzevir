@@ -97,7 +97,7 @@
 <label for="studio-sql"><strong>{{ t.get("studio-sql") }}</strong></label>
 <textarea id="studio-sql" name="sql" maxlength="4096" rows="6" spellcheck="false">
 {{ sql }}</textarea>
-<p class="form-hint">{{ t.get("studio-language") }}</p>
+<p class="form-hint">{{ t.get_with("studio-language", "sources", sql_sources.as_str()) }}</p>
 <button name="format" value="to_blocks">{{ t.get("studio-to-blocks") }}</button>
 </section>{% endif %}
 <details><summary>{{ t.get("studio-dictionary") }}</summary>

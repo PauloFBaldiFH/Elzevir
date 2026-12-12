@@ -257,8 +257,7 @@ impl Collector {
             review: self.restore.as_ref().map(|r| r.review.clone()),
             daily_webdav: destination
                 .as_ref()
-                .filter(|(_, daily)| *daily)
-                .map(|((name, _), _)| name.clone()),
+                .and_then(|((name, _), daily)| daily.map(|limit| (name.clone(), limit))),
             object_destination: destination.map(|(folder, _)| folder),
             backup_folder: Some(self.directory.join("backups")),
             has_legacy_key: crate::backup_archive::regular(&self.directory.join("backup.key"))

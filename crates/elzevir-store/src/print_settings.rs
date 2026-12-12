@@ -7,9 +7,9 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::print_settings::{
-    AdjustmentFields, AdjustmentId, DesignId, FactorySheet, PrintSettings, PrintSettingsCommand,
-    PrintSettingsError, PrintSettingsOutput, PrintSettingsRefusal, RowState, SheetFields, SheetId,
-    StoredAdjustment, StoredDesign, StoredSheet,
+    AdjustmentFields, AdjustmentId, DesignId, FactorySheet, LibraryImageId, PrintSettings,
+    PrintSettingsCommand, PrintSettingsError, PrintSettingsOutput, PrintSettingsRefusal, RowState,
+    ServedImage, SheetFields, SheetId, StoredAdjustment, StoredDesign, StoredImage, StoredSheet,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::length::{Length, LengthUnit};
@@ -116,6 +116,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
         PrintSettingsCommand::SetPrintDefaults { design, sheet } => {
             crate::print_defaults::set(connection, *design, *sheet)?
         }
+        PrintSettingsCommand::Image(command) => crate::print_images::apply(connection, command)?,
     };
     Ok(WriteOutput::PrintSettings(output))
 }
@@ -592,6 +593,24 @@ impl PrintSettings for ElzevirStore {
     fn adjustment(&self, id: AdjustmentId) -> Result<Option<StoredAdjustment>, PrintSettingsError> {
         self.readers()
             .read(|connection| read_adjustment(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn images(&self) -> Result<Vec<StoredImage>, PrintSettingsError> {
+        self.readers()
+            .read(crate::print_images::read_all)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn image(&self, id: LibraryImageId) -> Result<Option<StoredImage>, PrintSettingsError> {
+        self.readers()
+            .read(|connection| crate::print_images::read_one(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn image_file(&self, id: LibraryImageId) -> Result<Option<ServedImage>, PrintSettingsError> {
+        self.readers()
+            .read(|connection| crate::print_images::read_file(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

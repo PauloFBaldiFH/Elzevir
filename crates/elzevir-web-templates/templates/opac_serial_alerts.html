@@ -1,0 +1,30 @@
+{# A patron's new-issue alerts (docs/specs/serials/history-and-alerts.md, item 21). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-serial-alerts-title") }}{% endblock %}
+{% block content %}
+<div class="content-reading opac-serial-alerts">
+<p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a></p>
+<h1>{{ t.get("opac-serial-alerts-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="muted">{{ t.get("opac-serial-alerts-intro") }}</p>
+{% if rows.is_empty() %}<p class="muted">{{ t.get("opac-serial-alerts-none") }}</p>{% else %}
+<div class="contents-scroll"><table class="account-lines serial-alert-lines">
+  <thead><tr>
+    <th scope="col">{{ t.get("opac-serial-alerts-record") }}</th>
+    <th scope="col">{{ t.get("subscription-page-branch") }}</th>
+    <th scope="col">{{ t.get("opac-serial-alerts-asked-on") }}</th>
+    <th scope="col"><span class="visually-hidden">{{ t.get("opac-serial-alert-stop") }}</span></th>
+  </tr></thead>
+  <tbody>{% for row in rows %}<tr>
+    <th scope="row"><a href="{{ row.record_url }}">{{ row.title }}</a></th>
+    <td data-label="{{ t.get("subscription-page-branch") }}">{{ row.library }}</td>
+    <td class="subscription-day" data-label="{{ t.get("opac-serial-alerts-asked-on") }}">{{ row.asked_on }}</td>
+    <td><form method="post" action="/conta/avisos-de-fasciculos/parar">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="assinatura" value="{{ row.subscription }}"><input type="hidden" name="voltar" value="/conta/avisos-de-fasciculos">
+      <button type="submit">{{ t.get("opac-serial-alert-stop") }}</button>
+    </form></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+</div>
+{% endblock %}

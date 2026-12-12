@@ -112,6 +112,7 @@ fn status(error: RepositoryError) -> StatusCode {
 }
 async fn page(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Path(deposit): Path<String>,
 ) -> Result<Response, StatusCode> {
     let deposit = DepositId(id(&deposit)?);
@@ -122,7 +123,7 @@ async fn page(
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map_err(status)?;
     // The stable address shows the record of its Instance (stage 5, item 10).
-    Ok(crate::opac::record_page(state, page.instance, Some(page)).await)
+    Ok(crate::opac::record_page(state, &headers, page.instance, Some(page)).await)
 }
 
 /// The query of a file address: `view=1` asks to show it in the browser (deposit.md, stage

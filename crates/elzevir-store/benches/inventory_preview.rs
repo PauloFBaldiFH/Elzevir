@@ -22,6 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 | "--instances"
                 | "--contributions"
                 | "--subjects"
+                | "--catalog-subjects"
                 | "--work-subjects"
                 | "--agents"
                 | "--hubs"
@@ -62,6 +63,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             if mode.as_deref() == Some("--work-subjects") {
                 populate_work_subjects(&db, items)?;
+            }
+            if mode.as_deref() == Some("--catalog-subjects") {
+                populate_subjects(&db, items)?;
             }
             if mode.as_deref() == Some("--hubs") {
                 populate_hubs(&db, items)?;
@@ -113,6 +117,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
             "SELECT home_branch_id, count(DISTINCT work_id), count(hub_id) FROM inventory_v2 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id"
         }
         Some("--hubs") => "SELECT has_works, count(*) FROM hubs_v1 GROUP BY has_works",
+        Some("--catalog-subjects") => {
+            "SELECT has_assignments, count(*) FROM subjects_v1 GROUP BY has_assignments"
+        }
         Some("--works") => "SELECT has_items, count(*) FROM works_v1 GROUP BY has_items",
         Some("--instances") => "SELECT has_items, count(*) FROM instances_v1 GROUP BY has_items",
         Some("--contributions") => {
@@ -153,6 +160,20 @@ fn populate_hubs(db: &Connection, count: i64) -> rusqlite::Result<()> {
     )?;
     db.execute(
         "INSERT INTO works(title,hub_id) SELECT 'Expression',id FROM hubs WHERE id%2=0",
+        [],
+    )?;
+    Ok(())
+}
+
+fn populate_subjects(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+         INSERT INTO subjects(kind,heading) SELECT 1,printf('Subject %d',n) FROM seq",
+        [count],
+    )?;
+    db.execute(
+        "INSERT INTO work_subjects(work_id,position,subject_id)
+         SELECT 1,id,id FROM subjects WHERE id%2=0",
         [],
     )?;
     Ok(())

@@ -15,6 +15,18 @@ function showReading(station, reading) {
   station.querySelector("[data-upload]").hidden = Boolean(reading);
   result.hidden = !reading;
   result.dataset.reading = reading?.id ?? "";
+  const lookup = station.querySelector("[data-lookup]");
+  const choices = lookup.querySelector("[data-choices]");
+  const page = lookup.querySelector("[data-candidates]");
+  page.hidden = true;
+  page.replaceChildren();
+  choices.replaceChildren();
+  lookup.hidden = !reading?.lookup || !reading.isbns.length;
+  if (!lookup.hidden) reading.isbns.forEach((isbn, position) => {
+    const button = appendText(choices, "button", lookup.dataset.check + " " + isbn);
+    button.type = "button";
+    button.addEventListener("click", () => checkIsbn(station, button, reading.id, position));
+  });
   for (const field of result.querySelectorAll("[data-field]")) {
     const value = reading?.[field.dataset.field];
     field.textContent = Array.isArray(value) ? value.join(" · ") : value ?? "";
@@ -80,5 +92,74 @@ export async function photoAction(form, action) {
       const result = station.querySelector("[data-reading]");
       (result.hidden ? file : result).focus();
     }
+  }
+}
+
+function appendText(parent, tag, text = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+function showCandidates(page, labels, data) {
+  page.replaceChildren();
+  appendText(page, "h4", labels.local + " · " + data.isbn);
+  if (!data.local.length) appendText(page, "p", labels.empty);
+  const list = appendText(page, "ul");
+  for (const item of data.local) appendText(list, "li", item.title + " (#" + item.id + ")");
+  if (data.more) appendText(page, "p", labels.more);
+  for (const source of data.sources) {
+    appendText(page, "h4", source.name + " · " + source.status);
+    if (source.skipped) appendText(page, "p", labels.skipped + " " + source.skipped);
+    if (!source.records?.length) continue;
+    const records = appendText(page, "ol");
+    for (const item of source.records) {
+      const line = appendText(records, "li");
+      appendText(line, "strong", item.evidence);
+      appendText(line, "div", [item.title, item.author, item.edition, item.publication,
+        item.isbns.join(", ")].filter(Boolean).join(" · "));
+    }
+  }
+  page.hidden = false;
+  page.focus();
+}
+
+async function checkIsbn(station, button, id, position) {
+  const lookup = station.querySelector("[data-lookup]");
+  const page = lookup.querySelector("[data-candidates]");
+  const status = station.querySelector('[role="status"]');
+  const buttons = lookup.querySelectorAll("button");
+  const url = station.dataset.url + "/" + encodeURIComponent(id) + "/isbn/" + position;
+  // Closing, discarding or resuming the reading replaces the initiating button.
+  const current = () => button.isConnected && !station.querySelector('[data-action="photo-discard"]').disabled;
+  if (!current()) return;
+  page.hidden = true;
+  status.textContent = lookup.dataset.searching;
+  status.tabIndex = -1;
+  status.focus();
+  for (const choice of buttons) choice.disabled = true;
+  try {
+    const response = await fetch(url, {
+      method: "POST", mode: "same-origin", redirect: "error", cache: "no-store",
+      headers: { "x-elzevir-csrf": station.closest(".catalog").dataset.csrf },
+    });
+    const data = response.ok ? await response.json() : null;
+    if (!current()) return;
+    if (data) {
+      status.textContent = "";
+      showCandidates(page, lookup.dataset, data);
+    } else if ([401, 403, 409].includes(response.status)) {
+      showReading(station, null);
+      status.textContent = station.dataset.stale;
+      station.querySelector("input").focus();
+    } else {
+      status.textContent = response.status === 429 ? station.dataset.busy : lookup.dataset.failed;
+    }
+  } catch {
+    if (current()) status.textContent = lookup.dataset.failed;
+  } finally {
+    for (const choice of buttons) choice.disabled = false;
+    if (current() && page.hidden) button.focus();
   }
 }

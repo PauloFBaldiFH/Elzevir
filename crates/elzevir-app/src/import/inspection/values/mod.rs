@@ -10,7 +10,7 @@ use std::io::BufRead;
 mod projection;
 mod snapshot;
 pub use projection::MariaDbColumn;
-pub(crate) use projection::read_rows;
+pub(crate) use projection::{MariaDbColumns, read_rows};
 use projection::{RowLayout, Selection};
 
 #[derive(Default, Serialize)]

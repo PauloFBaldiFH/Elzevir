@@ -27,6 +27,7 @@ mod markdown;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_lists;
+mod opac_serial_alerts;
 mod opac_subscriptions;
 mod patron_details;
 mod purchase_suggestions;
@@ -67,6 +68,7 @@ mod staff_label_print;
 mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_patrons;
+mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
 mod staff_record_fields;
@@ -101,6 +103,9 @@ pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
     SharedWith,
+};
+pub use opac_serial_alerts::{
+    AlertOffer, OpacSerialAlertAsk, OpacSerialAlertRow, OpacSerialAlerts,
 };
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
@@ -191,6 +196,7 @@ pub use staff_patrons::{
     StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
     StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StatusChip,
 };
+pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
     AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
     SheetRow, StaffPrintAdjustment, StaffPrintAdjustments, StaffPrintSheet, StaffPrintSheets,

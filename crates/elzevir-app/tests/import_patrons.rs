@@ -85,3 +85,134 @@ fn registration_in_a_mixed_copy_source_uses_only_the_approved_table_and_layout()
         assert!(prepare(bad.as_bytes(), &plan).is_err());
     }
 }
+
+fn values_recipe(sql: &[u8]) -> serde_json::Value {
+    serde_json::json!({
+        "version":1,"source_sha256":elzevir_app::import::independent::source_digest(sql),
+        "agency":"legacy","branch":1,"category":2,"enrolled":"2026-01-02",
+        "mariadb":{"table":"people","columns":["key_id","card","family","mail","private_data"]},
+        "columns":["external_id","cardnumber","surname","email","omit"]
+    })
+}
+
+#[test]
+fn mariadb_uses_named_columns_and_never_decodes_omitted_credentials() {
+    let sql =
+        br"CREATE TABLE people (card text, family text, mail text, key_id text, private_data blob);
+        INSERT INTO people VALUES ('009','O''Brien',NULL,'001',X'FF');
+        INSERT INTO people (key_id,private_data,family,mail,card)
+            VALUES ('002','PrivateSecret','Synthetic','s@example.invalid','010');
+        INSERT INTO other (x) VALUES ('ignored');";
+    let plan = Plan::parse(values_recipe(sql).to_string().as_bytes()).unwrap();
+    assert!(plan.is_mixed_source());
+    let rows = prepare(sql.as_slice(), &plan).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].id, "001");
+    assert_eq!(rows[0].fields.cardnumber, "009");
+    assert_eq!(rows[0].fields.surname, "O'Brien");
+    assert_eq!(rows[0].fields.email, None);
+    assert_eq!(rows[1].number, 2);
+    assert_eq!(rows[1].fields.email.as_deref(), Some("s@example.invalid"));
+    assert!(
+        !serde_json::to_string(&rows[1].fields)
+            .unwrap()
+            .contains("PrivateSecret")
+    );
+    assert!(prepare([sql.as_slice(), b" "].concat().as_slice(), &plan).is_err());
+}
+
+#[test]
+fn mariadb_requires_one_reader_and_an_explicit_decision_per_distinct_column() {
+    use serde_json::json;
+    for (path, value) in [
+        ("/mariadb/table", json!("a.b.people")),
+        ("/mariadb/columns/4", json!("KEY_ID")),
+        ("/mariadb/columns/2", json!("*")),
+        (
+            "/mariadb/columns",
+            json!(["key_id", "card", "family", "mail"]),
+        ),
+        ("/columns/4", json!("password")),
+    ] {
+        let mut recipe = values_recipe(b"");
+        *recipe.pointer_mut(path).unwrap() = value;
+        assert!(Plan::parse(recipe.to_string().as_bytes()).is_err());
+    }
+    for (reader, settings) in [
+        ("copy", values_recipe(b"")["mariadb"].clone()),
+        ("delimiter", json!("comma")),
+        ("encoding", json!("utf8")),
+    ] {
+        let mut recipe = values_recipe(b"");
+        recipe[reader] = settings;
+        assert!(Plan::parse(recipe.to_string().as_bytes()).is_err());
+    }
+}
+
+#[test]
+fn mariadb_refuses_layout_drift_ambiguous_tables_and_late_errors_privately() {
+    let header = "INSERT INTO people (key_id,card,family,mail,private_data) VALUES";
+    let first = format!("{header} ('001','009','PrivateSurname',NULL,'PrivateSecret');");
+    let ddl =
+        "CREATE TABLE people (key_id text,card text,family text,mail text,private_data blob);";
+    let read = |sql: &str| {
+        let plan = Plan::parse(values_recipe(sql.as_bytes()).to_string().as_bytes()).unwrap();
+        prepare(sql.as_bytes(), &plan)
+    };
+    assert!(read(ddl).unwrap().is_empty());
+    for bad in [
+        ddl.replace("private_data", "other"),
+        ddl.replace("blob", "blob, extra text"),
+        first.replace("people", "operators"),
+        "INSERT INTO people VALUES ('001','009','X',NULL,NULL);".into(),
+        format!(
+            "{first} INSERT INTO people (key_id,card,family,mail) VALUES ('002','010','X',NULL);"
+        ),
+        format!(
+            "{first} INSERT INTO people (key_id,card,family,mail,extra) VALUES ('002','010','X',NULL,NULL);"
+        ),
+        format!("{first} INSERT INTO other.people (id) VALUES (1);"),
+        format!("{first} INSERT INTO other (id) VALUES ("),
+        format!("{first} {header} ('001','010','X',NULL,NULL);"),
+        format!("{first} {header} ('002','009','X',NULL,NULL);"),
+        format!("{first} {header} (NULL,'010','X',NULL,NULL);"),
+        format!("{first} {header} ('002','010','',NULL,NULL);"),
+        format!("{first} {header} ('002','010','X','PrivateInvalid',NULL);"),
+        format!("{first} {header} ('002','010',X'FF',NULL,NULL);"),
+        format!("{first} {header} ('002','010',NOW(),NULL,NULL);"),
+    ] {
+        let error = read(&bad).expect_err("invalid dump accepted");
+        assert!(!error.contains("Private") && !error.contains("009"));
+    }
+}
+
+#[test]
+fn mariadb_counts_kept_bytes_and_rows_across_statements() {
+    use elzevir_app::import::patron::{MAX_BYTES, MAX_ROWS};
+    use std::fmt::Write;
+
+    let read = |sql: &str| {
+        let mut recipe = values_recipe(sql.as_bytes());
+        recipe["columns"][3] = serde_json::json!("staff_note");
+        let plan = Plan::parse(recipe.to_string().as_bytes()).unwrap();
+        prepare(sql.as_bytes(), &plan)
+    };
+    // Four bytes per identifier, one for surname, and a note under 1000 characters.
+    let len = MAX_BYTES / MAX_ROWS - 9;
+    let note = "€".repeat(len / 3) + &"a".repeat(len % 3);
+    let header = "INSERT INTO people (key_id,card,family,mail,private_data) VALUES";
+    let mut sql = String::new();
+    for i in 0..MAX_ROWS {
+        write!(sql, "{header} ('{i:04}','{i:04}','X','{note}','ignored');").unwrap();
+    }
+    assert_eq!(read(&sql).unwrap().len(), MAX_ROWS);
+    let extra_byte = sql.replacen("'X'", "'XX'", 1);
+    assert!(
+        read(&extra_byte)
+            .unwrap_err()
+            .contains("decoded registration bytes")
+    );
+    let shorter = sql.replacen(&note, "x", 1);
+    let extra_row = format!("{shorter}{header} ('a','b','X',NULL,NULL);");
+    assert!(read(&extra_row).unwrap_err().contains("record limit"));
+}

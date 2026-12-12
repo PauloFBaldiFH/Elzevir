@@ -195,10 +195,10 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
     block(
         ui.f,
         local,
-        ui.m.get(if ops.is_some_and(|o| o.daily_webdav.is_some()) {
-            "schedule-local-webdav"
-        } else {
-            "schedule-local"
+        ui.m.get(match ops.and_then(|o| o.daily_webdav.as_ref()) {
+            Some((_, crate::WEBDAV_LIMIT)) => "schedule-local-webdav-large",
+            Some(_) => "schedule-local-webdav",
+            None => "schedule-local",
         }),
     );
     let d = inner(local);
@@ -239,7 +239,7 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
             false,
         );
     }
-    if let Some(name) = ops.and_then(|o| o.daily_webdav.as_ref()) {
+    if let Some((name, _)) = ops.and_then(|o| o.daily_webdav.as_ref()) {
         line(ui.f, row(d, 4, 1), text(name), theme::MUTED, false);
     }
     if wide {
@@ -572,7 +572,7 @@ mod tests {
             .as_mut()
             .unwrap()
             .operations;
-        operations.daily_webdav = Some("Library".into());
+        operations.daily_webdav = Some(("Library".into(), crate::WEBDAV_LIMIT));
         assert_eq!(obsolete(&panel, &review), Some("dav-changed"));
         let operations = &mut live(&mut panel)
             .unwrap()

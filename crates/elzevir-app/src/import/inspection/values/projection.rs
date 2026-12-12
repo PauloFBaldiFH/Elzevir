@@ -3,7 +3,10 @@
 use super::{DumpProblem, scan};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::io::{self, BufReader, Read};
+use std::{
+    collections::BTreeSet,
+    io::{self, BufReader, Read},
+};
 
 /// A named column in a `MariaDB` VALUES dump.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -11,6 +14,66 @@ use std::io::{self, BufReader, Read};
 pub struct MariaDbColumn {
     table: String,
     column: String,
+}
+
+/// Complete source layout in recipe order. Each column has an explicit keep or omit decision.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MariaDbColumns {
+    table: String,
+    columns: Vec<String>,
+}
+
+impl MariaDbColumns {
+    pub(crate) fn validate(&self, width: usize) -> Result<(), String> {
+        if !valid_table(&self.table)
+            || self.columns.len() != width
+            || self.columns.iter().any(|name| !identifier(name))
+            || self.names().len() != width
+        {
+            return Err("invalid or repeated MariaDB registration column".into());
+        }
+        Ok(())
+    }
+
+    fn names(&self) -> BTreeSet<String> {
+        self.columns
+            .iter()
+            .map(|name| name.to_ascii_lowercase())
+            .collect()
+    }
+
+    /// Omitted cells are parsed structurally without retaining their contents.
+    pub(crate) fn read(
+        &self,
+        input: impl Read,
+        expected: &str,
+        keep: &[bool],
+        mut visit: impl FnMut(&mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
+    ) -> Result<(), String> {
+        self.validate(keep.len())?;
+        let selected: Vec<_> = self
+            .columns
+            .iter()
+            .zip(keep)
+            .filter_map(|(name, &keep)| keep.then_some(name.as_str()))
+            .collect();
+        let mut hash = Sha256::new();
+        let input = BufReader::new(HashReader {
+            input,
+            hash: &mut hash,
+        });
+        project_rows(
+            input,
+            &[(self.table.as_str(), &selected)],
+            Some(&self.names()),
+            |_, row| visit(row),
+        )?;
+        if format!("{:x}", hash.finalize()) != expected {
+            return Err("MariaDB source digest changed".into());
+        }
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -116,6 +179,7 @@ type Visit<'a> = dyn FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProb
 
 pub(super) struct Selection<'a> {
     bindings: &'a [Binding<'a>],
+    complete: Option<&'a BTreeSet<String>>,
     pub(super) visit: &'a mut Visit<'a>,
 }
 
@@ -139,6 +203,14 @@ impl Selection<'_> {
         else {
             return Ok(None);
         };
+        // The lexer case-folds column names and rejects duplicates before resolving a layout.
+        if let Some(expected) = self.complete
+            && columns.is_none_or(|actual| {
+                actual.len() != expected.len() || actual.iter().any(|name| !expected.contains(name))
+            })
+        {
+            return Err(DumpProblem::Syntax("changed MariaDB column layout"));
+        }
         let positions = keys
             .iter()
             .map(|key| {
@@ -159,6 +231,15 @@ impl Selection<'_> {
 pub(crate) fn read_rows(
     input: impl io::BufRead,
     bindings: &[Binding<'_>],
+    visit: impl FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
+) -> Result<u64, String> {
+    project_rows(input, bindings, None, visit)
+}
+
+fn project_rows(
+    input: impl io::BufRead,
+    bindings: &[Binding<'_>],
+    complete: Option<&BTreeSet<String>>,
     mut visit: impl FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
 ) -> Result<u64, String> {
     for (index, (name, keys)) in bindings.iter().enumerate() {
@@ -183,6 +264,7 @@ pub(crate) fn read_rows(
     }
     let mut selection = Selection {
         bindings,
+        complete,
         visit: &mut visit,
     };
     let tables = scan(input, Some(&mut selection))

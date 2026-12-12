@@ -229,7 +229,7 @@ fn webdav(
             line(
                 ui.f,
                 row(r, top, 1),
-                format!("{} · {}", m.get(state), text(path)),
+                recovery_line(&m.get(state), path, r.width),
                 theme::TEXT,
                 true,
             );
@@ -273,6 +273,21 @@ fn webdav(
     top
 }
 
+fn recovery_line(state: &str, path: &str, width: u16) -> String {
+    let fits = |line: &str| ratatui::text::Line::from(line).width() <= usize::from(width);
+    let full = format!("{state} · {}", text(path));
+    if fits(&full) {
+        return full;
+    }
+    if let Some((_, filename)) = path.rsplit_once(['/', '\\']) {
+        let short = format!("{state} · ...{}", text(filename));
+        if fits(&short) {
+            return short;
+        }
+    }
+    state.to_owned()
+}
+
 fn selected_receipt<'a>(
     copies: &'a [(String, String)],
     selected: Option<&str>,
@@ -285,6 +300,22 @@ fn selected_receipt<'a>(
 #[cfg(test)]
 mod tests {
     use super::selected_receipt;
+
+    #[test]
+    fn compact_recovery_preserves_the_status_and_archive_extension() {
+        let file = format!("elzevir-{}.elzevir.zst", "a".repeat(32));
+        for folder in [r"C:\Library\Backups\", "/library/backups/"] {
+            let path = format!("{folder}{file}");
+            let result = super::recovery_line("Completed", &path, 76);
+            assert!(result.starts_with("Completed"));
+            assert!(result.ends_with(&file));
+            assert!(ratatui::text::Line::from(result).width() <= 76);
+            assert_eq!(
+                super::recovery_line("Completed", &path, 140),
+                format!("Completed · {path}")
+            );
+        }
+    }
 
     #[test]
     fn receipt_selection_survives_newer_copies_and_handles_removal() {

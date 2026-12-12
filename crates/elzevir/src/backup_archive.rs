@@ -694,17 +694,43 @@ pub(crate) fn verify_controlled(
     Ok(read_archive(input, key_file, control, scratch, ObjectOutput::Verify)?.manifest)
 }
 
+/// Check the same private file handle that will be sent, without publishing a path.
+pub(crate) fn verify_staged(
+    file: &mut std::fs::File,
+    format: elzevir_panel::BackupFormat,
+    directory: &Path,
+    control: Control,
+) -> Result<Manifest, String> {
+    use std::io::Seek as _;
+    file.rewind().map_err(|_| "Cannot read the staged file.")?;
+    let copy = file
+        .try_clone()
+        .map_err(|_| "Cannot open the staged file.")?;
+    let checked = read_open_archive(
+        copy,
+        format,
+        &directory.join("backup.key"),
+        control,
+        Some(directory),
+        ObjectOutput::Verify,
+    )?;
+    // Cloned handles share the cursor.
+    file.rewind().map_err(|_| "Cannot read the staged file.")?;
+    Ok(checked.manifest)
+}
+
 fn archive_reader(
-    input: &Path,
+    file: std::fs::File,
+    unencrypted: bool,
     key_file: &Path,
     control: &Control,
 ) -> Result<Box<dyn Read>, String> {
     let source = Controlled {
-        source: std::fs::File::open(input).map_err(|_| "backup unavailable")?,
+        source: file,
         control: std::sync::Arc::clone(control),
     };
     let mut source = BufReader::new(source);
-    let reader: Box<dyn Read> = if input.extension().is_some_and(|ext| ext == "zst") {
+    let reader: Box<dyn Read> = if unencrypted {
         if !source
             .fill_buf()
             .map_err(|_| "backup unavailable")?
@@ -742,7 +768,28 @@ fn read_archive(
     if regular(input)? > MAX_DB {
         return Err("backup exceeds input limit".to_owned());
     }
-    let reader = archive_reader(input, key_file, &control)?;
+    let file = std::fs::File::open(input).map_err(|_| "backup unavailable")?;
+    read_open_archive(
+        file,
+        elzevir_panel::BackupFormat::from_path(input),
+        key_file,
+        control,
+        scratch,
+        object_output,
+    )
+}
+
+fn read_open_archive(
+    file: std::fs::File,
+    format: elzevir_panel::BackupFormat,
+    key_file: &Path,
+    control: Control,
+    scratch: Option<&Path>,
+    object_output: ObjectOutput,
+) -> Result<Extracted, String> {
+    check(&control)?;
+    let unencrypted = format == elzevir_panel::BackupFormat::Zstandard;
+    let reader = archive_reader(file, unencrypted, key_file, &control)?;
     let mut reader = BufReader::new(reader);
     let decoder = decompress(&mut reader)?;
     let mut archive = tar::Archive::new(decoder);
@@ -756,7 +803,6 @@ fn read_archive(
         .map_err(|_| "invalid backup manifest")?;
     let manifest = read_manifest(first)?;
     let (declared, total) = validate_manifest(&manifest)?;
-    let unencrypted = input.extension().is_some_and(|ext| ext == "zst");
     if unencrypted
         && manifest
             .entries
@@ -1299,7 +1345,13 @@ mod format_tests {
                 .any(|entry| entry.name == "secrets/credential")
         );
         let control: Control = std::sync::Arc::new(|| false);
-        let mut compressed = archive_reader(&legacy, &key_file, &control).unwrap();
+        let mut compressed = archive_reader(
+            std::fs::File::open(&legacy).unwrap(),
+            false,
+            &key_file,
+            &control,
+        )
+        .unwrap();
         let plain = root.path().join("repacked.zst");
         std::io::copy(&mut compressed, &mut std::fs::File::create(&plain).unwrap()).unwrap();
         assert_eq!(
