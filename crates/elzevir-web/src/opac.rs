@@ -587,13 +587,21 @@ pub(crate) async fn record_page(
         let deposit = deposit.or_else(|| published_page(&worker_state, id));
         let covers = record_covers(&worker_state, id);
         let hosts = crate::opac_hosts::record_hosts(&worker_state, id);
+        let subscriptions =
+            crate::serials::opac_subscriptions::record_subscriptions(&worker_state, id);
         let family = family
             .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
-        Ok::<_, ()>(Some((record, items, family, deposit, (covers, hosts))))
+        Ok::<_, ()>(Some((
+            record,
+            items,
+            family,
+            deposit,
+            (covers, hosts, subscriptions),
+        )))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, family, deposit, (covers, hosts))))) => {
+        Ok(Ok(Some((record, items, family, deposit, (covers, hosts, subscriptions))))) => {
             let t = &state.inner.i18n;
             render(&OpacRecord {
                 t,
@@ -623,6 +631,7 @@ pub(crate) async fn record_page(
                 covers,
                 hosts: hosts.hosts,
                 parts: hosts.parts,
+                subscriptions,
             })
         }
         Ok(Ok(None)) => not_found(&state),

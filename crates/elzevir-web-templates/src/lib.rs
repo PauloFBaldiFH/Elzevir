@@ -25,6 +25,7 @@ mod due_notices;
 mod markdown;
 mod opac_account;
 mod opac_lists;
+mod opac_subscriptions;
 mod patron_details;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
@@ -99,6 +100,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
     SharedWith,
 };
+pub use opac_subscriptions::OpacSubscriptionView;
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
@@ -827,6 +829,9 @@ pub struct OpacRecord<'a> {
     pub hosts: Vec<HostLine>,
     /// Its parts visible in the OPAC, by title, read for each request (item 24).
     pub parts: Vec<HostPartView>,
+    /// Its subscriptions, oldest first, read for each request
+    /// (docs/specs/serials/history-and-alerts.md, item 10).
+    pub subscriptions: Vec<OpacSubscriptionView>,
 }
 
 impl OpacRecord<'_> {
@@ -836,6 +841,18 @@ impl OpacRecord<'_> {
         self.t.get_numbers(
             "staff-host-parts",
             &[("count", u64::try_from(self.parts.len()).unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// "There are 2 subscriptions for this title." (history-and-alerts.md, item 10).
+    #[must_use]
+    pub fn subscriptions_text(&self) -> String {
+        self.t.get_numbers(
+            "opac-subscriptions-count",
+            &[(
+                "count",
+                u64::try_from(self.subscriptions.len()).unwrap_or(u64::MAX),
+            )],
         )
     }
 

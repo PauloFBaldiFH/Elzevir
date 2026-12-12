@@ -8,6 +8,7 @@ pub(crate) mod history;
 pub(crate) mod instance_subscriptions;
 pub(crate) mod issue_actions;
 pub(crate) mod issues;
+pub(crate) mod opac_subscriptions;
 mod pattern_parts;
 pub(crate) mod patterns;
 pub(crate) mod receive;
