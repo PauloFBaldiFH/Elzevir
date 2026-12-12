@@ -2992,6 +2992,10 @@ import-authority-create = New authorities
 import-authority-unchanged = Unchanged authorities
 import-authority-confirm = Confirm authorities
 import-authority-linked = Linked bibliographic occurrences
+import-authority-linked-contributions = Contributions linked in previously imported works
+import-authority-linked-subjects = Subjects linked in previously imported works
+import-authority-pending-contributions = Pending contributions from this origin after approval (previous works)
+import-authority-pending-subjects = Pending subjects from this origin after approval (previous works)
 
 studio-title = Report Studio
 studio-scope = Preview the first 1,000 rows of the selected source in source key order across this institution. Results show up to 100 rows. Counts and filters apply to this sample.

@@ -2140,6 +2140,10 @@ import-authority-create = Novas autoridades
 import-authority-unchanged = Autoridades inalteradas
 import-authority-confirm = Confirmar autoridades
 import-authority-linked = Ocorrências bibliográficas vinculadas
+import-authority-linked-contributions = Contribuições vinculadas em obras já importadas
+import-authority-linked-subjects = Assuntos vinculados em obras já importadas
+import-authority-pending-contributions = Contribuições desta origem ainda pendentes após a confirmação (obras já importadas)
+import-authority-pending-subjects = Assuntos desta origem ainda pendentes após a confirmação (obras já importadas)
 
 studio-title = Estúdio de relatórios
 studio-scope = Consulte as primeiras 1.000 linhas da fonte selecionada em ordem de chave em toda a instituição. A prévia exibe até 100 linhas. Contagens e filtros se aplicam à amostra.

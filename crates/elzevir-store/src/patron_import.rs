@@ -116,6 +116,7 @@ fn observe(
         Review {
             create,
             linked: 0,
+            reconciliation: None,
             unprojected_fields: 0,
             unchanged: rows.len() - create,
             stamp,
