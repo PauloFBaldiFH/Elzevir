@@ -6,6 +6,7 @@
 use std::sync::{Mutex, PoisonError};
 
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::record_list::ListSort;
@@ -69,8 +70,32 @@ impl CoverOrigin {
 
 /// How many titles the carousel shows: from 4 to 24, 12 unless the library picks
 /// another (item 3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
 pub struct CarouselCount(u8);
+
+impl TryFrom<u8> for CarouselCount {
+    type Error = CountOutOfRange;
+
+    fn try_from(count: u8) -> Result<Self, Self::Error> {
+        Self::new(count).ok_or(CountOutOfRange)
+    }
+}
+
+impl From<CarouselCount> for u8 {
+    fn from(count: CarouselCount) -> Self {
+        count.0
+    }
+}
+
+/// A count outside 4 to 24.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "the carousel shows from {} to {} titles",
+    CarouselCount::MIN,
+    CarouselCount::MAX
+)]
+pub struct CountOutOfRange;
 
 impl CarouselCount {
     /// The fewest the library may pick.
@@ -102,7 +127,7 @@ impl Default for CarouselCount {
 }
 
 /// What the carousel shows titles of (item 2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum CarouselSource {
     /// The Instances catalogued or imported last, newest first.
     #[default]
@@ -112,12 +137,57 @@ pub enum CarouselSource {
 }
 
 /// The library's choices that decide the carousel's titles.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct CarouselSettings {
     /// Its source.
     pub source: CarouselSource,
     /// How many titles.
     pub count: CarouselCount,
+}
+
+/// How the carousel moves (item 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum CarouselModel {
+    /// A row of covers that scrolls sideways.
+    #[default]
+    Strip,
+    /// One larger cover in the middle, the others tilted at its sides.
+    Coverflow,
+    /// One cover at a time with its text, and small covers below.
+    Spotlight,
+}
+
+impl CarouselModel {
+    /// Every model, in the order of the specification.
+    pub const ALL: [Self; 3] = [Self::Strip, Self::Coverflow, Self::Spotlight];
+
+    /// Its name, stored in `appearance.carousel_model` and sent by the form.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Strip => "strip",
+            Self::Coverflow => "coverflow",
+            Self::Spotlight => "spotlight",
+        }
+    }
+
+    /// The model named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|model| model.as_str() == name)
+    }
+}
+
+/// The home carousel as the library set it on the appearance page (items 14 and 16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct HomeCarousel {
+    /// How it moves.
+    pub model: CarouselModel,
+    /// Its source and count.
+    pub settings: CarouselSettings,
+    /// Whether it turns by itself every 5 seconds (item 9); off unless the library
+    /// turns it on.
+    pub moves: bool,
 }
 
 /// The titles the index is asked for (item 4).

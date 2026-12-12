@@ -3901,6 +3901,29 @@ appearance-error-stale = Alguém mudou a aparência enquanto isso. Confira e sal
 appearance-error-logo-big = O logo passa de 1 MiB.
 appearance-error-logo-kind = O logo deve ser uma imagem PNG, JPEG, GIF ou WebP.
 appearance-error-images-full = A biblioteca já guarda 10.000 imagens.
+appearance-carousel = Carrossel da página inicial
+appearance-carousel-intro = Capas das novidades ou de uma lista publicada na página inicial do OPAC. Só entram títulos que o OPAC mostra, com capa de alguma fonte e um exemplar que não esteja perdido nem baixado.
+appearance-carousel-model = Modelo
+appearance-carousel-model-strip = Faixa
+appearance-carousel-model-coverflow = Coverflow
+appearance-carousel-model-spotlight = Destaque
+appearance-carousel-source = Títulos de
+appearance-carousel-new-titles = Novidades
+appearance-carousel-count = Quantos títulos
+appearance-carousel-count-hint = De 4 a 24.
+appearance-carousel-moves = Gira sozinho
+appearance-carousel-moves-hint = A cada 5 segundos, com botão Pausar; nunca para leitores que pedem menos movimento.
+appearance-carousel-save = Salvar carrossel
+appearance-carousel-saved = Carrossel salvo.
+appearance-carousel-titles = { $count ->
+    [one] O carrossel mostra 1 título agora.
+   *[other] O carrossel mostra { $count } títulos agora.
+}
+appearance-carousel-too-few = Com menos de 4 títulos, a página inicial mostra a faixa de novidades em texto no lugar do carrossel.
+appearance-carousel-list-gone = A lista escolhida não está mais publicada, então o carrossel mostra as novidades.
+appearance-carousel-error-list = Escolha uma lista publicada da biblioteca ou as novidades.
+appearance-carousel-error-model = Escolha um dos modelos.
+appearance-carousel-error-count = O carrossel mostra de 4 a 24 títulos.
 
 detail-add = + Detalhe
 detail-add-inner = Acrescentar um detalhe a este recurso

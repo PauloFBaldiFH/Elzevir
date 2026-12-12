@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The library's name, logo and accent in the store (docs/specs/interface/appearance.md,
-//! items 1 to 8).
+//! items 1 to 8), and the home carousel (docs/specs/opac/cover-carousel.md, items 14 to
+//! 16).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -11,9 +12,13 @@ use elzevir_app::appearance::{
     Accent, AppearanceCommand, AppearanceError, AppearanceOutput, AppearanceRefusal,
     AppearanceSettings, LibraryName, LogoImage,
 };
+use elzevir_app::carousel::{
+    CarouselCount, CarouselModel, CarouselSettings, CarouselSource, HomeCarousel,
+};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::{ImageBytes, ImageId, unused_before};
 use elzevir_app::contents::{ContentCommand, ContentLibrary, ContentOutput};
+use elzevir_app::record_lists::ListId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
@@ -185,4 +190,110 @@ fn the_switch_sets_the_name_and_leaves_the_rest() {
     );
     assert_eq!(after.logo, before.logo);
     assert_eq!(after.accent, before.accent);
+}
+
+/// Library list 1 published, library list 2 not, and list 3 a patron's
+/// (docs/specs/opac/cover-carousel.md, items 14 to 16).
+fn lists(db: &rusqlite::Connection) {
+    db.execute_batch(
+        "INSERT INTO branches (id, name) VALUES (1, 'Central');
+         INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+         INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                              enrolled, expires)
+             VALUES (1, 'FIC0001', 'Fictícia', 'Lia', 1, 1, '2026-01-01', '2027-01-01');
+         INSERT INTO record_lists (id, patron_id, name, sort, published, created_at, changed_at)
+             VALUES (1, NULL, 'Leituras de verão', 'added', 1, 1796000000, 1796000000),
+                    (2, NULL, 'Rascunho', 'added', 0, 1796000000, 1796000000),
+                    (3, 1, 'Minha lista', 'added', 0, 1796000000, 1796000000);",
+    )
+    .unwrap();
+}
+
+fn carousel(list: Option<i64>, count: u8) -> HomeCarousel {
+    HomeCarousel {
+        model: CarouselModel::Coverflow,
+        settings: CarouselSettings {
+            source: list.map_or(CarouselSource::NewTitles, |list| {
+                CarouselSource::List(ListId(list))
+            }),
+            count: CarouselCount::new(count).unwrap(),
+        },
+        moves: true,
+    }
+}
+
+#[test]
+fn the_carousel_is_saved_over_the_version_read_and_needs_a_published_library_list() {
+    let (_dir, store, db) = institution();
+    lists(&db);
+    let before = store.appearance().unwrap();
+    assert_eq!(before.carousel, HomeCarousel::default());
+    let save = |carousel, row_version| {
+        AppearanceSettings::change(
+            &store,
+            ADMIN,
+            AppearanceCommand::Carousel {
+                carousel,
+                row_version,
+            },
+        )
+    };
+    for list in [2, 3, 99] {
+        assert_eq!(
+            save(carousel(Some(list), 8), before.row_version),
+            Err(AppearanceError::Refused(AppearanceRefusal::UnknownList(
+                ListId(list)
+            )))
+        );
+    }
+    assert_eq!(
+        save(carousel(Some(1), 8), before.row_version),
+        Ok(AppearanceOutput::Done)
+    );
+    let after = store.appearance().unwrap();
+    assert_eq!(after.carousel, carousel(Some(1), 8));
+    assert_eq!(after.row_version, before.row_version + 1);
+    // The name and the accent stay as they were.
+    assert_eq!((after.name, after.accent), (before.name, before.accent));
+    assert_eq!(
+        save(carousel(None, 4), before.row_version),
+        Err(AppearanceError::Refused(AppearanceRefusal::Stale))
+    );
+    // Only an administrator changes it.
+    assert!(matches!(
+        AppearanceSettings::change(
+            &store,
+            CLERK,
+            AppearanceCommand::Carousel {
+                carousel: carousel(None, 4),
+                row_version: after.row_version,
+            },
+        ),
+        Err(AppearanceError::Unavailable(_))
+    ));
+    // Deleting the list brings back the new titles, with the other choices kept.
+    db.execute("DELETE FROM record_lists WHERE id = 1", [])
+        .unwrap();
+    assert_eq!(store.appearance().unwrap().carousel, carousel(None, 8));
+    let kinds: Vec<String> = db
+        .prepare("SELECT kind FROM audit_log WHERE kind = 'appearance.carousel'")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(kinds.len(), 1);
+}
+
+#[test]
+fn the_database_refuses_a_carousel_out_of_its_limits() {
+    let (_dir, _store, db) = institution();
+    for sql in [
+        "UPDATE appearance SET carousel_count = 3",
+        "UPDATE appearance SET carousel_count = 25",
+        "UPDATE appearance SET carousel_model = 'carousel3d'",
+        "UPDATE appearance SET carousel_moves = 2",
+    ] {
+        assert!(db.execute(sql, []).is_err(), "{sql}");
+    }
 }

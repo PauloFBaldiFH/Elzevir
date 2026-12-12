@@ -13,6 +13,7 @@ use elzevir_app::appearance::{
     Accent, Appearance, AppearanceCommand, AppearanceError, AppearanceRefusal, AppearanceSettings,
     LibraryName, LogoImage, MAX_LOGO_BYTES, NameError,
 };
+use elzevir_app::carousel::HomeCarousel;
 use elzevir_app::content_images::{ImageBytes, ImageError, ImageId};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{Brand, ContentChoice, StaffAppearance};
@@ -51,7 +52,7 @@ pub(crate) fn refresh(state: &AppState, settings: &dyn AppearanceSettings) {
 
 /// The signed-in administrator and the settings, or the answer that ends the request
 /// (item 6).
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn AppearanceSettings>), Box<Response>> {
@@ -85,17 +86,22 @@ const fn refusal_key(refusal: AppearanceRefusal) -> &'static str {
     match refusal {
         AppearanceRefusal::Stale => "appearance-error-stale",
         AppearanceRefusal::ImagesFull => "appearance-error-images-full",
+        AppearanceRefusal::UnknownList(_) => "appearance-carousel-error-list",
     }
 }
 
 /// What the form shows: the stored appearance, or what was typed over it.
-struct Shown {
-    name: String,
-    accent: String,
-    row_version: i64,
+pub(crate) struct Shown {
+    pub(crate) name: String,
+    pub(crate) accent: String,
+    pub(crate) row_version: i64,
+    /// The carousel as chosen in its form; `None` shows the stored one.
+    pub(crate) carousel: Option<HomeCarousel>,
 }
 
-async fn stored(settings: &Arc<dyn AppearanceSettings>) -> Result<Appearance, Box<Response>> {
+pub(crate) async fn stored(
+    settings: &Arc<dyn AppearanceSettings>,
+) -> Result<Appearance, Box<Response>> {
     let settings = Arc::clone(settings);
     match tokio::task::spawn_blocking(move || settings.appearance()).await {
         Ok(Ok(appearance)) => Ok(appearance),
@@ -103,7 +109,7 @@ async fn stored(settings: &Arc<dyn AppearanceSettings>) -> Result<Appearance, Bo
     }
 }
 
-fn page(
+pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
     appearance: &Appearance,
@@ -120,7 +126,11 @@ fn page(
             .unwrap_or_default(),
         accent: appearance.accent.as_str().to_owned(),
         row_version: appearance.row_version,
+        carousel: None,
     });
+    let carousel =
+        crate::carousel_settings::group(state, &shown.carousel.unwrap_or(appearance.carousel))
+            .await;
     let status = refused
         .as_ref()
         .map_or(StatusCode::OK, |(status, _)| *status);
@@ -141,6 +151,7 @@ fn page(
         row_version: shown.row_version,
         notice,
         refused: refused.map(|(_, message)| message),
+        carousel,
     });
     (status, body).into_response()
 }
@@ -171,9 +182,10 @@ pub(crate) async fn form(
         Some("salvo") => Some(t.get("appearance-saved")),
         Some("logo") => Some(t.get("appearance-logo-saved")),
         Some("sem-logo") => Some(t.get("appearance-logo-removed")),
+        Some("carrossel") => Some(t.get("appearance-carousel-saved")),
         _ => None,
     };
-    page(&state, &session, &appearance, None, notice, None)
+    page(&state, &session, &appearance, None, notice, None).await
 }
 
 /// The fields the form posts, as typed.
@@ -207,6 +219,7 @@ pub(crate) async fn save(
         name: fields.name.clone(),
         accent: fields.accent.clone(),
         row_version: fields.row_version,
+        carousel: None,
     };
     let checked = match (
         LibraryName::new(&fields.name),
@@ -221,14 +234,17 @@ pub(crate) async fn save(
         Ok(checked) => checked,
         Err(key) => {
             return match stored(&settings).await {
-                Ok(appearance) => page(
-                    &state,
-                    &session,
-                    &appearance,
-                    Some(typed),
-                    None,
-                    Some((StatusCode::UNPROCESSABLE_ENTITY, t.get(key))),
-                ),
+                Ok(appearance) => {
+                    page(
+                        &state,
+                        &session,
+                        &appearance,
+                        Some(typed),
+                        None,
+                        Some((StatusCode::UNPROCESSABLE_ENTITY, t.get(key))),
+                    )
+                    .await
+                }
                 Err(response) => *response,
             };
         }
@@ -277,14 +293,17 @@ pub(crate) async fn send_logo(
         Ok(image) => image,
         Err((status, key)) => {
             return match stored(&settings).await {
-                Ok(appearance) => page(
-                    &state,
-                    &session,
-                    &appearance,
-                    None,
-                    None,
-                    Some((status, state.inner.i18n.get(key))),
-                ),
+                Ok(appearance) => {
+                    page(
+                        &state,
+                        &session,
+                        &appearance,
+                        None,
+                        None,
+                        Some((status, state.inner.i18n.get(key))),
+                    )
+                    .await
+                }
                 Err(response) => *response,
             };
         }
@@ -334,7 +353,7 @@ pub(crate) async fn remove_logo(
 
 /// Applies `command`; on success the pages take the new brand and the form shows `done`,
 /// and a refusal shows the form again with what was typed.
-async fn after(
+pub(crate) async fn after(
     state: &AppState,
     session: &ActiveSession,
     settings: &Arc<dyn AppearanceSettings>,
@@ -372,6 +391,7 @@ async fn after(
                     None,
                     Some((StatusCode::UNPROCESSABLE_ENTITY, message)),
                 )
+                .await
             }
             Err(response) => *response,
         },
@@ -592,6 +612,7 @@ mod tests {
             name: LibraryName::new("Biblioteca Exemplo").unwrap(),
             logo: Some(ImageId(7)),
             accent: Accent::Green,
+            carousel: HomeCarousel::default(),
             row_version: 3,
         };
         assert_eq!(
