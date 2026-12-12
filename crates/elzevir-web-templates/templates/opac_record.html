@@ -22,6 +22,20 @@
   </div>
   {% if let Some(family) = family %}{% include "opac_canvas.html" %}{% else %}{% include "opac_canvas_alone.html" %}{% endif %}
 </article>
+{% if !subscriptions.is_empty() %}<section class="record-items record-subscriptions" aria-labelledby="record-subscriptions-title">
+  <div class="record-items-head">
+  <h2 id="record-subscriptions-title">{{ t.get("opac-subscriptions") }}</h2>
+  </div>
+  <p class="muted">{{ self.subscriptions_text() }}</p>
+  {% for subscription in subscriptions %}
+  <section class="record-subscription">
+    <h3>{{ subscription.library }}{% if subscription.closed %} <span class="contents-status status-draft">{{ t.get("opac-subscription-closed") }}</span>{% endif %}</h3>
+    <dl class="account-facts subscription-facts">{% for fact in subscription.facts %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
+    {% for note in subscription.notes %}<p class="subscription-note">{{ note }}</p>{% endfor %}
+    {% if !subscription.latest.is_empty() %}<h4>{{ subscription.latest_text }}</h4>{% let rows = subscription.latest.clone() %}{% let ticks = false %}{% include "staff_issue_table.html" %}{% endif %}
+  </section>
+  {% endfor %}
+</section>{% endif %}
 {% if let Some(url) = deposit_url %}<section class="record-items record-files">
   <div class="record-items-head">
   <h2>{{ t.get("opac-record-files") }}</h2>

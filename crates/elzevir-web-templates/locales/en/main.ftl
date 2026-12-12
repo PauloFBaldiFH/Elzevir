@@ -161,6 +161,17 @@ opac-record-items = Copies
 opac-record-no-items = This record has no copies.
 opac-record-files = Digital files
 opac-record-files-link = Permanent link
+opac-subscriptions = Subscriptions
+opac-subscriptions-count = { $count ->
+    [one] There is one subscription for this title.
+   *[other] There are { $count } subscriptions for this title.
+}
+opac-subscription-closed = This subscription is closed
+opac-subscription-period = Subscription
+opac-subscription-latest = { $count ->
+    [one] The latest issue
+   *[other] The { $count } latest issues
+}
 opac-record-no-files = No files are currently available for download.
 opac-record-file-label = File
 opac-record-file-role = Role

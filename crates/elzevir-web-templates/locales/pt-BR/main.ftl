@@ -2346,6 +2346,17 @@ opac-record-items = Exemplares
 opac-record-no-items = Este registro não tem exemplares.
 opac-record-files = Arquivos digitais
 opac-record-files-link = Link permanente
+opac-subscriptions = Assinaturas
+opac-subscriptions-count = { $count ->
+    [one] Há uma assinatura deste título.
+   *[other] Há { $count } assinaturas deste título.
+}
+opac-subscription-closed = Esta assinatura está encerrada
+opac-subscription-period = Assinatura
+opac-subscription-latest = { $count ->
+    [one] O último fascículo
+   *[other] Os { $count } últimos fascículos
+}
 opac-record-no-files = Nenhum arquivo está disponível para download no momento.
 opac-record-file-label = Arquivo
 opac-record-file-role = Função

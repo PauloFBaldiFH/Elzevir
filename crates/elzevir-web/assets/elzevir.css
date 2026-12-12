@@ -1996,9 +1996,10 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 /* An Instance's subscriptions (docs/specs/serials/history-and-alerts.md, item 9): wide
    enough for the issue table, scrolling under its Close button. */
 .move-dialog:has(.instance-subscriptions) { width: min(860px, calc(100vw - 32px)); max-height: min(90dvh, 48rem); overflow-y: auto; }
-.instance-subscription { min-width: 0; margin: 0 0 16px; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); }
-.instance-subscription h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 1rem; }
-.instance-subscription h4 { margin: 12px 0 6px; font-size: 0.9rem; }
+/* The same subscription on the OPAC record (item 10). */
+.instance-subscription, .record-subscription { min-width: 0; margin: 0 0 16px; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); }
+.instance-subscription h3, .record-subscription h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 1rem; }
+.instance-subscription h4, .record-subscription h4 { margin: 12px 0 6px; font-size: 0.9rem; }
 .instance-subscriptions .move-actions { position: sticky; bottom: -20px; margin: 14px -20px -20px; padding: 12px 20px 20px; background: var(--card-bg); border-top: 1px solid var(--elzevir-color-border); }
 /* On a phone the dialog sits at the bottom of the visible screen, whatever the page's width. */
 @media (max-width: 40rem) {

@@ -1102,3 +1102,90 @@ fn the_catalog_block_counts_the_subscriptions_and_opens_them_in_a_dialog() {
     );
     assert_status(&request(address, "GET", &dialog_url, "", ""), 303);
 }
+
+/// A record with no subscription, for the OPAC to show without the section.
+fn unsubscribed(data: &Path) -> InstanceId {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let record = new_record(
+        vec![WorkChange::Title("Almanaque Inventado".to_owned())],
+        Vec::new(),
+    )
+    .unwrap();
+    let instance = match submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(record))),
+    ) {
+        WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) => instance,
+        other => panic!("a new record answers with its Instance, got {other:?}"),
+    };
+    store.shutdown().unwrap();
+    instance
+}
+
+#[test]
+fn the_opac_record_shows_its_subscriptions_without_what_is_for_staff() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let instance = instance_of(data.path(), id);
+    let other = unsubscribed(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "UPDATE subscriptions SET note = 'Na sala de periódicos.',
+                 staff_note = 'Conferir a fatura.', call_number = '050 R454',
+                 opac_issue_count = 2
+                 WHERE id = {0};
+             UPDATE subscription_history SET staff_note = 'Pedir o No. 8 de novo.',
+                 public_note = 'Coleção completa desde 2026, exceto o No. 8.'
+                 WHERE subscription_id = {0};",
+            id.0
+        ))
+        .unwrap();
+    let (_server, address) = start(data.path());
+    // The OPAC needs no session (history-and-alerts.md, item 10).
+    let page = request(address, "GET", &format!("/record/{instance}"), "", "");
+    assert_status(&page, 200);
+    let section = page.split_once("record-subscriptions").unwrap().1;
+    assert!(
+        section.contains("There is one subscription for this title."),
+        "{section}"
+    );
+    assert!(section.contains("<h3>Central</h3>"), "{section}");
+    for shown in [
+        "<dd>050 R454</dd>",
+        "to: current",
+        "<dd>No. 8</dd>",
+        "Na sala de periódicos.",
+        "Coleção completa desde 2026, exceto o No. 8.",
+        "The 2 latest issues",
+    ] {
+        assert!(section.contains(shown), "{shown}: {section}");
+    }
+    // The staff notes and the received list stay on the staff side, as in Koha's tab.
+    for hidden in [
+        "Conferir a fatura.",
+        "Pedir o No. 8 de novo.",
+        "No. 7; No. 9; No. 10",
+    ] {
+        assert!(!section.contains(hidden), "{hidden}: {section}");
+    }
+    // The subscription's own OPAC count: the two newest that arrived or are missing.
+    let table = section.split_once("<tbody>").unwrap().1;
+    let ten = table.find(">No. 10<").unwrap();
+    let nine = table.find(">No. 9<").unwrap();
+    assert!(ten < nine, "{table}");
+    assert!(
+        !table.contains(">No. 8<") && !table.contains(">No. 11<"),
+        "{table}"
+    );
+    assert!(table.contains("Capa rasgada"), "{table}");
+    // A record with no subscription shows no section (item 13).
+    let plain = request(address, "GET", &format!("/record/{}", other.0), "", "");
+    assert_status(&plain, 200);
+    assert!(!plain.contains("record-subscriptions"), "{plain}");
+}
