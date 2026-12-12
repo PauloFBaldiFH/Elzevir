@@ -25,6 +25,23 @@
   <dl class="account-facts subscription-facts issue-history">{% for fact in history %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
   {% if let Some(url) = history_url %}<p class="subscription-actions"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-history-edit") }}</a></p>{% endif %}
 </section>
+{% if let Some(alerts) = alerts %}<section class="subscription-alerts" id="avisos" aria-labelledby="subscription-alerts-title">
+  <h2 id="subscription-alerts-title">{{ t.get("subscription-alerts-title") }}</h2>
+  <p>{{ alerts.count }}</p>
+  {% if !alerts.offered %}<p class="muted">{{ t.get("subscription-alerts-off") }}</p>{% endif %}
+  {% if let Some(patrons) = alerts.patrons %}{% if !patrons.is_empty() %}<div class="contents-scroll"><table class="account-lines serial-alert-lines">
+    <thead><tr>
+      <th scope="col">{{ t.get("subscription-alerts-patron") }}</th>
+      <th scope="col">{{ t.get("patron-cardnumber") }}</th>
+      <th scope="col">{{ t.get("opac-serial-alerts-asked-on") }}</th>
+    </tr></thead>
+    <tbody>{% for patron in patrons %}<tr>
+      <th scope="row">{% if let Some(href) = patron.href %}<a href="{{ href }}">{{ patron.name }}</a>{% else %}{{ patron.name }}{% endif %}</th>
+      <td data-label="{{ t.get("patron-cardnumber") }}">{{ patron.card }}</td>
+      <td class="subscription-day" data-label="{{ t.get("opac-serial-alerts-asked-on") }}">{{ patron.asked_on }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% endif %}{% endif %}
+</section>{% endif %}
 <div class="subscription-groups">
 <section aria-labelledby="subscription-delivery-title">
   <h2 id="subscription-delivery-title">{{ t.get("subscription-page-delivery") }}</h2>

@@ -194,5 +194,27 @@
   </form>
 </section>
 {% endif %}
+{% if !serial_alerts.is_empty() %}
+<section class="patron-serial-alerts z-full" id="avisos-de-fasciculos" aria-labelledby="serial-alerts-title">
+  <h2 id="serial-alerts-title">{{ t.get_numbers("patron-serial-alerts-title", [("count", serial_alerts.len() as u64)]) }}</h2>
+  <form method="post" action="/equipe/leitores/{{ id }}/avisos-de-fasciculos">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <table class="account-lines serial-alert-lines">
+    <thead><tr>
+      <th scope="col">{{ t.get("opac-serial-alerts-record") }}</th>
+      <th scope="col">{{ t.get("subscription-page-branch") }}</th>
+      <th scope="col">{{ t.get("opac-serial-alerts-asked-on") }}</th>
+      <th scope="col"><span class="visually-hidden">{{ t.get("patron-serial-alerts-remove") }}</span></th>
+    </tr></thead>
+    <tbody>{% for alert in serial_alerts %}<tr>
+      <th scope="row">{% if let Some(href) = alert.href %}<a href="{{ href }}">{{ alert.title }}</a>{% else %}{{ alert.title }}{% endif %}</th>
+      <td>{{ alert.library }}</td>
+      <td class="subscription-day">{{ alert.asked_on }}</td>
+      <td><button type="submit" name="assinatura" value="{{ alert.subscription }}">{{ t.get("patron-serial-alerts-remove") }}</button></td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  </form>
+</section>
+{% endif %}
 </div>
 {% endblock %}

@@ -407,6 +407,7 @@ async fn shown_page(
         .filter(|issue| issue.state != IssueState::Expected)
         .count();
     let (issues, more) = preview(t, &found, passed);
+    let alerts = super::staff_alerts::subscription_block(state, session, subscription).await;
     let code = if refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -450,6 +451,7 @@ async fn shown_page(
             .identity
             .can(Permission::EditSubscriptions)
             .then(|| history::history_url(id)),
+        alerts,
     });
     (code, body).into_response()
 }

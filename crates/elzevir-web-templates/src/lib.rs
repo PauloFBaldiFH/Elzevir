@@ -52,6 +52,7 @@ mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
 mod staff_host_parts;
+mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod staff_hub_series;
 mod staff_import;
@@ -214,6 +215,7 @@ pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
+pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
     ClaimRow, ClaimVendorLink, ClaimVendorShown, CounterFields, DeleteConfirm, GenerateFields,
     IssueRow, PartBody, PatternPart, ReceiveBlock, ReceiveItemFields, SerialListKeys,

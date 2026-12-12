@@ -327,6 +327,9 @@ pub struct StaffSubscription<'a> {
     pub history: Vec<SubscriptionFact>,
     /// The history form's address, for staff who may edit.
     pub history_url: Option<String>,
+    /// Who asked for alerts of new issues, when it offers them or has requests
+    /// (history-and-alerts.md, item 22).
+    pub alerts: Option<crate::SubscriptionAlerts>,
     /// The receiving form's address, for staff who may receive while it is open.
     pub receive_url: Option<String>,
 }

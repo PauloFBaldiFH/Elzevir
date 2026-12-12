@@ -101,7 +101,7 @@ fn assert_status(response: &str, expected: u16) {
 
 fn csrf(page: &str) -> &str {
     page.split_once("name=\"csrf\" value=\"")
-        .unwrap()
+        .unwrap_or_else(|| panic!("no form token: {page}"))
         .1
         .split_once('"')
         .unwrap()
@@ -232,9 +232,47 @@ fn subscribe(
     (id, instance)
 }
 
+/// A staff account `login` with the staff interface and `permissions`.
+fn staff(
+    store: &ElzevirStore,
+    login: &str,
+    permissions: &[Permission],
+) -> elzevir_app::staff::StaffId {
+    let mut granted = vec![Permission::StaffInterface];
+    granted.extend_from_slice(permissions);
+    let WriteOutput::StaffCreated(id) = submit(
+        store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: granted.into_iter().collect(),
+        }),
+    ) else {
+        panic!("no staff");
+    };
+    id
+}
+
+/// Signs a staff member in; the `Cookie:` line of the session.
+fn staff_session(address: SocketAddr, login: &str) -> String {
+    let page = get(address, "/equipe/login", "");
+    let signed = post(
+        address,
+        "/equipe/login",
+        &cookie(&page, "elzevir_login_csrf"),
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    cookie(&signed, "elzevir_session")
+}
+
 /// The branch Central, a reader Ana Souza (card 000123) with an OPAC password, and two
 /// subscriptions: "Revista Fictícia de Letras", which offers alerts, and "Boletim
-/// Inventado", which does not.
+/// Inventado", which does not; staff "editor" (creates subscriptions only) and "equipe"
+/// (patrons, circulation and editing subscriptions).
 fn library(data: &Path) -> [(SubscriptionId, InstanceId); 2] {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
@@ -290,16 +328,16 @@ fn library(data: &Path) -> [(SubscriptionId, InstanceId); 2] {
             password_hash: Some(hash_password("leitura-segura").unwrap()),
         }),
     );
-    let WriteOutput::StaffCreated(editor) = submit(
+    let editor = staff(&store, "editor", &[Permission::CreateSubscriptions]);
+    staff(
         &store,
-        WriteCommand::Staff(StaffCommand::Create {
-            login: "editor".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: [Permission::StaffInterface, Permission::CreateSubscriptions].into(),
-        }),
-    ) else {
-        panic!("no staff");
-    };
+        "equipe",
+        &[
+            Permission::Patrons,
+            Permission::Circulation,
+            Permission::EditSubscriptions,
+        ],
+    );
     let offered = subscribe(&store, editor, "Revista Fictícia de Letras", true);
     let plain = subscribe(&store, editor, "Boletim Inventado", false);
     store.shutdown().unwrap();
@@ -517,4 +555,110 @@ fn a_subscription_without_alerts_shows_no_button_and_refuses_requests() {
         &ana,
     );
     assert_status(&unknown, 404);
+}
+
+#[test]
+fn staff_see_who_asked_and_remove_a_request_from_the_patron_page() {
+    let data = tempfile::tempdir().unwrap();
+    let [(offered, _), (plain, _)] = library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO serial_alerts (patron_id, subscription_id, asked_at)
+             VALUES (1, ?1, 1796000000)",
+            [offered.0],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let page_of = |id: SubscriptionId| format!("/equipe/periodicos/assinaturas/{}", id.0);
+    // With the patrons permission: the count and who asked, linking to the patron (item 22).
+    let equipe = staff_session(address, "equipe");
+    let page = get(address, &page_of(offered), &equipe);
+    assert_status(&page, 200);
+    let block = page.split_once("id=\"avisos\"").unwrap().1;
+    assert!(
+        block.contains("1 patron asked to be told of new issues."),
+        "{block}"
+    );
+    assert!(
+        block.contains("<a href=\"/equipe/leitores/1\">Souza, Ana</a>"),
+        "{block}"
+    );
+    assert!(block.contains("000123"), "{block}");
+    // Without it: the count only.
+    let editor = staff_session(address, "editor");
+    let page = get(address, &page_of(offered), &editor);
+    let block = page.split_once("id=\"avisos\"").unwrap().1;
+    assert!(
+        block.contains("1 patron asked to be told of new issues."),
+        "{block}"
+    );
+    assert!(
+        !block.contains("Souza") && !block.contains("000123"),
+        "{block}"
+    );
+    // A subscription with no box and no request has no block.
+    let page = get(address, &page_of(plain), &equipe);
+    assert_status(&page, 200);
+    assert!(!page.contains("subscription-alerts"), "{page}");
+    // The patron page lists the request, linking to the subscription.
+    let patron = get(address, "/equipe/leitores/1", &equipe);
+    assert_status(&patron, 200);
+    let list = patron.split_once("id=\"avisos-de-fasciculos\"").unwrap().1;
+    assert!(list.contains("1 alert of new issues"), "{list}");
+    assert!(
+        list.contains(&format!(
+            "<a href=\"{}#avisos\">Revista Fictícia de Letras</a>",
+            page_of(offered)
+        )),
+        "{list}"
+    );
+    let token = csrf(&patron).to_owned();
+    let body = format!("csrf={token}&assinatura={}", offered.0);
+    // Only staff with the patrons permission remove, and only with their token.
+    // The permission is checked before the form token, so any token answers the same.
+    let refused = post(
+        address,
+        "/equipe/leitores/1/avisos-de-fasciculos",
+        &editor,
+        &format!("csrf={token}&assinatura={}", offered.0),
+    );
+    assert_status(&refused, 403);
+    let forged = post(
+        address,
+        "/equipe/leitores/1/avisos-de-fasciculos",
+        &equipe,
+        &format!("csrf=wrong&assinatura={}", offered.0),
+    );
+    assert_status(&forged, 403);
+    assert_eq!(requests(data.path()), 1);
+    let removed = post(
+        address,
+        "/equipe/leitores/1/avisos-de-fasciculos",
+        &equipe,
+        &body,
+    );
+    assert_status(&removed, 303);
+    assert_eq!(
+        location(&removed),
+        "/equipe/leitores/1#avisos-de-fasciculos"
+    );
+    assert_eq!(requests(data.path()), 0);
+    let patron = get(address, "/equipe/leitores/1", &equipe);
+    assert!(!patron.contains("id=\"avisos-de-fasciculos\""), "{patron}");
+    // The audit entry names the staff member, not the patron's name.
+    let (command, actor): (String, Option<i64>) =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .query_row(
+                "SELECT command, actor FROM audit_log WHERE kind = 'serial_alerts.change'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+    assert!(actor.is_some(), "{command}");
+    assert!(
+        !command.contains("Souza") && !command.contains("000123"),
+        "{command}"
+    );
 }
