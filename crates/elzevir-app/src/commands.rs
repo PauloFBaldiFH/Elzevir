@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::appearance::{AppearanceCommand, AppearanceOutput, AppearanceRefusal};
 use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
+use crate::catalog_settings::{CatalogSettingsCommand, CatalogSettingsRefusal};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
@@ -71,6 +72,8 @@ pub enum WriteCommand {
     Content(ContentCommand),
     /// Changes the library's name, logo and accent (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
+    /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
+    CatalogSettings(CatalogSettingsCommand),
     /// Adds, removes or reorders an Instance's covers (docs/specs/catalog/covers.md).
     Cover(CoverCommand),
     /// Edits the serial frequencies and numbering patterns
@@ -247,6 +250,8 @@ pub enum WriteOutput {
     Content(ContentOutput),
     /// An appearance command succeeded.
     Appearance(AppearanceOutput),
+    /// A catalog settings command succeeded.
+    CatalogSettings,
     /// A cover command succeeded.
     Cover(CoverOutput),
     /// A serials command succeeded.
@@ -334,6 +339,9 @@ pub enum WriteRefusal {
     /// An appearance command was refused.
     #[error(transparent)]
     Appearance(#[from] AppearanceRefusal),
+    /// A catalog settings command was refused.
+    #[error(transparent)]
+    CatalogSettings(#[from] CatalogSettingsRefusal),
     /// A cover command was refused.
     #[error(transparent)]
     Cover(#[from] CoverRefusal),
@@ -643,6 +651,7 @@ impl WriteCommand {
             Self::Board(command) => board_kind(command),
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
+            Self::CatalogSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
@@ -749,10 +758,12 @@ impl WriteCommand {
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for
             // the calendar, and the notices; the nightly runs come with no staff member.
-            // Koha: `parameters.manage_sysprefs` for the appearance.
-            Self::Circulation(_) | Self::Board(_) | Self::Appearance(_) => {
-                Permission::Administration
-            }
+            // Koha: `parameters.manage_sysprefs` for the appearance and the catalog
+            // settings.
+            Self::Circulation(_)
+            | Self::Board(_)
+            | Self::Appearance(_)
+            | Self::CatalogSettings(_) => Permission::Administration,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels

@@ -63,9 +63,10 @@ pub(crate) enum Command {
     RunSchedule(u128),
     EditSchedule(u128, bool),
     RestoreArchive(u128),
-    OpenRecovered,
-    RetryRecovery,
+    OpenRecovered(u128),
+    RetryRecovery(u128),
     RecoverySelect(u128, bool),
+    RecoveryDetails(u128),
     RecoverObject(u128),
     ReviewRestore(u128),
     RestoreDownload(u128, u128),
@@ -211,23 +212,17 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         Command::RestoreDownload(plan, file) => {
             crate::restore_view::open_download(panel, plan, file);
         }
-        Command::RetryRecovery => {
-            if !panel.diagnostics.pending
-                && let Some(action) = ops.and_then(|o| o.recovery_retry.clone())
-            {
-                panel.form = Some(Form::new(Operation::Cloud(action)));
-            }
+        Command::RetryRecovery(id) | Command::OpenRecovered(id) | Command::RecoverObject(id) => {
+            crate::restore_view::recover(panel, id, cmd);
         }
-        Command::OpenRecovered => {
-            if !panel.diagnostics.pending
-                && let Some((path, "op-completed")) = ops
-                    .and_then(|o| o.recovery_result.as_ref())
-                    .map(|(p, s)| (p, *s))
-            {
-                panel.form = Some(Form::new(Operation::Restore {
-                    input: path.clone(),
-                    key: String::new(),
-                }));
+        Command::RecoveryDetails(job) => {
+            if let Some(archive) = ops.and_then(|o| crate::webdav_view::download_receipt(o, job)) {
+                panel.backups.recovery_id = Some(archive.into());
+                panel.backups.page = BackupPage::Restore;
+                panel.backups.offset = 0;
+                panel.access_notice = None;
+            } else {
+                panel.access_notice = Some("dav-review-again");
             }
         }
         Command::RecoverySelect(current, next) => {
@@ -240,7 +235,6 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
                     .map(|(id, _)| id.clone());
             }
         }
-        Command::RecoverObject(id) => crate::restore_view::recover(panel, id),
         Command::ReviewRestore(token) => crate::restore_view::review(panel, token),
         Command::Verify(id)
         | Command::RestoreArchive(id)
@@ -441,15 +435,17 @@ pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene
             panel
                 .access_notice
                 .or_else(|| {
-                    ops.and_then(|o| o.result).filter(|key| {
-                        !matches!(
-                            panel.backups.page,
-                            BackupPage::Schedules
-                                | BackupPage::Connections
-                                | BackupPage::Providers
-                                | BackupPage::PlanConnection
-                        ) || *key != "op-submitted"
-                    })
+                    let ops = ops?;
+                    let has_feedback = match panel.backups.page {
+                        BackupPage::Schedules
+                        | BackupPage::Connections
+                        | BackupPage::Providers
+                        | BackupPage::PlanConnection => true,
+                        BackupPage::Restore => ops.recovery_result.is_some(),
+                        _ => false,
+                    };
+                    ops.result
+                        .filter(|key| !has_feedback || *key != "op-submitted")
                 })
                 .unwrap_or("desk-help"),
         ),
@@ -957,6 +953,7 @@ fn history(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, ops: Option<&Opera
                     | "op-backup-verify"
                     | "cloud-backup"
                     | "dav-upload"
+                    | "dav-download"
                     | "schedule-webdav-copy"
             )
         })
@@ -974,7 +971,10 @@ fn history(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, ops: Option<&Opera
     }
     for (j, y) in jobs.iter().skip(start).take(page).zip(1u16..) {
         if let Some(ops) = ops
-            && matches!(j.action, "dav-upload" | "schedule-webdav-copy")
+            && matches!(
+                j.action,
+                "dav-upload" | "dav-download" | "schedule-webdav-copy"
+            )
         {
             crate::webdav_view::history(ui, row(t, y, 1), ops, j);
             continue;

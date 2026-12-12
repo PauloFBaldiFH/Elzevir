@@ -72,6 +72,15 @@ the local file. Existing daily authorizations keep their 8 MiB limit until the
 operator pauses and enables WebDAV again. Remote cleanup remains manual.
 When the recovered path does not fit on one line, the panel prioritizes the
 result and the archive filename, including its extension.
+The recovery form stays on the selected receipt across refreshes. A change
+of account or folder, a missing receipt or an unavailable or busy worker
+prevents submission. Only the selected copy can offer a retry or open its
+recovered file for validation. A missing file, directory or link cannot
+stand in for that file. Validation rejects a different archive ID at the
+recovered path before offering a restore review. Compact validation forms
+keep the end of long archive names visible. Local path and write failures
+direct the operator to the destination folder, independently of remote
+access failures. A recovery outcome takes precedence over submission feedback.
 Upload preparation uses an anonymous temporary file so termination during
 a transfer does not strand an extra archive in the institution directory.
 
@@ -83,3 +92,18 @@ An older receipt never clears a newer interruption or failure. History opens
 the retained archive for review. A retry is a new explicit manual send and
 must recheck the archive, current destination and worker availability. It
 never changes daily authorization or sends to a replacement destination.
+
+WebDAV download history retains the archive ID and destination fingerprint.
+The local output folder stays in the private request and is discarded on
+interruption. Restart never repeats a download. History opens the matching
+receipt for review, even without a managed local copy. The most recently
+accepted attempt determines the guidance. A new panel asks for a folder
+before retrying and never infers a local file from a completed job.
+An earlier account, a missing receipt or a generic legacy cloud job grants
+no recovery action.
+
+On Linux where the filesystem and process support publishing an unnamed
+file, a killed worker leaves no partial download. Other targets use a
+unique `.elzevir-download-*.partial` file. An abrupt termination can leave
+that file behind. Retries never reuse it or delete files by name. Both paths
+publish only after SHA-256 verification, without replacing an existing file.

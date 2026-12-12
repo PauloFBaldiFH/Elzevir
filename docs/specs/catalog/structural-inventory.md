@@ -114,3 +114,91 @@ not constitute an independent generalization benchmark.
 cargo test --locked -p elzevir-app --test import_evidence
 cargo test --locked -p elzevir --test staff_import inspected_source
 ```
+
+## Entity evidence in table cells (phase 4b)
+
+Version 2 of column inspection keeps the scalar suggestions from version 1
+and separately reports the classes of complete records inside decoded
+cells. It uses the same three readers and the same private, read-only path.
+A cell beginning with `<` or `=LDR` after an optional BOM and leading space
+is a probe for MARCXML or MarcEdit text. Routing is only a hint. Parse the
+original cell under the transport limits. Require exactly one record and
+a clean end of input before using any semantic evidence. An empty collection,
+multiple records, foreign XML, DTD or broken tail counts as an invalid
+probe. A broken outer table still invalidates the entire inspection.
+
+For MARC21, require agreement between the leader and the existing native
+projection. A bibliographic leader needs a bibliographic level, a single
+245 with a title proper, no competing 200 and a successful BIBFRAME mapping.
+An authority leader needs a blank level (position 07) and the native
+authorized form. Never count a contributor as an independent
+authority or a holding as a separate description. Report projected item,
+variant and directed reference counts without attempting to match any
+identities. Unsupported leaders, ambiguous families and records that fail
+semantic validation remain unresolved. In particular, this detector does
+not assign a meaning to an `x` leader shared with UNIMARC authorities.
+
+For every probe, count its transport and outcome at its original column.
+Keep the first 50 locations in row-major order (one-based logical row
+including the header and one-based column), without raw values. Every row
+contributes once to the table totals. Count rows with an invalid or
+unresolved probe as unresolved, even when another cell is valid. Otherwise
+distinguish catalog only, authorities only, both classes, and neither.
+Report mixed evidence whenever both classes are seen anywhere. Report a
+single class only when every data row supports it and the record columns
+have no conflicting scalar targets or unexplained nonblank values.
+Otherwise leave the classification undetermined. A record probe vetoes
+any likely scalar suggestion on the same column. Class evidence concerns
+the embedded records only and never establishes a join, an approved
+mapping, or permission to write. A missing probe proves no absence.
+
+```sh
+cargo test --locked -p elzevir-app --test import_evidence
+cargo test --locked -p elzevir --test staff_import inspected_source
+```
+
+## Discovering single-column relationships (phase 4c)
+
+For a private source set of at least two UTF-8 tables with headers and the
+same delimiter, select a possible child by its unique member digest. Staff
+and `import inspect` offer `keys-csv`, `keys-semicolon` and `keys-tsv`.
+Every other member in the same verified set is a possible parent. The
+operator chooses the direction. The report identifies the revision, origin,
+manifest, members and delimiter. A different export requires a fresh scan.
+
+Version 1 compares every child column with every column of every other
+member. Index the original decoded strings. Whitespace-only cells are blank.
+Preserve significant spaces, leading zeroes, case and Unicode spelling.
+No label, position, filename, system profile or row order establishes a
+match. Report one-based member and column positions, data row counts,
+distinct nonblank values and blanks for both sides. Never emit cell values,
+column names or the private index. For each pair count child rows with
+one parent, multiple parents or no parent. Together with child blanks these
+partition the rows. Locate the first match (child and parent), orphan and
+multiple match by logical row, with the header at row one.
+
+- No common nonblank value gives no proposal. An orphan, duplicate or
+  blank parent key makes the relationship incompatible, even when the
+  offending parent is unreferenced.
+- For complete unique parents and covered references, report observed
+  one-to-one or many-to-one cardinality. Flag competing columns across
+  all members when more than one contains all nonblank child values.
+- Keep one-to-one coincidences, integer references (including signs), blank child
+  cells, fewer than three distinct references and competing alternatives
+  ambiguous. Only the remaining many-to-one patterns are structural
+  candidates for review. These conservative thresholds are provisional.
+  Even a complete match cannot determine role or ownership. No choice,
+  approval, saved mapping, write or identity link follows from inspection.
+
+The decoded-row engine visits each table once. It retains only the child
+and one parent index at a time. Fail the entire request on a malformed
+table, changed member, cancellation or exceeded limit. In addition to
+the existing table and batch limits, allow 400,000 distinct entries and
+48 MiB of key bytes per table, 2,048 column pairs and four million indexed
+lookups over at most 256 MiB of lookup keys per request. Staff shows the
+first 50 overlapping pairs. JSON retains all comparisons.
+
+```sh
+cargo test --locked -p elzevir-app --test import_keys
+cargo test --locked -p elzevir --test staff_import key_evidence
+```

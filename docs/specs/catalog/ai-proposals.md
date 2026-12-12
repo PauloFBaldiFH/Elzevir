@@ -353,3 +353,53 @@ Return 409 for a stale page, 422 for an unavailable edition and 503 on
 catalog failure. Allow a fresh check without another photo upload. Show
 the selected edition's origin and each side's ordered values, including
 the agent kind. Never choose field values, call the model or write a record.
+
+### Staff field choices and preview
+
+When the institution supplies the capture catalog, final match reader and
+writer together, the comparison returns a random ID for the exact evidence
+displayed. Keep only the latest comparison in the staff reading, under its
+existing deadline. A new comparison or ISBN page invalidates previous
+choices. Read-only configurations keep their comparison without controls.
+
+POST up to 16 KiB of JSON to `/equipe/acervo/captura/fotos/{comparison}/previa`
+with the catalog CSRF header. A `choose` object requires exactly one choice
+for each of `title`, `contributions` and `isbns`. Accept `photograph`, `edition`,
+`omit` or a typed `replace` value. Use native agent kinds and ordered lists.
+The application validates the selection and matches the final ISBNs once.
+Never accept an origin, version, approval ticket or match list from the browser.
+
+With local matches, return the complete list and a random decision ID.
+Hold the typed choices and snapshot together. To proceed as a distinct
+edition, submit only `distinct` with that ID. A new selection invalidates
+the previous decision. Never prepare from an incomplete result. Invalid
+choices return 422, stale evidence 409 and temporary read failures 503.
+
+Successful preparation replaces the reading with the existing session
+revision. Return its private URL, also available by reopening the station
+after a lost response. Only the separate approval page can dispatch the
+command. Neither matching nor preparation contacts the model or draft sources.
+
+### Staff requests for missing values
+
+With a separately configured text reader and a reviewable edition, offer
+one explicit request when the [gap rule](#optional-suggestions-for-gaps-ia3d)
+finds a missing Work title or missing contributions. Show which ISBN would
+be shared. Comparing, editing and preparing a preview never ask for suggestions.
+
+POST an empty body to `/equipe/acervo/captura/fotos/{comparison}/sugerir`
+with the catalog CSRF header. Resolve the exact comparison in the operator's
+session. Pass the actor to the server adapter for authorization and accounting.
+The only bibliographic input is the typed gap request. Reserve the station
+slot and consume this comparison's opportunity before awaiting the reader
+outside the session lock. A disconnected client cannot cause an automatic
+retry. Recheck access, institution, comparison and expiry after the exchange.
+
+Return 404 when disabled, 429 for a busy station, 409 for stale or already
+used comparisons, 422 for a comparison without gaps and 503 for an unusable
+exchange. A successful abstention carries no values. Keep validated values
+only with the comparison. Reject a reply containing an ISBN or a property
+outside the request as a whole. Allow the choice `suggestion` only for a
+returned property. Resolve it on the server through both paths to preview,
+including the distinct-edition decision. A request invalidates a pending
+duplicate decision. Normal manual choices remain available on failure.

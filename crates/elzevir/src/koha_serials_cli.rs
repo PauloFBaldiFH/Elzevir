@@ -163,6 +163,11 @@ pub(crate) struct SubscriptionsMigrated {
     unmapped: Vec<(u64, Vec<String>)>,
     /// Koha vendors that did not come, by Koha subscription number.
     vendors_missing: Vec<(u64, u64)>,
+    /// Alert requests written (docs/specs/serials/history-and-alerts.md, item 30).
+    alerts: usize,
+    /// `alertid`s of the requests the writer left out: their patron did not come, or
+    /// their subscription was refused.
+    alerts_left: Vec<u64>,
 }
 
 /// The subscriptions, one command each, after the frequencies and patterns they use.
@@ -172,6 +177,8 @@ pub(crate) fn migrate_subscriptions(
 ) -> Result<(SubscriptionsMigrated, SubscriptionsRead), String> {
     let (batch, read) = plan.subscriptions_batch();
     let mut done = SubscriptionsMigrated::default();
+    // One moment for every request, since Koha keeps none (item 30).
+    let at = jiff::Timestamp::now();
     for subscription in batch {
         let koha_id = subscription.koha_id;
         let types = [
@@ -179,10 +186,16 @@ pub(crate) fn migrate_subscriptions(
             subscription.previous_type.clone(),
         ];
         let vendor = subscription.vendor;
+        let asked: Vec<u64> = subscription
+            .alerts
+            .iter()
+            .map(|alert| alert.koha_id)
+            .collect();
         let answer = store
             .submit(WriteCommand::Subscriptions(
                 SubscriptionCommand::MigrateKoha {
                     subscription: Box::new(subscription),
+                    at,
                 },
             ))
             .map_err(|e| e.to_string())?
@@ -192,8 +205,12 @@ pub(crate) fn migrate_subscriptions(
                 again,
                 unmapped,
                 vendor_missing,
+                alerts,
+                alerts_left,
                 ..
             })) => {
+                done.alerts += alerts;
+                done.alerts_left.extend(alerts_left);
                 if let Some(vendor) = vendor.filter(|_| vendor_missing) {
                     done.vendors_missing.push((koha_id, vendor));
                 }
@@ -216,6 +233,7 @@ pub(crate) fn migrate_subscriptions(
             }
             Err(CommandFailed::Rejected(WriteRefusal::Subscriptions(why))) => {
                 done.refused.push((koha_id, why.to_string()));
+                done.alerts_left.extend(asked);
             }
             Ok(_) => return Err("unexpected answer from the store".to_owned()),
             Err(e) => return Err(e.to_string()),
@@ -330,7 +348,46 @@ pub(crate) fn subscriptions_report(
         )
         .unwrap_or_default();
     }
+    alerts_report(&mut text, done, read);
     text
+}
+
+/// The report's lines on alerts: Koha numbers and letter codes, never patrons
+/// (docs/specs/serials/history-and-alerts.md, item 30).
+fn alerts_report(text: &mut String, done: &SubscriptionsMigrated, read: &SubscriptionsRead) {
+    let mut left: Vec<u64> = read
+        .alerts_left
+        .iter()
+        .chain(&done.alerts_left)
+        .copied()
+        .collect();
+    left.sort_unstable();
+    // Writing to a String cannot fail.
+    writeln!(
+        text,
+        "serial alert requests: {} written, {} left out",
+        done.alerts,
+        left.len()
+    )
+    .unwrap_or_default();
+    if !left.is_empty() {
+        let numbers: Vec<String> = left.iter().map(ToString::to_string).collect();
+        writeln!(
+            text,
+            "serial alert requests left out (another type, or a patron or subscription \
+             that did not come): {}",
+            numbers.join(", ")
+        )
+        .unwrap_or_default();
+    }
+    for (koha_id, letter) in &read.other_letters {
+        writeln!(
+            text,
+            "serial subscription {koha_id}: alerts used letter \"{letter}\", copy its text \
+             to the serial alert notice by hand"
+        )
+        .unwrap_or_default();
+    }
 }
 
 #[cfg(test)]
@@ -361,5 +418,29 @@ mod tests {
                     number, made 100 or the library's setting"),
             "{report}"
         );
+    }
+    #[test]
+    fn the_report_lists_alert_requests_and_other_letters_by_number() {
+        let done = SubscriptionsMigrated {
+            written: 1,
+            alerts: 3,
+            alerts_left: vec![9],
+            ..SubscriptionsMigrated::default()
+        };
+        let read = SubscriptionsRead {
+            alerts_left: vec![12, 4],
+            other_letters: vec![(5, "MY_ALERT".to_owned())],
+            ..SubscriptionsRead::default()
+        };
+        let report = subscriptions_report(&done, &read);
+        for line in [
+            "serial alert requests: 3 written, 3 left out",
+            "serial alert requests left out (another type, or a patron or subscription that \
+             did not come): 4, 9, 12",
+            "serial subscription 5: alerts used letter \"MY_ALERT\", copy its text to the \
+             serial alert notice by hand",
+        ] {
+            assert!(report.lines().any(|kept| kept == line), "{report}");
+        }
     }
 }

@@ -27,6 +27,7 @@ pub mod capture_review;
 pub mod capture_selection;
 pub mod carousel;
 pub mod catalog;
+pub mod catalog_settings;
 pub mod circulation_rules;
 pub mod citation;
 pub mod classification_rows;

@@ -1006,6 +1006,79 @@ fn reorder_cli_sources(data: &Path, samples: &Path, id: &str) -> (String, String
 }
 
 #[test]
+fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let run = |step| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        cmd.args(["import", step, "--data-dir"])
+            .arg(dir.path())
+            .args(["--operator", "2"]);
+        cmd
+    };
+    let mut stage = run("stage-set");
+    stage.args(["--origin", "test-library"]);
+    for (name, data) in [
+        ("a", "x\nsecret1\nsecret2\nsecret3\n"),
+        ("b", "y\nsecret1\nsecret1\nsecret2\nsecret3\n"),
+        ("c", "z\nsecret2\nsecret3\nsecret1\n"),
+    ] {
+        let file = dir.path().join(name);
+        std::fs::write(&file, data).unwrap();
+        stage.arg(file);
+    }
+    let output = stage.output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
+    let digest = manifest["members"][1]["sha256"].as_str().unwrap();
+    let inspect = || {
+        run("inspect")
+            .args([id, "1", "--sha256", digest, "--reader", "keys-csv"])
+            .output()
+            .unwrap()
+    };
+    let output = inspect();
+    assert!(output.status.success(), "{output:?}");
+    let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cli["report"]["pairs"][0]["competing"], true);
+    assert_eq!(cli["report"]["pairs"][1]["assessment"], "ambiguous");
+    let (_server, address) = start(dir.path());
+    let cookie = sign_in(address, "bia");
+    let url = format!("{IMPORT}/{id}");
+    let page = request(address, "GET", &url, &format!("Cookie: {cookie}\r\n"), "");
+    assert!(page.contains("value=\"keys-csv\""));
+    let token = csrf(&page);
+    let submit = |rev| {
+        form(
+            address,
+            &format!("{url}/inspecionar"),
+            &cookie,
+            &format!("csrf={token}&revision={rev}&digest={digest}&reader=keys-csv"),
+        )
+    };
+    assert_status(&submit(2), 409);
+    let page = submit(1);
+    assert_status(&page, 200);
+    assert_eq!(header(&page, "cache-control"), "no-store");
+    assert!(
+        page.contains(
+            &elzevir_web_templates::I18n::english()
+                .unwrap()
+                .get("import-keys-competing")
+        )
+    );
+    assert_inspection_page(&page, &cli);
+    let original = dir.path().join("imports").join(id).join("original");
+    let mut bytes = std::fs::read(&original).unwrap();
+    *bytes.last_mut().unwrap() = b'X';
+    std::fs::write(original, bytes).unwrap();
+    assert!(!inspect().status.success());
+    assert_status(&submit(1), 422);
+}
+
+#[test]
 fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
@@ -1016,7 +1089,13 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let table = dir.path().join("opaque");
     std::fs::write(
         &table,
-        b"secret,q\n9780306406157,secret\n9780140328721,a\n9780321496942,b\n",
+        br#"secret,q
+9780306406157,"=LDR  00000nam a2200000 a 4500
+=245  10$asecret"
+9780140328721,"=LDR  00000nz  a2200000n  4500
+=100  1\$asecret"
+9780321496942,<secret
+"#,
     )
     .unwrap();
     std::fs::write(&first, b"INSERT INTO same VALUES (NULL);").unwrap();
@@ -1111,12 +1190,19 @@ fn assert_inspection_page(page: &str, cli: &serde_json::Value) {
     {
         assert!(!page.contains("9780306406157"));
         assert!(page.contains("Instance.catalog.isbn"));
-        assert!(
-            page.contains(
-                &elzevir_web_templates::I18n::english()
-                    .unwrap()
-                    .get("import-evidence-likely")
-            )
+        let t = elzevir_web_templates::I18n::english().unwrap();
+        assert!(page.contains(&t.get("import-evidence-likely")));
+        assert!(page.contains(&t.get("import-evidence-mixed")));
+        assert!(page.contains(&t.get("import-evidence-review-records")));
+        assert_eq!(
+            cli.pointer("/report/records/classification")
+                .and_then(serde_json::Value::as_str),
+            Some("mixed")
+        );
+        assert_eq!(
+            cli.pointer("/report/records/rows/unresolved")
+                .and_then(serde_json::Value::as_u64),
+            Some(1)
         );
     }
     let raw = page

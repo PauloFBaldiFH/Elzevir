@@ -15,7 +15,7 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let data = "secret,secret,\n9780306406157,0007,\"first\nline\"\n978-0-321-49694-2,0008,private\n9780140328721,0007,\n";
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
-    assert_eq!(report["version"], 1);
+    assert_eq!(report["version"], 2);
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");
@@ -112,4 +112,157 @@ fn adapter_independent_evidence_rejects_private_read_errors() {
     assert_eq!(table["columns"][0]["distinct"], 2);
     assert_eq!(table["columns"][0]["min_bytes"], 4);
     assert_eq!(table["columns"][0]["max_bytes"], 6);
+}
+
+const BOOK: &str = r#"<record xmlns="http://www.loc.gov/MARC21/slim">
+<leader>00000nam a2200000 a 4500</leader>
+<datafield tag="100" ind1="1" ind2=" "><subfield code="a">PrivateName</subfield></datafield>
+<datafield tag="245" ind1="1" ind2="0"><subfield code="a">PrivateBook</subfield></datafield>
+<datafield tag="952" ind1=" " ind2=" "><subfield code="a">A</subfield><subfield code="y">BK</subfield></datafield>
+</record>"#;
+const AUTH: &str = r"=LDR  00000nz  a2200000n  4500
+=100  1\$aPrivateName
+=400  1\$aPrivateVariant
+=500  1\$aPrivateRelated
+";
+
+fn quoted(cell: &str) -> String {
+    format!("\"{}\"", cell.replace('"', "\"\""))
+}
+
+#[test]
+fn record_evidence_separates_embedded_classes_and_counts_rows_once() {
+    let book = quoted(BOOK);
+    let authority = quoted(AUTH);
+    let source =
+        format!("u,v,w\n1,{book},\n2,{authority},\n3,{book},{authority}\n4,,\n5,{book},<broken\n");
+    let report = inspect("columns-csv", &source).unwrap();
+    let records = &report["records"];
+    assert_eq!(records["classification"], "mixed");
+    assert_eq!(
+        records["rows"],
+        json!({"catalog":1,"authorities":1,"both":1,"neither":1,"unresolved":1})
+    );
+    assert_eq!(
+        records["locations"][1],
+        json!({"row":3,"column":2,"transport":"mnemonic","outcome":"authority"})
+    );
+    let field = &report["columns"][1]["embedded"];
+    assert_eq!(field["marcxml"], 3);
+    assert_eq!(field["mnemonic"], 1);
+    assert_eq!(field["catalog"], 3);
+    assert_eq!(field["items"], 3);
+    assert_eq!(field["authorities"], 1);
+    assert_eq!(field["variants"], 1);
+    assert_eq!(field["references"], 1);
+    assert!(!report.to_string().contains("Private"));
+}
+
+#[test]
+fn record_evidence_requires_one_complete_record_before_counting_any_details() {
+    let collection = |content: &str| {
+        format!(r#"<collection xmlns="http://www.loc.gov/MARC21/slim">{content}</collection>"#)
+    };
+    let cells = [
+        collection(""),
+        collection(&BOOK.repeat(2)),
+        format!("{BOOK}<private/>"),
+        format!("<!DOCTYPE record>{BOOK}"),
+        BOOK.replace("http://www.loc.gov/MARC21/slim", "urn:private"),
+        format!("{AUTH}\n{AUTH}"),
+        format!("{AUTH}private"),
+    ];
+    for cell in cells {
+        let data = format!("x\n{}\n", quoted(&cell));
+        let report = inspect("columns-csv", &data).unwrap();
+        let embedded = &report["columns"][0]["embedded"];
+        assert_eq!(embedded["invalid"], 1, "{report}");
+        for key in ["catalog", "authorities", "items", "variants", "references"] {
+            assert_eq!(embedded[key], 0);
+        }
+        assert_eq!(report["records"]["rows"]["unresolved"], 1);
+        assert_eq!(report["records"]["classification"], "undetermined");
+        assert!(!report.to_string().to_lowercase().contains("private"));
+    }
+}
+
+#[test]
+fn record_evidence_abstains_when_the_native_projection_or_leader_disagrees() {
+    for cell in [
+        AUTH.replace("00000nz", "00000nx"),
+        AUTH.replace("00000nz ", "00000nzm"),
+        BOOK.replace("100", "245"),
+        AUTH.replace("=100", "=400"),
+        format!("{AUTH}=100  1\\$aPrivateDuplicate"),
+        BOOK.replace("00000nam", "00000nz "),
+        BOOK.replace("00000nam", "00000na "),
+        BOOK.replace("00000nam", "00000nxm"),
+        BOOK.replace("245", "130"),
+        BOOK.replace("100", "200"),
+        BOOK.replace("PrivateBook", "  "),
+        BOOK.replace("code=\"y\"", "code=\"p\""),
+    ] {
+        let report = inspect("columns-tsv", &format!("q\n{}\n", quoted(&cell))).unwrap();
+        assert_eq!(
+            report["records"]["locations"][0]["outcome"], "unresolved",
+            "{report}"
+        );
+        assert_eq!(report["records"]["classification"], "undetermined");
+        assert_eq!(report["columns"][0]["embedded"]["unresolved"], 1);
+    }
+}
+
+#[test]
+fn record_evidence_is_independent_of_transport_and_conservative_about_coverage() {
+    let text = quoted("=LDR  00000nam a2200000 a 4500\n=245  10$aPrivateBook");
+    let xml = quoted(&format!("\u{feff}  {BOOK}"));
+    let authority = quoted(AUTH);
+    let heading = quoted(
+        r#"<record xmlns="http://www.loc.gov/MARC21/slim">
+<leader>00000nz  a2200000n  4500</leader>
+<datafield tag="100" ind1="1" ind2=" "><subfield code="a">PrivateName</subfield></datafield>
+</record>"#,
+    );
+    for (source, class) in [
+        (format!("p;q\n{xml};a\n{text};b\n"), "catalog"),
+        (format!("p;q\na;{heading}\nb;{authority}\n"), "authorities"),
+        (format!("p;q\na;{xml}\nb;\n"), "undetermined"),
+        (format!("p;q\n{xml};a\n{xml};{xml}\n"), "undetermined"),
+        (format!("p;ISBN\na;{xml}\n"), "undetermined"),
+        (format!("p;q\n{xml};<broken\n"), "undetermined"),
+        (format!("p;q\n{authority};<broken\n{xml};a\n"), "mixed"),
+    ] {
+        let report = inspect("columns-semicolon", &source).unwrap();
+        assert_eq!(report["records"]["classification"], class, "{report}");
+    }
+    let report = inspect(
+        "columns-csv",
+        &format!("q\n{xml}\n9780306406157\n9780140328721\n9780321496942\n"),
+    )
+    .unwrap();
+    assert_eq!(report["columns"][0]["assessment"], "ambiguous");
+}
+
+#[test]
+fn record_evidence_observes_late_changes_beyond_the_location_page() {
+    let mut data = "x,y\n".to_owned();
+    for i in 0..51 {
+        writeln!(data, "{i},{}", quoted(BOOK)).unwrap();
+    }
+    writeln!(data, "z,{}", quoted(AUTH)).unwrap();
+    let report = inspect("columns-csv", &data).unwrap();
+    let locations = report["records"]["locations"].as_array().unwrap();
+    assert_eq!(locations.len(), 50);
+    assert_eq!(
+        locations[49],
+        json!({"row":51,"column":2,"transport":"xml","outcome":"catalog"})
+    );
+    assert_eq!(report["records"]["classification"], "mixed");
+    assert_eq!(report["columns"][1]["embedded"]["authorities"], 1);
+    data.push_str("\"Private");
+    assert!(
+        !inspect("columns-csv", &data)
+            .unwrap_err()
+            .contains("Private")
+    );
 }

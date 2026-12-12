@@ -32,7 +32,7 @@ pub(super) fn tint(state: &str) -> Color {
     }
 }
 
-fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
+pub(super) fn worker_blocked(panel: &Panel) -> Option<&'static str> {
     let Some(snapshot) = sample(panel).filter(|s| {
         s.operations.keep.is_some()
             && matches!(
@@ -42,12 +42,6 @@ fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
     }) else {
         return Some("dav-help-offline");
     };
-    if artifact.bytes.is_none() || artifact.recheck == Some("op-failed") {
-        return Some("dav-not-ready");
-    }
-    if artifact.bytes.is_some_and(|n| n > crate::WEBDAV_LIMIT) {
-        return Some("storage-large");
-    }
     if panel.diagnostics.pending
         || snapshot
             .operations
@@ -58,6 +52,16 @@ fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
         return Some("dav-help-busy");
     }
     None
+}
+
+fn blocked(panel: &Panel, artifact: &BackupArtifact) -> Option<&'static str> {
+    if artifact.bytes.is_none() || artifact.recheck == Some("op-failed") {
+        return Some("dav-not-ready");
+    }
+    if artifact.bytes.is_some_and(|n| n > crate::WEBDAV_LIMIT) {
+        return Some("storage-large");
+    }
+    worker_blocked(panel)
 }
 
 pub(super) fn review(panel: &Panel, id: &str) -> Option<Operation> {
@@ -74,11 +78,15 @@ pub(super) fn review(panel: &Panel, id: &str) -> Option<Operation> {
     }))
 }
 
-pub(super) fn obsolete_upload(panel: &Panel, op: &Operation) -> Option<&'static str> {
-    let Operation::Cloud(CloudOperation::StoreObject { id, .. }) = op else {
-        return None;
+pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
+    let current = match op {
+        Operation::Cloud(CloudOperation::StoreObject { id, .. }) => review(panel, id),
+        Operation::Cloud(CloudOperation::RecoverObject { id, folder, .. }) => {
+            crate::restore_view::recovery_action(panel, id, folder)
+        }
+        _ => return None,
     };
-    (review(panel, id).as_ref() != Some(op)).then_some("dav-review-again")
+    (current.as_ref() != Some(op)).then_some("dav-review-again")
 }
 
 pub(super) fn transfer(
@@ -131,13 +139,24 @@ pub(super) fn transfer(
     }
 }
 
+pub(super) fn download_receipt(ops: &Operations, job: u128) -> Option<&str> {
+    let attempt = ops
+        .webdav_recoveries
+        .iter()
+        .find(|a| u128::from_str_radix(&a.job, 16) == Ok(job))?;
+    ops.recovery_copies
+        .iter()
+        .find(|(id, _)| *id == attempt.archive)
+        .map(|(id, _)| id.as_str())
+}
+
 pub(super) fn history(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations, job: &crate::Job) {
     let attempt = ops.webdav_attempts.iter().find(|a| a.job == job.id);
     let state = attempt.map_or(job.state, |a| a.state);
-    let action = if job.action == "schedule-webdav-copy" {
-        "dav-daily"
-    } else {
-        "dav-upload"
+    let action = match job.action {
+        "schedule-webdav-copy" => "dav-daily",
+        "dav-download" => "dav-download",
+        _ => "dav-upload",
     };
     let [info, link] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(20)])
         .spacing(1)
@@ -149,7 +168,24 @@ pub(super) fn history(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations, j
         tint(state),
         false,
     );
-    if let Some(attempt) = attempt {
+    if job.action == "dav-download" {
+        if let Ok(token) = u128::from_str_radix(&job.id, 16)
+            && let Some(id) = download_receipt(ops, token)
+        {
+            Button::new(
+                format!(
+                    "{} {}",
+                    ui.m.get("dav-open-recovery"),
+                    id.get(..6).unwrap_or_default()
+                ),
+                Action::Backup(Command::RecoveryDetails(token)),
+                Variant::Secondary,
+            )
+            .draw(ui.f, link, ui.scene);
+        } else {
+            line(ui.f, link, ui.m.get("dav-unavailable"), theme::MUTED, false);
+        }
+    } else if let Some(attempt) = attempt {
         if let Ok(id) = u128::from_str_radix(&attempt.archive, 16)
             && entry(ops, id).is_some()
         {

@@ -2,9 +2,10 @@
 //! Koha's serial subscriptions written by the switch (docs/specs/serials/subscriptions.md,
 //! items 25 to 27). Koha's `subscriptionid` stays in `koha_keys`, kind 12, never in the
 //! rows; Koha's expected issue comes with task 10.3, so a switched subscription has none.
+//! Its `alert` requests come with it (docs/specs/serials/history-and-alerts.md, item 30).
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::koha_migration::KohaSubscription;
+use elzevir_app::koha_migration::{KohaAlert, KohaSubscription};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscriptions::{
     SubscriptionDraft, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, SwitchMissing,
@@ -121,7 +122,11 @@ fn policy(connection: &Connection, code: Option<&str>) -> Written<Option<PolicyI
 /// Writes one Koha subscription where the counters stand in Koha, with the `bf:Serial`
 /// class on its Work (items 17 and 25). One an earlier switch brought, still there, is
 /// left as it is.
-pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<SubscriptionOutput> {
+pub(crate) fn migrate(
+    tx: &WriteTx<'_>,
+    koha: &KohaSubscription,
+    at: jiff::Timestamp,
+) -> Written<SubscriptionOutput> {
     let connection = tx.connection();
     if let Some(id) = earlier(connection, koha.koha_id)? {
         return Ok(SubscriptionOutput::Switched {
@@ -129,6 +134,8 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
             again: true,
             unmapped: UnmappedTypes::default(),
             vendor_missing: false,
+            alerts: 0,
+            alerts_left: Vec::new(),
         });
     }
     let draft = draft(connection, koha)?;
@@ -161,6 +168,7 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
             params![SUBSCRIPTION_KEY, koha.koha_id.to_string(), id],
         )
         .map_err(storage)?;
+    let (alerts, alerts_left) = add_alerts(connection, id, &koha.alerts, at)?;
     mark_serial(tx, checked.work)?;
     reindex(tx, SubscriptionId(id))?;
     Ok(SubscriptionOutput::Switched {
@@ -171,5 +179,34 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaSubscription) -> Written<Subs
             previous_issues: koha.previous_type.is_some() && draft.previous_policy.is_none(),
         },
         vendor_missing: koha.vendor.is_some() && draft.vendor.is_none(),
+        alerts,
+        alerts_left,
     })
+}
+
+/// Writes Koha's requests for new issues of `subscription`, made `at` the switch since
+/// Koha keeps no date: how many were written, and the `alertid`s whose patron did not
+/// come or was anonymized. A second row of the same patron adds nothing (item 30).
+fn add_alerts(
+    connection: &Connection,
+    subscription: i64,
+    alerts: &[KohaAlert],
+    at: jiff::Timestamp,
+) -> Written<(usize, Vec<u64>)> {
+    let mut written = 0;
+    let mut left = Vec::new();
+    for alert in alerts {
+        let Ok(patron) = crate::koha_circulation::patron(connection, alert.borrowernumber)? else {
+            left.push(alert.koha_id);
+            continue;
+        };
+        written += connection
+            .execute(
+                "INSERT OR IGNORE INTO serial_alerts (patron_id, subscription_id, asked_at)
+                 VALUES (?1, ?2, ?3)",
+                params![patron, subscription, at.as_second()],
+            )
+            .map_err(storage)?;
+    }
+    Ok((written, left))
 }

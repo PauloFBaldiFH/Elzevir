@@ -12,6 +12,7 @@ pub(crate) use books::{Content, audience, biography, literary_form, nature_of_co
 mod classification;
 mod content;
 mod description;
+pub(crate) use description::bibliographic_evidence;
 mod export;
 mod fixed;
 mod form;

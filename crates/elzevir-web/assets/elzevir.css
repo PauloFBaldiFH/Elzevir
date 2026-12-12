@@ -1351,11 +1351,18 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .draft-details, .draft-isbns { font-size: 0.82rem; color: var(--text-muted); }
 .draft button[data-action="draft-approve"] { flex: none; font-weight: 700; color: var(--pill-text); }
 .photo-station { min-width: 0; overflow-wrap: anywhere; }
-.photo-station [data-comparison] { overflow-x: auto; margin-block: 12px; }
+.photo-station [data-comparison] { margin-block: 12px; }
+.photo-station [data-values] { overflow-x: auto; }
 .photo-station table { width: 100%; min-width: 28rem; table-layout: fixed; border-collapse: collapse; font-size: 0.88rem; }
 .photo-station caption { padding: 8px; text-align: start; font-weight: 700; }
 .photo-station th, .photo-station td { text-align: start; vertical-align: top; overflow-wrap: anywhere; padding: 8px; border-bottom: 1px solid var(--card-border); }
 .photo-station thead, .photo-station td:last-child { color: var(--pill-text); font-weight: 600; }
+.photo-station [data-picks] { margin-block: 12px; }
+.photo-station [data-picks] fieldset { min-width: 0; padding: 10px; margin: 8px 0; border: 1px solid var(--card-border); border-radius: 8px; }
+.photo-station [data-picks] legend { font-weight: 600; }
+.photo-station [data-picks] select { width: auto; max-width: 100%; }
+.photo-station [data-picks] .draft-query { margin-block: 6px; }
+.photo-station [data-picks] input { flex: 1 1 14rem; }
 .photo-station [data-candidates] button { margin: 4px 8px; }
 .draft-note { margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--pill-text); border-radius: 8px; font-size: 0.88rem; }
 .draft-note p { margin: 0; }
@@ -2372,6 +2379,18 @@ main:has(.content-reading) { max-width: 46rem; }
 .content-image-status:empty { display: none; }
 .content-image-status.is-error { color: var(--elzevir-color-error); }
 
+/* The catalog settings page (docs/specs/catalog/automatic-barcodes.md, item 17). */
+.barcode-formats { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; border: 0; }
+.barcode-formats legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.barcode-formats > .form-hint { margin: 0 0 4px; }
+.barcode-format { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; background: var(--elzevir-color-surface); cursor: pointer; }
+.barcode-format:has(input:checked) { border-color: var(--elzevir-color-text); box-shadow: 0 0 0 1px var(--elzevir-color-text); }
+.barcode-format input { margin-top: 3px; }
+.barcode-format-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.barcode-format-name { font-weight: 600; }
+.barcode-format .form-hint { margin: 0; }
+.barcode-format-next { font-size: 0.92rem; font-weight: 600; overflow-wrap: anywhere; }
+.barcode-format-warns { font-weight: 400; padding: 2px 8px; border-radius: 6px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
 /* The appearance page (docs/specs/interface/appearance.md, item 6). */
 .appearance-preview { margin: 14px 0 8px; }
 .appearance-preview .eyebrow { margin: 0 0 6px; }

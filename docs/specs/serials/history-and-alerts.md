@@ -103,7 +103,7 @@ A subscription keeps a **history**: when it started and ended for the library, w
 ### The requests (b1)
 
 18. **Which subscriptions offer alerts.** A subscription offers alerts when its form's box "Patrons may ask to be told of new issues" is on (off by default). Koha offers them when the subscription names a letter (`subscription.letter`, usually `SERIAL_ALERT`); Elzevir has one notice text for all subscriptions (item 27), so a box replaces the choice of letter.
-19. **A request** ties one patron to one subscription, at most once (Koha's `alert` row with `type = 'issue'`, whose `externalid` is the subscription). It records when it was made.
+19. **A request** ties one patron to one subscription, at most once (Koha's `alert` row whose `externalid` is the subscription; Koha 26.05's `add_subscriber` leaves `type` empty, older versions wrote `issue`). It records when it was made.
 
     Turning the box off keeps the requests, and they act again when it is turned back on. Koha likewise keeps `alert` rows when the letter is cleared, since `SendAlerts` is only skipped. Deleting the subscription deletes its requests.
 20. **On the OPAC.** On the record's section (item 10) and the issues page (item 11), each subscription that offers alerts shows one of these:
@@ -153,8 +153,26 @@ A subscription keeps a **history**: when it started and ended for the library, w
 
     A transport the patron cannot get is queued as failed, as the checkout notice (items 10 and 19 there). Koha skips a patron with no e-mail address; Elzevir keeps the failed notice so staff see it. The notices go out on the sender's next pass from the patron's branch, as Koha's `SendAlerts` takes the patron's library for the sender and the letter, and their short text for the phone follows item 21 there. The `{branch}` placeholder names the subscription's branch, where the issue is. The receiving form and "generate next" give the command the time of the change; a command logged before the alerts has none and queues none.
 29. **In the writer.** The notices are queued in the same transaction as the change that made the issue arrive, so a refused change queues nothing.
-30. **The switch** brings `alert` rows of type `issue` whose patron and subscription came. Others are counted and listed by Koha number. A subscription with a letter gets the box of item 18 on. The report lists the letter's code when it is not `SERIAL_ALERT`, so the library can copy its text by hand.
+30. **The switch** brings `alert` rows of type `issue` or empty (item 19) whose patron and subscription came, with the subscription, in `alertid` order. Others are counted and listed by `alertid`: another type, no patron, an `externalid` that names no subscription that comes, a patron the switch did not bring or that is anonymized, and every row of a subscription the writer refused. A second row of the same patron on the same subscription adds nothing, as item 19 allows one request. Koha's `alert` has no date, so each request records the moment the switch ran. A subscription an earlier switch brought is left as it is, with its requests (subscriptions.md, item 25), so a request the patron removed since does not come back.
+
+    A subscription with a letter (any non-empty `letter`) gets the box of item 18 on, since Koha sends alerts only then. The report lists the letter's code when it is not `SERIAL_ALERT`, so the library can copy its text by hand into the notice of item 27. The report names Koha numbers and codes only, never patrons.
 31. **The proof on the oracle.** The recorder subscribes fictional patrons on a fictional subscription. It runs the cases of item 26, with `Koha::Email` overridden to record instead of send. It records who would get a notice at each step, and the replay compares them with Elzevir's queued notices. The rollback and the `AUTO_INCREMENT` restore are the same as in item 16.
+
+    **Result** (recorded on the oracle, Koha 26.05.05, 2026-12-12, with `tools/koha-parity/serials_alerts.pl`, in `crates/elzevir-store/tests/data/koha-serial-alerts-oracle.tsv`; replayed by `crates/elzevir-store/tests/serial_alerts_oracle.rs`). The setup:
+    - two monthly subscriptions of one record, A naming the letter `SERIAL_ALERT` and B none;
+    - four fictional patrons asking with Koha's `add_subscriber`: three on A (one with no e-mail address) and two on B;
+    - `C4::Letters::SendAlerts` wrapped to record each call and `Email::Stuffer::send_or_die` to record each e-mail.
+
+    The tables, the requests included, come through the switch, and the 14 steps go through the cases of item 26:
+    - expected issues received as arrived;
+    - an expected issue marked late, then arrived;
+    - a missing issue later arrived;
+    - a late issue claimed, then arrived;
+    - an issue added by hand as arrived;
+    - "generate next" with two arrived issues and with none (late);
+    - B received and generated.
+
+    After every step the issues match Koha's. Koha alerted five issues of A: three received and the two of "generate next". Elzevir queued the same issues in the same order, with e-mails to the same two patrons. The patron with no address gets a failed notice in Elzevir and nothing in Koha (section 4). B alerted nobody. The recording showed that Koha 26.05 writes requests with an empty `type`, which the switch now takes (items 19 and 30). The counts of the tables touched and their next ids were the same before and after the run.
 
 ## 3. The boundary (10.5c)
 
@@ -179,12 +197,12 @@ A subscription keeps a **history**: when it started and ended for the library, w
 - Routing lists and routing notes (task 10.7).
 - Renewal, closing and the history end date set on closing (task 10.6; Koha sets none either).
 - Koha's `955` "serial collection" display in `opac-detail.pl`, which reads a local MARC field (`955 $r`, `$9`) and is not part of the subscription model; a record that has one keeps it as an ordinary field.
-- Alerts for anything but serial issues. Koha's `alert` table has other types in older versions; 26.05 uses `issue` only.
+- Alerts for anything but serial issues. Koha's `alert` table has other types in older versions; 26.05 writes an empty type for serial requests and no other kind. A row of another type is listed by the switch (item 30), although Koha's `subscribers` reads every row whose `externalid` is the subscription.
 
 ## 6. Tests
 
 1. Domain: a leading `; ` is removed from the lists and the public note, and the end date may not precede the start date (item 4); manual history leaves the lists unchanged on change and delete, but not on an added issue (item 3).
 2. Store: the migration gives every subscription a history; the history form's command, with refusals (item 4); the latest issues' order, with issues that have no published date (item 6); alert requests, with a repeat, a refusal, the 500 limit, and deletion with the subscription (items 19 to 25); anonymization, export and merge (item 24); migration 176 and the eighth message, with no digest (item 28); migration 177 and an alert read back with its issue, its library text and its short text (item 27); queued notices on arrival in the cases of item 26, and none after a refused change (item 29).
 3. Server: the subscription page's history block and form (item 8); the staff record's section (item 9); the OPAC section, the issues page with its years and its 404 (items 10, 11 and 13); the alert buttons for a visitor, a patron with and without a request, and the account page (items 20 and 21); the new serial issue message on the account page (item 28); the alert's text and short text on the notices screen (item 27); alerts queued by the receiving form and by "generate next" (item 26).
-4. Switch: the history's dates, notes and flags, and the cut and capped values (item 14); `alert` rows (item 30).
-5. Oracle: items 16 and 31.
+4. Switch: the history's dates, notes and flags, and the cut and capped values (item 14); `alert` rows by subscription and those listed, the letter turning the box on and another letter listed (app); requests written at the switch moment, a repeat, a patron that did not come or is anonymized, and a second switch (store); the report's lines (item 30).
+5. Oracle: items 16 and 31 (`serial_history_oracle.rs`, `serial_alerts_oracle.rs`).

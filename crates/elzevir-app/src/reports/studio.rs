@@ -32,6 +32,8 @@ pub enum Predicate {
     HasAnyAgent(String),
     /// Whether a primary contribution credits one of the listed catalog Agents.
     HasAnyPrimaryAgent(String),
+    /// Whether any listed language term describes the content of the Work.
+    HasAnyLanguage(String),
     /// Both children are true.
     And(Box<[Self; 2]>),
     /// At least one child is true.
@@ -61,6 +63,9 @@ impl Predicate {
             }
             Self::HasAnyPrimaryAgent(list) => {
                 MembershipOperand::sql(source, WorkRelation::PrimaryAgent, list, operands)?
+            }
+            Self::HasAnyLanguage(list) => {
+                MembershipOperand::sql(source, WorkRelation::Language, list, operands)?
             }
             Self::Equal(field) => IntegerComparison::EQ.sql(*field, source)?,
             Self::Greater(field) => IntegerComparison::GT.sql(*field, source)?,

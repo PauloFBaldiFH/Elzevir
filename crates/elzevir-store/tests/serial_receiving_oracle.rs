@@ -256,6 +256,7 @@ fn library(recording: &Recording, sql: &str) -> (Library, SubscriptionId, KohaPl
         &store,
         WriteCommand::Subscriptions(SubscriptionCommand::MigrateKoha {
             subscription: Box::new(subscription.clone()),
+            at: jiff::Timestamp::UNIX_EPOCH,
         }),
     ) else {
         panic!("the subscription did not come")

@@ -261,7 +261,7 @@ pub struct PlanAttempt {
     /// Destination captured by the request when available.
     pub target: Option<crate::CloudTarget>,
 }
-/// A manual or daily upload to the currently configured account and folder.
+/// A transfer for the currently configured account and folder.
 #[derive(Debug, Clone)]
 pub struct WebdavAttempt {
     /// Durable request ID, separate from the archive ID.
@@ -272,6 +272,19 @@ pub struct WebdavAttempt {
     pub state: &'static str,
 }
 
+/// Last recovery requested by this panel for the current `WebDAV` destination.
+#[derive(Debug, Clone)]
+pub struct WebdavRecovery {
+    /// Archive ID from the reviewed receipt.
+    pub archive: String,
+    /// Expected local output, including the filename.
+    pub path: String,
+    /// Translation key for the worker outcome or file availability.
+    pub state: &'static str,
+    /// Previous inputs for explicit review after failure or interruption.
+    pub retry: Option<crate::CloudOperation>,
+}
+
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
@@ -279,12 +292,12 @@ pub struct Operations {
     pub has_legacy_key: bool,
     /// Uploads to the current folder in reverse acceptance order.
     pub webdav_attempts: Vec<WebdavAttempt>,
+    /// Downloads with a matching recovery receipt, latest accepted request first.
+    pub webdav_recoveries: Vec<WebdavAttempt>,
     /// Receipts for the currently authorized folder, newest first.
     pub recovery_copies: Vec<(String, String)>,
     /// Latest recovery requested in this panel and its worker state.
-    pub recovery_result: Option<(String, &'static str)>,
-    /// Last failed recovery still eligible for explicit review and retry.
-    pub recovery_retry: Option<crate::CloudOperation>,
+    pub recovery_result: Option<WebdavRecovery>,
     /// Authorized destination and byte limit for daily local backups.
     pub daily_webdav: Option<(String, u64)>,
     /// Optional manual `WebDAV` destination (display name and identity).

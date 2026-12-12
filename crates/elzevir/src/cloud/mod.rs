@@ -991,12 +991,22 @@ pub(crate) fn queue(directory: &Path, id: &str, action: &Action) -> Result<(), S
 pub(crate) fn execute_queued(
     directory: &Path,
     id: &str,
+    recovery: Option<(&str, &str)>,
     control: crate::cancellation::Control,
 ) -> Result<(), String> {
     let path = request_path(directory, id)?;
-    let action: Action = serde_json::from_slice(&read(&path, 24_000)?)
-        .map_err(|_| "invalid private cloud request")?;
+    let bytes = read(&path, 24_000)?;
     std::fs::remove_file(path).map_err(|_| "cannot consume private cloud request")?;
+    let action: Action =
+        serde_json::from_slice(&bytes).map_err(|_| "invalid private cloud request")?;
+    drop(bytes);
+    let requested = match &action {
+        Action::RecoverObject { id, binding, .. } => Some((id.as_str(), binding.as_str())),
+        _ => None,
+    };
+    if requested != recovery {
+        return Err("Private request differs from the accepted recovery.".into());
+    }
     let target = directory.to_owned();
     let job = id.to_owned();
     let progress: Progress = std::sync::Arc::new(move |bytes| {
@@ -1307,6 +1317,31 @@ fn remove_connection(
 mod tests {
     use super::*;
     use std::cell::RefCell;
+    #[test]
+    fn queued_recovery_rejects_changed_private_requests_before_execution() {
+        let dir = tempfile::tempdir().unwrap();
+        let job = "a".repeat(32);
+        let action = Action::RecoverObject {
+            id: "b".repeat(32),
+            binding: "folder".into(),
+            folder: dir.path().into(),
+        };
+        let id = "b".repeat(32);
+        for expected in [
+            None,
+            Some(("other", "folder")),
+            Some((id.as_str(), "changed")),
+        ] {
+            queue(dir.path(), &job, &action).unwrap();
+            let result = execute_queued(dir.path(), &job, expected, std::sync::Arc::new(|| false));
+            assert_eq!(
+                result.unwrap_err(),
+                "Private request differs from the accepted recovery."
+            );
+            assert!(!request_path(dir.path(), &job).unwrap().exists());
+        }
+    }
+
     #[test]
     fn provider_names_accept_single_spaces_between_bounded_words() {
         assert!(provider_name("google cloud storage"));

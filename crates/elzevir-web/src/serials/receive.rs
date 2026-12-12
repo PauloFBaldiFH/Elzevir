@@ -348,7 +348,11 @@ pub(crate) async fn form(
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
-    let items = ItemsForm::new(&found, state.inner.config.auto_barcode);
+    let auto_barcode = match crate::catalog_settings::auto_barcode(&state).await {
+        Ok(format) => format,
+        Err(response) => return *response,
+    };
+    let items = ItemsForm::new(&found, auto_barcode);
     let blocks = chosen(&issues, query.as_deref())
         .into_iter()
         .map(|issue| {
@@ -601,7 +605,12 @@ pub(crate) async fn save(
         }
         response
     };
-    let form = ItemsForm::new(&found, state.inner.config.auto_barcode);
+    // The format in force when the Items are made (automatic-barcodes.md, item 18).
+    let auto_barcode = match crate::catalog_settings::auto_barcode(&state).await {
+        Ok(format) => format,
+        Err(response) => return *response,
+    };
+    let form = ItemsForm::new(&found, auto_barcode);
     let command = match command_of(t, &form, &issues, &posted, today(&state)) {
         Ok(command) => command,
         Err(shown) => return refused(*shown),
@@ -620,7 +629,7 @@ pub(crate) async fn save(
         added: command.added,
         items: ReceivedItems {
             blocks: command.blocks,
-            auto_barcode: state.inner.config.auto_barcode,
+            auto_barcode,
             previous_loanable: state.inner.config.previous_issue_loanable,
         },
         at: Some(crate::circulation::now(&state)),

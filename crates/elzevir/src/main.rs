@@ -43,6 +43,7 @@ mod koha_appearance_cli;
 mod koha_attributes_cli;
 mod koha_authorities_cli;
 mod koha_budgets_cli;
+mod koha_card_layouts_cli;
 mod koha_codes;
 mod koha_contents_cli;
 mod koha_covers_cli;
@@ -834,6 +835,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
+        .with_catalog_settings(Arc::clone(store) as _)
 }
 
 fn web_app(

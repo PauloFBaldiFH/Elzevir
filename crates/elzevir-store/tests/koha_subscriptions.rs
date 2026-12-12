@@ -130,6 +130,7 @@ fn switch(
             let koha_id = subscription.koha_id;
             let command = WriteCommand::Subscriptions(SubscriptionCommand::MigrateKoha {
                 subscription: Box::new(subscription),
+                at: jiff::Timestamp::UNIX_EPOCH,
             });
             let outcome = match store.submit(command).unwrap().wait() {
                 Ok(WriteOutput::Subscriptions(output)) => Ok(output),
@@ -263,6 +264,7 @@ fn koha_item_types_become_the_policies_of_new_items_and_previous_issues() {
                 again: false,
                 unmapped,
                 vendor_missing: false,
+                ..
             }),
         ),
         ..,

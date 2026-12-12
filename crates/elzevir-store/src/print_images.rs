@@ -187,6 +187,8 @@ fn delete(
     connection
         .execute("DELETE FROM print_images WHERE id = ?1", [id.0])
         .map_err(storage)?;
+    crate::koha_print_settings::forget(connection, crate::koha_print_settings::IMAGE_KEY, id.0)
+        .map_err(storage)?;
     Ok(PrintSettingsOutput::ImageDeleted(id))
 }
 

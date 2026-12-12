@@ -160,6 +160,9 @@ impl QueryPlan {
                 if ids.is_empty() {
                     continue;
                 }
+                let requested = serde_json::json!(ids).to_string();
+                let language = Vocabulary::Language.code();
+                let mut params: Vec<&dyn rusqlite::ToSql> = vec![&parents, &requested];
                 // Across all relationships, at most 1,000 parents x 16 requested IDs.
                 // Only fixed existence probes run on the catalog connection.
                 let lookup = match relation {
@@ -175,15 +178,18 @@ impl QueryPlan {
                         "SELECT 1 FROM contributions
                         WHERE work_id=w.value AND agent_id=r.value AND is_primary=1"
                     }
+                    WorkRelation::Language => {
+                        params.push(&language);
+                        "SELECT 1 FROM work_languages l JOIN terms t ON t.id=l.language
+                         WHERE l.work_id=w.value AND l.language=r.value AND t.vocabulary=?3"
+                    }
                 };
                 let mut stmt = db.prepare(&format!(
                     "SELECT w.value,r.value FROM json_each(?1) w CROSS JOIN json_each(?2) r
                      WHERE EXISTS({lookup})"
                 ))?;
-                let pairs = stmt.query_map(
-                    rusqlite::params![parents, serde_json::json!(ids).to_string()],
-                    |row| Ok((row.get(0)?, row.get(1)?)),
-                )?;
+                let pairs =
+                    stmt.query_map(params.as_slice(), |row| Ok((row.get(0)?, row.get(1)?)))?;
                 matches.insert(relation, pairs.collect::<Result<_>>()?);
             }
         }

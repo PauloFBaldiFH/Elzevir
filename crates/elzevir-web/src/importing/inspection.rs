@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Staff projection of the same verified member inventory used by the CLI.
+//! Staff projection of the same verified source inventory used by the CLI.
 use super::{AppState, ImportSession, tokens_match};
 use axum::{
     extract::{Form, Path, State},
@@ -8,8 +8,9 @@ use axum::{
 };
 use elzevir_app::import::{
     batches::{BatchCommand, BatchError, BatchReply, InspectedMember, SourceReview},
-    evidence::{Assessment, Column},
+    evidence::{Assessment, Classification, Column, Inventory, keys},
     inspection::{Decision, Reader, Report},
+    relations::Cardinality,
 };
 use elzevir_web_templates::ImportView;
 use serde::Deserialize;
@@ -73,12 +74,13 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
     let mut rows = Vec::new();
     let (counts, headers) = match data.report.inventory {
         Report::Authorities { inventory, .. } => (authority_counts(&inventory, t), Vec::new()),
+        Report::Keys { inventory, .. } => (
+            key_rows(&inventory.pairs, t, &mut rows),
+            KEY_HEADERS.to_vec(),
+        ),
         Report::Columns { inventory, .. } => {
             rows.extend(inventory.columns.iter().take(50).map(|c| column_row(c, t)));
-            (
-                vec![(t.get("import-evidence-data"), inventory.rows)],
-                COLUMN_HEADERS.to_vec(),
-            )
+            (evidence_counts(&inventory, t), COLUMN_HEADERS.to_vec())
         }
         Report::SqlValues { tables } => {
             let mut counts = Vec::new();
@@ -158,7 +160,86 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
     })
 }
 
-const COLUMN_HEADERS: [&str; 8] = [
+const KEY_HEADERS: [&str; 9] = [
+    "import-keys-child",
+    "import-keys-member",
+    "import-keys-parent",
+    "import-keys-blank",
+    "import-keys-matches",
+    "import-keys-orphans",
+    "import-keys-multiple",
+    "import-keys-cardinality",
+    "import-rel-outcome",
+];
+
+fn key_rows(
+    pairs: &[keys::Pair],
+    t: &super::I18n,
+    rows: &mut Vec<Vec<String>>,
+) -> Vec<(String, u64)> {
+    let overlaps = pairs.iter().filter(|p| p.matched + p.multiple > 0);
+    let total = overlaps.clone().count();
+    rows.extend(overlaps.take(50).map(|p| key_row(p, t)));
+    vec![
+        (t.get("import-keys-compared"), pairs.len() as u64),
+        (t.get("import-keys-overlap"), total as u64),
+    ]
+}
+
+fn key_row(p: &keys::Pair, t: &super::I18n) -> Vec<String> {
+    let decision = match p.assessment {
+        keys::Assessment::Candidate => "import-keys-candidate",
+        keys::Assessment::Ambiguous if p.competing => "import-keys-competing",
+        keys::Assessment::Ambiguous => "import-evidence-ambiguous",
+        keys::Assessment::Incompatible if p.parent.distinct != p.parent.rows => {
+            "import-keys-incomplete"
+        }
+        keys::Assessment::Incompatible => "import-rel-orphan",
+        keys::Assessment::Unmapped => "import-evidence-unmapped",
+    };
+    vec![
+        p.child.column.to_string(),
+        p.parent.member.to_string(),
+        p.parent.column.to_string(),
+        p.child.blank.to_string(),
+        p.matched.to_string(),
+        p.orphans.to_string(),
+        p.multiple.to_string(),
+        match p.cardinality {
+            Some(Cardinality::ManyToOne) => t.get("import-rel-many"),
+            Some(Cardinality::OneToOne) => t.get("import-rel-one"),
+            None => String::new(),
+        },
+        t.get(decision),
+    ]
+}
+
+fn evidence_counts(inventory: &Inventory, t: &super::I18n) -> Vec<(String, u64)> {
+    let records = &inventory.records;
+    if records.locations.is_empty() {
+        return vec![(t.get("import-evidence-data"), inventory.rows)];
+    }
+    let class = match records.classification {
+        Classification::Catalog => "import-evidence-catalog",
+        Classification::Authorities => "import-evidence-authorities",
+        Classification::Mixed => "import-evidence-mixed",
+        Classification::Undetermined => "import-evidence-undetermined",
+    };
+    let rows = &records.rows;
+    [
+        (class, inventory.rows),
+        ("import-evidence-only-catalog", rows.catalog),
+        ("import-evidence-only-authorities", rows.authorities),
+        ("import-evidence-both", rows.both),
+        ("import-evidence-neither", rows.neither),
+        ("import-evidence-unresolved", rows.unresolved),
+    ]
+    .into_iter()
+    .map(|(key, count)| (t.get(key), count))
+    .collect()
+}
+
+const COLUMN_HEADERS: [&str; 9] = [
     "import-columns-header",
     "import-evidence-filled",
     "import-evidence-distinct",
@@ -166,15 +247,18 @@ const COLUMN_HEADERS: [&str; 8] = [
     "import-evidence-label",
     "import-evidence-isbn",
     "import-evidence-targets",
+    "import-evidence-records",
     "import-rel-outcome",
 ];
 
 fn column_row(c: &Column, t: &super::I18n) -> Vec<String> {
+    let e = &c.embedded;
     let key = match c.assessment {
         Assessment::Likely => "import-evidence-likely",
         Assessment::Ambiguous if c.competing => "import-evidence-competing",
         Assessment::Ambiguous => "import-evidence-ambiguous",
         Assessment::Incompatible => "import-evidence-incompatible",
+        Assessment::Unmapped if !e.is_empty() => "import-evidence-review-records",
         Assessment::Unmapped => "import-evidence-unmapped",
     };
     vec![
@@ -186,6 +270,19 @@ fn column_row(c: &Column, t: &super::I18n) -> Vec<String> {
         c.header_target.clone().unwrap_or_default(),
         c.valid_isbns.to_string(),
         c.candidates.join(", "),
+        if e.is_empty() {
+            String::new()
+        } else {
+            t.get_numbers(
+                "import-evidence-summary",
+                &[
+                    ("catalog", e.catalog),
+                    ("authorities", e.authorities),
+                    ("invalid", e.invalid),
+                    ("unresolved", e.unresolved),
+                ],
+            )
+        },
         t.get(key),
     ]
 }
