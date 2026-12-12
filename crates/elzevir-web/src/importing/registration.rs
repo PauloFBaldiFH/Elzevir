@@ -280,11 +280,17 @@ fn registration_counts(
                 ("import-page-total", p.total),
             ]
         }))
+        .chain(
+            progress
+                .and_then(|p| p.source_without_barcode)
+                .map(|count| ("import-source-without-barcode", count)),
+        )
         .chain(r.catalog.iter().flat_map(|c| {
             [
                 ("import-joint-create", c.create),
                 ("import-joint-existing", c.previously_imported),
                 ("import-joint-items", c.items),
+                ("import-joint-without-barcode", c.without_barcode),
                 ("import-joint-pending", c.pending_headings),
             ]
         }))

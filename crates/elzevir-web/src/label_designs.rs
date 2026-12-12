@@ -55,7 +55,7 @@ fn page_of(id: DesignId) -> String {
 }
 
 /// The name shown for a stored design: the library's, or the factory one (item 36).
-fn shown_name(t: &I18n, design: &StoredDesign) -> String {
+pub(crate) fn shown_name(t: &I18n, design: &StoredDesign) -> String {
     match (&design.fields.name, design.factory) {
         (Some(name), _) => name.clone(),
         (None, Some(factory)) => t.get(factory.name_key()),
@@ -64,7 +64,7 @@ fn shown_name(t: &I18n, design: &StoredDesign) -> String {
 }
 
 /// The name shown for a sheet: the library's, or the factory one.
-fn sheet_name(t: &I18n, sheet: &StoredSheet) -> String {
+pub(crate) fn sheet_name(t: &I18n, sheet: &StoredSheet) -> String {
     match (&sheet.fields.name, sheet.factory) {
         (Some(name), _) => name.clone(),
         (None, Some(factory)) => t.get(factory.name_key()),

@@ -32,6 +32,8 @@ struct Items {
     key: String,
     parent: String,
     barcode: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    preserve_null_barcodes: bool,
     home: String,
     holding: String,
     policy: String,
@@ -48,6 +50,16 @@ fn required(cell: &mut Option<Vec<u8>>) -> Result<String, DumpProblem> {
         return Err(DumpProblem::Syntax("invalid selected catalog key or code"));
     }
     Ok(value)
+}
+
+impl Items {
+    fn barcode(&self, cell: &mut Option<Vec<u8>>) -> Result<Option<String>, DumpProblem> {
+        match cell {
+            None if self.preserve_null_barcodes => Ok(None),
+            None => Err(DumpProblem::Syntax("missing mapped item barcode")),
+            Some(_) => required(cell).map(Some),
+        }
+    }
 }
 
 impl Mapping {
@@ -122,9 +134,17 @@ impl Mapping {
                             (b'p', barcode),
                             (b'y', policy),
                         ] {
+                            let value = if code == b'p' {
+                                let Some(value) = h.barcode(value)? else {
+                                    continue;
+                                };
+                                value
+                            } else {
+                                required(value)?
+                            };
                             subfields.push(Subfield {
                                 code,
-                                value: required(value)?.into_bytes(),
+                                value: value.into_bytes(),
                             });
                         }
                         holdings.entry(parent).or_default().insert(
@@ -146,6 +166,7 @@ impl Mapping {
             },
         )?;
         Ok(PageRows {
+            preserve_null_barcodes: h.preserve_null_barcodes,
             descriptions,
             holdings,
         })
@@ -154,6 +175,7 @@ impl Mapping {
 
 /// Bounded description cells and external holdings for one transaction.
 pub struct PageRows {
+    preserve_null_barcodes: bool,
     descriptions: BTreeMap<String, Vec<u8>>,
     holdings: BTreeMap<String, BTreeMap<String, Field>>,
 }
@@ -167,6 +189,7 @@ impl PageRows {
         mut visit: impl FnMut(RawRecord, SourceKeys) -> Result<(), String>,
     ) -> Result<(), String> {
         let Self {
+            preserve_null_barcodes,
             descriptions,
             mut holdings,
         } = self;
@@ -176,6 +199,7 @@ impl PageRows {
             visit(
                 raw,
                 SourceKeys {
+                    preserve_null_barcodes,
                     description,
                     items: keys,
                 },
@@ -234,11 +258,13 @@ impl Mapping {
                         }
                     }
                     [id, parent, barcode] => {
-                        if barcode.as_ref().is_none_or(Vec::is_empty) {
-                            return Err(DumpProblem::Syntax("missing mapped item barcode"));
+                        if !items.insert(required(id)?) {
+                            return Err(DumpProblem::Duplicate("item key"));
                         }
-                        if !items.insert(required(id)?) || !barcodes.insert(required(barcode)?) {
-                            return Err(DumpProblem::Duplicate("item key or barcode"));
+                        if let Some(code) = h.barcode(barcode)?
+                            && !barcodes.insert(code)
+                        {
+                            return Err(DumpProblem::Duplicate("item barcode"));
                         }
                         parents.insert(required(parent)?);
                     }
@@ -263,6 +289,9 @@ impl Mapping {
             committed,
             end: committed + selected.len(),
             total,
+            source_without_barcode: h
+                .preserve_null_barcodes
+                .then_some(items.len() - barcodes.len()),
         };
         let rows = self.read(open()?, Some(&selected))?;
         if rows.descriptions.keys().ne(selected.iter()) {

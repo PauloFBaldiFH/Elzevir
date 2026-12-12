@@ -59,6 +59,7 @@ mod staff_item_move;
 mod staff_item_status;
 mod staff_label_batches;
 mod staff_label_designs;
+mod staff_label_print;
 mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_patrons;
@@ -165,6 +166,7 @@ pub use staff_label_batches::{
 pub use staff_label_designs::{
     DesignForm, DesignRow, ElementRow, NumberInput, PartSlot, StaffLabelDesign, StaffLabelDesigns,
 };
+pub use staff_label_print::{StaffLabelPrint, StartPosition};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,

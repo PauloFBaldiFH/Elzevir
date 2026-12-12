@@ -12,6 +12,7 @@ use elzevir_app::drafts::DraftField;
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
+use elzevir_domain::serial::history::{IssueCount, IssueCounts};
 use elzevir_sources::{
     DEFAULT_TIMEOUT, DEFAULT_Z3950_PORT, DraftServer, MAX_NAME_CHARS, RecordCharset, SruServer,
     SruVersion, Z3950Server,
@@ -734,6 +735,10 @@ struct Serials {
     /// Where vendors' replies to claims go; nowhere else when absent (Koha:
     /// `SerialsDefaultReplyTo`).
     claims_reply_to: Option<String>,
+    /// How many latest issues the staff record shows, 1 to 100; 3 when absent
+    /// (docs/specs/serials/history-and-alerts.md, item 5; Koha:
+    /// `StaffSerialIssueDisplayCount`).
+    staff_issue_count: Option<u8>,
 }
 
 impl Serials {
@@ -758,6 +763,23 @@ impl Serials {
             reply_to: read(&self.claims_reply_to, "claims_reply_to")?,
         })
     }
+}
+
+/// `[serials] staff_issue_count` and `[opac] serial_issue_count`, 3 when absent, or why
+/// one is not 1 to 100 (docs/specs/serials/history-and-alerts.md, item 5).
+fn issue_counts(config: &Config, path: &Path) -> Result<IssueCounts, String> {
+    let read = |count: Option<u8>, name: &str| match count {
+        None => Ok(IssueCount::DEFAULT),
+        Some(count) => IssueCount::new(count)
+            .ok_or_else(|| format!("{}: {name} must be 1 to 100: {count}", path.display())),
+    };
+    Ok(IssueCounts {
+        staff: read(
+            config.serials.staff_issue_count,
+            "serials: staff_issue_count",
+        )?,
+        opac: read(config.opac.serial_issue_count(), "opac: serial_issue_count")?,
+    })
 }
 
 /// The addresses of claims to vendors, from `[serials]`.
@@ -838,6 +860,8 @@ pub(crate) struct Loaded {
     pub(crate) carry_notes: bool,
     /// Whether receiving an issue makes the issue before it loanable.
     pub(crate) previous_issue_loanable: bool,
+    /// How many latest issues the staff and OPAC records show.
+    pub(crate) issue_counts: IssueCounts,
     /// The sender and the reply address of claims to vendors.
     pub(crate) claim_addresses: ClaimAddresses,
     /// Whether an Item made without a barcode is numbered automatically.
@@ -975,6 +999,7 @@ pub(crate) fn from_text(
         .suggestions
         .settings()
         .map_err(|e| format!("{}: {e}", path.display()))?;
+    let issue_counts = issue_counts(&config, path)?;
     let (author_table, table_report) = match config.call_number.author_table {
         Some(table) => {
             let (table, report) = author_table(&data_dir.join(table))?;
@@ -1004,6 +1029,7 @@ pub(crate) fn from_text(
         complete_words: config.search.complete_words.unwrap_or(true),
         carry_notes: config.serials.carry_notes.unwrap_or(true),
         previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
+        issue_counts,
         claim_addresses: config.serials.claim_addresses(path)?,
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
@@ -1360,6 +1386,42 @@ mod tests {
         )
         .unwrap();
         assert!(!load(dir.path()).unwrap().carry_notes);
+    }
+
+    #[test]
+    fn the_counts_of_latest_issues_are_three_unless_set_from_one_to_a_hundred() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().issue_counts,
+            IssueCounts::default()
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nstaff_issue_count = 10\n\n[opac]\nserial_issue_count = 1\n",
+        )
+        .unwrap();
+        let counts = load(dir.path()).unwrap().issue_counts;
+        assert_eq!((counts.staff.get(), counts.opac.get()), (10, 1));
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[opac]\nserial_issue_count = 0\n",
+        )
+        .unwrap();
+        let refused = load(dir.path()).unwrap_err();
+        assert!(
+            refused.contains("opac: serial_issue_count must be 1 to 100: 0"),
+            "{refused}"
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nstaff_issue_count = 101\n",
+        )
+        .unwrap();
+        let refused = load(dir.path()).unwrap_err();
+        assert!(
+            refused.contains("serials: staff_issue_count must be 1 to 100: 101"),
+            "{refused}"
+        );
     }
 
     #[test]
