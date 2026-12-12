@@ -1037,6 +1037,12 @@ label-batch-already-gone = { $count ->
     [one] { $count } entrada já não existia.
    *[other] { $count } entradas já não existiam.
 }
+label-print-defaults-title = Padrões de impressão
+label-print-defaults-hint = As impressões rápidas usam estes padrões: as etiquetas de lombada da seleção e a etiqueta de um exemplar. O formulário de impressão os escolhe primeiro.
+label-print-defaults-save = Salvar padrões
+label-print-defaults-saved = Os padrões de impressão foram salvos.
+label-print-defaults-none = Nenhum
+label-print-defaults-error-design-retired = Este desenho de etiqueta foi aposentado; escolha um em uso.
 label-one-title = Etiqueta de um exemplar
 label-one-hint = Para o livro que volta com a lombada gasta: só a etiqueta dele, com o desenho padrão na folha padrão, a partir da posição que você escolher.
 label-one-print = Imprimir etiqueta

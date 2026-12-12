@@ -76,7 +76,7 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
 }
 
 /// A cataloguer without the Labels and cards permission, a staff member with only that
-/// permission, and one at the desk with neither.
+/// permission, one at the desk with neither, and one with both.
 fn library(data: &Path) {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
@@ -84,16 +84,22 @@ fn library(data: &Path) {
         ElzevirHandler,
     )
     .unwrap();
-    for (login, permission) in [
-        ("cataloguer", Permission::Cataloguing),
-        ("labels", Permission::LabelsAndCards),
-        ("desk", Permission::Circulation),
+    for (login, permissions) in [
+        ("cataloguer", &[Permission::Cataloguing][..]),
+        ("labels", &[Permission::LabelsAndCards]),
+        ("desk", &[Permission::Circulation]),
+        (
+            "both",
+            &[Permission::Cataloguing, Permission::LabelsAndCards],
+        ),
     ] {
+        let mut granted = vec![Permission::StaffInterface];
+        granted.extend_from_slice(permissions);
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
-                permissions: [Permission::StaffInterface, permission].into(),
+                permissions: granted.into_iter().collect(),
             }))
             .unwrap()
             .wait()
@@ -1048,4 +1054,84 @@ fn one_items_label_prints_from_the_batches_tab() {
         ),
         403,
     );
+}
+
+#[test]
+fn the_printing_defaults_show_on_the_batches_tab_and_change_with_labels_and_cards() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let cataloguer = sign_in(address, "cataloguer");
+    let shown = request(address, "GET", LIST, &cataloguer, "");
+    assert!(
+        shown.contains("<dt>Label design</dt><dd>Spine label</dd>"),
+        "{shown}"
+    );
+    assert!(shown.contains("<dd>A4, 65 labels</dd>"));
+    assert!(!shown.contains("action=\"/equipe/etiquetas/lotes/padroes\""));
+
+    let both = sign_in(address, "both");
+    let tab = request(address, "GET", LIST, &both, "");
+    assert!(tab.contains("action=\"/equipe/etiquetas/lotes/padroes\""));
+    let token = csrf(&tab);
+    let selected = |page: &str, name: &str| -> String {
+        let select = page
+            .split_once(&format!("<select name=\"{name}\""))
+            .unwrap()
+            .1
+            .split_once("</select>")
+            .unwrap()
+            .0;
+        select
+            .split("<option value=\"")
+            .find(|option| option.contains("\" selected>"))
+            .unwrap()
+            .split_once('"')
+            .unwrap()
+            .0
+            .to_owned()
+    };
+    let (design, sheet) = (selected(&tab, "desenho"), selected(&tab, "folha"));
+    let saved = post(
+        address,
+        &both,
+        "/equipe/etiquetas/lotes/padroes",
+        &[("csrf", &token), ("desenho", &design), ("folha", &sheet)],
+    );
+    assert_status(&saved, 303);
+    let told = request(address, "GET", &location(&saved), &both, "");
+    assert!(told.contains("The printing defaults were saved."));
+
+    let refused = post(
+        address,
+        &both,
+        "/equipe/etiquetas/lotes/padroes",
+        &[("csrf", &token), ("desenho", "999"), ("folha", &sheet)],
+    );
+    let told = request(address, "GET", &location(&refused), &both, "");
+    assert!(told.contains("codes-refused"), "{told}");
+    // A query cannot put other words on the page.
+    let other = request(
+        address,
+        "GET",
+        &format!("{LIST}?padroes=label-batches-title"),
+        &both,
+        "",
+    );
+    assert!(!other.contains("codes-refused"));
+
+    let token = csrf(&request(
+        address,
+        "GET",
+        &format!("{LIST}/novo"),
+        &cataloguer,
+        "",
+    ));
+    let forbidden = post(
+        address,
+        &cataloguer,
+        "/equipe/etiquetas/lotes/padroes",
+        &[("csrf", &token), ("desenho", &design), ("folha", &sheet)],
+    );
+    assert_status(&forbidden, 403);
 }

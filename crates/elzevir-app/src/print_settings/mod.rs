@@ -240,6 +240,13 @@ pub enum PrintSettingsCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Names the library's printing defaults (item 65).
+    SetPrintDefaults {
+        /// The default label design.
+        design: DesignId,
+        /// The default labels sheet.
+        sheet: SheetId,
+    },
 }
 
 impl PrintSettingsCommand {
@@ -260,6 +267,7 @@ impl PrintSettingsCommand {
             Self::EditDesign { .. } => "labels.edit_design",
             Self::SetDesignState { .. } => "labels.set_design_state",
             Self::DeleteDesign { .. } => "labels.delete_design",
+            Self::SetPrintDefaults { .. } => "labels.set_print_defaults",
         }
     }
 }
@@ -342,6 +350,8 @@ pub enum PrintSettingsOutput {
     },
     /// The label design is gone.
     DesignDeleted(DesignId),
+    /// The printing defaults are saved.
+    DefaultsSaved,
 }
 
 /// A problem with one field of a sheet or adjustment form (items 10, 12 and 15).
@@ -421,6 +431,9 @@ pub enum PrintSettingsRefusal {
     /// No label design has this number.
     #[error("there is no label design {}", .0.0)]
     UnknownDesign(DesignId),
+    /// The design is retired and was not the default already (items 18 and 65).
+    #[error("the label design {} is retired", .0.0)]
+    RetiredDesign(DesignId),
     /// A design's preferred sheet must be a labels sheet (item 35).
     #[error("the sheet {} is not a labels sheet", .0.0)]
     NotLabelsSheet(SheetId),
@@ -452,6 +465,7 @@ impl PrintSettingsRefusal {
             Self::Stale => "print-settings-error-stale",
             Self::AdjustmentInUse { .. } => "print-adjustment-error-in-use",
             Self::UnknownDesign(_) => "label-design-error-unknown",
+            Self::RetiredDesign(_) => "label-print-defaults-error-design-retired",
             Self::NotLabelsSheet(_) => "label-design-error-sheet-kind",
             Self::RetiredSheet(_) => "label-design-error-sheet-retired",
             Self::SheetInUse { .. } => "print-sheet-error-in-use",

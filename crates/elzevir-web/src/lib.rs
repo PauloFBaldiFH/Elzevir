@@ -85,6 +85,7 @@ mod label_design_form;
 mod label_design_preview;
 mod label_designs;
 mod label_print;
+mod label_print_defaults;
 mod library_list_adding;
 mod library_lists;
 mod move_search;

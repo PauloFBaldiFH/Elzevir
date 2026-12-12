@@ -84,6 +84,10 @@ pub struct StaffLabelBatches<'a> {
     pub rows: Vec<BatchRow>,
     /// The barcode last typed in "Label for one Item", when it did not print.
     pub one_barcode: String,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The printing defaults, when they could be read.
+    pub defaults: Option<PrintDefaultsBox>,
 }
 
 /// The form of a new batch (item 58).
@@ -168,4 +172,19 @@ pub struct StaffLabelBatchChoose<'a> {
     pub description: String,
     /// The longest description, in characters.
     pub limit: usize,
+}
+
+/// The printing defaults on the Batches tab (item 65).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrintDefaultsBox {
+    /// The default design's name.
+    pub design: String,
+    /// The default sheet's name.
+    pub sheet: String,
+    /// Whether the operator may change them (Labels and cards).
+    pub editable: bool,
+    /// The designs a default may name.
+    pub designs: Vec<PrintChoice>,
+    /// The labels sheets a default may name.
+    pub sheets: Vec<PrintChoice>,
 }

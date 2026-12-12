@@ -1926,6 +1926,12 @@ label-batch-already-gone = { $count ->
     [one] { $count } entry was already gone.
    *[other] { $count } entries were already gone.
 }
+label-print-defaults-title = Printing defaults
+label-print-defaults-hint = The quick prints use them: the selection's spine labels and the label for one Item. The print form chooses them first.
+label-print-defaults-save = Save defaults
+label-print-defaults-saved = The printing defaults were saved.
+label-print-defaults-none = None
+label-print-defaults-error-design-retired = This label design is retired; choose one in use.
 label-one-title = Label for one Item
 label-one-hint = For the book that comes back with a worn spine: its label alone, with the default design on the default sheet, from the position you choose.
 label-one-print = Print label
