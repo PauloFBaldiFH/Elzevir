@@ -1351,7 +1351,8 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .draft-details, .draft-isbns { font-size: 0.82rem; color: var(--text-muted); }
 .draft button[data-action="draft-approve"] { flex: none; font-weight: 700; color: var(--pill-text); }
 .photo-station { min-width: 0; overflow-wrap: anywhere; }
-.photo-station [data-comparison] { overflow-x: auto; margin-block: 12px; }
+.photo-station [data-comparison] { margin-block: 12px; }
+.photo-station [data-values] { overflow-x: auto; }
 .photo-station table { width: 100%; min-width: 28rem; table-layout: fixed; border-collapse: collapse; font-size: 0.88rem; }
 .photo-station caption { padding: 8px; text-align: start; font-weight: 700; }
 .photo-station th, .photo-station td { text-align: start; vertical-align: top; overflow-wrap: anywhere; padding: 8px; border-bottom: 1px solid var(--card-border); }

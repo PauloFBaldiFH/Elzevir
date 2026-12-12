@@ -29,6 +29,7 @@
       <div class="draft-query" data-choices></div>
       <section data-candidates hidden tabindex="-1"></section>
       <section data-comparison hidden tabindex="-1" aria-label="{{ t.get("capture-comparison") }}">
+        <div data-values>
         <table>
           <caption>{{ t.get("capture-comparison") }}</caption>
           <thead><tr>
@@ -39,7 +40,9 @@
           </tr></thead>
           <tbody></tbody>
         </table>
-        <div data-picks hidden data-choose="{{ t.get("capture-choose") }}" data-photo="{{ t.get("capture-photo") }}"
+        </div>
+        <div data-picks hidden data-discard="{{ t.get("edit-discard-question") }}"
+          data-choose="{{ t.get("capture-choose") }}" data-photo="{{ t.get("capture-photo") }}"
           data-replace="{{ t.get("capture-replace") }}" data-omit="{{ t.get("capture-omit") }}"
           data-add="{{ t.get("edit-add-row") }}" data-remove="{{ t.get("edit-remove-row") }}"
           data-kind="{{ t.get("edit-column-kind") }}" data-prepare="{{ t.get("capture-prepare") }}"

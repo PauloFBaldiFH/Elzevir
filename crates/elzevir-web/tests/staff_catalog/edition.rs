@@ -160,6 +160,9 @@ impl CaptureCatalog for ReviewStore {
 impl CaptureMatches for ReviewStore {
     fn capture_matches(&self, keys: &FinalIsbns) -> Result<MatchSnapshot, CatalogReadError> {
         self.reads.fetch_add(1, Ordering::Relaxed);
+        if keys.keys() == ["9780140328721"] {
+            return Err(CatalogReadError("unavailable".into()));
+        }
         let mut candidates = Vec::new();
         if keys.keys() == ["9780306406157"] {
             candidates.push(ReviewedMatch {
@@ -173,7 +176,7 @@ impl CaptureMatches for ReviewStore {
         Ok(MatchSnapshot {
             isbns: keys.clone(),
             candidates,
-            truncated: false,
+            truncated: keys.keys() == ["9788535910667"],
         })
     }
 }
@@ -184,8 +187,7 @@ impl CaptureWriter for ReviewStore {
     }
 }
 
-#[tokio::test]
-async fn field_preview_requires_the_current_comparison_and_an_explicit_duplicate_decision() {
+fn review_app() -> (Router, Arc<ReviewStore>, Arc<Books>) {
     let books = Arc::new(Books(AtomicUsize::new(0)));
     let store = Arc::new(ReviewStore::default());
     let app = router(
@@ -199,6 +201,12 @@ async fn field_preview_requires_the_current_comparison_and_an_explicit_duplicate
                 })
             }),
     );
+    (app, store, books)
+}
+
+#[tokio::test]
+async fn field_preview_requires_the_current_comparison_and_an_explicit_duplicate_decision() {
+    let (app, store, books) = review_app();
     let cookie = signed_in(&app).await;
     let token = page_token(&app, &cookie).await;
     let post = |url: &str, input: &str| post_json(url, Some(&cookie), Some(&token), input);
@@ -299,4 +307,47 @@ async fn check_review(app: &Router, cookie: &str, token: &str, ready: &Value) {
         assert!(html.contains(label), "{label}");
     }
     assert!(html.find("North (family)").unwrap() < html.find("Alice (person)").unwrap());
+}
+
+#[tokio::test]
+async fn incomplete_matches_block_a_preview_but_omission_uses_the_final_empty_set() {
+    let (app, store, _) = review_app();
+    let cookie = signed_in(&app).await;
+    let csrf = page_token(&app, &cookie).await;
+    let post = |key: &Value, suffix: &str, input: &str| {
+        post_json(
+            &format!("{ROOT}/{}/{suffix}", key.as_str().unwrap()),
+            Some(&cookie),
+            Some(&csrf),
+            input,
+        )
+    };
+    let reading = upload(&app, &cookie, &csrf).await;
+    let page = json(send(&app, post(&reading["id"], "isbn/0", "")).await).await;
+    let view = json(send(&app, post(&page["page"], "comparar", SOURCE)).await).await;
+    let choose = |isbns: Value| {
+        let input = serde_json::json!({
+            "choose": {"title": "photograph", "contributions": "omit", "isbns": isbns}
+        });
+        post(&view["comparison"], "previa", &input.to_string())
+    };
+    for (values, status) in [
+        (
+            serde_json::json!({"replace":["9780140328721"]}),
+            StatusCode::SERVICE_UNAVAILABLE,
+        ),
+        (
+            serde_json::json!("photograph"),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    ] {
+        assert_eq!(send(&app, choose(values)).await.status(), status);
+    }
+    let ready = json(send(&app, choose(serde_json::json!("omit"))).await).await;
+    let path = ready["url"].as_str().unwrap();
+    let html = body(send(&app, get(path, Some(&cookie), None)).await).await;
+    assert!(html.contains("Photograph") && html.contains("Omitted"));
+    assert!(!html.contains("name=\"distinct\""));
+    assert_eq!(store.reads.load(Ordering::Relaxed), 3);
+    assert_eq!(store.writes.load(Ordering::Relaxed), 0);
 }

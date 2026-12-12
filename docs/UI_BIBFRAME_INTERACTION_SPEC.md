@@ -455,7 +455,8 @@ Offer available sources, manual entry and omission of optional lists.
 Preserve entered values on validation errors. Show final ISBN matches
 before offering to review a distinct edition. Open the existing approval
 page in a new tab from an explicit link so the manual form keeps its edits.
-Back and Escape must never approve a selection.
+Ask before leaving changed choices. Keep horizontal scrolling inside the
+comparison table on narrow screens. Back and Escape never grant approval.
 
 ## 18. Catalog ↔ Patrons boundary and checkout
 

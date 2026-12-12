@@ -111,6 +111,12 @@ function appendText(parent, tag, text = "") {
   return node;
 }
 
+function leaveChoices(station) {
+  const picks = station.querySelector("[data-picks]");
+  return ![...picks.querySelectorAll("fieldset > select")].some(select => select.value) ||
+    window.confirm(picks.dataset.discard);
+}
+
 function clearComparison(station) {
   const panel = station.querySelector("[data-comparison]");
   panel.hidden = true;
@@ -138,6 +144,7 @@ function showComparison(station, page, opener, data) {
   }
   if (data.comparison) fieldChoices(station, panel.querySelector("[data-picks]"), data);
   panel.querySelector("[data-return]").onclick = () => {
+    if (!leaveChoices(station)) return;
     clearComparison(station);
     page.hidden = false;
     opener.focus();
@@ -191,7 +198,7 @@ async function requestPage(station, button, path, selection) {
   const failure = selection ? lookup.dataset.retry : lookup.dataset.failed;
   // Closing, discarding or resuming the reading replaces the initiating button.
   const current = () => button.isConnected && !station.querySelector('[data-action="photo-discard"]').disabled;
-  if (!current()) return;
+  if (!current() || !leaveChoices(station)) return;
   clearComparison(station);
   if (!selection) page.hidden = true;
   status.textContent = selection ? lookup.dataset.comparing : lookup.dataset.searching;

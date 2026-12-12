@@ -303,3 +303,8 @@ photo configurations keep their contracts. #866 and #868 use separate
 Fluent messages. #867 and #869 work on backups and import. #241 still
 shares the binary entry point. Provider setup, startup wiring and optional
 gap suggestions remain separate.
+
+Rechecked main at `1cb6258a` during validation. The intervening catalog
+script changes affect item rows only. #891 uses separate messages and
+styles for barcode settings and shares binary composition with #241.
+Keep that wiring deferred. #892 works on serials migration.
