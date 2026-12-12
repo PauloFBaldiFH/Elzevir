@@ -274,3 +274,61 @@ fn an_alternating_print_reports_the_barcode_on_the_second_label_of_its_pair() {
     assert_eq!(report.cut, [at(3)]);
     assert_eq!(report.barcodes.first().map(|each| each.spot), Some(at(4)));
 }
+
+#[test]
+fn a_csv_row_holds_each_elements_text_then_the_encoded_barcode() {
+    use elzevir_domain::label_design::Element;
+    use elzevir_domain::symbology::Symbology;
+    let design = Design {
+        arrangement: Arrangement::TextThenBarcode,
+        symbology: Symbology::Code39Mod43,
+        elements: vec![
+            Element {
+                parts: vec![Part::Title, Part::Subtitle],
+                most_lines: 2,
+                ..Element::of(Part::Title)
+            },
+            Element::of(Part::FixedText("Biblioteca".to_owned())),
+            Element::of(Part::CallNumber),
+        ],
+        ..Design::new_default()
+    };
+    let values = LabelValues(vec![
+        (Part::Title, "Dom Casmurro /".to_owned()),
+        (Part::Subtitle, "romance".to_owned()),
+        (Part::CallNumber, "869.3 A345d /".to_owned()),
+        (Part::Barcode, "ABC".to_owned()),
+    ]);
+    let row = csv_row(&design, &values);
+    // The trailing slash goes, except from the call number; Code 39 mod 43 adds its check.
+    assert_eq!(
+        row,
+        [
+            "Dom Casmurro romance",
+            "Biblioteca",
+            "869.3 A345d /",
+            "ABCX"
+        ]
+    );
+    let text_only = Design {
+        arrangement: Arrangement::TextOnly,
+        ..design.clone()
+    };
+    assert_eq!(csv_row(&text_only, &values).len(), 3, "no barcode column");
+    let unreadable = LabelValues(vec![(Part::Barcode, "abc".to_owned())]);
+    assert_eq!(csv_row(&design, &unreadable)[3], "", "the report says why");
+}
+
+#[test]
+fn the_csv_quotes_what_needs_it_and_guards_formulas() {
+    let header = vec!["Title".to_owned(), "Barcode".to_owned()];
+    let rows = vec![
+        vec!["=SUM(A1)".to_owned(), "-12".to_owned()],
+        vec!["Pão, \"Doce\"".to_owned(), "@x".to_owned()],
+        vec!["+1".to_owned(), String::new()],
+    ];
+    assert_eq!(
+        csv(&header, &rows),
+        "\u{feff}Title,Barcode\r\n'=SUM(A1),'-12\r\n\"Pão, \"\"Doce\"\"\",'@x\r\n'+1,\r\n"
+    );
+}

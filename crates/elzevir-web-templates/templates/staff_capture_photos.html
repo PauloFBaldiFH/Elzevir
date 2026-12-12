@@ -1,0 +1,24 @@
+<section class="photo-station" hidden data-url="/equipe/acervo/captura/fotos"
+  data-wait="{{ t.get("capture-photos-wait") }}" data-invalid="{{ t.get("capture-photos-invalid") }}"
+  data-failed="{{ t.get("capture-photos-failed") }}" data-stale="{{ t.get("capture-stale") }}"
+  data-busy="{{ t.get("capture-photos-busy") }}">
+  <h3 class="form-part-heading">{{ t.get("capture-photos-open") }}</h3>
+  <div data-upload>
+    <p>{{ t.get("capture-photos-privacy") }}</p>
+    <div class="draft-query">
+      <label>{{ t.get("capture-photos-files") }} <input type="file" accept="image/jpeg" multiple required></label>
+      <button type="button" data-action="photo-read">{{ t.get("capture-photos-read") }}</button>
+    </div>
+  </div>
+  <p role="status" class="draft-status"></p>
+  <div class="draft-source" data-reading hidden tabindex="-1" role="group" aria-label="{{ t.get("capture-photos-result") }}">
+    <h4 class="draft-source-name">{{ t.get("capture-photos-result") }}</h4>
+    <dl class="draft-text">
+      <dt>{{ t.get("draft-title") }}</dt><dd data-field="title"></dd>
+      <dt>{{ t.get("draft-author") }}</dt><dd data-field="authors"></dd>
+      <dt>{{ t.get("draft-isbn") }}</dt><dd data-field="isbns"></dd>
+    </dl>
+    <button type="button" data-action="photo-discard">{{ t.get("capture-photos-discard") }}</button>
+  </div>
+  <div class="draft-query"><button type="button" data-action="photo-back">{{ t.get("draft-back") }}</button></div>
+</section>

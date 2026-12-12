@@ -1757,6 +1757,49 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 .recent-meta { color: var(--elzevir-color-muted); font-size: 11.5px; }
 .recent-nav { display: flex; justify-content: flex-end; gap: 8px; }
 .recent-nav[hidden] { display: none; }
+/* The cover carousel (cover-carousel.md, items 7 to 13): the server draws every model as
+   a row of covers that scrolls with snapping; the script adds .is-live for Coverflow and
+   Spotlight and sets each cover's --shift, --turn and --scale. */
+.carousel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.carousel-controls { display: flex; gap: 8px; }
+.carousel-controls[hidden] { display: none; }
+.carousel-controls .carousel-pause { width: auto; padding: 0 12px; font-size: 13px; }
+.carousel-controls .carousel-pause[hidden] { display: none; }
+.carousel-track { position: relative; display: flex; gap: 16px; margin: 0; padding: 14px 4px 18px; overflow-x: auto; list-style: none; scroll-snap-type: x mandatory; scrollbar-width: thin; background: radial-gradient(ellipse at center, var(--elzevir-tone-catalog-soft), transparent 70%); }
+.carousel-item { flex: 0 0 140px; scroll-snap-align: start; }
+.carousel-link { display: flex; flex-direction: column; gap: 8px; border-radius: 8px; color: var(--elzevir-color-text); text-decoration: none; }
+.carousel-link:focus-visible { outline: 3px solid var(--elzevir-tone-catalog); outline-offset: 3px; }
+.cover-stack.carousel-cover { width: 140px; height: 210px; font-size: 0.8rem; filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.18)); }
+.carousel-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.carousel-title { display: -webkit-box; overflow: hidden; font-size: 13.5px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.carousel-meta, .carousel-date { color: var(--elzevir-color-muted); font-size: 11.5px; }
+.carousel-date { display: none; }
+.carousel.is-live .carousel-track { scroll-snap-type: none; overflow: hidden; touch-action: pan-y; }
+.carousel.is-live .carousel-item { transition: transform 0.35s ease, opacity 0.35s ease; }
+.carousel[data-model="coverflow"].is-live .carousel-track { display: block; height: 340px; perspective: 900px; }
+.carousel[data-model="coverflow"].is-live .carousel-item { position: absolute; top: 14px; left: calc(50% - 80px); width: 160px; z-index: var(--layer, 1); transform: translateX(var(--shift, 0)) rotateY(var(--turn, 0deg)) scale(var(--scale, 1)); }
+.carousel[data-model="coverflow"].is-live .cover-stack.carousel-cover { width: 160px; height: 240px; }
+.carousel[data-model="coverflow"].is-live .carousel-item:not(.is-current) .carousel-text { opacity: 0; }
+.carousel[data-model="coverflow"].is-live .carousel-item.is-far { opacity: 0; pointer-events: none; }
+.carousel[data-model="spotlight"].is-live .carousel-track { display: grid; padding: 14px 8px; }
+.carousel[data-model="spotlight"].is-live .carousel-item { grid-area: 1 / 1; opacity: 0; pointer-events: none; }
+.carousel[data-model="spotlight"].is-live .carousel-item.is-current { opacity: 1; pointer-events: auto; }
+.carousel[data-model="spotlight"].is-live .carousel-link { flex-direction: row; align-items: center; gap: 24px; }
+.carousel[data-model="spotlight"].is-live .cover-stack.carousel-cover { width: 200px; height: 300px; font-size: 1rem; }
+.carousel[data-model="spotlight"].is-live .carousel-title { font-size: 20px; -webkit-line-clamp: 4; }
+.carousel[data-model="spotlight"].is-live .carousel-meta, .carousel[data-model="spotlight"].is-live .carousel-date { display: block; font-size: 14px; }
+.carousel-picks { display: flex; gap: 8px; padding: 6px 4px 2px; overflow-x: auto; scrollbar-width: thin; }
+.carousel-pick { flex: none; padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; cursor: pointer; }
+.carousel-pick.is-current { border-color: var(--elzevir-tone-catalog); }
+.carousel.is-live .carousel-pick .cover-stack.carousel-cover { width: 44px; height: 66px; font-size: 0.35rem; filter: none; }
+@media (max-width: 40rem) {
+  .carousel[data-model="spotlight"].is-live .carousel-link { flex-direction: column; align-items: flex-start; }
+  .carousel[data-model="coverflow"].is-live .carousel-track { height: 320px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel.is-live .carousel-item { transition: none; }
+  .carousel[data-model="coverflow"].is-live .carousel-item { transform: translateX(var(--shift, 0)) scale(var(--scale, 1)); }
+}
 .patron-login h2 { margin: 0 0 4px; font-size: 18px; }
 .patron-login .eyebrow { margin-bottom: 8px; }
 .login-placeholder { display: grid; gap: 12px; margin-top: 16px; }
@@ -1953,9 +1996,10 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 /* An Instance's subscriptions (docs/specs/serials/history-and-alerts.md, item 9): wide
    enough for the issue table, scrolling under its Close button. */
 .move-dialog:has(.instance-subscriptions) { width: min(860px, calc(100vw - 32px)); max-height: min(90dvh, 48rem); overflow-y: auto; }
-.instance-subscription { min-width: 0; margin: 0 0 16px; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); }
-.instance-subscription h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 1rem; }
-.instance-subscription h4 { margin: 12px 0 6px; font-size: 0.9rem; }
+/* The same subscription on the OPAC record (item 10). */
+.instance-subscription, .record-subscription { min-width: 0; margin: 0 0 16px; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); }
+.instance-subscription h3, .record-subscription h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 1rem; }
+.instance-subscription h4, .record-subscription h4 { margin: 12px 0 6px; font-size: 0.9rem; }
 .instance-subscriptions .move-actions { position: sticky; bottom: -20px; margin: 14px -20px -20px; padding: 12px 20px 20px; background: var(--card-bg); border-top: 1px solid var(--elzevir-color-border); }
 /* On a phone the dialog sits at the bottom of the visible screen, whatever the page's width. */
 @media (max-width: 40rem) {

@@ -27,7 +27,7 @@ The OPAC home has shown a strip of the titles catalogued last since task 3.3: th
 
 7. **Three models.** The library picks how the carousel moves:
    - **Strip** (the default): a row of covers of the same height that scrolls sideways with snapping, as the strip of today. Previous and next buttons move it by one screen.
-   - **Coverflow**: one cover in the middle, larger, with the others tilted at its sides; previous and next bring the neighbour to the middle. This is the 3D model of Koha Nexus.
+   - **Coverflow**: one cover in the middle, larger, with the others tilted at its sides; previous and next bring the neighbour to the middle, and a click on a cover at the side brings it there before its link is followed. The covers loop, so the last titles wait at the left of the first. This is the 3D model of Koha Nexus.
    - **Spotlight**: one cover at a time, at the image size, with its title, author and date beside it and a row of small covers below to pick another.
 8. **Each cover is a link** to its record page (`/record/{id}`), with the title as the image's text alternative, and the title and first author under or beside it as text. A cover image that fails to load leaves its sketch with the title on it, or, for a cover kept before sketches existed, the title in a box of the same size.
 9. **Moving by itself.** The library may turn on "Turns by itself", off by default. When on, the carousel moves to the next cover every 5 seconds, and:
@@ -35,7 +35,7 @@ The OPAC home has shown a strip of the titles catalogued last since task 3.3: th
    - it stops while the pointer is over it or the focus is inside it;
    - it never moves by itself when the reader's system asks for reduced motion.
    WCAG 2.2, item 2.2.2, asks for a way to pause anything that moves by itself for more than 5 seconds; the button gives it.
-10. **Keyboard and screen readers.** The carousel is a region with a heading ("New on the shelves", or the list's name) and `aria-roledescription` "carousel". Tab reaches the previous and next buttons and each link in order; the left and right arrow keys move it when the focus is inside. The cover in the middle (Coverflow, Spotlight) has `aria-current`, and a polite live region says "Title 3 of 12" when the reader moves it, never when it moves by itself.
+10. **Keyboard and screen readers.** The carousel is a region with a heading ("New on the shelves", or the list's name) and `aria-roledescription` "carousel". Tab reaches the previous and next buttons and each link in order; the left and right arrow keys move it when the focus is inside, and the focus follows the cover. In Coverflow and Spotlight, a cover reached by Tab comes to the middle. The cover in the middle (Coverflow, Spotlight) has `aria-current`, and a polite live region says "Title 3 of 12" when the reader moves it, never when it moves by itself.
 11. **Without scripts.** Every model is drawn by the server as a list of links. Without scripts, Strip is a row that scrolls with snapping, and Coverflow and Spotlight are drawn as Strip. The buttons appear only with scripts, as today.
 12. **Reduced motion.** With reduced motion, moves are instant: no slide, no tilt, no fade. Coverflow is drawn flat.
 13. **Phones.** Below 40 rem wide, Coverflow shows the middle cover and half of each neighbour, and Spotlight puts the text under the cover. Swiping moves every model, as scrolling does.

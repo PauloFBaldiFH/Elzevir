@@ -22,9 +22,12 @@ mod sketched_cover;
 pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
+mod home_carousel;
 mod markdown;
 mod opac_account;
+pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_lists;
+mod opac_subscriptions;
 mod patron_details;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
@@ -99,6 +102,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
     SharedWith,
 };
+pub use opac_subscriptions::OpacSubscriptionView;
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
@@ -508,8 +512,11 @@ impl I18n {
 pub struct OpacHome<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// The Instances catalogued last, newest first.
+    /// The Instances catalogued last, newest first; empty when the carousel shows.
     pub recent: Vec<RecentCard>,
+    /// The cover carousel, in place of the strip, when it has enough titles
+    /// (docs/specs/opac/cover-carousel.md, item 5).
+    pub carousel: Option<HomeCarouselView>,
     /// The public notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
     /// The published news on the board, before the notes.
@@ -827,6 +834,9 @@ pub struct OpacRecord<'a> {
     pub hosts: Vec<HostLine>,
     /// Its parts visible in the OPAC, by title, read for each request (item 24).
     pub parts: Vec<HostPartView>,
+    /// Its subscriptions, oldest first, read for each request
+    /// (docs/specs/serials/history-and-alerts.md, item 10).
+    pub subscriptions: Vec<OpacSubscriptionView>,
 }
 
 impl OpacRecord<'_> {
@@ -836,6 +846,18 @@ impl OpacRecord<'_> {
         self.t.get_numbers(
             "staff-host-parts",
             &[("count", u64::try_from(self.parts.len()).unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// "There are 2 subscriptions for this title." (history-and-alerts.md, item 10).
+    #[must_use]
+    pub fn subscriptions_text(&self) -> String {
+        self.t.get_numbers(
+            "opac-subscriptions-count",
+            &[(
+                "count",
+                u64::try_from(self.subscriptions.len()).unwrap_or(u64::MAX),
+            )],
         )
     }
 
@@ -998,6 +1020,7 @@ mod tests {
         let templates = [
             include_str!("../templates/base.html"),
             include_str!("../templates/opac_home.html"),
+            include_str!("../templates/opac_carousel.html"),
             include_str!("../templates/staff_repository.html"),
             include_str!("../templates/staff_deposit_card.html"),
             include_str!("../templates/opac_results.html"),

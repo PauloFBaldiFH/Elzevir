@@ -292,6 +292,7 @@ fn registration_counts(
                 ("import-joint-items", c.items),
                 ("import-joint-without-barcode", c.without_barcode),
                 ("import-joint-pending", c.pending_headings),
+                ("import-joint-shared-controls", c.shared_control_numbers),
             ]
         }))
         .collect()

@@ -100,15 +100,21 @@ impl RecordCache {
     }
 }
 
-/// `GET /`: the home page, with the notice board, the Instances catalogued last and the
-/// patron sign-in (a placeholder until task 3.10).
+/// `GET /`: the home page, with the notice board, the cover carousel or else the
+/// Instances catalogued last, and the patron sign-in.
 pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let ports = state.inner.opac.clone();
-    let read = tokio::task::spawn_blocking(move || opac::recent(&*ports.catalog)).await;
-    // The strip is an extra: when the catalog cannot be read, the page still offers search.
-    let recent = match read {
-        Ok(Ok(recent)) => recent,
-        Ok(Err(_)) | Err(_) => Vec::new(),
+    let carousel = crate::home_carousel::view(&state).await;
+    let recent = if carousel.is_some() {
+        Vec::new()
+    } else {
+        let ports = state.inner.opac.clone();
+        let read = tokio::task::spawn_blocking(move || opac::recent(&*ports.catalog)).await;
+        // The strip is an extra: when the catalog cannot be read, the page still offers
+        // search.
+        match read {
+            Ok(Ok(recent)) => recent,
+            Ok(Err(_)) | Err(_) => Vec::new(),
+        }
     };
     let shown = crate::contents_shown::opac_home(&state, &headers).await;
     let notes = crate::board::opac_cards(&state, shown.news.len()).await;
@@ -130,6 +136,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
                 call_number: instance.call_number,
             })
             .collect(),
+        carousel,
         panel,
     });
     crate::patron_login::with_panel_cookie(&state, page, csrf.as_deref())
@@ -587,13 +594,21 @@ pub(crate) async fn record_page(
         let deposit = deposit.or_else(|| published_page(&worker_state, id));
         let covers = record_covers(&worker_state, id);
         let hosts = crate::opac_hosts::record_hosts(&worker_state, id);
+        let subscriptions =
+            crate::serials::opac_subscriptions::record_subscriptions(&worker_state, id);
         let family = family
             .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
-        Ok::<_, ()>(Some((record, items, family, deposit, (covers, hosts))))
+        Ok::<_, ()>(Some((
+            record,
+            items,
+            family,
+            deposit,
+            (covers, hosts, subscriptions),
+        )))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, family, deposit, (covers, hosts))))) => {
+        Ok(Ok(Some((record, items, family, deposit, (covers, hosts, subscriptions))))) => {
             let t = &state.inner.i18n;
             render(&OpacRecord {
                 t,
@@ -623,6 +638,7 @@ pub(crate) async fn record_page(
                 covers,
                 hosts: hosts.hosts,
                 parts: hosts.parts,
+                subscriptions,
             })
         }
         Ok(Ok(None)) => not_found(&state),

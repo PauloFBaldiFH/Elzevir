@@ -133,7 +133,7 @@ fn data(tag: [u8; 3], subfields: &[(u8, &str)]) -> Field {
     }
 }
 
-/// A fictional record with Items FICT-E1 to FICT-E3.
+/// A fictional record with Items FICT-E1 to FICT-E3, the first with a call number.
 fn record() -> Vec<u8> {
     let mut fields = vec![
         Field::Control {
@@ -144,15 +144,17 @@ fn record() -> Vec<u8> {
         data(*b"999", &[(b'c', "9680001")]),
     ];
     for barcode in ["FICT-E1", "FICT-E2", "FICT-E3"] {
-        fields.push(data(
-            *b"952",
-            &[
-                (b'a', "FICB"),
-                (b'b', "FICB"),
-                (b'p', barcode),
-                (b'y', "FICL"),
-            ],
-        ));
+        let mut subfields = vec![
+            (b'a', "FICB"),
+            (b'b', "FICB"),
+            (b'p', barcode),
+            (b'y', "FICL"),
+        ];
+        // Only the first Item has a call number, for the quick spine labels.
+        if barcode == "FICT-E1" {
+            subfields.push((b'o', "869.3 F445e"));
+        }
+        fields.push(data(*b"952", &subfields));
     }
     let mut out = Vec::new();
     Record {
@@ -937,4 +939,65 @@ fn checked_entries_and_listed_items_print_on_their_own() {
         ),
         400,
     );
+}
+
+#[test]
+fn a_batch_downloads_as_a_csv_with_a_header_row() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let (batch, _, _) = batch_with(address, &session, "FICT-E1 FICT-E2 FICT-E3");
+    let form = request(address, "GET", &format!("{batch}/impressao"), &session, "");
+    assert!(form.contains(&format!("formaction=\"{batch}/impressao/csv\"")));
+    let csv = request(
+        address,
+        "GET",
+        &format!("{batch}/impressao/csv"),
+        &session,
+        "",
+    );
+    assert_status(&csv, 200);
+    let (head, body) = csv.split_once("\r\n\r\n").unwrap();
+    let head = head.to_ascii_lowercase();
+    assert!(
+        head.contains("content-type: text/csv; charset=utf-8"),
+        "{head}"
+    );
+    let number = batch.rsplit('/').next().unwrap();
+    assert!(head.contains(&format!("filename=\"etiquetas-lote-{number}.csv\"")));
+    // The factory spine design prints the call number only, which two Items lack.
+    assert_eq!(body, "\u{feff}Call number\r\n869.3 F445e\r\n\r\n\r\n");
+
+    let (empty, _, _) = batch_with(address, &session, "NOT-THERE");
+    let back = request(
+        address,
+        "GET",
+        &format!("{empty}/impressao/csv"),
+        &session,
+        "",
+    );
+    assert_status(&back, 303);
+}
+
+#[test]
+fn the_quick_spine_labels_print_through_the_default_design() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "cataloguer");
+    let pdf = request(
+        address,
+        "GET",
+        "/equipe/acervo/lote/etiquetas?head=w1",
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    let head = pdf.split_once("\r\n\r\n").unwrap().0.to_ascii_lowercase();
+    assert!(head.contains("filename=\"etiquetas.pdf\""), "{head}");
+    assert!(head.contains("x-elzevir-without-call-number: 2"), "{head}");
+    // Only the defaults' print reports warnings; the built-in template does not.
+    assert!(head.contains("x-elzevir-label-warnings: 0"), "{head}");
+    assert!(pdf.contains("%PDF-"));
 }

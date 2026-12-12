@@ -465,6 +465,18 @@ XML cell is retained verbatim. The catalog export includes the mapped copies.
 Replaying the same selection checks the relational keys, the original and the
 projected holdings. Conflicting claims require reconciliation before any writes.
 
+By default a MARC control number must agree with the relational key when
+present. When distinct descriptions legitimately share a number, the operator
+can set `"allow_shared_control_numbers":true` inside `descriptions`. The
+origin-scoped relational key then identifies each description. Keep every
+control claim with its assigning agency. Never use a shared number to merge
+instances or to skip a new key. A pre-existing claim without a relational
+key still blocks the selection. A replay must match the original evidence,
+control claim and holdings. The review counts distinct shared numbers on
+the selected page, including collisions with earlier commits. This count
+can grow on replay as later pages become visible. The writer rechecks the
+claims and the cursor binds the choice.
+
 An operator can set `"preserve_null_barcodes":true` in the `items` binding
 to keep SQL NULL as an absent native barcode. An empty string, whitespace
 or an invalid code still requires correction. Each copy retains its distinct
@@ -512,11 +524,28 @@ keys. It checks that 24 copies have an absent barcode after projection and
 that the first belongs to the description at zero-based position 4,179.
 The synthetic staff and CLI rehearsal covers confirmation, export and replay.
 
+The full cutover rehearsal uses a disposable institution and a new CLI process
+for each review and confirmation. Compare the persisted description keys,
+original XML digests, Item keys, parent links, barcodes, branches and circulation
+policies against a separate inventory from the Koha dump reader. Require an
+intact native Work–Instance–Item graph and a completed cursor before reporting
+success. Repeat from a new staged batch with the same origin and require
+zero new descriptions and Items across all 19 pages.
+
+With both options explicit, the pinned snapshot retains six claims on three
+shared control numbers and 24 absent barcodes. The 421 contribution and subject
+occurrences with unresolved identifiers keep their links for later review.
+No standalone authority document is selected. This rehearsal covers the
+mapped catalog columns and original XML. It makes no completeness claim for
+other columns or for other classes of data in the dump.
+
 ```sh
 cargo test --locked -p elzevir-app --lib windows_span_the_atomic_record_limit
 cargo test --locked -p elzevir --test staff_import mariadb_catalog_pages_resume
 cargo test --locked -p elzevir --test staff_import relational_null_barcodes
+cargo test --locked -p elzevir --test staff_import selection::cutover
 ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import catalog_pages_report_the_missing_barcode -- --ignored
+ELZEVIR_TEST_KOHA_DUMP=/path/to/snapshot.sql.gz cargo test --locked -p elzevir --test staff_import full_catalog_cutover -- --ignored
 ```
 
 ### Reviewing authority XML from MariaDB VALUES

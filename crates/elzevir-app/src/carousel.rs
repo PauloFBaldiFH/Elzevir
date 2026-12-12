@@ -3,7 +3,7 @@
 //! items 1 to 5): the first titles of its source that the OPAC shows, with a cover from a
 //! source and a usable copy, read through the index and kept until its next commit.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, RwLock};
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -278,6 +278,8 @@ struct ListState {
 pub struct Carousel {
     origins: Vec<CoverOrigin>,
     kept: Mutex<Option<(ReadKey, CarouselRead)>>,
+    /// The carousel as the library set it, read with the rest of the appearance.
+    home: RwLock<HomeCarousel>,
 }
 
 impl Carousel {
@@ -288,7 +290,21 @@ impl Carousel {
         Self {
             origins: CoverOrigin::shown(links),
             kept: Mutex::new(None),
+            home: RwLock::new(HomeCarousel::default()),
         }
+    }
+
+    /// The carousel as the library set it last (items 14 and 16); the defaults until the
+    /// appearance is read.
+    #[must_use]
+    pub fn home(&self) -> HomeCarousel {
+        // A poisoned lock only means a writer panicked: the value is a plain copy.
+        *self.home.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps `home` as the carousel the OPAC home shows from now on.
+    pub fn set_home(&self, home: HomeCarousel) {
+        *self.home.write().unwrap_or_else(PoisonError::into_inner) = home;
     }
 
     /// The carousel's titles for `settings`.

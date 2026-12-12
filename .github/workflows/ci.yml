@@ -108,6 +108,9 @@ jobs:
       - name: Check repository files shown in the browser in Chromium and Firefox
         working-directory: e2e
         run: npm run repository-view -- ../target/debug/elzevir chromium firefox
+      - name: Check the home cover carousel by keyboard and with reduced motion in Chromium and Firefox
+        working-directory: e2e
+        run: npm run home-carousel -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123

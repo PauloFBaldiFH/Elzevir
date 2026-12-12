@@ -16,6 +16,9 @@ use elzevir_web_templates::{I18n, StaffCapture};
 use serde::Deserialize;
 use std::sync::Arc;
 
+mod photos;
+pub(crate) use photos::Photos;
+
 const ROOT: &str = "/equipe/acervo/captura";
 impl AppState {
     /// Enable the review routes with this institution's writer.
@@ -55,17 +58,23 @@ fn url(key: CaptureRevision) -> String {
         key.revision
     )
 }
-fn key(id: &str, revision: u64) -> Result<CaptureRevision, StatusCode> {
+fn parse_id(id: &str) -> Result<[u8; 16], StatusCode> {
     if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(StatusCode::NOT_FOUND);
     }
     let review = u128::from_str_radix(id, 16)
         .map_err(|_| StatusCode::NOT_FOUND)?
         .to_be_bytes();
-    Ok(CaptureRevision { review, revision })
+    Ok(review)
+}
+fn key(id: &str, revision: u64) -> Result<CaptureRevision, StatusCode> {
+    Ok(CaptureRevision {
+        review: parse_id(id)?,
+        revision,
+    })
 }
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new()
+    photos::routes()
         .route("/equipe/acervo/captura/{id}/{revision}", get(page))
         .route(
             "/equipe/acervo/captura/{id}/{revision}/aprovar",
@@ -85,6 +94,10 @@ pub(crate) fn routes() -> Router<AppState> {
             },
         ))
         .route(
+            "/static/elzevir-capture.js",
+            get(crate::assets::capture_script),
+        )
+        .route(
             "/equipe/acervo/fontes/{n}",
             get(crate::draft_station::answer),
         )
@@ -96,7 +109,9 @@ fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
         CaptureApprovalError::Stale => {
             (StatusCode::CONFLICT, t.get("capture-stale")).into_response()
         }
-        CaptureApprovalError::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
+        CaptureApprovalError::Invalid(_) | CaptureApprovalError::Unreadable => {
+            StatusCode::UNPROCESSABLE_ENTITY.into_response()
+        }
         CaptureApprovalError::Unavailable => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }

@@ -60,29 +60,56 @@ pub(crate) fn with_counts(
     line
 }
 
-/// A subscription with what the dialog shows of it.
-struct Read {
-    subscription: Subscription,
-    history: History,
-    issues: Vec<Issue>,
+/// A subscription with what the record views show of it.
+pub(super) struct Read {
+    pub(super) subscription: Subscription,
+    pub(super) history: History,
+    pub(super) issues: Vec<Issue>,
 }
 
-/// What the dialog reads of `instance`; `Ok(None)` when it does not exist.
-struct Found {
-    title: String,
-    codes: CodeLists,
-    patterns: Vec<Pattern>,
-    subscriptions: Vec<Read>,
+/// What the record views read of an Instance's subscriptions.
+pub(super) struct Found {
+    pub(super) title: String,
+    pub(super) codes: CodeLists,
+    pub(super) patterns: Vec<Pattern>,
+    /// Oldest first.
+    pub(super) subscriptions: Vec<Read>,
 }
 
-/// The ports the dialog reads.
-struct Ports {
+impl Found {
+    /// The numbering pattern of `subscription`.
+    pub(super) fn pattern_of(&self, subscription: &Subscription) -> Option<&Pattern> {
+        self.patterns
+            .iter()
+            .find(|pattern| pattern.id == subscription.draft.pattern)
+    }
+}
+
+/// The ports the record views read.
+pub(super) struct Ports {
     subscriptions: Arc<dyn Subscriptions>,
     settings: Arc<dyn SerialSettings>,
     issues: Arc<dyn SerialIssues>,
 }
 
-fn read(state: &AppState, ports: &Ports, instance: InstanceId) -> Result<Option<Found>, ()> {
+impl Ports {
+    /// The ports, when the server keeps subscriptions.
+    pub(super) fn of(state: &AppState) -> Option<Self> {
+        Some(Self {
+            subscriptions: state.subscriptions.clone()?,
+            settings: state.serials.clone()?,
+            issues: state.serial_issues.clone()?,
+        })
+    }
+}
+
+/// The subscriptions of `instance` with their histories and issues; `Ok(None)` when the
+/// Instance does not exist.
+pub(super) fn read(
+    state: &AppState,
+    ports: &Ports,
+    instance: InstanceId,
+) -> Result<Option<Found>, ()> {
     let Some(heading) = ports.subscriptions.heading(instance).map_err(drop)? else {
         return Ok(None);
     };
@@ -126,17 +153,8 @@ pub(crate) async fn dialog(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let (Some(subscriptions), Some(settings), Some(issues)) = (
-        state.subscriptions.clone(),
-        state.serials.clone(),
-        state.serial_issues.clone(),
-    ) else {
+    let Some(ports) = Ports::of(&state) else {
         return (StatusCode::NOT_FOUND, "no subscriptions").into_response();
-    };
-    let ports = Ports {
-        subscriptions,
-        settings,
-        issues,
     };
     let reading = state.clone();
     let found = tokio::task::spawn_blocking(move || read(&reading, &ports, InstanceId(id))).await;
@@ -165,10 +183,7 @@ fn view(state: &AppState, found: &Found, read: &Read, links: bool) -> InstanceSu
     let t = &state.inner.i18n;
     let subscription = &read.subscription;
     let draft = &subscription.draft;
-    let pattern = found
-        .patterns
-        .iter()
-        .find(|pattern| pattern.id == draft.pattern);
+    let pattern = found.pattern_of(subscription);
     // The subscription's own count, else `[serials] staff_issue_count` (item 5).
     let count: IssueCount = state
         .inner

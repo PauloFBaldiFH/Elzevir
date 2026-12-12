@@ -45,7 +45,7 @@ pub(super) async fn read_history(
 }
 
 /// The history's period: "start to end", or "to: current" without an end (item 8).
-fn period(t: &I18n, history: &History) -> String {
+pub(super) fn period(t: &I18n, history: &History) -> String {
     let Some(start) = history.start else {
         return t.get("subscription-history-no-start");
     };

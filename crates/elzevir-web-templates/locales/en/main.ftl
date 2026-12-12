@@ -84,6 +84,13 @@ opac-recent = Last catalogued
 opac-recent-none = Nothing catalogued yet.
 opac-recent-previous = Previous titles
 opac-recent-next = Next titles
+opac-carousel-new-titles = New on the shelves
+opac-carousel-role = carousel
+opac-carousel-previous = Previous cover
+opac-carousel-next = Next cover
+opac-carousel-pause = Pause
+opac-carousel-play = Play
+opac-carousel-position = Title { $place } of { $total }
 opac-welcome-kind = Welcome
 opac-welcome-text = Welcome to the online catalog! Search for books, authors and subjects, and see the titles catalogued last.
 opac-welcome-author = Library
@@ -154,6 +161,17 @@ opac-record-items = Copies
 opac-record-no-items = This record has no copies.
 opac-record-files = Digital files
 opac-record-files-link = Permanent link
+opac-subscriptions = Subscriptions
+opac-subscriptions-count = { $count ->
+    [one] There is one subscription for this title.
+   *[other] There are { $count } subscriptions for this title.
+}
+opac-subscription-closed = This subscription is closed
+opac-subscription-period = Subscription
+opac-subscription-latest = { $count ->
+    [one] The latest issue
+   *[other] The { $count } latest issues
+}
 opac-record-no-files = No files are currently available for download.
 opac-record-file-label = File
 opac-record-file-role = Role
@@ -1923,6 +1941,8 @@ label-print-no-adjustment = None
 label-print-start = Starting position
 label-print-start-hint = The positions before the chosen one are taken as already used, so a sheet used in part can go back in the printer.
 label-print-pdf = Download PDF
+label-print-csv = Download CSV
+label-print-csv-barcode = Barcode as encoded
 label-print-preview = First page
 label-print-summary = Items: { $items }. Labels: { $labels }. Pages: { $pages }.
 label-print-report = Print report
@@ -3028,10 +3048,12 @@ studio-assignment-chart = Subject assignments by indexing type
 studio-subject-headings = Subject headings
 studio-uncontrolled-terms = Uncontrolled index terms
 studio-template-subject-works = Works by subject
+studio-template-subject-instances = Instances by Work subject
 studio-template-subject-items = Items by Work subject
 studio-has-any-subject = Work has any selected subject
 studio-subject-ids = Catalog subject IDs (up to 16, separated by commas). Use :value for the run’s integer parameter.
 studio-template-agent-works = Works by Agent
+studio-template-agent-instances = Instances by Work Agent
 studio-template-agent-items = Items by Work Agent
 studio-has-any-agent = Work credits any selected Agent
 studio-has-any-primary-agent = Work credits any selected Agent as primary
@@ -3182,6 +3204,7 @@ import-joint-existing = Records previously imported
 import-joint-items = Items to create
 import-joint-without-barcode = Selected items without a barcode
 import-source-without-barcode = Items without a barcode in the whole source
+import-joint-shared-controls = Shared bibliographic control numbers in this selection
 import-joint-pending = Bibliographic headings with unresolved identifiers
 tool-staff-profiles = Staff profiles
 tool-contents = News and pages
@@ -5177,6 +5200,16 @@ item-batches-refusals-last-item-for-hold = { $count ->
 }
 item-batches-refusals-in-transit = { $count } in transit
 
+capture-photos-open = Read photographs
+capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.
+capture-photos-files = Select 1–3 JPEG images, up to 2 MiB each and 4 MiB total
+capture-photos-read = Send for transcription
+capture-photos-wait = Opening the transcription…
+capture-photos-result = Transcription from photographs
+capture-photos-invalid = Check that the images are legible JPEGs within the size limits.
+capture-photos-failed = Could not retrieve the transcription. Reopen this panel to check for a result before sending again.
+capture-photos-busy = Another reading is in progress. Try again in a moment.
+capture-photos-discard = Discard transcription
 capture-review-title = Review bibliographic capture
 capture-matches = Catalog editions with matching ISBNs
 capture-distinct = I reviewed these matches and want to create a distinct edition.

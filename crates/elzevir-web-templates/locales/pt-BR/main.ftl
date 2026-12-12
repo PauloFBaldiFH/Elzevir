@@ -292,6 +292,13 @@ opac-recent = Últimos livros catalogados
 opac-recent-none = Ainda não há títulos catalogados.
 opac-recent-previous = Títulos anteriores
 opac-recent-next = Próximos títulos
+opac-carousel-new-titles = Novidades nas estantes
+opac-carousel-role = carrossel
+opac-carousel-previous = Capa anterior
+opac-carousel-next = Próxima capa
+opac-carousel-pause = Pausar
+opac-carousel-play = Continuar
+opac-carousel-position = Título { $place } de { $total }
 opac-welcome-kind = Boas-vindas
 opac-welcome-text = Seja bem-vindo ao Catálogo Online! Pesquise livros, autores e assuntos e acompanhe os últimos títulos catalogados.
 opac-welcome-author = Biblioteca
@@ -1045,6 +1052,8 @@ label-print-no-adjustment = Nenhum
 label-print-start = Posição inicial
 label-print-start-hint = As posições antes da escolhida contam como já usadas, para que uma folha usada em parte possa voltar à impressora.
 label-print-pdf = Baixar PDF
+label-print-csv = Baixar CSV
+label-print-csv-barcode = Código de barras codificado
 label-print-preview = Primeira página
 label-print-summary = Itens: { $items }. Etiquetas: { $labels }. Páginas: { $pages }.
 label-print-report = Relatório da impressão
@@ -2187,10 +2196,12 @@ studio-assignment-chart = Atribuições de assunto por tipo de indexação
 studio-subject-headings = Cabeçalhos de assunto
 studio-uncontrolled-terms = Termos de indexação não controlados
 studio-template-subject-works = Obras por assunto
+studio-template-subject-instances = Instâncias por assunto da obra
 studio-template-subject-items = Exemplares por assunto da obra
 studio-has-any-subject = A obra tem algum dos assuntos selecionados
 studio-subject-ids = IDs de assunto do catálogo (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
 studio-template-agent-works = Obras por agente
+studio-template-agent-instances = Instâncias por agente da obra
 studio-template-agent-items = Exemplares por agente da obra
 studio-has-any-agent = A obra tem contribuição de algum dos agentes selecionados
 studio-has-any-primary-agent = A obra tem contribuição principal de algum dos agentes selecionados
@@ -2335,6 +2346,17 @@ opac-record-items = Exemplares
 opac-record-no-items = Este registro não tem exemplares.
 opac-record-files = Arquivos digitais
 opac-record-files-link = Link permanente
+opac-subscriptions = Assinaturas
+opac-subscriptions-count = { $count ->
+    [one] Há uma assinatura deste título.
+   *[other] Há { $count } assinaturas deste título.
+}
+opac-subscription-closed = Esta assinatura está encerrada
+opac-subscription-period = Assinatura
+opac-subscription-latest = { $count ->
+    [one] O último fascículo
+   *[other] Os { $count } últimos fascículos
+}
 opac-record-no-files = Nenhum arquivo está disponível para download no momento.
 opac-record-file-label = Arquivo
 opac-record-file-role = Função
@@ -3173,6 +3195,7 @@ import-joint-existing = Registros importados anteriormente
 import-joint-items = Exemplares a criar
 import-joint-without-barcode = Exemplares selecionados sem código de barras
 import-source-without-barcode = Exemplares sem código de barras em toda a fonte
+import-joint-shared-controls = Números de controle bibliográfico compartilhados nesta seleção
 import-joint-pending = Cabeçalhos bibliográficos com identificadores pendentes
 tool-staff-profiles = Perfis da equipe
 tool-contents = Notícias e páginas
@@ -5221,6 +5244,16 @@ item-batches-refusals-in-transit = { $count ->
    *[other] { $count } em trânsito
 }
 
+capture-photos-open = Ler fotografias
+capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.
+capture-photos-files = Selecione de 1 a 3 imagens JPEG, até 2 MiB por imagem e 4 MiB no total
+capture-photos-read = Enviar para transcrição
+capture-photos-wait = Abrindo a transcrição…
+capture-photos-result = Transcrição das fotografias
+capture-photos-invalid = Confira se as imagens estão legíveis, em JPEG e dentro dos limites de tamanho.
+capture-photos-failed = Não foi possível obter a transcrição. Reabra o painel para conferir se há um resultado antes de enviar novamente.
+capture-photos-busy = Há outra leitura em andamento. Tente novamente em instantes.
+capture-photos-discard = Descartar transcrição
 capture-review-title = Revisar captura bibliográfica
 capture-matches = Edições do catálogo com ISBNs correspondentes
 capture-distinct = Revisei as correspondências e quero criar uma edição distinta.

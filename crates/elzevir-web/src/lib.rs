@@ -57,6 +57,7 @@ mod history;
 mod hold_history;
 mod hold_reasons;
 mod holds_to_pull;
+mod home_carousel;
 mod host_choice;
 mod host_field;
 mod host_parts;
@@ -123,6 +124,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod purchase_suggestions;
+mod quick_labels;
 mod record_fields;
 mod record_form;
 mod registries;
@@ -278,6 +280,7 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    photos: Option<Arc<capture_station::Photos>>,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
@@ -390,6 +393,7 @@ impl AppState {
     ) -> Self {
         Self {
             imports: None,
+            photos: None,
             capture_writer: None,
             repository: None,
             desk: None,

@@ -19,7 +19,12 @@
   </div>
   {% endif %}
   {% if let Some(station) = station %}
-  <div class="draft-tools"><button type="button" data-action="draft-open">{{ t.get("draft-open") }}</button></div>
+  <div class="draft-tools">
+    {% if !station.sources.is_empty() %}<button type="button" data-action="draft-open">{{ t.get("draft-open") }}</button>{% endif %}
+    {% if station.photos %}<button type="button" data-action="photo-open">{{ t.get("capture-photos-open") }}</button>{% endif %}
+  </div>
+  {% if station.photos %}{% include "staff_capture_photos.html" %}{% endif %}
+  {% if !station.sources.is_empty() %}
   <section class="draft-station"{% if station.auto %} data-auto{% endif %} hidden>
     <h3 class="form-part-heading">{{ t.get("draft-heading") }}</h3>
     <div class="draft-query">
@@ -40,6 +45,7 @@
       {% endfor %}
     </ol>
   </section>
+  {% endif %}
   {% endif %}
   {% for part in parts %}
   <section class="form-part" data-part="{{ part.name }}">

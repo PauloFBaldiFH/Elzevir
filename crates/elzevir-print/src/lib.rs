@@ -60,6 +60,8 @@ pub struct Templates {
 #[derive(Clone)]
 pub struct TypstPrinter {
     spine_labels: Arc<str>,
+    /// Whether the spine template is the library's own.
+    custom_spine_labels: bool,
     patron_cards: Arc<str>,
     receipts: Arc<str>,
     catalog_card: Arc<str>,
@@ -74,6 +76,7 @@ impl TypstPrinter {
             own.map_or_else(|| Arc::from(built_in), Arc::from)
         };
         Self {
+            custom_spine_labels: templates.spine_labels.is_some(),
             spine_labels: or(templates.spine_labels, SPINE_LABELS),
             patron_cards: or(templates.patron_cards, PATRON_CARDS),
             receipts: or(templates.receipts, RECEIPTS),
@@ -111,6 +114,10 @@ impl Printer for TypstPrinter {
             });
         }
         self.render(&self.spine_labels, &json!({ "labels": labels }))
+    }
+
+    fn custom_spine_labels(&self) -> bool {
+        self.custom_spine_labels
     }
 
     fn patron_cards(&self, cards: &[PatronCard], texts: &CardTexts) -> Result<Vec<u8>, PrintError> {
@@ -269,6 +276,16 @@ mod tests {
         });
         let refused = printer.spine_labels(&[label("869.3 A848d")]);
         assert!(matches!(refused, Err(PrintError::Template(message)) if !message.is_empty()));
+    }
+
+    #[test]
+    fn only_the_librarys_own_spine_template_takes_the_place_of_the_defaults() {
+        assert!(!TypstPrinter::default().custom_spine_labels());
+        let own = TypstPrinter::new(Templates {
+            spine_labels: Some("#let x = 1".to_owned()),
+            ..Templates::default()
+        });
+        assert!(own.custom_spine_labels());
     }
 
     #[test]

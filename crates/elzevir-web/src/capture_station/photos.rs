@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Bounded photographic intake in the new family block.
+
+use super::{AppState, CaptureApprovalError, SESSION_COOKIE, cookie, failed};
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, Multipart, Path, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use elzevir_app::staff::StaffId;
+use elzevir_domain::capture::CaptureFields;
+use futures_util::future::BoxFuture;
+use std::{sync::Arc, time::Duration};
+use tokio::sync::Semaphore;
+
+const PHOTO: usize = 2 * 1024 * 1024;
+const TOTAL: usize = 2 * PHOTO;
+type ResultFields = Result<CaptureFields, CaptureApprovalError>;
+type Reader = dyn Fn(StaffId, Vec<Vec<u8>>) -> BoxFuture<'static, ResultFields> + Send + Sync;
+
+pub(crate) struct Photos {
+    institution: [u8; 16],
+    slot: Semaphore,
+    read: Box<Reader>,
+}
+
+impl AppState {
+    /// Enable photographic capture with this institution's authorized reader.
+    /// The reader decodes and sanitizes images and returns validated fields only.
+    #[must_use]
+    pub fn with_capture_photos<F, R>(mut self, institution: [u8; 16], reader: F) -> Self
+    where
+        F: Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+        R: Future<Output = ResultFields> + Send + 'static,
+    {
+        self.photos = Some(Arc::new(Photos {
+            institution,
+            slot: Semaphore::new(1),
+            read: Box::new(move |actor, images| Box::pin(reader(actor, images))),
+        }));
+        self
+    }
+}
+
+pub(super) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/acervo/captura/fotos", get(current).post(upload))
+        .route("/equipe/acervo/captura/fotos/{id}/descartar", post(discard))
+        .layer(DefaultBodyLimit::max(TOTAL + 65536))
+}
+
+async fn batch(mut form: Multipart) -> Result<Vec<Vec<u8>>, StatusCode> {
+    let mut images = Vec::new();
+    let mut remaining = TOTAL;
+    while let Some(mut field) = form.next_field().await.map_err(|error| error.status())? {
+        if field.name() != Some("photo") || field.file_name().is_none() {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        if images.len() == 3 {
+            return Err(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        let mut image = Vec::new();
+        while let Some(chunk) = field.chunk().await.map_err(|error| error.status())? {
+            if chunk.len() > remaining.min(PHOTO - image.len()) {
+                return Err(StatusCode::PAYLOAD_TOO_LARGE);
+            }
+            remaining -= chunk.len();
+            image.extend_from_slice(&chunk);
+        }
+        if !image.starts_with(&[0xff, 0xd8, 0xff]) {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        images.push(image);
+    }
+    if images.is_empty() {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    Ok(images)
+}
+
+fn access<'a>(
+    state: &'a AppState,
+    headers: &HeaderMap,
+) -> Result<(&'a Photos, String, crate::session::ActiveSession), StatusCode> {
+    let photos = state.photos.as_deref().ok_or(StatusCode::NOT_FOUND)?;
+    let active = crate::editing::authorize(state, headers)?;
+    let session = cookie(headers, SESSION_COOKIE).ok_or(StatusCode::UNAUTHORIZED)?;
+    Ok((photos, session, active))
+}
+
+async fn upload(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    form: Multipart,
+) -> Result<Response, StatusCode> {
+    let (photos, session, active) = access(&state, &headers)?;
+    let _slot = photos
+        .slot
+        .try_acquire()
+        .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
+    let images = tokio::time::timeout(Duration::from_secs(30), batch(form))
+        .await
+        .map_err(|_| StatusCode::REQUEST_TIMEOUT)??;
+    let result = state
+        .inner
+        .sessions
+        .read_capture(&session, &active.csrf, photos.institution, || {
+            (photos.read)(active.identity.id, images)
+        })
+        .await;
+    match result {
+        Ok(id) => Ok(display(
+            &state,
+            &session,
+            &active.csrf,
+            photos.institution,
+            id,
+        )),
+        Err(e) => Ok(failed(&state.inner.i18n, &e)),
+    }
+}
+
+async fn current(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    let (photos, session, active) = access(&state, &headers)?;
+    match state
+        .inner
+        .sessions
+        .current_reading(&session, &active.csrf, photos.institution)
+    {
+        Ok(Some(id)) => Ok(display(
+            &state,
+            &session,
+            &active.csrf,
+            photos.institution,
+            id,
+        )),
+        Ok(None) => Ok(StatusCode::NO_CONTENT.into_response()),
+        Err(e) => Ok(failed(&state.inner.i18n, &e)),
+    }
+}
+
+fn display(
+    state: &AppState,
+    session: &str,
+    csrf: &str,
+    institution: [u8; 16],
+    id: [u8; 16],
+) -> Response {
+    let t = &state.inner.i18n;
+    let fields = match state
+        .inner
+        .sessions
+        .capture_reading(session, csrf, institution, id)
+    {
+        Ok(fields) => fields,
+        Err(e) => return failed(t, &e),
+    };
+    let authors: Vec<_> = fields
+        .contributions
+        .iter()
+        .map(|(kind, name)| format!("{name} ({})", t.get(crate::record_fields::agent_key(*kind))))
+        .collect();
+    Json(serde_json::json!({
+        "id": format!("{:032x}", u128::from_be_bytes(id)),
+        "title": fields.work_title,
+        "authors": authors,
+        "isbns": fields.isbns,
+    }))
+    .into_response()
+}
+
+async fn discard(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Response, StatusCode> {
+    let (photos, session, active) = access(&state, &headers)?;
+    let id = super::parse_id(&id)?;
+    match state
+        .inner
+        .sessions
+        .discard_reading(&session, &active.csrf, photos.institution, id)
+    {
+        Ok(()) => Ok(StatusCode::NO_CONTENT.into_response()),
+        Err(e) => Ok(failed(&state.inner.i18n, &e)),
+    }
+}
