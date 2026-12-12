@@ -291,10 +291,10 @@ fn without_a_card_template_the_factory_card_height_is_used() {
 }
 
 #[test]
-fn label_layouts_still_count_the_card_layouts() {
+fn card_layouts_are_read_apart_from_label_layouts() {
     let plan = read_plan();
     assert_eq!(plan.label_layouts.len(), 1);
-    assert_eq!(plan.label_designs().1.card_layouts, 6);
+    assert_eq!(plan.card_layouts.len(), 6);
 }
 
 #[test]

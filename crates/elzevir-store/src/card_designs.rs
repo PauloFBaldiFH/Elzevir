@@ -267,6 +267,12 @@ fn delete(
     connection
         .execute("DELETE FROM card_designs WHERE id = ?1", [id.0])
         .map_err(storage)?;
+    crate::koha_print_settings::forget(
+        connection,
+        crate::koha_print_settings::CARD_DESIGN_KEY,
+        id.0,
+    )
+    .map_err(storage)?;
     Ok(PrintSettingsOutput::CardDesignDeleted(id))
 }
 
