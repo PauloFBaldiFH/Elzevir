@@ -133,6 +133,12 @@ pub struct StaffSubscriptionForm<'a> {
     pub note: String,
     /// The staff note, as typed.
     pub staff_note: String,
+    /// Whether the history is kept by hand (history-and-alerts.md, item 2).
+    pub manual_history: bool,
+    /// The staff count of latest issues, as typed (history-and-alerts.md, item 5).
+    pub staff_count: String,
+    /// The OPAC count of latest issues, as typed.
+    pub opac_count: String,
     /// The frequencies offered.
     pub frequencies: Vec<ContentChoice>,
     /// The patterns offered.
