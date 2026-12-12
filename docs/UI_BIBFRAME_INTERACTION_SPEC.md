@@ -444,8 +444,11 @@ transcribed title, contributors and ISBNs. Back returns focus to the opener.
 When catalog lookup is enabled, each printed ISBN has a check button.
 Explain that configured sources receive the selected ISBN. Show the local
 matches first and distinguish exact, different and unverified source ISBNs.
-Move focus to the results. A new check replaces them. Discard releases
-the reading. Edition selection and final approval are separate operations.
+Move focus to the results. A new check replaces them. Offer comparison
+for a local edition or a mapped exact match. Show the title, contributors
+and ISBNs side by side with a text verdict for each field. Returning from
+comparison focuses the chosen candidate. Discard releases the reading.
+Comparison never fills the form or grants approval.
 
 ## 18. Catalog ↔ Patrons boundary and checkout
 

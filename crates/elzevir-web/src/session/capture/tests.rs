@@ -274,12 +274,24 @@ async fn lookup_checks_ownership_before_and_after_catalog_io() {
     ));
     let found = lookup(&Catalog(|| Ok(LocalCandidates::default()))).unwrap();
     assert_eq!(found.candidates().isbn, "9780306406157");
+    let held = s
+        .keep_page(&id, &csrf, scope, key, Arc::new(found))
+        .unwrap();
+    assert!(s.lookup_page(&id, &csrf, scope, held).is_ok());
+    assert!(matches!(
+        s.lookup_page(&id, &csrf, [2; 16], held),
+        Err(CaptureApprovalError::Stale)
+    ));
     let cancelled = Catalog(|| {
         s.discard_reading(&id, &csrf, scope, key).unwrap();
         Ok(LocalCandidates::default())
     });
     assert!(matches!(
         lookup(&cancelled),
+        Err(CaptureApprovalError::Stale)
+    ));
+    assert!(matches!(
+        s.lookup_page(&id, &csrf, scope, held),
         Err(CaptureApprovalError::Stale)
     ));
     assert!(matches!(

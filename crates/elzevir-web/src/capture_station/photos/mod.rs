@@ -16,6 +16,7 @@ use futures_util::future::BoxFuture;
 use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
 
+mod edition;
 mod lookup;
 
 const PHOTO: usize = 2 * 1024 * 1024;
@@ -88,6 +89,10 @@ pub(super) fn routes() -> Router<AppState> {
             post(lookup::check),
         )
         .layer(DefaultBodyLimit::max(TOTAL + 65536))
+        .route(
+            "/equipe/acervo/captura/fotos/{page}/comparar",
+            post(edition::compare).layer(DefaultBodyLimit::max(256)),
+        )
 }
 
 async fn batch(mut form: Multipart) -> Result<Vec<Vec<u8>>, StatusCode> {
@@ -199,19 +204,22 @@ fn display(
         Ok(fields) => fields,
         Err(e) => return failed(t, &e),
     };
-    let authors: Vec<_> = fields
-        .contributions
-        .iter()
-        .map(|(kind, name)| format!("{name} ({})", t.get(crate::record_fields::agent_key(*kind))))
-        .collect();
     Json(serde_json::json!({
         "id": format!("{:032x}", u128::from_be_bytes(id)),
         "title": fields.work_title,
-        "authors": authors,
+        "authors": contributors(t, &fields),
         "isbns": fields.isbns,
         "lookup": state.photos.as_ref().is_some_and(|p| p.catalog.is_some()),
     }))
     .into_response()
+}
+
+fn contributors(t: &elzevir_web_templates::I18n, fields: &CaptureFields) -> Vec<String> {
+    fields
+        .contributions
+        .iter()
+        .map(|(kind, name)| format!("{name} ({})", t.get(crate::record_fields::agent_key(*kind))))
+        .collect()
 }
 
 async fn discard(

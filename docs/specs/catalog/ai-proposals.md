@@ -329,3 +329,27 @@ as described in [IA3b](#comparing-a-selected-isbn-ia3b). Keep source
 diagnostics private. A failed local read permits a manual retry. Release
 results when leaving the station. The reading keeps its original deadline.
 Checking an ISBN never selects an edition or changes the catalog.
+
+### Staff edition comparison
+
+Each successful ISBN check replaces the reading's previous candidate page.
+Issue a fresh random 128-bit page ID even for the same ISBN. The page stays
+in the same staff session under the original ten-minute deadline. Budget
+1 MiB per page for candidate text and entries, including the mapped source
+fields. An oversized page returns 503 without replacing the last page. Discard,
+expiry, loss of access and preparing a final preview invalidate it. Leaving
+the panel clears the browser's results. Reopening resumes the transcription.
+
+POST to `/equipe/acervo/captura/fotos/{page}/comparar` with the catalog CSRF
+header and one JSON selection of at most 256 bytes. A local choice names
+`kind: "local"` and a zero-based `position`. An external choice uses
+`kind: "source"`, the configured `source` index and the record `position`.
+Resolve both against the exact page. Check access and page ownership before
+and after comparison. Use the [application comparison](#field-comparison-after-selecting-an-edition-ia3c)
+to reread a local Instance or compare the original mapped source fields
+without repeating a remote query.
+
+Return 409 for a stale page, 422 for an unavailable edition and 503 on
+catalog failure. Allow a fresh check without another photo upload. Show
+the selected edition's origin and each side's ordered values, including
+the agent kind. Never choose field values, call the model or write a record.

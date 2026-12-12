@@ -281,3 +281,13 @@ uses the existing session lookup and configured draft sources. The label
 work in #833 registers a separate web module. Startup wiring still shares
 the binary entry point with #241. Provider configuration, activation,
 choosing a candidate and reviewing individual fields remain separate steps.
+
+### IA4 edition comparison
+
+Main at `705b5cef` includes the ISBN check (#835, required checks passed).
+Main CI was queued at preflight. [Staff comparison](../specs/catalog/ai-proposals.md#staff-edition-comparison)
+uses the existing photographic lookup, institution reader and field verdicts.
+The work is independent of #859 and #860. Shared translations with #861
+and #862 and styles with #862 touch separate messages and selectors.
+#241 still touches the binary entry point. Provider activation, field decisions and handing
+the operator's choices to the final preview remain pending.

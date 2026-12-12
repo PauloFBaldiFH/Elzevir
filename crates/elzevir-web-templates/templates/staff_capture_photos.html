@@ -21,10 +21,25 @@
     <div data-lookup hidden data-check="{{ t.get("capture-isbn-check") }}" data-searching="{{ t.get("draft-waiting") }}"
       data-failed="{{ t.get("capture-isbn-failed") }}" data-local="{{ t.get("capture-matches") }}"
       data-empty="{{ t.get("draft-nothing") }}" data-more="{{ t.get("capture-isbn-more") }}"
+      data-compare="{{ t.get("capture-compare") }}" data-comparing="{{ t.get("capture-comparing") }}"
+      data-unavailable="{{ t.get("capture-edition-stale") }}" data-retry="{{ t.get("capture-edition-failed") }}"
       data-skipped="{{ t.get("draft-unreadable") }}">
       <p>{{ t.get("capture-isbn-notice") }}</p>
       <div class="draft-query" data-choices></div>
       <section data-candidates hidden tabindex="-1"></section>
+      <section data-comparison hidden tabindex="-1" aria-label="{{ t.get("capture-comparison") }}">
+        <table>
+          <caption>{{ t.get("capture-comparison") }}</caption>
+          <thead><tr>
+            <th scope="col">{{ t.get("advanced-field") }}</th>
+            <th scope="col">{{ t.get("capture-photo") }}</th>
+            <th scope="col" data-origin></th>
+            <th scope="col">{{ t.get("capture-comparison-status") }}</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <button type="button" data-return>{{ t.get("capture-editions-back") }}</button>
+      </section>
     </div>
     <button type="button" data-action="photo-discard">{{ t.get("capture-photos-discard") }}</button>
   </div>

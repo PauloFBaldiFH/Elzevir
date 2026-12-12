@@ -2970,6 +2970,8 @@ mod classifying;
 mod details;
 #[path = "staff_catalog/duplicates.rs"]
 mod duplicates;
+#[path = "staff_catalog/edition.rs"]
+mod edition;
 #[path = "staff_catalog/item_batches.rs"]
 mod item_batches;
 #[path = "staff_catalog/looking_for_covers.rs"]
