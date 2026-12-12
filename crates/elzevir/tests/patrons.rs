@@ -2689,13 +2689,6 @@ fn check_revoked_report_grants(
         ),
         403,
     );
-    let subjects = format!(
-        r#"csrf={token}&mode=blocks&format=full_json&definition={{"version":9,"columns":["subject_id"]}}"#
-    );
-    let download = || request(addr, "POST", path, form, &subjects);
-    assert_status(&download(), 200);
-    db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
-    assert_status(&download(), 403);
 }
 
 fn check_report_history(
@@ -2989,7 +2982,12 @@ fn check_full_inventory_exports(
     for format in ["csv", "tsv", "json"] {
         assert_status(&run(format, "mode=sql"), 400);
     }
+    let subjects = r#"definition={"version":9,"columns":["subject_id"]}"#;
+    let response = run("json", subjects);
+    assert_status(&response, 200);
+    assert!(response.contains(r#""scope":"full_subjects""#));
     db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
+    assert_status(&run("json", subjects), 403);
     for format in ["csv", "tsv", "json"] {
         assert_status(&run(format, ""), 403);
     }
