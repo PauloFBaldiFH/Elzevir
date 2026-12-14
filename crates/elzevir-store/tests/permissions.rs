@@ -37,6 +37,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
+use elzevir_domain::serial::renewal::RenewalForm;
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -141,23 +142,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             row: SerialRow::Frequency(FrequencyId(1)),
             up: false,
         }),
-        Permission::CreateSubscriptions => {
-            WriteCommand::Subscriptions(SubscriptionCommand::Create {
-                draft: Box::new(subscription_draft()),
-            })
-        }
-        Permission::EditSubscriptions => WriteCommand::Subscriptions(SubscriptionCommand::Edit {
-            id: SubscriptionId(1),
-            row_version: 1,
-            draft: Box::new(subscription_draft()),
-            expected_on: None,
-        }),
-        Permission::DeleteSubscriptions => {
-            WriteCommand::Subscriptions(SubscriptionCommand::Delete {
-                id: SubscriptionId(1),
-                row_version: 1,
-            })
-        }
+        Permission::CreateSubscriptions
+        | Permission::EditSubscriptions
+        | Permission::DeleteSubscriptions
+        | Permission::RenewSubscriptions => subscription_command(permission),
         Permission::ReceiveIssues => issue_command(),
         Permission::ClaimIssues => claim_command(),
         Permission::PurchaseSuggestions => {
@@ -172,11 +160,38 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Funds
         | Permission::AllFunds => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
-        // The report permissions guard reads, tested with the report studio.
-        Permission::ReportSql | Permission::ReportExport => {
+        // The report permissions guard reads, tested with the report studio; checking
+        // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
+        Permission::ReportSql | Permission::ReportExport | Permission::CheckExpiry => {
             panic!("{permission:?} guards no command")
         }
     }
+}
+
+/// A command of the subscription permissions, on a subscription that does not exist.
+fn subscription_command(permission: Permission) -> WriteCommand {
+    let command = match permission {
+        Permission::CreateSubscriptions => SubscriptionCommand::Create {
+            draft: Box::new(subscription_draft()),
+        },
+        Permission::EditSubscriptions => SubscriptionCommand::Edit {
+            id: SubscriptionId(1),
+            row_version: 1,
+            draft: Box::new(subscription_draft()),
+            expected_on: None,
+        },
+        Permission::RenewSubscriptions => SubscriptionCommand::Renew {
+            id: SubscriptionId(1),
+            row_version: 1,
+            form: RenewalForm::default(),
+            today: jiff::civil::date(2026, 12, 14),
+        },
+        _ => SubscriptionCommand::Delete {
+            id: SubscriptionId(1),
+            row_version: 1,
+        },
+    };
+    WriteCommand::Subscriptions(command)
 }
 
 /// A deletion of an Item that does not exist, which is reported gone (item-batches.md,
@@ -325,6 +340,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::CreateSubscriptions,
         Permission::EditSubscriptions,
         Permission::DeleteSubscriptions,
+        Permission::RenewSubscriptions,
         Permission::ReceiveIssues,
         Permission::ClaimIssues,
         Permission::PurchaseSuggestions,

@@ -941,3 +941,53 @@ fn migration_171_keeps_the_ended_holds_of_a_deleted_instance() {
         .unwrap();
     assert_eq!(index, 1);
 }
+
+#[test]
+fn migration_182_lets_whoever_edits_subscriptions_renew_them_and_check_their_expiry() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 181, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'periodicos', ''), (2, 'recebimento', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'edit_subscriptions'),
+                 (2, 'staff_interface'), (2, 'receive_issues');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Periódicos'), (2, 'Recebimento');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'edit_subscriptions'), (2, 'receive_issues');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 181, 182, false).unwrap();
+    let granted = |sql: &str| -> Vec<(i64, String)> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let expected = [
+        (1, "check_expiry".to_owned()),
+        (1, "renew_subscriptions".to_owned()),
+    ];
+    assert_eq!(
+        granted(
+            "SELECT staff_id, permission FROM staff_permissions
+             WHERE permission IN ('renew_subscriptions', 'check_expiry') ORDER BY 1, 2"
+        ),
+        expected
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id, permission FROM staff_profile_permissions
+             WHERE permission IN ('renew_subscriptions', 'check_expiry') ORDER BY 1, 2"
+        ),
+        expected
+    );
+    // The step runs again, for fixtures that rebuild an older schema.
+    connection
+        .execute_batch(include_str!("subscription_renewal.sql"))
+        .unwrap();
+}

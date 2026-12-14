@@ -82,7 +82,7 @@ A subscription runs from its start date for a length, and the library renews it 
     A closed subscription receives and generates nothing ([receiving](receiving.md), item 17). The late run and claims skip it ([late issues](late-issues.md), items 1 and 10).
 
     It can still be edited and deleted, as in Koha. Closing sets no history end date, as Koha sets none.
-13. **Reopening.** Reopening marks the subscription open. If it has no expected issue, its latest stopped issue becomes the expected one again: the latest by planned date, then by number.
+13. **Reopening.** Reopening marks the subscription open. If it has no expected issue, its latest stopped issue becomes the expected one again: the latest by planned date, then the one written last.
 
     Koha's `ReopenSubscription` turns every stopped issue back to expected. An issue that staff stopped by hand before the closing would then be a second expected issue, which Koha's own receiving does not allow for. Elzevir keeps one expected issue per subscription ([subscriptions](subscriptions.md), item 13), so it turns back only the issue that closing stopped.
 14. **Permissions.**

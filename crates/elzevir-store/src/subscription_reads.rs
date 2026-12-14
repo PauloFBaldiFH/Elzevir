@@ -28,7 +28,9 @@ const COLUMNS: &str = "SELECT id, instance_id, branch_id, sublocation_id, collec
          call_number, adds_items, frequency_id, pattern_id, language, value_x, value_y,
          value_z, inner_x, inner_y, inner_z, in_unit, first_issue, skip_numbers, start_date,
          length_unit, length, typed_end, end_date, grace_days, note, staff_note, closed,
-         row_version
+         row_version,
+         (SELECT renewed_on FROM subscription_renewals
+          WHERE subscription_renewals.subscription_id = subscriptions.id)
      FROM subscriptions";
 
 fn invalid(column: usize) -> rusqlite::Error {
@@ -133,6 +135,7 @@ fn subscription(row: &Row<'_>) -> rusqlite::Result<Subscription> {
         in_unit: count(row, 16)?,
         end_date: optional_date(row, 23)?,
         closed: row.get(27)?,
+        renewed_on: optional_date(row, 29)?,
         expected: None,
         row_version: row.get(28)?,
     })

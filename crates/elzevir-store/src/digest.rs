@@ -122,7 +122,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
-                            'subscriptions', 'subscription_irregular', 'serial_issues', 'subscription_history',
+                            'subscriptions', 'subscription_renewals', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
                             'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors',
                             'record_lists', 'record_list_entries', 'record_list_sharees',
