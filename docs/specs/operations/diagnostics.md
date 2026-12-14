@@ -42,3 +42,12 @@ None: there is no parity area.
 ## 6. Limits
 
 It is not a complete audit, `integrity_check`, restoration test, NTP or Windows ACL synchronization proof. The log window is not a count of errors by 24 h. Tunnel, releases and expanded network tests come later. An abrupt exit may leave a hidden temporary file. The final name appears only after publication.
+
+## Optional AI configuration check
+
+`elzevir diagnose --check-ai` with the usual directory selection runs only
+the [offline institution check](../catalog/ai-provider-formats.md#offline-institution-check).
+It returns a separate JSON result on standard output. Negative checks remain
+report results. The flag conflicts with `--output`. Ordinary diagnostics,
+IPC, the panel and support archives retain their existing schema and never
+read the credential.

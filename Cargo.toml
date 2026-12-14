@@ -13,6 +13,7 @@ repository = "https://github.com/PauloFBaldiFH/Elzevir"
 publish = false
 
 [workspace.dependencies]
+elzevir-ai = { path = "crates/elzevir-ai" }
 elzevir-app = { path = "crates/elzevir-app" }
 elzevir-data = { path = "crates/elzevir-data" }
 elzevir-domain = { path = "crates/elzevir-domain" }

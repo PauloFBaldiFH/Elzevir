@@ -319,3 +319,14 @@ and #897 adds unrelated report messages to the two translation packs.
 reuse IA3d's typed input and IA4's existing selection and approval contracts.
 The production adapter will have to validate each reply, authorize the call
 and record usage without logging evidence.
+
+### IA4 local provider configuration
+
+Main at `83bff822` includes #901 with passing required checks and a green
+main run. #241 still changes server startup. The binary's independent
+[offline configuration check](../specs/catalog/ai-provider-formats.md#offline-institution-check)
+uses the existing provider transport. Only the composition binary adds
+an edge to the AI crate. The web, application, store and public capture
+ports stay unchanged. Startup activation, provider usage audit and the
+administrative UI remain separate. The local check cannot verify the
+provider's terms, remote access or model capabilities.

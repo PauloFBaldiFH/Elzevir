@@ -88,3 +88,51 @@ normalized, base64-encoded Messages request occupied 191,312 bytes.
 The unoptimized Linux test took 1.18 seconds including server setup and
 peaked at 16,068 KiB RSS for the test process. These measurements cover one
 synthetic page and exclude provider inference.
+
+## Offline institution check
+
+The installation operator can check the settings of the current process
+with `elzevir diagnose --data-dir DIR --check-ai`. The optional section
+belongs to `DIR/elzevir.toml`. The operational `--config` file can select
+the directory instead. An example with a fictional destination follows.
+
+```toml
+[ai]
+enabled = false
+provider = "Library gateway"
+protocol = "chat-completions"
+endpoint = "https://gateway.example.org/v1/chat/completions"
+credential = "CATALOG"
+vision_model = "library-vision"
+text_model = "library-text"
+timeout_seconds = 30
+```
+
+- Omission or `enabled = false` leaves assistance disabled. Set it to true
+  to check the profile. This increment does not activate staff requests.
+- The provider label identifies the service independently of its wire
+  protocol (`chat-completions` or `anthropic-messages`). Model names are
+  free text. Supply at least one. The vision model permits photo processing
+  and the text model permits gap suggestions. Neither substitutes for the other.
+- The endpoint is the exact HTTPS request URL. The total exchange deadline
+  defaults to 30 seconds and accepts 1 through 120. The existing byte, token,
+  image and single-exchange limits still apply.
+- Use a credential alias of 1 through 48 uppercase ASCII letters, digits
+  or underscores, starting with a letter. For the example, provision
+  `ELZEVIR_AI_CATALOG_ENDPOINT` with the identical URL and
+  `ELZEVIR_AI_CATALOG_KEY` with the secret in the service environment.
+  Use a separate environment per institution. Pinning the destination on
+  the host prevents a restored TOML file from redirecting the credential.
+  The process checks the pin before reading the key. Never enter a key in
+  TOML, a URL, an argument or a model name. Encrypted backups may include
+  the original institution file and its alias. Provision the environment
+  separately after restore. Review the provider's retention terms before use.
+
+The [diagnostic](../operations/diagnostics.md) constructs the bounded HTTPS
+client and releases it without DNS, HTTP, catalog reads or writes. Its status
+is one of `disabled`, `invalid_configuration`, `destination_unapproved`,
+`credential_unavailable`, `trust_unavailable` or `ready`. A ready result
+means local construction succeeded. Network policy at connection time, API
+access, model availability, billing and the service process environment
+remain unverified. The report includes only the status and capability flags.
+Normal library configuration reads never resolve this credential.

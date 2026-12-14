@@ -55,7 +55,7 @@ Koha stores about 900 system preferences as untyped text. Elzevir adds fields to
 
 ## 4. Parity
 
-`livre` (configuration is an area for improvement, per CLAUDE.md). Unit tests in `elzevir-app::koha_prefs` cover each field, discarded defaults, non-default and unknown preferences, passwords, invalid values, incomplete pairs, and escapes. `elzevir-data` tests decoded defaults, and `crates/elzevir/src/config.rs` tests that `[koha_legacy]` accepts only text. `crates/elzevir/tests/cli.rs` verifies that the command generates `elzevir.toml` and a report from a full dump containing default, non-default, unknown, and secret preferences.
+`livre` (configuration is an area for improvement, per CLAUDE.md). Unit tests in `elzevir-app::koha_prefs` cover each field, discarded defaults, non-default and unknown preferences, passwords, invalid values, incomplete pairs, and escapes. `elzevir-data` tests decoded defaults, and `crates/elzevir/src/config/mod.rs` tests that `[koha_legacy]` accepts only text. `crates/elzevir/tests/cli.rs` verifies that the command generates `elzevir.toml` and a report from a full dump containing default, non-default, unknown, and secret preferences.
 
 ## 5. Deviations
 

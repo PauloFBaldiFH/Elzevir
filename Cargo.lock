@@ -1650,6 +1650,7 @@ dependencies = [
  "cap-std",
  "clap",
  "criterion",
+ "elzevir-ai",
  "elzevir-app",
  "elzevir-domain",
  "elzevir-marc",

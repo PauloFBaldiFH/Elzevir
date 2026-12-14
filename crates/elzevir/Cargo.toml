@@ -16,6 +16,7 @@ url.workspace = true
 opendal = { version = "=0.59.5", default-features = false, features = ["services-webdav", "executors-tokio"] }
 sys-locale = "0.3.2"
 semver = "1"
+elzevir-ai.workspace = true
 elzevir-app.workspace = true
 elzevir-domain.workspace = true
 elzevir-marc.workspace = true

@@ -196,6 +196,8 @@ fn validate_input(
     Ok(())
 }
 
-fn valid_model(model: &str) -> bool {
+/// Whether a free-text model name meets both protocols' input limits.
+#[must_use]
+pub fn valid_model(model: &str) -> bool {
     model.len() <= 256 && !model.trim().is_empty() && !model.chars().any(char::is_control)
 }

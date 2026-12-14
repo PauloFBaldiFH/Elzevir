@@ -23,6 +23,8 @@ use serde::Deserialize;
 use crate::notice_mail::{MailSettings, Security};
 use crate::notice_phone::{Channel, Gateway};
 
+pub(crate) mod ai;
+
 /// Most bytes of `elzevir.toml`.
 const MAX_CONFIG: u64 = 1 << 20;
 
@@ -33,6 +35,8 @@ const MAX_TABLE: u64 = 8 << 20;
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Config {
+    /// Provider settings are inert until an authorized operation resolves them.
+    ai: Option<ai::Section>,
     /// How call numbers are suggested.
     #[serde(default)]
     call_number: CallNumber,
@@ -937,6 +941,31 @@ fn servers(config: &Config, path: &Path) -> Result<PublicServers, String> {
     Ok((oai, sru, z3950))
 }
 
+// TOML's Display includes excerpts even for a rejected inline credential.
+// Report the location and simple field names only, never source lines or values.
+fn parse(text: &str, path: &Path) -> Result<Config, String> {
+    toml::from_str(text).map_err(|error: toml::de::Error| {
+        let offset = error.span().map_or(0, |span| span.start);
+        let prefix = text.get(..offset).unwrap_or_default();
+        let line = 1 + prefix.bytes().filter(|byte| *byte == b'\n').count();
+        let category = match error.message().split_once('`') {
+            Some((kind @ ("unknown field " | "missing field "), rest)) => {
+                match rest.split_once('`') {
+                    Some((name, _))
+                        if name.len() <= 64
+                            && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') =>
+                    {
+                        format!("{kind}{name}")
+                    }
+                    _ => kind.trim().to_owned(),
+                }
+            }
+            _ => "invalid configuration".to_owned(),
+        };
+        format!("{} at line {line}: {category}", path.display())
+    })
+}
+
 /// Reads `data_dir/elzevir.toml` and what it points to; no file is no configuration.
 pub(crate) fn load(data_dir: &Path) -> Result<Loaded, String> {
     let path = data_dir.join("elzevir.toml");
@@ -958,7 +987,7 @@ pub(crate) fn from_text(
 ) -> Result<Loaded, String> {
     let config: Config = match text {
         None => Config::default(),
-        Some(text) => toml::from_str(text).map_err(|e| format!("{}: {e}", path.display()))?,
+        Some(text) => parse(text, path)?,
     };
     let time_zone = match &config.library.time_zone {
         Some(name) => TimeZone::get(name)
