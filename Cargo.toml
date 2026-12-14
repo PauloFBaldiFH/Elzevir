@@ -51,6 +51,9 @@ lettre = { version = "0.11", default-features = false, features = ["smtp-transpo
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 insta = { version = "1", default-features = false, features = ["yaml"] }
 proptest = "1"
+# QR codes on patron cards (docs/specs/circulation/patron-cards.md, item 51): the modules
+# only, no image or file output; pure Rust, MIT OR Apache-2.0.
+qrcode = { version = "0.15", default-features = false }
 quick-xml = { version = "0.41", default-features = false }
 rusqlite = { version = "0.42", features = ["bundled", "hooks", "backup", "limits"] }
 serde = { version = "1", features = ["derive"] }

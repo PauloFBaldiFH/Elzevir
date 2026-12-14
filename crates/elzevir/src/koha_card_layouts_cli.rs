@@ -31,6 +31,7 @@ const fn kind_name(kind: ElementKind) -> &'static str {
         ElementKind::Text => "texts",
         ElementKind::Barcode => "barcodes",
         ElementKind::Image => "images",
+        ElementKind::Qr => "QR codes",
     }
 }
 
@@ -66,6 +67,10 @@ fn refusal_reason(refusal: &CardRefusal) -> String {
                 "element {} has a text longer than 200 characters",
                 element + 1
             )
+        }
+        // Koha's card layouts have no QR code (item 51).
+        CardRefusal::QrPart { element } | CardRefusal::QrSize { element } => {
+            format!("element {} is a QR code Koha cannot have", element + 1)
         }
     }
 }

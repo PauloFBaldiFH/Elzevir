@@ -17,7 +17,7 @@ use elzevir_app::print_settings::{
     StoredAdjustment, StoredCardDesign, StoredImage, StoredSheet,
 };
 use elzevir_app::printing::LabelPrinter;
-use elzevir_domain::card_design::{CardRefusal, ElementKind, MAX_PARTS, Side};
+use elzevir_domain::card_design::{CardRefusal, ElementKind, MAX_PARTS, MAX_QR_PARTS, Side};
 use elzevir_domain::label_design::{FontFamily, Style};
 use elzevir_domain::length::LengthUnit;
 use elzevir_domain::print_sheet::SheetKind;
@@ -92,6 +92,7 @@ pub(crate) fn row(t: &I18n, stored: &StoredCardDesign, sheets: &[StoredSheet]) -
                 ("texts", count(ElementKind::Text)),
                 ("barcodes", count(ElementKind::Barcode)),
                 ("images", count(ElementKind::Image)),
+                ("qr", count(ElementKind::Qr)),
             ],
         ),
         retired: stored.state == RowState::Retired,
@@ -168,10 +169,15 @@ impl Marks {
                 self.bad.push(format!("element-{element}-{field}"));
                 self.elements.push((element, text));
             }
+            CardRefusal::QrSize { element } => {
+                self.bad.push(format!("element-{element}-qr_size"));
+                self.elements.push((element, text));
+            }
             CardRefusal::Length { element }
             | CardRefusal::NoParts { element }
             | CardRefusal::TooManyParts { element }
-            | CardRefusal::FixedText { element } => self.elements.push((element, text)),
+            | CardRefusal::FixedText { element }
+            | CardRefusal::QrPart { element } => self.elements.push((element, text)),
         }
     }
 
@@ -330,6 +336,20 @@ impl Offers<'_> {
         }
         choices(pairs, chosen)
     }
+
+    /// The parts a QR code's slot offers: none, the card number and a fixed text (item 50),
+    /// and `chosen` even when it is none of them, so the refusal can name it.
+    fn qr_parts(t: &I18n, chosen: &str) -> Vec<PrintChoice> {
+        let mut pairs: Vec<(String, String)> = vec![
+            (String::new(), t.get("label-part-none")),
+            ("card-number".to_owned(), t.get("card-part-card-number")),
+            (FIXED.to_owned(), t.get("label-part-fixed")),
+        ];
+        if !pairs.iter().any(|(code, _)| code == chosen) {
+            pairs.push((chosen.to_owned(), chosen.to_owned()));
+        }
+        choices(pairs, chosen)
+    }
 }
 
 fn input(marks: &Marks, index: usize, field: &str, value: &str) -> CardInput {
@@ -361,16 +381,20 @@ fn element_row(
         kind_label,
         across: typed("across", &element.across),
         down: typed("down", &element.down),
-        parts: (0..MAX_PARTS)
+        parts: (0..if kind == ElementKind::Qr {
+            MAX_QR_PARTS
+        } else {
+            MAX_PARTS
+        })
             .map(|slot| {
                 let chosen = element.parts.get(slot).map_or("", String::as_str);
                 PartSlot {
                     name: format!("element-{index}-part-{slot}"),
                     text_name: format!("element-{index}-text-{slot}"),
-                    choices: if kind == ElementKind::Text {
-                        offers.parts(t, chosen)
-                    } else {
-                        Vec::new()
+                    choices: match kind {
+                        ElementKind::Text => offers.parts(t, chosen),
+                        ElementKind::Qr => Offers::qr_parts(t, chosen),
+                        ElementKind::Barcode | ElementKind::Image => Vec::new(),
                     },
                     text: element.texts.get(slot).cloned().unwrap_or_default(),
                 }
@@ -418,6 +442,7 @@ fn element_row(
         },
         image_invalid: marks.is_bad(index, "image"),
         height: typed("height", &element.height),
+        qr_size: typed("qr_size", &element.qr_size),
         errors: marks.of_element(index),
     }
 }

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Card designs: what a patron card shows and where (docs/specs/circulation/patron-cards.md,
-//! items 11 to 18, 20 and 21), and the dates a card writes (item 14).
+//! items 11 to 18, 20, 21 and 50), and the dates a card writes (item 14).
 
 mod order;
 mod plan;
+mod qr;
 
 #[cfg(test)]
 mod tests;
@@ -11,7 +12,11 @@ mod tests;
 pub use order::{CardOrder, OrderKey, ordered};
 pub use plan::{
     CardPlan, CardPrint, CardValues, CardWarning, Drawn, Grid, ImageSize, PlannedCard,
-    PlannedImage, plan as card_plan, print_plan as card_print_plan,
+    PlannedImage, PlannedQr, plan as card_plan, print_plan as card_print_plan,
+};
+pub use qr::{
+    LARGEST_QR, MAX_QR_CODES, MAX_QR_PARTS, NARROWEST_MODULE, QR_QUIET_ZONE, QrElement, QrRefusal,
+    QrSymbol, SMALLEST_QR, qr_symbol,
 };
 
 use jiff::civil::Date;
@@ -210,6 +215,8 @@ pub enum CardElement {
     Barcode(BarcodeElement),
     /// A library image.
     Image(ImageElement),
+    /// A QR code (item 50).
+    Qr(QrElement),
 }
 
 impl CardElement {
@@ -220,6 +227,7 @@ impl CardElement {
             Self::Text(text) => text.position,
             Self::Barcode(barcode) => barcode.position,
             Self::Image(image) => image.position,
+            Self::Qr(qr) => qr.position,
         }
     }
 }
@@ -281,6 +289,8 @@ pub enum ElementKind {
     Barcode,
     /// Images, at most [`MAX_IMAGES`].
     Image,
+    /// QR codes, at most [`MAX_QR_CODES`].
+    Qr,
 }
 
 /// Why a card design cannot be saved (item 18), as far as the design alone tells.
@@ -317,8 +327,19 @@ pub enum CardRefusal {
         /// The element, counted from 0.
         element: usize,
     },
-    /// A fixed text is empty or longer than [`MAX_FIXED_TEXT`] characters.
+    /// A fixed text is empty or longer than [`MAX_FIXED_TEXT`] characters, or a QR code's
+    /// fixed texts are longer together.
     FixedText {
+        /// The element, counted from 0.
+        element: usize,
+    },
+    /// A QR code joins a part other than the card number and fixed texts (item 50).
+    QrPart {
+        /// The element, counted from 0.
+        element: usize,
+    },
+    /// A QR code's size is outside [`SMALLEST_QR`] to [`LARGEST_QR`] (item 50).
+    QrSize {
         /// The element, counted from 0.
         element: usize,
     },
@@ -339,6 +360,7 @@ impl CardDesign {
             (ElementKind::Text, MAX_TEXTS),
             (ElementKind::Barcode, MAX_BARCODES),
             (ElementKind::Image, MAX_IMAGES),
+            (ElementKind::Qr, MAX_QR_CODES),
         ];
         for (kind, most) in counts {
             if self.count(kind) > most {
@@ -361,6 +383,7 @@ impl CardDesign {
                     CardElement::Text(_) => ElementKind::Text,
                     CardElement::Barcode(_) => ElementKind::Barcode,
                     CardElement::Image(_) => ElementKind::Image,
+                    CardElement::Qr(_) => ElementKind::Qr,
                 }
             })
             .count()
@@ -518,6 +541,7 @@ fn element_refusals(element: usize, entry: &CardElement) -> Vec<CardRefusal> {
                 refusals.push(CardRefusal::Length { element });
             }
         }
+        CardElement::Qr(qr) => refusals.extend(qr_refusals(element, qr)),
     }
     for (number, value) in numbers {
         let (low, high) = number.range();
@@ -528,6 +552,29 @@ fn element_refusals(element: usize, entry: &CardElement) -> Vec<CardRefusal> {
     let wrong = |length: &Length| *length < Length::ZERO || *length > MAX_LENGTH;
     if lengths.iter().any(wrong) && !refusals.contains(&CardRefusal::Length { element }) {
         refusals.push(CardRefusal::Length { element });
+    }
+    refusals
+}
+
+/// The refusals of item 51 that a QR code meets besides its position's.
+fn qr_refusals(element: usize, qr: &QrElement) -> Vec<CardRefusal> {
+    let mut refusals = Vec::new();
+    if !(SMALLEST_QR..=LARGEST_QR).contains(&qr.size) {
+        refusals.push(CardRefusal::QrSize { element });
+    }
+    if qr.parts.is_empty() {
+        refusals.push(CardRefusal::NoParts { element });
+    }
+    if qr.parts.len() > MAX_QR_PARTS {
+        refusals.push(CardRefusal::TooManyParts { element });
+    }
+    if !qr.parts.iter().all(QrElement::takes) {
+        refusals.push(CardRefusal::QrPart { element });
+    }
+    let empty =
+        |part: &CardPart| matches!(part, CardPart::FixedText(text) if text.trim().is_empty());
+    if qr.parts.iter().any(empty) || !qr.fixed_texts_fit() {
+        refusals.push(CardRefusal::FixedText { element });
     }
     refusals
 }

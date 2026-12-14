@@ -105,6 +105,8 @@ fn warning_texts(t: &I18n, warnings: &[CardWarning]) -> Vec<String> {
             CardWarning::Outside { .. } => "card-design-warning-outside",
             CardWarning::NoImage { .. } => "card-design-warning-no-image",
             CardWarning::NarrowBars => "label-design-warning-narrow",
+            CardWarning::Qr { .. } => "card-design-warning-qr",
+            CardWarning::NarrowModules => "card-design-warning-qr-narrow",
         };
         if !keys.contains(&key) {
             keys.push(key);

@@ -992,12 +992,14 @@ library-image-error-in-use = { $designs ->
 card-design-factory-patron_card = Carteirinha do leitor
 card-design-error-no-elements = Um modelo de carteirinha precisa de pelo menos um elemento.
 card-design-error-too-many-elements = Um modelo de carteirinha tem no máximo 20 elementos.
-card-design-error-too-many-of-kind = Um modelo de carteirinha tem no máximo 12 textos, um código de barras e 4 imagens.
+card-design-error-too-many-of-kind = Um modelo de carteirinha tem no máximo 12 textos, um código de barras, 4 imagens e 2 códigos QR.
 card-design-error-range = Um número está fora da faixa permitida.
 card-design-error-length = Uma medida é negativa ou passa de 1 metro, ou uma largura ou altura é zero.
-card-design-error-no-parts = Um texto precisa de pelo menos uma parte.
-card-design-error-too-many-parts = Um texto tem no máximo 6 partes.
-card-design-error-fixed-text = Um texto fixo precisa de 1 a 200 caracteres.
+card-design-error-no-parts = Um texto ou um código QR precisa de pelo menos uma parte.
+card-design-error-too-many-parts = Um texto tem no máximo 6 partes, e um código QR, 3.
+card-design-error-fixed-text = Um texto fixo precisa de 1 a 200 caracteres, e os textos fixos de um código QR somam no máximo 200.
+card-design-error-qr-part = Um código QR leva só o número do cartão e textos fixos.
+card-design-error-qr-size = Um código QR tem de 10 a 100 mm de lado.
 card-design-error-image-retired = Essa imagem está aposentada; reative-a para colocá-la num modelo.
 card-design-error-unknown = Este modelo de carteirinha não existe mais.
 card-design-error-sheet-kind = A folha preferida de um modelo de carteirinha precisa ser uma folha de carteirinhas.
@@ -1019,6 +1021,10 @@ card-designs-elements = { $texts ->
     [0] sem imagens
     [one] 1 imagem
    *[other] { $images } imagens
+}{ $qr ->
+    [0] {""}
+    [one] , 1 código QR
+   *[other] , { $qr } códigos QR
 }
 card-design-group-card = Cartão
 card-design-side = Lado
@@ -1031,14 +1037,16 @@ card-design-date-en = Inglês (3/12/2027)
 card-design-date-pt-BR = Português (12/03/2027)
 card-design-outlines = Desenhar a borda de cada cartão (para impressões de teste)
 card-design-grid = Desenhar uma grade de referência sobre cada cartão (para posicionar elementos numa impressão de teste)
-card-design-elements-hint = Os elementos são impressos nesta ordem, então um elemento posterior sai por cima de um anterior. Cada um é posicionado a partir do canto superior esquerdo do cartão: um texto pela linha de base da primeira linha, o código de barras e uma imagem pelo canto superior esquerdo. O que cair fora do cartão não é impresso.
+card-design-elements-hint = Os elementos são impressos nesta ordem, então um elemento posterior sai por cima de um anterior. Cada um é posicionado a partir do canto superior esquerdo do cartão: um texto pela linha de base da primeira linha, o código de barras, uma imagem e um código QR pelo canto superior esquerdo. O que cair fora do cartão não é impresso.
 card-design-element = Elemento { $number }: { $kind }
 card-design-kind-text = texto
 card-design-kind-barcode = código de barras
 card-design-kind-image = imagem
+card-design-kind-qr = código QR
 card-design-add-text = Adicionar um texto
 card-design-add-barcode = Adicionar o código de barras
 card-design-add-image = Adicionar uma imagem
+card-design-add-qr = Adicionar um código QR
 card-design-across = Horizontal
 card-design-down = Vertical
 card-design-width = Largura (vazio: até a borda direita)
@@ -1049,6 +1057,8 @@ card-design-number = Imprimir o número sob as barras
 card-design-image = Imagem
 card-design-image-none = (escolha uma imagem)
 card-design-height = Altura
+card-design-qr-size = Tamanho (lado do quadrado)
+card-design-qr-hint = As partes são unidas sem nada entre elas, por exemplo um texto fixo com o endereço do seu catálogo seguido do número do cartão. No máximo 3 partes e 200 caracteres de texto fixo.
 card-part-full-name = Nome completo
 card-part-given-name = Nome
 card-part-surname = Sobrenome
@@ -1062,6 +1072,8 @@ card-design-warning-barcode = Um número de cartão de exemplo não pode ser imp
 card-design-warning-cut = Algum texto não cabe no máximo de linhas e é cortado. Dê mais linhas, mais largura ou um tamanho menor.
 card-design-warning-outside = Um elemento está inteiramente fora do cartão, então não é impresso.
 card-design-warning-no-image = Um elemento de imagem aponta para uma imagem que não existe mais.
+card-design-warning-qr = Um cartão de exemplo não imprime código QR: o texto dele está vazio.
+card-design-warning-qr-narrow = Os módulos de um código QR têm menos de 0,25 mm, pequenos demais para a maioria das câmeras de celular. Aumente o código ou encurte o texto.
 card-sample-field = Exemplo
 card-sample-1-given-name = Beatriz
 card-sample-1-surname = Fictícia Andrade
@@ -1236,6 +1248,9 @@ card-print-cut = Página { $page }, posição { $position } ({ $side }): um text
 card-print-outside = { $design }, elemento { $element }: fica inteiramente fora da carteirinha.
 card-print-no-image = { $design }, elemento { $element }: a imagem da biblioteca não existe mais, então nada é impresso.
 card-print-narrow = As barras estreitas de um código de barras são mais finas do que a maioria das impressoras faz; um leitor pode não lê-lo.
+card-print-qr-empty = Página { $page }, posição { $position } ({ $side }): o código QR do cartão { $number } não tem texto, então não é impresso.
+card-print-qr-long = Página { $page }, posição { $position } ({ $side }): o código QR do cartão { $number } tem mais do que um código QR comporta, então não é impresso.
+card-print-qr-narrow = Os módulos de um código QR têm menos de 0,25 mm; a maioria das câmeras de celular não vai lê-lo.
 card-print-gone = Entrada { $place }: o leitor foi excluído ou anonimizado e fica sem carteirinha.
 label-one-title = Etiqueta de um exemplar
 label-one-hint = Para o livro que volta com a lombada gasta: só a etiqueta dele, com o desenho padrão na folha padrão, a partir da posição que você escolher.

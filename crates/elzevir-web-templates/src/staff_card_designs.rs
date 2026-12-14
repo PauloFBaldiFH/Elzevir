@@ -81,6 +81,8 @@ pub struct CardElementRow {
     pub image_invalid: bool,
     /// The image's height.
     pub height: CardInput,
+    /// The QR code's side.
+    pub qr_size: CardInput,
     /// Why the element was refused.
     pub errors: Vec<String>,
 }

@@ -28,7 +28,7 @@ use elzevir_app::print_settings::{
 };
 use elzevir_app::printing::{CardArt, LabelPrinter};
 use elzevir_domain::card_design::{
-    CardDesign, CardOrder, CardPlan, CardPrint, ImageSize, card_print_plan,
+    CardDesign, CardOrder, CardPlan, CardPrint, ImageSize, QrRefusal, card_print_plan,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::print_sheet::{Adjustment, Sheet};
@@ -458,6 +458,20 @@ pub(crate) fn report_lines(
     if report.narrow_bars {
         lines.push(t.get("card-print-narrow"));
     }
+    lines.extend(report.qr_codes.iter().map(|problem| {
+        let key = match problem.refusal {
+            QrRefusal::Empty => "card-print-qr-empty",
+            QrRefusal::TooLong => "card-print-qr-long",
+        };
+        at(
+            key,
+            problem.spot,
+            &[("number", problem.card_number.as_str())],
+        )
+    }));
+    if report.narrow_modules {
+        lines.push(t.get("card-print-qr-narrow"));
+    }
     lines.extend(
         report
             .gone
@@ -813,7 +827,7 @@ async fn listed_pdf(
 
 #[cfg(test)]
 mod tests {
-    use elzevir_app::card_printing::{CardBarcodeProblem, DesignElement};
+    use elzevir_app::card_printing::{CardBarcodeProblem, CardQrProblem, DesignElement};
     use elzevir_domain::symbology::SymbolRefusal;
 
     use super::*;
@@ -868,17 +882,30 @@ mod tests {
                 back: true,
             }],
             narrow_bars: true,
+            qr_codes: [QrRefusal::Empty, QrRefusal::TooLong]
+                .into_iter()
+                .map(|refusal| CardQrProblem {
+                    spot,
+                    card_number: "ab".to_owned(),
+                    refusal,
+                })
+                .collect(),
+            narrow_modules: true,
             gone: vec![7],
             ..CardPrintReport::default()
         };
         let lines = report_lines(&t, &report, &CardPrintOffers::default());
-        assert_eq!(lines.len(), 6);
+        assert_eq!(lines.len(), 9);
         assert!(
             lines.iter().all(|line| !line.starts_with("card-print-")),
             "{lines:?}"
         );
         assert!(lines[0].contains("Page 2, position 5 (back)") && lines[0].contains("ab"));
-        assert!(lines[5].contains("Entry 7"), "{lines:?}");
+        assert!(lines[8].contains("Entry 7"), "{lines:?}");
+        assert!(
+            lines[5].contains("QR code of card number ab has no text"),
+            "{lines:?}"
+        );
         for order in CardOrder::ALL {
             let label = t.get(&format!("card-print-order-{}", order.code()));
             assert!(!label.starts_with("card-print-"), "{label}");

@@ -546,7 +546,7 @@ fn refusals_keep_what_was_typed() {
     assert_status(&refused, 422);
     for message in [
         "Use a whole number from 2 to 72.",
-        "A text element needs at least one part.",
+        "A text element or a QR code needs at least one part.",
         "A length is negative or longer than 1 metre",
     ] {
         assert!(refused.contains(message), "{message}: {refused}");
@@ -636,5 +636,103 @@ fn forged_forms_and_other_permissions_are_refused() {
     assert!(
         factory.contains("placeholder=\"Patron card\"") && factory.contains("Element 5: barcode"),
         "{factory}"
+    );
+}
+
+#[test]
+fn qr_codes_are_added_saved_refused_and_previewed() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let labels = sign_in(address, "labels");
+    let new = request(address, "GET", NEW, &labels, "");
+    assert!(new.contains("value=\"add-qr\""), "{new}");
+    let token = csrf(&new);
+
+    // The button adds a 20 mm QR code of the card number, 3 mm in from the corner.
+    let added = send(
+        address,
+        &labels,
+        &token,
+        NEW,
+        &with(new_design("Carteirinha"), &[("action", "add-qr")]),
+    );
+    assert_status(&added, 200);
+    assert!(
+        added.contains("Element 4: QR code")
+            && added.contains("name=\"element-3-qr_size\" value=\"20\"")
+            && !added.contains("name=\"element-3-part-3\""),
+        "{added}"
+    );
+    assert_eq!(selected(&added, "element-3-part-0"), "Card number");
+
+    let qr = |size: &str, part: &str| {
+        with(
+            new_design("Carteirinha QR"),
+            &[
+                ("element-3-kind", "qr"),
+                ("element-3-across", "60"),
+                ("element-3-down", "20"),
+                ("element-3-qr_size", size),
+                ("element-3-part-0", "fixed"),
+                (
+                    "element-3-text-0",
+                    "https://biblioteca.exemplo.org/entrar?c=",
+                ),
+                ("element-3-part-1", part),
+            ],
+        )
+    };
+    let small = send(address, &labels, &token, NEW, &qr("5", "card-number"));
+    assert_status(&small, 422);
+    assert!(
+        small.contains("A QR code is 10 to 100 mm on each side.")
+            && small.contains("name=\"element-3-qr_size\" value=\"5\" inputmode=\"decimal\" maxlength=\"12\" aria-invalid=\"true\""),
+        "{small}"
+    );
+    let named = send(address, &labels, &token, NEW, &qr("20", "full-name"));
+    assert_status(&named, 422);
+    assert!(
+        named.contains("A QR code holds only the card number and fixed texts."),
+        "{named}"
+    );
+
+    // The preview draws the sample cards' codes without a warning.
+    let preview = send(
+        address,
+        &labels,
+        &token,
+        NEW,
+        &with(qr("20", "card-number"), &[("action", "preview")]),
+    );
+    assert_status(&preview, 200);
+    assert!(
+        preview.contains("<svg") && !preview.contains("too small for most phone cameras"),
+        "{preview}"
+    );
+    let tiny = send(
+        address,
+        &labels,
+        &token,
+        NEW,
+        &with(qr("10", "card-number"), &[("action", "preview")]),
+    );
+    assert!(tiny.contains("too small for most phone cameras"), "{tiny}");
+
+    let saved = send(address, &labels, &token, NEW, &qr("20", "card-number"));
+    assert_status(&saved, 303);
+    let shown = request(address, "GET", &location(&saved), &labels, "");
+    assert!(
+        shown.contains("name=\"element-3-qr_size\" value=\"20\"")
+            && shown.contains(
+                "name=\"element-3-text-0\" value=\"https://biblioteca.exemplo.org/entrar?c=\""
+            ),
+        "{shown}"
+    );
+    assert_eq!(selected(&shown, "element-3-part-1"), "Card number");
+    let listed = request(address, "GET", DESIGNS, &labels, "");
+    assert!(
+        listed.contains("2 texts, 1 barcode, no images, 1 QR code"),
+        "{listed}"
     );
 }
