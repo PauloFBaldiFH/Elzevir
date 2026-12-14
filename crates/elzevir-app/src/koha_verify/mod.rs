@@ -22,6 +22,7 @@ mod currencies;
 mod rules;
 mod statuses;
 mod suggestions;
+mod vendors;
 
 /// A rule by its scope as Koha's codes (`None` is "any") and its `rule_name`.
 pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
@@ -30,6 +31,7 @@ pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
 pub use suggestions::FoundSuggestion;
+pub use vendors::{FoundContract, contracts, vendors};
 
 /// What the Elzevir holds under Koha's numbers, read from the edge tables (item 2).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -74,6 +76,10 @@ pub struct Footprint {
     pub funds: BTreeMap<String, FoundFund>,
     /// The logins of the staff accounts, for the funds' owners and users.
     pub staff: BTreeSet<String>,
+    /// The vendors, by Koha's `id` (vendors.md, item 26).
+    pub vendors: BTreeMap<String, elzevir_domain::acquisitions::vendor::Vendor>,
+    /// The vendors' contracts, by `contractnumber`.
+    pub contracts: BTreeMap<String, FoundContract>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -155,6 +161,10 @@ pub enum Table {
     Budgets,
     /// `aqbudgets`, by `budget_id`.
     Funds,
+    /// `aqbooksellers`, by `id`, with their contacts and aliases.
+    Vendors,
+    /// `aqcontract`, by `contractnumber`.
+    Contracts,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -201,6 +211,15 @@ pub enum Cause {
     Budget(crate::koha_migration::BudgetLeftOut),
     /// The fund breaks its budget's tree, or one above it did not come.
     Fund(crate::koha_migration::FundLeftOut),
+    /// The vendor has no name, so it stays out (vendors.md, item 13).
+    VendorNameless,
+    /// A vendor an earlier switch brought keeps its contacts without the acquisitions
+    /// fields (item 25).
+    ContactsKept,
+    /// The contract has neither a start nor an end day (item 25.6).
+    ContractWithoutDays,
+    /// The contract's vendor did not come.
+    VendorLeftOut,
 }
 
 /// A difference without a cause.
@@ -295,6 +314,8 @@ pub fn verify(
         suggestions::suggestions(plan, found),
         budgets(plan, found),
         funds(plan, found),
+        vendors(plan, found),
+        contracts(plan, found),
     ]
 }
 
