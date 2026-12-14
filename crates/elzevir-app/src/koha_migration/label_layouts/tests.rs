@@ -112,13 +112,12 @@ fn every_column_is_fitted() {
     assert_eq!(barcode.design.across, Across::Centre);
     assert!(barcode.design.outlines);
     assert_eq!(barcode.design.elements, [Element::of(Part::Barcode)]);
-    // A nameless layout, Sans bold oblique, 2 of 5 as Code 39, right aligned.
+    // A nameless layout, Sans bold oblique, COOP 2 of 5 as itself, right aligned.
     let nameless = design(&designs, 3);
     assert_eq!(nameless.name, "Koha layout 3");
     assert_eq!(read.named, [3]);
-    assert_eq!(read.two_of_five, [(3, "COOP2OF5".to_owned())]);
     let fitted = &nameless.design;
-    assert_eq!(fitted.symbology, Symbology::Code39);
+    assert_eq!(fitted.symbology, Symbology::Coop2Of5);
     assert_eq!(
         (fitted.barcode_width, fitted.bar_height),
         (500, 400),

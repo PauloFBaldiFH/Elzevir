@@ -162,8 +162,6 @@ pub struct LayoutsRead {
     pub left: Vec<LayoutLeftOutRow>,
     /// Layouts without a name, named "Koha layout N", by Koha number.
     pub named: Vec<u64>,
-    /// Layouts whose 2 of 5 barcode arrives as Code 39: Koha number and Koha's type.
-    pub two_of_five: Vec<(u64, String)>,
     /// Tokens with no part, left out of their element: Koha number, layout name, token.
     pub tokens: Vec<(u64, Option<String>, String)>,
     /// Format strings Koha itself cannot parse: Koha number, layout name, format string.
@@ -356,15 +354,11 @@ fn layout_design(row: &KohaLayoutRow, read: &mut LayoutsRead) -> Result<Design, 
         .as_deref()
         .and_then(Arrangement::from_code)
         .ok_or_else(|| LayoutLeftOut::Arrangement(row.printing_type.clone()))?;
-    let symbology = match row.barcode_type.as_deref() {
-        Some(code @ ("COOP2OF5" | "INDUSTRIAL2OF5")) => {
-            read.two_of_five.push((row.id, code.to_owned()));
-            Symbology::Code39
-        }
-        code => code
-            .and_then(Symbology::from_code)
-            .ok_or_else(|| LayoutLeftOut::Symbology(row.barcode_type.clone()))?,
-    };
+    let symbology = row
+        .barcode_type
+        .as_deref()
+        .and_then(Symbology::from_code)
+        .ok_or_else(|| LayoutLeftOut::Symbology(row.barcode_type.clone()))?;
     let (family, style) = row
         .font
         .as_deref()

@@ -179,8 +179,6 @@ pub struct CardLayoutsRead {
     /// Texts aligned `C`, `R` or `J`, which Koha places by a rule of its own: Koha number
     /// and alignment.
     pub aligned: Vec<(u64, String)>,
-    /// Layouts whose 2 of 5 barcode arrives as Code 39: Koha number and Koha's type.
-    pub two_of_five: Vec<(u64, String)>,
     /// Layouts whose EAN-13 barcode Koha's cards never drew, by Koha number.
     pub ean13: Vec<u64>,
     /// Image elements left out: Koha number and why.
@@ -373,15 +371,9 @@ impl Reading<'_> {
     /// Koha: `C4::Patroncards::Patroncard::draw_barcode`
     fn barcode(&mut self, at: &Node) -> Result<BarcodeElement, CardLayoutLeftOut> {
         let code = at.attribute("type");
-        let symbology = match code {
-            Some(code @ ("COOP2OF5" | "INDUSTRIAL2OF5")) => {
-                self.read.two_of_five.push((self.id, code.to_owned()));
-                Symbology::Code39
-            }
-            code => code
-                .and_then(Symbology::from_code)
-                .ok_or_else(|| CardLayoutLeftOut::Symbology(code.map(str::to_owned)))?,
-        };
+        let symbology = code
+            .and_then(Symbology::from_code)
+            .ok_or_else(|| CardLayoutLeftOut::Symbology(code.map(str::to_owned)))?;
         if symbology == Symbology::Ean13 {
             self.read.ean13.push(self.id);
         }

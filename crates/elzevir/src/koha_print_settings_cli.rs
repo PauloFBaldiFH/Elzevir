@@ -198,7 +198,7 @@ fn design_reason(refusal: &DesignRefusal) -> String {
     }
 }
 
-/// The lines of the label layouts (items 50 to 52): left out, nameless, 2 of 5, tokens
+/// The lines of the label layouts (items 50 to 52): left out, nameless, tokens
 /// with no part and format strings Koha cannot read. Layouts hold no personal data.
 fn layouts_report(text: &mut String, read: &LayoutsRead) {
     let name = |name: &Option<String>| name.clone().unwrap_or_default();
@@ -215,13 +215,6 @@ fn layouts_report(text: &mut String, read: &LayoutsRead) {
     }
     for id in &read.named {
         writeln!(text, "layout {id} has no name: named \"Koha layout {id}\"").unwrap_or_default();
-    }
-    for (id, code) in &read.two_of_five {
-        writeln!(
-            text,
-            "layout {id}: barcode_type {code} arrives as Code 39 (2 of 5 comes later)"
-        )
-        .unwrap_or_default();
     }
     for (id, layout, token) in &read.tokens {
         writeln!(
@@ -317,7 +310,7 @@ mod tests {
 
     use super::*;
 
-    /// Layouts left out, nameless, 2 of 5, unknown tokens, unread and card layouts.
+    /// Layouts left out, nameless, unknown tokens, unread and card layouts.
     fn layouts() -> LayoutsRead {
         LayoutsRead {
             left: vec![
@@ -338,7 +331,6 @@ mod tests {
                 },
             ],
             named: vec![3],
-            two_of_five: vec![(3, "COOP2OF5".to_owned())],
             tokens: vec![(6, Some("Lombada".to_owned()), "booksellerid".to_owned())],
             unparsed: vec![(8, None, "\"title".to_owned())],
         }
@@ -428,7 +420,6 @@ mod tests {
              layout 4 \"Grande\" left out: font_size is not 2 to 72; field 1 has more than 4 tokens\n\
              layout 7 \"\" left out: barcode_type UPCE is not one Koha knows\n\
              layout 3 has no name: named \"Koha layout 3\"\n\
-             layout 3: barcode_type COOP2OF5 arrives as Code 39 (2 of 5 comes later)\n\
              layout 6 \"Lombada\": token booksellerid prints nothing in Elzevir, left out\n\
              layout 8 \"\": Koha cannot read format_string \"title\n\
              card images: 0 brought, 0 updated, 0 already here\n\
