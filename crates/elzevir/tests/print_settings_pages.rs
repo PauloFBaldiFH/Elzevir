@@ -81,6 +81,7 @@ fn library(data: &Path) {
     for (login, permission) in [
         ("labels", Permission::LabelsAndCards),
         ("desk", Permission::Circulation),
+        ("reports", Permission::ReportStudio),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -400,8 +401,15 @@ fn forged_forms_and_other_permissions_are_refused() {
     assert_status(&forged, 403);
     assert_status(&request(address, "GET", LIST, &desk, ""), 403);
     assert_status(&request(address, "GET", SHEETS, &desk, ""), 403);
+    // The desk keeps card batches only (docs/specs/circulation/patron-cards.md, item 37).
+    let home = request(address, "GET", "/equipe/etiquetas", &desk, "");
+    assert!(
+        home.contains("/equipe/etiquetas/lotes/carteirinhas"),
+        "{home}"
+    );
+    let buyer = sign_in(address, "reports");
     assert_status(
-        &request(address, "GET", "/equipe/etiquetas", &desk, ""),
+        &request(address, "GET", "/equipe/etiquetas", &buyer, ""),
         403,
     );
     let desk_post = send(
@@ -414,10 +422,11 @@ fn forged_forms_and_other_permissions_are_refused() {
     assert_status(&desk_post, 403);
     assert_status(&request(address, "GET", LIST, "", ""), 303);
 
-    // Only the labels drawer offers the pages.
+    // The drawer offers the pages to those who may open one of them.
     let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
     assert!(bar(&labels).contains("/equipe/etiquetas"));
-    assert!(!bar(&desk).contains("/equipe/etiquetas"));
+    assert!(bar(&desk).contains("/equipe/etiquetas"));
+    assert!(!bar(&buyer).contains("/equipe/etiquetas"));
 }
 
 /// The sheet form's fields: an A4 page of `columns` × 2 labels of 38.1 × 21.2 mm, the

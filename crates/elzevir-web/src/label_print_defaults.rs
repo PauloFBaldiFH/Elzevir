@@ -36,7 +36,7 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 /// The rows a default may name: in-use ones and the current default (item 18).
-fn choices<T>(
+pub(crate) fn choices<T>(
     rows: &[T],
     current: Option<i64>,
     offered: impl Fn(&T) -> bool,

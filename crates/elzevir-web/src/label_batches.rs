@@ -73,7 +73,7 @@ pub(crate) fn page_of(id: LabelBatchId) -> String {
 }
 
 /// A moment stored in UTC, in the library's time zone, as the language writes it.
-fn moment(state: &AppState, t: &I18n, stored: &str) -> String {
+pub(crate) fn moment(state: &AppState, t: &I18n, stored: &str) -> String {
     stored.parse::<jiff::Timestamp>().map_or_else(
         |_| stored.to_owned(),
         |at| {
@@ -88,7 +88,7 @@ fn moment(state: &AppState, t: &I18n, stored: &str) -> String {
 }
 
 /// "Created on … by …", or without the login when the account is gone.
-fn stamp(state: &AppState, key: &str, stored: &str, who: Option<&str>) -> String {
+pub(crate) fn stamp(state: &AppState, key: &str, stored: &str, who: Option<&str>) -> String {
     let t = &state.inner.i18n;
     let when = moment(state, t, stored);
     match who {
@@ -115,15 +115,17 @@ fn row(state: &AppState, t: &I18n, batch: &BatchSummary) -> BatchRow {
 /// Whether `batch` matches the filter typed on the page: its number, or words of its
 /// description without regard to case (item 58).
 fn matches(batch: &BatchSummary, filter: &str) -> bool {
+    filtered(batch.id.0, batch.description.as_deref(), filter)
+}
+
+/// Whether a batch numbered `number` with `description` matches the filter typed on the
+/// page; card batches filter the same way (patron-cards.md, item 37).
+pub(crate) fn filtered(number: i64, description: Option<&str>, filter: &str) -> bool {
     let filter = filter.trim();
-    if filter.is_empty() || batch.id.0.to_string() == filter {
+    if filter.is_empty() || number.to_string() == filter {
         return true;
     }
-    let description = batch
-        .description
-        .as_deref()
-        .unwrap_or_default()
-        .to_lowercase();
+    let description = description.unwrap_or_default().to_lowercase();
     filter
         .to_lowercase()
         .split_whitespace()
