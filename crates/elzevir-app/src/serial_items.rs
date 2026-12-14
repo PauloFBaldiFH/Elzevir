@@ -43,8 +43,8 @@ pub struct IssueItems {
 pub struct ReceivedItems {
     /// The Item blocks, one per issue at most.
     pub blocks: Vec<IssueItems>,
-    /// Whether a copy without a barcode is numbered automatically (`[catalog]
-    /// auto_barcode`).
+    /// How a copy without a barcode is numbered: the format in force, from the catalog
+    /// settings or `[catalog] auto_barcode` (automatic-barcodes.md, item 10).
     pub auto_barcode: AutoBarcode,
     /// Whether each changed issue makes the one before it loanable (`[serials]
     /// previous_issue_loanable`).
@@ -89,6 +89,12 @@ pub enum ItemsProblem {
     NotListed,
     /// Another block is for the same issue.
     Twice,
+    /// No barcode was typed, the automatic format is the branch one and the block's home
+    /// branch has no barcode prefix (automatic-barcodes.md, items 6 and 10).
+    NoBarcodePrefix,
+    /// No barcode was typed and the automatic format has no free barcode left
+    /// (automatic-barcodes.md, items 7, 9 and 10).
+    NoAutomaticBarcode,
 }
 
 impl ItemsProblem {
@@ -102,6 +108,8 @@ impl ItemsProblem {
             Self::CopiesNeedDigits => "issue-items-copies-need-digits",
             Self::NotListed => "issue-items-not-listed",
             Self::Twice => "issue-items-twice",
+            Self::NoBarcodePrefix => "issue-items-no-barcode-prefix",
+            Self::NoAutomaticBarcode => "issue-items-no-automatic-barcode",
         }
     }
 }

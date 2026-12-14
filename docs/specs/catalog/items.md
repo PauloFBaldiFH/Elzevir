@@ -43,7 +43,7 @@ Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), 
 
 12. `GET /equipe/acervo/instancia/{id}/exemplares` returns the grid (HTML fragment) with saved rows, version, and lists of branches and item types for selection cells. It requires a session and the `cataloguing` permission (without it: 403. Items can still be read without editing in the block, listing item 42).
 13. `POST /equipe/acervo/instancia/{id}/exemplares` writes the batch. Body: `{"version": n, "rows": [{"id": 12 | null, "barcode": "...", ...}]}`. Same security as editing: session (401), CSRF and permission (403), and who wrote it in `audit_log`.
-14. Accepted: 200 with `{"version": n, "ids": [...]}`. Rejected in validation or by the command: 422 with `{"errors": [{"row": 3, "field": "barcode", "message": "..."}]}`. Old version: 409 with `{"current": n}`.
+14. Accepted: 200 with `{"version": n, "ids": [...], "barcodes": [...]}`; `barcodes` holds, for each row, the automatic barcode the save gave it, or `null` ([automatic barcodes](automatic-barcodes.md), item 8), and the grid shows it in the row. Rejected in validation or by the command: 422 with `{"errors": [{"row": 3, "field": "barcode", "message": "..."}]}`. Old version: 409 with `{"current": n}`.
 15. Rejection messages come from Fluent, as in editing.
 16. MARC export already handles items. An edited row retains Koha subfields from `952` with the same barcode. A new row becomes a new `952` ([mapping](marc21-mapping.md), §1.4).
 

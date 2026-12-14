@@ -224,6 +224,9 @@ pub(crate) fn hub_page(title: &str, hub: HubId) -> String {
 struct SavedItems {
     version: i64,
     ids: Vec<i64>,
+    /// The automatic barcode each row was given, `null` where it kept its own
+    /// (automatic-barcodes.md, item 8).
+    barcodes: Vec<Option<String>>,
 }
 
 /// The answer to a moved Item (docs/specs/catalog/moving.md, item 12): both records and
@@ -586,10 +589,14 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
         )
             .into_response(),
         CatalogOutput::ItemsSaved {
-            row_version, items, ..
+            row_version,
+            items,
+            automatic,
+            ..
         } => Json(SavedItems {
             version: row_version,
             ids: items.into_iter().map(|item| item.0).collect(),
+            barcodes: automatic,
         })
         .into_response(),
         CatalogOutput::SavedListChanged(list) => {

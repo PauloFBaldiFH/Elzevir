@@ -354,6 +354,52 @@ fn an_empty_barcode_is_numbered_only_when_the_library_asks() {
 }
 
 #[test]
+fn every_format_numbers_the_copies_of_an_issue() {
+    let library = library();
+    let id = subscribe(&library);
+    add_item(&library, "2026-0007");
+    // Annual, on the date the Items are acquired (automatic-barcodes.md, item 10).
+    let current = expected(&library, id);
+    let mut items = received(vec![block(ItemsFor::Listed(current.id), None, 2)]);
+    items.auto_barcode = AutoBarcode::Annual;
+    let (issue, _, _) = receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(
+        barcodes_of(&library, issue),
+        vec![Some("2026-0008".to_owned()), Some("2026-0009".to_owned())]
+    );
+    // The branch format needs the home branch's prefix: without it nothing is written.
+    let next = expected(&library, id);
+    let branch_items = || {
+        let mut items = received(vec![block(ItemsFor::Listed(next.id), None, 2)]);
+        items.auto_barcode = AutoBarcode::BranchYearMonth;
+        items
+    };
+    assert_eq!(
+        receive(&library, id, IssueState::Arrived, None, branch_items()),
+        Err(IssueRefusal::Items(vec![ItemsReasons {
+            issue: ItemsFor::Listed(next.id),
+            problems: vec![ItemsProblem::NoBarcodePrefix],
+        }]))
+    );
+    assert_eq!(expected(&library, id), next);
+    library
+        .db
+        .execute(
+            "INSERT INTO branch_barcode_prefixes (branch_id, prefix) VALUES (1, 'CENTRO')",
+            [],
+        )
+        .unwrap();
+    let (issue, _, _) = receive(&library, id, IssueState::Arrived, None, branch_items()).unwrap();
+    assert_eq!(
+        barcodes_of(&library, issue),
+        vec![
+            Some("CENTRO26120001".to_owned()),
+            Some("CENTRO26120002".to_owned())
+        ]
+    );
+}
+
+#[test]
 fn only_arrived_issues_make_items_and_the_added_one_too() {
     let library = library();
     let id = subscribe(&library);
