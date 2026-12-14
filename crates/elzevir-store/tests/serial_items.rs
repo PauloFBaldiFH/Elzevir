@@ -400,6 +400,77 @@ fn every_format_numbers_the_copies_of_an_issue() {
 }
 
 #[test]
+fn copies_of_a_typed_barcode_count_on_by_the_format() {
+    // Automatic-barcodes.md, item 12: the annual format drops what stood before the year.
+    let library = library();
+    let id = subscribe(&library);
+    let current = expected(&library, id);
+    let mut items = received(vec![block(
+        ItemsFor::Listed(current.id),
+        Some("X2026-0009"),
+        2,
+    )]);
+    items.auto_barcode = AutoBarcode::Annual;
+    let (issue, _, _) = receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(
+        barcodes_of(&library, issue),
+        vec![Some("X2026-0009".to_owned()), Some("2026-0010".to_owned())]
+    );
+    // A barcode the format cannot continue is refused, and so are several copies in the
+    // branch format for a branch without a prefix.
+    let next = expected(&library, id);
+    let typed = |barcode: &str, format| {
+        let mut items = received(vec![block(ItemsFor::Listed(next.id), Some(barcode), 2)]);
+        items.auto_barcode = format;
+        items
+    };
+    for (barcode, format, problem) in [
+        (
+            "ABC0099",
+            AutoBarcode::Annual,
+            ItemsProblem::CopiesNeedDigits,
+        ),
+        (
+            "X26120001",
+            AutoBarcode::BranchYearMonth,
+            ItemsProblem::NoBarcodePrefix,
+        ),
+    ] {
+        assert_eq!(
+            receive(
+                &library,
+                id,
+                IssueState::Arrived,
+                None,
+                typed(barcode, format)
+            ),
+            Err(IssueRefusal::Items(vec![ItemsReasons {
+                issue: ItemsFor::Listed(next.id),
+                problems: vec![problem],
+            }]))
+        );
+    }
+    assert_eq!(expected(&library, id), next);
+    // With the prefix, it stands before the second copy on.
+    library
+        .db
+        .execute(
+            "INSERT INTO branch_barcode_prefixes (branch_id, prefix) VALUES (1, 'CENTRO')",
+            [],
+        )
+        .unwrap();
+    let items = typed("X26120001", AutoBarcode::BranchYearMonth);
+    let (issue, _, _) = receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    assert_eq!(
+        barcodes_of(&library, issue),
+        vec![
+            Some("X26120001".to_owned()),
+            Some("CENTRO26120002".to_owned())
+        ]
+    );
+}
+
+#[test]
 fn only_arrived_issues_make_items_and_the_added_one_too() {
     let library = library();
     let id = subscribe(&library);

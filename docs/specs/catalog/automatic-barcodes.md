@@ -47,9 +47,11 @@ Koha's default is that the cataloguer types each barcode (`autoBarcode` = `OFF`)
     - `annual`: the number after the last *four digits and a hyphen* (`(\d{4}-)(\d+)$`): `2026-0009` gives `2026-0010`. The year is the typed one, not today's. A barcode without that shape cannot be continued and is refused (`no-number`), as Koha refuses `ABC0099` in this format. What stands before the four digits is dropped, as Koha drops it (`X2026-0009` gives `2026-0010`);
     - `branch_year_month`: the barcode must end in a run of at least five digits; the first four of that run stay and the rest is the counter (`(\d{4})(\d+)$`, matched from the left). A shorter run cannot be continued and is refused (`no-number`). From the second copy on the new rows' home branch prefix replaces what stood before those four digits, as `additem.pl` adds the home branch code there (`CENTRO26120001` gives `CENTRO26120002`; `X26120001` typed for a branch with prefix `CENTRO` gives `X26120001`, then `CENTRO26120002`);
     - `ean13`: a valid EAN-13 counts on its first 12 digits and gets a new check digit (`9780000000002` gives `9780000000019`). Koha's rule for a barcode that is not a valid EAN-13 is recorded on the oracle (item 22) and followed, or listed as a deviation.
+    - In every format, `0` is read as no barcode, as Koha reads it, so the copy after it is the format's first: `0000001`, `2026-0001` (the year of the day), the home branch prefix with `26120001` (the year and month of the day). How Koha's `EAN13` starts from `0` is recorded by the proof (item 22); until then it is refused (`no-number`).
+    - Several copies in the branch format for a home branch without a prefix are refused (`no-prefix`), as an empty automatic barcode is (item 6): one copy keeps the typed barcode. A serial issue's block is refused the same way.
 13. The counter keeps its width and widens past all nines in every format (Perl's string increment), and a taken barcode is passed over as item-batches, item 36, says.
 14. New rows added without a first barcode keep their barcode empty, so the save gives them automatic ones by item 8.
-15. The run route (`GET /equipe/acervo/exemplares/codigos`) uses the library's format; its answers and refusals stay those of item-batches, item 36.
+15. The run route (`GET /equipe/acervo/exemplares/codigos?de=…&quantos=…&biblioteca=…`) uses the library's format on the day, with the prefix of the home branch `biblioteca`, the branch the new rows copy from the last row (none when the grid has no row); its answers and refusals stay those of item-batches, item 36, plus `no-prefix`. The barcodes it checks for taken ones are those that start like the first barcode or like the second, as every format keeps what stands before the digits from the second copy on.
 
 ### The setting (part d2)
 
@@ -87,7 +89,7 @@ Koha's default is that the cataloguer types each barcode (`autoBarcode` = `OFF`)
 8. Two cataloguers save a new Item each, with empty barcodes, at the same moment: they get two different barcodes.
 9. Three new rows with empty barcodes in one save, `incremental`, with `41` the highest: the rows get `42`, `43` and `44`, in row order.
 10. `branch_year_month` in December 2026, prefix `NORTE`, with `NORTE26129999` the highest counter and `NORTE26120001` taken: the counter starts again (item 5), `NORTE26120001` is passed over (item 9) and the Item gets `NORTE26120002`.
-11. "+N rows" with first barcode `ABC0099` in `annual`: refused, "this barcode has no number at its end to continue" (`no-number`).
+11. "+N rows" with first barcode `ABC0099` in `annual`: refused, "this barcode has no number at its end that the barcode format can continue" (`no-number`).
 12. The screen saves `annual` while another admin saved `ean13` first: refused as changed meanwhile, the choice kept.
 13. `elzevir.toml` says `incremental`, the row has none: barcodes are incremental and the screen says the value comes from the file. After the screen saves `off`, the file is no longer read for it.
 14. Branch prefixes: `CENTRO` on one branch, then `centro` typed for another is refused as taken; ` norte ` is kept as `norte`; `NOR-TE`, `Sé` or eleven characters are refused. The Koha codes `CPL`, `cpl`, `MAIN-1` and `FFL` (with `FFL` typed for another branch before) give the prefix `CPL` to the first branch only.

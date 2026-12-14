@@ -77,7 +77,7 @@ impl AutomaticRun {
                 self.given.push(barcode.clone());
                 return Ok(Ok(Some(barcode)));
             }
-            match next_in_format(self.format, &barcode, prefix) {
+            match next_in_format(self.format, &barcode, self.today, prefix) {
                 Some(next) => barcode = next,
                 None => break,
             }

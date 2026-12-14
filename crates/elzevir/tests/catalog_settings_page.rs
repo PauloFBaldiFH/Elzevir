@@ -453,3 +453,59 @@ fn the_grid_gives_new_items_the_barcode_of_the_format_chosen() {
         "{saved}"
     );
 }
+
+#[test]
+fn new_rows_count_on_by_the_format_chosen() {
+    let data = tempfile::tempdir().unwrap();
+    let (_, [home, _, _]) = catalog(data.path());
+    // The Koha code the switch named the branch from is its prefix (item 6).
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let prefix: String = db
+        .query_row(
+            "SELECT prefix FROM branch_barcode_prefixes WHERE branch_id = ?1",
+            [home],
+            |row| row.get(0),
+        )
+        .unwrap();
+    drop(db);
+    let (_server, address) = start(data.path());
+    let chief = sign_in(address, "chief");
+    let run = |query: &str| {
+        request(
+            address,
+            "GET",
+            &format!("/equipe/acervo/exemplares/codigos?{query}"),
+            &chief,
+            "",
+        )
+    };
+    let token = csrf(&request(address, "GET", PAGE, &chief, ""));
+    // Item 12: the branch format puts the new rows' home branch prefix before the
+    // second copy on, and refuses several copies for rows without a branch prefix.
+    assert_status(
+        &save(address, &chief, &token, "1", "branch_year_month"),
+        303,
+    );
+    let copies = run(&format!("de=X26120001&quantos=2&biblioteca={home}"));
+    assert_status(&copies, 200);
+    assert!(
+        copies.contains(&format!(
+            "\"barcodes\":[\"X26120001\",\"{prefix}26120002\"]"
+        )),
+        "{copies}"
+    );
+    let refused = run("de=X26120001&quantos=2&biblioteca=");
+    assert_status(&refused, 422);
+    assert!(refused.contains("\"reason\":\"no-prefix\""), "{refused}");
+    // The annual format drops what stood before the year.
+    assert_status(&save(address, &chief, &token, "2", "annual"), 303);
+    let copies = run("de=X2026-0040&quantos=2");
+    assert!(
+        copies.contains("\"barcodes\":[\"X2026-0040\",\"2026-0041\"]"),
+        "{copies}"
+    );
+    // Edge case 11.
+    let refused = run("de=ABC0099&quantos=2");
+    assert_status(&refused, 422);
+    assert!(refused.contains("\"reason\":\"no-number\""), "{refused}");
+}

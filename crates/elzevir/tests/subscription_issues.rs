@@ -903,7 +903,7 @@ fn receiving_makes_the_items_and_the_list_names_a_taken_barcode() {
     );
     assert_status(&refused, 422);
     assert!(
-        refused.contains("the barcode must end in digits"),
+        refused.contains("the barcode must end in a number"),
         "{refused}"
     );
     assert!(refused.contains("value=\"ABC\""), "{refused}");

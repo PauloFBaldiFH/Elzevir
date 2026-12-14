@@ -150,7 +150,27 @@ pub fn barcode_run(
     count: usize,
     taken: impl Fn(&str) -> bool,
 ) -> Result<BarcodeRun, BarcodeRunRefusal> {
-    next_barcode(start).ok_or(BarcodeRunRefusal::NoNumber)?;
+    barcode_run_by(start, count, next_barcode, taken)
+}
+
+/// `count` free barcodes from `start` on, as [`barcode_run`] gives them, with `next` the
+/// barcode after each one: a format's rule (docs/specs/catalog/automatic-barcodes.md,
+/// item 12).
+///
+/// Koha: `cataloguing/additem.pl`, "Add multiple copies", with `C4::Barcodes::next_value`
+/// of the library's format.
+///
+/// # Errors
+///
+/// [`BarcodeRunRefusal::NoNumber`] when `next` cannot continue `start` or a barcode after
+/// it; [`BarcodeRunRefusal::TooManyTaken`] after [`MAX_BARCODE_TRIES`] tries.
+pub fn barcode_run_by(
+    start: &str,
+    count: usize,
+    next: impl Fn(&str) -> Option<String>,
+    taken: impl Fn(&str) -> bool,
+) -> Result<BarcodeRun, BarcodeRunRefusal> {
+    next(start).ok_or(BarcodeRunRefusal::NoNumber)?;
     let mut barcodes = Vec::with_capacity(count);
     let mut skipped = 0;
     let mut candidate = start.to_owned();
@@ -163,8 +183,7 @@ pub fn barcode_run(
         } else {
             barcodes.push(candidate.clone());
         }
-        // `candidate` ends in digits: `start` does, and so does every next barcode.
-        candidate = next_barcode(&candidate).ok_or(BarcodeRunRefusal::NoNumber)?;
+        candidate = next(&candidate).ok_or(BarcodeRunRefusal::NoNumber)?;
     }
     if barcodes.len() < count {
         return Err(BarcodeRunRefusal::TooManyTaken);
