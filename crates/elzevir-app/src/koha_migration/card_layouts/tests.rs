@@ -264,12 +264,15 @@ fn layouts_the_rules_refuse_are_left_out_and_lost_images_reported() {
             (6, CardLayoutLeftOut::Design(vec![CardRefusal::NoElements])),
         ]
     );
-    // An unknown unit reads as points; a 2 of 5 barcode as Code 39.
+    // An unknown unit reads as points; a COOP 2 of 5 barcode as itself.
     let odd = design(&designs, 7);
     assert_eq!(odd.design.unit, LengthUnit::Point);
     assert_eq!(odd.design.elements.len(), 1);
     assert_eq!(read.points, [7]);
-    assert_eq!(read.two_of_five, [(7, "COOP2OF5".to_owned())]);
+    assert!(matches!(
+        odd.design.elements.first(),
+        Some(CardElement::Barcode(barcode)) if barcode.symbology == Symbology::Coop2Of5
+    ));
     assert!(
         read.images
             .contains(&(7, CardImageLeftOut::NotBrought(Some("Quebrada".to_owned()))))

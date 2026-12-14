@@ -158,13 +158,6 @@ fn read_lines(text: &mut String, images: &ImagesRead, cards: &CardLayoutsRead) {
         )
         .unwrap_or_default();
     }
-    for (id, code) in &cards.two_of_five {
-        writeln!(
-            text,
-            "card layout {id}: barcode type {code} arrives as Code 39"
-        )
-        .unwrap_or_default();
-    }
     for id in &cards.ean13 {
         writeln!(
             text,
