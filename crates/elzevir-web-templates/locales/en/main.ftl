@@ -5339,6 +5339,17 @@ vendor-error-contact-too-long = This contact has a field longer than it takes: n
 vendor-error-contact-email = This e-mail address is not valid: it needs text before and after one @, with no spaces.
 vendor-error-contact-claims-email = A contact that receives serial claims needs an e-mail address, since claims are sent by e-mail.
 vendor-error-contact-second-primary = Only one contact can be the primary contact for serials.
+vendor-error-contact-acquisitions-email = A contact that receives orders or acquisitions claims needs an e-mail address, since they are sent by e-mail.
+vendor-error-contact-second-acquisitions-primary = Only one contact can be the primary contact for acquisitions.
+vendor-error-field-too-long = A field is longer than it takes: addresses up to 1,000 characters, website up to 255, phone, fax, account number, type and payment methods up to 100.
+vendor-error-delivery-too-long = The delivery time takes at most 999 days.
+vendor-error-too-many-payment-methods = A vendor names at most 50 payment methods.
+vendor-error-too-many-other-names = A vendor has at most 50 other names.
+vendor-error-other-name-too-long = An other name takes at most 200 characters.
+vendor-error-other-name-same = This other name is the vendor's own name.
+vendor-error-other-name-twice = This other name was typed twice.
+vendor-error-unknown-currency = There is no currency { $code } on the currencies page.
+vendor-error-archived-currency = The currency { $code } is archived, so it is not offered for vendors.
 vendor-error-unknown = This vendor is no longer on the list.
 vendor-error-stale = Someone changed this vendor while you were editing it. Open it again to see the changes.
 vendor-error-in-use = { $count ->
@@ -5346,6 +5357,7 @@ vendor-error-in-use = { $count ->
    *[other] { $count } subscriptions name this vendor, so it cannot be deleted. Make it inactive instead.
 }
 vendor-error-in-contact = Contact { $number }: { $reason }
+vendor-error-in-other-name = Other name { $number }: { $reason }
 vendors-title = Vendors
 vendors-add = New vendor
 vendors-hint = The agencies, bookshops and publishers the library subscribes through or buys from. Claims for late serial issues go by e-mail to the contacts marked to receive them.

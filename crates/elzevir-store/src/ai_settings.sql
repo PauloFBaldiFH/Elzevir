@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 184: only a host profile fingerprint or off. Zero means no staff override yet.
+-- 185: only a host profile fingerprint or off. Zero means no staff override yet.
 CREATE TABLE IF NOT EXISTS capture_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     revision INTEGER NOT NULL CHECK (revision >= 0),

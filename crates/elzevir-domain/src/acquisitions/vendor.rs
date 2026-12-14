@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A vendor and its contacts, and the rules of one vendor (docs/specs/acquisitions/vendors.md,
-//! items 1 to 4). Vendors are entities of their own: the LC ontology has none.
+//! items 1 to 4, 19 and 20). Vendors are entities of their own: the LC ontology has none.
 
 use serde::{Deserialize, Serialize};
+
+use super::purchasing::{Purchasing, PurchasingRefusal};
 
 /// The longest vendor name, in characters (item 1).
 pub const MAX_NAME: usize = 200;
@@ -20,7 +22,7 @@ pub const MAX_CONTACT_TEXT: usize = 100;
 /// The longest e-mail address, in characters (item 2).
 pub const MAX_EMAIL: usize = 254;
 
-/// A vendor as staff type it (item 1). Task 11.2 adds the acquisitions fields.
+/// A vendor as staff type it (items 1 and 14 to 19).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Vendor {
     /// The vendor's name; required.
@@ -31,9 +33,16 @@ pub struct Vendor {
     pub notes: String,
     /// The contacts, in the order staff keep them.
     pub contacts: Vec<Contact>,
+    /// What acquisitions need from it (items 14 to 19).
+    #[serde(default)]
+    pub purchasing: Purchasing,
 }
 
-/// A person or desk at the vendor (item 2). Empty texts mean "none".
+/// A person or desk at the vendor (items 2 and 20). Empty texts mean "none".
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a column of Koha's `aqcontacts` that staff tick on its own"
+)]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Contact {
     /// The contact's name.
@@ -52,6 +61,18 @@ pub struct Contact {
     pub serial_claims: bool,
     /// The vendor's primary contact for serials (Koha: `serialsprimary`).
     pub serials_primary: bool,
+    /// A fax number (item 20).
+    #[serde(default)]
+    pub fax: String,
+    /// Receives the orders (item 20; Koha: `orderacquisition`).
+    #[serde(default)]
+    pub orders: bool,
+    /// Receives acquisitions claims (item 20; Koha: `claimacquisition`).
+    #[serde(default)]
+    pub acquisitions_claims: bool,
+    /// The vendor's primary contact for acquisitions (item 20; Koha: `acqprimary`).
+    #[serde(default)]
+    pub acquisitions_primary: bool,
 }
 
 impl Contact {
@@ -62,6 +83,9 @@ impl Contact {
         self.texts().iter().all(|text| text.trim().is_empty())
             && !self.serial_claims
             && !self.serials_primary
+            && !self.orders
+            && !self.acquisitions_claims
+            && !self.acquisitions_primary
     }
 
     /// Whether item 2 accepts the address: text before and after one `@`, with no space.
@@ -70,12 +94,13 @@ impl Contact {
         is_email(text)
     }
 
-    fn texts(&self) -> [&str; 6] {
+    fn texts(&self) -> [&str; 7] {
         [
             &self.name,
             &self.position,
             &self.phone,
             &self.other_phone,
+            &self.fax,
             &self.email,
             &self.notes,
         ]
@@ -88,6 +113,7 @@ impl Contact {
             position: short(&self.position, ContactField::Position)?,
             phone: short(&self.phone, ContactField::Phone)?,
             other_phone: short(&self.other_phone, ContactField::OtherPhone)?,
+            fax: short(&self.fax, ContactField::Fax)?,
             email: within(&self.email, MAX_EMAIL, ContactField::Email)?,
             notes: within(&self.notes, MAX_NOTES, ContactField::Notes)?,
             ..self
@@ -97,6 +123,9 @@ impl Contact {
         }
         if contact.serial_claims && contact.email.is_empty() {
             return Err(ContactProblem::ClaimsWithoutEmail);
+        }
+        if (contact.orders || contact.acquisitions_claims) && contact.email.is_empty() {
+            return Err(ContactProblem::AcquisitionsWithoutEmail);
         }
         Ok(contact)
     }
@@ -125,7 +154,8 @@ impl Vendor {
         Some((to, claims.collect()))
     }
 
-    /// The vendor as stored: texts trimmed and empty contact rows dropped (items 1 to 4).
+    /// The vendor as stored: texts trimmed and empty contact rows dropped (items 1 to 4,
+    /// 14 to 20).
     ///
     /// # Errors
     /// [`VendorRefusal`] naming the first rule broken; a contact's problem names its row,
@@ -142,24 +172,31 @@ impl Vendor {
         if notes.chars().count() > MAX_NOTES {
             return Err(VendorRefusal::NotesTooLong);
         }
+        let purchasing = self
+            .purchasing
+            .checked(&name)
+            .map_err(VendorRefusal::Purchasing)?;
         let mut contacts = Vec::new();
-        let mut primary = false;
+        let mut serials_primary = false;
+        let mut acquisitions_primary = false;
         for (index, contact) in self.contacts.into_iter().enumerate() {
             if contact.is_empty() {
                 continue;
             }
             let row = index + 1;
-            let contact = contact
-                .checked()
-                .map_err(|problem| VendorRefusal::Contact { row, problem })?;
+            let refused = |problem| VendorRefusal::Contact { row, problem };
+            let contact = contact.checked().map_err(refused)?;
             if contact.serials_primary {
-                if primary {
-                    return Err(VendorRefusal::Contact {
-                        row,
-                        problem: ContactProblem::SecondPrimary,
-                    });
+                if serials_primary {
+                    return Err(refused(ContactProblem::SecondPrimary));
                 }
-                primary = true;
+                serials_primary = true;
+            }
+            if contact.acquisitions_primary {
+                if acquisitions_primary {
+                    return Err(refused(ContactProblem::SecondAcquisitionsPrimary));
+                }
+                acquisitions_primary = true;
             }
             contacts.push(contact);
         }
@@ -173,6 +210,7 @@ impl Vendor {
             active: self.active,
             notes,
             contacts,
+            purchasing,
         })
     }
 }
@@ -203,6 +241,8 @@ pub enum ContactField {
     Phone,
     /// The other phone.
     OtherPhone,
+    /// The fax.
+    Fax,
     /// The e-mail address.
     Email,
     /// The notes.
@@ -218,6 +258,7 @@ impl ContactField {
             Self::Position => "position",
             Self::Phone => "phone",
             Self::OtherPhone => "other_phone",
+            Self::Fax => "fax",
             Self::Email => "email",
             Self::Notes => "notes",
         }
@@ -239,6 +280,13 @@ pub enum ContactProblem {
     /// Another contact is already primary for serials.
     #[error("only one contact can be primary for serials")]
     SecondPrimary,
+    /// The contact receives orders or acquisitions claims but has no e-mail address
+    /// (item 20).
+    #[error("a contact that receives orders or acquisitions claims needs an e-mail address")]
+    AcquisitionsWithoutEmail,
+    /// Another contact is already primary for acquisitions (item 20).
+    #[error("only one contact can be primary for acquisitions")]
+    SecondAcquisitionsPrimary,
 }
 
 impl ContactProblem {
@@ -250,6 +298,8 @@ impl ContactProblem {
             Self::Email => "vendor-error-contact-email",
             Self::ClaimsWithoutEmail => "vendor-error-contact-claims-email",
             Self::SecondPrimary => "vendor-error-contact-second-primary",
+            Self::AcquisitionsWithoutEmail => "vendor-error-contact-acquisitions-email",
+            Self::SecondAcquisitionsPrimary => "vendor-error-contact-second-acquisitions-primary",
         }
     }
 }
@@ -280,6 +330,9 @@ pub enum VendorRefusal {
         /// What is wrong.
         problem: ContactProblem,
     },
+    /// An acquisitions field breaks its rule (items 14 to 19).
+    #[error(transparent)]
+    Purchasing(PurchasingRefusal),
 }
 
 impl VendorRefusal {
@@ -292,6 +345,7 @@ impl VendorRefusal {
             Self::NotesTooLong => "vendor-error-notes-too-long",
             Self::TooManyContacts { .. } => "vendor-error-too-many-contacts",
             Self::Contact { problem, .. } => problem.message_key(),
+            Self::Purchasing(refusal) => refusal.message_key(),
         }
     }
 }
@@ -306,6 +360,7 @@ mod tests {
             active: true,
             notes: String::new(),
             contacts,
+            purchasing: Purchasing::new_vendor(),
         }
     }
 
@@ -382,6 +437,70 @@ mod tests {
                 row: 2,
                 problem: ContactProblem::SecondPrimary
             })
+        );
+    }
+
+    #[test]
+    fn acquisitions_contacts_need_an_email_and_one_primary() {
+        let orders = Contact {
+            name: "Pedidos".into(),
+            orders: true,
+            ..Contact::default()
+        };
+        assert!(
+            !Contact {
+                acquisitions_primary: true,
+                ..Contact::default()
+            }
+            .is_empty()
+        );
+        assert_eq!(
+            vendor(vec![orders.clone()]).checked(),
+            Err(VendorRefusal::Contact {
+                row: 1,
+                problem: ContactProblem::AcquisitionsWithoutEmail
+            })
+        );
+        let claims_only = Contact {
+            acquisitions_claims: true,
+            ..Contact::default()
+        };
+        assert_eq!(
+            vendor(vec![claims_only]).checked(),
+            Err(VendorRefusal::Contact {
+                row: 1,
+                problem: ContactProblem::AcquisitionsWithoutEmail
+            })
+        );
+        let primary = Contact {
+            acquisitions_primary: true,
+            email: "pedidos@example.org".into(),
+            ..orders
+        };
+        assert_eq!(
+            vendor(vec![primary.clone(), primary.clone()]).checked(),
+            Err(VendorRefusal::Contact {
+                row: 2,
+                problem: ContactProblem::SecondAcquisitionsPrimary
+            })
+        );
+        let fax = Contact {
+            fax: " 5555 ".into(),
+            ..Contact::default()
+        };
+        let checked = vendor(vec![primary, fax]).checked().unwrap();
+        assert_eq!(checked.contacts[1].fax, "5555");
+    }
+
+    #[test]
+    fn an_acquisitions_field_refusal_is_the_vendors() {
+        let mut long = vendor(Vec::new());
+        long.purchasing.kind = "k".repeat(101);
+        assert_eq!(
+            long.checked(),
+            Err(VendorRefusal::Purchasing(PurchasingRefusal::TooLong(
+                crate::acquisitions::purchasing::PurchasingField::Kind
+            )))
         );
     }
 

@@ -991,3 +991,31 @@ fn migration_182_lets_whoever_edits_subscriptions_renew_them_and_check_their_exp
         .execute_batch(include_str!("subscription_renewal.sql"))
         .unwrap();
 }
+
+#[test]
+fn migration_184_reads_a_vendor_of_task_10_4_as_a_new_one_starts_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 183, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Agência Fictícia', 1, '');
+             INSERT INTO vendor_contacts (vendor_id, place, name, position, phone, other_phone,
+                 email, notes, serial_claims, serials_primary)
+             VALUES (1, 0, 'Ana', '', '', '', 'ana@example.org', '', 1, 1);",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 183, 184, false).unwrap();
+    let stored = crate::vendors::read_vendor(&connection, elzevir_app::vendors::VendorId(1))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stored.vendor.purchasing,
+        elzevir_domain::acquisitions::purchasing::Purchasing::new_vendor()
+    );
+    let contact = &stored.vendor.contacts[0];
+    assert!(contact.serial_claims && contact.serials_primary);
+    assert!(!contact.orders && !contact.acquisitions_claims && !contact.acquisitions_primary);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 183, 184, false).unwrap();
+}
