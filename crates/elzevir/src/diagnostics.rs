@@ -12,6 +12,9 @@ pub(crate) struct DiagnoseArgs {
     /// Data directory, overriding the configuration file.
     #[arg(long, required_unless_present = "config")]
     data_dir: Option<PathBuf>,
+    /// Check only the local AI settings and credential binding, without contacting the provider.
+    #[arg(long, conflicts_with = "output")]
+    check_ai: bool,
     /// New redacted ZIP file; an existing file is never overwritten.
     #[arg(long)]
     output: Option<PathBuf>,
@@ -22,6 +25,10 @@ pub(crate) fn run(args: DiagnoseArgs) -> Result<(), String> {
         .resolve()
         .map_err(|error| error.to_string())?
         .data_dir;
+    if args.check_ai {
+        println!("{}", crate::config::ai::report(&directory));
+        return Ok(());
+    }
     let status = crate::status::inspect(&directory);
     let mut context = Context::default();
     let diagnostics = context.observe(&directory, &status, &ObservationRequest::Verify);

@@ -54,6 +54,34 @@ pub struct HttpsProvider {
     timeout: Duration,
 }
 
+/// Check the static HTTPS destination policy without credentials or DNS.
+/// Address checks still run at connection time.
+#[must_use]
+pub fn valid_endpoint(endpoint: &str) -> bool {
+    parse_endpoint(endpoint).is_ok()
+}
+
+fn parse_endpoint(endpoint: &str) -> Result<Url, TransportError> {
+    let endpoint = Url::parse(endpoint).map_err(|_| TransportError::Configuration)?;
+    let domain = endpoint.domain().ok_or(TransportError::Configuration)?;
+    if endpoint.scheme() != "https"
+        || endpoint.port() == Some(0)
+        || endpoint.query().is_some()
+        || endpoint.fragment().is_some()
+        || !endpoint.username().is_empty()
+        || endpoint.password().is_some()
+        || !domain.contains('.')
+        || domain.split('.').any(str::is_empty)
+        || matches!(
+            domain.rsplit('.').next(),
+            Some("local" | "localhost" | "internal" | "onion")
+        )
+    {
+        return Err(TransportError::Configuration);
+    }
+    Ok(endpoint)
+}
+
 impl HttpsProvider {
     /// Creates a client for the exact API endpoint with system trust. No network I/O.
     ///
@@ -80,21 +108,8 @@ impl HttpsProvider {
         timeout: Duration,
         make_client: impl FnOnce(Duration) -> Result<ClientBuilder, TransportError>,
     ) -> Result<Self, TransportError> {
-        let endpoint = Url::parse(endpoint).map_err(|_| TransportError::Configuration)?;
-        let domain = endpoint.domain().ok_or(TransportError::Configuration)?;
-        if endpoint.scheme() != "https"
-            || endpoint.port() == Some(0)
-            || endpoint.query().is_some()
-            || endpoint.fragment().is_some()
-            || !endpoint.username().is_empty()
-            || endpoint.password().is_some()
-            || !domain.contains('.')
-            || domain.split('.').any(str::is_empty)
-            || matches!(
-                domain.rsplit('.').next(),
-                Some("local" | "localhost" | "internal" | "onion")
-            )
-            || key.is_empty()
+        let endpoint = parse_endpoint(endpoint)?;
+        if key.is_empty()
             || key.len() > 4096
             || !key.bytes().all(|b| b.is_ascii_graphic())
             || timeout.is_zero()

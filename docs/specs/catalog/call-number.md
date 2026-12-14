@@ -38,4 +38,4 @@
 
 `livre`: interface and configuration. Koha Nexus Cutter Calculator options (omit the title letter, item, fixed main entry, read table from PDF) are deferred.
 
-Tests: `crates/elzevir-domain/src/call_number.rs` (table and notation), `crates/elzevir-app/src/call_number.rs` (suggestion), `crates/elzevir/src/config.rs` (`elzevir.toml`), and `crates/elzevir-web/tests/staff_catalog.rs` (grid).
+Tests: `crates/elzevir-domain/src/call_number.rs` (table and notation), `crates/elzevir-app/src/call_number.rs` (suggestion), `crates/elzevir/src/config/mod.rs` (`elzevir.toml`), and `crates/elzevir-web/tests/staff_catalog.rs` (grid).
