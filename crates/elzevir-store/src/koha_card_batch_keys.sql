@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 182: kind 24 of `koha_keys`: a card batch, by `creator_batches.batch_id`, so that
+-- 183: kind 24 of `koha_keys`: a card batch, by `creator_batches.batch_id`, so that
 -- switching again finds the batches it brought (docs/specs/circulation/patron-cards.md,
 -- item 47). Label batches keep kind 21: the two creators share Koha's numbers.
 CREATE TABLE koha_keys_new (

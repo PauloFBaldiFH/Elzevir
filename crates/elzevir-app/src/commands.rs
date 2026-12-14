@@ -778,12 +778,21 @@ impl WriteCommand {
             Self::Subscriptions(
                 SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. },
             ) => Permission::CreateSubscriptions,
-            // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4).
+            // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4); closing and
+            // reopening need it too, as `cud-close` and `cud-reopen` do
+            // (renewal-and-expiry.md, item 14).
             Self::Subscriptions(
-                SubscriptionCommand::Edit { .. } | SubscriptionCommand::EditHistory { .. },
+                SubscriptionCommand::Edit { .. }
+                | SubscriptionCommand::EditHistory { .. }
+                | SubscriptionCommand::Close { .. }
+                | SubscriptionCommand::Reopen { .. },
             ) => Permission::EditSubscriptions,
             Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
                 Permission::DeleteSubscriptions
+            }
+            // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
+            Self::Subscriptions(SubscriptionCommand::Renew { .. }) => {
+                Permission::RenewSubscriptions
             }
             // Koha: `serials.claim_serials` (late-issues.md, item 15).
             Self::Issues(IssueCommand::Claim(_)) => Permission::ClaimIssues,

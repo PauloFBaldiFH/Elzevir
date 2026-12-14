@@ -95,6 +95,16 @@ pub enum Permission {
     ///
     /// Koha: the `serials.claim_serials` permission.
     ClaimIssues,
+    /// May renew serial subscriptions, one or several at once
+    /// (docs/specs/serials/renewal-and-expiry.md, item 14).
+    ///
+    /// Koha: the `serials.renew_subscription` permission.
+    RenewSubscriptions,
+    /// May see the expiry worklist and the staff home's count of subscriptions that end
+    /// soon (docs/specs/serials/renewal-and-expiry.md, item 14).
+    ///
+    /// Koha: the `serials.check_expiration` permission.
+    CheckExpiry,
     /// May suggest a purchase for a patron, keep the reason lists and work through the
     /// suggestions (docs/specs/acquisitions/suggestions.md, item 23).
     ///
@@ -145,7 +155,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 29] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -173,6 +183,8 @@ impl Permission {
         Self::DeleteSubscriptions,
         Self::ReceiveIssues,
         Self::ClaimIssues,
+        Self::RenewSubscriptions,
+        Self::CheckExpiry,
     ];
 
     /// Stable name used in storage.
@@ -197,6 +209,8 @@ impl Permission {
             Self::DeleteSubscriptions => "delete_subscriptions",
             Self::ReceiveIssues => "receive_issues",
             Self::ClaimIssues => "claim_issues",
+            Self::RenewSubscriptions => "renew_subscriptions",
+            Self::CheckExpiry => "check_expiry",
             Self::PurchaseSuggestions => "purchase_suggestions",
             Self::Currencies => "currencies",
             Self::Vendors => "vendors",
@@ -231,6 +245,8 @@ impl Permission {
             "delete_subscriptions" => Some(Self::DeleteSubscriptions),
             "receive_issues" => Some(Self::ReceiveIssues),
             "claim_issues" => Some(Self::ClaimIssues),
+            "renew_subscriptions" => Some(Self::RenewSubscriptions),
+            "check_expiry" => Some(Self::CheckExpiry),
             "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             "currencies" => Some(Self::Currencies),
             "vendors" => Some(Self::Vendors),
@@ -247,9 +263,10 @@ impl Permission {
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
-    /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1), which the command
-    /// line still gives along with it, as migrations 91, 108, 117, 120, 133, 139, 142, 144,
-    /// 152, 155, 156 and 164 did
+    /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
+    /// checking the expiry of subscriptions in 10.6b1), which the command line still gives
+    /// along with it, as migrations 91, 108, 117, 120, 133, 139, 142, 144, 152, 155, 156,
+    /// 164 and 182 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
@@ -267,6 +284,8 @@ impl Permission {
                 Self::DeleteSubscriptions,
                 Self::ReceiveIssues,
                 Self::ClaimIssues,
+                Self::RenewSubscriptions,
+                Self::CheckExpiry,
                 Self::Currencies,
                 Self::Vendors,
                 Self::Budgets,

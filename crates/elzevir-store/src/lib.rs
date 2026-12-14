@@ -193,6 +193,7 @@ mod staff_profiles;
 mod statements;
 mod subscription_history;
 mod subscription_reads;
+mod subscription_renewal;
 mod subscriptions;
 mod suggestions;
 mod summary_holdings_import;
