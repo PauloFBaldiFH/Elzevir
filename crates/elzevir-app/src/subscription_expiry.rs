@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Whether a subscription is about to expire or has expired, read from its issues
-//! (docs/specs/serials/renewal-and-expiry.md, items 2, 3, 5 and 17).
+//! (docs/specs/serials/renewal-and-expiry.md, items 2, 3, 5 and 17), and the renewal
+//! of several at once (item 9).
 
 use elzevir_domain::serial::frequency::FrequencyRule;
-use elzevir_domain::serial::renewal::{Expiry, IssuesSoFar, expiry};
+use elzevir_domain::serial::prediction::Length;
+use elzevir_domain::serial::renewal::{Expiry, IssuesSoFar, RenewalForm, expiry};
+use elzevir_domain::serial::subscription::LengthUnit;
 
 use crate::serial_issues::Issue;
 use crate::subscriptions::Subscription;
@@ -44,6 +47,64 @@ pub fn expiry_of(
         terms.length,
         issues_so_far(subscription, issues),
     ))
+}
+
+/// Why a renewal of several at once skips a subscription (item 9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SkippedRenewal {
+    /// It is closed.
+    Closed,
+    /// It has no end date to start again on.
+    NoEndDate,
+    /// It has no length to keep.
+    NoLength,
+    /// Its frequency is irregular, so its new end date must be typed.
+    Irregular,
+}
+
+impl SkippedRenewal {
+    /// The Fluent key of the reason.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Closed => "expiry-skipped-closed",
+            Self::NoEndDate => "expiry-skipped-no-end",
+            Self::NoLength => "expiry-skipped-no-length",
+            Self::Irregular => "expiry-skipped-irregular",
+        }
+    }
+}
+
+/// The renewal that the renewal of several at once gives `subscription`, whose frequency
+/// follows `rule`: it starts again on its end date and keeps its own length (item 9).
+///
+/// Koha: `serials/subscription-renew.pl` (`cud-multi_renew`)
+///
+/// # Errors
+///
+/// [`SkippedRenewal`] for a subscription that the renewal of several leaves alone.
+pub fn renewal_of_several(
+    subscription: &Subscription,
+    rule: FrequencyRule,
+) -> Result<RenewalForm, SkippedRenewal> {
+    if subscription.closed {
+        return Err(SkippedRenewal::Closed);
+    }
+    let start = subscription.end_date.ok_or(SkippedRenewal::NoEndDate)?;
+    let length = match subscription.draft.terms.length {
+        None => return Err(SkippedRenewal::NoLength),
+        Some(Length::Issues(count)) => (LengthUnit::Issues, count),
+        Some(Length::Weeks(count)) => (LengthUnit::Weeks, count),
+        Some(Length::Months(count)) => (LengthUnit::Months, count),
+    };
+    if rule == FrequencyRule::Irregular {
+        return Err(SkippedRenewal::Irregular);
+    }
+    Ok(RenewalForm {
+        start: Some(start),
+        length: Some((length.0, i64::from(length.1.get()))),
+        end: None,
+    })
 }
 
 #[cfg(test)]

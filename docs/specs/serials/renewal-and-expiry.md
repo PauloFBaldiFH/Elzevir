@@ -91,6 +91,7 @@ A subscription runs from its start date for a length, and the library renews it 
     - Closing and reopening need "Edit subscriptions", as Koha's `cud-close` and `cud-reopen` need `edit_subscription`.
     - Renewal needs a new permission, **renew subscriptions** (`renew_subscriptions`; Koha: `serials.renew_subscription`).
     - The worklist and the staff home's count need a new permission, **check expiry** (`check_expiry`; Koha: `serials.check_expiration`).
+    - Either permission also opens the subscription list and pages, which the worklist links to.
 
     The migration that adds both gives them to the staff accounts and profiles that may edit subscriptions, as earlier serials permissions were added ([late issues](late-issues.md), item 15). Koha's `IndependentBranches` limit by library is not modelled, as for every serials permission.
 
@@ -114,7 +115,8 @@ A subscription runs from its start date for a length, and the library renews it 
     - **The form.** It asks for a date, "expiring before", which is required to list anything, as in Koha. It also takes the search of the subscription list ([subscriptions](subscriptions.md), item 20: title or ISSN), a branch, and "also show expired" (Koha: `showhistoricexpired`).
     - **What it lists.** Every open subscription whose end date is before the chosen date. Its end date must also be after today, unless "also show expired" is ticked. The list is in title order, then by subscription number.
     - **The columns.** The ISSN, the title (linked to the subscription), the branch, the OPAC note, the staff note and the end date, with a "Renew" link for holders of "renew subscriptions".
-    - **Renewing several.** Tick boxes and "Renew selected" renew the ticked subscriptions (item 9). The page then says how many were renewed and lists those skipped, with the reason.
+    - **How many.** It shows at most 500 subscriptions, says how many match, and asks for an earlier date or a branch to see the others. Koha shows every one.
+    - **Renewing several.** Tick boxes and "Renew selected" renew the ticked subscriptions (item 9), for holders of "renew subscriptions". Each box carries the version the page read, so a subscription changed meanwhile is skipped. The page then says how many were renewed and lists those skipped, with the reason.
     - **The address.** It carries the form (`ate`, `busca`, `biblioteca`, `vencidas`), so the list can be bookmarked.
 19. **The staff home.** For holders of "check expiry", the Serials card on the staff home shows a count of open subscriptions whose end date is in the next 30 days or already past. Like the circulation counts, it links to the worklist with that date and "also show expired". A count of zero shows nothing, and a failed count shows nothing either, since the home works without it. Koha has no such notice.
 

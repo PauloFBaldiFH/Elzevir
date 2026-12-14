@@ -506,6 +506,7 @@ async fn subscriptions_of(
             branch: None,
             vendor: Some(id),
             state: None,
+            ending: None,
             today,
         };
         index.search(&asked, 0, 0).map(|found| found.total)
