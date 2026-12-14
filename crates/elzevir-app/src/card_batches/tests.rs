@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 use elzevir_domain::patron::PatronId;
 
 use super::{
-    CardBatchCommand, CardBatchId, CardBatchRefusal, CardBatchSummary, CardEntryId, Direction,
-    MAX_ENTRIES, offered, within_limit,
+    CardBatchCommand, CardBatchId, CardBatchRefusal, CardBatchSummary, CardEntryId, CardList,
+    CardListRefusal, Direction, MAX_ENTRIES, MAX_LINES, offered, within_limit,
 };
 use crate::label_batches::{duplicates, moved};
 
@@ -128,4 +128,25 @@ fn the_short_list_offers_the_recently_changed_first() {
     batches.push(batch(13, "2026-12-30T10:00:00Z"));
     let ids: Vec<i64> = offered(batches).iter().map(|batch| batch.id.0).collect();
     assert_eq!(ids, [13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 11, 10]);
+}
+
+#[test]
+fn a_pasted_list_keeps_each_card_number_once_in_order() {
+    let list = CardList::read("  FIC-2\tFIC-1\nFIC-2\r\n fic-1 FIC-2 ").unwrap();
+    assert_eq!(
+        list.numbers,
+        ["FIC-2", "FIC-1", "fic-1"],
+        "case counts, as stored"
+    );
+    assert_eq!(list.repeated, 2);
+    assert_eq!(CardList::read(" \n\t"), Err(CardListRefusal::Empty));
+    let many = "1 ".repeat(MAX_LINES + 1);
+    assert_eq!(
+        CardList::read(&many),
+        Err(CardListRefusal::TooManyLines(MAX_LINES + 1))
+    );
+    assert_eq!(
+        CardList::read(&"1 ".repeat(MAX_LINES)).unwrap().repeated,
+        MAX_LINES - 1
+    );
 }

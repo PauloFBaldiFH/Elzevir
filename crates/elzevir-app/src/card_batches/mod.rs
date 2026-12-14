@@ -242,6 +242,58 @@ impl CardBatchPage {
     }
 }
 
+/// The most card numbers one addition reads (item 34).
+pub const MAX_LINES: usize = 1_000;
+
+/// Card numbers pasted on the batch screen (item 34): split on spaces, tabs and line
+/// breaks, each kept once in the order first met.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardList {
+    /// The distinct card numbers, as typed.
+    pub numbers: Vec<String>,
+    /// How many lines repeated a card number met before.
+    pub repeated: usize,
+}
+
+impl CardList {
+    /// Reads the pasted text.
+    ///
+    /// # Errors
+    ///
+    /// [`CardListRefusal::Empty`] when it holds no card number, and
+    /// [`CardListRefusal::TooManyLines`] past [`MAX_LINES`].
+    pub fn read(text: &str) -> Result<Self, CardListRefusal> {
+        let lines: Vec<&str> = text.split_whitespace().collect();
+        if lines.is_empty() {
+            return Err(CardListRefusal::Empty);
+        }
+        if lines.len() > MAX_LINES {
+            return Err(CardListRefusal::TooManyLines(lines.len()));
+        }
+        let mut seen = std::collections::HashSet::new();
+        let numbers: Vec<String> = lines
+            .iter()
+            .filter(|line| seen.insert(**line))
+            .map(|line| (*line).to_owned())
+            .collect();
+        Ok(Self {
+            repeated: lines.len() - numbers.len(),
+            numbers,
+        })
+    }
+}
+
+/// Why a pasted list is refused whole (item 34).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum CardListRefusal {
+    /// The box holds no card number.
+    #[error("the list holds no card number")]
+    Empty,
+    /// The box holds more lines than [`MAX_LINES`].
+    #[error("the list holds {0} lines")]
+    TooManyLines(usize),
+}
+
 /// The card design and cards sheet the quick prints use (item 45). Either is `None` only
 /// in a database the migration did not set them in.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -291,6 +343,14 @@ pub trait CardBatches: Send + Sync {
     /// # Errors
     /// [`CardBatchError::Unavailable`] when storage fails.
     fn card_batch_patrons(&self, id: CardBatchId) -> Result<Option<Vec<PatronId>>, CardBatchError>;
+
+    /// For each card number, the patron it finds as the staff search by card number does
+    /// (item 34): whose card it is, else whose card it was before a replacement; never an
+    /// anonymized patron.
+    ///
+    /// # Errors
+    /// [`CardBatchError::Unavailable`] when storage fails.
+    fn patrons_by_card(&self, numbers: &[String]) -> Result<Vec<Option<PatronId>>, CardBatchError>;
 
     /// The library's card printing defaults (item 45).
     ///

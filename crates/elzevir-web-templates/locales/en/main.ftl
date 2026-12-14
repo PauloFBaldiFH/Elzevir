@@ -2110,6 +2110,21 @@ card-batch-name = Name
 card-batch-card-number = Card number
 card-batch-category = Category
 card-batch-expires = Expires on
+card-batch-add-title = Add patrons
+card-batch-list = Card numbers
+card-batch-list-hint = One per line or separated by spaces, typed or read by a scanner. The number of a replaced card finds its patron too. At most 1000 at a time.
+card-batch-not-found = No patron answers these card numbers; they stay in the box to be corrected:
+card-batch-gone = { $count ->
+    [one] { $count } patron was deleted or anonymized meanwhile and was not added.
+   *[other] { $count } patrons were deleted or anonymized meanwhile and were not added.
+}
+card-batch-duplicates-removed = { $count ->
+    [one] { $count } repeated entry was removed; the first entry of each patron stays.
+   *[other] { $count } repeated entries were removed; the first entry of each patron stays.
+}
+card-batch-no-duplicates = The batch has no repeated patrons.
+card-batch-error-empty-list = Type or paste at least one card number.
+card-batch-error-too-many-lines = The list has { $lines } lines; add at most { $limit } at a time.
 card-print-defaults-title = Card printing defaults
 card-print-defaults-hint = The quick card prints use them: the cards of the patron search and of a patron record. The print form chooses them first.
 card-print-defaults-saved = The card printing defaults were saved.

@@ -17,8 +17,8 @@ use elzevir_app::card_batches::{
 };
 use elzevir_app::label_batches::MAX_DESCRIPTION;
 use elzevir_web_templates::{
-    BatchPageLink, BatchRow, CardBatchEntryRow, I18n, Notice, StaffCardBatch, StaffCardBatchNew,
-    StaffCardBatches,
+    BatchAdded, BatchPageLink, BatchRow, CardBatchEntryRow, I18n, Notice, StaffCardBatch,
+    StaffCardBatchNew, StaffCardBatches,
 };
 use serde::Deserialize;
 
@@ -45,6 +45,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/etiquetas/lotes/carteirinhas/{id}",
             get(show).post(change),
         )
+        .merge(crate::card_batch_entries::routes())
         .merge(crate::card_print_defaults::routes())
 }
 
@@ -282,6 +283,12 @@ pub(crate) struct Shown {
     /// The description typed before a refusal.
     pub(crate) description: Option<String>,
     pub(crate) confirm_delete: bool,
+    /// The entries left checked, after a move (item 36).
+    pub(crate) selected: std::collections::BTreeSet<elzevir_app::card_batches::CardEntryId>,
+    /// The paste box: the card numbers no patron answered, for correction (item 34).
+    pub(crate) list: String,
+    /// What the last addition by list did.
+    pub(crate) added: Option<BatchAdded>,
 }
 
 /// An expiry date as the language writes it, or as stored when it does not read.
@@ -343,6 +350,7 @@ pub(crate) fn batch_page(
             .iter()
             .map(|entry| CardBatchEntryRow {
                 entry: entry.entry.0,
+                checked: shown.selected.contains(&entry.entry),
                 position: entry.position,
                 url: format!("/equipe/leitores/{}", entry.patron.0),
                 name: entry.name.clone(),
@@ -353,7 +361,10 @@ pub(crate) fn batch_page(
             })
             .collect(),
         pages: page_links(&url, batch),
+        page: batch.page,
         confirm_delete: shown.confirm_delete,
+        list: shown.list,
+        added: shown.added,
         url,
     })
 }

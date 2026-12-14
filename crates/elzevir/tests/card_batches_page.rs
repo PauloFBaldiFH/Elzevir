@@ -301,14 +301,7 @@ fn a_card_batch_is_created_described_listed_and_deleted() {
     assert!(page.contains("by desk."));
     assert!(page.contains("This card batch has no patrons yet."));
 
-    // Patrons come from the store until the batch screen adds them (part e3b).
-    rusqlite::Connection::open(data.path().join("elzevir.db"))
-        .unwrap()
-        .execute_batch(
-            "INSERT INTO card_batch_entries (batch_id, position, patron_id)
-             VALUES (1, 1, 6), (1, 2, 5);",
-        )
-        .unwrap();
+    add(address, &session, &token, &batch, "FIC-6 FIC-5");
     let page = request(address, "GET", &batch, &session, "");
     let rui = page.find("Rui Inventada").unwrap();
     assert!(rui < page.find("Lia Fictícia").unwrap(), "in batch order");
@@ -411,4 +404,199 @@ fn labels_and_cards_changes_the_card_printing_defaults() {
         "",
     );
     assert!(!forged.contains("codes-refused"));
+}
+
+/// A new empty card batch made by `session`: its address and the session's token.
+fn new_batch(address: SocketAddr, session: &str) -> (String, String) {
+    let token = csrf(&request(
+        address,
+        "GET",
+        &format!("{LIST}/novo"),
+        session,
+        "",
+    ));
+    let created = post(
+        address,
+        session,
+        &format!("{LIST}/novo"),
+        &[("csrf", &token), ("description", "")],
+    );
+    (location(&created), token)
+}
+
+/// Pastes `list` into the batch's box and returns the page.
+fn add(address: SocketAddr, session: &str, token: &str, batch: &str, list: &str) -> String {
+    post(
+        address,
+        session,
+        &format!("{batch}/adicionar"),
+        &[("csrf", token), ("list", list)],
+    )
+}
+
+/// The entries' numbers on a batch page, in order.
+fn entry_ids(page: &str) -> Vec<String> {
+    page.split("name=\"entry\" value=\"")
+        .skip(1)
+        .map(|rest| rest.split_once('"').unwrap().0.to_owned())
+        .collect()
+}
+
+/// The patrons' names of the entries on a batch page, in order.
+fn entry_names(page: &str) -> Vec<String> {
+    page.split("<th scope=\"row\"><a href=\"/equipe/leitores/")
+        .skip(1)
+        .map(|rest| {
+            let name = rest.split_once("\">").unwrap().1;
+            name.split_once("</a>").unwrap().0.to_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn patrons_are_added_by_their_card_numbers_old_or_new() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let (batch, token) = new_batch(address, &session);
+    // Former cards find their patron too (item 34).
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO patron_former_cards (patron_id, cardnumber, replaced_on)
+             VALUES (5, 'OLD-5', '2026-06-01')",
+            [],
+        )
+        .unwrap();
+    let added = add(
+        address,
+        &session,
+        &token,
+        &batch,
+        "FIC-6\nNOPE\n OLD-5 FIC-6\n",
+    );
+    assert_status(&added, 200);
+    assert!(
+        added.contains("2 entries were added at the end of the batch."),
+        "{added}"
+    );
+    assert!(added.contains("1 line repeated an earlier one and was added once."));
+    assert!(added.contains("<li><code>NOPE</code></li>"));
+    assert!(
+        added.contains(">NOPE</textarea>"),
+        "the lines not found stay in the box"
+    );
+    let empty = add(address, &session, &token, &batch, " \n ");
+    assert!(empty.contains("Type or paste at least one card number."));
+    assert_status(
+        &post(
+            address,
+            &session,
+            &format!("{batch}/adicionar"),
+            &[("csrf", "forged"), ("list", "FIC-5")],
+        ),
+        403,
+    );
+    assert_eq!(
+        entry_names(&request(address, "GET", &batch, &session, "")),
+        ["Rui Inventada", "Lia Fictícia"]
+    );
+    let too_many = add(address, &session, &token, &batch, &"FIC-5 ".repeat(1_001));
+    assert!(too_many.contains("The list has 1001 lines; add at most 1000 at a time."));
+}
+
+#[test]
+fn entries_are_moved_deduplicated_and_removed() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let (batch, token) = new_batch(address, &session);
+    add(address, &session, &token, &batch, "FIC-5 FIC-6");
+    add(address, &session, &token, &batch, "FIC-5");
+    let page = request(address, "GET", &batch, &session, "");
+    let ids = entry_ids(&page);
+    assert_eq!(ids.len(), 3);
+    assert_eq!(
+        entry_names(&page),
+        ["Lia Fictícia", "Rui Inventada", "Lia Fictícia"]
+    );
+
+    let path = format!("{batch}/entradas");
+    let moved = post(
+        address,
+        &session,
+        &path,
+        &[
+            ("csrf", &token),
+            ("pagina", "1"),
+            ("entry", &ids[1]),
+            ("action", "up"),
+        ],
+    );
+    assert_status(&moved, 200);
+    assert_eq!(
+        entry_names(&moved),
+        ["Rui Inventada", "Lia Fictícia", "Lia Fictícia"]
+    );
+    assert!(
+        moved.contains(&format!(
+            "value=\"{}\" id=\"card-entry-{}\" aria-label=\"Rui Inventada\" checked",
+            ids[1], ids[1]
+        )),
+        "a moved entry stays checked"
+    );
+
+    let deduplicated = post(
+        address,
+        &session,
+        &path,
+        &[("csrf", &token), ("pagina", "1"), ("action", "duplicates")],
+    );
+    assert!(
+        deduplicated
+            .contains("1 repeated entry was removed; the first entry of each patron stays.")
+    );
+    assert_eq!(
+        entry_names(&deduplicated),
+        ["Rui Inventada", "Lia Fictícia"]
+    );
+    let again = post(
+        address,
+        &session,
+        &path,
+        &[("csrf", &token), ("pagina", "1"), ("action", "duplicates")],
+    );
+    assert!(again.contains("The batch has no repeated patrons."));
+
+    let nothing = post(
+        address,
+        &session,
+        &path,
+        &[("csrf", &token), ("pagina", "1"), ("action", "remove")],
+    );
+    assert!(nothing.contains("Choose at least one entry first."));
+    let removed = post(
+        address,
+        &session,
+        &path,
+        &[
+            ("csrf", &token),
+            ("pagina", "1"),
+            ("entry", &ids[1]),
+            ("action", "remove"),
+        ],
+    );
+    assert!(removed.contains("1 entry was removed."));
+    assert_eq!(entry_names(&removed), ["Lia Fictícia"]);
+    assert_status(
+        &post(
+            address,
+            &session,
+            &path,
+            &[("csrf", &token), ("action", "sideways")],
+        ),
+        400,
+    );
 }

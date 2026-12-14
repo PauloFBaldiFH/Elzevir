@@ -371,3 +371,25 @@ fn the_printing_defaults_start_as_the_factory_design_and_sheet() {
         ("patron_card", "a4_cards_10")
     );
 }
+
+#[test]
+fn card_numbers_find_current_and_replaced_cards_but_never_anonymized_patrons() {
+    let (_dir, store, db, _staff) = institution();
+    db.execute_batch(
+        "INSERT INTO patron_former_cards (patron_id, cardnumber, replaced_on)
+             VALUES (6, 'OLD-6', '2026-06-01'), (5, 'OLD-5', '2026-06-01');",
+    )
+    .unwrap();
+    store
+        .submit(WriteCommand::Patrons(PatronCommand::Anonymize(LIA)))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let numbers: Vec<String> = ["L-6", "OLD-6", "l-6", "L-7", "OLD-5", "anon-5", "NONE"]
+        .map(str::to_owned)
+        .to_vec();
+    assert_eq!(
+        store.patrons_by_card(&numbers).unwrap(),
+        [Some(RUI), Some(RUI), None, Some(EVA), None, None, None]
+    );
+}
