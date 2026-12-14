@@ -540,23 +540,46 @@
   });
 })();
 
-// The vendor form (docs/specs/acquisitions/vendors.md, item 10): "Add contact" copies the
-// page's empty card with the next free number, "Remove contact" takes a card away, and the
-// legends count the cards again. Without scripts the buttons stay hidden and the form
-// always ends with one empty card, which the server drops when it is left empty.
+// The vendor form (docs/specs/acquisitions/vendors.md, items 10 and 19): "Add contact" and
+// "Add other name" copy the page's empty card or row with the next free number, "Remove"
+// takes one away, and the legends count the cards again. Without scripts the buttons stay
+// hidden and the form always ends with one empty card and one empty row, which the server
+// drops when they are left empty.
 (() => {
   const renumber = (list) => {
     list.querySelectorAll("[data-vendor-contact] [data-contact-number]").forEach((span, index) => {
       span.textContent = String(index + 1);
     });
   };
-  const nextNumber = (list) => {
+  const nextNumber = (list, prefix) => {
     let highest = 0;
-    list.querySelectorAll("input[name^='contact-']").forEach((input) => {
+    list.querySelectorAll(`input[name^='${prefix}-']`).forEach((input) => {
       const number = Number.parseInt(input.name.split("-")[1] ?? "", 10);
       if (number > highest) highest = number;
     });
     return highest + 1;
+  };
+  const addOtherName = (form) => {
+    const list = form.querySelector("[data-other-names]");
+    const template = form.querySelector("#vendor-other-name-template");
+    if (!(list instanceof HTMLElement) || !(template instanceof HTMLTemplateElement)) return;
+    const row = template.content.firstElementChild?.cloneNode(true);
+    if (!(row instanceof HTMLElement)) return;
+    const number = String(nextNumber(list, "other"));
+    row.querySelectorAll("input").forEach((input) => {
+      input.name = input.name.replace("__N__", number);
+    });
+    row.querySelectorAll("[data-action]").forEach((button) => {
+      button.hidden = false;
+    });
+    list.append(row);
+    row.querySelector("input")?.focus();
+  };
+  const removeOtherName = (form, button) => {
+    const list = form.querySelector("[data-other-names]");
+    button.closest("[data-other-name]")?.remove();
+    if (list instanceof HTMLElement && !list.querySelector("[data-other-name]")) addOtherName(form);
+    form.querySelector("[data-action='add-other-name']")?.focus();
   };
   const add = (form) => {
     const list = form.querySelector("[data-vendor-contacts]");
@@ -564,7 +587,7 @@
     if (!(list instanceof HTMLElement) || !(template instanceof HTMLTemplateElement)) return;
     const card = template.content.firstElementChild?.cloneNode(true);
     if (!(card instanceof HTMLElement)) return;
-    const number = String(nextNumber(list));
+    const number = String(nextNumber(list, "contact"));
     card.querySelectorAll("input").forEach((input) => {
       input.name = input.name.replace("__N__", number);
     });
@@ -589,6 +612,8 @@
     if (!(button instanceof HTMLButtonElement) || !(form instanceof HTMLFormElement)) return;
     if (button.dataset.action === "add-contact") add(form);
     else if (button.dataset.action === "remove-contact") remove(form, button);
+    else if (button.dataset.action === "add-other-name") addOtherName(form);
+    else if (button.dataset.action === "remove-other-name") removeOtherName(form, button);
   });
   const isEmpty = (card) =>
     [...card.querySelectorAll("input")].every((input) =>
@@ -604,6 +629,9 @@
       const cards = form.querySelectorAll("[data-vendor-contacts] > [data-vendor-contact]");
       const last = cards[cards.length - 1];
       if (cards.length > 1 && last instanceof HTMLElement && isEmpty(last)) last.remove();
+      const rows = form.querySelectorAll("[data-other-names] > [data-other-name]");
+      const lastRow = rows[rows.length - 1];
+      if (rows.length > 1 && lastRow instanceof HTMLElement && isEmpty(lastRow)) lastRow.remove();
     });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

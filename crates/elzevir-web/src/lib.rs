@@ -163,6 +163,7 @@ mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
+mod vendor_purchasing;
 mod vendors;
 
 use elzevir_domain::call_number::AuthorTable;

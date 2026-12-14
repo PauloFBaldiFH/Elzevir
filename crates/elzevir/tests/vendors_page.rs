@@ -511,3 +511,235 @@ fn payment_methods_are_added_renamed_and_removed() {
         403,
     );
 }
+
+/// Currencies BRL (active), USD (offered) and GBP (archived), and the payment methods
+/// "Boleto" and "Pix".
+fn purchasing_lists(data: &Path) {
+    use elzevir_app::currencies::CurrencyCommand;
+    use elzevir_app::vendors::{PaymentMethodChange, VendorCommand};
+    use elzevir_domain::acquisitions::currency::{
+        Currency, CurrencyCode, CurrencyState, ExchangeRate,
+    };
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "buyer".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::Currencies,
+                Permission::Vendors,
+            ]
+            .into(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let staff = match created {
+        WriteOutput::StaffCreated(staff) => Some(staff),
+        _ => None,
+    }
+    .unwrap();
+    for (code, state) in [
+        ("BRL", CurrencyState::Active),
+        ("USD", CurrencyState::Offered),
+        ("GBP", CurrencyState::Archived),
+    ] {
+        let currency = Currency {
+            code: CurrencyCode::parse(code).unwrap(),
+            symbol: code.to_owned(),
+            symbol_first: true,
+            symbol_space: true,
+            rate: ExchangeRate::parse("1").unwrap(),
+            state,
+        };
+        store
+            .submit_as(
+                staff.0,
+                WriteCommand::Currencies(CurrencyCommand::Add(currency)),
+            )
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    for name in ["Boleto", "Pix"] {
+        let change = VendorCommand::ChangePaymentMethod(PaymentMethodChange::Add {
+            name: name.to_owned(),
+        });
+        store
+            .submit_as(staff.0, WriteCommand::Vendors(change))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    store.shutdown().unwrap();
+}
+
+/// Posts `fields` to the new vendor form and returns the answer.
+fn post_new(address: SocketAddr, session: &str, fields: &[(&str, &str)]) -> String {
+    let form = request(address, "GET", &format!("{LIST}/novo"), session, "");
+    let token = csrf(&form);
+    let mut all = vec![("csrf", token.as_str())];
+    all.extend_from_slice(fields);
+    post(address, session, &format!("{LIST}/novo"), &all)
+}
+
+/// The fields of a vendor with every acquisitions field (test 22).
+const FULL: &[(&str, &str)] = &[
+    ("name", "Livraria Exemplo"),
+    ("active", "1"),
+    ("postal_address", "Caixa Postal 10\nCentro"),
+    ("phone", "(11) 5555-0100"),
+    ("fax", "(11) 5555-0101"),
+    ("website", "https://livraria.example.org"),
+    ("account_number", "C-123"),
+    ("kind", "Livraria"),
+    ("list_currency", "USD"),
+    ("invoice_currency", "BRL"),
+    ("list_includes_tax", "1"),
+    ("tax_rate", "12.5"),
+    ("discount", "7.25"),
+    ("delivery_days", "30"),
+    ("payment_method", "Pix"),
+    ("other-1", "Exemplo Livros"),
+    ("other-2", ""),
+    ("contact-1-name", "Ana Souza"),
+    ("contact-1-email", "ana@example.org"),
+    ("contact-1-fax", "(11) 5555-0102"),
+    ("contact-1-orders", "1"),
+    ("contact-1-acquisitions_claims", "1"),
+    ("contact-1-acquisitions_primary", "1"),
+];
+
+/// `FULL` with the field `key` set to `value`.
+fn full_with<'a>(key: &'a str, value: &'a str) -> Vec<(&'a str, &'a str)> {
+    let mut fields: Vec<(&str, &str)> = FULL
+        .iter()
+        .map(|&(name, old)| (name, if name == key { value } else { old }))
+        .collect();
+    if !fields.iter().any(|(name, _)| *name == key) {
+        fields.push((key, value));
+    }
+    fields
+}
+
+/// Test 22: the vendor's page saves and shows the acquisitions fields in their groups, the
+/// other names and the contacts' new flags, and names the field or row of a refusal.
+#[test]
+fn the_vendor_page_keeps_the_acquisitions_fields() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    purchasing_lists(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "serials");
+
+    let form = request(address, "GET", &format!("{LIST}/novo"), &session, "");
+    let html = body(&form);
+    for text in [
+        "Address and phone",
+        "Ordering",
+        "Other names",
+        "<option value=\"USD\">USD</option>",
+        "name=\"payment_method\" value=\"Boleto\"",
+        "name=\"other-1\" value=\"\"",
+        "name=\"contact-1-orders\"",
+        "name=\"list_includes_tax\" value=\"1\" checked",
+        "name=\"invoice_includes_tax\" value=\"1\" checked",
+    ] {
+        assert!(html.contains(text), "{text}: {html}");
+    }
+    assert!(
+        !html.contains("GBP"),
+        "an archived currency is not offered: {html}"
+    );
+
+    let saved = post_new(address, &session, FULL);
+    assert_status(&saved, 303);
+    let page = location(&saved);
+    let shown = request(address, "GET", &page, &session, "");
+    let html = body(&shown);
+    for text in [
+        ">Caixa Postal 10\nCentro</textarea>",
+        "name=\"fax\" value=\"(11) 5555-0101\"",
+        "href=\"https://livraria.example.org\"",
+        "<option value=\"USD\" selected>USD</option>",
+        "<option value=\"BRL\" selected>BRL (the library&#39;s)</option>",
+        "name=\"list_includes_tax\" value=\"1\" checked",
+        "name=\"tax_rate\" value=\"12.5\"",
+        "name=\"discount\" value=\"7.25\"",
+        "name=\"delivery_days\" value=\"30\"",
+        "name=\"payment_method\" value=\"Pix\" checked",
+        "name=\"other-1\" value=\"Exemplo Livros\"",
+        "name=\"other-2\" value=\"\"",
+        "name=\"contact-1-fax\" value=\"(11) 5555-0102\"",
+        "name=\"contact-1-orders\" value=\"1\" checked",
+        "name=\"contact-1-acquisitions_claims\" value=\"1\" checked",
+        "name=\"contact-1-acquisitions_primary\" value=\"1\" checked",
+    ] {
+        assert!(html.contains(text), "{text}: {html}");
+    }
+    assert!(
+        !html.contains("name=\"invoice_includes_tax\" value=\"1\" checked"),
+        "{html}"
+    );
+    assert!(!html.contains("name=\"payment_method\" value=\"Boleto\" checked"));
+    refusals_name_the_field_or_row(address, &session);
+}
+
+/// One refused form: the fields posted, the message, and what the form keeps.
+type Refused<'a> = (Vec<(&'a str, &'a str)>, &'a str, &'a str);
+
+/// Refusals keep what was typed and name the field or the row (test 22).
+fn refusals_name_the_field_or_row(address: SocketAddr, session: &str) {
+    let cases: [Refused<'_>; 5] = [
+        (
+            full_with("tax_rate", "100"),
+            "The tax rate is a percentage",
+            "name=\"tax_rate\" value=\"100\" maxlength=\"10\" inputmode=\"decimal\" autocomplete=\"off\" aria-invalid=\"true\"",
+        ),
+        (
+            full_with("discount", "-5"),
+            "The discount is a percentage",
+            "name=\"discount\" value=\"-5\"",
+        ),
+        (
+            full_with("other-2", "LIVRARIA EXEMPLO"),
+            "Other name 2: This other name is the vendor&#39;s own name.",
+            "name=\"other-2\" value=\"LIVRARIA EXEMPLO\" maxlength=\"200\" autocomplete=\"off\" aria-invalid=\"true\"",
+        ),
+        (
+            full_with("delivery_days", "1000"),
+            "The delivery time takes at most 999 days.",
+            "name=\"delivery_days\" value=\"1000\"",
+        ),
+        (
+            full_with("contact-1-email", ""),
+            "Contact 1: A contact that receives orders or acquisitions claims needs an e-mail",
+            "name=\"other-1\" value=\"Exemplo Livros\"",
+        ),
+    ];
+    for (fields, message, kept) in cases {
+        let refused = post_new(address, session, &fields);
+        assert_status(&refused, 422);
+        let html = body(&refused);
+        assert!(html.contains(message), "{message}: {html}");
+        assert!(html.contains(kept), "{kept}: {html}");
+    }
+    let long = "w".repeat(256);
+    let refused = post_new(address, session, &full_with("website", &long));
+    assert_status(&refused, 422);
+    assert!(
+        body(&refused).contains("Website: A field is longer"),
+        "{refused}"
+    );
+    let unlisted = post_new(address, session, &full_with("payment_method", "Cheque"));
+    assert_status(&unlisted, 422);
+    assert!(body(&unlisted).contains("is not on the library&#39;s list"));
+    let forged = post_new(address, session, &full_with("list_currency", "dollar"));
+    assert_status(&forged, 400);
+}
