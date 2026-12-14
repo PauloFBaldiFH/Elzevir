@@ -25,6 +25,7 @@ mod budget_copy;
 mod budgets;
 mod calendar;
 mod capture_station;
+mod card_batch_entries;
 mod card_batches;
 mod card_design_form;
 mod card_design_preview;

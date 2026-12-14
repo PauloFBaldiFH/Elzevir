@@ -1184,6 +1184,21 @@ card-batch-name = Nome
 card-batch-card-number = Carteirinha
 card-batch-category = Categoria
 card-batch-expires = Validade
+card-batch-add-title = Adicionar leitores
+card-batch-list = Números de carteirinha
+card-batch-list-hint = Um por linha ou separados por espaços, digitados ou lidos pelo leitor de código de barras. O número de uma carteirinha trocada também encontra o leitor. No máximo 1000 de cada vez.
+card-batch-not-found = Nenhum leitor responde a estes números de carteirinha; eles ficam na caixa para serem corrigidos:
+card-batch-gone = { $count ->
+    [one] { $count } leitor foi apagado ou anonimizado nesse meio tempo e não foi adicionado.
+   *[other] { $count } leitores foram apagados ou anonimizados nesse meio tempo e não foram adicionados.
+}
+card-batch-duplicates-removed = { $count ->
+    [one] { $count } entrada repetida foi removida; fica a primeira entrada de cada leitor.
+   *[other] { $count } entradas repetidas foram removidas; fica a primeira entrada de cada leitor.
+}
+card-batch-no-duplicates = O lote não tem leitores repetidos.
+card-batch-error-empty-list = Digite ou cole pelo menos um número de carteirinha.
+card-batch-error-too-many-lines = A lista tem { $lines } linhas; adicione no máximo { $limit } de cada vez.
 card-print-defaults-title = Padrões de impressão de carteirinhas
 card-print-defaults-hint = As impressões rápidas de carteirinhas usam estes padrões: as carteirinhas da busca de leitores e da ficha do leitor. O formulário de impressão os escolhe primeiro.
 card-print-defaults-saved = Os padrões de impressão de carteirinhas foram salvos.

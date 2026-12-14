@@ -4,13 +4,15 @@
 
 use askama::Template;
 
-use crate::{BatchPageLink, BatchRow, I18n, Notice, PrintDefaultsBox, PrintTab};
+use crate::{BatchAdded, BatchPageLink, BatchRow, I18n, Notice, PrintDefaultsBox, PrintTab};
 
 /// One entry of a card batch: the patron at one place (item 36).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardBatchEntryRow {
-    /// The entry's number.
+    /// The entry's number, sent when it is checked.
     pub entry: i64,
+    /// Whether its box is checked.
+    pub checked: bool,
     /// Its place in the batch, from 1.
     pub position: usize,
     /// The patron's record.
@@ -97,6 +99,12 @@ pub struct StaffCardBatch<'a> {
     pub entries: Vec<CardBatchEntryRow>,
     /// Links to every page, none when the batch fits on one.
     pub pages: Vec<BatchPageLink>,
+    /// The page shown, from 1.
+    pub page: usize,
     /// Whether the second click of a delete is asked for.
     pub confirm_delete: bool,
+    /// The paste box: the card numbers no patron answered, for correction (item 34).
+    pub list: String,
+    /// What the last addition by list did.
+    pub added: Option<BatchAdded>,
 }

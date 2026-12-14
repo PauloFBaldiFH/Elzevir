@@ -121,6 +121,29 @@ fn read_patrons(
         .map(Some)
 }
 
+/// The patron each card number finds (item 34): the current card first, then a replaced
+/// one; anonymized patrons are never found.
+fn read_by_card(
+    connection: &Connection,
+    numbers: &[String],
+) -> Result<Vec<Option<PatronId>>, rusqlite::Error> {
+    let mut statement = connection.prepare_cached(
+        "SELECT id FROM patrons WHERE cardnumber = ?1 AND anonymized_at IS NULL
+         UNION ALL
+         SELECT p.id FROM patron_former_cards f JOIN patrons p ON p.id = f.patron_id
+         WHERE f.cardnumber = ?1 AND p.anonymized_at IS NULL
+         LIMIT 1",
+    )?;
+    numbers
+        .iter()
+        .map(|number| {
+            statement
+                .query_row([number], |row| Ok(PatronId(row.get(0)?)))
+                .optional()
+        })
+        .collect()
+}
+
 /// The card printing defaults' single row (item 45).
 fn read_defaults(connection: &Connection) -> Result<CardPrintDefaults, rusqlite::Error> {
     connection
@@ -162,6 +185,12 @@ impl CardBatches for ElzevirStore {
     fn card_batch_patrons(&self, id: CardBatchId) -> Result<Option<Vec<PatronId>>, CardBatchError> {
         self.readers()
             .read(|connection| read_patrons(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn patrons_by_card(&self, numbers: &[String]) -> Result<Vec<Option<PatronId>>, CardBatchError> {
+        self.readers()
+            .read(|connection| read_by_card(connection, numbers))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
