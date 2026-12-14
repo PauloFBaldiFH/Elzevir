@@ -51,13 +51,16 @@ async fn json(response: Response<Body>) -> Value {
     serde_json::from_str(&body(response).await).unwrap()
 }
 
-async fn upload(app: &Router, cookie: &str, token: &str) -> Value {
-    let upload = Request::post(ROOT)
+fn upload_request(cookie: &str, token: &str) -> Request<Body> {
+    Request::post(ROOT)
         .header(header::COOKIE, cookie)
         .header("x-elzevir-csrf", token)
         .header(header::CONTENT_TYPE, "multipart/form-data; boundary=b")
-        .body(Body::from(&b"--b\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"a.jpg\"\r\n\r\n\xff\xd8\xfftest\r\n--b--\r\n"[..])).unwrap();
-    json(send(app, upload).await).await
+        .body(Body::from(&b"--b\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"a.jpg\"\r\n\r\n\xff\xd8\xfftest\r\n--b--\r\n"[..])).unwrap()
+}
+
+async fn upload(app: &Router, cookie: &str, token: &str) -> Value {
+    json(send(app, upload_request(cookie, token)).await).await
 }
 
 #[tokio::test]
@@ -151,6 +154,7 @@ async fn comparison_is_bound_to_one_reading_and_never_repeats_a_source_query() {
 struct ReviewStore {
     reads: AtomicUsize,
     writes: AtomicUsize,
+    dispatched: std::sync::Mutex<Vec<Confirmation>>,
 }
 impl CaptureCatalog for ReviewStore {
     fn isbn_candidates(&self, _: &str) -> Result<LocalCandidates, CatalogReadError> {
@@ -181,8 +185,9 @@ impl CaptureMatches for ReviewStore {
     }
 }
 impl CaptureWriter for ReviewStore {
-    fn dispatch(&self, _: StaffId, _: &Confirmation) -> Result<CreatedFamily, DispatchError> {
+    fn dispatch(&self, _: StaffId, command: &Confirmation) -> Result<CreatedFamily, DispatchError> {
         self.writes.fetch_add(1, Ordering::Relaxed);
+        self.dispatched.lock().unwrap().push(command.clone());
         Err(DispatchError::Unavailable)
     }
 }

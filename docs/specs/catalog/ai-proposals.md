@@ -433,3 +433,25 @@ still return the original family. Neither raw evidence nor a new copy of
 selected values belongs in the audit. This step covers the application
 and writer boundary. Passing the retained proposals through staff sessions
 and turning on the provider remain separate integrations.
+
+### Session ownership of audited capture
+
+The optional audited station accepts committed photographic proposals and,
+when configured, committed gap suggestions. Check the proposal's actor and
+institution before displaying or retaining its fields. A mismatched response
+fails with 503 and releases no evidence. Existing plain capture adapters
+continue to work. Never combine an audited reply with an unaudited source
+of provider suggestions or silently fall back to an unaudited approval.
+
+The live staff session holds the photo with its reading and a suggestion
+only with its exact comparison. A new comparison drops the old suggestion.
+An abstention contributes no fields. Discard, expiry, revocation and stale
+responses follow the same rules as ordinary photographic capture. Use
+the retained evidence for a direct preview and for the explicit decision
+to create a distinct edition. Take the original match snapshot through
+approval without a second lookup. Only approval dispatches the command.
+A retry after an uncertain write retains the same links and fingerprint.
+
+Keep the existing HTTP requests, responses and review page. Never accept
+audit identifiers from the operator or disclose them to the browser.
+Provider activation in the server remains a separate integration.

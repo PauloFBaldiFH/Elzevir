@@ -5,6 +5,7 @@ use crate::staff::StaffId;
 use elzevir_domain::capture::CaptureFields;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::sync::Arc;
 
 /// Match an institution profile without persisting its free-text settings.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -121,7 +122,7 @@ pub struct AuditedProposal {
     actor: StaffId,
     institution: [u8; 16],
     completion: i64,
-    fields: CaptureFields,
+    fields: Arc<CaptureFields>,
 }
 
 impl AuditedProposal {
@@ -151,7 +152,7 @@ impl AuditedProposal {
             actor,
             institution,
             completion,
-            fields,
+            fields: Arc::new(fields),
         })
     }
 
@@ -159,6 +160,14 @@ impl AuditedProposal {
     #[must_use]
     pub fn fields(&self) -> &CaptureFields {
         &self.fields
+    }
+
+    /// Share the validated values only with this proposal's operator and institution.
+    /// The completion sequence stays in the application.
+    #[must_use]
+    pub fn fields_for(&self, actor: StaffId, institution: [u8; 16]) -> Option<Arc<CaptureFields>> {
+        self.completion_for(actor, institution)
+            .map(|_| Arc::clone(&self.fields))
     }
 
     pub(crate) fn completion_for(&self, actor: StaffId, institution: [u8; 16]) -> Option<i64> {
