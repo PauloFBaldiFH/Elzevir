@@ -103,7 +103,13 @@ An earlier account, a missing receipt or a generic legacy cloud job grants
 no recovery action.
 
 On Linux where the filesystem and process support publishing an unnamed
-file, a killed worker leaves no partial download. Other targets use a
-unique `.elzevir-download-*.partial` file. An abrupt termination can leave
-that file behind. Retries never reuse it or delete files by name. Both paths
-publish only after SHA-256 verification, without replacing an existing file.
+file, a killed worker leaves no partial download. On Windows, receive into
+an exclusive delete-on-close file in the chosen directory. Terminating the
+worker closes its handle. After verifying the transfer, copy locally in
+bounded blocks and check the digest again before publication. Allow space
+for two copies during this step. Termination during local publication or
+during a portable fallback on other systems can leave a unique
+`.elzevir-download-*.partial` file. A power loss or disconnected volume
+has no cleanup guarantee. Never sweep a directory, reuse a partial or
+replace an existing entry. Only a verified, synchronized file may appear
+under the requested name.
