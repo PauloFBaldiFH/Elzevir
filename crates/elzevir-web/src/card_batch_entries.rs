@@ -164,7 +164,7 @@ async fn add(
                 return page_with(&state, &session, batches, id, LAST_PAGE, shown).await;
             }
             // An addition never deletes.
-            Ok(Ok(CardBatchOutput::Deleted(_))) => {
+            Ok(Ok(CardBatchOutput::Deleted(_) | CardBatchOutput::Printed)) => {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
             Err(response) => return *response,
@@ -286,8 +286,8 @@ async fn change(
             notices: vec![refused(refusal_text(t, refusal))],
             ..Shown::default()
         },
-        // Only Delete deletes.
-        Ok(Ok(CardBatchOutput::Deleted(_))) => {
+        // Only Delete deletes, and only Print prints.
+        Ok(Ok(CardBatchOutput::Deleted(_) | CardBatchOutput::Printed)) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
         Err(response) => return *response,

@@ -1211,6 +1211,7 @@ card-print-defaults-hint = As impressões rápidas de carteirinhas usam estes pa
 card-print-defaults-saved = Os padrões de impressão de carteirinhas foram salvos.
 card-print-design = Modelo de carteirinha
 card-print-sheet = Folha de carteirinhas
+card-print-error-too-many = { $cards } carteirinhas passam do que uma impressão comporta; imprima no máximo { $limit } de cada vez.
 label-one-title = Etiqueta de um exemplar
 label-one-hint = Para o livro que volta com a lombada gasta: só a etiqueta dele, com o desenho padrão na folha padrão, a partir da posição que você escolher.
 label-one-print = Imprimir etiqueta

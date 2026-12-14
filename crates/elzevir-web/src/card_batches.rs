@@ -13,7 +13,7 @@ use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::card_batches::{
     CardBatchCommand, CardBatchError, CardBatchId, CardBatchOutput, CardBatchPage,
-    CardBatchRefusal, CardBatchSummary, CardBatches, MAX_ENTRIES,
+    CardBatchRefusal, CardBatchSummary, CardBatches, MAX_ENTRIES, MAX_PRINT,
 };
 use elzevir_app::label_batches::MAX_DESCRIPTION;
 use elzevir_web_templates::{
@@ -183,6 +183,10 @@ pub(crate) fn refusal_text(t: &I18n, refusal: CardBatchRefusal) -> String {
             &[("limit", number(MAX_DESCRIPTION))],
         ),
         CardBatchRefusal::NothingChosen => t.get("label-batches-error-nothing"),
+        CardBatchRefusal::TooManyCards(cards) => t.get_numbers(
+            "card-print-error-too-many",
+            &[("cards", number(cards)), ("limit", number(MAX_PRINT))],
+        ),
     }
 }
 
@@ -252,7 +256,9 @@ async fn add(
             new_page(t, &session, notices, posted.description)
         }
         // A creation never answers anything else.
-        Ok(Ok(CardBatchOutput::Deleted(_))) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Ok(Ok(CardBatchOutput::Deleted(_) | CardBatchOutput::Printed)) => {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
         Err(response) => *response,
     }
 }
@@ -460,6 +466,8 @@ async fn change(
         Ok(Ok(CardBatchOutput::Changed(_))) => {
             Redirect::to(&format!("{}?salvo=1", page_of(id))).into_response()
         }
+        // Describing or deleting never prints.
+        Ok(Ok(CardBatchOutput::Printed)) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         Ok(Err(CardBatchRefusal::UnknownBatch(_))) => StatusCode::NOT_FOUND.into_response(),
         Ok(Err(refusal)) => {
             let batch = match read(batches, id, 1).await {

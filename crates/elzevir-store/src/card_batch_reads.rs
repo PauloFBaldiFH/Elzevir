@@ -4,7 +4,8 @@
 
 use elzevir_app::card_batches::{
     CardBatchCommand, CardBatchEntry, CardBatchError, CardBatchId, CardBatchOutput, CardBatchPage,
-    CardBatchSummary, CardBatches, CardEntryId, CardPrintDefaults, PAGE_SIZE, pages,
+    CardBatchSummary, CardBatches, CardEntryId, CardPrintDefaults, PAGE_SIZE, PatronCardData,
+    pages,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::print_settings::{CardDesignId, SheetId};
@@ -191,6 +192,15 @@ impl CardBatches for ElzevirStore {
     fn patrons_by_card(&self, numbers: &[String]) -> Result<Vec<Option<PatronId>>, CardBatchError> {
         self.readers()
             .read(|connection| read_by_card(connection, numbers))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn card_data(
+        &self,
+        patrons: &[PatronId],
+    ) -> Result<Vec<Option<PatronCardData>>, CardBatchError> {
+        self.readers()
+            .read(|connection| crate::card_print_reads::read_card_data(connection, patrons))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

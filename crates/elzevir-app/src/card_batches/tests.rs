@@ -150,3 +150,77 @@ fn a_pasted_list_keeps_each_card_number_once_in_order() {
         MAX_LINES - 1
     );
 }
+
+fn card_data() -> super::PatronCardData {
+    super::PatronCardData {
+        given_name: Some("Lia".to_owned()),
+        surname: "Fictícia".to_owned(),
+        card_number: "FIC-5".to_owned(),
+        category: "Leitores".to_owned(),
+        home_branch: "Central".to_owned(),
+        enrolled: jiff::civil::date(2026, 2, 2),
+        expires: Some(jiff::civil::date(2027, 3, 12)),
+        fields: vec![(
+            4,
+            vec![
+                super::PrintedValue::Text("Turma A".to_owned()),
+                super::PrintedValue::Date(jiff::civil::date(2026, 12, 1)),
+            ],
+        )],
+    }
+}
+
+#[test]
+fn a_patron_s_card_values_are_written_in_the_design_s_language() {
+    use elzevir_domain::card_design::{CardLanguage, CardPart};
+    let data = card_data();
+    let portuguese = data.values(CardLanguage::PortugueseBrazil);
+    assert_eq!(
+        portuguese.value(&CardPart::FullName).unwrap(),
+        "Lia Fictícia"
+    );
+    assert_eq!(portuguese.value(&CardPart::GivenName).unwrap(), "Lia");
+    assert_eq!(
+        portuguese.value(&CardPart::EnrolledOn).unwrap(),
+        "02/02/2026"
+    );
+    assert_eq!(
+        portuguese.value(&CardPart::ExpiresOn).unwrap(),
+        "12/03/2027"
+    );
+    assert_eq!(
+        portuguese.value(&CardPart::AdditionalField(4)).unwrap(),
+        "Turma A, 01/12/2026"
+    );
+    let english = data.values(CardLanguage::English);
+    assert_eq!(english.value(&CardPart::ExpiresOn).unwrap(), "3/12/2027");
+    assert_eq!(english.value(&CardPart::AdditionalField(5)), None);
+
+    let no_given = super::PatronCardData {
+        given_name: None,
+        expires: None,
+        ..card_data()
+    };
+    let values = no_given.values(CardLanguage::English);
+    assert_eq!(values.value(&CardPart::FullName).unwrap(), "Fictícia");
+    assert_eq!(values.value(&CardPart::GivenName), None);
+    assert_eq!(values.value(&CardPart::ExpiresOn), None);
+    assert_eq!(no_given.order_key().given_name, "");
+}
+
+#[test]
+fn a_print_is_recorded_only_with_cards_and_within_the_limit() {
+    use crate::print_settings::CardDesignId;
+    let print = |cards| CardBatchCommand::Print {
+        batch: None,
+        cards,
+        design: CardDesignId(1),
+    };
+    assert_eq!(print(0).checked(), Err(CardBatchRefusal::NothingChosen));
+    assert_eq!(print(1_000).checked(), Ok(print(1_000)));
+    assert_eq!(
+        print(1_001).checked(),
+        Err(CardBatchRefusal::TooManyCards(1_001))
+    );
+    assert_eq!(print(3).kind(), "cards.print");
+}

@@ -2140,6 +2140,7 @@ card-print-defaults-hint = The quick card prints use them: the cards of the patr
 card-print-defaults-saved = The card printing defaults were saved.
 card-print-design = Card design
 card-print-sheet = Cards sheet
+card-print-error-too-many = { $cards } cards are more than one print takes; print at most { $limit } at a time.
 label-one-title = Label for one Item
 label-one-hint = For the book that comes back with a worn spine: its label alone, with the default design on the default sheet, from the position you choose.
 label-one-print = Print label
