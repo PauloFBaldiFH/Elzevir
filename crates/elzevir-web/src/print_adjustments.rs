@@ -43,6 +43,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(crate::card_designs::routes())
         .merge(crate::print_images::routes())
         .merge(crate::label_batches::routes())
+        .merge(crate::card_batches::routes())
 }
 
 /// Whether the operator may keep sheets and adjustments (item 25).
@@ -53,7 +54,9 @@ fn keeps_settings(state: &AppState, session: &ActiveSession) -> bool {
 /// Whether the operator may open labels and cards, for the drawer: the settings, or the
 /// batches with cataloguing alone (labels.md, item 58).
 pub(crate) fn keeps_print_settings(state: &AppState, session: &ActiveSession) -> bool {
-    keeps_settings(state, session) || crate::label_batches::keeps_batches(state, session)
+    keeps_settings(state, session)
+        || crate::label_batches::keeps_batches(state, session)
+        || crate::card_batches::keeps_card_batches(state, session)
 }
 
 /// The signed-in operator with the permission and the store, or the answer that ends the
@@ -79,8 +82,10 @@ pub(crate) fn open(
 pub(crate) fn tabs(t: &I18n, session: &ActiveSession, current: &str) -> Vec<PrintTab> {
     let batches = session.identity.can(Permission::Cataloguing);
     let settings = session.identity.can(Permission::LabelsAndCards);
+    let cards = crate::patrons::sees_patrons(session);
     [
         (crate::label_batches::LIST, "label-batches-title", batches),
+        (crate::card_batches::LIST, "card-batches-title", cards),
         (crate::label_designs::LIST, "label-designs-title", settings),
         (crate::print_images::LIST, "library-images-title", settings),
         (crate::print_sheets::LIST, "print-sheets-title", settings),
@@ -118,12 +123,18 @@ pub(crate) fn unit_choices(t: &I18n, chosen: LengthUnit) -> Vec<PrintChoice> {
 }
 
 /// `GET /equipe/etiquetas`: the first tab the operator may open, the batches from part c
-/// on (item 58), else the label designs (item 48).
+/// on (item 58), then the card batches (patron-cards.md, item 37), else the label designs
+/// (item 48).
 async fn home(State(state): State<AppState>, headers: HeaderMap) -> Response {
     if let Some(session) = current_session(&state, &headers)
         && crate::label_batches::keeps_batches(&state, &session)
     {
         return Redirect::to(crate::label_batches::LIST).into_response();
+    }
+    if let Some(session) = current_session(&state, &headers)
+        && crate::card_batches::keeps_card_batches(&state, &session)
+    {
+        return Redirect::to(crate::card_batches::LIST).into_response();
     }
     match open(&state, &headers) {
         Ok(_) => Redirect::to(crate::label_designs::LIST).into_response(),
