@@ -193,6 +193,7 @@ mod subscription_history;
 mod subscription_reads;
 mod subscriptions;
 mod suggestions;
+mod summary_holdings_import;
 mod transfers;
 mod vendors;
 mod worklist;
