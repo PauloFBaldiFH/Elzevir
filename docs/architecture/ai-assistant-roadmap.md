@@ -396,3 +396,24 @@ only after the writer checks the operator again and commits the outcome.
 Next, attach the resolved adapter at staff server startup, verify the
 disabled and misconfigured paths, and exercise the resulting HTTP routes.
 Administrative changes to institution settings remain separate.
+
+### IA4 opt-in staff activation
+
+Preflight at `5475d5ec` confirmed #921 merged with all required checks
+passing. Main CI was in progress. A review of the cumulative diff of #241
+showed that its remaining changes in the binary entry point are confined
+to staff creation. They do not touch web composition. Keep that work and
+the TUI independent. The card, backup, serials, reporting and search PRs
+also have separate paths. Incorporated #922 and #923 at `f9e2670c` and #924 at
+`c0137ff1`.
+
+[Staff activation](../specs/catalog/ai-provider-formats.md#staff-activation)
+uses the existing institution snapshot at server startup. The executable
+binds the audited adapter before creating the router. Neither configuration
+loading nor manual cataloging requires a provider. An unusable vision
+profile leaves the station off and records a content-free warning.
+
+The integration tests use the real executable, local staff sessions,
+a temporary database and a deliberately truncated image. The transport
+suite covers provider replies separately. Administrative configuration,
+usage review and optional operator-authorized live trials remain pending.
