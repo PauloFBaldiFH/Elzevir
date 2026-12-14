@@ -7,6 +7,7 @@
 //! decide.
 
 mod csv;
+pub mod range;
 #[cfg(test)]
 mod tests;
 
