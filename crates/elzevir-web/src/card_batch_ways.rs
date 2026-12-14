@@ -45,7 +45,7 @@ pub(crate) fn choose_url(patrons: impl IntoIterator<Item = i64>) -> String {
 }
 
 /// The patrons named by `leitor` fields, in order; `None` when one is not a number.
-fn named_patrons(pairs: &[(String, String)]) -> Option<Vec<PatronId>> {
+pub(crate) fn named_patrons(pairs: &[(String, String)]) -> Option<Vec<PatronId>> {
     pairs
         .iter()
         .filter(|(name, _)| name == "leitor")
