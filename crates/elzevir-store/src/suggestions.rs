@@ -56,7 +56,7 @@ fn id_list(ids: impl Iterator<Item = i64>) -> String {
 }
 
 /// `prefix` as a `LIKE` pattern: its own `%`, `_` and `\\` match only themselves.
-fn starts_with(prefix: &str) -> String {
+pub(crate) fn starts_with(prefix: &str) -> String {
     let mut pattern = String::with_capacity(prefix.len() + 1);
     for character in prefix.chars() {
         if matches!(character, '%' | '_' | '\\') {

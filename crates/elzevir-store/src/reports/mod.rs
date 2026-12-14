@@ -9,6 +9,7 @@ mod studio;
 mod subject_tests;
 #[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
+use elzevir_app::reports::catalog::{SubjectLookup, SubjectPage};
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
 use elzevir_app::staff::StaffId;
@@ -158,6 +159,12 @@ impl ReportReader for ElzevirStore {
     ) -> Result<Option<History>, ReportError> {
         self.readers()
             .read_with_hooks(|db| library::history(db, owner, id, revision, sql))
+            .map_err(failed)
+    }
+
+    fn subject_choices(&self, lookup: SubjectLookup) -> Result<SubjectPage, ReportError> {
+        self.readers()
+            .read(|db| studio::subject_choices(db, lookup))
             .map_err(failed)
     }
 

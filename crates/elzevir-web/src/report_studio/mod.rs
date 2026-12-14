@@ -9,11 +9,12 @@ use std::sync::Arc;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::reports::ConversionError;
 use elzevir_app::reports::catalog::{
-    FieldType, IntegerComparison, InventorySource, MAX_OPERANDS, WorkRelation,
+    FieldType, IntegerComparison, InventorySource, MAX_OPERANDS, MembershipOperand, SubjectLookup,
+    WorkRelation,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
+use elzevir_app::reports::{ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
@@ -607,30 +608,84 @@ async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> 
 }
 
 async fn language_choices(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let (_, account) = match access(&state, &headers).await {
+    choices(state, headers, None, |reader| {
+        let languages = reader.language_choices()?;
+        Ok(serde_json::json!({"languages": languages, "limit": MAX_OPERANDS}))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct SubjectInput {
+    csrf: String,
+    prefix: Option<String>,
+    after: Option<i64>,
+    ids: Option<String>,
+}
+
+async fn subject_choices(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(input): Form<SubjectInput>,
+) -> Response {
+    let lookup = match (input.prefix, input.after, input.ids) {
+        (Some(text), after, None) if after.is_none_or(|id| id > 0) => {
+            let Some(prefix) = elzevir_app::suggestions::lookup_prefix(&text)
+                .filter(|s| s.chars().count() <= 128 && !s.contains('\0'))
+            else {
+                return StatusCode::BAD_REQUEST.into_response();
+            };
+            SubjectLookup::Prefix {
+                prefix: prefix.to_owned(),
+                after,
+            }
+        }
+        (None, None, Some(ids)) => {
+            let Some(operands) = MembershipOperand::parse(&ids) else {
+                return StatusCode::BAD_REQUEST.into_response();
+            };
+            SubjectLookup::Selected(operands)
+        }
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    choices(state, headers, Some(&input.csrf), move |reader| {
+        let page = reader.subject_choices(lookup)?;
+        Ok(serde_json::json!({"subjects": page.subjects, "more": page.more, "limit": MAX_OPERANDS}))
+    })
+    .await
+}
+
+async fn choices(
+    state: AppState,
+    headers: HeaderMap,
+    csrf: Option<&str>,
+    load: impl FnOnce(&dyn ReportReader) -> Result<serde_json::Value, ReportError> + Send + 'static,
+) -> Response {
+    let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
     };
+    if csrf.is_some_and(|token| !tokens_match(&session.csrf, token)) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
-    let Ok(Ok(languages)) = tokio::task::spawn_blocking(move || {
+    let Ok(Ok(data)) = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        reader.language_choices()
+        load(reader.as_ref())
     })
     .await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     match access(&state, &headers).await {
-        Ok((_, current)) if current.id == account.id => (
-            [(header::CACHE_CONTROL, "no-store")],
-            axum::Json(serde_json::json!({"languages": languages, "limit": MAX_OPERANDS})),
-        )
-            .into_response(),
+        Ok((_, current)) if current.id == account.id => {
+            ([(header::CACHE_CONTROL, "no-store")], axum::Json(data)).into_response()
+        }
         _ => StatusCode::FORBIDDEN.into_response(),
     }
 }
@@ -649,6 +704,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
         .route("/equipe/relatorios/estudio/idiomas", get(language_choices))
+        .route(
+            "/equipe/relatorios/estudio/assuntos",
+            axum::routing::post(subject_choices).layer(axum::extract::DefaultBodyLimit::max(2048)),
+        )
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route(
