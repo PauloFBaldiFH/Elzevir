@@ -2128,6 +2128,12 @@ card-batch-duplicates-removed = { $count ->
 card-batch-no-duplicates = The batch has no repeated patrons.
 card-batch-error-empty-list = Type or paste at least one card number.
 card-batch-error-too-many-lines = The list has { $lines } lines; add at most { $limit } at a time.
+card-batch-add-to = Add to card batch
+card-batch-choose-patrons = { $count ->
+    [one] { $count } patron will be added at the end of the batch.
+   *[other] { $count } patrons will be added at the end of the batch.
+}
+card-batch-choose-none = No patron was chosen: search for patrons or open a patron record first.
 card-print-defaults-title = Card printing defaults
 card-print-defaults-hint = The quick card prints use them: the cards of the patron search and of a patron record. The print form chooses them first.
 card-print-defaults-saved = The card printing defaults were saved.

@@ -600,3 +600,124 @@ fn entries_are_moved_deduplicated_and_removed() {
         400,
     );
 }
+
+const CHOOSE: &str = "/equipe/etiquetas/lotes/carteirinhas/adicionar";
+
+/// Adds a third fictional patron, Ana Fictícia (7), whom a search for "Fict" lists before
+/// Lia Fictícia (5).
+fn third_patron(data: &Path) {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                                  enrolled, expires)
+                 VALUES (7, 'FIC-7', 'Fictícia', 'Ana', 1, 1, '2026-01-01', '2027-03-31')",
+            [],
+        )
+        .unwrap();
+}
+
+#[test]
+fn the_patrons_found_and_the_patron_record_go_into_a_card_batch() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    third_patron(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let found = request(address, "GET", "/equipe/leitores?q=Fict", &session, "");
+    let way_in = format!("{CHOOSE}?leitor=7&#38;leitor=5");
+    assert!(found.contains(&format!("href=\"{way_in}\"")), "{found}");
+    let chooser = request(address, "GET", &way_in.replace("&#38;", "&"), &session, "");
+    assert_status(&chooser, 200);
+    assert!(chooser.contains("2 patrons will be added at the end of the batch."));
+    assert!(
+        chooser.contains("<option value=\"new\" selected>"),
+        "{chooser}"
+    );
+    let token = csrf(&chooser);
+    let fields = [
+        ("csrf", token.as_str()),
+        ("leitor", "7"),
+        ("leitor", "5"),
+        ("batch", "new"),
+        ("description", " Turma fictícia "),
+    ];
+    let created = post(address, &session, CHOOSE, &fields);
+    assert_eq!(
+        location(&created),
+        format!("{LIST}/1?adicionados=2&ausentes=0")
+    );
+    let page = request(address, "GET", &location(&created), &session, "");
+    assert!(page.contains("2 entries were added at the end of the batch."));
+    assert!(page.contains("value=\"Turma fictícia\""));
+    assert_eq!(entry_names(&page), ["Ana Fictícia", "Lia Fictícia"]);
+
+    let record = request(address, "GET", "/equipe/leitores/6", &session, "");
+    assert!(
+        record.contains(&format!("href=\"{CHOOSE}?leitor=6\"")),
+        "{record}"
+    );
+    let chooser = request(address, "GET", &format!("{CHOOSE}?leitor=6"), &session, "");
+    assert!(chooser.contains("1 patron will be added"));
+    assert!(chooser.contains("<option value=\"1\" selected>1 · Turma fictícia (2 entries)"));
+    let fields = [("csrf", token.as_str()), ("leitor", "6"), ("batch", "1")];
+    let added = post(address, &session, CHOOSE, &fields);
+    let page = request(address, "GET", &location(&added), &session, "");
+    assert_eq!(
+        entry_names(&page),
+        ["Ana Fictícia", "Lia Fictícia", "Rui Inventada"]
+    );
+}
+
+#[test]
+fn a_way_in_refuses_what_it_cannot_add() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let none = request(address, "GET", CHOOSE, &session, "");
+    assert!(none.contains("No patron was chosen"), "{none}");
+    assert!(!none.contains("name=\"batch\""));
+    assert_status(
+        &request(address, "GET", &format!("{CHOOSE}?leitor=x"), &session, ""),
+        400,
+    );
+    let many: Vec<String> = (0..1001).map(|_| "leitor=5".to_owned()).collect();
+    let too_many = request(
+        address,
+        "GET",
+        &format!("{CHOOSE}?{}", many.join("&")),
+        &session,
+        "",
+    );
+    assert!(
+        too_many.contains("The batch has 0 entries, and 1001 more would pass the limit"),
+        "{too_many}"
+    );
+    let token = csrf(&request(
+        address,
+        "GET",
+        &format!("{CHOOSE}?leitor=5"),
+        &session,
+        "",
+    ));
+    let forged = [("csrf", "wrong"), ("leitor", "5"), ("batch", "new")];
+    assert_status(&post(address, &session, CHOOSE, &forged), 403);
+    let gone = [("csrf", token.as_str()), ("leitor", "5"), ("batch", "9")];
+    let refused = post(address, &session, CHOOSE, &gone);
+    assert!(refused.contains("codes-refused"), "{refused}");
+    assert!(
+        refused.contains("<option value=\"new\" selected>"),
+        "the choice is made again"
+    );
+
+    let cataloguer = sign_in(address, "cataloguer");
+    let barred = request(
+        address,
+        "GET",
+        &format!("{CHOOSE}?leitor=5"),
+        &cataloguer,
+        "",
+    );
+    assert_status(&barred, 403);
+}

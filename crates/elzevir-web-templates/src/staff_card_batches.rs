@@ -4,7 +4,9 @@
 
 use askama::Template;
 
-use crate::{BatchAdded, BatchPageLink, BatchRow, I18n, Notice, PrintDefaultsBox, PrintTab};
+use crate::{
+    BatchAdded, BatchPageLink, BatchRow, I18n, Notice, PrintChoice, PrintDefaultsBox, PrintTab,
+};
 
 /// One entry of a card batch: the patron at one place (item 36).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +66,31 @@ pub struct StaffCardBatchNew<'a> {
     /// Why the last try was refused.
     pub notices: Vec<Notice>,
     /// The description typed.
+    pub description: String,
+    /// The longest description, in characters.
+    pub limit: usize,
+}
+
+/// The short list of card batches a way in offers: the patron search results and the
+/// patron record (item 35).
+#[derive(Template)]
+#[template(path = "staff_card_batch_choose.html")]
+pub struct StaffCardBatchChoose<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The tabs of the labels and cards pages the operator may open.
+    pub tabs: Vec<PrintTab>,
+    /// Why the patrons cannot be added, or why the last try was refused.
+    pub notices: Vec<Notice>,
+    /// How many patrons are offered, as a phrase.
+    pub count: String,
+    /// The patrons, by number, in order.
+    pub patrons: Vec<i64>,
+    /// The batches, then a new one.
+    pub choices: Vec<PrintChoice>,
+    /// The description of a new batch.
     pub description: String,
     /// The longest description, in characters.
     pub limit: usize,

@@ -128,6 +128,8 @@ pub(crate) async fn search(
         },
         None => 0,
     };
+    let card_batch_url = crate::card_batches::keeps_card_batches(&state, &session)
+        .then(|| crate::card_batch_ways::choose_url(rows.iter().map(|row| row.id.0)));
     let t = &state.inner.i18n;
     let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
     render(&StaffPatrons {
@@ -142,6 +144,7 @@ pub(crate) async fn search(
         can_manage,
         anonymized: params.anonimizado.as_deref() == Some("1"),
         detail_requests,
+        card_batch_url,
     })
 }
 

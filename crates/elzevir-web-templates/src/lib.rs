@@ -137,7 +137,7 @@ pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBud
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_batches::{
-    CardBatchEntryRow, StaffCardBatch, StaffCardBatchNew, StaffCardBatches,
+    CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
 pub use staff_card_designs::{
     AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardInput, StaffCardDesign,
