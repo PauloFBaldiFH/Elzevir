@@ -1,0 +1,53 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("label-range-title") }}{% endblock %}
+{% block content %}
+<div class="print-settings">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+<form class="currency-form label-range" method="get" action="{{ action }}" aria-labelledby="label-range-title">
+  <h2 id="label-range-title">{{ t.get("label-range-title") }}</h2>
+  <p class="print-hint">{{ t.get("label-range-hint") }}</p>
+  {% if let Some(refused) = refused %}<p class="codes-alert codes-refused" role="alert">{{ refused }}</p>{% endif %}
+  <fieldset class="label-range-way">
+    <legend>{{ t.get("label-range-numbers") }}</legend>
+    <label class="label-range-choice"><input type="radio" name="modo" value="numeros"{% if !next_free %} checked{% endif %}> {{ t.get("label-range-typed") }}</label>
+    <div class="currency-fields">
+      <label class="currency-field">
+        <span>{{ t.get("label-range-from") }}</span>
+        <input type="text" name="de" value="{{ from }}" inputmode="numeric" maxlength="18" autocomplete="off">
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("label-range-to") }}</span>
+        <input type="text" name="ate" value="{{ to }}" inputmode="numeric" maxlength="18" autocomplete="off">
+      </label>
+    </div>
+    <p class="print-hint">{{ t.get("label-range-zeros") }}</p>
+  </fieldset>
+  {% if let Some(format) = format %}
+  <fieldset class="label-range-way">
+    <legend>{{ t.get("label-range-next") }}</legend>
+    <label class="label-range-choice"><input type="radio" name="modo" value="proximos"{% if next_free %} checked{% endif %}> {{ format }}</label>
+    <div class="currency-fields">
+      <label class="currency-field">
+        <span>{{ t.get("label-range-count") }}</span>
+        <input type="number" name="quantos" value="{{ count }}" min="1" max="5000">
+      </label>
+      {% if !branches.is_empty() %}
+      <label class="currency-field">
+        <span>{{ t.get("label-range-branch") }}</span>
+        <select name="biblioteca">
+          {% for choice in branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+    </div>
+  </fieldset>
+  {% endif %}
+  <div class="currency-buttons">
+    <button type="submit">{{ t.get("label-range-continue") }}</button>
+    <a class="currency-link" href="/equipe/etiquetas/lotes">{{ t.get("label-print-back-batches") }}</a>
+  </div>
+</form>
+</div>
+{% endblock %}

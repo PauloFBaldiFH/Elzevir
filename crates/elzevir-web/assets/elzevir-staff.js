@@ -609,3 +609,16 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+
+// The starting positions of a print form are laid out as the sheet's columns. The page's
+// security policy refuses style attributes, so the server writes the count in
+// data-columns and the script sets it; without script the grid fills the width.
+(() => {
+  const start = () => {
+    document.querySelectorAll(".label-print-grid[data-columns]").forEach((grid) => {
+      if (grid instanceof HTMLElement) grid.style.setProperty("--columns", grid.dataset.columns);
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();

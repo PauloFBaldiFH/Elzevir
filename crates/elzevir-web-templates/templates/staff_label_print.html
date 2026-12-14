@@ -9,6 +9,7 @@
   <h2 id="label-print-title">{{ title }}</h2>
   {% if let Some(empty) = empty %}<p class="currency-empty">{{ empty }}</p>{% endif %}
   {% if let Some(too_many) = too_many %}<p class="codes-alert codes-refused" role="alert">{{ too_many }}</p>{% endif %}
+  {% for note in notes %}<p class="print-hint">{{ note }}</p>{% endfor %}
   {% for (name, value) in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% if missing %}<p class="codes-alert codes-refused" role="alert">{{ t.get("label-print-missing") }}</p>{% endif %}
   <div class="currency-fields">
@@ -35,14 +36,14 @@
   <fieldset class="label-print-start">
     <legend>{{ t.get("label-print-start") }}</legend>
     <p class="print-hint">{{ t.get("label-print-start-hint") }}</p>
-    <div class="label-print-grid" style="--columns: {{ columns }}">
+    <div class="label-print-grid" data-columns="{{ columns }}">
       {% for position in positions %}<label class="label-print-position{% if position.used %} is-used{% endif %}"><input type="radio" name="inicio" value="{{ position.number }}"{% if position.checked %} checked{% endif %}><span>{{ position.number }}</span></label>{% endfor %}
     </div>
   </fieldset>
   {% endif %}
   <div class="currency-buttons">
     <button type="submit">{{ t.get("print-sheets-preview-update") }}</button>
-    {% if empty.is_none() && too_many.is_none() && !missing %}<button type="submit" formaction="{{ action }}/pdf">{{ t.get("label-print-pdf") }}</button><button type="submit" class="quiet" formaction="{{ action }}/csv">{{ t.get("label-print-csv") }}</button>{% endif %}
+    {% if empty.is_none() && too_many.is_none() && !missing %}<button type="submit" formaction="{{ action }}/pdf">{{ t.get("label-print-pdf") }}</button>{% if csv %}<button type="submit" class="quiet" formaction="{{ action }}/csv">{{ t.get("label-print-csv") }}</button>{% endif %}{% endif %}
     <a class="currency-link" href="{{ back.0 }}">{{ back.1 }}</a>
   </div>
 </form>
