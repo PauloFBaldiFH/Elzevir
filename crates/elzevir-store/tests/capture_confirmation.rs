@@ -645,3 +645,119 @@ fn unrelated_evidence_cannot_be_attributed_to_the_operator_or_the_wrong_capabili
     ));
     assert_eq!(counts(&db), (0, 0, 0, 0));
 }
+
+#[test]
+fn one_daily_allowance_spans_operators_models_and_operations() {
+    use elzevir_app::ai_settings::CaptureSettings;
+    let (_dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    db.execute(
+        "INSERT INTO staff_accounts (id,login,password_hash) VALUES (2,'other','fixture')",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO staff_permissions SELECT 2,permission FROM staff_permissions WHERE staff_id=1",
+        [],
+    )
+    .unwrap();
+    let limited = |model: &str, max| Event::Authorized {
+        profile: Profile::new("host", model).with_daily_limit(Some(max)),
+        operation: Operation::SuggestGaps,
+    };
+    let first = store.audit_capture(ACTOR, scope, authorize()).unwrap();
+    let second = store
+        .audit_capture(StaffId(2), scope, limited("text", 2))
+        .unwrap();
+    assert!(matches!(
+        store.audit_capture(ACTOR, scope, limited("changed", 2)),
+        Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit))
+    ));
+    store.audit_capture(ACTOR, scope, finish(first)).unwrap();
+    let today = || store.daily_usage().unwrap().unwrap();
+    let usage = today();
+    assert_eq!((usage.photos, usage.suggestions, usage.finished), (1, 1, 1));
+    assert_eq!(
+        (usage.reported, usage.input_tokens, usage.output_tokens),
+        (1, 21, 0)
+    );
+    // A reply today to yesterday's request must not affect today's totals.
+    db.execute(
+        "UPDATE audit_log SET at='2000-01-01T23:59:59Z' WHERE seq=?1",
+        [first],
+    )
+    .unwrap();
+    assert_eq!(today().finished, 0);
+    store
+        .audit_capture(
+            StaffId(2),
+            scope,
+            Event::Finished {
+                authorization: second,
+                outcome: Outcome::Failed,
+                usage: None,
+            },
+        )
+        .unwrap();
+    let usage = today();
+    assert_eq!((usage.finished, usage.failed, usage.reported), (1, 1, 0));
+    assert_eq!(usage.photos, 0);
+    store
+        .audit_capture(ACTOR, scope, limited("changed", 2))
+        .unwrap();
+}
+
+#[test]
+fn concurrent_authorizations_cannot_spend_the_last_slot_twice() {
+    let (_dir, store, _db) = institution();
+    let scope = store.capture_institution().unwrap();
+    let submit = || {
+        store.audit_capture(
+            ACTOR,
+            scope,
+            Event::Authorized {
+                profile: Profile::new("host", "model").with_daily_limit(Some(1)),
+                operation: Operation::SuggestGaps,
+            },
+        )
+    };
+    let results = std::thread::scope(|s| {
+        let a = s.spawn(submit);
+        let b = s.spawn(submit);
+        [a.join().unwrap(), b.join().unwrap()]
+    });
+    assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
+    assert_eq!(
+        results
+            .iter()
+            .filter(|r| matches!(
+                r,
+                Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit))
+            ))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn daily_usage_keeps_large_exact_counters_separate_from_cache_counts() {
+    use elzevir_app::ai_settings::CaptureSettings;
+    let (_dir, store, _db) = institution();
+    let scope = store.capture_institution().unwrap();
+    for _ in 0..2 {
+        let authorization = store.audit_capture(ACTOR, scope, authorize()).unwrap();
+        let mut event = finish(authorization);
+        if let Event::Finished {
+            usage: Some(usage), ..
+        } = &mut event
+        {
+            usage.input_tokens = u64::MAX;
+            usage.output_tokens = 42;
+        }
+        store.audit_capture(ACTOR, scope, event).unwrap();
+    }
+    let usage = store.daily_usage().unwrap().unwrap();
+    assert_eq!(usage.reported, 2);
+    assert_eq!(usage.input_tokens, 2 * u128::from(u64::MAX));
+    assert_eq!(usage.output_tokens, 84);
+}

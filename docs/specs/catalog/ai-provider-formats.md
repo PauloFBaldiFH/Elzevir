@@ -261,3 +261,28 @@ or changed selection disables capture until reviewed, including after a
 restore. Never fall back to another destination. Restart is required for
 all changes, including turning capture off. Existing reviews follow the
 normal session lifecycle.
+
+### Daily review and authorization limit
+
+At `/equipe/admin/ia`, administrators can review today's institution-wide
+authorizations for photograph batches and suggestion requests, finished
+outcomes, missing outcomes and provider-reported input and output tokens.
+The UTC day belongs to the authorization. A completion must match its actor
+and sequence. Show how many exchanges reported counters. Unknown usage
+never means zero. Do not add cache counters to input tokens, infer cost,
+or expose staff identifiers, model fingerprints or evidence.
+
+The host may set `ai_daily_limit = 100` at the top of `elzevir.toml`, before
+any table. This example allows 100 authorizations per institution per UTC
+day across staff, profiles and both operations. Omission keeps the existing
+unlimited behavior. Zero prevents all new authorizations. Changing this
+nonnegative 32-bit integer takes effect at restart without resetting usage.
+
+The writer checks the current audit row's UTC date inside its savepoint.
+On exhaustion it rolls back the attempted authorization. The staff route
+returns HTTP 429 with a daily-limit notice distinct from a busy station.
+An authorized attempt still counts after a local decoding or provider
+failure, a cancellation or an interruption. Finishing an authorized request
+does not consume a second slot. The limit does not restrict manual cataloging,
+local lookups, review or confirmation. It bounds attempts, with no guarantee
+about the provider's bill or calls made outside Elzevir.

@@ -93,7 +93,7 @@ mod staff_vendors;
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
-pub use ai_settings::{CaptureOption, StaffCaptureSettings};
+pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{BarcodeFormatChoice, StaffCatalogSettings};

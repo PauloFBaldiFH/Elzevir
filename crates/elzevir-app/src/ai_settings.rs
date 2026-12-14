@@ -37,8 +37,35 @@ pub enum SettingsError {
     Unavailable,
 }
 
+/// Activity by authorization day. Token sums cover reported counters only.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct DailyUsage {
+    /// Authorized batches, regardless of the number of photos.
+    pub photos: u64,
+    /// Authorized missing-field requests.
+    pub suggestions: u64,
+    /// Committed outcomes, including failures.
+    pub finished: u64,
+    /// Failed exchanges among the committed outcomes.
+    pub failed: u64,
+    /// Outcomes with provider counters.
+    pub reported: u64,
+    /// Sum of reported inputs, without adding cache counters.
+    pub input_tokens: u128,
+    /// Sum of reported outputs.
+    pub output_tokens: u128,
+}
+
 /// The selection belongs to the same institution as the audited readers.
 pub trait CaptureSettings: Send + Sync {
+    /// Aggregate today's authorizations if this adapter offers usage review.
+    ///
+    /// # Errors
+    /// Never substitute zero for unavailable audit data.
+    fn daily_usage(&self) -> Result<Option<DailyUsage>, SettingsError> {
+        Ok(None)
+    }
+
     /// Read the persisted choice.
     ///
     /// # Errors

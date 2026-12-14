@@ -73,16 +73,22 @@ fn valid_destination(endpoint: &str) -> bool {
 pub(crate) struct Section {
     primary: Profile,
     alternatives: Vec<Profile>,
+    daily_limit: Option<u32>,
 }
 
 impl Section {
-    pub(super) fn new(primary: Profile, alternatives: Vec<Profile>) -> Result<Self, String> {
+    pub(super) fn new(
+        primary: Option<Profile>,
+        alternatives: Vec<Profile>,
+        daily_limit: Option<u32>,
+    ) -> Result<Self, String> {
         if alternatives.len() > 8 {
             return Err("too many AI profiles".into());
         }
         Ok(Self {
-            primary,
+            primary: primary.unwrap_or_default(),
             alternatives,
+            daily_limit,
         })
     }
 
@@ -134,8 +140,9 @@ impl Section {
                     if let Some(id) = choice.effective(default.as_deref()) {
                         if let Some((_, profile)) = available.iter().find(|(key, _)| key == id)
                             && let Ok(Some(provider)) = profile.resolve()
-                            && let Ok(configured) =
-                                provider.attach(state.clone(), Arc::clone(store))
+                            && let Ok(configured) = provider
+                                .with_daily_limit(self.daily_limit)
+                                .attach(state.clone(), Arc::clone(store))
                         {
                             state = configured;
                             active = Some(id.to_owned());
@@ -149,7 +156,13 @@ impl Section {
                 Err(_) => warn(),
             }
         }
-        state.with_capture_settings(Arc::clone(store) as _, options, default, active)
+        state.with_capture_settings_and_limit(
+            Arc::clone(store) as _,
+            options,
+            default,
+            active,
+            self.daily_limit,
+        )
     }
 }
 

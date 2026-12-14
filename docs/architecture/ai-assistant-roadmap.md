@@ -445,3 +445,19 @@ administrator saves. No external probe runs on the settings page.
 
 Usage review, per-institution budgets and optional provider tests remain
 separate. The service must restart before a changed selection takes effect.
+
+### IA4 daily review and limits
+
+Rechecked #952 on main and incorporated the vendor switch in #960 at
+`203bb4d1`. The TUI in #241 uses separate paths. Label work in #961
+uses different Fluent keys.
+
+[Daily review](../specs/catalog/ai-provider-formats.md#daily-review-and-authorization-limit)
+uses the existing institution audit and its kind and timestamp index.
+A host setting bounds authorizations across both readers. The writer
+checks the allowance before dispatch. The administration page distinguishes
+reported token counts from exchanges without counters. No new event format,
+schema migration, dependency or provider request is required.
+
+Monetary estimates and live trials remain outside this increment. The next
+independent area is contextual help from authorized documentation (IA5).

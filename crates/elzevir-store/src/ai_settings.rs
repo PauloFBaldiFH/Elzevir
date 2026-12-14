@@ -2,7 +2,7 @@
 //! A single selection per institution, committed with its content-free audit event.
 
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
-use elzevir_app::ai_settings::{CaptureSettings, Selection, SettingsError};
+use elzevir_app::ai_settings::{CaptureSettings, DailyUsage, Selection, SettingsError};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
 
@@ -34,7 +34,55 @@ pub(crate) fn apply(
     Ok(WriteOutput::CaptureSettings)
 }
 
+// Use the existing (kind, at) index twice and look up each authorization by
+// primary key. Stream one day in a single snapshot without grouping by actor.
+fn today(db: &rusqlite::Connection) -> Result<DailyUsage, StoreError> {
+    let mut query = db.prepare_cached(
+        "WITH bounds AS MATERIALIZED (SELECT date('now') AS start, date('now','+1 day') AS end)
+         SELECT json_type(command,'$.operation.photos') IS NOT NULL, NULL, NULL
+         FROM bounds CROSS JOIN audit_log
+         WHERE kind='catalog.capture_authorized' AND at>=start AND at<end
+         UNION ALL
+         SELECT NULL, json_extract(f.command,'$.outcome'), json_extract(f.command,'$.usage')
+         FROM bounds CROSS JOIN audit_log f
+         JOIN audit_log a ON a.seq=json_extract(f.command,'$.authorization')
+         WHERE f.kind='catalog.capture_finished' AND f.at>=start AND f.at<end
+           AND a.kind='catalog.capture_authorized' AND a.at>=start AND a.at<end
+           AND a.actor=f.actor AND a.seq<f.seq",
+    )?;
+    let mut rows = query.query([])?;
+    let mut total = DailyUsage::default();
+    while let Some(row) = rows.next()? {
+        match row.get::<_, Option<bool>>(0)? {
+            Some(true) => total.photos += 1,
+            Some(false) => total.suggestions += 1,
+            None => {
+                total.finished += 1;
+                if row.get::<_, String>(1)? == "failed" {
+                    total.failed += 1;
+                }
+                if let Some(raw) = row.get::<_, Option<String>>(2)? {
+                    // Decode directly into u64 to keep large provider values exact.
+                    let usage: elzevir_app::capture_usage::ReportedUsage =
+                        serde_json::from_str(&raw)?;
+                    total.reported += 1;
+                    total.input_tokens += u128::from(usage.input_tokens);
+                    total.output_tokens += u128::from(usage.output_tokens);
+                }
+            }
+        }
+    }
+    Ok(total)
+}
+
 impl CaptureSettings for ElzevirStore {
+    fn daily_usage(&self) -> Result<Option<DailyUsage>, SettingsError> {
+        self.readers()
+            .read(today)
+            .map(Some)
+            .map_err(|_| SettingsError::Unavailable)
+    }
+
     fn selection(&self) -> Result<Selection, SettingsError> {
         self.readers()
             .read(|db| {

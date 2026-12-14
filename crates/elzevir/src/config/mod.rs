@@ -40,6 +40,8 @@ pub(crate) struct Config {
     /// Additional host-approved choices, never activated by their position.
     #[serde(default)]
     ai_profiles: Vec<ai::Profile>,
+    /// Shared across profiles, including the file default.
+    ai_daily_limit: Option<u32>,
     /// How call numbers are suggested.
     #[serde(default)]
     call_number: CallNumber,
@@ -1051,7 +1053,7 @@ pub(crate) fn from_text(
     };
     let circulation = &config.circulation;
     Ok(Loaded {
-        ai: ai::Section::new(config.ai.unwrap_or_default(), config.ai_profiles)?,
+        ai: ai::Section::new(config.ai, config.ai_profiles, config.ai_daily_limit)?,
         author_table,
         table_report,
         time_zone,

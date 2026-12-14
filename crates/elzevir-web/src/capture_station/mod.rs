@@ -112,6 +112,12 @@ fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
         CaptureApprovalError::Invalid(_) | CaptureApprovalError::Unreadable => {
             StatusCode::UNPROCESSABLE_ENTITY.into_response()
         }
+        CaptureApprovalError::DailyLimit => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [("x-elzevir-limit", "daily")],
+            t.get("capture-photos-limit"),
+        )
+            .into_response(),
         CaptureApprovalError::Unavailable => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
