@@ -234,8 +234,9 @@ fn explicit_vision_profile_activates_only_authorized_staff_uploads() {
     );
     let desk = login(address, "desk");
     assert_eq!(request(address, NEW, &desk, "", None).status(), 403);
-    let home = request(address, "/equipe", &desk, "", None);
-    let desk_csrf = field(home.body(), r#"name="csrf" value=""#);
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    assert_eq!(bar.status(), 200);
+    let desk_csrf = field(bar.body(), r#"name="csrf" value=""#);
     assert_eq!(
         request(address, PHOTOS, &desk, desk_csrf, upload).status(),
         403
