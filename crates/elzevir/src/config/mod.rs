@@ -840,6 +840,8 @@ pub(crate) struct AutomaticRenewal {
     reason = "independent switches of elzevir.toml, each one Koha preference"
 )]
 pub(crate) struct Loaded {
+    /// Inert profile from the same snapshot as the rest of the institution.
+    pub(crate) ai: ai::Section,
     /// The author table, when one is configured.
     pub(crate) author_table: Option<Arc<AuthorTable>>,
     /// What reading the table found, to show at start.
@@ -1040,6 +1042,7 @@ pub(crate) fn from_text(
     };
     let circulation = &config.circulation;
     Ok(Loaded {
+        ai: config.ai.unwrap_or_default(),
         author_table,
         table_report,
         time_zone,

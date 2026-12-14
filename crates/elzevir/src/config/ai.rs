@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Opt-in institution provider configuration. No credential is part of the TOML.
-use std::{fmt, path::Path, time::Duration};
+use std::{fmt, path::Path, sync::Arc, time::Duration};
 
 use elzevir::capture_provider::CaptureProvider;
 use elzevir_ai::provider::{
@@ -8,13 +8,16 @@ use elzevir_ai::provider::{
     transport::{HttpsProvider, TransportError, valid_endpoint},
     valid_model,
 };
+use elzevir_store::ElzevirStore;
+use elzevir_web::AppState;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
+/// Optional provider profile. Credentials are resolved only at the process boundary.
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub(super) struct Section {
+pub(crate) struct Section {
     enabled: bool,
     provider: String,
     protocol: String,
@@ -63,6 +66,32 @@ fn valid_destination(endpoint: &str) -> bool {
 }
 
 impl Section {
+    /// Install optional staff readers before building the institution router.
+    /// A local setup failure must leave ordinary cataloging available.
+    pub(crate) fn attach(
+        &self,
+        state: AppState,
+        store: &Arc<ElzevirStore>,
+        instance: &str,
+    ) -> AppState {
+        if !self.enabled || self.vision_model.is_none() {
+            return state;
+        }
+        if let Ok(Some(provider)) = self.resolve()
+            && let Ok(configured) = provider.attach(state.clone(), Arc::clone(store))
+        {
+            return configured;
+        }
+        // No provider details, environment names or storage errors in service logs.
+        crate::logging::emit(instance, crate::logging::Event::CaptureUnavailable);
+        state
+    }
+
+    fn resolve(&self) -> Result<Option<CaptureProvider>, Failure> {
+        // Missing and non-Unicode credentials are equally unusable.
+        self.client(|name| std::env::var(name).ok())
+    }
+
     fn validate(&self) -> Result<Protocol, Failure> {
         if !valid_model(&self.provider)
             || !valid_destination(&self.endpoint)
@@ -129,8 +158,7 @@ fn read(directory: &Path) -> Result<Section, Failure> {
 /// Return only local readiness. No service probes, DNS lookups or exchanges.
 pub(crate) fn report(directory: &Path) -> Value {
     let checked = read(directory).and_then(|section| {
-        // Missing and non-Unicode credentials are equally unusable.
-        let client = section.client(|name| std::env::var(name).ok())?;
+        let client = section.resolve()?;
         Ok((section, client))
     });
     match checked {

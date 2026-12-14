@@ -12,6 +12,8 @@ pub(crate) enum Event {
     ServerStarted,
     ServerStopped,
     ServerFailed,
+    /// The optional staff photo reader could not be initialized.
+    CaptureUnavailable,
     IndexerCommitted {
         effects: u64,
     },
@@ -213,6 +215,9 @@ pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
             server(instance, event);
+        }
+        Event::CaptureUnavailable => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
         }
         Event::IndexerCommitted { effects } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "indexer.committed", effects, "index batch committed");

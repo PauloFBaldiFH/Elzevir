@@ -109,7 +109,8 @@ timeout_seconds = 30
 ```
 
 - Omission or `enabled = false` leaves assistance disabled. Set it to true
-  to check the profile. This increment does not activate staff requests.
+  to check the profile and allow the staff server to use the configured
+  vision model after restart. See [staff activation](#staff-activation).
 - The provider label identifies the service independently of its wire
   protocol (`chat-completions` or `anthropic-messages`). Model names are
   free text. Supply at least one. The vision model permits photo processing
@@ -193,4 +194,28 @@ model.
 Preserve reported counters on completed replies, including rejected ones.
 Record unknown usage on failure. Local readiness diagnostics construct the
 same adapter without contacting a provider or opening an institution store.
-Server activation remains a separate integration step.
+
+### Staff activation
+
+At server startup use the same institution configuration snapshot as the
+catalog. Only an enabled profile with a vision model may resolve the host
+pin and credential for capture. A missing, disabled or text-only profile
+leaves the new-family form and manual cataloging unchanged. The diagnostic
+can still check a text-only profile. Restart after changing the profile or
+service environment.
+
+Construct one client for the institution without probing the provider.
+If the profile fails validation, host approval, credential or TLS setup,
+or if the store cannot supply the capture scope, leave the station off.
+Emit one `catalog.capture_unavailable` warning without settings or error
+text. Operators can run `elzevir diagnose --check-ai` in the same service
+environment to check the profile. Existing structural TOML errors, including
+unknown keys, still fail configuration loading.
+
+An authorized cataloger sees the photo control in the new-family form.
+Opening the form, checking the current reading and signing in never send
+evidence or record an exchange. Only an explicit upload with the current
+session, cataloguing permission and CSRF token can start a reading. The
+existing privacy notice, image limits, review and approval rules apply.
+Missing-field suggestions require a text model and their own staff action.
+An unavailable or failed exchange leaves manual cataloging usable.

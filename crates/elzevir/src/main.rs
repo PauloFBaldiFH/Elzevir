@@ -843,7 +843,7 @@ fn web_app(
     store: &Arc<ElzevirStore>,
     (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
     data_dir: &Path,
-    (config, history_days): (WebConfig, Option<u32>),
+    (config, history_days, ai, instance): (WebConfig, Option<u32>, &config::ai::Section, &str),
     (language, extras): (&str, OpacExtras),
     (sources, oai, sru, printer, phone): (
         draft_search::ScreenSources,
@@ -950,6 +950,7 @@ fn web_app(
         Some(server) => state.with_sru(server),
         None => state,
     };
+    let state = ai.attach(state, store, instance);
     Ok(WebRuntime {
         router: elzevir_web::router(state.clone()),
         state,
@@ -1226,6 +1227,8 @@ fn serve_controlled(
             (
                 web_config(settings, &loaded),
                 loaded.retention.reading_history_days,
+                &loaded.ai,
+                &instance,
             ),
             (&settings.lang, OpacExtras::of(&loaded, &instance)),
             (
