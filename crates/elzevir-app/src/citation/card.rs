@@ -73,7 +73,7 @@ pub fn catalog_card(record: &Record) -> CatalogCard {
     paragraphs.extend(notes(record));
     paragraphs.extend(standard_numbers(record));
     let heading = heading(record);
-    let tracings = tracings(record, heading.is_some());
+    let tracings = tracings(record);
     CatalogCard {
         call_number: call_number(record),
         heading,
@@ -199,7 +199,7 @@ fn standard_numbers(record: &Record) -> Vec<String> {
 }
 
 /// The subjects in Arabic numerals, then the added entries in Roman numerals.
-fn tracings(record: &Record, has_main_entry: bool) -> String {
+fn tracings(record: &Record) -> String {
     let subjects: Vec<String> = record
         .fields
         .iter()
@@ -231,9 +231,11 @@ fn tracings(record: &Record, has_main_entry: bool) -> String {
         })
         .filter(|name| !name.is_empty())
         .collect();
+    // The record says whether the title is traced; Brazilian cards trace it under a title
+    // main entry too (the proof's card 2), so the indicator decides alone.
     let traced_title =
         first_field(record, *b"245").is_some_and(|field| field.indicators[0] == b'1');
-    if has_main_entry && traced_title {
+    if traced_title {
         added.push("Título".to_owned());
     }
     let series = fields_of(record, &[b"440", b"800", b"810", b"811", b"830"]).count();
@@ -270,18 +272,39 @@ fn subject(field: DataField<'_>) -> String {
     parts.join(AREA)
 }
 
-/// `CDD` and `CDU` with their numbers.
+/// `CDD` and `CDU` with their numbers, the CDD's edition before its number when the
+/// record gives it (`CDD 22. ed. – 362.10981`).
 fn classification(record: &Record) -> Vec<String> {
     [(*b"082", "CDD"), (*b"080", "CDU")]
         .into_iter()
         .filter_map(|(tag, name)| {
-            let number: String = first_field(record, tag)?
+            let field = first_field(record, tag)?;
+            let number: String = field
                 .first(b'a')?
                 .trim()
                 .chars()
                 .filter(|c| *c != '/' && *c != '\'')
                 .collect();
-            (!number.is_empty()).then(|| format!("{name} {number}"))
+            if number.is_empty() {
+                return None;
+            }
+            // `$2` of `082` is the edition, as `22` or `23/por`.
+            let edition: String = (tag == *b"082")
+                .then(|| field.first(b'2'))
+                .flatten()
+                .map(|edition| {
+                    edition
+                        .trim()
+                        .chars()
+                        .take_while(char::is_ascii_digit)
+                        .collect()
+                })
+                .unwrap_or_default();
+            Some(if edition.is_empty() {
+                format!("{name} {number}")
+            } else {
+                format!("{name} {edition}. ed. – {number}")
+            })
         })
         .collect()
 }
