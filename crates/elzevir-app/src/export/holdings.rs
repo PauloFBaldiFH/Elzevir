@@ -4,11 +4,18 @@
 //! (docs/specs/serials/history-and-alerts.md, item 32): one `852` and one `866` per
 //! subscription with a received list, linked by `$8`.
 
+use elzevir_domain::catalog::BranchId;
 use elzevir_marc::{Field, Record, Subfield, Tag};
+
+use crate::subscriptions::SubscriptionId;
 
 /// What one subscription holds, as its `852` and `866` say it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HoldingsSummary {
+    /// The subscription, which names the summary's `bf:Item` in the RDF export.
+    pub subscription: SubscriptionId,
+    /// The subscription's branch, the RDF export's `bf:heldBy`.
+    pub branch_id: BranchId,
     /// The branch's name (`852 $b`).
     pub branch: String,
     /// The shelving place's name (`852 $c`).
@@ -132,6 +139,8 @@ mod tests {
 
     fn summary(branch: &str, received: &str) -> HoldingsSummary {
         HoldingsSummary {
+            subscription: SubscriptionId(1),
+            branch_id: BranchId(1),
             branch: branch.to_owned(),
             shelving: None,
             call_number: None,

@@ -113,3 +113,15 @@ during a portable fallback on other systems can leave a unique
 has no cleanup guarantee. Never sweep a directory, reuse a partial or
 replace an existing entry. Only a verified, synchronized file may appear
 under the requested name.
+
+A full local volume or exhausted quota during recovery has a distinct
+`destination_full` result. The panel offers a different folder or freeing
+space, including when reopening the receipt after a restart. Do not store
+the local path, byte count or system error in history. Permission failures
+keep the existing `destination_unwritable` result.
+
+Before creating the Windows publication copy, compare the verified file
+length with the remaining available space when known. This check does
+not reserve space. A later write or flush can still fail. Cancellation
+drops the unpublished file. After forced termination during the copy,
+a retry must leave even a recognizable partial untouched.

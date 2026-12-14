@@ -1363,6 +1363,39 @@ fn failed_recovery_offers_guidance_in_a_compact_terminal() {
         assert!(!screen.contains(&Messages::new(language).unwrap().get("op-submitted")));
         assert!(!screen.contains("Check recovered archive"));
     }
+    if let Mode::Live(state) = &mut panel.mode {
+        let ops = &mut state.snapshot.as_mut().unwrap().operations;
+        ops.recovery_result.as_mut().unwrap().state = "storage-folder-full";
+    }
+    for reopened in [false, true] {
+        if reopened && let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            let result = ops.recovery_result.take().unwrap();
+            ops.webdav_recoveries.push(elzevir_panel::WebdavAttempt {
+                archive: result.archive,
+                job: "job".into(),
+                state: result.state,
+            });
+        }
+        for (language, hint) in [
+            (
+                "en",
+                "Not enough space. Free space or choose another folder.",
+            ),
+            ("pt-BR", "Sem espaço. Libere espaço ou escolha outra pasta."),
+        ] {
+            let screen = sized_screen(&panel, language, 80, 24);
+            assert!(screen.contains(hint), "{screen}");
+            let messages = Messages::new(language).unwrap();
+            let action = if reopened {
+                "storage-download-again"
+            } else {
+                "storage-review-retry"
+            };
+            assert!(screen.contains(&messages.get(action)), "{screen}");
+            assert!(!screen.contains(&messages.get("storage-open-recovered")));
+        }
+    }
 }
 
 #[test]

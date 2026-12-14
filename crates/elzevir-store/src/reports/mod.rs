@@ -11,7 +11,9 @@ mod subject_tests;
 use elzevir_app::authority_search::AuthorityClass;
 #[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
-use elzevir_app::reports::catalog::{CirculationDay, HeadingLookup, HeadingPage};
+use elzevir_app::reports::catalog::{
+    CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
+};
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
 use elzevir_app::staff::StaffId;
@@ -31,21 +33,23 @@ use rusqlite::{Connection, params};
 use crate::{ElzevirStore, StoreError};
 
 /// Items 2 to 4: every loan issued or returned in the period, by branch and by the category
-/// the loan was made under (the patron's for an open loan, the one kept for an ended one).
+/// held by the patron now for open loans or saved at check-in for completed loans.
 /// A moment is stored with the library's offset, so its first ten characters are its day.
+/// The fixed report binds NULL for all branches and includes local uses.
+/// Studio always binds the assigned desk before grouping each event.
 const CIRCULATION: &str = "WITH counted (branch, category, issued, returned, used) AS (
          SELECT l.branch_id, p.category_id, 1, 0, 0
          FROM loans l JOIN patrons p ON p.id = l.patron_id
-         WHERE substr(l.issued_at, 1, 10) BETWEEN ?1 AND ?2
+         WHERE (?3 IS NULL OR l.branch_id=?3) AND substr(l.issued_at, 1, 10) BETWEEN ?1 AND ?2
          UNION ALL
          SELECT branch_id, category_id, 1, 0, 0 FROM returned_loans
-         WHERE substr(issued_at, 1, 10) BETWEEN ?1 AND ?2
+         WHERE (?3 IS NULL OR branch_id=?3) AND substr(issued_at, 1, 10) BETWEEN ?1 AND ?2
          UNION ALL
          SELECT return_branch_id, category_id, 0, 1, 0 FROM returned_loans
-         WHERE substr(returned_at, 1, 10) BETWEEN ?1 AND ?2
+         WHERE (?3 IS NULL OR return_branch_id=?3) AND substr(returned_at, 1, 10) BETWEEN ?1 AND ?2
          UNION ALL
          SELECT branch_id, NULL, 0, 0, 1 FROM local_uses
-         WHERE substr(used_at, 1, 10) BETWEEN ?1 AND ?2)
+         WHERE ?3 IS NULL AND substr(used_at, 1, 10) BETWEEN ?1 AND ?2)
      SELECT b.name, c.name, sum(issued), sum(returned), sum(used)
      FROM counted
      JOIN branches b ON b.id = counted.branch
@@ -86,14 +90,15 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
-    fn circulation_days(
+    fn circulation_totals(
         &self,
         operator: StaffId,
         branch: BranchId,
         period: Period,
-    ) -> Result<Option<Vec<CirculationDay>>, ReportError> {
+        grouping: CirculationGrouping,
+    ) -> Result<Option<Vec<CirculationRow>>, ReportError> {
         let mut reader = self.readers().export_reader().map_err(failed)?;
-        circulation::days(&mut reader, operator, branch, period).map_err(failed)
+        circulation::totals(&mut reader, operator, branch, period, grouping).map_err(failed)
     }
 
     fn open_loans(
@@ -260,21 +265,8 @@ impl ReportReader for ElzevirStore {
     }
 
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {
-        let (from, to) = (period.from.to_string(), period.to.to_string());
         self.readers()
-            .read(|c| {
-                let mut statement = c.prepare_cached(CIRCULATION)?;
-                let rows = statement.query_map(params![from, to], |row| {
-                    Ok(CirculationLine {
-                        branch: row.get(0)?,
-                        category: row.get(1)?,
-                        checkouts: count(row.get(2)?),
-                        returns: count(row.get(3)?),
-                        local_uses: count(row.get(4)?),
-                    })
-                })?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()
-            })
+            .read(|db| category_lines(db, period, None))
             .map_err(failed)
     }
 
@@ -299,6 +291,31 @@ impl ReportReader for ElzevirStore {
             })
             .map_err(failed)
     }
+}
+
+fn category_lines(
+    db: &Connection,
+    period: Period,
+    desk: Option<BranchId>,
+) -> rusqlite::Result<Vec<CirculationLine>> {
+    let mut statement = db.prepare_cached(CIRCULATION)?;
+    let rows = statement.query_map(
+        params![
+            period.from.to_string(),
+            period.to.to_string(),
+            desk.map(|id| id.0)
+        ],
+        |row| {
+            Ok(CirculationLine {
+                branch: row.get(0)?,
+                category: row.get(1)?,
+                checkouts: count(row.get(2)?),
+                returns: count(row.get(3)?),
+                local_uses: count(row.get(4)?),
+            })
+        },
+    )?;
+    rows.collect()
 }
 
 /// Items 5 to 7: the Items by main class and content; the content is read once per

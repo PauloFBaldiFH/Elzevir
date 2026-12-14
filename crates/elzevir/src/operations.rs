@@ -67,6 +67,7 @@ pub(crate) enum StorageFailure {
     UploadLimit,
     DestinationUnavailable,
     DestinationUnwritable,
+    DestinationFull,
 }
 
 impl StorageFailure {
@@ -75,6 +76,7 @@ impl StorageFailure {
             crate::object_storage::OCCUPIED => Some(Self::Occupied),
             crate::object_storage::CORRUPT => Some(Self::Integrity),
             crate::object_storage::FOLDER_MISSING => Some(Self::DestinationUnavailable),
+            crate::object_storage::FOLDER_FULL => Some(Self::DestinationFull),
             crate::object_storage::FOLDER_UNWRITABLE => Some(Self::DestinationUnwritable),
             crate::object_storage::UPLOAD_LIMIT => Some(Self::UploadLimit),
             crate::object_storage::DENIED => Some(Self::RemoteDenied),
@@ -817,6 +819,7 @@ mod tests {
                 crate::object_storage::FOLDER_UNWRITABLE,
                 "destination_unwritable",
             ),
+            (crate::object_storage::FOLDER_FULL, "destination_full"),
             (crate::object_storage::CORRUPT, "integrity"),
             (crate::object_storage::DENIED, "remote_denied"),
             (crate::object_storage::MISSING, "remote_missing"),

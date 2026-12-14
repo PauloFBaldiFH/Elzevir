@@ -1,0 +1,259 @@
+---
+source: crates/elzevir-app/src/rdf/holdings.rs
+expression: write_turtle(&graph)
+---
+@prefix bf: <http://id.loc.gov/ontologies/bibframe/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix madsrdf: <http://www.loc.gov/mads/rdf/v1#> .
+
+<https://biblioteca.example/bf/works/3>
+    a bf:Work, bf:Text, bf:Monograph ;
+    bf:title [
+        a bf:Title ;
+        bf:mainTitle "Dom Casmurro"
+    ] ;
+    bf:expressionOf <https://biblioteca.example/bf/hubs/2> ;
+    bf:contribution [
+        a bf:PrimaryContribution ;
+        bf:agent <http://viaf.org/viaf/2467372> ;
+        bf:role <http://id.loc.gov/vocabulary/relators/aut> ;
+        bf:role [
+            a bf:Role ;
+            rdfs:label "autor"
+        ]
+    ] ;
+    bf:contribution [
+        a bf:Contribution ;
+        bf:agent [
+            a bf:Organization ;
+            rdfs:label "Editora \"Garnier\"" ;
+            bf:identifiedBy [
+                a bf:Identifier ;
+                rdf:value "(BR)123"
+            ]
+        ] ;
+        bf:role [
+            a bf:Role ;
+            rdfs:label "ilustrador"
+        ]
+    ] ;
+    bf:subject [
+        a bf:Topic, madsrdf:ComplexSubject ;
+        rdfs:label "Ciúme -- Ficção" ;
+        madsrdf:componentList (
+            [
+                a madsrdf:Topic ;
+                madsrdf:authoritativeLabel "Ciúme"
+            ]
+            [
+                a madsrdf:GenreForm ;
+                madsrdf:authoritativeLabel "Ficção"
+            ]
+        ) ;
+        bf:source [
+            a bf:Source ;
+            bf:code "larpcal"
+        ]
+    ] ;
+    bf:language <http://id.loc.gov/vocabulary/languages/por> ;
+    bf:classification [
+        a bf:ClassificationDdc ;
+        bf:classificationPortion "869.3"
+    ] ;
+    bf:summary [
+        a bf:Summary ;
+        rdfs:label "Bentinho recorda Capitu."
+    ] ;
+    bf:intendedAudience [
+        a bf:IntendedAudience ;
+        rdfs:label "Ensino médio."
+    ] ;
+    bf:derivativeOf <https://biblioteca.example/bf/works/1> ;
+    bf:content <http://id.loc.gov/vocabulary/contentTypes/txt> ;
+    bf:genreForm [
+        a bf:GenreForm ;
+        rdfs:label "Romances"
+    ] ;
+    bf:genreForm <http://id.loc.gov/authorities/genreForms/gf2015026020> ;
+    bf:hasInstance <https://biblioteca.example/bf/instances/7> .
+
+<https://biblioteca.example/bf/instances/7>
+    a bf:Instance, bf:Print ;
+    bf:title [
+        a bf:Title ;
+        bf:mainTitle "Dom Casmurro"
+    ] ;
+    bf:editionStatement "2. ed." ;
+    bf:provisionActivity [
+        a bf:Publication ;
+        bf:place [
+            a bf:Place ;
+            rdfs:label "Rio de Janeiro"
+        ] ;
+        bf:agent [
+            a bf:Agent ;
+            rdfs:label "Garnier"
+        ] ;
+        bf:date "1899"
+    ] ;
+    bf:extent [
+        a bf:Extent ;
+        rdfs:label "195 p."
+    ] ;
+    bf:seriesStatement "Clássicos" ;
+    bf:identifiedBy [
+        a bf:Isbn ;
+        rdf:value "9788535910667" ;
+        bf:qualifier "(broch.)"
+    ] ;
+    bf:tableOfContents [
+        a bf:TableOfContents ;
+        rdfs:label "Cap. 1 -- Cap. 2."
+    ] ;
+    bf:note [
+        a bf:Note ;
+        rdfs:label "Doação." ;
+        bf:noteType "local"
+    ] ;
+    bf:dimensions "21 cm" ;
+    bf:instanceOf <https://biblioteca.example/bf/works/3> ;
+    bf:hasItem <https://biblioteca.example/bf/items/11> ;
+    bf:hasItem <https://biblioteca.example/bf/items/12> ;
+    bf:hasItem <https://biblioteca.example/bf/subscriptions/3/holdings> ;
+    bf:hasItem <https://biblioteca.example/bf/subscriptions/8/holdings> .
+
+<https://biblioteca.example/bf/items/11>
+    a bf:Item ;
+    bf:itemOf <https://biblioteca.example/bf/instances/7> ;
+    bf:identifiedBy [
+        a bf:Barcode ;
+        rdf:value "000123"
+    ] ;
+    bf:identifiedBy [
+        a bf:Local ;
+        rdf:value "T1"
+    ] ;
+    bf:shelfMark [
+        a bf:ShelfMark ;
+        rdfs:label "869.3 A848d"
+    ] ;
+    bf:heldBy <https://biblioteca.example/bf/organizations/1> ;
+    bf:sublocation [
+        a bf:Sublocation ;
+        rdfs:label "Estantes gerais"
+    ] ;
+    bf:sublocation [
+        a bf:Sublocation ;
+        rdfs:label "Literatura"
+    ] ;
+    bf:identifiedBy [
+        a bf:Local ;
+        rdf:value "ex. 1" ;
+        bf:qualifier "copy number"
+    ] ;
+    bf:enumerationAndChronology [
+        a bf:Enumeration ;
+        rdfs:label "v. 12"
+    ] ;
+    bf:enumerationAndChronology [
+        a bf:Chronology ;
+        rdfs:label "2020"
+    ] ;
+    bf:immediateAcquisition [
+        a bf:ImmediateAcquisition ;
+        bf:date "2020-03-01"
+    ] ;
+    bf:usageAndAccessPolicy [
+        a bf:UsePolicy ;
+        rdfs:label "Empréstimo normal"
+    ] .
+
+<https://biblioteca.example/bf/items/12>
+    a bf:Item ;
+    bf:itemOf <https://biblioteca.example/bf/instances/7> ;
+    bf:heldBy <https://biblioteca.example/bf/organizations/1> ;
+    bf:enumerationAndChronology [
+        a bf:Enumeration ;
+        rdfs:label "v. 12"
+    ] ;
+    bf:enumerationAndChronology [
+        a bf:Chronology ;
+        rdfs:label "2020"
+    ] ;
+    bf:usageAndAccessPolicy [
+        a bf:UsePolicy ;
+        rdfs:label "Empréstimo normal"
+    ] ;
+    bf:usageAndAccessPolicy [
+        a bf:AccessPolicy ;
+        rdfs:label "restricted" ;
+        bf:code "2"
+    ] ;
+    bf:status [
+        a bf:Status ;
+        rdfs:label "lost" ;
+        bf:code "1"
+    ] .
+
+<https://biblioteca.example/bf/subscriptions/3/holdings>
+    a bf:Item ;
+    bf:itemOf <https://biblioteca.example/bf/instances/7> ;
+    bf:heldBy <https://biblioteca.example/bf/organizations/1> ;
+    bf:sublocation [
+        a bf:Sublocation ;
+        rdfs:label "Hemeroteca"
+    ] ;
+    bf:shelfMark [
+        a bf:ShelfMark ;
+        rdfs:label "050 R454"
+    ] ;
+    bf:enumerationAndChronology [
+        a bf:EnumerationAndChronology ;
+        rdfs:label "No. 1; No. 2"
+    ] ;
+    bf:note [
+        a bf:Note ;
+        rdfs:label "Falta o n. 3"
+    ] ;
+    bf:note [
+        a bf:Note ;
+        rdfs:label "Doacao" ;
+        bf:noteType "internal"
+    ] .
+
+<https://biblioteca.example/bf/subscriptions/8/holdings>
+    a bf:Item ;
+    bf:itemOf <https://biblioteca.example/bf/instances/7> ;
+    bf:heldBy <https://biblioteca.example/bf/organizations/2> ;
+    bf:enumerationAndChronology [
+        a bf:EnumerationAndChronology ;
+        rdfs:label "v. 1"
+    ] .
+
+<http://viaf.org/viaf/2467372>
+    a bf:Person ;
+    rdfs:label "Assis, Machado de, 1839-1908" ;
+    bf:identifiedBy [
+        a bf:Identifier ;
+        rdf:value <http://www.wikidata.org/entity/Q311145>
+    ] ;
+    madsrdf:isIdentifiedByAuthority <http://id.loc.gov/authorities/names/n79029745> ;
+    madsrdf:elementList (
+        [
+            a madsrdf:FullNameElement ;
+            madsrdf:elementValue "Assis, Machado de, "
+        ]
+        [
+            a madsrdf:DateNameElement ;
+            madsrdf:elementValue "1839-1908"
+        ]
+    ) .
+
+<https://biblioteca.example/bf/organizations/1>
+    a bf:Organization ;
+    rdfs:label "Biblioteca Central" .
+
+<https://biblioteca.example/bf/organizations/2>
+    a bf:Organization ;
+    rdfs:label "Anexo" .

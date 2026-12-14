@@ -164,5 +164,33 @@ after interruption, revocation or a storage failure. It proves authorization
 only. Never automatically resend or assume zero cost. No writer transaction
 spans network I/O. Both events leave the catalog, confirmation receipts and
 index untouched. Human approval remains a separate `catalog.confirm_capture`
-operation. Production dispatch and linking approved edits to requests are
-deferred until composition.
+operation. Approved values keep their attribution as specified in
+[AI proposals](ai-proposals.md#approved-fields-and-provider-usage).
+
+### Institution capture adapter
+
+The executable package binds the approved HTTPS client to the configured
+provider and models. Attaching capture to staff review requires a vision
+model. A text model alone leaves the station unchanged. With both models,
+only an explicit request for missing values uses the text model. Both
+operations share a single client and use the institution scope read from
+the same store as the review and its audit writer.
+
+Wait for authorization on a blocking worker before calling the selected
+reader once. A second blocking task records its outcome before returning
+any values. A missing permission at either commit denies the operation.
+Other writer failures make the operation unavailable. An interrupted call
+can leave a lone authorization. Never retry or fall back to a different
+model.
+
+| Reader result | Recorded outcome | Staff review |
+| --- | --- | --- |
+| Valid native proposal | proposed | Actor-bound proposal |
+| No supported values | empty | Unreadable photos or no suggestion |
+| Invalid or unrequested values | rejected | Unavailable |
+| Preparation or exchange failure | failed | Unavailable |
+
+Preserve reported counters on completed replies, including rejected ones.
+Record unknown usage on failure. Local readiness diagnostics construct the
+same adapter without contacting a provider or opening an institution store.
+Server activation remains a separate integration step.

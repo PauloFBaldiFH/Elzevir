@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::Period;
-use elzevir_app::reports::catalog::CirculationDay;
+use elzevir_app::reports::catalog::{CirculationGroup, CirculationGrouping, CirculationRow};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
 use rusqlite::{Connection, Result, params};
@@ -24,13 +24,14 @@ pub(super) fn branches(db: &Connection, operator: StaffId) -> Result<Vec<(Branch
 }
 
 /// The caller owns this dedicated reader. Its deadline cannot affect pooled reads.
-pub(super) fn days(
+pub(super) fn totals(
     db: &mut Connection,
     operator: StaffId,
     branch: BranchId,
     period: Period,
-) -> Result<Option<Vec<CirculationDay>>> {
-    if !period.fits_daily_table() {
+    grouping: CirculationGrouping,
+) -> Result<Option<Vec<CirculationRow>>> {
+    if !period.fits_studio_circulation() {
         return Ok(None);
     }
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -39,6 +40,25 @@ pub(super) fn days(
     if !branches(&tx, operator)?.iter().any(|(id, _)| *id == branch) {
         return Ok(None);
     }
+    match grouping {
+        CirculationGrouping::Day => daily(&tx, branch, period).map(Some),
+        CirculationGrouping::Category => {
+            let lines = super::category_lines(&tx, period, Some(branch))?;
+            Ok(Some(
+                lines
+                    .into_iter()
+                    .map(|line| CirculationRow {
+                        group: CirculationGroup::Category(line.category),
+                        checkouts: line.checkouts,
+                        returns: line.returns,
+                    })
+                    .collect(),
+            ))
+        }
+    }
+}
+
+fn daily(tx: &Connection, branch: BranchId, period: Period) -> Result<Vec<CirculationRow>> {
     // Read open and completed loans together so a concurrent check-in cannot
     // count the same issue twice. Returns belong to the receiving branch.
     let mut query = tx.prepare(
@@ -60,14 +80,14 @@ pub(super) fn days(
                 .get::<_, String>(0)?
                 .parse()
                 .map_err(|_| rusqlite::Error::InvalidQuery)?;
-            Ok(CirculationDay {
-                day,
+            Ok(CirculationRow {
+                group: CirculationGroup::Day(day),
                 checkouts: super::count(r.get(1)?),
                 returns: super::count(r.get(2)?),
             })
         },
     )?;
-    rows.collect::<Result<Vec<_>>>().map(Some)
+    rows.collect()
 }
 
 #[cfg(test)]
@@ -105,19 +125,27 @@ mod tests {
     fn both_events_follow_their_own_branch_and_local_day() {
         let mut db = fixture();
         let period = Period::new(date(2024, 2, 29), date(2024, 3, 1)).unwrap();
-        let run =
-            |db: &mut Connection, branch| days(db, StaffId(7), BranchId(branch), period).unwrap();
+        let run = |db: &mut Connection, branch| {
+            totals(
+                db,
+                StaffId(7),
+                BranchId(branch),
+                period,
+                CirculationGrouping::Day,
+            )
+            .unwrap()
+        };
         let east = run(&mut db, 1).unwrap();
         assert_eq!(
             east,
             [
-                CirculationDay {
-                    day: period.from,
+                CirculationRow {
+                    group: CirculationGroup::Day(period.from),
                     checkouts: 2,
                     returns: 0
                 },
-                CirculationDay {
-                    day: period.to,
+                CirculationRow {
+                    group: CirculationGroup::Day(period.to),
                     checkouts: 0,
                     returns: 1
                 },
@@ -129,29 +157,70 @@ mod tests {
         let west = run(&mut db, 2).unwrap();
         assert_eq!(
             west,
-            [CirculationDay {
-                day: period.to,
+            [CirculationRow {
+                group: CirculationGroup::Day(period.to),
                 checkouts: 0,
                 returns: 1
             }]
         );
-        let mut fixed = db.prepare(super::super::CIRCULATION).unwrap();
-        let totals: (i64, i64) = fixed
-            .query_map(["2024-02-29", "2024-03-01"], |r| {
-                Ok((r.get::<_, i64>(2)?, r.get::<_, i64>(3)?))
-            })
-            .unwrap()
-            .map(Result::unwrap)
-            .fold((0, 0), |(a, b), (x, y)| (a + x, b + y));
+        let fixed = super::super::category_lines(&db, period, None).unwrap();
         let daily = east.iter().chain(&west);
         assert_eq!(
             daily.clone().map(|d| d.checkouts).sum::<u64>(),
-            super::super::count(totals.0)
+            fixed.iter().map(|d| d.checkouts).sum::<u64>()
         );
         assert_eq!(
             daily.map(|d| d.returns).sum::<u64>(),
-            super::super::count(totals.1)
+            fixed.iter().map(|d| d.returns).sum::<u64>()
         );
+        assert_eq!(fixed.iter().map(|d| d.local_uses).sum::<u64>(), 1);
+    }
+
+    #[test]
+    fn categories_use_the_current_open_and_stored_closed_categories() {
+        let mut db = fixture();
+        let period = Period::new(date(2024, 2, 29), date(2024, 3, 1)).unwrap();
+        let run = |db: &mut Connection, branch| {
+            totals(
+                db,
+                StaffId(7),
+                BranchId(branch),
+                period,
+                CirculationGrouping::Category,
+            )
+            .unwrap()
+        };
+        let row = |name: Option<&str>, checkouts, returns| CirculationRow {
+            group: CirculationGroup::Category(name.map(str::to_owned)),
+            checkouts,
+            returns,
+        };
+        // The first closed loan has no patron link. Its two events belong to different desks.
+        db.execute_batch(
+            "UPDATE returned_loans SET category_id=6 WHERE branch_id=1;
+             INSERT INTO patron_categories VALUES (7,'Student');
+             UPDATE patrons SET category_id=7;
+             INSERT INTO loans VALUES (1,'2024-03-01',4);",
+        )
+        .unwrap();
+        assert!(run(&mut db, 2).is_none());
+        assert_eq!(
+            run(&mut db, 1).unwrap(),
+            [row(Some("Adult"), 1, 1), row(Some("Student"), 2, 0)]
+        );
+        db.execute("INSERT INTO report_branch_grants VALUES (7,2)", [])
+            .unwrap();
+        assert_eq!(run(&mut db, 2).unwrap(), [row(Some("Adult"), 0, 1)]);
+        db.execute_batch(
+            "UPDATE returned_loans SET category_id=NULL;
+             DELETE FROM patron_categories WHERE id=6;",
+        )
+        .unwrap();
+        assert_eq!(
+            run(&mut db, 1).unwrap(),
+            [row(Some("Student"), 2, 0), row(None, 1, 1)]
+        );
+        assert_eq!(run(&mut db, 2).unwrap(), [row(None, 0, 1)]);
     }
 
     #[test]
@@ -160,7 +229,14 @@ mod tests {
         let mut other = fixture();
         let day = date(2024, 3, 2);
         let run = |db: &mut Connection| {
-            days(db, StaffId(7), BranchId(1), Period::new(day, day).unwrap()).unwrap()
+            totals(
+                db,
+                StaffId(7),
+                BranchId(1),
+                Period::new(day, day).unwrap(),
+                CirculationGrouping::Day,
+            )
+            .unwrap()
         };
         assert_eq!(
             branches(&db, StaffId(7)).unwrap(),

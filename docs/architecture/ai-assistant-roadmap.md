@@ -377,3 +377,22 @@ and the new audited readers use the same session, HTTP and writer paths.
 The institution adapter still has to authorize dispatch, validate actual
 provider results and commit usage before returning them. Server activation
 and administrative settings remain pending.
+
+### IA4 institution capture adapter
+
+Started at `b5f1a256` after #917 merged with passing required checks and
+#916 reached main. Main CI was still running. Incorporated #919 at
+`6fca29b2` and #918 (barcodes) at `fdeb4dca`. #241 still touches the server entry
+point, so startup wiring remains a dependency for a later increment.
+
+The [capture adapter](../specs/catalog/ai-provider-formats.md#institution-capture-adapter)
+belongs to the existing executable package. A library target in that
+package lets diagnostics construct the adapter and lets tests exercise
+the actual writer independently of server startup. This keeps provider
+dependencies out of the application, store and web layers. Both audited
+readers use the same transport and institution. A proposal reaches review
+only after the writer checks the operator again and commits the outcome.
+
+Next, attach the resolved adapter at staff server startup, verify the
+disabled and misconfigured paths, and exercise the resulting HTTP routes.
+Administrative changes to institution settings remain separate.

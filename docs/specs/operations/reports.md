@@ -73,13 +73,23 @@ desk. Each page checks current permissions and branch assignments, and displays
 up to 50 returns in return-record ID order. Returns remain countable after
 anonymization. The report never reads the patron ID.
 
-### Daily circulation in Report Studio
+### Circulation in Report Studio
 
-Open **Report templates** and choose **Daily checkouts and returns**. Choose one
+Open **Report templates** and choose **Checkouts and returns**. Choose one
 assigned branch and an inclusive period of up to 366 days. The form defaults to
 the start of the current month through today in the institution's time zone.
-Each active local day has one row, followed by a period total. A period without
-activity has zero totals. An invalid or reversed range is refused.
+**Group by** defaults to **Local date**, with one row per active day. Choose
+**Patron category** for one row per active category over the whole period.
+Both views show a period total, including zero for a period without activity.
+An invalid or reversed range is refused.
+
+Category totals follow the fixed circulation report. Open loans use the
+patron's current category. Completed loans use the category recorded at
+check-in for both events, even when the patron changes category or their
+history is anonymized. A deleted or missing category counts under **No category**
+at the end of the table. Names reflect the current category registry.
+The template counts transactions. One patron can contribute several transactions. Small groups can have
+a count of one. The category view omits individual dates and times.
 
 An open or returned loan contributes one checkout at the issuing desk on its
 recorded issue date. A returned loan also contributes one return at the
@@ -90,9 +100,9 @@ The template requires staff interface, Studio and circulation permissions.
 The assigned branch is checked in the read snapshot and again before delivery.
 There is no implicit access to all branches. **Download as CSV** runs the same
 bounded report with current permissions and additionally requires report export.
-This first operational template exposes only daily counts, branch and date.
-It does not expose event records, patrons, items, categories, saved definitions
-or a new source for staff SQL.
+The table, charts and CSV share the selected grouping and counts. The template
+exposes no individual event records, patron or item identifiers, saved definitions
+or new source for staff SQL.
 
 ## 2. Koha origins
 
