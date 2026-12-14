@@ -6,6 +6,50 @@ use rusqlite::Connection;
 use super::studio;
 
 #[test]
+fn subject_picker_pages_tied_headings_and_resolves_saved_ids() {
+    use elzevir_app::reports::catalog::{MembershipOperand, SubjectLookup};
+
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE subjects(id INTEGER PRIMARY KEY, heading TEXT NOT NULL);
+         CREATE INDEX subjects_by_heading ON subjects(heading COLLATE NOCASE);
+         WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<9)
+         INSERT INTO subjects SELECT i,'Art%_Theory' FROM seq;
+         INSERT INTO subjects VALUES (10,'ArtXYZ'),(9007199254740993,'art%_Zoo');",
+    )
+    .unwrap();
+    let search = |after| {
+        studio::subject_choices(
+            &db,
+            SubjectLookup::Prefix {
+                prefix: "art%_".into(),
+                after,
+            },
+        )
+        .unwrap()
+    };
+    let first = search(None);
+    assert_eq!(first.subjects.len(), 8);
+    assert!(first.more);
+    assert_eq!(first.subjects[7].id, "8");
+    let next = search(Some(8));
+    assert!(!next.more);
+    assert_eq!(next.subjects.len(), 2);
+    assert_eq!(next.subjects[0].id, "9");
+    assert_eq!(next.subjects[1].id, "9007199254740993");
+    assert!(search(Some(100)).subjects.is_empty());
+    let saved = studio::subject_choices(
+        &db,
+        SubjectLookup::Selected(
+            MembershipOperand::parse(":value, 9007199254740993, 100, 9007199254740993").unwrap(),
+        ),
+    )
+    .unwrap();
+    assert_eq!(saved.subjects.len(), 1);
+    assert_eq!(saved.subjects[0].heading, "art%_Zoo");
+}
+
+#[test]
 fn language_choices_keep_local_ids_and_only_public_vocabulary_names() {
     let db = Connection::open_in_memory().unwrap();
     db.execute_batch(

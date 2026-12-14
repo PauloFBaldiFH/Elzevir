@@ -79,6 +79,52 @@ try {
     await link.focus();
     await page.keyboard.press("Enter");
     const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + relation + " IDs", "i")});
+    if (relation === "subject") {
+      const path = base + "/equipe/relatorios/estudio/assuntos";
+      const find = page.getByRole("searchbox",{name:"Find a subject",exact:true});
+      const options = page.locator("#subject-1-results button");
+      const request = async control => {
+        const pending = page.waitForResponse(path);
+        await control.press("Enter");
+        const response = await pending;
+        assert.equal(response.status(),200);
+        assert.equal(response.headers()["cache-control"],"no-store");
+        return response.json();
+      };
+      const csrf = await page.locator('#report-editor input[name="csrf"]').inputValue();
+      const post = form => page.request.post(path,{form:{csrf,...form}});
+      assert.equal((await post({prefix:"Ad",csrf:"wrong"})).status(),403);
+      assert.equal((await post({prefix:"A"})).status(),400);
+      assert.equal((await post({ids:Array(17).fill("1").join(",")})).status(),400);
+      await find.fill("Ad");
+      let data = await request(find);
+      if (data.more) {
+        assert.equal(data.subjects.length,8);
+        const previous = new Set(data.subjects.map(s => s.id));
+        data = await request(page.getByRole("button",{name:"Next subjects",exact:true}));
+        assert.ok(data.subjects.length && data.subjects.every(s => !previous.has(s.id)));
+      }
+      if (data.subjects.length) {
+        const {heading,id} = data.subjects[0];
+        assert.match(id,/^[1-9][0-9]*$/);
+        assert.match(heading,/^ad/i);
+        const title = heading + " (#" + id + ")";
+        await page.getByRole("button",{name:title,exact:true}).waitFor();
+        assert.equal(await options.first().textContent(),title);
+        assert.ok(await options.first().evaluate(el => el === document.activeElement));
+        await page.keyboard.press("Enter");
+        assert.equal(await ids.inputValue(),id);
+        assert.ok(await find.evaluate(el => el === document.activeElement));
+        await page.locator("#studio-undo").press("Enter");
+        assert.equal(await ids.inputValue(),":value");
+        await page.locator("#studio-redo").press("Enter");
+        assert.equal(await ids.inputValue(),id);
+        await page.getByRole("button",{name:"Remove subject " + title,exact:true}).press("Enter");
+        assert.equal(await ids.inputValue(),":value");
+      } else {
+        await page.getByText("No other matching catalog subjects.",{exact:true}).waitFor();
+      }
+    }
     if (choices) {
       const response = await choices;
       assert.equal(response.status(),200);
@@ -140,6 +186,17 @@ try {
         const chart = page.getByRole("meter", {name:label, exact:true});
         assert.equal(Number(await chart.getAttribute("value")), body.rows.filter(row => row[3] === flag).length);
       }
+    }
+    if (name === "Works by subject") {
+      await page.locator('button[value="to_sql"]').click();
+      const query = page.locator("#studio-sql");
+      await query.fill((await query.inputValue()).replace("has_any_subject(work_id, 1, 2)",
+        "has_any_subject(work_id, 1) OR has_any_subject(work_id, 2)"));
+      const pending = page.waitForRequest(base + "/equipe/relatorios/estudio/assuntos");
+      await page.locator('button[value="to_blocks"]').click();
+      const params = new URLSearchParams((await pending).postData());
+      assert.equal(params.get("ids"), "1,2");
+      assert.equal(await ids.count(),2);
     }
     if (relation === "agent") {
       const apply = async label => {

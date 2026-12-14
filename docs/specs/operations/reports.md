@@ -197,8 +197,17 @@ The full-count chart groups assignments by this flag. Full JSON uses
 `full_work_subjects`. The source contains only integer identifiers and the flag.
 
 **Works by subject**, **Instances by Work subject** and **Items by Work subject**
-start with a membership filter.
-Enter a local catalog subject ID (`subjects.id`) in the integer parameter, or edit the filter to
+start with a membership filter. In **Find a subject**, type at least two
+characters from the beginning of a catalog heading and press Enter. The first
+matching button receives focus. Use Tab and Enter to select a subject or
+request the next eight matches. Repeat the search to start again. Matching
+ignores ASCII case and treats accents, percent signs and underscores literally.
+The list includes uncontrolled terms. Each button shows the heading (up to 256
+characters) and local ID to distinguish homonyms. A first selection replaces
+a lone `:value` and preserves a parameter in a mixed list. Removing the last
+selection restores `:value`. Only IDs enter the definition.
+
+You can also enter a local catalog subject ID (`subjects.id`) in the integer parameter, or edit the filter to
 list IDs separated by commas. A list can also include `:value`. Literal IDs
 are saved with the report. There are up to 16 operands per list and 16 distinct
 operands per query. Matching any selected ID includes the parent once, even

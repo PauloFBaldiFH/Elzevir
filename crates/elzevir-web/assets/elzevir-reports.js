@@ -142,15 +142,16 @@
     choices.sort((a,b) => order.compare(a.title,b.title));
     return {choices, limit:data.limit};
   }
-  async function languagePicker(region, input, position, update) {
+  function operandPicker(region, input, position, update, kind) {
     const search = node("input");
     search.type = "search";
     search.autocomplete = "off";
-    search.maxLength = 80;
-    search.id = "language-" + position;
-    const caption = node("label", label("findLanguage") + " ");
+    search.maxLength = kind === "language" ? 80 : 128;
+    search.id = kind + "-" + position;
+    const name = kind === "language" ? "Language" : "Subject";
+    const caption = node("label", label("find" + name) + " ");
     caption.append(search);
-    const hint = node("p", label("languageHint"));
+    const hint = node("p", label(kind + "Hint"));
     hint.className = "form-hint";
     hint.id = search.id + "-hint";
     search.setAttribute("aria-describedby", hint.id);
@@ -160,6 +161,41 @@
     search.setAttribute("aria-controls", results.id);
     status.setAttribute("role", "status");
     region.append(selected, caption, hint, results, status);
+    // Keep SQLite IDs as decimal strings even beyond Number.MAX_SAFE_INTEGER.
+    const ids = () => input.value.split(",").map(s => s.trim().replace(/^0+(?=\d+$)/, "")).filter(Boolean);
+    function commit(values, action, choice) {
+      change(() => update(values.join(", ") || ":value"), search.id);
+      document.getElementById("studio-status").textContent = label(action + name) + " · " + choice.title;
+    }
+    function showSelected(choices) {
+      const values = ids();
+      selected.replaceChildren();
+      for (const choice of choices) {
+        if (!values.includes(choice.id)) continue;
+        const remove = button(choice.title + " ×", () =>
+          commit(ids().filter(id => id !== choice.id), "removed", choice));
+        remove.setAttribute("aria-label", label("remove" + name) + " " + choice.title);
+        selected.append(remove);
+      }
+    }
+    function showMatches(matches, limit) {
+      const values = ids();
+      results.replaceChildren();
+      if (values.length >= limit) {
+        status.textContent = label(kind + "Limit");
+        return false;
+      }
+      const keep = values.length === 1 && values[0] === ":value" ? [] : values;
+      for (const choice of matches) {
+        results.append(button(choice.title, () => commit([...keep, choice.id], "added", choice)));
+      }
+      return true;
+    }
+    const picker = {search, results, status, ids, showSelected, showMatches};
+    if (kind === "language") languagePicker(region, input, picker);
+    else subjectPicker(region, input, picker);
+  }
+  async function languagePicker(region, input, {search, results, status, ids, showSelected, showMatches}) {
     search.addEventListener("keydown", event => {
       if (event.key !== "Enter" || event.isComposing) return;
       event.preventDefault();
@@ -176,40 +212,105 @@
       return;
     }
     if (!region.isConnected) return;
-    function commit(ids, action, choice) {
-      change(() => update(ids.join(", ") || ":value"), search.id);
-      document.getElementById("studio-status").textContent = label(action) + " · " + choice.title;
-    }
     function refresh() {
-      // Keep IDs as decimal strings, including IDs beyond Number.MAX_SAFE_INTEGER.
-      const ids = input.value.split(",").map(s => s.trim().replace(/^0+(?=\d+$)/, "")).filter(Boolean);
+      const values = ids();
       const term = normalize(search.value);
       const matches = [];
-      selected.replaceChildren();
+      showSelected(data.choices);
       for (const choice of data.choices) {
-        if (ids.includes(choice.id)) {
-          const remove = button(choice.title + " ×", () =>
-            commit(ids.filter(id => id !== choice.id), "removedLanguage", choice));
-          remove.setAttribute("aria-label", label("removeLanguage") + " " + choice.title);
-          selected.append(remove);
-        } else if (choice.code === term) matches.unshift(choice);
+        if (values.includes(choice.id)) continue;
+        if (choice.code === term) matches.unshift(choice);
         else if (choice.search.includes(term)) matches.push(choice);
       }
-      results.replaceChildren();
-      if (ids.length >= data.limit) {
-        status.textContent = label("languageLimit");
-        return;
-      }
-      const keep = ids.length === 1 && ids[0] === ":value" ? [] : ids;
-      for (const choice of matches.slice(0, 8)) {
-        results.append(button(choice.title, () => commit([...keep, choice.id], "addedLanguage", choice)));
-      }
+      if (!showMatches(matches.slice(0, 8), data.limit)) return;
       status.textContent = matches.length > 8 ? label("moreLanguages")
         : !matches.length && (term || !data.choices.length) ? label("noLanguage") : "";
     }
     search.addEventListener("input", refresh);
     input.addEventListener("input", refresh);
     refresh();
+  }
+  async function loadSubjects(query) {
+    const response = await fetch("/equipe/relatorios/estudio/assuntos", {
+      method:"POST", cache:"no-store",
+      body:new URLSearchParams({csrf:form.elements.csrf.value, ...query})
+    });
+    if (!response.ok) throw new Error();
+    const {subjects, more, limit} = await response.json();
+    const choices = subjects.map(({id, heading}) => ({id, title:heading + " (#" + id + ")"}));
+    return {choices, more, limit};
+  }
+  // A redraw builds every condition synchronously. Resolve the union of saved
+  // IDs once, without retaining headings across requests or competing for slots.
+  let subjectBatch;
+  function selectedSubjects(ids) {
+    if (!subjectBatch) {
+      const values = new Set();
+      const result = Promise.resolve().then(() => {
+        subjectBatch = undefined;
+        return loadSubjects({ids:[...values].join(",")});
+      });
+      subjectBatch = {values, result};
+    }
+    for (const id of ids) subjectBatch.values.add(id);
+    return subjectBatch.result;
+  }
+  function subjectPicker(region, input, {search, results, status, ids, showSelected, showMatches}) {
+    let request = 0;
+    function clear() {
+      request++;
+      results.replaceChildren();
+      status.textContent = "";
+    }
+    async function resolveSelected() {
+      const value = input.value;
+      const literals = ids().filter(id => /^[1-9]\d{0,18}$/.test(id));
+      if (!literals.length) return;
+      try {
+        const data = await selectedSubjects(literals);
+        if (region.isConnected && input.value === value) showSelected(data.choices);
+      } catch {
+        if (input.value === value && !status.textContent) status.textContent = label("subjectUnavailable");
+      }
+    }
+    async function lookup(after) {
+      const prefix = search.value.trim();
+      if ([...prefix].length < 2) {
+        status.textContent = label("subjectHint");
+        search.focus();
+        return;
+      }
+      const current = ++request;
+      const origin = document.activeElement;
+      status.textContent = label("loadingSubjects");
+      try {
+        const data = await loadSubjects(after ? {prefix, after} : {prefix});
+        if (current !== request || !region.isConnected) return;
+        const focus = document.activeElement === origin;
+        const values = ids();
+        const matches = data.choices.filter(choice => !values.includes(choice.id));
+        if (showMatches(matches, data.limit)) {
+          if (data.more) {
+            const last = data.choices.at(-1).id;
+            results.append(button(label("nextSubjects"), () => lookup(last)));
+          }
+          status.textContent = results.childElementCount ? "" : label("noSubject");
+        }
+        if (focus) (results.querySelector("button") || search).focus();
+      } catch {
+        if (current === request) status.textContent = label("subjectUnavailable");
+      }
+    }
+    results.before(button(label("searchSubjects"), () => lookup()));
+    search.addEventListener("keydown", event => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      lookup();
+    });
+    search.addEventListener("input", clear);
+    input.addEventListener("input", () => { clear(); showSelected([]); });
+    input.addEventListener("change", resolveSelected);
+    resolveSelected();
   }
   function socket(tree, path, set, remove) {
     const region = node("div");
@@ -256,8 +357,9 @@
       input.type = "text";
       input.maxLength = 384;
       input.value = arg;
-      if (ops.get(op).dataset.idField === "language_id") {
-        languagePicker(region, input, position, value => set({[op]:value}));
+      const field = ops.get(op).dataset.idField;
+      if (field === "language_id" || field === "subject_id") {
+        operandPicker(region, input, position, value => set({[op]:value}), field.split("_")[0]);
       }
       const caption = node("label", idsLabel(op) + " ");
       caption.append(input);

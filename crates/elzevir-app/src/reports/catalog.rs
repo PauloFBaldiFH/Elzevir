@@ -529,6 +529,36 @@ impl WorkRelation {
     }
 }
 
+/// Fixed catalog reads for the Work subject filter.
+pub enum SubjectLookup {
+    /// Continue after the last displayed subject in heading and ID order.
+    Prefix {
+        /// Literal start of a catalog heading.
+        prefix: String,
+        /// Local ID of the last result, absent on the first page.
+        after: Option<i64>,
+    },
+    /// Resolve only the literal IDs in an existing filter.
+    Selected(Vec<MembershipOperand>),
+}
+
+/// A local subject for display in the block editor only.
+#[derive(Debug, Serialize)]
+pub struct SubjectChoice {
+    /// Decimal text preserves the full SQLite ID in the browser.
+    pub id: String,
+    /// Bounded catalog heading, which need not be unique.
+    pub heading: String,
+}
+
+/// A bounded group of subject choices.
+pub struct SubjectPage {
+    /// Matches for the requested prefix or saved IDs.
+    pub subjects: Vec<SubjectChoice>,
+    /// Another matching heading follows the last result.
+    pub more: bool,
+}
+
 /// Public vocabulary data for choosing a local language operand in the editor.
 #[derive(Debug, Serialize)]
 pub struct LanguageChoice {
