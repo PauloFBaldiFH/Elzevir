@@ -28,9 +28,9 @@ impl Period {
         (from <= to).then_some(Self { from, to })
     }
 
-    /// The Studio daily table covers at most 366 inclusive calendar days.
+    /// The Studio circulation report covers at most 366 inclusive calendar days.
     #[must_use]
-    pub fn fits_daily_table(self) -> bool {
+    pub fn fits_studio_circulation(self) -> bool {
         use jiff::ToSpan;
         self.from.year() > 0
             && self.from <= self.to
@@ -120,16 +120,17 @@ pub trait ReportReader: Send + Sync {
         operator: crate::staff::StaffId,
     ) -> Result<Vec<(BranchId, String)>, ReportError>;
 
-    /// Daily totals for an authorized desk, or no result for a refused request.
+    /// Grouped totals for an authorized desk, or no result for a refused request.
     ///
     /// # Errors
     /// On storage failure or interruption.
-    fn circulation_days(
+    fn circulation_totals(
         &self,
         operator: crate::staff::StaffId,
         branch: BranchId,
         period: Period,
-    ) -> Result<Option<Vec<catalog::CirculationDay>>, ReportError>;
+        grouping: catalog::CirculationGrouping,
+    ) -> Result<Option<Vec<catalog::CirculationRow>>, ReportError>;
 
     /// Reads up to 51 open loans after the cursor for the current operator's assigned branches.
     ///
@@ -280,28 +281,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn daily_table_includes_a_full_leap_year() {
+    fn studio_circulation_includes_a_full_leap_year() {
         let from = date(2024, 1, 1);
         assert!(
             Period {
                 from,
                 to: date(2024, 12, 31)
             }
-            .fits_daily_table()
+            .fits_studio_circulation()
         );
         assert!(
             !Period {
                 from,
                 to: date(2025, 1, 1)
             }
-            .fits_daily_table()
+            .fits_studio_circulation()
         );
         assert!(
             !Period {
                 from,
                 to: date(2023, 12, 31)
             }
-            .fits_daily_table()
+            .fits_studio_circulation()
         );
     }
 

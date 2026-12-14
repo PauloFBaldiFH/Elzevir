@@ -14,14 +14,19 @@
 </select></label>
 <label>{{ t.get("reports-from") }} <input type="date" name="from" value="{{ dates.0 }}" required></label>
 <label>{{ t.get("reports-to") }} <input type="date" name="to" value="{{ dates.1 }}" required></label>
+<label>{{ t.get("studio-circulation-grouping") }} <select name="grouping" aria-describedby="category-hint">
+<option value="day"{% if !by_category %} selected{% endif %}>{{ t.get("studio-circulation-day") }}</option>
+<option value="category"{% if by_category %} selected{% endif %}>{{ t.get("studio-circulation-category") }}</option>
+</select></label>
 <button name="format" value="html">{{ t.get("reports-show") }}</button>
 {% if can_export %}<button name="format" value="csv">{{ t.get("reports-csv") }}</button>{% endif %}
 </form>
+<p class="form-hint" id="category-hint">{{ t.get("studio-circulation-category-hint") }}</p>
 {% endif %}
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(table) = table %}
 <section class="report-result" aria-labelledby="circulation-result">
-<h2 id="circulation-result">{{ t.get("studio-circulation-results") }} · {{ dates.0 }} – {{ dates.1 }}</h2>
+<h2 id="circulation-result">{% if by_category %}{{ t.get("studio-circulation-category-results") }}{% else %}{{ t.get("studio-circulation-results") }}{% endif %} · {{ dates.0 }} – {{ dates.1 }}</h2>
 {% include "report_table.html" %}
 </section>
 {% endif %}

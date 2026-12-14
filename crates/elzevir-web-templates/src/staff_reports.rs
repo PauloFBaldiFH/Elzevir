@@ -72,7 +72,7 @@ pub struct ReportTable {
     pub rows: Vec<Vec<String>>,
 }
 
-/// Daily checkout and return totals for one assigned desk.
+/// Checkout and return totals for one assigned desk.
 #[derive(Template)]
 #[template(path = "studio_circulation.html")]
 pub struct StudioCirculation<'a> {
@@ -88,7 +88,9 @@ pub struct StudioCirculation<'a> {
     pub dates: (String, String),
     /// Localized validation error key.
     pub refused: Option<&'static str>,
-    /// Daily counts and the total, after a successful run.
+    /// Whether the operator selected patron categories instead of local dates.
+    pub by_category: bool,
+    /// Grouped counts and the total, after a successful run.
     pub table: Option<ReportTable>,
     /// Whether CSV is available.
     pub can_export: bool,

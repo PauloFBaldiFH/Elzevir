@@ -44,8 +44,8 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
         "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login IN ('cir','cat');
          INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
          INSERT INTO report_branch_grants SELECT id,1 FROM staff_accounts WHERE login='cir';
-         INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at)
-         VALUES (1,2,'2026-03-02','2026-03-09',0,1,'2026-03-09T23:59:00-03:00');",
+         INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at,category_id)
+         VALUES (1,2,'2026-03-02','2026-03-09',0,1,'2026-03-09T23:59:00-03:00',1);",
     ).unwrap();
     let (_server, address) = start(data.path());
     let path = "/equipe/relatorios/estudio/circulacao";
@@ -67,6 +67,9 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
         )
     };
     let export = || post(1, "2026-03-09", "csv", token);
+    let categories = || post(1, "2026-03-09", "csv&grouping=category", token);
+    assert_status(&post(1, "2026-03-09", "csv&grouping=patron", token), 422);
+    assert_status(&post(2, "2026-03-09", "csv&grouping=category", token), 403);
     assert_status(&post(2, "2026-03-09", "csv", token), 403);
     assert_status(&post(1, "2026-03-09", "html", "wrong"), 403);
     for end in ["invalid", "2026-03-01", "2027-03-03"] {
@@ -77,18 +80,31 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
     assert!(csv.contains("cache-control: no-store"));
     assert!(csv.ends_with("2026-03-09,Biblioteca Central,0,1\r\nTotal,Biblioteca Central,0,1\r\n"));
     assert!(!csv.contains("23:59") && !csv.contains("Silva"));
+    let grouped = categories();
+    assert_status(&grouped, 200);
+    assert!(grouped.contains("relatorio-circulacao-categorias.csv"));
+    assert!(
+        grouped.ends_with("Estudante,Biblioteca Central,0,1\r\nTotal,Biblioteca Central,0,1\r\n")
+    );
+    assert!(!grouped.contains("2026-03") && !grouped.contains("Silva"));
+    let page = post(1, "2026-03-09", "html&grouping=category", token);
+    assert_status(&page, 200);
+    assert!(page.contains(r#"value="category" selected"#));
+    assert!(page.contains("<td>Estudante</td><td>Biblioteca Central</td><td>0</td><td>1</td>"));
     db.execute(
         "DELETE FROM staff_permissions WHERE permission='report_export'",
         [],
     )
     .unwrap();
     assert_status(&export(), 403);
+    assert_status(&categories(), 403);
     let html = post(1, "2026-03-09", "html", token);
     assert_status(&html, 200);
     assert!(html.contains("<td>2026-03-09</td><td>Biblioteca Central</td><td>0</td><td>1</td>"));
     db.execute_batch("INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
                       DELETE FROM report_branch_grants;").unwrap();
     assert_status(&export(), 403);
+    assert_status(&categories(), 403);
     assert_status(&post(1, "2026-03-09", "html", token), 403);
     assert!(!get(&cir).contains("name=\"branch\""));
 }
