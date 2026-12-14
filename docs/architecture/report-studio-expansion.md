@@ -68,6 +68,8 @@ The five integer fields of `inventory_v1` form a released contract with one row 
 
    **Patron population.** Reuse the institutional patrons query for a single authorized home branch. Count current registrations by current category, excluding anonymized patrons before grouping. Compare the last checkout date with an inclusive threshold without joining loan history. Share the typed measures, table, charts and CSV with the fixed report. Test institution isolation, revoked assignments, date boundaries and reconciliation with the fixed report. Keep patron records out of staff SQL and saved definitions.
 
+   **Compare assigned home branches.** Offer an explicit comparison in the patron template. Restrict the population to current grants in the read snapshot before counting, include assigned branches with zero registrations and reconcile each branch with its category rows. Recheck the complete list of branch IDs before delivery. Exercise revocation, reassignment and forged circulation requests. Do not infer institutional access from the absence of grants.
+
 5. **Publish acquisitions when the domain is available.** Follow the acquisitions phase in the project roadmap. Start with one supported question, such as ordered amount by fund, once actual orders, lines, funds, amount units and permissions exist. Use the same catalog and projection mechanism.
 
    **Acceptance test.** Two order lines of the same amount both contribute to the fund total and multiple related copies leave that total unchanged. Reconcile with the acquisitions ledger or an independent query, including cancellations according to that domain's rules. Verify institution and fund access for preview and download. [Project roadmap, phase 11](03-reconstruction-strategy.md)

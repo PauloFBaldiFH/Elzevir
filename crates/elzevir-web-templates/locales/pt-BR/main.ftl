@@ -2632,6 +2632,7 @@ studio-import-definition = Importar definição
 studio-definition-file = Definição de relatório (JSON, até 32 KiB)
 studio-templates = Modelos de relatório
 studio-patrons = Leitores cadastrados e ativos
+studio-patrons-compare = Comparar unidades atribuídas
 studio-patrons-hint = Cada leitor conta uma vez na unidade de origem e na categoria atuais. Leitores ativos fizeram pelo menos um empréstimo em qualquer unidade a partir da data escolhida. Cadastros anonimizados ficam de fora.
 studio-patrons-range = Escolha apenas a data inicial para a atividade dos leitores.
 studio-circulation = Empréstimos e devoluções

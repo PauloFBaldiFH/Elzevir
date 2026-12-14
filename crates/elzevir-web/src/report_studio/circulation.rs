@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
     CIRCULATION_MEASURES, CirculationGroup, CirculationGrouping, CirculationRow,
 };
-use elzevir_app::reports::{PatronsLine, Period, ReportError};
+use elzevir_app::reports::{BranchScope, PatronGroup, PatronsLine, Period, ReportError};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{I18n, ReportTable, StudioCirculation};
@@ -38,16 +38,29 @@ pub(super) enum Template {
 #[derive(Deserialize)]
 struct Filters {
     csrf: String,
-    branch: i64,
+    #[serde(deserialize_with = "selection")]
+    branch: BranchScope,
     from: String,
     to: Option<String>,
     grouping: Option<CirculationGrouping>,
     format: Format,
 }
 
+fn selection<'de, D: serde::Deserializer<'de>>(input: D) -> Result<BranchScope, D::Error> {
+    let value = String::deserialize(input)?;
+    if value == "assigned" {
+        Ok(BranchScope::Assigned)
+    } else {
+        value
+            .parse()
+            .map(|id| BranchScope::One(BranchId(id)))
+            .map_err(serde::de::Error::custom)
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Query {
-    Circulation(Period, CirculationGrouping),
+    Circulation(BranchId, Period, CirculationGrouping),
     Patrons(Date),
 }
 
@@ -57,18 +70,47 @@ enum Lines {
 }
 
 impl Lines {
-    fn table(&self, t: &I18n, branch: &str) -> (&'static str, ReportTable) {
-        match self {
-            Self::Patrons(rows) => ("leitores", patrons_table(t, rows)),
-            Self::Circulation(rows, grouping) => {
-                let filename = match grouping {
-                    CirculationGrouping::Day => "circulacao-diaria",
-                    CirculationGrouping::Category => "circulacao-categorias",
+    fn table(
+        &self,
+        t: &I18n,
+        scope: BranchScope,
+        current: &[(BranchId, String)],
+    ) -> Option<(&'static str, ReportTable)> {
+        match scope {
+            BranchScope::Assigned => {
+                let Self::Patrons(rows) = self else {
+                    return None;
                 };
-                (filename, grouped_table(t, branch, *grouping, rows))
+                if !same_assignments(rows, current) {
+                    return None;
+                }
+                Some(("leitores-unidades", patrons_table(t, rows)))
+            }
+            BranchScope::One(id) => {
+                let (_, branch) = current.iter().find(|(key, _)| *key == id)?;
+                Some(match self {
+                    Self::Patrons(rows) => ("leitores", patrons_table(t, rows)),
+                    Self::Circulation(rows, grouping) => {
+                        let filename = match grouping {
+                            CirculationGrouping::Day => "circulacao-diaria",
+                            CirculationGrouping::Category => "circulacao-categorias",
+                        };
+                        (filename, grouped_table(t, branch, *grouping, rows))
+                    }
+                })
             }
         }
     }
+}
+
+// Both queries order by branch name and ID, including homes with zero patrons.
+fn same_assignments(rows: &[PatronsLine], current: &[(BranchId, String)]) -> bool {
+    !current.is_empty()
+        && rows.len() == current.len()
+        && rows
+            .iter()
+            .zip(current)
+            .all(|(row, (id, name))| row.group == PatronGroup::Home(*id) && row.branch == *name)
 }
 
 impl Template {
@@ -101,11 +143,15 @@ impl Filters {
             }
             Template::Patrons => Err("studio-patrons-range"),
             Template::Circulation => {
+                let BranchScope::One(branch) = self.branch else {
+                    return Err("studio-circulation-hint");
+                };
                 let to = day(self.to.as_deref().unwrap_or_default())?;
                 let period = Period::new(from, to).ok_or("reports-bad-period")?;
                 period
                     .fits_studio_circulation()
                     .then_some(Query::Circulation(
+                        branch,
                         period,
                         self.grouping.unwrap_or_default(),
                     ))
@@ -152,16 +198,18 @@ async fn page(
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
     let operator = account.id;
-    let branch = BranchId(input.as_ref().map_or(0, |f| f.branch));
+    let scope = input
+        .as_ref()
+        .map_or(BranchScope::One(BranchId(0)), |f| f.branch);
     let query = input.as_ref().map(|f| f.query(template)).transpose();
     let Ok(Ok((lines, branches))) = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let lines = match query {
-            Ok(Some(Query::Circulation(period, grouping))) => reader
+            Ok(Some(Query::Circulation(branch, period, grouping))) => reader
                 .circulation_totals(operator, branch, period, grouping)?
                 .map(|rows| Lines::Circulation(rows, grouping)),
             Ok(Some(Query::Patrons(since))) => reader
-                .patron_totals(operator, branch, since)?
+                .patron_totals(operator, scope, since)?
                 .map(Lines::Patrons),
             _ => None,
         };
@@ -179,18 +227,17 @@ async fn page(
         return StatusCode::FORBIDDEN.into_response();
     }
     let t = &state.inner.i18n;
-    let table = if input.is_some() {
-        let Some((_, name)) = branches.iter().find(|(id, _)| *id == branch) else {
+    let table = if let Ok(Some(_)) = query {
+        let Some((filename, table)) = lines
+            .as_ref()
+            .and_then(|rows| rows.table(t, scope, &branches))
+        else {
             return StatusCode::FORBIDDEN.into_response();
         };
-        if query.is_ok() && lines.is_none() {
-            return StatusCode::FORBIDDEN.into_response();
+        if export {
+            return csv(filename, &table);
         }
-        let result = lines.as_ref().map(|rows| rows.table(t, name));
-        if export && let Some((filename, table)) = &result {
-            return csv(filename, table);
-        }
-        result.map(|(_, table)| table)
+        Some(table)
     } else {
         None
     };
@@ -198,7 +245,10 @@ async fn page(
     let page = StudioCirculation {
         t,
         csrf: &session.csrf,
-        branch: branch.0,
+        branch: match scope {
+            BranchScope::One(id) => Some(id.0),
+            BranchScope::Assigned => None,
+        },
         from,
         period,
         table,
@@ -227,7 +277,7 @@ fn grouped_table(
         t,
         groups,
         &CIRCULATION_MEASURES,
-        [grouping.label(), "reports-branch"],
+        &[grouping.label(), "reports-branch"],
         |row| {
             let label = match &row.group {
                 CirculationGroup::Day(day) => day.to_string(),
@@ -237,6 +287,29 @@ fn grouped_table(
             };
             vec![label, branch.to_owned()]
         },
-        branch.to_owned(),
+        Some(branch.to_owned()),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn comparison_must_still_match_every_grant_before_delivery() {
+        let rows = [PatronsLine {
+            group: PatronGroup::Home(BranchId(1)),
+            branch: "East".into(),
+            patrons: 5,
+            active: 3,
+        }];
+        let east = (BranchId(1), "East".into());
+        assert!(same_assignments(&rows, std::slice::from_ref(&east)));
+        assert!(!same_assignments(&rows, &[]));
+        assert!(!same_assignments(&rows, &[(BranchId(2), "East".into())]));
+        assert!(!same_assignments(
+            &rows,
+            &[east, (BranchId(2), "West".into())]
+        ));
+    }
 }

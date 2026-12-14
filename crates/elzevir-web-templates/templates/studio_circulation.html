@@ -10,7 +10,8 @@
 <form method="post" class="studio-bar" aria-describedby="circulation-hint">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label>{{ t.get("reports-branch") }} <select name="branch" required>
-{% for (id, name) in branches %}<option value="{{ id }}"{% if *id == branch %} selected{% endif %}>{{ name }}</option>{% endfor %}
+{% for (id, name) in branches %}<option value="{{ id }}"{% if let Some(selected) = branch %}{% if id == selected %} selected{% endif %}{% endif %}>{{ name }}</option>{% endfor %}
+{% if period.is_none() %}<option value="assigned"{% if branch.is_none() %} selected{% endif %}>{{ t.get("studio-patrons-compare") }}</option>{% endif %}
 </select></label>
 {% if let Some((to, by_category)) = period %}
 <label>{{ t.get("reports-from") }} <input type="date" name="from" value="{{ from }}" required></label>
@@ -33,7 +34,7 @@
 <h2 id="circulation-result">
 {% if let Some((to, by_category)) = period %}
 {% if *by_category %}{{ t.get("studio-circulation-category-results") }}{% else %}{{ t.get("studio-circulation-results") }}{% endif %} · {{ from }} – {{ to }}
-{% else %}{{ t.get("reports-since") }} · {{ from }}{% endif %}
+{% else %}{% if branch.is_none() %}{{ t.get("studio-patrons-compare") }} · {% endif %}{{ t.get("reports-since") }} · {{ from }}{% endif %}
 </h2>
 {% include "report_table.html" %}
 </section>

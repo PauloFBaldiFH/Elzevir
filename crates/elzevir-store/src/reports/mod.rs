@@ -22,8 +22,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    CirculationLine, CollectionLine, OpenLoanLine, PatronsLine, Period, ReportError, ReportReader,
-    ReturnLine,
+    BranchScope, CirculationLine, CollectionLine, OpenLoanLine, PatronGroup, PatronsLine, Period,
+    ReportError, ReportReader, ReturnLine,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::labels::dewey_main_class;
@@ -58,13 +58,23 @@ const CIRCULATION: &str = "WITH counted (branch, category, issued, returned, use
      ORDER BY b.name, b.id, c.name IS NULL, c.name, c.id";
 
 /// Items 8 and 9: the patrons, and the ones whose latest checkout is on the day or after.
-const PATRONS: &str =
-    "SELECT b.name, c.name, count(*), count(*) FILTER (WHERE p.last_issued_on >= ?1)
-     FROM patrons p
-     JOIN branches b ON b.id = p.branch_id
-     JOIN patron_categories c ON c.id = p.category_id
-     WHERE p.anonymized_at IS NULL AND (?2 IS NULL OR p.branch_id=?2)
-     GROUP BY p.branch_id, p.category_id
+/// Only a comparison binds the operator. In that mode group by home alone
+/// and retain empty assigned homes without counting a synthetic registration.
+const PATRONS: &str = "WITH homes AS (
+         SELECT id, name FROM branches
+         WHERE (?2 IS NULL OR id=?2)
+           AND (?3 IS NULL OR id IN (SELECT branch_id FROM report_branch_grants WHERE staff_id=?3))
+     ), counts AS (
+         SELECT p.branch_id, CASE WHEN ?3 IS NULL THEN p.category_id END AS category,
+                count(*) AS registered, count(*) FILTER (WHERE p.last_issued_on >= ?1) AS active
+         FROM patrons p
+         WHERE p.anonymized_at IS NULL AND p.branch_id IN (SELECT id FROM homes)
+         GROUP BY p.branch_id, category
+     )
+     SELECT b.id, b.name, c.name, coalesce(n.registered,0), coalesce(n.active,0)
+     FROM homes b LEFT JOIN counts n ON n.branch_id=b.id
+     LEFT JOIN patron_categories c ON c.id=n.category
+     WHERE ?3 IS NOT NULL OR c.id IS NOT NULL
      ORDER BY b.name, b.id, c.name, c.id";
 
 /// Items 5 to 7: every Item not withdrawn, with its Instance and Work.
@@ -93,11 +103,11 @@ impl ReportReader for ElzevirStore {
     fn patron_totals(
         &self,
         operator: StaffId,
-        branch: BranchId,
+        scope: BranchScope,
         since: Date,
     ) -> Result<Option<Vec<PatronsLine>>, ReportError> {
         let mut reader = self.readers().export_reader().map_err(failed)?;
-        circulation::patron_totals(&mut reader, operator, branch, since).map_err(failed)
+        circulation::patron_totals(&mut reader, operator, scope, since).map_err(failed)
     }
 
     fn circulation_totals(
@@ -291,19 +301,28 @@ impl ReportReader for ElzevirStore {
     }
 }
 
-/// The institution-wide report binds NULL. Studio binds the authorized home branch.
+/// Only the fixed institutional report has no Studio scope.
 fn patron_lines(
     db: &Connection,
     since: Date,
-    home: Option<BranchId>,
+    studio: Option<(StaffId, BranchScope)>,
 ) -> rusqlite::Result<Vec<PatronsLine>> {
+    let (home, assigned) = match studio {
+        None => (None, None),
+        Some((_, BranchScope::One(id))) => (Some(id.0), None),
+        Some((operator, BranchScope::Assigned)) => (None, Some(operator.0)),
+    };
     let mut statement = db.prepare_cached(PATRONS)?;
-    let rows = statement.query_map(params![since.to_string(), home.map(|id| id.0)], |row| {
+    let rows = statement.query_map(params![since.to_string(), home, assigned], |row| {
         Ok(PatronsLine {
-            branch: row.get(0)?,
-            category: row.get(1)?,
-            patrons: count(row.get(2)?),
-            active: count(row.get(3)?),
+            branch: row.get(1)?,
+            group: if assigned.is_some() {
+                PatronGroup::Home(BranchId(row.get(0)?))
+            } else {
+                PatronGroup::Category(row.get(2)?)
+            },
+            patrons: count(row.get(3)?),
+            active: count(row.get(4)?),
         })
     })?;
     rows.collect()
