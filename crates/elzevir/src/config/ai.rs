@@ -8,16 +8,19 @@ use elzevir_ai::provider::{
     transport::{HttpsProvider, TransportError, valid_endpoint},
     valid_model,
 };
+use elzevir_app::ai_settings::CaptureSettings;
 use elzevir_store::ElzevirStore;
 use elzevir_web::AppState;
+use elzevir_web_templates::CaptureOption;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
 /// Optional provider profile. Credentials are resolved only at the process boundary.
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub(crate) struct Section {
+pub(crate) struct Profile {
     enabled: bool,
     provider: String,
     protocol: String,
@@ -28,7 +31,7 @@ pub(crate) struct Section {
     timeout_seconds: Option<u64>,
 }
 
-impl fmt::Debug for Section {
+impl fmt::Debug for Profile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("AI settings (redacted)")
     }
@@ -65,26 +68,108 @@ fn valid_destination(endpoint: &str) -> bool {
         && valid_endpoint(endpoint)
 }
 
+/// The host policy and its immutable public choices for one server lifetime.
+#[derive(Debug)]
+pub(crate) struct Section {
+    primary: Profile,
+    alternatives: Vec<Profile>,
+}
+
 impl Section {
-    /// Install optional staff readers before building the institution router.
-    /// A local setup failure must leave ordinary cataloging available.
+    pub(super) fn new(primary: Profile, alternatives: Vec<Profile>) -> Result<Self, String> {
+        if alternatives.len() > 8 {
+            return Err("too many AI profiles".into());
+        }
+        Ok(Self {
+            primary,
+            alternatives,
+        })
+    }
+
+    /// Attach only the selected approved reader. Keep the admin page available
+    /// even if the provider, credential or selected fingerprint is unavailable.
     pub(crate) fn attach(
         &self,
-        state: AppState,
+        mut state: AppState,
         store: &Arc<ElzevirStore>,
         instance: &str,
     ) -> AppState {
-        if !self.enabled || self.vision_model.is_none() {
-            return state;
+        let mut options = Vec::new();
+        let mut default = None;
+        let mut active = None;
+        if self.primary.enabled {
+            let profiles = std::iter::once(&self.primary).chain(&self.alternatives);
+            let mut available = Vec::new();
+            for (position, profile) in profiles.clone().enumerate() {
+                if !profile.enabled
+                    || profile.validate().is_err()
+                    || profiles
+                        .clone()
+                        .filter(|p| p.enabled && p.provider == profile.provider)
+                        .count()
+                        != 1
+                {
+                    continue;
+                }
+                let Some(vision) = &profile.vision_model else {
+                    continue;
+                };
+                let id = profile.fingerprint();
+                if position == 0 {
+                    default = Some(id.clone());
+                }
+                options.push(CaptureOption {
+                    id: id.clone(),
+                    provider: profile.provider.clone(),
+                    protocol: profile.protocol.clone(),
+                    vision: vision.clone(),
+                    text: profile.text_model.clone(),
+                    seconds: profile.timeout_seconds.unwrap_or(30),
+                });
+                available.push((id, profile));
+            }
+            let warn = || crate::logging::emit(instance, crate::logging::Event::CaptureUnavailable);
+            match store.selection() {
+                Ok(choice) => {
+                    if let Some(id) = choice.effective(default.as_deref()) {
+                        if let Some((_, profile)) = available.iter().find(|(key, _)| key == id)
+                            && let Ok(Some(provider)) = profile.resolve()
+                            && let Ok(configured) =
+                                provider.attach(state.clone(), Arc::clone(store))
+                        {
+                            state = configured;
+                            active = Some(id.to_owned());
+                        } else {
+                            warn();
+                        }
+                    } else if choice.revision == 0 && self.primary.vision_model.is_some() {
+                        warn();
+                    }
+                }
+                Err(_) => warn(),
+            }
         }
-        if let Ok(Some(provider)) = self.resolve()
-            && let Ok(configured) = provider.attach(state.clone(), Arc::clone(store))
-        {
-            return configured;
+        state.with_capture_settings(Arc::clone(store) as _, options, default, active)
+    }
+}
+
+impl Profile {
+    // Frame each variable-length field independently. A rotated key keeps the same profile.
+    fn fingerprint(&self) -> String {
+        let mut hash = Sha256::new();
+        for value in [
+            self.provider.as_str(),
+            self.protocol.as_str(),
+            self.endpoint.as_str(),
+            self.credential.as_str(),
+            self.vision_model.as_deref().unwrap_or_default(),
+            self.text_model.as_deref().unwrap_or_default(),
+        ] {
+            hash.update((value.len() as u64).to_be_bytes());
+            hash.update(value);
         }
-        // No provider details, environment names or storage errors in service logs.
-        crate::logging::emit(instance, crate::logging::Event::CaptureUnavailable);
-        state
+        hash.update(self.timeout_seconds.unwrap_or(30).to_be_bytes());
+        format!("{:x}", hash.finalize())
     }
 
     fn resolve(&self) -> Result<Option<CaptureProvider>, Failure> {
@@ -147,7 +232,7 @@ impl Section {
     }
 }
 
-fn read(directory: &Path) -> Result<Section, Failure> {
+fn read(directory: &Path) -> Result<Profile, Failure> {
     let path = directory.join("elzevir.toml");
     let text = super::read_limited(&path, super::MAX_CONFIG).map_err(|_| Failure::Configuration)?;
     let config = super::parse(text.as_deref().unwrap_or_default(), &path)
@@ -174,8 +259,8 @@ pub(crate) fn report(directory: &Path) -> Value {
 mod tests {
     use super::*;
 
-    fn profile() -> Section {
-        Section {
+    fn profile() -> Profile {
+        Profile {
             enabled: true,
             provider: "Example".into(),
             protocol: "chat-completions".into(),
@@ -211,7 +296,7 @@ mod tests {
             ));
         }
         for alias in ["", "a", "1", "KEY=other", "API-KEY", &"A".repeat(49)] {
-            let settings = Section {
+            let settings = Profile {
                 credential: alias.into(),
                 ..profile()
             };
@@ -221,32 +306,32 @@ mod tests {
             ));
         }
         for settings in [
-            Section {
+            Profile {
                 vision_model: None,
                 text_model: None,
                 ..profile()
             },
-            Section {
+            Profile {
                 provider: " ".into(),
                 ..profile()
             },
-            Section {
+            Profile {
                 protocol: "unknown".into(),
                 ..profile()
             },
-            Section {
+            Profile {
                 text_model: Some("bad\nname".into()),
                 ..profile()
             },
-            Section {
+            Profile {
                 vision_model: Some("x".repeat(257)),
                 ..profile()
             },
-            Section {
+            Profile {
                 timeout_seconds: Some(0),
                 ..profile()
             },
-            Section {
+            Profile {
                 timeout_seconds: Some(121),
                 ..profile()
             },
@@ -260,7 +345,7 @@ mod tests {
 
     #[test]
     fn a_different_host_pin_prevents_even_reading_the_key() {
-        let settings = Section {
+        let settings = Profile {
             text_model: Some("x".repeat(256)),
             timeout_seconds: Some(120),
             ..profile()

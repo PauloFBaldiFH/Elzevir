@@ -36,6 +36,7 @@ pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
     review_joint_catalog_selection,
 };
+mod ai_settings;
 mod authority_matching;
 mod authority_occurrences;
 mod backup;

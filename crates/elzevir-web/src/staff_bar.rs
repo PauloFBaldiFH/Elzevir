@@ -254,7 +254,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 30] = [
+const TOOLS: [LinkEntry; 31] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -380,6 +380,13 @@ const TOOLS: [LinkEntry; 30] = [
         "admin",
         Some("/equipe/admin/aparencia"),
         sets_appearance,
+    ),
+    link(
+        "ai-settings-title",
+        "tool-ai",
+        "admin",
+        Some("/equipe/admin/ia"),
+        crate::ai_settings::offered,
     ),
     link(
         "tool-catalog-settings",

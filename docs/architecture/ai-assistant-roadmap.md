@@ -417,3 +417,31 @@ The integration tests use the real executable, local staff sessions,
 a temporary database and a deliberately truncated image. The transport
 suite covers provider replies separately. Administrative configuration,
 usage review and optional operator-authorized live trials remain pending.
+
+### IA4 administrative selection of capture profiles
+
+At `1193d671`, #929 was merged and its required checks had passed. Main
+CI was running. The TUI changes in #241 and the card tests in #942 did
+not share the proposed paths. Incorporated #942 at `6a1b76c3`.
+Rechecked #943, #945 and #946. Waited for #944 at `7af826be` to keep
+vendor purchasing at migration 184. Integrated #947 and #948 at `2167dbd7`
+to preserve payment methods at 185. Integrated #954 at `c7b28dd3` to
+keep vendor contracts at 186 and rewind all four steps in tests.
+
+[Capture settings](../specs/catalog/ai-provider-formats.md#staff-administration-of-capture-profiles)
+let an administrator choose an approved provider and model combination
+or turn capture off for the next server start. The operator provisions
+free-text names, protocol, endpoint, timeout and credential alias. The
+browser lists public choices and never supplies a destination or key.
+Changing the destination, model or other profile setting invalidates an
+explicit selection. Rotating a key behind its existing host alias does
+not change that selection.
+
+The selection uses the existing writer, staff grants and audit log.
+The new command is internal. Generic command input cannot select a
+provider. Migration 187 adds an institution setting independent of the
+catalog digest. Existing installations keep the file default until an
+administrator saves. No external probe runs on the settings page.
+
+Usage review, per-institution budgets and optional provider tests remain
+separate. The service must restart before a changed selection takes effect.

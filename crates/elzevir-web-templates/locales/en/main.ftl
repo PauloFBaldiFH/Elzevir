@@ -4368,6 +4368,21 @@ suggest-sources = Search “{ $name }” in the authority sources
 authority-sources-close = Close the authority sources
 
 ## The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
+ai-settings-title = AI for cataloging
+ai-settings-current = In use now
+ai-settings-off = Disabled
+ai-settings-next = After the next server restart
+ai-settings-privacy = Staff can send photographs and, for suggestions, an ISBN to the selected provider. Check its privacy and retention policy before enabling capture.
+ai-settings-vision = Photographs
+ai-settings-text = Suggestions
+ai-settings-empty = No vision profiles available. Ask the server operator to configure a provider in elzevir.toml.
+ai-settings-missing = The saved profile changed or was removed. Choose another profile or disable capture.
+ai-settings-confirm = I confirm this choice will take effect after the server restarts.
+ai-settings-save = Save selection
+ai-settings-saved = Selection saved. Restart the server to apply it.
+ai-settings-stale = Another administrator saved a change. Reload the page and review your selection.
+ai-settings-invalid = Select an available option and confirm your choice.
+
 tool-catalog-settings = Catalog settings
 catalog-settings-title = Catalog settings
 catalog-settings-intro = How the catalog works for every staff member. Each change applies to the next save.

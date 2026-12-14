@@ -12,6 +12,7 @@ pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
+mod ai_settings;
 mod appearance;
 mod board;
 mod catalog_settings;
@@ -91,6 +92,7 @@ mod staff_vendors;
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
+pub use ai_settings::{CaptureOption, StaffCaptureSettings};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{BarcodeFormatChoice, StaffCatalogSettings};

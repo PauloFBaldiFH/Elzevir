@@ -219,3 +219,45 @@ session, cataloguing permission and CSRF token can start a reading. The
 existing privacy notice, image limits, review and approval rules apply.
 Missing-field suggestions require a text model and their own staff action.
 An unavailable or failed exchange leaves manual cataloging usable.
+
+### Staff administration of capture profiles
+
+An administrator opens `/equipe/admin/ia` from the staff tools menu and
+chooses a complete vision and optional text profile or turns capture off.
+The page shows the running profile separately from the choice for the next
+server start. Changes require explicit confirmation, the current CSRF token
+and the version displayed on the page. A stale edit loses with HTTP 409.
+No call goes to a provider when opening or saving this page.
+
+The operator provisions the default `[ai]` as above. To offer more choices,
+append up to eight `[[ai_profiles]]` tables in the same file, each with
+the same fields and its own distinct provider label. For example, to offer
+a second model pair on the same host, append the following.
+
+```toml
+[[ai_profiles]]
+enabled = true
+provider = "Library gateway (alternate)"
+protocol = "chat-completions"
+endpoint = "https://gateway.example.org/v1/chat/completions"
+credential = "CATALOG"
+vision_model = "alternate-vision"
+text_model = "alternate-text"
+timeout_seconds = 45
+```
+
+The main `enabled` flag is a host veto. Only enabled, structurally valid
+vision profiles are offered. The browser receives the public labels, models,
+protocol and timeout. URLs, credential aliases and credentials remain on
+the host. Resolve the pin and credential only for the selected profile at
+startup. The offline diagnostic continues to check the file default and
+never opens the database.
+
+Until the first save, use the original file default. Persist only the
+selection fingerprint or an explicit off choice and a revision through the
+institution writer. Audit the actor, change and expected revision. Bind
+the fingerprint to all profile settings except the secret itself. A missing
+or changed selection disables capture until reviewed, including after a
+restore. Never fall back to another destination. Restart is required for
+all changes, including turning capture off. Existing reviews follow the
+normal session lifecycle.

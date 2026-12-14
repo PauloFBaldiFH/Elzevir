@@ -975,6 +975,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("vendor_purchasing.sql"),
     include_str!("payment_methods.sql"),
     include_str!("vendor_contracts.sql"),
+    include_str!("ai_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.
