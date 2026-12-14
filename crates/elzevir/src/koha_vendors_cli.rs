@@ -27,6 +27,8 @@ pub(crate) struct VendorsDone {
     pub(crate) currencies_left: usize,
     /// Payment methods added to the library's list.
     pub(crate) methods_added: usize,
+    /// Contracts brought (item 25.6).
+    pub(crate) contracts: usize,
 }
 
 /// The vendors, one command each, before the serial subscriptions that name them.
@@ -50,6 +52,7 @@ pub(crate) fn migrate(
         };
         done.currencies_left += fitted.currencies_left;
         done.methods_added += fitted.methods_added;
+        done.contracts += fitted.contracts_added;
         if again {
             done.again += 1;
             done.filled += usize::from(fitted.filled);
@@ -87,6 +90,31 @@ fn acquisitions_counts(done: &VendorsDone, read: &VendorsRead) -> Vec<(usize, &'
             "list or invoice currencies the currency switch did not bring or archived, left empty",
         ),
         (done.methods_added, "payment methods added to the list"),
+        (done.contracts, "contracts brought"),
+        (
+            read.contracts.names_cut,
+            "contract names cut to 50 characters",
+        ),
+        (
+            read.contracts.names_given,
+            "contracts without a name, named Contract and their Koha number",
+        ),
+        (
+            read.contracts.descriptions_cut,
+            "contract descriptions cut to 2,000 characters",
+        ),
+        (
+            read.contracts.days_given,
+            "contracts with one day missing, given the other",
+        ),
+        (
+            read.contracts.ends_moved,
+            "contracts ending before they start, ended on their start day",
+        ),
+        (
+            read.contracts.orphan,
+            "contracts whose vendor is not in the dump, left out",
+        ),
         (
             fitted.texts_cut,
             "addresses, phones, websites, account numbers and types cut to their limit",
@@ -185,6 +213,14 @@ pub(crate) fn report(done: &VendorsDone, read: &VendorsRead) -> String {
             text,
             "contact addresses not accepted, left off: {emails}, of vendors {}",
             numbers(read.emails_left.keys().copied())
+        )
+        .unwrap_or_default();
+    }
+    if !read.contracts.without_days.is_empty() {
+        writeln!(
+            text,
+            "contracts without a start or end day, left out: {}",
+            numbers(read.contracts.without_days.iter().copied())
         )
         .unwrap_or_default();
     }

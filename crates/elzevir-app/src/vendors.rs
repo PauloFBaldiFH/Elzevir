@@ -312,6 +312,8 @@ pub struct VendorSwitched {
     pub currencies_left: usize,
     /// Payment methods added to the library's list.
     pub methods_added: usize,
+    /// Contracts brought (item 25.6).
+    pub contracts_added: usize,
     /// For a vendor an earlier switch brought: whether Koha filled empty fields.
     pub filled: bool,
     /// For such a vendor: Koha contacts with a fax or acquisitions flags, whose contacts

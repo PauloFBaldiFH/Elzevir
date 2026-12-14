@@ -104,6 +104,14 @@ pub(crate) fn delete(
     if changed == 0 {
         return Err(refused(VendorChangeRefusal::UnknownContract(id)));
     }
+    // Its Koha number goes too, so a contract that later takes the same row number is not
+    // taken for it (item 25.6).
+    connection
+        .execute(
+            "DELETE FROM koha_keys WHERE kind = ?1 AND local_id = ?2",
+            params![crate::koha_vendors::CONTRACT_KEY, id.0],
+        )
+        .map_err(storage)?;
     Ok(VendorOutput::ContractDeleted(id))
 }
 
