@@ -60,8 +60,8 @@ elzevir staff report-branch --data-dir ./data --login ana --branch 2
 elzevir staff report-branch --data-dir ./data --login ana --branch 2 --revoke
 ```
 
-Repeat the grant command for each authorized branch. Assignments apply only to
-individual loan reports. The existing aggregate reports retain their institution-wide scope.
+Repeat the grant command for each authorized branch. Assignments apply to individual loan reports and the Studio circulation template.
+The three fixed aggregate reports retain their institution-wide scope.
 
 ### Daily returns
 
@@ -72,6 +72,27 @@ timestamp for each return. For a cross-branch return, access follows the receivi
 desk. Each page checks current permissions and branch assignments, and displays
 up to 50 returns in return-record ID order. Returns remain countable after
 anonymization. The report never reads the patron ID.
+
+### Daily circulation in Report Studio
+
+Open **Report templates** and choose **Daily checkouts and returns**. Choose one
+assigned branch and an inclusive period of up to 366 days. The form defaults to
+the start of the current month through today in the institution's time zone.
+Each active local day has one row, followed by a period total. A period without
+activity has zero totals. An invalid or reversed range is refused.
+
+An open or returned loan contributes one checkout at the issuing desk on its
+recorded issue date. A returned loan also contributes one return at the
+receiving desk on its recorded return date, even after anonymization. Use the
+date in the recorded offset. Renewals and in-house uses add no events.
+
+The template requires staff interface, Studio and circulation permissions.
+The assigned branch is checked in the read snapshot and again before delivery.
+There is no implicit access to all branches. **Download as CSV** runs the same
+bounded report with current permissions and additionally requires report export.
+This first operational template exposes only daily counts, branch and date.
+It does not expose event records, patrons, items, categories, saved definitions
+or a new source for staff SQL.
 
 ## 2. Koha origins
 

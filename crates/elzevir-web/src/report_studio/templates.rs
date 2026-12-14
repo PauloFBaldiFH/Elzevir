@@ -77,6 +77,7 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
     let page = elzevir_web_templates::ReportTemplates {
         t: &state.inner.i18n,
         branches,
+        circulation: account.permissions.contains(&Permission::Circulation),
         can_sql: account.permissions.contains(&Permission::ReportSql),
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()

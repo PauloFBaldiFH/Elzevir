@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
+mod circulation;
 pub(crate) mod library;
 #[cfg(test)]
 mod population_tests;
@@ -10,7 +11,7 @@ mod subject_tests;
 use elzevir_app::authority_search::AuthorityClass;
 #[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
-use elzevir_app::reports::catalog::{HeadingLookup, HeadingPage};
+use elzevir_app::reports::catalog::{CirculationDay, HeadingLookup, HeadingPage};
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
 use elzevir_app::staff::StaffId;
@@ -22,6 +23,7 @@ use elzevir_app::reports::{
     CirculationLine, CollectionLine, OpenLoanLine, PatronsLine, Period, ReportError, ReportReader,
     ReturnLine,
 };
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::labels::dewey_main_class;
 use jiff::civil::Date;
 use rusqlite::{Connection, params};
@@ -75,6 +77,25 @@ fn count(value: i64) -> u64 {
 }
 
 impl ReportReader for ElzevirStore {
+    fn circulation_branches(
+        &self,
+        operator: StaffId,
+    ) -> Result<Vec<(BranchId, String)>, ReportError> {
+        self.readers()
+            .read(|db| circulation::branches(db, operator))
+            .map_err(failed)
+    }
+
+    fn circulation_days(
+        &self,
+        operator: StaffId,
+        branch: BranchId,
+        period: Period,
+    ) -> Result<Option<Vec<CirculationDay>>, ReportError> {
+        let mut reader = self.readers().export_reader().map_err(failed)?;
+        circulation::days(&mut reader, operator, branch, period).map_err(failed)
+    }
+
     fn open_loans(
         &self,
         operator: StaffId,

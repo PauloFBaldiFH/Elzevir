@@ -1,9 +1,41 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Versioned analytical vocabulary for inventory reporting. Each source declares its row key.
+//! Typed analytical vocabulary for reporting. Each source declares its row key.
 
 use serde::{Deserialize, Serialize};
 
 use super::studio::Predicate;
+
+/// One active local day for a single authorized branch. No event identifiers
+/// enter the Studio result. The branch is fixed for the entire run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CirculationDay {
+    /// Day in the recorded offset of each event.
+    pub day: jiff::civil::Date,
+    /// Open and completed loans issued at this desk.
+    pub checkouts: u64,
+    /// Loans received at this desk, including anonymized returns.
+    pub returns: u64,
+}
+
+/// A daily count shared by the table, charts, totals and CSV.
+pub struct CirculationMeasure {
+    /// Translation key for the column and chart.
+    pub label: &'static str,
+    /// Count at the chosen branch on this day.
+    pub value: fn(&CirculationDay) -> u64,
+}
+
+/// Published daily measures in presentation order.
+pub const CIRCULATION_MEASURES: [CirculationMeasure; 2] = [
+    CirculationMeasure {
+        label: "reports-checkouts",
+        value: |d| d.checkouts,
+    },
+    CirculationMeasure {
+        label: "reports-returns",
+        value: |d| d.returns,
+    },
+];
 
 /// Public name of the isolated Item projection.
 pub const INVENTORY_SOURCE: &str = "inventory_v1";

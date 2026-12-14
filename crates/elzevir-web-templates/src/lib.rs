@@ -220,7 +220,7 @@ pub use staff_record_form::{
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
-    ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
+    ReportTemplates, SourceCounts, StaffReports, StudioCirculation, StudioResult, StudioScope,
 };
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
@@ -1074,6 +1074,8 @@ mod tests {
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
+            include_str!("../templates/studio_circulation.html"),
+            include_str!("../templates/report_table.html"),
             include_str!("../templates/open_loans.html"),
             include_str!("../templates/daily_returns.html"),
             include_str!("../templates/staff_patrons.html"),

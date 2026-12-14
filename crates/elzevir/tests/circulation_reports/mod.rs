@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use super::{SocketAddr, assert_status, csrf, library, request, sign_in, start, stock};
+
+pub(super) fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr, cir: &str) {
+    // Return 1 was issued locally and received elsewhere. Every other item came back here.
+    // These historical rows have no retained patron link.
+    db.execute_batch("INSERT INTO returned_loans
+            (id,item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at)
+        SELECT id,id,CASE WHEN id=1 THEN 1 ELSE 2 END,'2026-03-02','2026-03-09',0,
+            CASE WHEN id=1 THEN 2 ELSE 1 END,'2026-03-09T23:59:00-03:00[America/Sao_Paulo]'
+        FROM items;
+        INSERT INTO returned_loans
+            (id,item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at)
+        VALUES (53,1,2,'2026-03-02','2026-03-09',0,1,'2026-03-10T00:00:00-03:00[America/Sao_Paulo]')").unwrap();
+    let path = "/equipe/relatorios/devolucoes";
+    let get =
+        |cookie: &str, query: &str| request(address, "GET", &format!("{path}{query}"), cookie, "");
+    assert!(request(address, "GET", "/equipe/relatorios", cir, "").contains(path));
+    assert_status(&get("", ""), 303);
+    assert_status(&get(&sign_in(address, "cat"), ""), 403);
+    let first = get(cir, "?day=2026-03-09");
+    assert_status(&first, 200);
+    assert!(first.contains("cache-control: no-store"));
+    assert_eq!(first.matches("<td>Biblioteca Central</td>").count(), 50);
+    assert!(!first.contains("<td>Anexo</td>") && !first.contains("<td>1</td>"));
+    assert!(first.contains("href=\"?day=2026-03-09&amp;after=51\""));
+    let last = get(cir, "?day=2026-03-09&after=51");
+    assert_eq!(last.matches("<td>Biblioteca Central</td>").count(), 1);
+    assert!(last.contains("<td>52</td>"));
+    let midnight = get(cir, "?day=2026-03-10");
+    assert_eq!(midnight.matches("<td>Biblioteca Central</td>").count(), 1);
+    assert!(midnight.contains("<td>1</td>"));
+    assert_status(&get(cir, "?day=invalid"), 400);
+}
+
+#[test]
+fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    stock(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login IN ('cir','cat');
+         INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
+         INSERT INTO report_branch_grants SELECT id,1 FROM staff_accounts WHERE login='cir';
+         INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at)
+         VALUES (1,2,'2026-03-02','2026-03-09',0,1,'2026-03-09T23:59:00-03:00');",
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio/circulacao";
+    let get = |cookie: &str| request(address, "GET", path, cookie, "");
+    assert_status(&get(""), 303);
+    assert_status(&get(&sign_in(address, "cat")), 403);
+    let cir = sign_in(address, "cir");
+    let form = get(&cir);
+    assert_status(&form, 200);
+    assert!(form.contains("Biblioteca Central") && !form.contains(">Anexo<"));
+    let token = csrf(&form);
+    let post = |branch: i64, end: &str, format: &str, csrf: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={csrf}&branch={branch}&from=2026-03-02&to={end}&format={format}"),
+        )
+    };
+    let export = || post(1, "2026-03-09", "csv", token);
+    assert_status(&post(2, "2026-03-09", "csv", token), 403);
+    assert_status(&post(1, "2026-03-09", "html", "wrong"), 403);
+    for end in ["invalid", "2026-03-01", "2027-03-03"] {
+        assert_status(&post(1, end, "csv", token), 422);
+    }
+    let csv = export();
+    assert_status(&csv, 200);
+    assert!(csv.contains("cache-control: no-store"));
+    assert!(csv.ends_with("2026-03-09,Biblioteca Central,0,1\r\nTotal,Biblioteca Central,0,1\r\n"));
+    assert!(!csv.contains("23:59") && !csv.contains("Silva"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&export(), 403);
+    let html = post(1, "2026-03-09", "html", token);
+    assert_status(&html, 200);
+    assert!(html.contains("<td>2026-03-09</td><td>Biblioteca Central</td><td>0</td><td>1</td>"));
+    db.execute_batch("INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
+                      DELETE FROM report_branch_grants;").unwrap();
+    assert_status(&export(), 403);
+    assert_status(&post(1, "2026-03-09", "html", token), 403);
+    assert!(!get(&cir).contains("name=\"branch\""));
+}
