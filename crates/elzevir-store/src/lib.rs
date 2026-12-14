@@ -103,6 +103,7 @@ mod koha_attributes;
 mod koha_auto_renewals;
 mod koha_budgets;
 mod koha_calendar;
+mod koha_card_batches;
 mod koha_circulation;
 mod koha_ended_holds;
 mod koha_guarantors;

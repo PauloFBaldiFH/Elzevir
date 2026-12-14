@@ -226,6 +226,9 @@ fn migrate_files(
         &batches,
         &batches_read,
     ));
+    let card_batches = crate::koha_card_batches_cli::run(store, plan)
+        .map_err(|e| format!("patron card batches: {e}"))?;
+    report.push(card_batches);
 
     let (serials, serials_read) = crate::koha_serials_cli::migrate(store, plan)
         .map_err(|e| format!("serial frequencies and patterns: {e}"))?;

@@ -52,6 +52,9 @@ pub enum WriteCommand {
     /// the batches whose number is free keep it (docs/specs/catalog/labels.md, items 67 and
     /// 68).
     MigrateKohaLabelBatches(Vec<crate::koha_migration::KohaLabelBatch>),
+    /// `cards.migrate_koha_batches`: Koha's card batches, all in one transaction, as the
+    /// label batches come (docs/specs/circulation/patron-cards.md, item 47).
+    MigrateKohaCardBatches(Vec<crate::koha_migration::KohaCardBatch>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -242,6 +245,8 @@ pub enum WriteOutput {
     KohaListMigrated(crate::koha_migration::KohaListWritten),
     /// What the switch did with each Koha label batch, in Koha's order.
     KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
+    /// What the switch did with each Koha card batch, in Koha's order.
+    KohaCardBatchesMigrated(Vec<crate::koha_migration::KohaCardBatchWritten>),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// Reviewed circulation events committed.
@@ -505,6 +510,9 @@ impl WriteCommand {
             Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
             // A batch's description and Items stay at the edge, as the lists' do.
             Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
+            // Card batches name patrons: only their count is written (patron-cards.md,
+            // item 44).
+            Self::MigrateKohaCardBatches(batches) => Some(batches.len()),
             // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
             Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
                 Some(batch.suggestions.len())
@@ -627,6 +635,7 @@ impl WriteCommand {
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
+            Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::ImportPatrons(_) => "patrons.import",
             Self::CaptureUsage(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
@@ -737,7 +746,8 @@ impl WriteCommand {
             | Self::ImportPatrons(_)
             | Self::PatronLists(_)
             | Self::SerialAlerts(_)
-            | Self::CardBatches(_) => Permission::Patrons,
+            | Self::CardBatches(_)
+            | Self::MigrateKohaCardBatches(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).

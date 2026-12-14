@@ -428,12 +428,13 @@ const LABEL_LAYOUTS: &[&str] = &[
 ];
 
 /// The columns of `creator_batches` the switch reads (labels.md, item 67): `branch_code` is
-/// not brought, and `borrower_number` is the card batches' (part e).
+/// not brought, and `borrower_number` is the card batches' (patron-cards.md, item 47).
 const LABEL_BATCHES: &[&str] = &[
     "label_id",
     "batch_id",
     "description",
     "item_number",
+    "borrower_number",
     "timestamp",
     "creator",
 ];
