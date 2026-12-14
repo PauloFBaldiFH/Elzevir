@@ -91,6 +91,15 @@
     <a class="currency-link" href="/equipe/aquisicao/fornecedores">{{ t.get("vendor-cancel") }}</a>
   </div>
 </form>
+{% if let Some(contracts) = contracts %}
+<section class="currency-form vendor-contracts" aria-labelledby="vendor-contracts-list-title">
+  <div class="vendors-head">
+    <h2 id="vendor-contracts-list-title">{{ t.get("contracts-title") }}</h2>
+    {% if let Some(url) = contracts.manage %}<a class="currency-link" href="{{ url }}">{{ t.get("contracts-manage") }}</a>{% endif %}
+  </div>
+  {% include "staff_vendor_contract_list.html" %}
+</section>
+{% endif %}
 {% if let Some(url) = delete %}
 <details class="content-remove vendor-remove">
   <summary>{{ t.get("vendor-delete") }}</summary>

@@ -743,3 +743,210 @@ fn refusals_name_the_field_or_row(address: SocketAddr, session: &str) {
     let forged = post_new(address, session, &full_with("list_currency", "dollar"));
     assert_status(&forged, 400);
 }
+
+/// An account with only the contracts permission.
+fn contracts_keeper(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "contratos".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::Contracts].into(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store.shutdown().unwrap();
+}
+
+/// Test 22: the contracts list marks an ended contract; the form is offered and accepted
+/// only with the contracts permission; a refusal names the field.
+#[test]
+fn contracts_are_listed_to_both_permissions_and_changed_with_one() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    contracts_keeper(data.path());
+    let (_server, address) = start(data.path());
+    let vendors = sign_in(address, "serials");
+    let page = add(
+        address,
+        &vendors,
+        &[("name", "Livraria Exemplo"), ("active", "1")],
+    );
+    let contracts = format!("{page}/contratos");
+    let keeper = sign_in(address, "contratos");
+
+    // Only the vendors permission: the list, no form, and a post is refused.
+    let seen = request(address, "GET", &contracts, &vendors, "");
+    assert_status(&seen, 200);
+    assert!(body(&seen).contains("No contracts yet."), "{seen}");
+    assert!(!body(&seen).contains("name=\"start\""), "{seen}");
+    let token = csrf(&request(address, "GET", &page, &vendors, ""));
+    let forged = post(
+        address,
+        &vendors,
+        &contracts,
+        &[
+            ("csrf", &token),
+            ("name", "Anual"),
+            ("start", "2000-01-01"),
+            ("end", "2000-12-31"),
+        ],
+    );
+    assert_status(&forged, 403);
+
+    // The contracts permission adds, refuses with the field named, changes and deletes.
+    let form = request(address, "GET", &contracts, &keeper, "");
+    assert!(body(&form).contains("name=\"start\""), "{form}");
+    let token = csrf(&form);
+    for (name, start, end) in [
+        ("Antigo", "2000-01-01", "2000-12-31"),
+        ("Vigente", "2000-01-01", "2999-12-31"),
+    ] {
+        let saved = post(
+            address,
+            &keeper,
+            &contracts,
+            &[
+                ("csrf", &token),
+                ("name", name),
+                ("start", start),
+                ("end", end),
+            ],
+        );
+        assert_status(&saved, 303);
+    }
+    contract_refusals_name_the_field(address, &keeper, &contracts, &token);
+
+    let listed = request(address, "GET", &contracts, &vendors, "");
+    let html = body(&listed);
+    let old_row = html
+        .split("<tr")
+        .find(|row| row.contains("Antigo"))
+        .unwrap();
+    assert!(old_row.contains("ended"), "{old_row}");
+    let current_row = html
+        .split("<tr")
+        .find(|row| row.contains("Vigente"))
+        .unwrap();
+    assert!(!current_row.contains("ended"), "{current_row}");
+    // The vendor's page lists them too, without the link to change them.
+    let vendor_page = request(address, "GET", &page, &vendors, "");
+    assert!(body(&vendor_page).contains("Vigente"));
+    assert!(!body(&vendor_page).contains("Change the contracts"));
+
+    a_contract_is_changed_and_deleted(address, &keeper, &contracts, &token);
+
+    // Neither permission: 403; the contracts permission alone does not open the vendor.
+    let cataloguer = sign_in(address, "cat");
+    assert_status(&request(address, "GET", &contracts, &cataloguer, ""), 403);
+    assert_status(&request(address, "GET", &page, &keeper, ""), 403);
+}
+
+/// A refused contract keeps what was typed and names the field (test 22).
+fn contract_refusals_name_the_field(
+    address: SocketAddr,
+    keeper: &str,
+    contracts: &str,
+    token: &str,
+) {
+    let backwards = post(
+        address,
+        keeper,
+        contracts,
+        &[
+            ("csrf", token),
+            ("name", "Errado"),
+            ("start", "2001-01-02"),
+            ("end", "2001-01-01"),
+        ],
+    );
+    assert_status(&backwards, 422);
+    let html = body(&backwards);
+    assert!(
+        html.contains("The contract ends before it starts."),
+        "{html}"
+    );
+    assert!(html.contains("value=\"Errado\""), "{html}");
+    assert!(
+        html.contains("name=\"end\" value=\"2001-01-01\" required aria-invalid=\"true\""),
+        "{html}"
+    );
+    let no_end = post(
+        address,
+        keeper,
+        contracts,
+        &[
+            ("csrf", token),
+            ("name", "Sem fim"),
+            ("start", "2001-01-01"),
+            ("end", ""),
+        ],
+    );
+    assert_status(&no_end, 422);
+    assert!(body(&no_end).contains("The contract needs an end day."));
+}
+
+/// Changes and deletes the first contract listed, which then answers 404 (test 22).
+fn a_contract_is_changed_and_deleted(
+    address: SocketAddr,
+    keeper: &str,
+    contracts: &str,
+    token: &str,
+) {
+    let managed = request(address, "GET", contracts, keeper, "");
+    let edit = body(&managed)
+        .split("href=\"")
+        .find(|part| part.contains("?editar="))
+        .and_then(|part| part.split_once('"'))
+        .unwrap()
+        .0
+        .to_owned();
+    let id = edit.split_once("?editar=").unwrap().1.to_owned();
+    let editing = request(address, "GET", &edit, keeper, "");
+    assert!(body(&editing).contains("Delete this contract"), "{editing}");
+    let changed = post(
+        address,
+        keeper,
+        contracts,
+        &[
+            ("csrf", token),
+            ("id", &id),
+            ("name", "Antigo (2000)"),
+            ("start", "2000-01-01"),
+            ("end", "2000-12-31"),
+        ],
+    );
+    assert_status(&changed, 303);
+    let deleted = post(
+        address,
+        keeper,
+        contracts,
+        &[("csrf", token), ("id", &id), ("remove", "1")],
+    );
+    assert_status(&deleted, 303);
+    let after = request(
+        address,
+        "GET",
+        &format!("{contracts}?apagado=1"),
+        keeper,
+        "",
+    );
+    assert!(body(&after).contains("The contract was deleted."));
+    assert!(!body(&after).contains("Antigo"));
+    assert_status(
+        &request(
+            address,
+            "GET",
+            &format!("{contracts}?editar={id}"),
+            keeper,
+            "",
+        ),
+        404,
+    );
+}

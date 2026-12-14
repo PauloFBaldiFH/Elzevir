@@ -20,8 +20,8 @@ use elzevir_domain::acquisitions::currency::Currency;
 use elzevir_domain::acquisitions::purchasing::{Purchasing, PurchasingRefusal};
 use elzevir_domain::acquisitions::vendor::{Contact, Vendor, VendorRefusal};
 use elzevir_web_templates::{
-    ContactCard, I18n, Notice, OtherNameRow, StaffVendor, StaffVendors, VendorForm, VendorRow,
-    VendorSubscriptions,
+    ContactCard, I18n, Notice, OtherNameRow, StaffVendor, StaffVendors, VendorContracts,
+    VendorForm, VendorRow, VendorSubscriptions,
 };
 use serde::Deserialize;
 
@@ -364,6 +364,14 @@ fn stored_form(t: &I18n, stored: &StoredVendor, choices: &Choices) -> VendorForm
     }
 }
 
+/// What the page of a stored vendor shows beside the form: how many subscriptions name it
+/// (item 12) and its contracts (item 23).
+#[derive(Debug, Default)]
+struct Beside {
+    subscriptions: Option<VendorSubscriptions>,
+    contracts: Option<VendorContracts>,
+}
+
 /// The page around `form`.
 fn vendor_page(
     t: &I18n,
@@ -371,7 +379,7 @@ fn vendor_page(
     heading: String,
     notices: Vec<Notice>,
     form: VendorForm,
-    subscriptions: Option<VendorSubscriptions>,
+    beside: Beside,
 ) -> Response {
     let refusal = notices.iter().any(|notice| notice.refused);
     let delete = form
@@ -385,9 +393,10 @@ fn vendor_page(
         notices,
         form,
         delete,
-        subscriptions,
+        subscriptions: beside.subscriptions,
         blank: ContactCard::default(),
         blank_other_name: OtherNameRow::default(),
+        contracts: beside.contracts,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -396,7 +405,10 @@ fn vendor_page(
 }
 
 /// Reads one vendor; the answer that ends the request when it is unknown or storage fails.
-async fn read(vendors: Arc<dyn Vendors>, id: VendorId) -> Result<StoredVendor, Box<Response>> {
+pub(crate) async fn read(
+    vendors: Arc<dyn Vendors>,
+    id: VendorId,
+) -> Result<StoredVendor, Box<Response>> {
     match tokio::task::spawn_blocking(move || vendors.vendor(id)).await {
         Ok(Ok(Some(stored))) => Ok(stored),
         Ok(Ok(None)) => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
@@ -423,7 +435,14 @@ pub(crate) async fn new(State(state): State<AppState>, headers: HeaderMap) -> Re
         ),
         ..VendorForm::default()
     };
-    vendor_page(t, &session, t.get("vendors-new"), Vec::new(), form, None)
+    vendor_page(
+        t,
+        &session,
+        t.get("vendors-new"),
+        Vec::new(),
+        form,
+        Beside::default(),
+    )
 }
 
 /// Query string of a vendor's page.
@@ -448,8 +467,12 @@ pub(crate) async fn show(
         Ok(stored) => stored,
         Err(response) => return *response,
     };
-    let offered = choices(&state, vendors).await;
-    let named = subscriptions_of(&state, &session, stored.id).await;
+    let offered = choices(&state, Arc::clone(&vendors)).await;
+    let beside = Beside {
+        subscriptions: subscriptions_of(&state, &session, stored.id).await,
+        contracts: crate::vendor_contracts::beside_vendor(&state, &session, vendors, stored.id)
+            .await,
+    };
     let t = &state.inner.i18n;
     let notices = params
         .salvo
@@ -461,7 +484,7 @@ pub(crate) async fn show(
         stored.vendor.name.clone(),
         notices,
         stored_form(t, &stored, &offered),
-        named,
+        beside,
     )
 }
 
@@ -608,7 +631,14 @@ async fn refused_form(
     let t = &state.inner.i18n;
     let mut form = posted.form(target.action, &offered, target.stored.as_ref());
     mark_form(&mut form, mark, reason);
-    vendor_page(t, session, target.heading, vec![refused(text)], form, None)
+    vendor_page(
+        t,
+        session,
+        target.heading,
+        vec![refused(text)],
+        form,
+        Beside::default(),
+    )
 }
 
 /// Sends the vendor the form describes, made by `command`; on a refusal, shows the form
@@ -786,7 +816,7 @@ pub(crate) async fn delete(
                 vec![refused(text)],
                 stored_form(t, &stored, &offered),
                 // The refusal already says how many subscriptions name it.
-                None,
+                Beside::default(),
             )
         }
         // A delete never answers "saved"; any other answer means storage failed.

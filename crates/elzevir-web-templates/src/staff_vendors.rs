@@ -243,6 +243,8 @@ pub struct StaffVendor<'a> {
     pub blank: ContactCard,
     /// The empty row the "Add other name" button copies; its number is 0, written `__N__`.
     pub blank_other_name: OtherNameRow,
+    /// The vendor's contracts, for a vendor that exists (item 23).
+    pub contracts: Option<VendorContracts>,
 }
 
 /// The library's list of payment methods (docs/specs/acquisitions/vendors.md, item 18).
@@ -257,4 +259,75 @@ pub struct StaffPaymentMethods<'a> {
     pub notices: Vec<Notice>,
     /// Each method, by id and name, by name.
     pub methods: Vec<(i64, String)>,
+}
+
+/// One contract in a vendor's list (docs/specs/acquisitions/vendors.md, item 23).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ContractRow {
+    /// Its name.
+    pub name: String,
+    /// Its first day, as the language writes it.
+    pub start: String,
+    /// Its last day, as the language writes it.
+    pub end: String,
+    /// Whether its end day has passed.
+    pub ended: bool,
+    /// Where it is changed, for staff with the contracts permission.
+    pub edit: Option<String>,
+}
+
+/// The contracts on the vendor's page (item 23).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct VendorContracts {
+    /// The contracts, by start day.
+    pub rows: Vec<ContractRow>,
+    /// Where the contracts are changed, for staff with the contracts permission.
+    pub manage: Option<String>,
+}
+
+/// The contract form, as typed (item 23).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ContractForm {
+    /// The contract changed; none for a new one.
+    pub id: Option<i64>,
+    /// The name as typed.
+    pub name: String,
+    /// The description as typed.
+    pub description: String,
+    /// The first day as typed, `YYYY-MM-DD`.
+    pub start: String,
+    /// The last day as typed, `YYYY-MM-DD`.
+    pub end: String,
+    /// The field a refusal names; empty for none.
+    pub refused_field: String,
+}
+
+impl ContractForm {
+    /// Whether a refusal names `field`.
+    #[must_use]
+    pub fn refused(&self, field: &str) -> bool {
+        self.refused_field == field
+    }
+}
+
+/// A vendor's contracts and, with the contracts permission, their form (item 23).
+#[derive(Template)]
+#[template(path = "staff_vendor_contracts.html")]
+pub struct StaffVendorContracts<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The page's heading, naming the vendor.
+    pub heading: String,
+    /// Where the vendor's page is, for staff with the vendors permission.
+    pub vendor_page: Option<String>,
+    /// Where the form posts.
+    pub action: String,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// The contracts.
+    pub contracts: VendorContracts,
+    /// The form, for staff with the contracts permission.
+    pub form: Option<ContractForm>,
 }
