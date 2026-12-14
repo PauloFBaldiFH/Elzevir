@@ -953,3 +953,27 @@ fn patrons_listed_on_the_spot_print_through_the_same_form() {
         403,
     );
 }
+
+#[test]
+fn the_librarys_own_card_template_prints_the_quick_cards_instead_of_the_defaults() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[printing]\npatron_cards = \"cartoes.typ\"\n",
+    )
+    .unwrap();
+    std::fs::write(data.path().join("cartoes.typ"), "Cartões da biblioteca\n").unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let pdf = request(
+        address,
+        "GET",
+        "/equipe/leitores/carteirinhas?leitor=5",
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    assert!(!head(&pdf).contains("x-elzevir-card-warnings"), "{pdf}");
+    assert!(printed(data.path()).is_empty(), "as before part e");
+}

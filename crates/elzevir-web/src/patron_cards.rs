@@ -1,14 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Patron cards as one PDF (docs/specs/circulation/patron-cards.md).
+//! Patron cards as one PDF (docs/specs/circulation/patron-cards.md): the quick prints of
+//! section 1, through the library's card printing defaults (item 46) unless
+//! `[printing] patron_cards` names the library's own template.
+
+use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::card_batches::{CardBatchCommand, CardBatchOutput};
+use elzevir_app::card_printing::cards_to_print;
 use elzevir_app::printing::{CardTexts, MAX_CARDS, PatronCard, PrintError};
+use elzevir_domain::card_design::CardOrder;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::print_sheet::{Adjustment, Sheet};
+use elzevir_web_templates::I18n;
 
 use crate::AppState;
+use crate::card_design_preview::printer_language;
+use crate::card_print::{Print, WARNINGS, pdf_of};
 use crate::patrons::{failed, open, sees_patrons, shown};
+use crate::print_adjustments::separator;
+use crate::session::ActiveSession;
 
 /// `GET /equipe/leitores/carteirinhas?leitor=…`: the cards of the patrons named, in that
 /// order, each once (carteirinhas.md, items 1 to 3).
@@ -17,8 +30,8 @@ pub(crate) async fn print(
     headers: HeaderMap,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    let desk = match open(&state, &headers, sees_patrons) {
-        Ok((_, desk)) => desk,
+    let (session, desk) = match open(&state, &headers, sees_patrons) {
+        Ok(opened) => opened,
         Err(response) => return *response,
     };
     let Some(printer) = state.printer.clone() else {
@@ -45,6 +58,12 @@ pub(crate) async fn print(
             max: MAX_CARDS,
         };
         return (StatusCode::PAYLOAD_TOO_LARGE, refused.to_string()).into_response();
+    }
+    // The library's own template prints instead of the defaults (item 46).
+    if !printer.custom_patron_cards()
+        && let Some(response) = through_defaults(&state, &session, &ids).await
+    {
+        return response;
     }
     let t = &state.inner.i18n;
     let texts = CardTexts {
@@ -89,4 +108,133 @@ pub(crate) async fn print(
         Ok(Err(response)) => *response,
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// The answer when storage fails.
+fn unavailable<E>(_: E) -> StatusCode {
+    StatusCode::SERVICE_UNAVAILABLE
+}
+
+/// The print of `ids` through the card printing defaults (item 46): the default design on
+/// the default cards sheet from position 1, with the sheet's default adjustment, the
+/// patrons in the order given; read on a blocking thread. `Ok(None)` when the defaults
+/// cannot print, so the built-in template does; `Err` with the answer when no patron is
+/// left or storage fails.
+fn defaults_print(
+    state: &AppState,
+    t: &I18n,
+    ids: &[PatronId],
+) -> Result<Option<(Print, elzevir_app::print_settings::CardDesignId)>, StatusCode> {
+    let (Some(batches), Some(settings)) =
+        (state.card_batches.as_ref(), state.print_settings.as_ref())
+    else {
+        return Ok(None);
+    };
+    let defaults = batches.card_print_defaults().map_err(unavailable)?;
+    let (Some(design_id), Some(sheet_id)) = (defaults.design, defaults.sheet) else {
+        return Ok(None);
+    };
+    let design = settings.card_design(design_id).map_err(unavailable)?;
+    let stored = settings.sheet(sheet_id).map_err(unavailable)?;
+    let (Some(design), Some(stored)) = (design, stored) else {
+        return Ok(None);
+    };
+    let Ok(sheet) = Sheet::new(stored.fields.geometry) else {
+        return Ok(None);
+    };
+    let adjustment = match stored.fields.adjustment {
+        Some(id) => settings
+            .adjustment(id)
+            .map_err(unavailable)?
+            .and_then(|row| row.fields.adjustment().ok())
+            .unwrap_or(Adjustment::NONE),
+        None => Adjustment::NONE,
+    };
+    let read = batches.card_data(ids).map_err(unavailable)?;
+    let front = design.fields.design;
+    let language = front.date_language.resolve(printer_language(t));
+    let cards = cards_to_print(&read, CardOrder::AsListed, language);
+    if cards.values.is_empty() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let images = settings.images().map_err(unavailable)?;
+    let sizes = images
+        .iter()
+        .map(|image| {
+            let size = elzevir_domain::card_design::ImageSize {
+                width: image.width,
+                height: image.height,
+            };
+            (image.id.0, size)
+        })
+        .collect();
+    let print = Print {
+        sheet,
+        adjustment,
+        front,
+        back: None,
+        start: 1,
+        cards,
+        sizes,
+    };
+    Ok(Some((print, design_id)))
+}
+
+/// The cards of `ids` through the defaults, audited as every print is (item 44), with the
+/// print report's count in [`WARNINGS`]; `None` when the defaults cannot print.
+async fn through_defaults(
+    state: &AppState,
+    session: &ActiveSession,
+    ids: &[PatronId],
+) -> Option<Response> {
+    let (Some(printer), Some(settings), Some(batches)) = (
+        state.label_printer.clone(),
+        state.print_settings.clone(),
+        state.card_batches.clone(),
+    ) else {
+        return None;
+    };
+    let reading = state.clone();
+    let wanted = ids.to_vec();
+    let read =
+        tokio::task::spawn_blocking(move || defaults_print(&reading, &reading.inner.i18n, &wanted))
+            .await;
+    let (print, design) = match read {
+        Ok(Ok(Some(read))) => read,
+        Ok(Ok(None)) => return None,
+        Ok(Err(status)) => return Some(status.into_response()),
+        Err(_) => return Some(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    };
+    let separator = separator(&state.inner.i18n);
+    let Some((pdf, report)) = pdf_of(printer, Arc::clone(&settings), print, separator).await else {
+        return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    };
+    let command = CardBatchCommand::Print {
+        batch: None,
+        cards: report.cards,
+        design,
+    };
+    // No card leaves the server unless the print is in the audit log.
+    match crate::card_batches::submit(session, batches, command).await {
+        Ok(Ok(CardBatchOutput::Printed)) => {}
+        Ok(_) => return Some(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+        Err(response) => return Some(*response),
+    }
+    Some(
+        (
+            [
+                (header::CONTENT_TYPE, "application/pdf".to_owned()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    "attachment; filename=\"carteirinhas.pdf\"".to_owned(),
+                ),
+                (
+                    header::HeaderName::from_static(WARNINGS),
+                    report.count().to_string(),
+                ),
+            ],
+            pdf,
+        )
+            .into_response(),
+    )
 }
