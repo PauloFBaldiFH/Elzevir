@@ -27,6 +27,9 @@ use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, Subscription
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WriteCommand {
+    /// Audit an institution's authorized assistance, accepted only in process.
+    #[serde(skip)]
+    CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
     /// Reviewed staff capture, accepted only in process.
     #[serde(skip)]
     ConfirmCapture(Box<crate::capture_confirmation::Confirmation>),
@@ -143,6 +146,7 @@ pub enum StaffCommand {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum AuditPayload<'a> {
+    CaptureUsage(&'a crate::capture_usage::Event),
     Capture(&'a serde_json::Value),
     Report {
         report_id: i64,
@@ -217,6 +221,8 @@ enum AuditPayload<'a> {
 /// What a successful command returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteOutput {
+    /// Sequence of the committed capture audit event.
+    CaptureUsage(i64),
     /// Native family created by staff capture.
     Capture(crate::capture_confirmation::CreatedFamily),
     /// Identifier of the saved report.
@@ -549,6 +555,7 @@ impl WriteCommand {
                     rows: changes.len(),
                 }
             }
+            Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::ConfirmCapture(c) => AuditPayload::Capture(c.origins()),
             Self::Content(ContentCommand::AddImage { image, .. }) => AuditPayload::Image {
                 sha256: image.sha256(),
@@ -613,6 +620,7 @@ impl WriteCommand {
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::ImportPatrons(_) => "patrons.import",
+            Self::CaptureUsage(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(command) => staff_kind(command),
@@ -784,6 +792,7 @@ impl WriteCommand {
             | Self::LabelBatches(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
+            | Self::CaptureUsage(_, _)
             | Self::ConfirmCapture(_)
             | Self::Repository(_)
             | Self::ImportAuthorities(_)

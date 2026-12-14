@@ -136,3 +136,33 @@ means local construction succeeded. Network policy at connection time, API
 access, model availability, billing and the service process environment
 remain unverified. The report includes only the status and capability flags.
 Normal library configuration reads never resolve this credential.
+
+## Institution audit of catalog assistance
+
+IA4 uses the existing institution writer and audit log for two in-process
+commands. The caller supplies the authenticated staff ID and server-held
+institution scope. Neither command is available through serialized input.
+Each commit requires an existing, enabled account with staff interface and
+cataloguing grants. A failure prevents dispatch or release of the result.
+
+1. Before sending any evidence, wait for the committed
+   `catalog.capture_authorized` sequence. Record the operation (photographic
+   reading with image count and total input bytes, or missing-field request)
+   and separate lowercase SHA-256 fingerprints of the configured provider
+   label and model name, computed over their exact UTF-8 bytes. This lets
+   operators match a known profile without copying free text to the log.
+2. After the exchange, wait for `catalog.capture_finished` referencing that
+   sequence and the same operator. Accept at most one outcome, including
+   empty, rejected and failed replies. Retain optional provider counters
+   separately, including cache creation and reads. A missing value is unknown.
+   No estimates, evidence, URLs, credentials, prompts, responses or error
+   strings belong in either event.
+
+The database supplies the actor column and UTC timestamp. Each institution
+owns its log. A start without a finish means an unknown outcome, for example
+after interruption, revocation or a storage failure. It proves authorization
+only. Never automatically resend or assume zero cost. No writer transaction
+spans network I/O. Both events leave the catalog, confirmation receipts and
+index untouched. Human approval remains a separate `catalog.confirm_capture`
+operation. Production dispatch and linking approved edits to requests are
+deferred until composition.
