@@ -170,7 +170,7 @@ mod tests {
             let mut transfer = transfer_file(&root.join("Biblioteca São João 日本")).unwrap();
             transfer.write_all(b"unfinished").unwrap();
             File::create_new(root.join("ready")).unwrap();
-            std::thread::sleep(Duration::from_secs(60));
+            std::thread::sleep(Duration::from_mins(1));
             return;
         }
 
