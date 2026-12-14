@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::vendor::{
     Contact, MAX_CONTACT_TEXT, MAX_CONTACTS, MAX_EMAIL, MAX_NAME, MAX_NOTES, Vendor,
 };
@@ -160,6 +161,9 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                     notes: texts("notes"),
                     serial_claims: flag(row, "claimissues"),
                     serials_primary: flag(row, "serialsprimary"),
+                    // The acquisitions columns are counted in `later` until the switch
+                    // brings them (vendors.md, item 25).
+                    ..Contact::default()
                 },
                 later: LATER_CONTACT_COLUMNS
                     .iter()
@@ -216,6 +220,8 @@ impl KohaPlan {
                     &mut read.notes_cut,
                 ),
                 contacts: fitted_contacts(row.id, &own, &mut read),
+                // Counted in `later` until the switch brings them (vendors.md, item 25).
+                purchasing: Purchasing::default(),
             };
             batch.vendors.push(KohaVendor {
                 koha_id: row.id,

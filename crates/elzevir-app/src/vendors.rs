@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The vendor registry, as commands and a read port (docs/specs/acquisitions/vendors.md,
-//! items 1 to 8).
+//! items 1 to 8 and 14 to 20).
 //!
 //! The rules of one vendor are pure, in [`elzevir_domain::acquisitions::vendor`]; the writer
 //! checks the version read and replaces the contacts in the command's transaction.
 
+use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::vendor::{Vendor, VendorRefusal};
 use serde::{Deserialize, Serialize};
 
@@ -90,6 +91,12 @@ pub enum VendorChangeRefusal {
         /// How many subscriptions name it.
         subscriptions: usize,
     },
+    /// The currency registry has no such currency (item 15).
+    #[error("there is no currency {0}")]
+    UnknownCurrency(CurrencyCode),
+    /// The currency is archived and the vendor did not already name it (item 15).
+    #[error("the currency {0} is archived")]
+    ArchivedCurrency(CurrencyCode),
 }
 
 impl VendorChangeRefusal {
@@ -101,6 +108,8 @@ impl VendorChangeRefusal {
             Self::Unknown(_) => "vendor-error-unknown",
             Self::Stale => "vendor-error-stale",
             Self::InUse { .. } => "vendor-error-in-use",
+            Self::UnknownCurrency(_) => "vendor-error-unknown-currency",
+            Self::ArchivedCurrency(_) => "vendor-error-archived-currency",
         }
     }
 }
@@ -126,7 +135,7 @@ pub struct StoredVendor {
     pub id: VendorId,
     /// Its version, sent back with a change (item 5).
     pub row_version: i64,
-    /// Its fields and contacts, contacts in their order.
+    /// Its fields, contacts, payment methods and other names, each list in its order.
     pub vendor: Vendor,
 }
 

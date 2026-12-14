@@ -84,6 +84,7 @@ fn add_vendor(store: &ElzevirStore, name: &str) -> VendorId {
         active: true,
         notes: String::new(),
         contacts: Vec::new(),
+        purchasing: elzevir_domain::acquisitions::purchasing::Purchasing::default(),
     };
     match Vendors::change(store, LIBRARIAN, VendorCommand::Add(vendor)) {
         Ok(VendorOutput::Saved { id, .. }) => id,
