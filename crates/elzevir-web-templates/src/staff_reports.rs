@@ -82,8 +82,8 @@ pub struct StudioCirculation<'a> {
     pub csrf: &'a str,
     /// Current assignments in name order.
     pub branches: Vec<(i64, String)>,
-    /// Selected desk, if any.
-    pub branch: i64,
+    /// Selected desk, or all assigned home branches for a patron comparison.
+    pub branch: Option<i64>,
     /// First local day or inclusive last-checkout threshold.
     pub from: String,
     /// End day and category grouping for events. Patron counts use only the threshold.

@@ -9,7 +9,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::catalog::{CountMeasure, PATRON_MEASURES};
 use elzevir_app::reports::{
-    CirculationLine, CollectionLine, PatronsLine, Period, ReportError, ReportReader,
+    CirculationLine, CollectionLine, PatronGroup, PatronsLine, Period, ReportError, ReportReader,
 };
 use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
 use jiff::ToSpan;
@@ -402,13 +402,24 @@ fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
 }
 
 pub(super) fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
+    let dimensions = if lines
+        .first()
+        .is_some_and(|line| matches!(line.group, PatronGroup::Home(_)))
+    {
+        &["reports-branch"][..]
+    } else {
+        &["reports-branch", "reports-category"][..]
+    };
     grouped_counts(
         t,
         lines,
         &PATRON_MEASURES,
-        ["reports-branch", "reports-category"],
-        |line| vec![line.branch.clone(), line.category.clone()],
-        String::new(),
+        dimensions,
+        |line| match &line.group {
+            PatronGroup::Category(category) => vec![line.branch.clone(), category.clone()],
+            PatronGroup::Home(_) => vec![line.branch.clone()],
+        },
+        None,
     )
 }
 
@@ -417,22 +428,28 @@ pub(super) fn grouped_counts<Row>(
     t: &I18n,
     groups: &[Row],
     measures: &[CountMeasure<Row>],
-    dimensions: [&str; 2],
+    dimensions: &[&str],
     labels: impl Fn(&Row) -> Vec<String>,
-    total_detail: String,
+    total_detail: Option<String>,
 ) -> ReportTable {
+    let rows: Vec<_> = groups.iter().map(labels).collect();
+    // Rank before appending measures so a count can never become part of a label.
+    let charts = measures
+        .iter()
+        .map(|measure| chart(t, measure.label, &rows, groups.iter().map(measure.value)))
+        .collect();
     let mut table = ReportTable {
-        headers: headers(t, &dimensions),
-        rows: groups.iter().map(labels).collect(),
-        charts: Vec::new(),
+        headers: headers(t, dimensions),
+        rows,
+        charts,
     };
-    let mut total = vec![t.get("reports-total"), total_detail];
+    let mut total = vec![t.get("reports-total")];
+    if dimensions.len() > 1 {
+        total.push(total_detail.unwrap_or_default());
+    }
     for measure in measures {
         table.headers.push(t.get(measure.label));
         let counts = groups.iter().map(measure.value);
-        table
-            .charts
-            .push(chart(t, measure.label, &table.rows, counts.clone()));
         total.push(counts.clone().sum::<u64>().to_string());
         for (row, count) in table.rows.iter_mut().zip(counts) {
             row.push(count.to_string());
@@ -482,6 +499,7 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
         "circulacao-diaria" => "circulacao-diaria",
         "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
+        "leitores-unidades" => "leitores-unidades",
         _ => "leitores",
     };
     (
@@ -512,7 +530,7 @@ mod tests {
                 } else {
                     format!("Branch {count}")
                 },
-                category: "Adults".into(),
+                group: PatronGroup::Category("Adults".into()),
                 patrons: count,
                 active: 1,
             })
