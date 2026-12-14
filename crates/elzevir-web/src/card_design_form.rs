@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use elzevir_app::print_settings::{CardDesignFields, SheetId, StoredCardDesign};
 use elzevir_domain::card_design::{
     BarcodeElement, CardDesign, CardElement, CardLanguage, CardPart, DateLanguage, ElementKind,
-    ImageElement, MAX_BARCODES, MAX_ELEMENTS, MAX_IMAGES, MAX_PARTS, MAX_TEXTS, Position, Side,
-    TextElement,
+    ImageElement, MAX_BARCODES, MAX_ELEMENTS, MAX_IMAGES, MAX_PARTS, MAX_QR_CODES, MAX_TEXTS,
+    Position, QrElement, Side, TextElement,
 };
 use elzevir_domain::label_design::{FontFamily, Style};
 use elzevir_domain::length::{Length, LengthUnit};
@@ -80,14 +80,16 @@ pub(crate) const fn kind_code(kind: ElementKind) -> &'static str {
         ElementKind::Text => "text",
         ElementKind::Barcode => "barcode",
         ElementKind::Image => "image",
+        ElementKind::Qr => "qr",
     }
 }
 
 /// The element kinds, in the order the form offers them, with their most.
-pub(crate) const KINDS: [(ElementKind, usize); 3] = [
+pub(crate) const KINDS: [(ElementKind, usize); 4] = [
     (ElementKind::Text, MAX_TEXTS),
     (ElementKind::Barcode, MAX_BARCODES),
     (ElementKind::Image, MAX_IMAGES),
+    (ElementKind::Qr, MAX_QR_CODES),
 ];
 
 /// The form code of a side.
@@ -134,6 +136,7 @@ pub(crate) struct PostedElement {
     pub(crate) number: bool,
     pub(crate) image: String,
     pub(crate) height: String,
+    pub(crate) qr_size: String,
 }
 
 /// How lengths are written: the unit and the decimal separator.
@@ -151,7 +154,8 @@ impl Writing {
 
 impl PostedElement {
     /// A new element of `kind` (item 26): a text with no part chosen yet, the barcode of a
-    /// new design, or an image not chosen yet, 3 mm in from the card's corner.
+    /// new design, an image not chosen yet, or a 20 mm QR code of the card number, 3 mm in
+    /// from the card's corner.
     pub(crate) fn blank(kind: ElementKind, writing: Writing) -> Self {
         let corner = Position::micrometres(3_000, 3_000);
         let element = match kind {
@@ -172,6 +176,11 @@ impl PostedElement {
                 image: 0,
                 height: Length::from_millimetres(10),
             }),
+            ElementKind::Qr => CardElement::Qr(QrElement {
+                position: corner,
+                parts: vec![CardPart::CardNumber],
+                size: Length::from_millimetres(20),
+            }),
         };
         let mut posted = Self::of(&element, writing);
         posted.image.clear();
@@ -188,12 +197,7 @@ impl PostedElement {
         };
         match element {
             CardElement::Text(text) => {
-                let mut parts: [String; MAX_PARTS] = Default::default();
-                let mut texts: [String; MAX_PARTS] = Default::default();
-                for ((slot, typed), part) in parts.iter_mut().zip(texts.iter_mut()).zip(&text.parts)
-                {
-                    (*slot, *typed) = part_code(part);
-                }
+                let (parts, texts) = slots(&text.parts);
                 Self {
                     kind: kind_code(ElementKind::Text).to_owned(),
                     parts,
@@ -226,7 +230,28 @@ impl PostedElement {
                 height: writing.length(image.height),
                 ..base
             },
+            CardElement::Qr(qr) => {
+                let (parts, texts) = slots(&qr.parts);
+                Self {
+                    kind: kind_code(ElementKind::Qr).to_owned(),
+                    parts,
+                    texts,
+                    qr_size: writing.length(qr.size),
+                    ..base
+                }
+            }
         }
+    }
+
+    /// The parts posted, in their slots; `None` for a code no page sends.
+    fn posted_parts(&self) -> Option<Vec<CardPart>> {
+        let mut parts = Vec::new();
+        for (code, text) in self.parts.iter().zip(&self.texts) {
+            if !code.is_empty() {
+                parts.push(part_of(code, text)?);
+            }
+        }
+        Some(parts)
     }
 
     /// The element kind posted; `None` for a kind no page sends.
@@ -255,36 +280,28 @@ impl PostedElement {
             down: reader.length("down", &self.down),
         };
         Some(match self.kind()? {
-            ElementKind::Text => {
-                let mut parts = Vec::new();
-                for (code, text) in self.parts.iter().zip(&self.texts) {
-                    if !code.is_empty() {
-                        parts.push(part_of(code, text)?);
-                    }
-                }
-                CardElement::Text(TextElement {
-                    position,
-                    parts,
-                    font: FontFamily::ALL
-                        .into_iter()
-                        .find(|font| font_code(*font) == self.font)?,
-                    style: Style::ALL
-                        .into_iter()
-                        .find(|style| style_code(*style) == self.style)?,
-                    size: reader.number("size", &self.size),
-                    line_spacing: reader.number("line_spacing", &self.line_spacing),
-                    width: if self.width.trim().is_empty() {
-                        None
-                    } else {
-                        Some(reader.length("width", &self.width))
-                    },
-                    align: ACROSS
-                        .into_iter()
-                        .find(|each| across_code(*each) == self.align)?,
-                    most_lines: reader.number("lines", &self.lines),
-                    ellipsis: self.ellipsis,
-                })
-            }
+            ElementKind::Text => CardElement::Text(TextElement {
+                position,
+                parts: self.posted_parts()?,
+                font: FontFamily::ALL
+                    .into_iter()
+                    .find(|font| font_code(*font) == self.font)?,
+                style: Style::ALL
+                    .into_iter()
+                    .find(|style| style_code(*style) == self.style)?,
+                size: reader.number("size", &self.size),
+                line_spacing: reader.number("line_spacing", &self.line_spacing),
+                width: if self.width.trim().is_empty() {
+                    None
+                } else {
+                    Some(reader.length("width", &self.width))
+                },
+                align: ACROSS
+                    .into_iter()
+                    .find(|each| across_code(*each) == self.align)?,
+                most_lines: reader.number("lines", &self.lines),
+                ellipsis: self.ellipsis,
+            }),
             ElementKind::Barcode => CardElement::Barcode(BarcodeElement {
                 position,
                 symbology: Symbology::from_code(&self.symbology)?,
@@ -297,8 +314,23 @@ impl PostedElement {
                 image: reader.number("image", &self.image),
                 height: reader.length("height", &self.height),
             }),
+            ElementKind::Qr => CardElement::Qr(QrElement {
+                position,
+                parts: self.posted_parts()?,
+                size: reader.length("qr_size", &self.qr_size),
+            }),
         })
     }
+}
+
+/// The form slots of `parts`: each part's code and, for a fixed text, its text.
+fn slots(parts: &[CardPart]) -> ([String; MAX_PARTS], [String; MAX_PARTS]) {
+    let mut codes: [String; MAX_PARTS] = Default::default();
+    let mut texts: [String; MAX_PARTS] = Default::default();
+    for ((slot, typed), part) in codes.iter_mut().zip(texts.iter_mut()).zip(parts) {
+        (*slot, *typed) = part_code(part);
+    }
+    (codes, texts)
 }
 
 /// Reads one element's typed values, naming those that do not read.
@@ -514,6 +546,11 @@ impl Posted {
                 } else {
                     posted.height.clone()
                 },
+                qr_size: if posted.kind() == Some(ElementKind::Qr) {
+                    converted.qr_size
+                } else {
+                    posted.qr_size.clone()
+                },
                 ..posted.clone()
             });
         }
@@ -613,6 +650,7 @@ fn element_field(element: &mut PostedElement, field: &str, value: String) -> Opt
         "bar_height" => &mut element.bar_height,
         "image" => &mut element.image,
         "height" => &mut element.height,
+        "qr_size" => &mut element.qr_size,
         _ => {
             if let Some(index) = slot("part-") {
                 element.parts.get_mut(index)?

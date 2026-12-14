@@ -10,7 +10,7 @@
 mod tests;
 
 use elzevir_domain::card_design::{
-    CardLanguage, CardOrder, CardPlan, CardValues, CardWarning, Side, ordered,
+    CardLanguage, CardOrder, CardPlan, CardValues, CardWarning, QrRefusal, Side, ordered,
 };
 use elzevir_domain::print_sheet::SheetKind;
 use elzevir_domain::symbology::SymbolRefusal;
@@ -243,6 +243,17 @@ pub struct CardBarcodeProblem {
     pub refusal: SymbolRefusal,
 }
 
+/// A card whose QR code prints nothing (item 51).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardQrProblem {
+    /// Where the card is.
+    pub spot: CardSpot,
+    /// The card number.
+    pub card_number: String,
+    /// Why it prints nothing.
+    pub refusal: QrRefusal,
+}
+
 /// An element of a design, counted from 1, and whether it is the back design's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DesignElement {
@@ -269,6 +280,10 @@ pub struct CardPrintReport {
     pub no_image: Vec<DesignElement>,
     /// Whether a narrow bar is under the narrowest a printer makes.
     pub narrow_bars: bool,
+    /// Every card whose QR code prints nothing (item 51).
+    pub qr_codes: Vec<CardQrProblem>,
+    /// Whether a QR code's module is under the smallest a phone reads (item 51).
+    pub narrow_modules: bool,
     /// The places in the batch or list, from 1, whose patron is gone.
     pub gone: Vec<usize>,
 }
@@ -325,6 +340,16 @@ impl CardPrintReport {
                     back,
                 }),
                 CardWarning::NarrowBars => report.narrow_bars = true,
+                CardWarning::Qr {
+                    card,
+                    back,
+                    refusal,
+                } => report.qr_codes.push(CardQrProblem {
+                    spot: spot(card, back),
+                    card_number: cards.card_numbers.get(card).cloned().unwrap_or_default(),
+                    refusal,
+                }),
+                CardWarning::NarrowModules => report.narrow_modules = true,
             }
         }
         report
@@ -338,6 +363,8 @@ impl CardPrintReport {
             + self.outside.len()
             + self.no_image.len()
             + usize::from(self.narrow_bars)
+            + self.qr_codes.len()
+            + usize::from(self.narrow_modules)
             + self.gone.len()
     }
 }

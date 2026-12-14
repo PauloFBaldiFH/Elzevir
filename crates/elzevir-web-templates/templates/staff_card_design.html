@@ -143,6 +143,25 @@
                 <input type="checkbox" name="element-{{ element.index }}-number" value="1"{% if element.number %} checked{% endif %}>
                 <span>{{ t.get("card-design-number") }}</span>
               </label>
+            {% elif element.kind == "qr" %}
+              {% call typed(t.get("card-design-qr-size"), element.qr_size, "decimal", 12) %}{% endcall %}
+            </div>
+            <p class="print-hint">{{ t.get("card-design-qr-hint") }}</p>
+            <div class="label-element-parts">
+            {% for slot in element.parts %}
+              <div class="label-part">
+                <label class="currency-field">
+                  <span>{{ t.get_numbers("label-design-part-number", [("number", loop.index as u64)]) }}</span>
+                  <select name="{{ slot.name }}">
+                    {% for choice in slot.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label class="currency-field label-part-text">
+                  <span>{{ t.get("label-design-fixed-text") }}</span>
+                  <input type="text" name="{{ slot.text_name }}" value="{{ slot.text }}" maxlength="200">
+                </label>
+              </div>
+            {% endfor %}
             {% else %}
               <label class="currency-field">
                 <span>{{ t.get("card-design-image") }}</span>

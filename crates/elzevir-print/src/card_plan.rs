@@ -6,7 +6,7 @@ use std::io::Cursor;
 
 use base64::Engine;
 use elzevir_app::print_settings::{LibraryImageId, LibraryImageType, ServedImage};
-use elzevir_domain::card_design::{CardPlan, Drawn, Grid, PlannedCard, PlannedImage};
+use elzevir_domain::card_design::{CardPlan, Drawn, Grid, PlannedCard, PlannedImage, PlannedQr};
 use elzevir_domain::length::Length;
 use serde_json::{Value, json};
 
@@ -125,6 +125,7 @@ fn entry(
             Drawn::Line(each) => Some(json!({ "line": line(each, left, top) })),
             Drawn::Barcode(code) => Some(json!({ "barcode": barcode(code, left, top) })),
             Drawn::Image(image) => Some(json!({ "image": placed(image, left, top, path)? })),
+            Drawn::Qr(qr) => Some(json!({ "qr": square(qr, left, top) })),
         })
         .collect();
     json!({
@@ -155,6 +156,18 @@ fn placed(
         "width": image.width.micrometres(),
         "height": image.height.micrometres(),
     }))
+}
+
+/// A QR code's square relative to the card, its side in modules and the dark runs, each
+/// `[row, column, length]` in modules from the square's corner (item 51).
+fn square(qr: &PlannedQr, left: i64, top: i64) -> Value {
+    json!({
+        "x": qr.x.micrometres() - left,
+        "y": qr.y.micrometres() - top,
+        "size": qr.size.micrometres(),
+        "modules": qr.modules,
+        "runs": qr.runs.iter().map(|(row, column, length)| [row, column, length]).collect::<Vec<_>>(),
+    })
 }
 
 /// The card's size in the grid's unit, such as `85.6 × 54 mm` (item 11.3).

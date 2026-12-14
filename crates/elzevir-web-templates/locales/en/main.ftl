@@ -1926,12 +1926,14 @@ library-image-error-in-use = { $designs ->
 card-design-factory-patron_card = Patron card
 card-design-error-no-elements = A card design needs at least one element.
 card-design-error-too-many-elements = A card design has at most 20 elements.
-card-design-error-too-many-of-kind = A card design has at most 12 text elements, one barcode and 4 images.
+card-design-error-too-many-of-kind = A card design has at most 12 text elements, one barcode, 4 images and 2 QR codes.
 card-design-error-range = A number is outside its range.
 card-design-error-length = A length is negative or longer than 1 metre, or a width or height is zero.
-card-design-error-no-parts = A text element needs at least one part.
-card-design-error-too-many-parts = A text element has at most 6 parts.
-card-design-error-fixed-text = A fixed text needs 1 to 200 characters.
+card-design-error-no-parts = A text element or a QR code needs at least one part.
+card-design-error-too-many-parts = A text element has at most 6 parts, and a QR code 3.
+card-design-error-fixed-text = A fixed text needs 1 to 200 characters, and a QR code's fixed texts take at most 200 together.
+card-design-error-qr-part = A QR code holds only the card number and fixed texts.
+card-design-error-qr-size = A QR code is 10 to 100 mm on each side.
 card-design-error-image-retired = That image is retired; bring it back to place it on a design.
 card-design-error-unknown = This card design does not exist any more.
 card-design-error-sheet-kind = A card design's preferred sheet must be a cards sheet.
@@ -1953,6 +1955,10 @@ card-designs-elements = { $texts ->
     [0] no images
     [one] 1 image
    *[other] { $images } images
+}{ $qr ->
+    [0] {""}
+    [one] , 1 QR code
+   *[other] , { $qr } QR codes
 }
 card-design-group-card = Card
 card-design-side = Side
@@ -1965,14 +1971,16 @@ card-design-date-en = English (3/12/2027)
 card-design-date-pt-BR = Portuguese (12/03/2027)
 card-design-outlines = Draw each card's edge (for trial prints)
 card-design-grid = Draw a guide grid over each card (for placing elements on a trial print)
-card-design-elements-hint = Elements are printed in this order, so a later one prints over an earlier one. Each is placed from the card's top-left corner: a text by its first line's baseline, the barcode and an image by their top-left corner. What falls outside the card is not printed.
+card-design-elements-hint = Elements are printed in this order, so a later one prints over an earlier one. Each is placed from the card's top-left corner: a text by its first line's baseline, the barcode, an image and a QR code by their top-left corner. What falls outside the card is not printed.
 card-design-element = Element { $number }: { $kind }
 card-design-kind-text = text
 card-design-kind-barcode = barcode
 card-design-kind-image = image
+card-design-kind-qr = QR code
 card-design-add-text = Add a text
 card-design-add-barcode = Add the barcode
 card-design-add-image = Add an image
+card-design-add-qr = Add a QR code
 card-design-across = Across
 card-design-down = Down
 card-design-width = Width (empty: up to the right edge)
@@ -1983,6 +1991,8 @@ card-design-number = Print the number under the bars
 card-design-image = Image
 card-design-image-none = (choose an image)
 card-design-height = Height
+card-design-qr-size = Size (side of the square)
+card-design-qr-hint = The parts are joined with nothing between them, for example a fixed text with your catalog's address followed by the card number. At most 3 parts, and 200 characters of fixed text.
 card-part-full-name = Full name
 card-part-given-name = Given name
 card-part-surname = Surname
@@ -1996,6 +2006,8 @@ card-design-warning-barcode = A sample card number cannot be printed with this b
 card-design-warning-cut = Some text does not fit in its most lines and is cut. Give it more lines, a wider width or a smaller size.
 card-design-warning-outside = An element stands wholly outside the card, so it is not printed.
 card-design-warning-no-image = An image element names an image that does not exist any more.
+card-design-warning-qr = A sample card prints no QR code: its text is empty.
+card-design-warning-qr-narrow = A QR code's modules are under 0.25 mm, too small for most phone cameras. Make it larger or its text shorter.
 card-sample-field = Sample
 card-sample-1-given-name = Beatriz
 card-sample-1-surname = Fictícia Andrade
@@ -2165,6 +2177,9 @@ card-print-cut = Page { $page }, position { $position } ({ $side }): a text does
 card-print-outside = { $design }, element { $element }: it stands wholly outside the card.
 card-print-no-image = { $design }, element { $element }: its library image is gone, so it prints nothing.
 card-print-narrow = The narrow bars of a barcode are thinner than most printers make; a scanner may not read it.
+card-print-qr-empty = Page { $page }, position { $position } ({ $side }): the QR code of card number { $number } has no text, so it prints nothing.
+card-print-qr-long = Page { $page }, position { $position } ({ $side }): the QR code of card number { $number } holds more than any QR code can, so it prints nothing.
+card-print-qr-narrow = The modules of a QR code are under 0.25 mm; most phone cameras will not read it.
 card-print-gone = Entry { $place }: the patron was deleted or anonymized and gets no card.
 label-one-title = Label for one Item
 label-one-hint = For the book that comes back with a worn spine: its label alone, with the default design on the default sheet, from the position you choose.

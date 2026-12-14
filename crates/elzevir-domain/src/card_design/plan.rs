@@ -3,7 +3,10 @@
 //! box, and each element's lines, bars or image, from the cards sheet, its adjustment, the
 //! design, the starting position and each card's values.
 
-use super::{CardDesign, CardElement, CardPart, ImageElement, Side, TextElement};
+use super::{
+    CardDesign, CardElement, CardPart, ImageElement, NARROWEST_MODULE, QR_QUIET_ZONE, QrElement,
+    QrRefusal, Side, TextElement, qr_symbol,
+};
 use crate::label_design::{
     Across, BARCODE_TEXT, Face, Measure, NARROWEST_BAR, NoSuchPosition, PlannedBarcode,
     PlannedLine, Wrapping, lay_bars, rounded, share, wrap,
@@ -50,6 +53,17 @@ impl CardValues {
         }
         values.join(" ")
     }
+
+    /// The parts of a QR code with a value, each on one line and trimmed, joined with
+    /// nothing between them (item 50).
+    #[must_use]
+    pub fn joined(&self, parts: &[CardPart]) -> String {
+        parts
+            .iter()
+            .filter_map(|part| self.value(part))
+            .map(|text| text.replace(['\r', '\n'], "").trim().to_owned())
+            .collect()
+    }
 }
 
 /// A library image's size in pixels, which gives its proportions (item 17).
@@ -76,6 +90,25 @@ pub struct PlannedImage {
     pub height: Length,
 }
 
+/// A QR code placed on a card (item 51).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlannedQr {
+    /// The left edge of its square, quiet zone included, across the page.
+    pub x: Length,
+    /// The top edge of its square, down the page.
+    pub y: Length,
+    /// The square's side, quiet zone included.
+    pub size: Length,
+    /// The square's side in modules, the quiet zone of [`QR_QUIET_ZONE`] on each side
+    /// included: a module is `size` divided by it.
+    pub modules: u32,
+    /// The dark modules as runs along each row, counted inside the quiet zone: the row,
+    /// the first column and how many modules.
+    pub runs: Vec<(u32, u32, u32)>,
+    /// The text it holds.
+    pub text: String,
+}
+
 /// One thing drawn on a card, in the design's order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Drawn {
@@ -85,6 +118,8 @@ pub enum Drawn {
     Barcode(PlannedBarcode),
     /// An image.
     Image(PlannedImage),
+    /// A QR code.
+    Qr(PlannedQr),
 }
 
 /// One card of the plan.
@@ -164,6 +199,17 @@ pub enum CardWarning {
     },
     /// A narrow bar is under [`NARROWEST_BAR`].
     NarrowBars,
+    /// The QR code of the card at `card` prints nothing (item 51).
+    Qr {
+        /// The card, counted from 0 among the values given.
+        card: usize,
+        /// Whether it is the back design's QR code.
+        back: bool,
+        /// Why.
+        refusal: QrRefusal,
+    },
+    /// A QR code's module is under [`NARROWEST_MODULE`] (item 51).
+    NarrowModules,
 }
 
 /// A print of cards laid out on pages.
@@ -285,7 +331,7 @@ pub fn print_plan(
             for warning in warnings {
                 let per_card = matches!(
                     warning,
-                    CardWarning::Barcode { .. } | CardWarning::Cut { .. }
+                    CardWarning::Barcode { .. } | CardWarning::Cut { .. } | CardWarning::Qr { .. }
                 );
                 if per_card || !plan.warnings.contains(&warning) {
                     plan.warnings.push(warning);
@@ -393,6 +439,19 @@ impl<M: Measure + ?Sized> Card<'_, M> {
                     text_baseline: Length::from_micrometres(top + height + ascent),
                 }));
             }
+            CardElement::Qr(qr) => match self.qr(qr, values) {
+                Ok((placed, narrow)) => {
+                    if narrow {
+                        warnings.push(CardWarning::NarrowModules);
+                    }
+                    drawn.push(Drawn::Qr(placed));
+                }
+                Err(refusal) => warnings.push(CardWarning::Qr {
+                    card: self.index,
+                    back: self.back,
+                    refusal,
+                }),
+            },
             CardElement::Image(image) => match self.image(image, images) {
                 Some(placed) => drawn.push(Drawn::Image(placed)),
                 None if self.index == 0 => warnings.push(CardWarning::NoImage {
@@ -460,6 +519,32 @@ impl<M: Measure + ?Sized> Card<'_, M> {
         )
     }
 
+    /// `qr` placed by its top-left corner with this card's text, and whether its module is
+    /// under [`NARROWEST_MODULE`] (item 51).
+    fn qr(&self, qr: &QrElement, values: &CardValues) -> Result<(PlannedQr, bool), QrRefusal> {
+        let text = values.joined(&qr.parts);
+        let symbol = qr_symbol(&text)?;
+        let modules = symbol.side + 2 * QR_QUIET_ZONE;
+        let narrow = qr.size.micrometres() < NARROWEST_MODULE.micrometres() * i64::from(modules);
+        let placed = PlannedQr {
+            x: Length::from_micrometres(
+                self.frame.x.micrometres() + qr.position.across.micrometres(),
+            ),
+            y: Length::from_micrometres(
+                self.frame.y.micrometres() + qr.position.down.micrometres(),
+            ),
+            size: qr.size,
+            modules,
+            runs: symbol
+                .runs()
+                .into_iter()
+                .map(|(row, column, length)| (row + QR_QUIET_ZONE, column + QR_QUIET_ZONE, length))
+                .collect(),
+            text,
+        };
+        Ok((placed, narrow))
+    }
+
     /// `image` placed by its top-left corner, its width from its proportions.
     fn image(
         &self,
@@ -505,6 +590,7 @@ impl<M: Measure + ?Sized> Card<'_, M> {
                     bars + bars / 2,
                 )
             }
+            CardElement::Qr(qr) => (down, qr.size.micrometres(), qr.size.micrometres()),
             CardElement::Image(image) => {
                 // An image whose size is unknown is reported as such when drawn.
                 let Some(placed) = self.image(image, images) else {

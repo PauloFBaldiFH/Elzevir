@@ -260,6 +260,12 @@ fn the_report_places_each_problem_on_its_page_and_side() {
                 element: 2,
             },
             CardWarning::NarrowBars,
+            CardWarning::Qr {
+                card: 1,
+                back: false,
+                refusal: QrRefusal::Empty,
+            },
+            CardWarning::NarrowModules,
         ],
         ..CardPlan::default()
     };
@@ -296,5 +302,18 @@ fn the_report_places_each_problem_on_its_page_and_side() {
         }]
     );
     assert!(report.narrow_bars);
-    assert_eq!(report.count(), 5);
+    assert_eq!(
+        report.qr_codes,
+        [CardQrProblem {
+            spot: CardSpot {
+                page: 3,
+                position: 1,
+                back: false
+            },
+            card_number: "B-2".to_owned(),
+            refusal: QrRefusal::Empty,
+        }]
+    );
+    assert!(report.narrow_modules);
+    assert_eq!(report.count(), 7);
 }

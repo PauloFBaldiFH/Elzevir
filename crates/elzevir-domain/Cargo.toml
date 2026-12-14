@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 elzevir-data.workspace = true
 jiff = { workspace = true, features = ["serde"] }
+qrcode.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 unicode-normalization.workspace = true

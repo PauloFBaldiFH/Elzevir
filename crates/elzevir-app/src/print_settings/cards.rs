@@ -121,6 +121,8 @@ pub(super) const fn refusal_key(refusal: CardRefusal) -> &'static str {
         CardRefusal::NoParts { .. } => "card-design-error-no-parts",
         CardRefusal::TooManyParts { .. } => "card-design-error-too-many-parts",
         CardRefusal::FixedText { .. } => "card-design-error-fixed-text",
+        CardRefusal::QrPart { .. } => "card-design-error-qr-part",
+        CardRefusal::QrSize { .. } => "card-design-error-qr-size",
     }
 }
 
