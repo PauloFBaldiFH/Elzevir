@@ -12,8 +12,11 @@ use elzevir_app::call_number::suggest;
 use elzevir_app::catalog::{CodeLists, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
-use elzevir_app::items::{GridItem, ItemFields, ItemsUpdate, MAX_ROWS, TypedRow, item_rows};
+use elzevir_app::items::{
+    AutomaticBarcodes, GridItem, ItemFields, ItemsUpdate, MAX_ROWS, TypedRow, item_rows,
+};
 use elzevir_app::staff::Permission;
+use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, Money, PolicyId, SublocationId};
 use elzevir_web_templates::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
@@ -189,7 +192,14 @@ pub(crate) async fn item_grid(
             return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
         }
     };
+    // A new row's empty barcode says the save gives one (automatic-barcodes.md, item 8).
+    let automatic = match crate::catalog_settings::auto_barcode(&state).await {
+        Ok(AutoBarcode::Off) => None,
+        Ok(_) => Some(state.inner.i18n.get("items-barcode-automatic")),
+        Err(response) => return *response,
+    };
     render(&ItemGrid {
+        automatic,
         t: &state.inner.i18n,
         endpoint: format!("/equipe/acervo/instancia/{id}/exemplares"),
         version: view.version,
@@ -235,10 +245,20 @@ pub(crate) async fn save_items(
         Ok(rows) => rows,
         Err(refusals) => return invalid_cells(&state, &refusals),
     };
+    // The format in force now and the library's date; the writer gives the barcodes
+    // (automatic-barcodes.md, item 8).
+    let format = match crate::catalog_settings::auto_barcode(&state).await {
+        Ok(format) => format,
+        Err(response) => return *response,
+    };
     let update = ItemsUpdate {
         instance: InstanceId(id),
         row_version: body.version,
         rows,
+        automatic: Some(AutomaticBarcodes {
+            format,
+            today: crate::circulation::now(&state).date(),
+        }),
     };
     apply(&state, &session, Edit::Items(Box::new(update))).await
 }

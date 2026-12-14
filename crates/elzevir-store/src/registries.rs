@@ -286,6 +286,22 @@ pub(crate) fn prefix_from_koha_code(
     Ok(())
 }
 
+/// The barcode prefix of `branch`, if it has one.
+pub(crate) fn barcode_prefix(
+    connection: &Connection,
+    branch: BranchId,
+) -> Result<Option<BarcodePrefix>, rusqlite::Error> {
+    let text: Option<String> = connection
+        .query_row(
+            "SELECT prefix FROM branch_barcode_prefixes WHERE branch_id = ?1",
+            params![branch.0],
+            |row| row.get(0),
+        )
+        .optional()?;
+    // The table's CHECK keeps every stored prefix valid.
+    Ok(text.and_then(|text| BarcodePrefix::parse(&text).ok()))
+}
+
 /// The barcode prefix of every branch that has one, in branch name order.
 pub(crate) fn barcode_prefixes(
     c: &Connection,

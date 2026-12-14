@@ -376,6 +376,7 @@ mod tests {
             instance: InstanceId(7),
             row_version: 1,
             rows: Vec::new(),
+            automatic: None,
         })));
         assert_eq!(entry(logged(&items)).change, Change::Items(0));
         let unknown = LoggedCommand {
@@ -402,11 +403,13 @@ mod tests {
             instance: InstanceId(7),
             row_version: 1,
             rows: Vec::new(),
+            automatic: None,
         }));
         let saved = CatalogOutput::ItemsSaved {
             instance: InstanceId(7),
             row_version: 2,
             items: vec![ItemId(1)],
+            automatic: vec![None],
         };
         assert_eq!(
             touched(&items, &saved),

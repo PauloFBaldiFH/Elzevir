@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The catalog settings page through the running server
-//! (docs/specs/catalog/automatic-barcodes.md, items 16 and 17).
+//! The catalog settings page through the running server, and the automatic barcodes the
+//! Items grid then gives (docs/specs/catalog/automatic-barcodes.md, items 6, 8, 16 and 17).
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -13,7 +13,11 @@ use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
+use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::export::item_codes;
+use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -350,4 +354,102 @@ fn branch_prefixes_are_typed_on_the_registries_and_preview_the_branch_format() {
     assert!(form.contains("Biblioteca Norte: norte"), "{form}");
     assert!(!form.contains(TO_BRANCHES));
     assert!(!form.contains("barcode-format-warns"));
+}
+
+const STAFF_EXPORT: &[u8] =
+    include_bytes!("../../elzevir-app/tests/data/koha-staff-bibs-1-200.mrc");
+
+/// The staff accounts and a catalog whose only barcode is `41`; returns the first Item's
+/// Instance and its home branch, holding branch and policy ids.
+fn catalog(data: &Path) -> (i64, [i64; 3]) {
+    library(data);
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let codes = item_codes(STAFF_EXPORT, elzevir_marc::Limits::default()).unwrap();
+    let named = codes
+        .branches
+        .into_iter()
+        .map(|code| (CodeTable::Branch, code))
+        .chain(
+            codes
+                .item_types
+                .into_iter()
+                .map(|code| (CodeTable::ItemType, code)),
+        );
+    for (table, code) in named {
+        store
+            .submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+                NamedCode {
+                    table,
+                    name: code.clone(),
+                    code,
+                },
+            ])))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    import_marc21(STAFF_EXPORT, &store, &ImportOptions::default()).unwrap();
+    store.shutdown().unwrap();
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "UPDATE items SET barcode = NULL;
+         UPDATE items SET barcode = '41' WHERE id = (SELECT min(id) FROM items);",
+    )
+    .unwrap();
+    db.query_row(
+        "SELECT instance_id, home_branch, holding_branch, policy_id FROM items
+         WHERE id = (SELECT min(id) FROM items)",
+        [],
+        |row| Ok((row.get(0)?, [row.get(1)?, row.get(2)?, row.get(3)?])),
+    )
+    .unwrap()
+}
+
+#[test]
+fn the_grid_gives_new_items_the_barcode_of_the_format_chosen() {
+    let data = tempfile::tempdir().unwrap();
+    let (instance, [home, holding, policy]) = catalog(data.path());
+    let (_server, address) = start(data.path());
+    let chief = sign_in(address, "chief");
+    let grid = format!("/equipe/acervo/instancia/{instance}/exemplares");
+    // Off: a new row's barcode stays empty, with no placeholder.
+    let page = request(address, "GET", &grid, &chief, "");
+    assert_status(&page, 200);
+    assert!(!page.contains("data-automatic="), "{page}");
+
+    let token = csrf(&request(address, "GET", PAGE, &chief, ""));
+    assert_status(&save(address, &chief, &token, "1", "incremental"), 303);
+    let page = request(address, "GET", &grid, &chief, "");
+    assert!(page.contains("data-automatic=\"automatic\""), "{page}");
+
+    let version = page
+        .split_once("data-version=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .unwrap()
+        .0
+        .to_owned();
+    let row = |barcode: &str| {
+        format!(
+            "{{\"id\":null,\"barcode\":\"{barcode}\",\"inventory_number\":\"\",\"call_number\":\"\",\"home_branch\":\"{home}\",\"holding_branch\":\"{holding}\",\"location\":\"\",\"collection\":\"\",\"policy\":\"{policy}\",\"copy_number\":\"\",\"price\":\"\"}}"
+        )
+    };
+    let body = format!(
+        "{{\"version\":{version},\"rows\":[{},{},{}]}}",
+        row(""),
+        row("43"),
+        row("")
+    );
+    let headers = format!("{chief}Content-Type: application/json\r\nX-Elzevir-Csrf: {token}\r\n");
+    let saved = request(address, "POST", &grid, &headers, &body);
+    assert_status(&saved, 200);
+    // The answer carries the barcodes given, so the grid shows them.
+    assert!(
+        saved.contains("\"barcodes\":[\"42\",null,\"44\"]"),
+        "{saved}"
+    );
 }

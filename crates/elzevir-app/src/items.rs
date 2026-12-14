@@ -5,9 +5,11 @@
 
 use std::collections::HashMap;
 
+use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::{CatalogReadError, ItemStatus};
@@ -59,6 +61,20 @@ pub struct ItemsUpdate {
     pub row_version: i64,
     /// The rows that changed or are new, in the grid's order.
     pub rows: Vec<ItemRow>,
+    /// How new rows left without a barcode are numbered; `None`, as in a batch saved
+    /// before automatic barcodes, gives them none.
+    #[serde(default)]
+    pub automatic: Option<AutomaticBarcodes>,
+}
+
+/// The automatic barcode format in force when a batch is saved, and the library's date
+/// it counts by (docs/specs/catalog/automatic-barcodes.md, item 8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutomaticBarcodes {
+    /// The format.
+    pub format: AutoBarcode,
+    /// Today, in the library's time zone.
+    pub today: Date,
 }
 
 /// A column of the grid, as refusals name it.
@@ -101,6 +117,12 @@ pub enum RowProblem {
     BarcodeTaken,
     /// No Item of this Instance has this id.
     UnknownItem,
+    /// The barcode is empty, the format is the branch one and the row's home branch has
+    /// no barcode prefix (automatic-barcodes.md, item 6).
+    NoBarcodePrefix,
+    /// The barcode is empty and the format has no free barcode left: EAN-13 past its
+    /// last one, or every barcode tried taken (automatic-barcodes.md, items 7 and 9).
+    NoAutomaticBarcode,
 }
 
 impl ItemColumn {
@@ -132,6 +154,8 @@ impl RowProblem {
             Self::UnknownPolicy => "items-error-policy",
             Self::BarcodeTaken => "items-error-barcode-taken",
             Self::UnknownItem => "items-error-unknown-item",
+            Self::NoBarcodePrefix => "items-error-no-barcode-prefix",
+            Self::NoAutomaticBarcode => "items-error-no-automatic-barcode",
         }
     }
 }

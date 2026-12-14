@@ -9,13 +9,16 @@ use elzevir_app::serial_issues::{IssueAction, IssueChange, IssueId, IssueRefusal
 use elzevir_app::serial_items::{
     IssueItems, ItemsFor, ItemsProblem, ItemsReasons, MadeItems, TakenBarcode, copy_barcodes,
 };
-use elzevir_domain::barcode::{AutoBarcode, next_automatic};
+use elzevir_domain::barcode::AutoBarcode;
+use elzevir_domain::barcode_format::AutomaticRefusal;
 use elzevir_domain::catalog::{InstanceId, ItemId, PolicyId};
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item};
 use crate::items::check_places;
+use crate::registries::barcode_prefix;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
@@ -111,6 +114,14 @@ pub(crate) fn make(
 ) -> Result<MadeItems, Failed> {
     let connection = tx.connection();
     let mut made = MadeItems::default();
+    let Some(today) = blocks.first().map(|block| block.acquired_on) else {
+        return Ok(made);
+    };
+    // Every block is dated today (item 22.4): one run numbers all of them in order.
+    let mut run = AutomaticRun::new(auto_barcode, today);
+    for block in blocks.iter().filter_map(|block| block.barcode()) {
+        run.reserve(block);
+    }
     for block in blocks {
         let issue = match block.issue {
             ItemsFor::Listed(issue) => issue,
@@ -122,22 +133,11 @@ pub(crate) fn make(
         if has_items(connection, issue)? {
             continue;
         }
-        let first = match (block.barcode(), auto_barcode) {
-            (Some(barcode), _) => Some(barcode.to_owned()),
-            (None, AutoBarcode::Incremental) => {
-                Some(next_automatic(highest_barcode(connection)?.as_deref()))
-            }
-            // Koha's `serials-edit.pl` numbers an empty barcode only for `incremental`;
-            // the other formats reach serial issues with automatic-barcodes.md, part d4.
-            (
-                None,
-                AutoBarcode::Off
-                | AutoBarcode::Annual
-                | AutoBarcode::BranchYearMonth
-                | AutoBarcode::Ean13,
-            ) => None,
+        let barcodes = match block.barcode() {
+            Some(first) => copy_barcodes(Some(first.to_owned()), block.copies),
+            None => automatic_copies(connection, block, &mut run)?,
         };
-        for barcode in copy_barcodes(first, block.copies) {
+        for barcode in barcodes {
             if let Some(code) = barcode.as_deref()
                 && barcode_taken(connection, code).map_err(storage)?
             {
@@ -161,6 +161,38 @@ pub(crate) fn make(
         crate::catalog::record_changed(tx, instance).map_err(storage)?;
     }
     Ok(made)
+}
+
+/// The automatic barcodes of `block`'s copies, typed none (automatic-barcodes.md,
+/// item 10): each copy gets the next one of the format, so they count on from the first
+/// and pass over taken ones; none with [`AutoBarcode::Off`]. Koha's `serials-edit.pl`
+/// numbers only `incremental`; every format numbers here (deviation).
+fn automatic_copies(
+    connection: &Connection,
+    block: &IssueItems,
+    run: &mut AutomaticRun,
+) -> Result<Vec<Option<String>>, Failed> {
+    let prefix = barcode_prefix(connection, block.fields.home_branch).map_err(storage)?;
+    let mut barcodes = Vec::with_capacity(usize::from(block.copies));
+    for _ in 0..block.copies {
+        let problem = match run.next(connection, prefix.as_ref()).map_err(storage)? {
+            Ok(barcode) => {
+                barcodes.push(barcode);
+                continue;
+            }
+            Err(AutomaticRefusal::NoPrefix) => ItemsProblem::NoBarcodePrefix,
+            Err(AutomaticRefusal::Exhausted | AutomaticRefusal::AllTaken) => {
+                ItemsProblem::NoAutomaticBarcode
+            }
+        };
+        return Err(CommandFailed::Rejected(WriteRefusal::Issues(
+            IssueRefusal::Items(vec![ItemsReasons {
+                issue: block.issue,
+                problems: vec![problem],
+            }]),
+        )));
+    }
+    Ok(barcodes)
 }
 
 /// One copy of `block` with `barcode`.
@@ -225,22 +257,6 @@ fn barcode_taken(connection: &Connection, barcode: &str) -> Result<bool, rusqlit
         )
         .optional()?
         .is_some())
-}
-
-/// The catalog's highest all-digit barcode by its number (item 22.5), leading zeros
-/// left out of the comparison.
-fn highest_barcode(connection: &Connection) -> Result<Option<String>, Failed> {
-    connection
-        .query_row(
-            "SELECT barcode FROM items
-             WHERE barcode <> '' AND barcode NOT GLOB '*[^0-9]*'
-             ORDER BY length(ltrim(barcode, '0')) DESC, ltrim(barcode, '0') DESC
-             LIMIT 1",
-            [],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(storage)
 }
 
 /// Makes the first Item of the subscription's second latest arrived issue loanable,

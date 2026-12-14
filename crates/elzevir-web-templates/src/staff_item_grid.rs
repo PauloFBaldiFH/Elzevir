@@ -12,6 +12,9 @@ use crate::I18n;
 pub struct ItemGrid<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// The placeholder of a new row's empty barcode when the save gives automatic
+    /// barcodes; `None` when the format is off.
+    pub automatic: Option<String>,
     /// Where the batch is sent.
     pub endpoint: String,
     /// The record's version when the grid was read.
