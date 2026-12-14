@@ -4597,6 +4597,31 @@ subscription-renew-recompute = Show the end date again
 subscription-renew-suggestion = Purchase suggestion
 subscription-renew-suggestion-hint = Renewing adds a purchase suggestion for the library, with this record.
 subscription-renew-note = Note for whoever handles the suggestion
+expiry-title = Expiring subscriptions
+expiry-intro = Open subscriptions that end before the date you choose, in title order. Renew them one by one, or tick several and renew them together: each starts again on its end date and keeps its own length.
+expiry-before = Expiring before
+expiry-before-error = Choose a date.
+expiry-expired-too = Also show expired
+expiry-show = Show
+expiry-choose = Choose a date to see the subscriptions that end before it.
+expiry-none = No open subscription ends before this date.
+expiry-more = Showing the first { $shown }. Choose an earlier date or a branch to see the others.
+expiry-tick-column = Select
+expiry-tick = Select { $title }
+expiry-public-note = OPAC note
+expiry-staff-note = Staff note
+expiry-renew-selected = Renew selected
+expiry-renewed = { $count ->
+    [one] { $count } subscription renewed.
+   *[other] { $count } subscriptions renewed.
+}
+expiry-skipped = These were not renewed:
+expiry-skipped-line = { $title }: { $reason }
+expiry-skipped-closed = it is closed.
+expiry-skipped-no-end = it has no end date to start again on.
+expiry-skipped-no-length = it has no length to keep. Renew it on its own form.
+expiry-skipped-irregular = its frequency is irregular, so its end date must be typed. Renew it on its own form.
+expiry-skipped-failed = it could not be saved now. Try again.
 subscription-new = New subscription
 subscription-edit = Edit subscription
 subscription-pick-intro = Which serial will the library receive? Search the catalog by title, ISSN or any words.
@@ -5091,6 +5116,7 @@ serial-frequency-unknown-unit = Choose a day, week, month or year.
 ## Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md).
 tool-serial-patterns = Serial numbering patterns
 tool-serial-claims = Serial claims
+tool-serial-expiry = Expiring subscriptions
 serial-patterns-title = Numbering patterns
 serial-patterns-intro = How each issue of a serial is numbered: texts, numbers that move from issue to issue, and parts of the publication date. A subscription picks one. A retired pattern keeps working for the subscriptions that use it and is not offered for new ones.
 serial-patterns-none = No pattern yet.

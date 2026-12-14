@@ -140,3 +140,38 @@ fn an_irregular_subscription_counts_the_issues_published_since_its_start() {
         Some(Expiry::Expired)
     );
 }
+
+#[test]
+fn several_start_again_on_their_end_date_with_their_own_length() {
+    let monthly = monthly();
+    let weeks = Some(Length::Weeks(NonZeroU16::new(52).unwrap()));
+    let open = subscription(Some(date(2028, 1, 1)), weeks);
+    assert_eq!(
+        renewal_of_several(&open, monthly),
+        Ok(RenewalForm {
+            start: Some(date(2028, 1, 1)),
+            length: Some((LengthUnit::Weeks, 52)),
+            end: None,
+        })
+    );
+    let closed = Subscription {
+        closed: true,
+        ..open.clone()
+    };
+    assert_eq!(
+        renewal_of_several(&closed, monthly),
+        Err(SkippedRenewal::Closed)
+    );
+    assert_eq!(
+        renewal_of_several(&subscription(None, weeks), monthly),
+        Err(SkippedRenewal::NoEndDate)
+    );
+    assert_eq!(
+        renewal_of_several(&subscription(Some(date(2028, 1, 1)), None), monthly),
+        Err(SkippedRenewal::NoLength)
+    );
+    assert_eq!(
+        renewal_of_several(&open, FrequencyRule::Irregular),
+        Err(SkippedRenewal::Irregular)
+    );
+}

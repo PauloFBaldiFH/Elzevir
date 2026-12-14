@@ -51,8 +51,8 @@ pub(super) struct Ports {
 }
 
 /// Whether the staff member may see the subscriptions: any of the three permissions
-/// (item 22.1), renewing them (renewal-and-expiry.md, item 14), or receiving their issues
-/// (receiving.md, item 26).
+/// (item 22.1), renewing them or checking their expiry (renewal-and-expiry.md, item 14),
+/// or receiving their issues (receiving.md, item 26).
 pub(crate) fn sees_subscriptions(state: &AppState, session: &ActiveSession) -> bool {
     state.subscriptions.is_some()
         && [
@@ -60,6 +60,7 @@ pub(crate) fn sees_subscriptions(state: &AppState, session: &ActiveSession) -> b
             Permission::EditSubscriptions,
             Permission::DeleteSubscriptions,
             Permission::RenewSubscriptions,
+            Permission::CheckExpiry,
             Permission::ReceiveIssues,
         ]
         .into_iter()
@@ -304,6 +305,7 @@ async fn read(state: &AppState, ports: Ports, filters: Filters, today: Date) -> 
             branch: filters.branch,
             vendor: filters.vendor,
             state: filters.state,
+            ending: None,
             today,
         };
         let offset = filters.page.saturating_sub(1).saturating_mul(PAGE_ROWS);

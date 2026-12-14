@@ -211,6 +211,18 @@ impl TantivySubscriptions {
                 clauses.push((Occur::Must, end(Bound::Unbounded, Bound::Excluded(today))));
             }
         }
+        if let Some(ending) = asked.ending {
+            // A subscription without an end date is indexed with `NO_END`, so it never
+            // ends before a date.
+            clauses.push((Occur::Must, exact(fields.closed, 0)));
+            let after = if ending.expired_too {
+                Bound::Unbounded
+            } else {
+                Bound::Excluded(today)
+            };
+            let before = Bound::Excluded(day_number(ending.before));
+            clauses.push((Occur::Must, end(after, before)));
+        }
         if clauses.is_empty() {
             return Ok(Box::new(AllQuery));
         }

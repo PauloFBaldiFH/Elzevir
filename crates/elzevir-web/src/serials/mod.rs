@@ -3,6 +3,7 @@
 //! (docs/specs/serials/frequencies-and-patterns.md, items 13 to 19): what both lists share.
 
 pub(crate) mod claims;
+pub(crate) mod expiry;
 pub(crate) mod frequencies;
 pub(crate) mod history;
 pub(crate) mod instance_subscriptions;

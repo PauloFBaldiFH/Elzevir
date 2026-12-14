@@ -4591,6 +4591,31 @@ subscription-renew-recompute = Mostrar a data de término de novo
 subscription-renew-suggestion = Sugestão de compra
 subscription-renew-suggestion-hint = A renovação cria uma sugestão de compra para a biblioteca, com este registro.
 subscription-renew-note = Nota para quem cuida da sugestão
+expiry-title = Assinaturas a vencer
+expiry-intro = Assinaturas abertas que terminam antes da data escolhida, em ordem de título. Renove uma a uma, ou marque várias e renove juntas: cada uma recomeça na sua data de fim e mantém a sua duração.
+expiry-before = Vencendo antes de
+expiry-before-error = Escolha uma data.
+expiry-expired-too = Mostrar também as vencidas
+expiry-show = Mostrar
+expiry-choose = Escolha uma data para ver as assinaturas que terminam antes dela.
+expiry-none = Nenhuma assinatura aberta termina antes dessa data.
+expiry-more = Mostrando as primeiras { $shown }. Escolha uma data mais próxima ou uma biblioteca para ver as outras.
+expiry-tick-column = Marcar
+expiry-tick = Marcar { $title }
+expiry-public-note = Nota no OPAC
+expiry-staff-note = Nota interna
+expiry-renew-selected = Renovar as marcadas
+expiry-renewed = { $count ->
+    [one] { $count } assinatura renovada.
+   *[other] { $count } assinaturas renovadas.
+}
+expiry-skipped = Estas não foram renovadas:
+expiry-skipped-line = { $title }: { $reason }
+expiry-skipped-closed = está encerrada.
+expiry-skipped-no-end = não tem data de fim para recomeçar.
+expiry-skipped-no-length = não tem duração para manter. Renove-a no formulário dela.
+expiry-skipped-irregular = a periodicidade é irregular, então a data de fim precisa ser digitada. Renove-a no formulário dela.
+expiry-skipped-failed = não pôde ser gravada agora. Tente de novo.
 subscription-new = Nova assinatura
 subscription-edit = Editar assinatura
 subscription-pick-intro = Qual periódico a biblioteca vai receber? Busque no catálogo pelo título, ISSN ou quaisquer palavras.
@@ -5087,6 +5112,7 @@ serial-frequency-unknown-unit = Escolha dia, semana, mês ou ano.
 ## Padrões de numeração de periódicos (docs/specs/serials/frequencies-and-patterns.md).
 tool-serial-patterns = Padrões de numeração de periódicos
 tool-serial-claims = Reclamações de fascículos
+tool-serial-expiry = Assinaturas a vencer
 serial-patterns-title = Padrões de numeração
 serial-patterns-intro = Como cada fascículo de um periódico é numerado: textos, números que avançam a cada fascículo e partes da data de publicação. Cada assinatura escolhe um. Um padrão aposentado continua valendo para as assinaturas que o usam e não aparece para as novas.
 serial-patterns-none = Nenhum padrão ainda.
