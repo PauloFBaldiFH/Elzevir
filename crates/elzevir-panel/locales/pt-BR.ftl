@@ -903,6 +903,7 @@ storage-failed-missing = Cópia remota não encontrada. Confira a pasta WebDAV.
 storage-failed-denied = Acesso negado. Confira o usuário, a senha e as permissões no WebDAV.
 storage-review-retry = Revisar e tentar novamente
 storage-folder-unavailable = Pasta de destino indisponível. Escolha uma pasta existente.
+storage-folder-full = Sem espaço. Libere espaço ou escolha outra pasta.
 storage-folder-unwritable = Não foi possível salvar. Confira as permissões da pasta e o espaço livre.
 restore-invalid-key = Chave inválida. Selecione o arquivo de chave exportado.
 restore-private-key = A chave deve ser acessível só ao proprietário. Confira as permissões.
