@@ -3524,6 +3524,7 @@ studio-import-definition = Import definition
 studio-definition-file = Report definition (JSON, up to 32 KiB)
 studio-templates = Report templates
 studio-patrons = Registered and active patrons
+studio-patrons-compare = Compare assigned branches
 studio-patrons-hint = Count each patron once by current home branch and category. Active patrons borrowed at any branch on or after the selected date. Anonymized registrations are excluded.
 studio-patrons-range = Choose only a start date for patron activity.
 studio-circulation = Checkouts and returns

@@ -73,6 +73,14 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
             &format!("csrf={csrf}&branch={branch}&from=2026-03-02&to={end}&format={format}"),
         )
     };
+    let forged = request(
+        address,
+        "POST",
+        path,
+        &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}&branch=assigned&from=2026-03-02&to=2026-03-09&format=csv"),
+    );
+    assert_status(&forged, 422);
     let export = || post(1, "2026-03-09", "csv", token);
     let categories = || post(1, "2026-03-09", "csv&grouping=category", token);
     assert_status(&post(1, "2026-03-09", "csv&grouping=patron", token), 422);
@@ -133,7 +141,7 @@ fn studio_patron_totals_require_the_home_branch_and_only_export_counts() {
     assert!(form.contains("Biblioteca Central") && !form.contains(">Anexo<"));
     assert!(!form.contains(r#"name="to""#));
     let token = csrf(&form);
-    let post = |branch: i64, since: &str, format: &str, csrf: &str| {
+    let post = |branch: &str, since: &str, format: &str, csrf: &str| {
         request(
             address,
             "POST",
@@ -142,11 +150,11 @@ fn studio_patron_totals_require_the_home_branch_and_only_export_counts() {
             &format!("csrf={csrf}&branch={branch}&from={since}&format={format}"),
         )
     };
-    let export = || post(1, "2026-03-02", "csv", token);
-    assert_status(&post(2, "2026-03-02", "csv", token), 403);
-    assert_status(&post(1, "2026-03-02", "html", "wrong"), 403);
-    assert_status(&post(1, "2026-02-29", "csv", token), 422);
-    assert_status(&post(1, "2026-03-02", "csv&to=2026-03-03", token), 422);
+    let export = || post("1", "2026-03-02", "csv", token);
+    assert_status(&post("2", "2026-03-02", "csv", token), 403);
+    assert_status(&post("1", "2026-03-02", "html", "wrong"), 403);
+    assert_status(&post("1", "2026-02-29", "csv", token), 422);
+    assert_status(&post("1", "2026-03-02", "csv&to=2026-03-03", token), 422);
     let csv = export();
     assert_status(&csv, 200);
     assert!(csv.contains("cache-control: no-store") && csv.contains("relatorio-leitores.csv"));
@@ -154,18 +162,41 @@ fn studio_patron_totals_require_the_home_branch_and_only_export_counts() {
     for value in ["Silva", "000123", "ana@example.org", "2026-03-02"] {
         assert!(!csv.contains(value));
     }
+    let compare = || post("assigned", "2026-03-02", "csv", token);
+    let one = compare();
+    assert_status(&one, 200);
+    assert!(one.ends_with("Biblioteca Central,1,1\r\nTotal,1,1\r\n"));
+    assert!(!one.contains("Anexo") && !one.contains("Estudante"));
+    db.execute(
+        "INSERT INTO report_branch_grants SELECT id,2 FROM staff_accounts WHERE login='cir'",
+        [],
+    )
+    .unwrap();
+    let comparison = compare();
+    assert_status(&comparison, 200);
+    assert!(comparison.contains("relatorio-leitores-unidades.csv"));
+    assert!(comparison.ends_with("Anexo,0,0\r\nBiblioteca Central,1,1\r\nTotal,1,1\r\n"));
+    let page = post("assigned", "2026-03-02", "html", token);
+    assert_status(&page, 200);
+    assert!(page.contains(r#"value="assigned" selected"#));
+    assert!(page.contains("<td>Anexo</td><td>0</td><td>0</td>"));
+    db.execute("DELETE FROM report_branch_grants WHERE branch_id=2", [])
+        .unwrap();
+    assert!(!compare().contains("Anexo"));
     db.execute(
         "DELETE FROM staff_permissions WHERE permission='report_export'",
         [],
     )
     .unwrap();
     assert_status(&export(), 403);
-    let html = post(1, "2026-03-03", "html", token);
+    assert_status(&compare(), 403);
+    let html = post("1", "2026-03-03", "html", token);
     assert_status(&html, 200);
     assert!(html.contains("<td>Biblioteca Central</td><td>Estudante</td><td>1</td><td>0</td>"));
     db.execute_batch("INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
                       DELETE FROM report_branch_grants;").unwrap();
     assert_status(&export(), 403);
-    assert_status(&post(1, "2026-03-02", "html", token), 403);
+    assert_status(&compare(), 403);
+    assert_status(&post("1", "2026-03-02", "html", token), 403);
     assert!(!get(&cir).contains("name=\"branch\""));
 }

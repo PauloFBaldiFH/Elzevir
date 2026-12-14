@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use elzevir_domain::catalog::{IdentifierKind, InstanceId, isbn13};
+use elzevir_domain::catalog::{BranchId, IdentifierKind, InstanceId, isbn13};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -54,6 +54,28 @@ pub fn prefill(instance: &InstanceView) -> SuggestionFields {
             .find(|(kind, _)| *kind == IdentifierKind::Isbn)
             .map(|(_, isbn)| bounded(isbn, MAX_ISBN_CHARS)),
         year: instance.date.as_deref().and_then(year_of),
+        ..SuggestionFields::default()
+    }
+}
+
+/// The purchase suggestion a subscription's renewal adds for the library itself: the
+/// Instance's title, first contributor and publisher, the note staff typed and the branch
+/// (docs/specs/serials/renewal-and-expiry.md, item 10).
+///
+/// Koha: `C4::Serials::ReNewSubscription` (`RenewSerialAddsSuggestion`)
+#[must_use]
+pub fn renewal_suggestion(
+    instance: &InstanceView,
+    branch: Option<BranchId>,
+    note: Option<String>,
+) -> SuggestionFields {
+    let read = prefill(instance);
+    SuggestionFields {
+        title: read.title,
+        author: read.author,
+        publisher: read.publisher,
+        note,
+        branch,
         ..SuggestionFields::default()
     }
 }

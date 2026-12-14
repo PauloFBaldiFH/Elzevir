@@ -190,6 +190,32 @@ fn create(
     {
         return Err(refused(SuggestionRefusal::Identical(same.id)));
     }
+    insert(connection, actor, new, &fields)
+}
+
+/// Stores the suggestion of a subscription's renewal for the library itself: no patron,
+/// no limits and, as Koha's renewal checks none, no identical suggestion refused
+/// (docs/specs/serials/renewal-and-expiry.md, item 10).
+///
+/// Koha: `C4::Serials::ReNewSubscription` (`RenewSerialAddsSuggestion`).
+pub(crate) fn add_for_renewal(
+    connection: &Connection,
+    actor: Option<i64>,
+    new: &NewSuggestion,
+) -> Result<SuggestionId, CommandFailed<WriteRefusal>> {
+    let fields = checked_fields(new.fields.clone()).map_err(refused)?;
+    check_references(connection, new)?;
+    insert(connection, actor, new, &fields)
+}
+
+/// Writes a pending suggestion whose fields passed their checks, with the fund and price
+/// staff gave it.
+fn insert(
+    connection: &Connection,
+    actor: Option<i64>,
+    new: &NewSuggestion,
+    fields: &SuggestionFields,
+) -> Result<SuggestionId, CommandFailed<WriteRefusal>> {
     connection
         .execute(
             "INSERT INTO suggestions (patron_id, title, author, publisher, place, series, isbn,

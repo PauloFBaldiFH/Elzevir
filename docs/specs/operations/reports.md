@@ -125,6 +125,22 @@ report. Charts and CSV use the same grouped results as the table. Counts can
 be as small as one. The report returns no identifiers, contact details,
 individual checkout dates or loan history.
 
+### Comparing registered and active patrons across assigned branches
+
+In **Registered and active patrons**, choose **Compare assigned branches**
+in the branch selector. The default remains a single branch by category.
+The comparison shows one row per assigned home branch in name order, including
+zero counts for branches without eligible registrations. The total covers
+only these branches. Each patron belongs to a single home branch, so moving a
+registration between two included branches leaves the overall count unchanged.
+The date, anonymization and access rules above still apply.
+
+The server determines the assignments for each run and each CSV export.
+If the set of assignments changes during a comparison, discard the result.
+No assignments means no report. The table, charts and
+`relatorio-leitores-unidades.csv` contain branch names and the two counts.
+This option is specific to patron totals and does not broaden event reports.
+
 ## 2. Koha origins
 
 - `reports/issues_stats.pl` (circulation by branch and category over a period), `reports/catalogue_stats.pl` and `reports/catalog_by_itemtype.pl` (collection by call number and type), and `reports/borrowers_stats.pl` (patrons by category and branch, active with a checkout since a date).

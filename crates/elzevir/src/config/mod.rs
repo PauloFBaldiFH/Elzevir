@@ -740,6 +740,10 @@ struct Serials {
     /// Whether receiving an issue makes the issue before it loanable; off when absent
     /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
     previous_issue_loanable: Option<bool>,
+    /// Whether renewing a subscription adds a purchase suggestion for the library; off
+    /// when absent (docs/specs/serials/renewal-and-expiry.md, item 10; Koha:
+    /// `RenewSerialAddsSuggestion`).
+    renewal_adds_suggestion: Option<bool>,
     /// The sender of claims to vendors; `[notices.email] from` when absent
     /// (docs/specs/serials/late-issues.md, item 18; Koha: `SerialsDefaultEmailAddress`).
     claims_from: Option<String>,
@@ -873,6 +877,8 @@ pub(crate) struct Loaded {
     pub(crate) carry_notes: bool,
     /// Whether receiving an issue makes the issue before it loanable.
     pub(crate) previous_issue_loanable: bool,
+    /// Whether renewing a subscription adds a purchase suggestion for the library.
+    pub(crate) renewal_adds_suggestion: bool,
     /// How many latest issues the staff and OPAC records show.
     pub(crate) issue_counts: IssueCounts,
     /// The sender and the reply address of claims to vendors.
@@ -1066,6 +1072,7 @@ pub(crate) fn from_text(
         complete_words: config.search.complete_words.unwrap_or(true),
         carry_notes: config.serials.carry_notes.unwrap_or(true),
         previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
+        renewal_adds_suggestion: config.serials.renewal_adds_suggestion.unwrap_or(false),
         issue_counts,
         claim_addresses: config.serials.claim_addresses(path)?,
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
@@ -1429,6 +1436,18 @@ mod tests {
         )
         .unwrap();
         assert!(load(dir.path()).unwrap().expire_waiting_holds);
+    }
+
+    #[test]
+    fn renewals_add_suggestions_only_when_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!load(dir.path()).unwrap().renewal_adds_suggestion);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nrenewal_adds_suggestion = true\n",
+        )
+        .unwrap();
+        assert!(load(dir.path()).unwrap().renewal_adds_suggestion);
     }
 
     #[test]

@@ -65,13 +65,31 @@ pub struct CollectionLine {
     pub items: u64,
 }
 
-/// One line of the patrons report: a branch and a category (item 8).
+/// Studio branch selection. Both choices require explicit assignments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BranchScope {
+    /// One assigned branch.
+    One(BranchId),
+    /// Compare all currently assigned home branches.
+    Assigned,
+}
+
+/// The unit counted in a patron population report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PatronGroup {
+    /// Current category within the home branch.
+    Category(String),
+    /// All categories at one home branch. The ID is for checking access before delivery.
+    Home(BranchId),
+}
+
+/// One line of the patrons report (item 8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronsLine {
     /// The home branch's name.
     pub branch: String,
-    /// The category's name.
-    pub category: String,
+    /// Category detail or home branch total.
+    pub group: PatronGroup,
     /// Patrons, anonymized ones left out.
     pub patrons: u64,
     /// Of those, the ones who borrowed on the day asked or after it.
@@ -120,7 +138,7 @@ pub trait ReportReader: Send + Sync {
         operator: crate::staff::StaffId,
     ) -> Result<Vec<(BranchId, String)>, ReportError>;
 
-    /// Current registrations and active patrons at an assigned home branch.
+    /// Current registrations and active patrons at assigned home branches.
     /// Returns no result if access is refused.
     ///
     /// # Errors
@@ -128,7 +146,7 @@ pub trait ReportReader: Send + Sync {
     fn patron_totals(
         &self,
         operator: crate::staff::StaffId,
-        branch: BranchId,
+        scope: BranchScope,
         since: Date,
     ) -> Result<Option<Vec<PatronsLine>>, ReportError>;
 
