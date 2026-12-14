@@ -1199,6 +1199,13 @@ card-batch-duplicates-removed = { $count ->
 card-batch-no-duplicates = O lote não tem leitores repetidos.
 card-batch-error-empty-list = Digite ou cole pelo menos um número de carteirinha.
 card-batch-error-too-many-lines = A lista tem { $lines } linhas; adicione no máximo { $limit } de cada vez.
+card-batch-add-to = Adicionar a um lote de carteirinhas
+card-batch-choose-patrons = { $count ->
+    [0] Nenhum leitor será adicionado.
+    [one] { $count } leitor será adicionado ao fim do lote.
+   *[other] { $count } leitores serão adicionados ao fim do lote.
+}
+card-batch-choose-none = Nenhum leitor foi escolhido: pesquise leitores ou abra o cadastro de um leitor antes.
 card-print-defaults-title = Padrões de impressão de carteirinhas
 card-print-defaults-hint = As impressões rápidas de carteirinhas usam estes padrões: as carteirinhas da busca de leitores e da ficha do leitor. O formulário de impressão os escolhe primeiro.
 card-print-defaults-saved = Os padrões de impressão de carteirinhas foram salvos.
