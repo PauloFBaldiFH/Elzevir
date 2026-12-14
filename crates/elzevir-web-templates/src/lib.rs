@@ -1035,6 +1035,9 @@ pub struct PendingChip {
     pub module: &'static str,
     /// The count in words.
     pub text: String,
+    /// The worklist the count opens, shown as a link on a card that is not one itself
+    /// (docs/specs/serials/renewal-and-expiry.md, item 19).
+    pub href: Option<String>,
 }
 
 /// The sketch of a cover when there is a valid one, else the drawing made from `title`

@@ -2861,6 +2861,10 @@ home-pending-notices = { $count ->
     [one] 1 notice to print
    *[other] { $count } notices to print
 }
+home-pending-expiring = { $count ->
+    [one] 1 subscription to renew
+   *[other] { $count } subscriptions to renew
+}
 opac-hello = Hello, { $name }!
 opac-signed-in-hint = You are signed in to your patron account.
 opac-my-account = My account

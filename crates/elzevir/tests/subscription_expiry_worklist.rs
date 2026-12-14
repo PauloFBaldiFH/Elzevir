@@ -512,3 +512,27 @@ fn renew_selected_renews_each_and_lists_those_skipped() {
     );
     assert_status(&forged, 403);
 }
+
+#[test]
+fn the_staff_home_counts_subscriptions_ending_soon_or_past() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "consulta");
+    // Only the subscription that ended in 2001 counts: the others end in 2099, and the
+    // closed one never counts.
+    let home = listed(address, &session, "/equipe", "1 subscription to renew");
+    assert!(
+        home.contains("<a class=\"pending-chip\" href=\"/equipe/periodicos/vencimentos?ate="),
+        "{home}"
+    );
+    assert!(
+        home.contains("&#38;vencidas=1\">1 subscription to renew</a>"),
+        "{home}"
+    );
+    // Without "check expiry" the home shows no count.
+    let editor = sign_in(address, "editor");
+    let home = get(address, &editor, "/equipe");
+    assert_status(&home, 200);
+    assert!(!home.contains("to renew"), "{home}");
+}

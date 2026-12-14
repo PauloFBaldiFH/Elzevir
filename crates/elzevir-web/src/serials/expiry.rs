@@ -19,7 +19,7 @@ use elzevir_app::subscriptions::{
 use elzevir_app::suggestion_catalog::renewal_suggestion;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::serial::frequency::FrequencyRule;
-use elzevir_web_templates::{ContentChoice, ExpiryRow, I18n, StaffExpiryWorklist};
+use elzevir_web_templates::{ContentChoice, ExpiryRow, I18n, PendingChip, StaffExpiryWorklist};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -53,6 +53,50 @@ pub(crate) struct WorklistParams {
     busca: Option<String>,
     biblioteca: Option<String>,
     vencidas: Option<String>,
+}
+
+/// How far ahead the staff home counts subscriptions about to end (item 19).
+const HOME_DAYS: i64 = 30;
+
+/// The count of open subscriptions whose end date is in the next 30 days or already
+/// past, on the Serials card of the staff home, for holders of "check expiry"; none when
+/// it is zero or cannot be counted, since the home works without it (item 19).
+pub(crate) async fn home_chip(state: &AppState, session: &ActiveSession) -> Option<PendingChip> {
+    if !checks_expiry(state, session) {
+        return None;
+    }
+    let index = state.subscription_index.clone()?;
+    let today = today(state);
+    // "Before" the day after the last one counted.
+    let before = today
+        .checked_add(jiff::Span::new().days(HOME_DAYS + 1))
+        .ok()?;
+    let count = tokio::task::spawn_blocking(move || {
+        let query = SubscriptionQuery {
+            words: "",
+            branch: None,
+            vendor: None,
+            state: None,
+            ending: Some(Ending {
+                before,
+                expired_too: true,
+            }),
+            today,
+        };
+        index.search(&query, 0, 0).map(|found| found.total)
+    })
+    .await
+    .ok()?
+    .ok()?;
+    let count = u64::try_from(count).ok().filter(|count| *count > 0)?;
+    Some(PendingChip {
+        module: "module-serials",
+        text: state
+            .inner
+            .i18n
+            .get_numbers("home-pending-expiring", &[("count", count)]),
+        href: Some(format!("{WORKLIST}?ate={before}&vencidas=1")),
+    })
 }
 
 /// What the form asks for.
