@@ -84,6 +84,7 @@ impl Collector for FacetCollector {
             columns,
             single: 0,
             shared: HashSet::new(),
+            block: Block::default(),
         })
     }
 
@@ -128,6 +129,23 @@ pub(crate) struct SegmentFacets {
     columns: Vec<SegmentColumn>,
     single: usize,
     shared: HashSet<u64>,
+    block: Block,
+}
+
+/// What [`SegmentFacets::collect_block`] reads for a block of documents, kept between
+/// blocks so that they allocate once.
+#[derive(Default)]
+struct Block {
+    /// Each document's family, or none.
+    families: Vec<Option<u64>>,
+    /// Each document's family and whether it is shared, or none.
+    counted: Vec<Option<(u64, bool)>>,
+    /// The documents with a value in the column, once per value.
+    docs: Vec<DocId>,
+    /// The row of each of those values.
+    rows: Vec<u32>,
+    /// The term ordinal of each of those values.
+    ords: Vec<u64>,
 }
 
 impl SegmentCollector for SegmentFacets {
@@ -155,6 +173,65 @@ impl SegmentCollector for SegmentFacets {
                     .and_then(|ord| column.single.get_mut(ord))
                 {
                     *count += 1;
+                }
+            }
+        }
+    }
+
+    /// The same counts as [`SegmentFacets::collect`], read column by column for a block of
+    /// documents. A query that matches most of the catalog gives every document to the
+    /// collector; reading one column for the whole block keeps that column's index in the
+    /// cache, and a column with at most one value per document finds the block's rows in
+    /// one pass instead of a search per document (task 9.10: the filtered pages of a
+    /// million records went past 50 ms).
+    fn collect_block(&mut self, docs: &[DocId]) {
+        let block = &mut self.block;
+        block.families.clear();
+        block.families.resize(docs.len(), None);
+        self.family.first_vals(docs, &mut block.families);
+        block.counted.clear();
+        for family in &block.families {
+            block.counted.push(family.map(|family| {
+                let shared = self.shared_families.contains(&family);
+                if shared {
+                    self.shared.insert(family);
+                } else {
+                    self.single += 1;
+                }
+                (family, shared)
+            }));
+        }
+        for column in &mut self.columns {
+            let Some(values) = &column.column else {
+                continue;
+            };
+            let ords = values.ords();
+            block.docs.clear();
+            block.rows.clear();
+            ords.row_ids_for_docs(docs, &mut block.docs, &mut block.rows);
+            block.ords.clear();
+            block.ords.resize(block.rows.len(), 0);
+            ords.values.get_vals(&block.rows, &mut block.ords);
+            // The documents with values come in the order of `docs`, each once per value,
+            // so one walk finds each one's family.
+            let mut at = 0;
+            for (&doc, &ord) in block.docs.iter().zip(&block.ords) {
+                while docs.get(at).is_some_and(|&next| next != doc) {
+                    at += 1;
+                }
+                match block.counted.get(at).copied().flatten() {
+                    None => {}
+                    Some((family, true)) => {
+                        column.shared.insert((ord, family));
+                    }
+                    Some((_, false)) => {
+                        if let Some(count) = usize::try_from(ord)
+                            .ok()
+                            .and_then(|ord| column.single.get_mut(ord))
+                        {
+                            *count += 1;
+                        }
+                    }
                 }
             }
         }
@@ -199,9 +276,9 @@ impl SegmentCollector for SegmentFacets {
     }
 }
 
-/// The counts to show: per facet, the [`FACET_VALUES`] values with most families (ties
-/// by value), plus any value `filters` names; facets without values are left out.
-pub(crate) fn counts(families: Families, filters: &[Filter]) -> FacetCounts {
+/// Every value of every facet with its families, most families first (ties by value);
+/// facets without values are left out.
+pub(crate) fn tallied(families: Families) -> FacetCounts {
     let mut facets = Vec::new();
     for (facet, values) in families.facets.into_iter().zip(families.by_value) {
         let mut ranked: Vec<FacetValue> = values
@@ -212,23 +289,45 @@ pub(crate) fn counts(families: Families, filters: &[Filter]) -> FacetCounts {
             })
             .collect();
         ranked.sort_by(|a, b| b.families.cmp(&a.families).then(a.value.cmp(&b.value)));
-        let active = |value: &FacetValue| {
-            filters
-                .iter()
-                .any(|filter| filter.facet == facet && filter.value == value.value)
-        };
-        let mut shown: Vec<FacetValue> = Vec::new();
-        for (position, value) in ranked.into_iter().enumerate() {
-            if position < FACET_VALUES || active(&value) {
-                shown.push(value);
-            }
-        }
-        if !shown.is_empty() {
-            facets.push((facet, shown));
+        if !ranked.is_empty() {
+            facets.push((facet, ranked));
         }
     }
     FacetCounts {
         families: families.single + families.shared.len(),
+        facets,
+    }
+}
+
+/// The counts to show of `all`, counts made by [`tallied`]: per facet, the
+/// [`FACET_VALUES`] values with most families, plus any value `filters` names.
+pub(crate) fn shown(all: &FacetCounts, filters: &[Filter]) -> FacetCounts {
+    let facets = all
+        .facets
+        .iter()
+        .map(|(facet, ranked)| {
+            let mut shown: Vec<FacetValue> = ranked.iter().take(FACET_VALUES).cloned().collect();
+            // A facet of the whole catalog can have many thousand values: the rest are
+            // looked through only for a chosen one.
+            let chosen: Vec<&str> = filters
+                .iter()
+                .filter(|filter| filter.facet == *facet)
+                .map(|filter| filter.value.as_str())
+                .collect();
+            if !chosen.is_empty() {
+                shown.extend(
+                    ranked
+                        .iter()
+                        .skip(FACET_VALUES)
+                        .filter(|value| chosen.contains(&value.value.as_str()))
+                        .cloned(),
+                );
+            }
+            (*facet, shown)
+        })
+        .collect();
+    FacetCounts {
+        families: all.families,
         facets,
     }
 }
