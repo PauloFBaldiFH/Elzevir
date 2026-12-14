@@ -4,6 +4,7 @@
 pub mod accounts;
 pub mod acquisition_search;
 pub mod advanced_search;
+pub mod ai_settings;
 pub mod appearance;
 pub mod authorities;
 pub mod authority_duplicates;

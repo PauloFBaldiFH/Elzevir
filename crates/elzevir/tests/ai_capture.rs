@@ -124,6 +124,7 @@ fn institution() -> tempfile::TempDir {
     for (login, permission) in [
         ("cataloger", Permission::Cataloguing),
         ("desk", Permission::Circulation),
+        ("admin", Permission::Administration),
     ] {
         store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -294,4 +295,151 @@ fn missing_or_unusable_vision_keeps_manual_cataloging_available() {
         assert_eq!(request(address, PHOTOS, &session, "", None).status(), 404);
         assert!(audit(dir.path()).is_empty());
     }
+}
+
+#[test]
+fn only_an_administrator_can_choose_a_host_profile_for_restart() {
+    const ADMIN: &str = "/equipe/admin/ia";
+    let dir = institution();
+    let primary = SETTINGS
+        .replace("Fixture service", "First gateway")
+        .replace("example/vision", "first-model");
+    let settings = format!(
+        "{primary}\n{}",
+        primary
+            .replace("[ai]", "[[ai_profiles]]")
+            .replace("First gateway", "Second gateway")
+            .replace("first-model", "other-model")
+    );
+    let (server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
+    let ordinary = login(address, "cataloger");
+    assert_eq!(request(address, ADMIN, &ordinary, "", None).status(), 403);
+    assert!(
+        !request(address, "/equipe/barra", &ordinary, "", None)
+            .body()
+            .contains(ADMIN)
+    );
+    let admin = login(address, "admin");
+    assert!(
+        request(address, "/equipe/barra", &admin, "", None)
+            .body()
+            .contains(ADMIN)
+    );
+    let page = request(address, ADMIN, &admin, "", None);
+    assert_eq!(page.status(), 200);
+    assert!(page.body().contains("other-model"));
+    assert!(page.body().contains("data-active-profile>First gateway<"));
+    let csrf = field(page.body(), r#"name="csrf" value=""#);
+    let second = page
+        .body()
+        .split(r#"name="profile" value=""#)
+        .nth(3)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap();
+    let save = |token: &str, choice: &str, confirm: &str| {
+        let body = format!("csrf={token}&revision=0&profile={choice}&confirm={confirm}");
+        request(
+            address,
+            ADMIN,
+            &admin,
+            "",
+            Some(("application/x-www-form-urlencoded", body.as_bytes())),
+        )
+        .status()
+    };
+    assert_eq!(save("wrong", second, "yes"), 403);
+    assert_eq!(save(csrf, "unknown", "yes"), 422);
+    assert_eq!(save(csrf, second, "no"), 422);
+    assert_eq!(save(csrf, second, "yes"), 303);
+    assert_eq!(save(csrf, "off", "yes"), 409);
+    let still_running = request(address, ADMIN, &admin, "", None);
+    assert!(
+        still_running
+            .body()
+            .contains("data-active-profile>First gateway<")
+    );
+    assert_selection_audit(dir.path(), second);
+    drop(server);
+    // Changing even the model of the selected profile must not redirect traffic.
+    let (changed, address) = start(
+        dir.path(),
+        &settings.replace("other-model", "new-model"),
+        PIN,
+        Some(SECRET),
+    );
+    let cataloger = login(address, "cataloger");
+    assert_eq!(request(address, PHOTOS, &cataloger, "", None).status(), 404);
+    drop(changed);
+    let (server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
+    let admin = login(address, "admin");
+    let page = request(address, ADMIN, &admin, "", None);
+    assert!(page.body().contains("data-active-profile>Second gateway<"));
+    let csrf = field(page.body(), r#"name="csrf" value=""#);
+    let body = format!("csrf={csrf}&revision=1&profile=off&confirm=yes");
+    assert_eq!(
+        request(
+            address,
+            ADMIN,
+            &admin,
+            "",
+            Some(("application/x-www-form-urlencoded", body.as_bytes()))
+        )
+        .status(),
+        303
+    );
+    drop(server);
+    let (_server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
+    let cataloger = login(address, "cataloger");
+    assert_eq!(request(address, PHOTOS, &cataloger, "", None).status(), 404);
+}
+
+#[test]
+fn writer_rechecks_admin_and_rejects_absent_actors() {
+    use elzevir_app::{
+        ai_settings::{CaptureSettings, Selection, SettingsError},
+        staff::{StaffDirectory, StaffId},
+    };
+    let dir = institution();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let choice = Selection {
+        revision: 0,
+        profile: None,
+    };
+    let cataloger = store.by_login("cataloger").unwrap().unwrap().id;
+    for actor in [cataloger, StaffId(999)] {
+        assert!(matches!(
+            store.select(actor, choice.clone()),
+            Err(SettingsError::Denied)
+        ));
+    }
+    assert!(
+        store
+            .submit(WriteCommand::SelectCapture(choice.clone()))
+            .unwrap()
+            .wait()
+            .is_err()
+    );
+    assert_eq!(store.selection().unwrap(), choice);
+    store.shutdown().unwrap();
+}
+
+fn assert_selection_audit(root: &Path, profile: &str) {
+    let db = rusqlite::Connection::open(root.join("elzevir.db")).unwrap();
+    let (count,command):(i64,String)=db.query_row(
+        "SELECT count(*),command FROM audit_log WHERE kind='ai.select_capture' AND actor=(SELECT id FROM staff_accounts WHERE login='admin')",
+        [], |r|Ok((r.get(0)?,r.get(1)?))).unwrap();
+    assert_eq!(count, 1);
+    assert_redacted(&command);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&command).unwrap(),
+        serde_json::json!({"SelectCapture":{"revision":0,"profile":profile}})
+    );
+    assert!(serde_json::from_str::<WriteCommand>(&command).is_err());
 }

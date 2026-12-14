@@ -7,6 +7,7 @@
 
 mod access;
 mod advanced_panel;
+mod ai_settings;
 mod api;
 mod appearance;
 mod assets;
@@ -297,6 +298,7 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    capture_settings: Option<Arc<ai_settings::Admin>>,
     photos: Option<Arc<capture_station::Photos>>,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
@@ -416,6 +418,7 @@ impl AppState {
     ) -> Self {
         Self {
             imports: None,
+            capture_settings: None,
             photos: None,
             capture_writer: None,
             repository: None,
@@ -1604,6 +1607,12 @@ fn static_routes() -> Router<AppState> {
 /// Administration: memory report, registries, staff profiles, circulation rules and calendars.
 fn admin_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/admin/ia",
+            get(ai_settings::page)
+                .post(ai_settings::save)
+                .layer(axum::extract::DefaultBodyLimit::max(1024)),
+        )
         .merge(serial_routes())
         .route("/equipe/admin/memory", get(staff::memory))
         .route(

@@ -36,7 +36,10 @@ const MAX_TABLE: u64 = 8 << 20;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Config {
     /// Provider settings are inert until an authorized operation resolves them.
-    ai: Option<ai::Section>,
+    ai: Option<ai::Profile>,
+    /// Additional host-approved choices, never activated by their position.
+    #[serde(default)]
+    ai_profiles: Vec<ai::Profile>,
     /// How call numbers are suggested.
     #[serde(default)]
     call_number: CallNumber,
@@ -1042,7 +1045,7 @@ pub(crate) fn from_text(
     };
     let circulation = &config.circulation;
     Ok(Loaded {
-        ai: config.ai.unwrap_or_default(),
+        ai: ai::Section::new(config.ai.unwrap_or_default(), config.ai_profiles)?,
         author_table,
         table_report,
         time_zone,

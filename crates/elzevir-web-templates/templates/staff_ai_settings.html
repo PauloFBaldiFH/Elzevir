@@ -1,0 +1,40 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("ai-settings-title") }}{% endblock %}
+{% block content %}
+<div class="content-form catalog-settings">
+<h1>{{ t.get("ai-settings-title") }}</h1>
+{% if saved %}<p role="status" class="codes-alert">{{ t.get("ai-settings-saved") }}</p>{% endif %}
+<p class="compact-meta"><strong>{{ t.get("ai-settings-current") }}</strong>
+  {% if let Some(profile) = active %} <span data-active-profile>{{ profile.provider }}</span>
+  {% else %} {{ t.get("ai-settings-off") }}{% endif %}
+</p>
+{% if missing %}<p class="codes-alert codes-refused" role="alert">{{ t.get("ai-settings-missing") }}</p>{% endif %}
+{% if profiles.is_empty() %}<p class="form-hint">{{ t.get("ai-settings-empty") }}</p>{% endif %}
+<form method="post" action="/equipe/admin/ia">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <fieldset class="barcode-formats" aria-describedby="ai-privacy">
+    <legend>{{ t.get("ai-settings-next") }}</legend>
+    <p id="ai-privacy" class="form-hint">{{ t.get("ai-settings-privacy") }}</p>
+    <label class="barcode-format">
+      <input type="radio" required name="profile" value="off"{% if selected == "off" %} checked{% endif %}>
+      <span class="barcode-format-name">{{ t.get("ai-settings-off") }}</span>
+    </label>
+    {% for profile in profiles %}
+    <label class="barcode-format">
+      <input type="radio" name="profile" value="{{ profile.id }}"{% if selected == profile.id.as_str() %} checked{% endif %}>
+      <span class="barcode-format-text">
+        <span class="compact-meta"><strong>{{ profile.provider }}</strong></span>
+        <span class="form-hint">{{ profile.protocol }} · {{ profile.seconds }} s</span>
+        <span class="compact-meta">{{ t.get("ai-settings-vision") }} <bdi class="mono">{{ profile.vision }}</bdi></span>
+        <span class="compact-meta">{{ t.get("ai-settings-text") }} {% if let Some(model) = profile.text %}<bdi class="mono">{{ model }}</bdi>{% else %}<span>{{ t.get("ai-settings-off") }}</span>{% endif %}</span>
+      </span>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <label><input type="checkbox" name="confirm" value="yes" required> {{ t.get("ai-settings-confirm") }}</label>
+  <div class="form-actions"><button type="submit">{{ t.get("ai-settings-save") }}</button></div>
+</form>
+</div>
+{% endblock %}

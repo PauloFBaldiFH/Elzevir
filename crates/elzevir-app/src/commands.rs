@@ -27,6 +27,9 @@ use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, Subscription
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WriteCommand {
+    /// Internal administrator choice. The audit contains only revision and fingerprint.
+    #[serde(skip_deserializing)]
+    SelectCapture(crate::ai_settings::Selection),
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
@@ -229,6 +232,8 @@ enum AuditPayload<'a> {
 /// What a successful command returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteOutput {
+    /// Committed a staff capture profile selection.
+    CaptureSettings,
     /// Sequence of the committed capture audit event.
     CaptureUsage(i64),
     /// Native family created by staff capture.
@@ -308,6 +313,9 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// Another administrator saved a newer choice.
+    #[error("capture settings changed")]
+    CaptureSettingsConflict,
     /// Capture requires a fresh review.
     #[error("capture requires a fresh authorized review")]
     CaptureConflict,
@@ -637,6 +645,7 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::ImportPatrons(_) => "patrons.import",
+            Self::SelectCapture(_) => "ai.select_capture",
             Self::CaptureUsage(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
@@ -810,6 +819,7 @@ impl WriteCommand {
             Self::Circulation(_)
             | Self::Board(_)
             | Self::Appearance(_)
+            | Self::SelectCapture(_)
             | Self::CatalogSettings(_) => Permission::Administration,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
