@@ -47,6 +47,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .merge(crate::card_batch_entries::routes())
         .merge(crate::card_batch_ways::routes())
+        .merge(crate::card_print::routes())
         .merge(crate::card_print_defaults::routes())
 }
 

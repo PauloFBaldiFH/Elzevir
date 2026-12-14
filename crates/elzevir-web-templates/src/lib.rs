@@ -57,6 +57,7 @@ mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod staff_card_batches;
 mod staff_card_designs;
+mod staff_card_print;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -143,6 +144,7 @@ pub use staff_card_designs::{
     AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardInput, StaffCardDesign,
 };
 pub use staff_card_dialog::{CardDialog, CardView};
+pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,

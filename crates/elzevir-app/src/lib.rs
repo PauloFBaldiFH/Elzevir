@@ -27,6 +27,7 @@ pub mod capture_review;
 pub mod capture_selection;
 pub mod capture_usage;
 pub mod card_batches;
+pub mod card_printing;
 pub mod carousel;
 pub mod catalog;
 pub mod catalog_settings;

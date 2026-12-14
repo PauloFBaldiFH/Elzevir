@@ -721,3 +721,73 @@ fn a_way_in_refuses_what_it_cannot_add() {
     );
     assert_status(&barred, 403);
 }
+
+#[test]
+fn a_card_batch_print_form_previews_the_cards_and_reports_what_cannot_print() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    third_patron(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                                  enrolled, expires)
+                 VALUES (8, 'fic-8', 'Minúscula', 'Bia', 1, 1, '2026-01-01', '2027-04-30')",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let (batch, token) = new_batch(address, &session);
+    let fields = [
+        ("csrf", token.as_str()),
+        ("leitor", "6"),
+        ("leitor", "8"),
+        ("leitor", "7"),
+        ("batch", "1"),
+    ];
+    assert_status(&post(address, &session, CHOOSE, &fields), 303);
+    let page = request(address, "GET", &batch, &session, "");
+    let form_url = format!("{batch}/impressao");
+    assert!(
+        page.contains(&format!("href=\"{form_url}\">Print cards…")),
+        "{page}"
+    );
+
+    let form = request(address, "GET", &form_url, &session, "");
+    assert_status(&form, 200);
+    assert!(form.contains("Print card batch 1"));
+    assert!(form.contains("selected>Patron card</option>"), "{form}");
+    assert!(form.contains("selected>A4, 10 ID-1 cards</option>"));
+    assert!(form.contains("<option value=\"\" selected>None: fronts only</option>"));
+    assert!(form.contains("<option value=\"surname\">By surname</option>"));
+    assert!(form.contains("Cards: 3. Pages: 1."), "{form}");
+    assert!(form.contains("<svg"), "the first page is drawn");
+    assert!(
+        form.contains("Page 1, position 2 (front): card number fic-8 cannot be printed"),
+        "{form}"
+    );
+    assert!(!form.contains("First page of backs"));
+
+    let later = request(
+        address,
+        "GET",
+        &format!("{form_url}?ordem=surname&inicio=10"),
+        &session,
+        "",
+    );
+    assert!(later.contains("Cards: 3. Pages: 2."), "{later}");
+    assert!(later.contains("<option value=\"surname\" selected>By surname</option>"));
+    // By surname Bia Minúscula comes last, after Ana Fictícia and Rui Inventada.
+    assert!(
+        later.contains("Page 2, position 2 (front): card number fic-8"),
+        "{later}"
+    );
+
+    assert_status(
+        &request(address, "GET", &format!("{LIST}/9/impressao"), &session, ""),
+        404,
+    );
+    let cataloguer = sign_in(address, "cataloguer");
+    assert_status(&request(address, "GET", &form_url, &cataloguer, ""), 403);
+}
