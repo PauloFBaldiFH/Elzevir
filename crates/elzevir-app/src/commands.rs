@@ -147,7 +147,12 @@ pub enum StaffCommand {
 #[serde(untagged)]
 enum AuditPayload<'a> {
     CaptureUsage(&'a crate::capture_usage::Event),
-    Capture(&'a serde_json::Value),
+    Capture {
+        #[serde(flatten)]
+        origins: &'a serde_json::Value,
+        #[serde(skip_serializing_if = "crate::capture_confirmation::Assistance::is_empty")]
+        assistance: &'a crate::capture_confirmation::Assistance,
+    },
     Report {
         report_id: i64,
         previous_revision: i64,
@@ -556,7 +561,10 @@ impl WriteCommand {
                 }
             }
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
-            Self::ConfirmCapture(c) => AuditPayload::Capture(c.origins()),
+            Self::ConfirmCapture(c) => AuditPayload::Capture {
+                origins: c.origins(),
+                assistance: c.assistance(),
+            },
             Self::Content(ContentCommand::AddImage { image, .. }) => AuditPayload::Image {
                 sha256: image.sha256(),
                 bytes: image.bytes().len(),

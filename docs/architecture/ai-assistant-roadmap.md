@@ -347,3 +347,18 @@ Production composition must wait for authorization before each exchange,
 map provider counters even on rejected proposals, wait for the outcome
 commit and recheck session access before disclosure. Linking the selected
 values to those requests, server activation and administration remain open.
+
+### IA4 attribution of approved values
+
+Main at `c877dc7c` includes #910. The PR checks and main run passed.
+#241 still owns changes to the binary entry point. The independent
+[attribution step](../specs/catalog/ai-proposals.md#approved-fields-and-provider-usage)
+binds approved origins to completed exchanges using the existing writer.
+Existing capture callers, including manual and unaudited review, keep
+their method signatures and original retry identity. The staff preview
+continues to use the three property origins alone.
+
+The next integration must keep each committed proposal in its owning
+session, use the audited decision on both paths to preview, and discard
+the evidence with the review. Provider dispatch, activation and the
+administrative interface remain separate.

@@ -113,6 +113,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, c: &Confirmation) -> Result<WriteOutput, F
             conflict()
         });
     }
+    crate::capture_usage::verify_assistance(tx, ticket.actor, c.assistance())?;
     let active: bool = db
         .query_row("SELECT unixepoch() < ?1", [ticket.expires], |r| r.get(0))
         .map_err(StoreError::from)?;
