@@ -135,6 +135,8 @@ A subscription runs from its start date for a length, and the library renews it 
 
     The recording (`crates/elzevir-store/tests/data/koha-renewal-oracle.tsv`) is replayed by a store test: Elzevir gives the same end dates, the same three answers, and the same states after closing and reopening.
 
+    Recorded on 2026-12-14 with `tools/koha-parity/serials_renewal.pl`. The subscriptions come through the switch, and `crates/elzevir-store/tests/serial_renewal_oracle.rs` renews each here. All 8 end dates after renewal, all 39 answers and the states after closing and reopening are Koha's. The irregular subscription's renewal is given Koha's kept end date, as item 6 asks for one.
+
 ## 6. Deviations from Koha
 
 - **One end date** for every answer (item 1), where Koha's `abouttoexpire` and worklist compute it again and ignore a typed one.
