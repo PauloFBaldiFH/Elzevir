@@ -10,8 +10,8 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::{
-    StoredVendor, VendorChangeRefusal, VendorCommand, VendorId, VendorLine, VendorOutput, Vendors,
-    VendorsError,
+    PaymentMethod, PaymentMethodChange, PaymentMethodId, StoredVendor, VendorChangeRefusal,
+    VendorCommand, VendorId, VendorLine, VendorOutput, Vendors, VendorsError,
 };
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
@@ -43,6 +43,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &VendorCommand) -> Applied {
         } => edit(connection, *id, *row_version, vendor)?,
         VendorCommand::Delete { id, row_version } => delete(connection, *id, *row_version)?,
         VendorCommand::MigrateKoha(koha) => crate::koha_vendors::migrate(connection, koha)?,
+        VendorCommand::ChangePaymentMethod(change) => {
+            change_payment_method(connection, change)?;
+            VendorOutput::PaymentMethodChanged
+        }
     };
     Ok(WriteOutput::Vendors(output))
 }
@@ -58,7 +62,9 @@ fn add(
     connection: &Connection,
     vendor: &Vendor,
 ) -> Result<VendorOutput, CommandFailed<WriteRefusal>> {
-    let id = insert(connection, vendor)?;
+    let vendor = checked(vendor)?;
+    check_payment_methods(connection, &vendor.purchasing, None)?;
+    let id = insert(connection, &vendor)?;
     Ok(VendorOutput::Saved { id, row_version: 1 })
 }
 
@@ -90,6 +96,7 @@ fn edit(
     let vendor = checked(vendor)?;
     current(connection, id, row_version)?;
     check_currencies(connection, &vendor.purchasing, Some(id))?;
+    check_payment_methods(connection, &vendor.purchasing, Some(id))?;
     connection
         .execute(
             "UPDATE vendors SET name = ?2, active = ?3, notes = ?4, row_version = row_version + 1
@@ -212,6 +219,101 @@ fn names_currency(
             |row| row.get(0),
         )
         .map_err(storage)
+}
+
+/// Refuses a payment method that is neither on the library's list nor already named by
+/// the vendor `kept`, so a hand-made request cannot invent one (item 18).
+fn check_payment_methods(
+    connection: &Connection,
+    purchasing: &Purchasing,
+    kept: Option<VendorId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    if purchasing.payment_methods.is_empty() {
+        return Ok(());
+    }
+    let mut known: Vec<String> = read_payment_methods(connection)
+        .map_err(storage)?
+        .into_iter()
+        .map(|method| method.name.to_lowercase())
+        .collect();
+    if let Some(id) = kept {
+        known.extend(
+            names_of(
+                connection,
+                "SELECT name FROM vendor_payment_methods WHERE vendor_id = ?1 ORDER BY place",
+                id,
+            )
+            .map_err(storage)?
+            .into_iter()
+            .map(|name| name.to_lowercase()),
+        );
+    }
+    for name in &purchasing.payment_methods {
+        if !known.contains(&name.to_lowercase()) {
+            return Err(refused(VendorChangeRefusal::UnlistedPaymentMethod));
+        }
+    }
+    Ok(())
+}
+
+/// Whether another payment method than `id` has `name`, ignoring case. Compared in Rust
+/// because SQLite's `NOCASE` folds only ASCII letters ("Á" and "á" would differ).
+fn method_taken(
+    connection: &Connection,
+    name: &str,
+    id: Option<PaymentMethodId>,
+) -> Result<bool, CommandFailed<WriteRefusal>> {
+    let wanted = name.to_lowercase();
+    Ok(read_payment_methods(connection)
+        .map_err(storage)?
+        .into_iter()
+        .any(|method| Some(method.id) != id && method.name.to_lowercase() == wanted))
+}
+
+/// Adds, renames or removes a payment method (item 18), as the suggestion reasons.
+fn change_payment_method(
+    connection: &Connection,
+    change: &PaymentMethodChange,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let change = change.clone().checked().map_err(refused)?;
+    let changed = match &change {
+        PaymentMethodChange::Add { name } => {
+            if method_taken(connection, name, None)? {
+                return Err(refused(VendorChangeRefusal::PaymentMethodTaken));
+            }
+            connection.execute("INSERT INTO payment_methods (name) VALUES (?1)", [name])
+        }
+        PaymentMethodChange::Rename { id, name } => {
+            if method_taken(connection, name, Some(*id))? {
+                return Err(refused(VendorChangeRefusal::PaymentMethodTaken));
+            }
+            connection.execute(
+                "UPDATE payment_methods SET name = ?2 WHERE id = ?1",
+                params![id.0, name],
+            )
+        }
+        PaymentMethodChange::Remove { id } => {
+            connection.execute("DELETE FROM payment_methods WHERE id = ?1", [id.0])
+        }
+    }
+    .map_err(storage)?;
+    if changed == 0 {
+        return Err(refused(VendorChangeRefusal::UnknownPaymentMethod));
+    }
+    Ok(())
+}
+
+fn read_payment_methods(connection: &Connection) -> Result<Vec<PaymentMethod>, rusqlite::Error> {
+    let mut statement = connection
+        .prepare("SELECT id, name FROM payment_methods ORDER BY name COLLATE NOCASE, id")?;
+    statement
+        .query_map([], |row| {
+            Ok(PaymentMethod {
+                id: PaymentMethodId(row.get(0)?),
+                name: row.get(1)?,
+            })
+        })?
+        .collect()
 }
 
 /// Writes the acquisitions fields of a vendor whose row exists, and its lists, which the
@@ -496,6 +598,12 @@ impl Vendors for ElzevirStore {
     fn vendor(&self, id: VendorId) -> Result<Option<StoredVendor>, VendorsError> {
         self.readers()
             .read(|connection| read_vendor(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn payment_methods(&self) -> Result<Vec<PaymentMethod>, VendorsError> {
+        self.readers()
+            .read(read_payment_methods)
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

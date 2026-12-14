@@ -41,7 +41,7 @@ const MAX_CARD_NUMBER: usize = 200;
 
 /// The signed-in operator with the vendors permission and the store, or the answer that
 /// ends the request (items 8 and 9).
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn Vendors>), Box<Response>> {
@@ -492,9 +492,15 @@ async fn submit(
             vendor_page(t, session, heading, vec![refused(text)], form, None)
         }
         // A save never answers "deleted"; any other answer means storage failed.
-        Ok(Ok(VendorOutput::Deleted(_) | VendorOutput::Switched { .. }) | Err(_)) | Err(_) => {
-            StatusCode::SERVICE_UNAVAILABLE.into_response()
-        }
+        Ok(
+            Ok(
+                VendorOutput::Deleted(_)
+                | VendorOutput::Switched { .. }
+                | VendorOutput::PaymentMethodChanged,
+            )
+            | Err(_),
+        )
+        | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
 
@@ -623,9 +629,15 @@ pub(crate) async fn delete(
             )
         }
         // A delete never answers "saved"; any other answer means storage failed.
-        Ok(Ok(VendorOutput::Saved { .. } | VendorOutput::Switched { .. }) | Err(_)) | Err(_) => {
-            StatusCode::SERVICE_UNAVAILABLE.into_response()
-        }
+        Ok(
+            Ok(
+                VendorOutput::Saved { .. }
+                | VendorOutput::Switched { .. }
+                | VendorOutput::PaymentMethodChanged,
+            )
+            | Err(_),
+        )
+        | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
 

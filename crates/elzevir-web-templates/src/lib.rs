@@ -243,7 +243,8 @@ pub use staff_subscription_form::{
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_vendors::{
-    ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow, VendorSubscriptions,
+    ContactCard, StaffPaymentMethods, StaffVendor, StaffVendors, VendorForm, VendorRow,
+    VendorSubscriptions,
 };
 
 use std::sync::RwLock;
