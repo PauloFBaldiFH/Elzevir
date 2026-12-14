@@ -718,9 +718,11 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
         .route(
             "/equipe/relatorios/estudio/circulacao",
-            get(circulation::show)
-                .post(circulation::run)
-                .layer(axum::extract::DefaultBodyLimit::max(2048)),
+            circulation::route(circulation::Template::Circulation),
+        )
+        .route(
+            "/equipe/relatorios/estudio/leitores",
+            circulation::route(circulation::Template::Patrons),
         )
         .route("/equipe/relatorios/estudio/idiomas", get(language_choices))
         .route(

@@ -120,6 +120,18 @@ pub trait ReportReader: Send + Sync {
         operator: crate::staff::StaffId,
     ) -> Result<Vec<(BranchId, String)>, ReportError>;
 
+    /// Current registrations and active patrons at an assigned home branch.
+    /// Returns no result if access is refused.
+    ///
+    /// # Errors
+    /// On storage failure or interruption.
+    fn patron_totals(
+        &self,
+        operator: crate::staff::StaffId,
+        branch: BranchId,
+        since: Date,
+    ) -> Result<Option<Vec<PatronsLine>>, ReportError>;
+
     /// Grouped totals for an authorized desk, or no result for a refused request.
     ///
     /// # Errors

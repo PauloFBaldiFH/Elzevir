@@ -48,22 +48,34 @@ pub struct CirculationRow {
 }
 
 /// A grouped count shared by the table, charts, totals and CSV.
-pub struct CirculationMeasure {
+pub struct CountMeasure<Row> {
     /// Translation key for the column and chart.
     pub label: &'static str,
-    /// Count at the chosen branch in this group.
-    pub value: fn(&CirculationRow) -> u64,
+    /// Count for one group.
+    pub value: fn(&Row) -> u64,
 }
 
 /// Published circulation measures in presentation order.
-pub const CIRCULATION_MEASURES: [CirculationMeasure; 2] = [
-    CirculationMeasure {
+pub const CIRCULATION_MEASURES: [CountMeasure<CirculationRow>; 2] = [
+    CountMeasure {
         label: "reports-checkouts",
         value: |d| d.checkouts,
     },
-    CirculationMeasure {
+    CountMeasure {
         label: "reports-returns",
         value: |d| d.returns,
+    },
+];
+
+/// Current registrations and the subset active since the selected date.
+pub const PATRON_MEASURES: [CountMeasure<super::PatronsLine>; 2] = [
+    CountMeasure {
+        label: "reports-patron-count",
+        value: |line| line.patrons,
+    },
+    CountMeasure {
+        label: "reports-active",
+        value: |line| line.active,
     },
 ];
 

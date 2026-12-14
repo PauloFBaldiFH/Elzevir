@@ -63,7 +63,7 @@ const PATRONS: &str =
      FROM patrons p
      JOIN branches b ON b.id = p.branch_id
      JOIN patron_categories c ON c.id = p.category_id
-     WHERE p.anonymized_at IS NULL
+     WHERE p.anonymized_at IS NULL AND (?2 IS NULL OR p.branch_id=?2)
      GROUP BY p.branch_id, p.category_id
      ORDER BY b.name, b.id, c.name, c.id";
 
@@ -88,6 +88,16 @@ impl ReportReader for ElzevirStore {
         self.readers()
             .read(|db| circulation::branches(db, operator))
             .map_err(failed)
+    }
+
+    fn patron_totals(
+        &self,
+        operator: StaffId,
+        branch: BranchId,
+        since: Date,
+    ) -> Result<Option<Vec<PatronsLine>>, ReportError> {
+        let mut reader = self.readers().export_reader().map_err(failed)?;
+        circulation::patron_totals(&mut reader, operator, branch, since).map_err(failed)
     }
 
     fn circulation_totals(
@@ -275,22 +285,28 @@ impl ReportReader for ElzevirStore {
     }
 
     fn patrons(&self, since: Date) -> Result<Vec<PatronsLine>, ReportError> {
-        let since = since.to_string();
         self.readers()
-            .read(|c| {
-                let mut statement = c.prepare_cached(PATRONS)?;
-                let rows = statement.query_map([since], |row| {
-                    Ok(PatronsLine {
-                        branch: row.get(0)?,
-                        category: row.get(1)?,
-                        patrons: count(row.get(2)?),
-                        active: count(row.get(3)?),
-                    })
-                })?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()
-            })
+            .read(|db| patron_lines(db, since, None))
             .map_err(failed)
     }
+}
+
+/// The institution-wide report binds NULL. Studio binds the authorized home branch.
+fn patron_lines(
+    db: &Connection,
+    since: Date,
+    home: Option<BranchId>,
+) -> rusqlite::Result<Vec<PatronsLine>> {
+    let mut statement = db.prepare_cached(PATRONS)?;
+    let rows = statement.query_map(params![since.to_string(), home.map(|id| id.0)], |row| {
+        Ok(PatronsLine {
+            branch: row.get(0)?,
+            category: row.get(1)?,
+            patrons: count(row.get(2)?),
+            active: count(row.get(3)?),
+        })
+    })?;
+    rows.collect()
 }
 
 fn category_lines(

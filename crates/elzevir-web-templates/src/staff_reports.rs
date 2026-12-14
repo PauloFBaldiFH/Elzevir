@@ -72,7 +72,7 @@ pub struct ReportTable {
     pub rows: Vec<Vec<String>>,
 }
 
-/// Checkout and return totals for one assigned desk.
+/// Circulation or patron totals for one assigned branch.
 #[derive(Template)]
 #[template(path = "studio_circulation.html")]
 pub struct StudioCirculation<'a> {
@@ -84,12 +84,12 @@ pub struct StudioCirculation<'a> {
     pub branches: Vec<(i64, String)>,
     /// Selected desk, if any.
     pub branch: i64,
-    /// Inclusive first and last local dates.
-    pub dates: (String, String),
+    /// First local day or inclusive last-checkout threshold.
+    pub from: String,
+    /// End day and category grouping for events. Patron counts use only the threshold.
+    pub period: Option<(String, bool)>,
     /// Localized validation error key.
     pub refused: Option<&'static str>,
-    /// Whether the operator selected patron categories instead of local dates.
-    pub by_category: bool,
     /// Grouped counts and the total, after a successful run.
     pub table: Option<ReportTable>,
     /// Whether CSV is available.
@@ -104,7 +104,7 @@ pub struct ReportTemplates<'a> {
     pub t: &'a I18n,
     /// Institution branches in name order.
     pub branches: Vec<(i64, String)>,
-    /// Whether the operator may open the circulation template.
+    /// Whether the operator may open circulation and patron templates.
     pub circulation: bool,
     /// Whether the operator may open SQL templates.
     pub can_sql: bool,

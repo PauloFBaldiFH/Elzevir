@@ -104,6 +104,27 @@ The table, charts and CSV share the selected grouping and counts. The template
 exposes no individual event records, patron or item identifiers, saved definitions
 or new source for staff SQL.
 
+### Registered and active patrons in Report Studio
+
+Open **Report templates** and choose **Registered and active patrons**. Select
+one assigned home branch and a **Borrowed since** date, initially one year
+before today in the institution's time zone. The date is inclusive. There is
+no end date because this report measures the current population. An invalid
+date is refused, including on CSV requests.
+
+Count each non-anonymized patron once in their current home branch and category.
+Include expired registrations. A patron with no checkouts counts only in the
+registered total. A patron whose latest checkout was on or after the selected
+date counts in both columns, regardless of the lending desk or later returns.
+Changing the date affects only the active count. The table lists categories
+with registrations and a total, including a zero total for an empty branch.
+
+The same Studio, circulation, branch and CSV checks as for checkouts and
+returns apply. The date defaults and counts follow the institutional patrons
+report. Charts and CSV use the same grouped results as the table. Counts can
+be as small as one. The report returns no identifiers, contact details,
+individual checkout dates or loan history.
+
 ## 2. Koha origins
 
 - `reports/issues_stats.pl` (circulation by branch and category over a period), `reports/catalogue_stats.pl` and `reports/catalog_by_itemtype.pl` (collection by call number and type), and `reports/borrowers_stats.pl` (patrons by category and branch, active with a checkout since a date).
