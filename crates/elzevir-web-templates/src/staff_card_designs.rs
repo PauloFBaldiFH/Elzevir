@@ -135,6 +135,8 @@ pub struct CardDesignForm {
     pub adds: Vec<AddButton>,
     /// For a stored design, whether it is retired.
     pub retired: Option<bool>,
+    /// For a stored design, how many records use it: "One record uses it." (item 45).
+    pub uses: Option<String>,
     /// Whether the first delete click asks for the second.
     pub confirm_delete: bool,
     /// The cards sheets the preview offers, the one shown selected.

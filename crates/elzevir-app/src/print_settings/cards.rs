@@ -182,4 +182,6 @@ pub struct StoredCardDesign {
     pub state: RowState,
     /// Its fields; a `None` name means the factory name.
     pub fields: CardDesignFields,
+    /// How many records name it: the card printing defaults (item 45).
+    pub uses: u32,
 }

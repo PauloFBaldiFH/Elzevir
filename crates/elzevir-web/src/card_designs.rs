@@ -527,6 +527,9 @@ fn form(t: &I18n, posted: &Posted, context: Context<'_>) -> CardDesignForm {
             })
             .collect(),
         retired: stored.map(|design| design.state == RowState::Retired),
+        uses: stored.map(|design| {
+            t.get_numbers("print-sheets-used-by", &[("uses", u64::from(design.uses))])
+        }),
         confirm_delete: context.confirm_delete,
         preview_sheets: preview_choices(t, offers.sheets, context.preview_sheet),
         preview_note: context

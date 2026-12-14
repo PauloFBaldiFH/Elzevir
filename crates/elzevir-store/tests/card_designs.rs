@@ -139,12 +139,13 @@ fn every_database_has_the_factory_patron_card() {
         card.fields.sheet,
         Some(sheet_of(&store, FactorySheet::A4Cards10))
     );
-    // Its sheet is in use now.
+    // Its sheet is in use now, by the design and by the card printing defaults (item 45).
     let sheet = store
         .sheet(sheet_of(&store, FactorySheet::A4Cards10))
         .unwrap()
         .unwrap();
-    assert_eq!(sheet.uses, 1);
+    assert_eq!(sheet.uses, 2);
+    assert_eq!(card.uses, 1, "the card printing defaults name it");
 }
 
 #[test]
@@ -345,15 +346,26 @@ fn a_named_sheet_cannot_be_deleted() {
     let (store, staff) = open(&dir);
     let cards = sheet_of(&store, FactorySheet::A4Cards10);
     let sheet = store.sheet(cards).unwrap().unwrap();
-    let delete = change(
-        &store,
-        staff,
-        PrintSettingsCommand::DeleteSheet {
-            id: cards,
-            row_version: sheet.row_version,
-        },
+    let delete = || {
+        change(
+            &store,
+            staff,
+            PrintSettingsCommand::DeleteSheet {
+                id: cards,
+                row_version: sheet.row_version,
+            },
+        )
+    };
+    assert_eq!(delete(), Err(PrintSettingsRefusal::CardPrintDefault));
+    // Without the defaults naming it, the design still does.
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE card_print_defaults SET sheet_id = NULL", [])
+        .unwrap();
+    assert_eq!(
+        delete(),
+        Err(PrintSettingsRefusal::SheetInUse { designs: 1 })
     );
-    assert_eq!(delete, Err(PrintSettingsRefusal::SheetInUse { designs: 1 }));
 }
 
 #[test]
@@ -449,4 +461,141 @@ fn turma() -> PatronFieldSpec {
         searchable: false,
         printed_on_cards: false,
     }
+}
+
+#[test]
+fn the_card_printing_defaults_guard_what_they_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let cards = sheet_of(&store, FactorySheet::A4Cards10);
+    let factory = store.card_designs().unwrap()[0].id;
+    let defaults = elzevir_app::card_batches::CardBatches::card_print_defaults(&store).unwrap();
+    assert_eq!(
+        (defaults.design, defaults.sheet),
+        (Some(factory), Some(cards))
+    );
+
+    // The default design can be neither retired nor deleted, nor the default sheet retired.
+    let factory_row = || {
+        store
+            .card_designs()
+            .unwrap()
+            .into_iter()
+            .find(|design| design.id == factory)
+            .unwrap()
+    };
+    let retire = |id: CardDesignId, row_version: i64| {
+        change(
+            &store,
+            staff,
+            PrintSettingsCommand::CardDesign(CardDesignCommand::SetState {
+                id,
+                row_version,
+                state: RowState::Retired,
+            }),
+        )
+    };
+    let delete = |id: CardDesignId, row_version: i64| {
+        change(
+            &store,
+            staff,
+            PrintSettingsCommand::CardDesign(CardDesignCommand::Delete { id, row_version }),
+        )
+    };
+    let version = factory_row().row_version;
+    assert_eq!(
+        retire(factory, version),
+        Err(PrintSettingsRefusal::CardPrintDefault)
+    );
+    assert_eq!(
+        delete(factory, version),
+        Err(PrintSettingsRefusal::CardPrintDefault)
+    );
+    let sheet_version = store.sheet(cards).unwrap().unwrap().row_version;
+    assert_eq!(
+        change(
+            &store,
+            staff,
+            PrintSettingsCommand::SetSheetState {
+                id: cards,
+                row_version: sheet_version,
+                state: RowState::Retired,
+            },
+        ),
+        Err(PrintSettingsRefusal::CardPrintDefault)
+    );
+}
+
+#[test]
+fn a_new_card_printing_default_exists_is_in_use_and_prints_on_cards() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let cards = sheet_of(&store, FactorySheet::A4Cards10);
+    let labels = sheet_of(&store, FactorySheet::A4Labels65);
+    let factory = store.card_designs().unwrap()[0].id;
+    let factory_row = || {
+        store
+            .card_designs()
+            .unwrap()
+            .into_iter()
+            .find(|design| design.id == factory)
+            .unwrap()
+    };
+    let retire = |id: CardDesignId, row_version: i64| {
+        change(
+            &store,
+            staff,
+            PrintSettingsCommand::CardDesign(CardDesignCommand::SetState {
+                id,
+                row_version,
+                state: RowState::Retired,
+            }),
+        )
+    };
+    let set = |design: CardDesignId, sheet: SheetId| {
+        change(
+            &store,
+            staff,
+            PrintSettingsCommand::SetCardPrintDefaults { design, sheet },
+        )
+    };
+    assert_eq!(
+        set(CardDesignId(999), cards),
+        Err(PrintSettingsRefusal::UnknownCardDesign(CardDesignId(999)))
+    );
+    assert_eq!(
+        set(factory, labels),
+        Err(PrintSettingsRefusal::NotCardsSheet(labels))
+    );
+    assert_eq!(
+        set(factory, SheetId(999)),
+        Err(PrintSettingsRefusal::UnknownSheet(SheetId(999)))
+    );
+    let school = add(&store, staff, fields("Escola", CardDesign::new_default()));
+    retire(school, 1).unwrap();
+    assert_eq!(
+        set(school, cards),
+        Err(PrintSettingsRefusal::RetiredCardDesign(school))
+    );
+    let restored = change(
+        &store,
+        staff,
+        PrintSettingsCommand::CardDesign(CardDesignCommand::SetState {
+            id: school,
+            row_version: 2,
+            state: RowState::InUse,
+        }),
+    );
+    assert!(restored.is_ok());
+
+    assert_eq!(set(school, cards), Ok(PrintSettingsOutput::DefaultsSaved));
+    let defaults = elzevir_app::card_batches::CardBatches::card_print_defaults(&store).unwrap();
+    assert_eq!(defaults.design, Some(school));
+    // The factory design is free again, and the new default counts the use.
+    assert_eq!(factory_row().uses, 0);
+    assert!(retire(factory, factory_row().row_version).is_ok());
+    assert_eq!(
+        retire(school, 3),
+        Err(PrintSettingsRefusal::CardPrintDefault)
+    );
 }
