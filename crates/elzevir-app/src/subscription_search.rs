@@ -227,6 +227,7 @@ where
                     instances.insert(instance);
                 }
                 Effect::ReindexSuggestion(_)
+                | Effect::ReindexVendor(_)
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexPages
                 | Effect::Other => {}

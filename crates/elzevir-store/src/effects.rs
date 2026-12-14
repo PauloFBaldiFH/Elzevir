@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The effect outbox as the indexer's [`EffectLog`] (docs/specs/catalog/search.md).
 
-use elzevir_app::acquisition_search::REINDEX_SUGGESTION;
+use elzevir_app::acquisition_search::{REINDEX_SUGGESTION, REINDEX_VENDOR};
 use elzevir_app::authority_search::REINDEX_AUTHORITY;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::page_search::REINDEX_PAGES;
@@ -9,6 +9,7 @@ use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::{Effect, EffectLog, EffectLogError, LoggedEffect, REINDEX_INSTANCE};
 use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId};
 use rusqlite::params;
 
@@ -24,6 +25,12 @@ struct ReindexPayload {
 #[derive(serde::Deserialize)]
 struct SuggestionPayload {
     suggestion: i64,
+}
+
+/// Payload of [`REINDEX_VENDOR`].
+#[derive(serde::Deserialize)]
+struct VendorPayload {
+    vendor: i64,
 }
 
 /// Payload of [`REINDEX_SUBSCRIPTION`].
@@ -75,6 +82,10 @@ where
                     let payload: SuggestionPayload =
                         serde_json::from_str(&payload).map_err(unreadable)?;
                     Effect::ReindexSuggestion(SuggestionId(payload.suggestion))
+                } else if kind == REINDEX_VENDOR {
+                    let payload: VendorPayload =
+                        serde_json::from_str(&payload).map_err(unreadable)?;
+                    Effect::ReindexVendor(VendorId(payload.vendor))
                 } else if kind == REINDEX_SUBSCRIPTION {
                     let payload: SubscriptionPayload =
                         serde_json::from_str(&payload).map_err(unreadable)?;

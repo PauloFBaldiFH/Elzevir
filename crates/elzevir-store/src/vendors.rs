@@ -7,6 +7,8 @@
 //! payment methods and other names are replaced together, as Koha's `Bookseller::contacts`
 //! and `aliases` do.
 
+use std::collections::BTreeMap;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::{
@@ -435,16 +437,28 @@ fn read_vendors(connection: &Connection) -> Result<Vec<VendorLine>, rusqlite::Er
                 (SELECT count(*) FROM vendor_contacts c WHERE c.vendor_id = v.id)
          FROM vendors v ORDER BY v.name COLLATE NOCASE, v.id",
     )?;
-    statement
+    let mut lines = statement
         .query_map([], |row| {
             Ok(VendorLine {
                 id: VendorId(row.get(0)?),
                 name: row.get(1)?,
                 active: row.get(2)?,
                 contacts: row.get(3)?,
+                other_names: Vec::new(),
             })
         })?
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut other_names: BTreeMap<i64, Vec<String>> = BTreeMap::new();
+    let mut statement = connection
+        .prepare("SELECT vendor_id, name FROM vendor_other_names ORDER BY vendor_id, place")?;
+    for row in statement.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get(1)?)))? {
+        let (vendor, name) = row?;
+        other_names.entry(vendor).or_default().push(name);
+    }
+    for line in &mut lines {
+        line.other_names = other_names.remove(&line.id.0).unwrap_or_default();
+    }
+    Ok(lines)
 }
 
 pub(crate) fn read_vendor(

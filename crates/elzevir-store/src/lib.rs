@@ -200,6 +200,7 @@ mod suggestions;
 mod summary_holdings_import;
 mod transfers;
 mod vendor_contracts;
+mod vendor_index;
 mod vendors;
 mod worklist;
 mod writer;

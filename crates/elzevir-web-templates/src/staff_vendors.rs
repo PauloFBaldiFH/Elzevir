@@ -17,6 +17,8 @@ pub struct VendorRow {
     pub active: bool,
     /// How many contacts it has, in words.
     pub contacts: String,
+    /// Its other names, in words; empty without any.
+    pub other_names: String,
 }
 
 /// The vendor list (item 9).

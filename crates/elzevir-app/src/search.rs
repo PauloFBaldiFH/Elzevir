@@ -29,6 +29,9 @@ pub enum Effect {
     /// Rebuild (or remove) this purchase suggestion's document in the acquisitions index
     /// (docs/specs/acquisitions/suggestions.md, item 25); the catalog's indexer skips it.
     ReindexSuggestion(crate::purchase_suggestions::SuggestionId),
+    /// Rebuild (or remove) this vendor's document in the acquisitions index
+    /// (docs/specs/acquisitions/vendors.md, item 24); the catalog's indexer skips it.
+    ReindexVendor(crate::vendors::VendorId),
     /// Rebuild (or remove) this subscription's document in the subscriptions' index
     /// (docs/specs/serials/subscriptions.md, item 20.1); the catalog skips it.
     ReindexSubscription(crate::subscriptions::SubscriptionId),
@@ -1188,6 +1191,7 @@ where
                 Effect::ReindexInstance(instance) => Some(instance),
                 Effect::ReindexSubscription(_)
                 | Effect::ReindexSuggestion(_)
+                | Effect::ReindexVendor(_)
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexPages
                 | Effect::Other => None,
