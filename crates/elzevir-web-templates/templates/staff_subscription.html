@@ -7,10 +7,16 @@
 <p class="contents-back"><a href="/equipe/periodicos/assinaturas">{{ t.get("subscription-page-back") }}</a></p>
 <header class="subscription-head">
   <h1>{{ title }}</h1>
-  {% if let Some(url) = edit_url %}<p class="subscription-actions"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-page-edit") }}</a></p>{% endif %}
+  {% if edit_url.is_some() || renew_url.is_some() || close.is_some() %}<div class="subscription-actions">{% if let Some(url) = edit_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-page-edit") }}</a>{% endif %}{% if let Some(url) = renew_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-renew") }}</a>{% endif %}{% if let Some(button) = close %}<form method="post" action="{{ button.url }}" class="subscription-close">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ button.row_version }}">
+    <button type="submit" class="tool-btn">{% if button.reopen %}{{ t.get("subscription-reopen") }}{% else %}{{ t.get("subscription-close") }}{% endif %}</button>
+  </form>{% endif %}</div>{% endif %}
   <p class="subscription-head-tags">{% if !issn.is_empty() %}<span>ISSN {{ issn }}</span>{% endif %}<span class="contents-status {{ state_class }}">{{ state }}</span></p>
 </header>
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% if let Some(done) = done %}<p class="codes-alert codes-saved" role="status">{{ done }}</p>{% endif %}
+{% include "staff_expiry_warning.html" %}
 <section class="subscription-expected" aria-labelledby="subscription-expected-title">
   <h2 id="subscription-expected-title">{{ t.get("subscription-page-expected") }}</h2>
   {% if let Some((number, day)) = expected %}<p class="subscription-expected-number">{{ number }}</p><p class="muted">{{ day }}</p>{% else %}<p class="muted">{{ t.get("subscription-page-none-expected") }}</p>{% endif %}

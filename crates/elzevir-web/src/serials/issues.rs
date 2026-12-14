@@ -314,6 +314,13 @@ pub(super) fn list_page(
         subscription_url: format!("{LIST}/{}", id.0),
         count: t.get_numbers("subscription-issues-count", &[("count", count)]),
         closed: found.line.subscription.closed,
+        expiry: super::renewal::warning(
+            t,
+            session,
+            &found.line.subscription,
+            found.frequency.as_ref().map(|frequency| frequency.rule),
+            issues,
+        ),
         received: list_text(t, &lists.received),
         missing: list_text(t, &lists.missing),
         rows,

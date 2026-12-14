@@ -51,13 +51,15 @@ pub(super) struct Ports {
 }
 
 /// Whether the staff member may see the subscriptions: any of the three permissions
-/// (item 22.1), or receiving their issues (receiving.md, item 26).
+/// (item 22.1), renewing them (renewal-and-expiry.md, item 14), or receiving their issues
+/// (receiving.md, item 26).
 pub(crate) fn sees_subscriptions(state: &AppState, session: &ActiveSession) -> bool {
     state.subscriptions.is_some()
         && [
             Permission::CreateSubscriptions,
             Permission::EditSubscriptions,
             Permission::DeleteSubscriptions,
+            Permission::RenewSubscriptions,
             Permission::ReceiveIssues,
         ]
         .into_iter()
@@ -73,26 +75,23 @@ pub(super) fn open(
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    let (Some(subscriptions), Some(index), Some(settings), Some(issues)) = (
-        state.subscriptions.clone(),
-        state.subscription_index.clone(),
-        state.serials.clone(),
-        state.serial_issues.clone(),
-    ) else {
+    let Some(ports) = ports(state) else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     if !sees_subscriptions(state, &session) {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
     }
-    Ok((
-        session,
-        Ports {
-            subscriptions,
-            index,
-            settings,
-            issues,
-        },
-    ))
+    Ok((session, ports))
+}
+
+/// The ports the subscriptions' pages read, when the server has them.
+pub(super) fn ports(state: &AppState) -> Option<Ports> {
+    Some(Ports {
+        subscriptions: state.subscriptions.clone()?,
+        index: state.subscription_index.clone()?,
+        settings: state.serials.clone()?,
+        issues: state.serial_issues.clone()?,
+    })
 }
 
 /// Query string of the list.

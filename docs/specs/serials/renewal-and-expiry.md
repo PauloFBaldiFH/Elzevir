@@ -97,7 +97,7 @@ A subscription runs from its start date for a length, and the library renews it 
 ## 4. Screens (10.6c)
 
 15. **The subscription page** ([subscriptions](subscriptions.md), item 24):
-    - Its heading says "(closed)" for a closed subscription.
+    - The state tag beside its heading says "Closed" for a closed subscription (Koha adds "(closed)" to the heading; one marker is enough).
     - It shows the day of the last renewal, when there is one.
     - It offers "Renew" to holders of "renew subscriptions" while the subscription is open.
     - It offers "Close", or "Reopen" for a closed subscription, to holders of "Edit subscriptions". Closing and reopening are posted forms with the session token that come back to the page, as in Koha.
