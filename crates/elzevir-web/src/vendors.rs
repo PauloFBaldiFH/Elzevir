@@ -636,6 +636,13 @@ fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Mark) {
             ),
             Mark::Nothing,
         ),
+        VendorChangeRefusal::HasBaskets { baskets } => (
+            t.get_numbers(
+                "vendor-error-has-baskets",
+                &[("count", u64::try_from(baskets).unwrap_or(u64::MAX))],
+            ),
+            Mark::Nothing,
+        ),
         _ => (reason, Mark::Nothing),
     }
 }

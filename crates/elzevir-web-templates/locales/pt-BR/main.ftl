@@ -4050,6 +4050,8 @@ staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
+staff-permission-orders = Cestas que criou ou de que é usuário
+staff-permission-all_orders = Todas as cestas, de quem quer que as tenha criado
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -5476,6 +5478,10 @@ vendor-error-in-use = { $count ->
     [one] { $count } assinatura usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
    *[other] { $count } assinaturas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
 }
+vendor-error-has-baskets = { $count ->
+    [one] { $count } cesta usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+   *[other] { $count } cestas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+}
 vendor-error-in-contact = Contato { $number }: { $reason }
 vendor-error-in-other-name = Outro nome { $number }: { $reason }
 vendors-title = Fornecedores
@@ -5587,6 +5593,10 @@ contract-error-start-missing = O contrato precisa de um dia de início.
 contract-error-end-missing = O contrato precisa de um dia de fim.
 contract-error-end-before-start = O contrato termina antes de começar.
 contract-error-unknown = Este contrato não está mais na lista.
+contract-error-in-use = { $count ->
+    [one] { $count } cesta usa este contrato, por isso ele não pode ser apagado.
+   *[other] { $count } cestas usam este contrato, por isso ele não pode ser apagado.
+}
 tool-budgets = Orçamentos
 budgets-title = Orçamentos
 budgets-hint = Um orçamento é o dinheiro de um período, em geral um ano, dividido em fundos. Os fundos dos orçamentos ativos aparecem nos novos pedidos; os fundos de um orçamento travado não podem ser alterados.

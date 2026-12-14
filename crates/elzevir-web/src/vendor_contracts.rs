@@ -332,7 +332,14 @@ pub(crate) async fn change(
             if let VendorChangeRefusal::Contract(problem) = refusal {
                 refused_field(problem).clone_into(&mut form.refused_field);
             }
-            let notices = vec![refused(t.get(refusal.message_key()))];
+            let reason = match refusal {
+                VendorChangeRefusal::ContractInUse { baskets } => t.get_numbers(
+                    refusal.message_key(),
+                    &[("count", u64::try_from(baskets).unwrap_or(u64::MAX))],
+                ),
+                _ => t.get(refusal.message_key()),
+            };
+            let notices = vec![refused(reason)];
             page(&state, &session, &shown, notices, Some(form))
         }
         // A contract command answers only "saved" or "deleted"; anything else means

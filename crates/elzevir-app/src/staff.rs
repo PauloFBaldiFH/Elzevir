@@ -156,11 +156,20 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.budget_manage_all` permission.
     AllFunds,
+    /// May create baskets and manage the ones they created or are a user of
+    /// (docs/specs/acquisitions/orders.md, item 4).
+    ///
+    /// Koha: the `acquisition.order_manage` permission.
+    Orders,
+    /// May manage every basket, whoever created it (item 4).
+    ///
+    /// Koha: the `acquisition.order_manage_all` permission.
+    AllOrders,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 32] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -172,6 +181,8 @@ impl Permission {
         Self::Budgets,
         Self::Funds,
         Self::AllFunds,
+        Self::Orders,
+        Self::AllOrders,
         Self::Cataloguing,
         Self::PublicLists,
         Self::LabelsAndCards,
@@ -227,6 +238,8 @@ impl Permission {
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
+            Self::Orders => "orders",
+            Self::AllOrders => "all_orders",
         }
     }
 
@@ -264,6 +277,8 @@ impl Permission {
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
+            "orders" => Some(Self::Orders),
+            "all_orders" => Some(Self::AllOrders),
             _ => None,
         }
     }
@@ -300,6 +315,8 @@ impl Permission {
                 Self::Budgets,
                 Self::Funds,
                 Self::AllFunds,
+                Self::Orders,
+                Self::AllOrders,
             ],
             _ => &[],
         }

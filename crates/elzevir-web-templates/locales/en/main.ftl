@@ -4056,6 +4056,8 @@ staff-permission-delete_items = Delete Items, one at a time or from a list
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
+staff-permission-orders = Baskets one created or is a user of
+staff-permission-all_orders = Every basket, whoever created it
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -5480,6 +5482,10 @@ vendor-error-in-use = { $count ->
     [one] One subscription names this vendor, so it cannot be deleted. Make it inactive instead.
    *[other] { $count } subscriptions name this vendor, so it cannot be deleted. Make it inactive instead.
 }
+vendor-error-has-baskets = { $count ->
+    [one] One basket names this vendor, so it cannot be deleted. Make it inactive instead.
+   *[other] { $count } baskets name this vendor, so it cannot be deleted. Make it inactive instead.
+}
 vendor-error-in-contact = Contact { $number }: { $reason }
 vendor-error-in-other-name = Other name { $number }: { $reason }
 vendors-title = Vendors
@@ -5591,6 +5597,10 @@ contract-error-start-missing = The contract needs a start day.
 contract-error-end-missing = The contract needs an end day.
 contract-error-end-before-start = The contract ends before it starts.
 contract-error-unknown = This contract is no longer on the list.
+contract-error-in-use = { $count ->
+    [one] One basket names this contract, so it cannot be deleted.
+   *[other] { $count } baskets name this contract, so it cannot be deleted.
+}
 tool-budgets = Budgets
 budgets-title = Budgets
 budgets-hint = A budget is the money of one period, usually a year, split into funds. Funds of active budgets are offered for new orders; a locked budget's funds cannot be changed.

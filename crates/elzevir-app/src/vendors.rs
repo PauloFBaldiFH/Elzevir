@@ -135,6 +135,13 @@ pub enum VendorChangeRefusal {
         /// How many subscriptions name it.
         subscriptions: usize,
     },
+    /// Baskets name the vendor, so it cannot be deleted (item 7;
+    /// docs/specs/acquisitions/orders.md, item 1).
+    #[error("{baskets} baskets name the vendor")]
+    HasBaskets {
+        /// How many baskets name it.
+        baskets: usize,
+    },
     /// The currency registry has no such currency (item 15).
     #[error("there is no currency {0}")]
     UnknownCurrency(CurrencyCode),
@@ -161,6 +168,12 @@ pub enum VendorChangeRefusal {
     /// No contract has this number.
     #[error("there is no contract {}", .0.0)]
     UnknownContract(ContractId),
+    /// Baskets name the contract, so it cannot be deleted (item 22).
+    #[error("{baskets} baskets name the contract")]
+    ContractInUse {
+        /// How many baskets name it.
+        baskets: usize,
+    },
 }
 
 impl VendorChangeRefusal {
@@ -172,6 +185,7 @@ impl VendorChangeRefusal {
             Self::Unknown(_) => "vendor-error-unknown",
             Self::Stale => "vendor-error-stale",
             Self::InUse { .. } => "vendor-error-in-use",
+            Self::HasBaskets { .. } => "vendor-error-has-baskets",
             Self::UnknownCurrency(_) => "vendor-error-unknown-currency",
             Self::ArchivedCurrency(_) => "vendor-error-archived-currency",
             Self::UnlistedPaymentMethod => "vendor-error-unlisted-payment-method",
@@ -180,6 +194,7 @@ impl VendorChangeRefusal {
             Self::UnknownPaymentMethod => "payment-methods-error-unknown",
             Self::Contract(refusal) => refusal.message_key(),
             Self::UnknownContract(_) => "contract-error-unknown",
+            Self::ContractInUse { .. } => "contract-error-in-use",
         }
     }
 }

@@ -147,6 +147,10 @@ fn delete(
             subscriptions: usize::try_from(subscriptions).unwrap_or(usize::MAX),
         }));
     }
+    let baskets = crate::baskets::baskets_of_vendor(connection, id).map_err(storage)?;
+    if baskets > 0 {
+        return Err(refused(VendorChangeRefusal::HasBaskets { baskets }));
+    }
     // The contacts and contracts go with it, by the foreign key (item 7). Its Koha number
     // and its contracts' go too, so a vendor or contract that later takes the same row
     // number is not taken for it (items 13 and 25.6).

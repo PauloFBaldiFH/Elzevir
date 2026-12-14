@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Baskets of orders, as commands and a read port (docs/specs/acquisitions/orders.md, items
+//! 1 to 4).
+//!
+//! The rules of one basket and of who may manage it are pure, in
+//! [`elzevir_domain::acquisitions::basket`]; the writer checks the vendor, the contract, the
+//! branches, the people and the version read in the command's transaction.
+
+use elzevir_domain::acquisitions::basket::{Basket, BasketDraft, BasketRefusal};
+use elzevir_domain::catalog::BranchId;
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::staff::StaffId;
+use crate::vendors::{ContractId, VendorId};
+
+/// Internal identifier of a basket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct BasketId(pub i64);
+
+/// A basket's header as staff filled it in: its fields and the contract it names.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BasketHeader {
+    /// Its fields.
+    pub basket: BasketDraft,
+    /// One of its vendor's contracts (item 1; Koha: `aqbasket.contractnumber`).
+    pub contract: Option<ContractId>,
+}
+
+/// A change to the baskets.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BasketCommand {
+    /// Creates a basket for an active vendor, made by the staff member who sends it
+    /// (item 1; Koha: `NewBasket`).
+    Add {
+        /// The vendor.
+        vendor: VendorId,
+        /// Its header.
+        header: BasketHeader,
+        /// The library's today, the day it is created on and the day a contract must not
+        /// have ended by.
+        today: Date,
+    },
+    /// Saves a basket's header (item 1; Koha: `ModBasketHeader`).
+    Edit {
+        /// The basket.
+        id: BasketId,
+        /// The version the person read.
+        row_version: i64,
+        /// What it becomes.
+        header: BasketHeader,
+        /// The library's today, the day a newly named contract must not have ended by.
+        today: Date,
+    },
+    /// Replaces the staff accounts that may manage the basket besides its creator (item 4;
+    /// Koha: `ModBasketUsers`).
+    SetUsers {
+        /// The basket.
+        id: BasketId,
+        /// The version the person read.
+        row_version: i64,
+        /// Its users, without repeats.
+        users: Vec<StaffId>,
+    },
+}
+
+impl BasketCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Add { .. } => "acquisitions.add_basket",
+            Self::Edit { .. } => "acquisitions.edit_basket",
+            Self::SetUsers { .. } => "acquisitions.set_basket_users",
+        }
+    }
+}
+
+/// What a basket write did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BasketOutput {
+    /// The basket is saved, at this version.
+    Saved {
+        /// The basket.
+        id: BasketId,
+        /// Its version now.
+        row_version: i64,
+    },
+}
+
+/// Why a basket write was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum BasketChangeRefusal {
+    /// The basket breaks a rule of item 1.
+    #[error(transparent)]
+    Invalid(#[from] BasketRefusal),
+    /// No basket has this number.
+    #[error("there is no basket {}", .0.0)]
+    Unknown(BasketId),
+    /// Someone changed the basket since it was read.
+    #[error("the basket changed since it was read")]
+    Stale,
+    /// The staff member may not manage the basket (item 4).
+    #[error("the basket is managed by others")]
+    NotYours,
+    /// No vendor has this number.
+    #[error("there is no vendor {}", .0.0)]
+    UnknownVendor(VendorId),
+    /// The vendor is not active, so it takes no new basket (item 1).
+    #[error("the vendor is not active")]
+    InactiveVendor,
+    /// The vendor has no such contract.
+    #[error("the vendor has no contract {}", .0.0)]
+    UnknownContract(ContractId),
+    /// The contract has ended and the basket did not already name it (item 1).
+    #[error("the contract has ended")]
+    ContractEnded,
+    /// No branch has this number.
+    #[error("there is no branch {}", .0.0)]
+    UnknownBranch(BranchId),
+    /// No staff account has this number.
+    #[error("there is no staff account {}", .0.0)]
+    UnknownStaff(StaffId),
+}
+
+impl BasketChangeRefusal {
+    /// The Fluent key that explains it.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Invalid(refusal) => refusal.message_key(),
+            Self::Unknown(_) => "basket-error-unknown",
+            Self::Stale => "basket-error-stale",
+            Self::NotYours => "basket-error-not-yours",
+            Self::UnknownVendor(_) => "basket-error-unknown-vendor",
+            Self::InactiveVendor => "basket-error-inactive-vendor",
+            Self::UnknownContract(_) => "basket-error-unknown-contract",
+            Self::ContractEnded => "basket-error-contract-ended",
+            Self::UnknownBranch(_) => "basket-error-unknown-branch",
+            Self::UnknownStaff(_) => "basket-error-unknown-staff",
+        }
+    }
+}
+
+/// A storage failure, or a refusal, while reading or changing baskets.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum BasketsError {
+    /// The writer refused the change.
+    #[error(transparent)]
+    Refused(#[from] BasketChangeRefusal),
+    /// The writer's queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("baskets unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// A basket as stored, with its version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredBasket {
+    /// The basket.
+    pub id: BasketId,
+    /// Its version, sent back with a change.
+    pub row_version: i64,
+    /// Its vendor.
+    pub vendor: VendorId,
+    /// Its fields.
+    pub basket: Basket,
+    /// The contract it names.
+    pub contract: Option<ContractId>,
+    /// Who created it; `None` when the account is gone or the command line made it.
+    pub creator: Option<StaffId>,
+    /// Its users, by account number.
+    pub users: Vec<StaffId>,
+    /// The day it was created (Koha: `creationdate`).
+    pub created_on: Date,
+    /// The day it was closed (Koha: `closedate`).
+    pub closed_on: Option<Date>,
+}
+
+/// One line of a vendor's list of baskets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasketLine {
+    /// The basket.
+    pub id: BasketId,
+    /// Its name.
+    pub name: String,
+    /// Whether it is standing.
+    pub standing: bool,
+    /// The day it was created.
+    pub created_on: Date,
+    /// The day it was closed.
+    pub closed_on: Option<Date>,
+}
+
+/// The baskets, read and changed.
+pub trait Baskets: Send + Sync {
+    /// The baskets of vendor `vendor`, newest first, then by number.
+    ///
+    /// # Errors
+    /// [`BasketsError::Unavailable`] when storage fails.
+    fn baskets(&self, vendor: VendorId) -> Result<Vec<BasketLine>, BasketsError>;
+
+    /// One basket, or `None` when there is no such basket.
+    ///
+    /// # Errors
+    /// [`BasketsError::Unavailable`] when storage fails.
+    fn basket(&self, id: BasketId) -> Result<Option<StoredBasket>, BasketsError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`BasketsError`] when it is refused or storage fails.
+    fn change_baskets(
+        &self,
+        actor: StaffId,
+        command: BasketCommand,
+    ) -> Result<BasketOutput, BasketsError>;
+}
