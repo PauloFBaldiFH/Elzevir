@@ -2931,7 +2931,10 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-methods { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; min-width: 0; }
 .vendor-methods legend { padding: 0 6px; font-weight: 700; font-size: 0.92rem; }
 .vendor-methods .vendor-contact-flags { margin-top: 2px; }
-.vendor-methods[aria-invalid="true"], .vendor-form [aria-invalid="true"] { border-color: var(--elzevir-color-error); }
+.vendor-methods[aria-invalid="true"], .vendor-form [aria-invalid="true"], .contract-form [aria-invalid="true"] { border-color: var(--elzevir-color-error); }
+.vendor-contracts .vendors-head h2 { margin: 0; }
+.contract-list { margin-top: 12px; }
+.contract-form { margin-top: 16px; }
 .vendor-other-names { display: grid; gap: 8px; margin-top: 10px; }
 .vendor-other-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .vendor-other-name .currency-field { flex: 1 1 18rem; }

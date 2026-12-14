@@ -248,8 +248,9 @@ pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_vendors::{
-    ContactCard, MethodChoice, OtherNameRow, PurchasingFields, StaffPaymentMethods, StaffVendor,
-    StaffVendors, VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
+    ContactCard, ContractForm, ContractRow, MethodChoice, OtherNameRow, PurchasingFields,
+    StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
+    VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 
 use std::sync::RwLock;

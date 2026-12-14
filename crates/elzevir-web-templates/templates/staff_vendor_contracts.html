@@ -1,0 +1,44 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors vendor-contracts-page">
+<p class="vendors-back">{% if let Some(url) = vendor_page %}<a class="currency-link" href="{{ url }}">{{ t.get("contracts-back") }}</a>{% endif %}</p>
+<h1>{{ heading }}</h1>
+<p class="form-hint">{{ t.get("contracts-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<section class="contract-list" aria-labelledby="contracts-list-title">
+  <h2 id="contracts-list-title">{{ t.get("contracts-title") }}</h2>
+  {% include "staff_vendor_contract_list.html" %}
+</section>
+{% if let Some(form) = form %}
+<form class="currency-form contract-form" method="post" action="{{ action }}" aria-labelledby="contract-form-title">
+  <h2 id="contract-form-title">{% if form.id.is_some() %}{{ t.get("contracts-edit") }}{% else %}{{ t.get("contracts-new") }}{% endif %}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(id) = form.id %}<input type="hidden" name="id" value="{{ id }}">{% endif %}
+  <div class="currency-fields vendor-fields">
+    <label class="currency-field vendor-name-field"><span>{{ t.get("contracts-name") }}</span><input type="text" name="name" value="{{ form.name }}" maxlength="50" required autocomplete="off"{% if form.refused("name") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("contracts-start") }}</span><input type="date" name="start" value="{{ form.start }}" required{% if form.refused("start") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("contracts-end") }}</span><input type="date" name="end" value="{{ form.end }}" required{% if form.refused("end") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("contracts-description") }}</span><textarea name="description" rows="3" maxlength="2000"{% if form.refused("description") %} aria-invalid="true"{% endif %}>{{ form.description }}</textarea></label>
+  </div>
+  <div class="currency-buttons">
+    <button type="submit">{{ t.get("registries-save") }}</button>
+    {% if form.id.is_some() %}<a class="currency-link" href="{{ action }}">{{ t.get("vendor-cancel") }}</a>{% endif %}
+  </div>
+</form>
+{% if let Some(id) = form.id %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("contracts-delete") }}</summary>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="id" value="{{ id }}">
+    <input type="hidden" name="remove" value="1">
+    <p>{{ t.get("contracts-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("contracts-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

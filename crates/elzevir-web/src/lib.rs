@@ -163,6 +163,7 @@ mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
+mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
 
@@ -1397,6 +1398,10 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/fornecedores/{id}/apagar",
             post(vendors::delete),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/contratos",
+            get(vendor_contracts::show).post(vendor_contracts::change),
         )
         .route(
             "/equipe/aquisicao/orcamentos",

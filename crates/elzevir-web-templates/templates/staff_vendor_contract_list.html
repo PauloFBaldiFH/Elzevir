@@ -1,0 +1,20 @@
+{% if contracts.rows.is_empty() %}<p class="currency-empty">{{ t.get("contracts-empty") }}</p>{% else %}
+<table class="currency-table contract-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("contracts-name") }}</th>
+    <th scope="col">{{ t.get("contracts-start") }}</th>
+    <th scope="col">{{ t.get("contracts-end") }}</th>
+    {% if contracts.manage.is_some() %}<th scope="col"><span class="visually-hidden">{{ t.get("contracts-edit-link") }}</span></th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for row in contracts.rows %}
+  <tr{% if row.ended %} class="contract-ended"{% endif %}>
+    <th scope="row">{{ row.name }}{% if row.ended %} <span class="currency-state state-archived">{{ t.get("contracts-ended") }}</span>{% endif %}</th>
+    <td>{{ row.start }}</td>
+    <td>{{ row.end }}</td>
+    {% if contracts.manage.is_some() %}<td>{% if let Some(url) = row.edit %}<a class="currency-link" href="{{ url }}">{{ t.get("contracts-edit-link") }}<span class="visually-hidden">: {{ row.name }}</span></a>{% endif %}</td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
