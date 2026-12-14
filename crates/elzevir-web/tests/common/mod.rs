@@ -1359,6 +1359,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
                 .zip(&update.rows)
                 .map(|(new, row)| row.id.unwrap_or(elzevir_domain::catalog::ItemId(new)))
                 .collect(),
+            automatic: vec![None; update.rows.len()],
         },
         Edit::MoveItem(movement) => CatalogOutput::ItemMoved {
             item: movement.item,

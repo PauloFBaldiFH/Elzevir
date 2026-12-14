@@ -2027,6 +2027,8 @@ class ItemGridElement extends HTMLElement {
         this.setValue(cell, this.dataset.suggested);
         cell.classList.add("cell-suggested");
       }
+      // The save gives an empty barcode the automatic one (automatic-barcodes.md, item 8).
+      if (column.name === "barcode" && this.dataset.automatic) cell.dataset.placeholder = this.dataset.automatic;
     });
     this.body.append(row);
     return row;
@@ -2417,8 +2419,11 @@ class ItemGridElement extends HTMLElement {
       const answer = await response.json();
       this.dataset.version = String(answer.version);
       const created = [];
+      const barcode = this.columns.findIndex((column) => column.name === "barcode");
       sent.forEach((row, index) => {
         row.dataset.id = String(answer.ids[index]);
+        const given = answer.barcodes?.[index];
+        if (given && barcode >= 0) this.setValue(this.cells(row)[barcode], given);
         if (row.classList.contains("row-new")) created.push(row.dataset.id);
         row.classList.remove("row-new", "row-changed");
         for (const cell of this.cells(row)) cell.dataset.orig = this.value(cell);

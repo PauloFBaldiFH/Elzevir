@@ -94,6 +94,7 @@ fn save(
             instance,
             row_version,
             rows,
+            automatic: None,
         })),
     )
 }
@@ -303,6 +304,7 @@ fn a_batch_read_before_another_change_is_stale() {
             instance,
             row_version: read,
             rows: vec![row],
+            automatic: None,
         })),
     );
     assert_eq!(
@@ -392,6 +394,7 @@ fn a_scanned_barcode_or_isbn_finds_its_instance() {
                     price: None,
                 },
             }],
+            automatic: None,
         })),
     )
     .unwrap();
