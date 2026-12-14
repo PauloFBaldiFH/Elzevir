@@ -28,6 +28,55 @@
     </div>
     <p class="form-hint">{{ t.get("vendor-active-hint") }}</p>
   </section>
+  {% let p = form.purchasing.clone() %}
+  <section class="currency-form" aria-labelledby="vendor-address-title">
+    <h2 id="vendor-address-title">{{ t.get("vendor-address-group") }}</h2>
+    <div class="currency-fields vendor-addresses">
+      <label class="currency-field vendor-address-field"><span>{{ t.get("vendor-postal-address") }}</span><textarea name="postal_address" rows="4" maxlength="1000"{% if p.refused("postal_address") %} aria-invalid="true"{% endif %}>{{ p.postal_address }}</textarea></label>
+      <label class="currency-field vendor-address-field"><span>{{ t.get("vendor-physical-address") }}</span><textarea name="physical_address" rows="4" maxlength="1000"{% if p.refused("physical_address") %} aria-invalid="true"{% endif %}>{{ p.physical_address }}</textarea></label>
+    </div>
+    <div class="currency-fields vendor-fields vendor-short-fields">
+      <label class="currency-field"><span>{{ t.get("vendor-phone") }}</span><input type="tel" name="phone" value="{{ p.phone }}" maxlength="100" autocomplete="off"{% if p.refused("phone") %} aria-invalid="true"{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("vendor-fax") }}</span><input type="tel" name="fax" value="{{ p.fax }}" maxlength="100" autocomplete="off"{% if p.refused("fax") %} aria-invalid="true"{% endif %}></label>
+      <div class="currency-field"><span><label for="vendor-website">{{ t.get("vendor-website") }}</label>{% if let Some(url) = p.website_link %} <a class="currency-link vendor-website-link" href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ t.get("vendor-website-open") }}</a>{% endif %}</span><input type="text" id="vendor-website" name="website" value="{{ p.website }}" maxlength="255" inputmode="url" autocomplete="off"{% if p.refused("website") %} aria-invalid="true"{% endif %}></div>
+      <label class="currency-field"><span>{{ t.get("vendor-account-number") }}</span><input type="text" name="account_number" value="{{ p.account_number }}" maxlength="100" autocomplete="off"{% if p.refused("account_number") %} aria-invalid="true"{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("vendor-kind") }}</span><input type="text" name="kind" value="{{ p.kind }}" maxlength="100" autocomplete="off" placeholder="{{ t.get("vendor-kind-example") }}"{% if p.refused("kind") %} aria-invalid="true"{% endif %}></label>
+    </div>
+  </section>
+  <section class="currency-form" aria-labelledby="vendor-ordering-title">
+    <h2 id="vendor-ordering-title">{{ t.get("vendor-ordering-group") }}</h2>
+    <div class="currency-fields vendor-fields">
+      <label class="currency-field"><span>{{ t.get("vendor-list-currency") }}</span><select name="list_currency"{% if p.refused("list_currency") %} aria-invalid="true"{% endif %}>
+        <option value="">{{ t.get("vendor-library-currency") }}</option>
+        {% for choice in p.currencies %}<option value="{{ choice.code }}"{% if choice.code == p.list_currency %} selected{% endif %}>{{ choice.code }}{% if choice.active %} {{ t.get("vendor-currency-active") }}{% endif %}{% if choice.archived %} {{ t.get("vendor-currency-archived") }}{% endif %}</option>{% endfor %}
+      </select></label>
+      <label class="currency-field"><span>{{ t.get("vendor-invoice-currency") }}</span><select name="invoice_currency"{% if p.refused("invoice_currency") %} aria-invalid="true"{% endif %}>
+        <option value="">{{ t.get("vendor-library-currency") }}</option>
+        {% for choice in p.currencies %}<option value="{{ choice.code }}"{% if choice.code == p.invoice_currency %} selected{% endif %}>{{ choice.code }}{% if choice.active %} {{ t.get("vendor-currency-active") }}{% endif %}{% if choice.archived %} {{ t.get("vendor-currency-archived") }}{% endif %}</option>{% endfor %}
+      </select></label>
+      <label class="currency-field"><span>{{ t.get("vendor-tax-rate") }}</span><input type="text" name="tax_rate" value="{{ p.tax_rate }}" maxlength="10" inputmode="decimal" autocomplete="off"{% if p.refused("tax_rate") %} aria-invalid="true"{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("vendor-discount") }}</span><input type="text" name="discount" value="{{ p.discount }}" maxlength="12" inputmode="decimal" autocomplete="off"{% if p.refused("discount") %} aria-invalid="true"{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("vendor-delivery-days") }}</span><input type="text" name="delivery_days" value="{{ p.delivery_days }}" maxlength="5" inputmode="numeric" autocomplete="off"{% if p.refused("delivery_days") %} aria-invalid="true"{% endif %}></label>
+    </div>
+    <div class="vendor-checks">
+      <label class="currency-check"><input type="checkbox" name="list_includes_tax" value="1"{% if p.list_includes_tax %} checked{% endif %}><span>{{ t.get("vendor-list-includes-tax") }}</span></label>
+      <label class="currency-check"><input type="checkbox" name="invoice_includes_tax" value="1"{% if p.invoice_includes_tax %} checked{% endif %}><span>{{ t.get("vendor-invoice-includes-tax") }}</span></label>
+    </div>
+    <fieldset class="vendor-methods"{% if p.refused("payment_method") %} aria-invalid="true"{% endif %}>
+      <legend>{{ t.get("vendor-payment-methods") }}</legend>
+      {% if p.methods.is_empty() %}<p class="form-hint">{{ t.get("vendor-payment-methods-none") }} <a class="currency-link" href="/equipe/aquisicao/formas-de-pagamento">{{ t.get("payment-methods-title") }}</a></p>{% else %}
+      <div class="vendor-contact-flags">{% for method in p.methods %}<label class="currency-check"><input type="checkbox" name="payment_method" value="{{ method.name }}"{% if method.ticked %} checked{% endif %}><span>{{ method.name }}</span></label>{% endfor %}</div>{% endif %}
+    </fieldset>
+  </section>
+  <section class="currency-form" aria-labelledby="vendor-other-names-title">
+    <h2 id="vendor-other-names-title">{{ t.get("vendor-other-names") }}</h2>
+    <p class="form-hint">{{ t.get("vendor-other-names-hint") }}</p>
+    <div class="vendor-other-names" data-other-names>
+    {% for row in p.other_names %}{% include "staff_vendor_other_name.html" %}{% endfor %}
+    </div>
+    <template id="vendor-other-name-template">{% let row = blank_other_name.clone() %}{% include "staff_vendor_other_name.html" %}</template>
+    <button type="button" class="tool-btn vendor-add-contact" data-action="add-other-name" hidden>{{ t.get("vendor-add-other-name") }}</button>
+  </section>
   <section class="currency-form" aria-labelledby="vendor-contacts-title">
     <h2 id="vendor-contacts-title">{{ t.get("vendor-contacts") }}</h2>
     <p class="form-hint">{{ t.get("vendor-contacts-hint") }}</p>

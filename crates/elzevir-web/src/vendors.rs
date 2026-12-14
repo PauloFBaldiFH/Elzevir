@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff pages of the vendor registry (docs/specs/acquisitions/vendors.md, items 9 and
-//! 10).
+//! 10, with the acquisitions fields of items 14 to 20).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -13,23 +13,26 @@ use elzevir_app::authority_duplicates::folded;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscription_search::SubscriptionQuery;
 use elzevir_app::vendors::{
-    StoredVendor, VendorChangeRefusal, VendorCommand, VendorId, VendorLine, VendorOutput, Vendors,
-    VendorsError,
+    PaymentMethod, StoredVendor, VendorChangeRefusal, VendorCommand, VendorId, VendorLine,
+    VendorOutput, Vendors, VendorsError,
 };
+use elzevir_domain::acquisitions::currency::Currency;
 use elzevir_domain::acquisitions::purchasing::{Purchasing, PurchasingRefusal};
 use elzevir_domain::acquisitions::vendor::{Contact, Vendor, VendorRefusal};
 use elzevir_web_templates::{
-    ContactCard, I18n, Notice, StaffVendor, StaffVendors, VendorForm, VendorRow,
+    ContactCard, I18n, Notice, OtherNameRow, StaffVendor, StaffVendors, VendorForm, VendorRow,
     VendorSubscriptions,
 };
 use serde::Deserialize;
 
+use crate::budgets::decimal_mark;
 use crate::circulation::{ok, refused};
 use crate::security::tokens_match;
 use crate::serials::patterns::today;
 use crate::serials::subscriptions::sees_subscriptions;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
+use crate::vendor_purchasing::{FormProblem, PostedPurchasing, Taken, field_label};
 use crate::{AppState, render};
 
 /// Where the list is.
@@ -149,6 +152,7 @@ struct Posted {
     active: bool,
     notes: String,
     cards: BTreeMap<usize, ContactCard>,
+    purchasing: PostedPurchasing,
 }
 
 impl Posted {
@@ -163,6 +167,11 @@ impl Posted {
                 "active" => posted.active = true,
                 "notes" => posted.notes = value,
                 _ => {
+                    match posted.purchasing.take(&key, value.clone()) {
+                        Taken::Kept => continue,
+                        Taken::Malformed => return None,
+                        Taken::NotMine => {}
+                    }
                     let Some((number, field)) = key
                         .strip_prefix("contact-")
                         .and_then(|rest| rest.split_once('-'))
@@ -183,6 +192,10 @@ impl Posted {
                         "notes" => card.notes = value,
                         "serial_claims" => card.serial_claims = true,
                         "serials_primary" => card.serials_primary = true,
+                        "fax" => card.fax = value,
+                        "orders" => card.orders = true,
+                        "acquisitions_claims" => card.acquisitions_claims = true,
+                        "acquisitions_primary" => card.acquisitions_primary = true,
                         _ => {}
                     }
                 }
@@ -204,10 +217,15 @@ impl Posted {
             .collect()
     }
 
-    /// The vendor the form describes, with the acquisitions fields `purchasing`, which
-    /// the form does not show yet; contact rows are counted as the cards are shown.
-    fn vendor(&self, purchasing: Purchasing) -> Vendor {
-        Vendor {
+    /// The vendor the form describes; contact rows are counted as the cards are shown.
+    ///
+    /// # Errors
+    /// A number the form could not read; `Ok(None)` for a form no page sends.
+    fn vendor(&self, t: &I18n) -> Result<Option<Vendor>, FormProblem> {
+        let Some(purchasing) = self.purchasing.purchasing(decimal_mark(t))? else {
+            return Ok(None);
+        };
+        Ok(Some(Vendor {
             name: self.name.clone(),
             active: self.active,
             notes: self.notes.clone(),
@@ -223,24 +241,57 @@ impl Posted {
                     notes: card.notes.clone(),
                     serial_claims: card.serial_claims,
                     serials_primary: card.serials_primary,
-                    ..Contact::default()
+                    fax: card.fax.clone(),
+                    orders: card.orders,
+                    acquisitions_claims: card.acquisitions_claims,
+                    acquisitions_primary: card.acquisitions_primary,
                 })
                 .collect(),
             purchasing,
-        }
+        }))
     }
 
-    /// The form showing what was posted, ending with an empty card.
-    fn form(&self, action: String) -> VendorForm {
+    /// The form showing what was posted, ending with an empty card and an empty other
+    /// name; `stored` is the vendor as saved, if any.
+    fn form(&self, action: String, choices: &Choices, stored: Option<&Purchasing>) -> VendorForm {
         VendorForm {
             action,
             name: self.name.clone(),
             active: self.active,
             notes: self.notes.clone(),
             contacts: with_empty_card(self.cards()),
+            purchasing: self
+                .purchasing
+                .fields(&choices.currencies, &choices.methods, stored),
             row_version: self.row_version,
         }
     }
+}
+
+/// What the vendor's form offers: the currency registry and the payment methods list
+/// (items 15 and 18).
+#[derive(Debug, Default)]
+struct Choices {
+    currencies: Vec<Currency>,
+    methods: Vec<PaymentMethod>,
+}
+
+/// Reads what the form offers; a list that cannot be read is offered empty, since the
+/// vendor's own values stay on the form anyway.
+async fn choices(state: &AppState, vendors: Arc<dyn Vendors>) -> Choices {
+    let currencies = state.currencies.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let currencies = currencies
+            .and_then(|currencies| currencies.currencies().ok())
+            .unwrap_or_default();
+        let methods = vendors.payment_methods().unwrap_or_default();
+        Choices {
+            currencies,
+            methods,
+        }
+    });
+    // A failed read offers nothing more than the vendor already names.
+    read.await.unwrap_or_default()
 }
 
 /// `cards` followed by one empty card, unless the last one is empty already, so the form
@@ -257,8 +308,12 @@ fn with_empty_card(mut cards: Vec<ContactCard>) -> Vec<ContactCard> {
         ]
         .iter()
         .all(|text| text.trim().is_empty())
+            && card.fax.trim().is_empty()
             && !card.serial_claims
             && !card.serials_primary
+            && !card.orders
+            && !card.acquisitions_claims
+            && !card.acquisitions_primary
     });
     if !last_empty {
         cards.push(ContactCard {
@@ -270,7 +325,7 @@ fn with_empty_card(mut cards: Vec<ContactCard>) -> Vec<ContactCard> {
 }
 
 /// The form of a stored vendor.
-fn stored_form(stored: &StoredVendor) -> VendorForm {
+fn stored_form(t: &I18n, stored: &StoredVendor, choices: &Choices) -> VendorForm {
     let cards = stored
         .vendor
         .contacts
@@ -286,15 +341,25 @@ fn stored_form(stored: &StoredVendor) -> VendorForm {
             notes: contact.notes.clone(),
             serial_claims: contact.serial_claims,
             serials_primary: contact.serials_primary,
+            fax: contact.fax.clone(),
+            orders: contact.orders,
+            acquisitions_claims: contact.acquisitions_claims,
+            acquisitions_primary: contact.acquisitions_primary,
             error: None,
         })
         .collect();
+    let purchasing = &stored.vendor.purchasing;
     VendorForm {
         action: page_of(stored.id),
         name: stored.vendor.name.clone(),
         active: stored.vendor.active,
         notes: stored.vendor.notes.clone(),
         contacts: with_empty_card(cards),
+        purchasing: PostedPurchasing::of(t, purchasing).fields(
+            &choices.currencies,
+            &choices.methods,
+            Some(purchasing),
+        ),
         row_version: Some(stored.row_version),
     }
 }
@@ -322,6 +387,7 @@ fn vendor_page(
         delete,
         subscriptions,
         blank: ContactCard::default(),
+        blank_other_name: OtherNameRow::default(),
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -340,15 +406,21 @@ async fn read(vendors: Arc<dyn Vendors>, id: VendorId) -> Result<StoredVendor, B
 
 /// `GET /equipe/aquisicao/fornecedores/novo` (item 10).
 pub(crate) async fn new(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let (session, _) = match open(&state, &headers) {
+    let (session, vendors) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    let offered = choices(&state, vendors).await;
     let t = &state.inner.i18n;
     let form = VendorForm {
         action: format!("{LIST}/novo"),
         active: true,
         contacts: with_empty_card(Vec::new()),
+        purchasing: PostedPurchasing::of(t, &Purchasing::new_vendor()).fields(
+            &offered.currencies,
+            &offered.methods,
+            None,
+        ),
         ..VendorForm::default()
     };
     vendor_page(t, &session, t.get("vendors-new"), Vec::new(), form, None)
@@ -372,10 +444,11 @@ pub(crate) async fn show(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let stored = match read(vendors, VendorId(id)).await {
+    let stored = match read(Arc::clone(&vendors), VendorId(id)).await {
         Ok(stored) => stored,
         Err(response) => return *response,
     };
+    let offered = choices(&state, vendors).await;
     let named = subscriptions_of(&state, &session, stored.id).await;
     let t = &state.inner.i18n;
     let notices = params
@@ -387,7 +460,7 @@ pub(crate) async fn show(
         &session,
         stored.vendor.name.clone(),
         notices,
-        stored_form(&stored),
+        stored_form(t, &stored, &offered),
         named,
     )
 }
@@ -429,8 +502,21 @@ async fn subscriptions_of(
     })
 }
 
-/// The refusal in words, and the card it names, if any.
-fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Option<usize>) {
+/// What on the form a refusal names, to mark it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    /// Nothing in particular.
+    Nothing,
+    /// The contact card of this position.
+    Contact(usize),
+    /// The other-name row of this position.
+    OtherName(usize),
+    /// The field of this name.
+    Field(&'static str),
+}
+
+/// The refusal in words, and what on the form it names.
+fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Mark) {
     let reason = t.get(refusal.message_key());
     match refusal {
         VendorChangeRefusal::Invalid(VendorRefusal::Contact { row, .. }) => (
@@ -438,7 +524,7 @@ fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Option<usize
                 "vendor-error-in-contact",
                 &[("number", &row.to_string()), ("reason", &reason)],
             ),
-            Some(row),
+            Mark::Contact(row),
         ),
         VendorChangeRefusal::Invalid(VendorRefusal::Purchasing(PurchasingRefusal::OtherName {
             row,
@@ -448,48 +534,115 @@ fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Option<usize
                 "vendor-error-in-other-name",
                 &[("number", &row.to_string()), ("reason", &reason)],
             ),
-            None,
+            Mark::OtherName(row),
         ),
+        VendorChangeRefusal::Invalid(VendorRefusal::Purchasing(PurchasingRefusal::TooLong(
+            field,
+        ))) => (
+            t.get_texts(
+                "vendor-error-in-field",
+                &[("field", &t.get(field_label(field))), ("reason", &reason)],
+            ),
+            Mark::Field(field.as_str()),
+        ),
+        VendorChangeRefusal::Invalid(VendorRefusal::Purchasing(
+            PurchasingRefusal::DeliveryTooLong,
+        )) => (reason, Mark::Field("delivery_days")),
+        VendorChangeRefusal::Invalid(VendorRefusal::Purchasing(
+            PurchasingRefusal::TooManyPaymentMethods,
+        ))
+        | VendorChangeRefusal::UnlistedPaymentMethod => (reason, Mark::Field("payment_method")),
         VendorChangeRefusal::UnknownCurrency(code)
         | VendorChangeRefusal::ArchivedCurrency(code) => (
             t.get_texts(refusal.message_key(), &[("code", code.as_str())]),
-            None,
+            Mark::Nothing,
         ),
         VendorChangeRefusal::InUse { subscriptions } => (
             t.get_numbers(
                 "vendor-error-in-use",
                 &[("count", u64::try_from(subscriptions).unwrap_or(u64::MAX))],
             ),
-            None,
+            Mark::Nothing,
         ),
-        _ => (reason, None),
+        _ => (reason, Mark::Nothing),
     }
 }
 
-/// Sends `command`; on a refusal, shows the form again with what was posted.
+/// Marks on `form` what `mark` names, with `reason` beside a card or row.
+fn mark_form(form: &mut VendorForm, mark: Mark, reason: String) {
+    match mark {
+        Mark::Nothing => {}
+        Mark::Contact(row) => {
+            if let Some(card) = row.checked_sub(1).and_then(|at| form.contacts.get_mut(at)) {
+                card.error = Some(reason);
+            }
+        }
+        Mark::OtherName(row) => {
+            let rows = &mut form.purchasing.other_names;
+            if let Some(shown) = row.checked_sub(1).and_then(|at| rows.get_mut(at)) {
+                shown.error = Some(reason);
+            }
+        }
+        Mark::Field(field) => field.clone_into(&mut form.purchasing.refused_field),
+    }
+}
+
+/// Where a posted form goes and what it shows: its action, heading, and the vendor as
+/// saved, if any.
+struct Target {
+    action: String,
+    heading: String,
+    stored: Option<Purchasing>,
+}
+
+/// The form again with what was posted, saying `text` and marking `mark`.
+async fn refused_form(
+    state: &AppState,
+    session: &ActiveSession,
+    vendors: Arc<dyn Vendors>,
+    posted: &Posted,
+    target: Target,
+    (text, mark, reason): (String, Mark, String),
+) -> Response {
+    let offered = choices(state, vendors).await;
+    let t = &state.inner.i18n;
+    let mut form = posted.form(target.action, &offered, target.stored.as_ref());
+    mark_form(&mut form, mark, reason);
+    vendor_page(t, session, target.heading, vec![refused(text)], form, None)
+}
+
+/// Sends the vendor the form describes, made by `command`; on a refusal, shows the form
+/// again with what was posted.
 async fn submit(
     state: &AppState,
     session: &ActiveSession,
     vendors: Arc<dyn Vendors>,
     posted: &Posted,
-    command: VendorCommand,
-    action: String,
-    heading: String,
+    command: impl FnOnce(Vendor) -> VendorCommand,
+    target: Target,
 ) -> Response {
-    let actor = session.identity.id;
-    let done = tokio::task::spawn_blocking(move || vendors.change(actor, command)).await;
     let t = &state.inner.i18n;
+    let vendor = match posted.vendor(t) {
+        Ok(Some(vendor)) => vendor,
+        Ok(None) => return StatusCode::BAD_REQUEST.into_response(),
+        Err(problem) => {
+            let reason = t.get(problem.message_key());
+            let shown = (reason.clone(), Mark::Field(problem.field()), reason);
+            return refused_form(state, session, vendors, posted, target, shown).await;
+        }
+    };
+    let command = command(vendor);
+    let actor = session.identity.id;
+    let writer = Arc::clone(&vendors);
+    let done = tokio::task::spawn_blocking(move || writer.change(actor, command)).await;
     match done {
         Ok(Ok(VendorOutput::Saved { id, .. })) => {
             Redirect::to(&format!("{}?salvo=1", page_of(id))).into_response()
         }
         Ok(Err(VendorsError::Refused(refusal))) => {
-            let (text, row) = refusal_text(t, refusal);
-            let mut form = posted.form(action);
-            if let Some(card) = row.and_then(|row| form.contacts.get_mut(row - 1)) {
-                card.error = Some(t.get(refusal.message_key()));
-            }
-            vendor_page(t, session, heading, vec![refused(text)], form, None)
+            let (text, mark) = refusal_text(t, refusal);
+            let shown = (text, mark, t.get(refusal.message_key()));
+            refused_form(state, session, vendors, posted, target, shown).await
         }
         // A save never answers "deleted"; any other answer means storage failed.
         Ok(
@@ -520,16 +673,18 @@ pub(crate) async fn add(
     if !tokens_match(&session.csrf, &posted.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let command = VendorCommand::Add(posted.vendor(Purchasing::new_vendor()));
-    let heading = state.inner.i18n.get("vendors-new");
+    let target = Target {
+        action: format!("{LIST}/novo"),
+        heading: state.inner.i18n.get("vendors-new"),
+        stored: None,
+    };
     submit(
         &state,
         &session,
         vendors,
         &posted,
-        command,
-        format!("{LIST}/novo"),
-        heading,
+        VendorCommand::Add,
+        target,
     )
     .await
 }
@@ -559,19 +714,22 @@ pub(crate) async fn save(
         Ok(stored) => stored,
         Err(response) => return *response,
     };
-    let command = VendorCommand::Edit {
-        id,
-        row_version,
-        vendor: posted.vendor(stored.vendor.purchasing.clone()),
+    let target = Target {
+        action: page_of(id),
+        heading: stored.vendor.name,
+        stored: Some(stored.vendor.purchasing),
     };
     submit(
         &state,
         &session,
         vendors,
         &posted,
-        command,
-        page_of(id),
-        stored.vendor.name,
+        |vendor| VendorCommand::Edit {
+            id,
+            row_version,
+            vendor,
+        },
+        target,
     )
     .await
 }
@@ -618,12 +776,13 @@ pub(crate) async fn delete(
         }
         Ok(Err(VendorsError::Refused(refusal))) => {
             let (text, _) = refusal_text(t, refusal);
+            let offered = choices(&state, vendors).await;
             vendor_page(
                 t,
                 &session,
                 stored.vendor.name.clone(),
                 vec![refused(text)],
-                stored_form(&stored),
+                stored_form(t, &stored, &offered),
                 // The refusal already says how many subscriptions name it.
                 None,
             )
@@ -671,11 +830,14 @@ mod tests {
             .collect();
         assert_eq!(names, [(1, "Ana"), (2, "Bia"), (3, "")]);
         assert!(cards[0].serial_claims);
-        let vendor = posted.vendor(Purchasing::new_vendor());
+        let t = I18n::english().unwrap();
+        let vendor = posted.vendor(&t).unwrap().unwrap();
         assert!(vendor.active);
         assert_eq!(vendor.contacts.len(), 3);
         // The last card is empty, so the form adds no other.
-        assert_eq!(posted.form(String::new()).contacts.len(), 3);
+        let form = posted.form(String::new(), &Choices::default(), None);
+        assert_eq!(form.contacts.len(), 3);
+        assert_eq!(form.purchasing.other_names.len(), 1, "one empty other name");
     }
 
     #[test]
@@ -689,7 +851,15 @@ mod tests {
             })),
         );
         assert!(text.starts_with("Other name 2: "), "{text}");
-        assert_eq!(row, None);
+        assert_eq!(row, Mark::OtherName(2));
+        let (text, mark) = refusal_text(
+            &t,
+            VendorChangeRefusal::Invalid(VendorRefusal::Purchasing(PurchasingRefusal::TooLong(
+                elzevir_domain::acquisitions::purchasing::PurchasingField::Website,
+            ))),
+        );
+        assert!(text.starts_with("Website: "), "{text}");
+        assert_eq!(mark, Mark::Field("website"));
         let code = elzevir_domain::acquisitions::currency::CurrencyCode::parse("USD").unwrap();
         let (text, _) = refusal_text(&t, VendorChangeRefusal::ArchivedCurrency(code));
         assert!(text.contains("USD"), "{text}");
@@ -702,6 +872,8 @@ mod tests {
         assert!(Posted::read(pairs(&[("contact-x-name", "Ana")])).is_none());
         assert!(Posted::read(pairs(&[("row_version", "um")])).is_none());
         assert!(Posted::read(pairs(&[("contact-200-name", "Ana"), ("outro", "?")])).is_some());
+        assert!(Posted::read(pairs(&[("other-0", "Ana")])).is_none());
+        assert!(Posted::read(pairs(&[("other-2", "Ana"), ("contact-1-fax", "1")])).is_some());
     }
 
     #[test]

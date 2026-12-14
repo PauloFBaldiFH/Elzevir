@@ -7,11 +7,16 @@
     <label class="currency-field"><span>{{ t.get("vendor-contact-email") }}</span><input type="email" name="contact-{{ key }}-email" value="{{ card.email }}" maxlength="254" autocomplete="off"></label>
     <label class="currency-field"><span>{{ t.get("vendor-contact-phone") }}</span><input type="tel" name="contact-{{ key }}-phone" value="{{ card.phone }}" maxlength="100" autocomplete="off"></label>
     <label class="currency-field"><span>{{ t.get("vendor-contact-other-phone") }}</span><input type="tel" name="contact-{{ key }}-other_phone" value="{{ card.other_phone }}" maxlength="100" autocomplete="off"></label>
+    <label class="currency-field"><span>{{ t.get("vendor-fax") }}</span><input type="tel" name="contact-{{ key }}-fax" value="{{ card.fax }}" maxlength="100" autocomplete="off"></label>
     <label class="currency-field"><span>{{ t.get("vendor-contact-notes") }}</span><input type="text" name="contact-{{ key }}-notes" value="{{ card.notes }}" maxlength="2000" autocomplete="off"></label>
   </div>
   <div class="vendor-contact-flags">
     <label class="currency-check"><input type="checkbox" name="contact-{{ key }}-serial_claims" value="1"{% if card.serial_claims %} checked{% endif %}><span>{{ t.get("vendor-contact-claims") }}</span></label>
     <label class="currency-check"><input type="checkbox" name="contact-{{ key }}-serials_primary" value="1"{% if card.serials_primary %} checked{% endif %}><span>{{ t.get("vendor-contact-primary") }}</span></label>
+    <span class="vendor-flags-break" aria-hidden="true"></span>
+    <label class="currency-check"><input type="checkbox" name="contact-{{ key }}-orders" value="1"{% if card.orders %} checked{% endif %}><span>{{ t.get("vendor-contact-orders") }}</span></label>
+    <label class="currency-check"><input type="checkbox" name="contact-{{ key }}-acquisitions_claims" value="1"{% if card.acquisitions_claims %} checked{% endif %}><span>{{ t.get("vendor-contact-acquisitions-claims") }}</span></label>
+    <label class="currency-check"><input type="checkbox" name="contact-{{ key }}-acquisitions_primary" value="1"{% if card.acquisitions_primary %} checked{% endif %}><span>{{ t.get("vendor-contact-acquisitions-primary") }}</span></label>
     <button type="button" class="quiet vendor-remove-contact" data-action="remove-contact" hidden>{{ t.get("vendor-remove-contact") }}</button>
   </div>
 </fieldset>

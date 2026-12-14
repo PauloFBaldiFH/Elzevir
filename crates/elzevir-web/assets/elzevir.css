@@ -2921,6 +2921,22 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-add-contact { margin-top: 12px; }
 .vendor-add-contact[hidden], .vendor-remove-contact[hidden] { display: none; }
 .vendor-remove { margin-top: 20px; }
+.vendor-addresses { grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); }
+.vendor-address-field textarea { min-height: 6.5rem; }
+.vendor-short-fields { margin-top: 12px; }
+.vendor-website-link { margin-left: 6px; font-weight: 400; font-size: 0.85rem; }
+.vendor-checks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; }
+.vendor-checks .currency-check { padding-bottom: 0; }
+.vendor-flags-break { flex-basis: 100%; height: 0; }
+.vendor-methods { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; min-width: 0; }
+.vendor-methods legend { padding: 0 6px; font-weight: 700; font-size: 0.92rem; }
+.vendor-methods .vendor-contact-flags { margin-top: 2px; }
+.vendor-methods[aria-invalid="true"], .vendor-form [aria-invalid="true"] { border-color: var(--elzevir-color-error); }
+.vendor-other-names { display: grid; gap: 8px; margin-top: 10px; }
+.vendor-other-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.vendor-other-name .currency-field { flex: 1 1 18rem; }
+.vendor-other-name .vendor-remove-contact { margin-left: 0; }
+.vendor-other-name .vendor-contact-error { flex-basis: 100%; margin: 0; }
 @media (max-width: 40rem) {
   .vendor-name-field { grid-column: 1 / -1; }
   .vendor-contact-fields { grid-template-columns: minmax(0, 1fr); }
