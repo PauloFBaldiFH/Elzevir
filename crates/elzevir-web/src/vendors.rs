@@ -16,6 +16,7 @@ use elzevir_app::vendors::{
     StoredVendor, VendorChangeRefusal, VendorCommand, VendorId, VendorLine, VendorOutput, Vendors,
     VendorsError,
 };
+use elzevir_domain::acquisitions::purchasing::{Purchasing, PurchasingRefusal};
 use elzevir_domain::acquisitions::vendor::{Contact, Vendor, VendorRefusal};
 use elzevir_web_templates::{
     ContactCard, I18n, Notice, StaffVendor, StaffVendors, VendorForm, VendorRow,
@@ -203,8 +204,9 @@ impl Posted {
             .collect()
     }
 
-    /// The vendor the form describes; contact rows are counted as the cards are shown.
-    fn vendor(&self) -> Vendor {
+    /// The vendor the form describes, with the acquisitions fields `purchasing`, which
+    /// the form does not show yet; contact rows are counted as the cards are shown.
+    fn vendor(&self, purchasing: Purchasing) -> Vendor {
         Vendor {
             name: self.name.clone(),
             active: self.active,
@@ -221,8 +223,10 @@ impl Posted {
                     notes: card.notes.clone(),
                     serial_claims: card.serial_claims,
                     serials_primary: card.serials_primary,
+                    ..Contact::default()
                 })
                 .collect(),
+            purchasing,
         }
     }
 
@@ -436,6 +440,21 @@ fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Option<usize
             ),
             Some(row),
         ),
+        VendorChangeRefusal::Invalid(VendorRefusal::Purchasing(PurchasingRefusal::OtherName {
+            row,
+            ..
+        })) => (
+            t.get_texts(
+                "vendor-error-in-other-name",
+                &[("number", &row.to_string()), ("reason", &reason)],
+            ),
+            None,
+        ),
+        VendorChangeRefusal::UnknownCurrency(code)
+        | VendorChangeRefusal::ArchivedCurrency(code) => (
+            t.get_texts(refusal.message_key(), &[("code", code.as_str())]),
+            None,
+        ),
         VendorChangeRefusal::InUse { subscriptions } => (
             t.get_numbers(
                 "vendor-error-in-use",
@@ -495,7 +514,7 @@ pub(crate) async fn add(
     if !tokens_match(&session.csrf, &posted.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let command = VendorCommand::Add(posted.vendor());
+    let command = VendorCommand::Add(posted.vendor(Purchasing::new_vendor()));
     let heading = state.inner.i18n.get("vendors-new");
     submit(
         &state,
@@ -537,7 +556,7 @@ pub(crate) async fn save(
     let command = VendorCommand::Edit {
         id,
         row_version,
-        vendor: posted.vendor(),
+        vendor: posted.vendor(stored.vendor.purchasing.clone()),
     };
     submit(
         &state,
@@ -640,11 +659,28 @@ mod tests {
             .collect();
         assert_eq!(names, [(1, "Ana"), (2, "Bia"), (3, "")]);
         assert!(cards[0].serial_claims);
-        let vendor = posted.vendor();
+        let vendor = posted.vendor(Purchasing::new_vendor());
         assert!(vendor.active);
         assert_eq!(vendor.contacts.len(), 3);
         // The last card is empty, so the form adds no other.
         assert_eq!(posted.form(String::new()).contacts.len(), 3);
+    }
+
+    #[test]
+    fn the_new_refusals_name_the_row_and_the_currency() {
+        let t = I18n::english().unwrap();
+        let (text, row) = refusal_text(
+            &t,
+            VendorChangeRefusal::Invalid(VendorRefusal::Purchasing(PurchasingRefusal::OtherName {
+                row: 2,
+                problem: elzevir_domain::acquisitions::purchasing::OtherNameProblem::Twice,
+            })),
+        );
+        assert!(text.starts_with("Other name 2: "), "{text}");
+        assert_eq!(row, None);
+        let code = elzevir_domain::acquisitions::currency::CurrencyCode::parse("USD").unwrap();
+        let (text, _) = refusal_text(&t, VendorChangeRefusal::ArchivedCurrency(code));
+        assert!(text.contains("USD"), "{text}");
     }
 
     #[test]

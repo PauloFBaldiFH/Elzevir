@@ -135,6 +135,7 @@ fn a_vendor_deleted_since_the_switch_comes_anew() {
             active: true,
             notes: String::new(),
             contacts: Vec::new(),
+            purchasing: elzevir_domain::acquisitions::purchasing::Purchasing::default(),
         })))
         .unwrap()
         .wait()

@@ -5320,6 +5320,17 @@ vendor-error-contact-too-long = Este contato tem um campo maior que o permitido:
 vendor-error-contact-email = Este e-mail não é válido: ele precisa de texto antes e depois de um único @, sem espaços.
 vendor-error-contact-claims-email = Um contato que recebe reclamações de periódicos precisa de e-mail, porque as reclamações são enviadas por e-mail.
 vendor-error-contact-second-primary = Só um contato pode ser o principal para periódicos.
+vendor-error-contact-acquisitions-email = Um contato que recebe pedidos ou reclamações de aquisição precisa de e-mail, pois eles são enviados por e-mail.
+vendor-error-contact-second-acquisitions-primary = Só um contato pode ser o principal de aquisição.
+vendor-error-field-too-long = Um campo passou do tamanho: endereços até 1.000 caracteres, site até 255, telefone, fax, número da conta, tipo e formas de pagamento até 100.
+vendor-error-delivery-too-long = O prazo de entrega é de no máximo 999 dias.
+vendor-error-too-many-payment-methods = Um fornecedor tem no máximo 50 formas de pagamento.
+vendor-error-too-many-other-names = Um fornecedor tem no máximo 50 outros nomes.
+vendor-error-other-name-too-long = Um outro nome tem no máximo 200 caracteres.
+vendor-error-other-name-same = Este outro nome é o próprio nome do fornecedor.
+vendor-error-other-name-twice = Este outro nome foi digitado duas vezes.
+vendor-error-unknown-currency = Não há a moeda { $code } na página de moedas.
+vendor-error-archived-currency = A moeda { $code } está arquivada, por isso não é oferecida para fornecedores.
 vendor-error-unknown = Este fornecedor não está mais na lista.
 vendor-error-stale = Alguém alterou este fornecedor enquanto você editava. Abra-o de novo para ver as mudanças.
 vendor-error-in-use = { $count ->
@@ -5327,6 +5338,7 @@ vendor-error-in-use = { $count ->
    *[other] { $count } assinaturas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
 }
 vendor-error-in-contact = Contato { $number }: { $reason }
+vendor-error-in-other-name = Outro nome { $number }: { $reason }
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor
 vendors-hint = As agências, livrarias e editoras pelas quais a biblioteca assina ou compra. As reclamações de fascículos atrasados vão por e-mail para os contatos marcados para recebê-las.

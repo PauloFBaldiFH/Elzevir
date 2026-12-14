@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The vendor registry on SQLite (docs/specs/acquisitions/vendors.md, items 1 to 8).
+//! The vendor registry on SQLite (docs/specs/acquisitions/vendors.md, items 1 to 8 and 14 to
+//! 20).
 //!
-//! The rules of one vendor are checked by [`Vendor::checked`]; the version read is checked
-//! here, in the command's transaction, and a vendor's contacts are replaced together, as
-//! Koha's `Bookseller::contacts` does.
+//! The rules of one vendor are checked by [`Vendor::checked`]; the version read and the
+//! currencies are checked here, in the command's transaction, and a vendor's contacts,
+//! payment methods and other names are replaced together, as Koha's `Bookseller::contacts`
+//! and `aliases` do.
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
@@ -11,6 +13,9 @@ use elzevir_app::vendors::{
     StoredVendor, VendorChangeRefusal, VendorCommand, VendorId, VendorLine, VendorOutput, Vendors,
     VendorsError,
 };
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::vendor::{Contact, Vendor};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -63,6 +68,7 @@ pub(crate) fn insert(
     vendor: &Vendor,
 ) -> Result<VendorId, CommandFailed<WriteRefusal>> {
     let vendor = checked(vendor)?;
+    check_currencies(connection, &vendor.purchasing, None)?;
     connection
         .execute(
             "INSERT INTO vendors (name, active, notes) VALUES (?1, ?2, ?3)",
@@ -70,6 +76,7 @@ pub(crate) fn insert(
         )
         .map_err(storage)?;
     let id = VendorId(connection.last_insert_rowid());
+    write_purchasing(connection, id, &vendor.purchasing)?;
     write_contacts(connection, id, &vendor.contacts)?;
     Ok(id)
 }
@@ -82,6 +89,7 @@ fn edit(
 ) -> Result<VendorOutput, CommandFailed<WriteRefusal>> {
     let vendor = checked(vendor)?;
     current(connection, id, row_version)?;
+    check_currencies(connection, &vendor.purchasing, Some(id))?;
     connection
         .execute(
             "UPDATE vendors SET name = ?2, active = ?3, notes = ?4, row_version = row_version + 1
@@ -89,9 +97,15 @@ fn edit(
             params![id.0, vendor.name, vendor.active, vendor.notes],
         )
         .map_err(storage)?;
-    connection
-        .execute("DELETE FROM vendor_contacts WHERE vendor_id = ?1", [id.0])
-        .map_err(storage)?;
+    for table in [
+        "DELETE FROM vendor_contact_acquisitions WHERE vendor_id = ?1",
+        "DELETE FROM vendor_contacts WHERE vendor_id = ?1",
+        "DELETE FROM vendor_payment_methods WHERE vendor_id = ?1",
+        "DELETE FROM vendor_other_names WHERE vendor_id = ?1",
+    ] {
+        connection.execute(table, [id.0]).map_err(storage)?;
+    }
+    write_purchasing(connection, id, &vendor.purchasing)?;
     write_contacts(connection, id, &vendor.contacts)?;
     Ok(VendorOutput::Saved {
         id,
@@ -152,6 +166,111 @@ fn current(
     }
 }
 
+/// Refuses a currency the registry does not have, and an archived one that the vendor
+/// `kept` did not already name (item 15).
+fn check_currencies(
+    connection: &Connection,
+    purchasing: &Purchasing,
+    kept: Option<VendorId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    for code in [purchasing.list_currency, purchasing.invoice_currency]
+        .into_iter()
+        .flatten()
+    {
+        let state: Option<String> = connection
+            .query_row(
+                "SELECT state FROM currencies WHERE code = ?1",
+                [code.as_str()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage)?;
+        match state.as_deref() {
+            None => return Err(refused(VendorChangeRefusal::UnknownCurrency(code))),
+            Some("archived") if !names_currency(connection, kept, code)? => {
+                return Err(refused(VendorChangeRefusal::ArchivedCurrency(code)));
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+fn names_currency(
+    connection: &Connection,
+    vendor: Option<VendorId>,
+    code: CurrencyCode,
+) -> Result<bool, CommandFailed<WriteRefusal>> {
+    let Some(vendor) = vendor else {
+        return Ok(false);
+    };
+    connection
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM vendor_purchasing WHERE vendor_id = ?1
+                 AND (list_currency = ?2 OR invoice_currency = ?2))",
+            params![vendor.0, code.as_str()],
+            |row| row.get(0),
+        )
+        .map_err(storage)
+}
+
+/// Writes the acquisitions fields of a vendor whose row exists, and its lists, which the
+/// caller emptied (items 14 to 19).
+fn write_purchasing(
+    connection: &Connection,
+    id: VendorId,
+    purchasing: &Purchasing,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    connection
+        .execute(
+            "INSERT OR REPLACE INTO vendor_purchasing (vendor_id, postal_address,
+                 physical_address, phone, fax, website, account_number, kind, list_currency,
+                 invoice_currency, list_includes_tax, invoice_includes_tax, tax_rate, discount,
+                 delivery_days)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+            params![
+                id.0,
+                purchasing.postal_address,
+                purchasing.physical_address,
+                purchasing.phone,
+                purchasing.fax,
+                purchasing.website,
+                purchasing.account_number,
+                purchasing.kind,
+                purchasing.list_currency.map(CurrencyCode::as_str),
+                purchasing.invoice_currency.map(CurrencyCode::as_str),
+                purchasing.list_includes_tax,
+                purchasing.invoice_includes_tax,
+                purchasing.tax_rate.map(TaxRate::ten_thousandths),
+                purchasing.discount.map(Discount::ten_thousandths),
+                purchasing.delivery_days,
+            ],
+        )
+        .map_err(storage)?;
+    for (sql, names) in [
+        (
+            "INSERT INTO vendor_payment_methods (vendor_id, place, name) VALUES (?1, ?2, ?3)",
+            &purchasing.payment_methods,
+        ),
+        (
+            "INSERT INTO vendor_other_names (vendor_id, place, name) VALUES (?1, ?2, ?3)",
+            &purchasing.other_names,
+        ),
+    ] {
+        let mut statement = connection.prepare(sql).map_err(storage)?;
+        for (place, name) in names.iter().enumerate() {
+            statement
+                .execute(params![
+                    id.0,
+                    i64::try_from(place).unwrap_or(i64::MAX),
+                    name
+                ])
+                .map_err(storage)?;
+        }
+    }
+    Ok(())
+}
+
 fn write_contacts(
     connection: &Connection,
     id: VendorId,
@@ -164,11 +283,19 @@ fn write_contacts(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         )
         .map_err(storage)?;
+    let mut acquisitions = connection
+        .prepare(
+            "INSERT INTO vendor_contact_acquisitions (vendor_id, place, fax, orders,
+                 acquisitions_claims, acquisitions_primary)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )
+        .map_err(storage)?;
     for (place, contact) in contacts.iter().enumerate() {
+        let place = i64::try_from(place).unwrap_or(i64::MAX);
         statement
             .execute(params![
                 id.0,
-                i64::try_from(place).unwrap_or(i64::MAX),
+                place,
                 contact.name,
                 contact.position,
                 contact.phone,
@@ -177,6 +304,16 @@ fn write_contacts(
                 contact.notes,
                 contact.serial_claims,
                 contact.serials_primary,
+            ])
+            .map_err(storage)?;
+        acquisitions
+            .execute(params![
+                id.0,
+                place,
+                contact.fax,
+                contact.orders,
+                contact.acquisitions_claims,
+                contact.acquisitions_primary,
             ])
             .map_err(storage)?;
     }
@@ -201,24 +338,52 @@ fn read_vendors(connection: &Connection) -> Result<Vec<VendorLine>, rusqlite::Er
         .collect()
 }
 
-fn read_vendor(
+pub(crate) fn read_vendor(
     connection: &Connection,
     id: VendorId,
 ) -> Result<Option<StoredVendor>, rusqlite::Error> {
-    let Some((name, active, notes, row_version)) = connection
+    let Some((name, active, notes, row_version, mut purchasing)) = connection
         .query_row(
-            "SELECT name, active, notes, row_version FROM vendors WHERE id = ?1",
+            "SELECT v.name, v.active, v.notes, v.row_version, p.postal_address,
+                    p.physical_address, p.phone, p.fax, p.website, p.account_number, p.kind,
+                    p.list_currency, p.invoice_currency, p.list_includes_tax,
+                    p.invoice_includes_tax, p.tax_rate, p.discount, p.delivery_days,
+                    p.vendor_id IS NOT NULL
+             FROM vendors v LEFT JOIN vendor_purchasing p ON p.vendor_id = v.id
+             WHERE v.id = ?1",
             [id.0],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    purchasing_row(row)?,
+                ))
+            },
         )
         .optional()?
     else {
         return Ok(None);
     };
+    purchasing.payment_methods = names_of(
+        connection,
+        "SELECT name FROM vendor_payment_methods WHERE vendor_id = ?1 ORDER BY place",
+        id,
+    )?;
+    purchasing.other_names = names_of(
+        connection,
+        "SELECT name FROM vendor_other_names WHERE vendor_id = ?1 ORDER BY place",
+        id,
+    )?;
     let mut statement = connection.prepare(
-        "SELECT name, position, phone, other_phone, email, notes, serial_claims,
-                serials_primary
-         FROM vendor_contacts WHERE vendor_id = ?1 ORDER BY place",
+        "SELECT c.name, c.position, c.phone, c.other_phone, c.email, c.notes, c.serial_claims,
+                c.serials_primary, coalesce(a.fax, ''), coalesce(a.orders, 0),
+                coalesce(a.acquisitions_claims, 0), coalesce(a.acquisitions_primary, 0)
+         FROM vendor_contacts c
+         LEFT JOIN vendor_contact_acquisitions a
+             ON a.vendor_id = c.vendor_id AND a.place = c.place
+         WHERE c.vendor_id = ?1 ORDER BY c.place",
     )?;
     let contacts = statement
         .query_map([id.0], contact_row)?
@@ -231,8 +396,73 @@ fn read_vendor(
             active,
             notes,
             contacts,
+            purchasing,
         },
     }))
+}
+
+/// The acquisitions fields of a vendor row, from column 4 on, or those a new vendor starts
+/// with when it has none (a vendor of task 10.4, item 15); a value the column checks
+/// should have kept out reads as a conversion error.
+fn purchasing_row(row: &Row<'_>) -> Result<Purchasing, rusqlite::Error> {
+    if !row.get::<_, bool>(18)? {
+        return Ok(Purchasing::new_vendor());
+    }
+    let currency = |index: usize| -> Result<Option<CurrencyCode>, rusqlite::Error> {
+        row.get::<_, Option<String>>(index)?
+            .map(|code| CurrencyCode::parse(&code))
+            .transpose()
+            .map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    index,
+                    rusqlite::types::Type::Text,
+                    Box::new(error),
+                )
+            })
+    };
+    let rate = |index: usize, error: elzevir_domain::acquisitions::amount::NumberRefusal| {
+        rusqlite::Error::FromSqlConversionFailure(
+            index,
+            rusqlite::types::Type::Integer,
+            Box::new(error),
+        )
+    };
+    Ok(Purchasing {
+        postal_address: row.get(4)?,
+        physical_address: row.get(5)?,
+        phone: row.get(6)?,
+        fax: row.get(7)?,
+        website: row.get(8)?,
+        account_number: row.get(9)?,
+        kind: row.get(10)?,
+        list_currency: currency(11)?,
+        invoice_currency: currency(12)?,
+        list_includes_tax: row.get(13)?,
+        invoice_includes_tax: row.get(14)?,
+        tax_rate: row
+            .get::<_, Option<i64>>(15)?
+            .map(TaxRate::try_from)
+            .transpose()
+            .map_err(|error| rate(15, error))?,
+        discount: row
+            .get::<_, Option<i64>>(16)?
+            .map(Discount::try_from)
+            .transpose()
+            .map_err(|error| rate(16, error))?,
+        delivery_days: row.get(17)?,
+        payment_methods: Vec::new(),
+        other_names: Vec::new(),
+    })
+}
+
+/// The names that `sql` selects for one vendor, in their order.
+fn names_of(
+    connection: &Connection,
+    sql: &str,
+    id: VendorId,
+) -> Result<Vec<String>, rusqlite::Error> {
+    let mut statement = connection.prepare(sql)?;
+    statement.query_map([id.0], |row| row.get(0))?.collect()
 }
 
 fn contact_row(row: &Row<'_>) -> Result<Contact, rusqlite::Error> {
@@ -245,6 +475,10 @@ fn contact_row(row: &Row<'_>) -> Result<Contact, rusqlite::Error> {
         notes: row.get(5)?,
         serial_claims: row.get(6)?,
         serials_primary: row.get(7)?,
+        fax: row.get(8)?,
+        orders: row.get(9)?,
+        acquisitions_claims: row.get(10)?,
+        acquisitions_primary: row.get(11)?,
     })
 }
 

@@ -71,8 +71,8 @@ pub enum CurrencyChangeRefusal {
     /// The active currency cannot be deleted (item 3).
     #[error("the active currency cannot be deleted")]
     ActiveDeleted,
-    /// A purchase suggestion prices something in this currency; it can be archived
-    /// (items 5 and 21).
+    /// A purchase suggestion prices something in this currency, or a vendor names it; it
+    /// can be archived (items 5 and 21; vendors.md, item 15).
     #[error("the currency {0} is in use")]
     InUse(CurrencyCode),
 }

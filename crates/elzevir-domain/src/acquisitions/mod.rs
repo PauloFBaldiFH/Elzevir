@@ -8,5 +8,7 @@ pub mod budget;
 pub mod budget_copy;
 pub mod currency;
 pub mod fund;
+pub mod purchasing;
+pub mod rate;
 pub mod totals;
 pub mod vendor;

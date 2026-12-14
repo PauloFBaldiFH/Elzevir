@@ -53,6 +53,7 @@ fn vendor(name: &str, contacts: Vec<Contact>) -> Vendor {
         active: true,
         notes: "Assinaturas anuais".to_owned(),
         contacts,
+        purchasing: elzevir_domain::acquisitions::purchasing::Purchasing::default(),
     }
 }
 
