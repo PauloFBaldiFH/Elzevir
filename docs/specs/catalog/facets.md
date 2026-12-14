@@ -90,3 +90,5 @@ Before this measurement, the filtered page reached a p95 of 120 ms and "Imported
 - **Partial index of imports** (`audit_imports`, migration 43). "Imported today" used to read the JSON for each of the latest 2,000 commands to see if it had a source record: 50 ms. The index stores that condition, and the query dropped to 0.6 ms.
 
 The filtered page is 2 ms from the limit. A cold index, immediately after startup, is slower on the first requests.
+
+By task 9.10 the index had many more facets, and the filtered page had grown to a p95 of 98 ms on the reference machine (12 cores, 1 million records, 2026-12-14). The collector now reads blocks of documents column by column, the whole catalog's counts are kept per scope with every value until the next commit (a filtered facet whose other filters leave a plain search reads them from there), and a filtered facet counted again counts only itself: the filtered page's p95 is 34.67 ms ([advanced search](advanced-search.md), item 63).

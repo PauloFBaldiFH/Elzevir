@@ -66,6 +66,9 @@ const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
 /// Tantivy refuses more indexing threads than this.
 const MAX_THREADS: usize = 8;
 
+/// The whole catalog's facet counts and the searcher generation they were counted in.
+type WholeCounts = (u64, Arc<FacetCounts>);
+
 /// The catalog's search index.
 pub struct TantivyIndex {
     index: Index,
@@ -75,9 +78,11 @@ pub struct TantivyIndex {
     repository_query_schema: Schema,
     writer: Mutex<IndexWriter>,
     reader: IndexReader,
-    /// The facets of the whole catalog for the staff, by searcher generation: every
-    /// browsing page shows them, and they change only with a commit.
-    whole: Mutex<Option<(u64, FacetCounts)>>,
+    /// The facets of the whole catalog, every value of each, by searcher generation, for
+    /// the OPAC and for the staff: every browsing page shows them, a page with filters
+    /// counts each filtered facet as if its filters were not there, and they change only
+    /// with a commit.
+    whole: Mutex<[Option<WholeCounts>; 2]>,
     /// The families with more than one Instance, by searcher generation, for counting.
     shared: Mutex<Option<(u64, Arc<HashSet<u64>>)>>,
     /// Whether the search box completes each word, as Koha's `QueryAutoTruncate`
@@ -165,7 +170,7 @@ impl TantivyIndex {
             fields,
             writer: Mutex::new(writer),
             reader,
-            whole: Mutex::new(None),
+            whole: Mutex::new([None, None]),
             shared: Mutex::new(None),
             complete_words: false,
         })
@@ -799,19 +804,10 @@ impl SearchIndex for TantivyIndex {
         scope: SearchScope,
     ) -> Result<FacetCounts, SearchError> {
         let searcher = self.reader.searcher();
-        let whole = asked.is_plain() && scope == SearchScope::Staff;
         let generation = searcher.generation().generation_id();
-        if whole {
-            // A poisoned cache only holds counts; they are recomputed below.
-            let cached = self.whole.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Some((at, counts)) = cached.as_ref()
-                && *at == generation
-            {
-                return Ok(counts.clone());
-            }
-        }
         // The repository's facets are counted only in a repository search (stage 5, item 6).
-        let mut counted: Vec<Facet> = if is_repository(asked) {
+        let repository = is_repository(asked);
+        let mut counted: Vec<Facet> = if repository {
             Facet::ALL.into_iter().chain(Facet::REPOSITORY).collect()
         } else {
             Facet::ALL.to_vec()
@@ -820,23 +816,54 @@ impl SearchIndex for TantivyIndex {
         if scope == SearchScope::Staff {
             counted.extend(Facet::STAFF);
         }
-        let collector = FacetCollector {
-            shared: self.shared_families(&searcher)?,
-            facets: counted.clone(),
+        let shared = self.shared_families(&searcher)?;
+        // Every value of the facets `only` names, or of every facet, of what `narrowed`
+        // matches. The whole catalog's are counted once per commit, every facet: a query
+        // that matches nearly every document costs a pass over all of them, and a filtered
+        // page needs it for each filtered facet.
+        let all = |narrowed: &SearchQuery<'_>,
+                   only: Option<Facet>|
+         -> Result<Arc<FacetCounts>, SearchError> {
+            let whole = narrowed.is_plain() && !repository;
+            let slot = usize::from(scope == SearchScope::Staff);
+            if whole {
+                // A poisoned cache only holds counts; they are recomputed below.
+                let cached = self.whole.lock().unwrap_or_else(PoisonError::into_inner);
+                if let Some(Some((at, counts))) = cached.get(slot)
+                    && *at == generation
+                {
+                    return Ok(Arc::clone(counts));
+                }
+            }
+            let collector = FacetCollector {
+                shared: Arc::clone(&shared),
+                facets: match only {
+                    Some(facet) if !whole => vec![facet],
+                    _ => counted.clone(),
+                },
+            };
+            let query = self.scoped(self.filtered(narrowed, scope), scope);
+            let counts = searcher
+                .search(&*query, &collector)
+                .map(|families| Arc::new(facets::tallied(families)))
+                .map_err(error)?;
+            if whole
+                && let Some(cached) = self
+                    .whole
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .get_mut(slot)
+            {
+                *cached = Some((generation, Arc::clone(&counts)));
+            }
+            Ok(counts)
         };
         // Every chosen value is kept in the menus, however few families it has.
         let active = asked.filters;
-        let count = |narrowed: &SearchQuery<'_>| {
-            let query = self.scoped(self.filtered(narrowed, scope), scope);
-            searcher
-                .search(&*query, &collector)
-                .map(|families| facets::counts(families, active))
-                .map_err(error)
-        };
-        let mut counts = count(asked)?;
+        let mut counts = facets::shown(&*all(asked, None)?, active);
         // A facet with chosen values counts without them, so its other values say how
         // many families they would add (docs/specs/catalog/advanced-search.md, item 2).
-        for facet in counted {
+        for &facet in &counted {
             if !asked.filters.iter().any(|filter| filter.facet == facet) {
                 continue;
             }
@@ -846,10 +873,16 @@ impl SearchIndex for TantivyIndex {
                 .filter(|filter| filter.facet != facet)
                 .cloned()
                 .collect();
-            let without = count(&SearchQuery {
-                filters: &others,
-                ..*asked
-            })?;
+            let without = facets::shown(
+                &*all(
+                    &SearchQuery {
+                        filters: &others,
+                        ..*asked
+                    },
+                    Some(facet),
+                )?,
+                active,
+            );
             let mut values = without
                 .facets
                 .into_iter()
@@ -862,10 +895,6 @@ impl SearchIndex for TantivyIndex {
         counts
             .facets
             .sort_by_key(|(facet, _)| Facet::EVERY.iter().position(|each| each == facet));
-        if whole {
-            *self.whole.lock().unwrap_or_else(PoisonError::into_inner) =
-                Some((generation, counts.clone()));
-        }
         Ok(counts)
     }
 }
@@ -1854,10 +1883,56 @@ mod tests {
             shared: index.shared_families(&searcher).unwrap(),
             facets: Facet::ALL.to_vec(),
         };
-        let counts = facets::counts(searcher.search(&AllQuery, &collector).unwrap(), &late);
+        let counts = facets::shown(
+            &facets::tallied(searcher.search(&AllQuery, &collector).unwrap()),
+            &late,
+        );
         let years = values(&counts, Facet::Year);
         assert_eq!(years.len(), FACET_VALUES + 1);
         assert_eq!(years.last().map(|(v, _)| v.as_str()), Some("1925"));
+    }
+
+    #[test]
+    fn facets_count_the_same_document_by_document_and_by_blocks() {
+        use tantivy::collector::{Collector, SegmentCollector};
+        // Two Hubs shared by several Instances, lone Works, and Instances with no value,
+        // one value or several in the same facet.
+        let index = indexed(vec![
+            document(1, 1, Some(7), &["por", "eng"], &["NORTH"]),
+            document(2, 2, Some(7), &["por"], &[]),
+            document(3, 3, None, &[], &["NORTH", "SOUTH"]),
+            document(4, 4, None, &["spa"], &[]),
+            document(5, 5, Some(8), &["eng"], &["SOUTH"]),
+            document(6, 6, Some(8), &[], &[]),
+            document(7, 7, None, &["por", "spa", "eng"], &["NORTH"]),
+        ]);
+        let searcher = index.reader.searcher();
+        let collector = FacetCollector {
+            shared: index.shared_families(&searcher).unwrap(),
+            facets: Facet::ALL.into_iter().chain(Facet::STAFF).collect(),
+        };
+        let segment = searcher.segment_readers().first().unwrap();
+        let docs: Vec<tantivy::DocId> = segment.doc_ids_alive().collect();
+        let mut by_document = collector.for_segment(0, segment).unwrap();
+        for &doc in &docs {
+            by_document.collect(doc, 0.0);
+        }
+        let mut by_blocks = collector.for_segment(0, segment).unwrap();
+        // Blocks of three, so that a block can end inside a family.
+        for block in docs.chunks(3) {
+            by_blocks.collect_block(block);
+        }
+        let expected = facets::tallied(by_document.harvest());
+        assert_eq!(facets::tallied(by_blocks.harvest()), expected);
+        assert_eq!(expected.families, 5);
+        assert_eq!(
+            values(&expected, Facet::Language),
+            vec![
+                ("eng".to_owned(), 3),
+                ("por".to_owned(), 2),
+                ("spa".to_owned(), 2)
+            ]
+        );
     }
 
     #[test]
