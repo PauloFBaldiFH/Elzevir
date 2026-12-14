@@ -2,6 +2,7 @@
 //! Opt-in institution provider configuration. No credential is part of the TOML.
 use std::{fmt, path::Path, time::Duration};
 
+use elzevir::capture_provider::CaptureProvider;
 use elzevir_ai::provider::{
     Protocol,
     transport::{HttpsProvider, TransportError, valid_endpoint},
@@ -88,7 +89,7 @@ impl Section {
     fn client(
         &self,
         env: impl Fn(&str) -> Option<String>,
-    ) -> Result<Option<HttpsProvider>, Failure> {
+    ) -> Result<Option<CaptureProvider>, Failure> {
         if !self.enabled {
             return Ok(None);
         }
@@ -106,13 +107,14 @@ impl Section {
                 _ => Failure::Credential,
             },
         )?;
-        match &self.vision_model {
-            Some(model) => client
-                .with_vision_model(model)
-                .map(Some)
-                .map_err(|_| Failure::Configuration),
-            None => Ok(Some(client)),
-        }
+        CaptureProvider::new(
+            client,
+            &self.provider,
+            self.vision_model.as_deref(),
+            self.text_model.as_deref(),
+        )
+        .map(Some)
+        .map_err(|_| Failure::Configuration)
     }
 }
 
