@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The vendor registry on SQLite (docs/specs/acquisitions/vendors.md, items 1 to 8 and 14 to
-//! 20).
+//! 20); the contracts of items 21 and 22 are in [`crate::vendor_contracts`].
 //!
 //! The rules of one vendor are checked by [`Vendor::checked`]; the version read and the
 //! currencies are checked here, in the command's transaction, and a vendor's contacts,
@@ -10,8 +10,8 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::{
-    PaymentMethod, PaymentMethodChange, PaymentMethodId, StoredVendor, VendorChangeRefusal,
-    VendorCommand, VendorId, VendorLine, VendorOutput, Vendors, VendorsError,
+    PaymentMethod, PaymentMethodChange, PaymentMethodId, StoredContract, StoredVendor,
+    VendorChangeRefusal, VendorCommand, VendorId, VendorLine, VendorOutput, Vendors, VendorsError,
 };
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
@@ -47,6 +47,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &VendorCommand) -> Applied {
             change_payment_method(connection, change)?;
             VendorOutput::PaymentMethodChanged
         }
+        VendorCommand::AddContract { vendor, contract } => {
+            crate::vendor_contracts::add(connection, *vendor, contract)?
+        }
+        VendorCommand::EditContract { id, contract } => {
+            crate::vendor_contracts::edit(connection, *id, contract)?
+        }
+        VendorCommand::DeleteContract(id) => crate::vendor_contracts::delete(connection, *id)?,
     };
     Ok(WriteOutput::Vendors(output))
 }
@@ -604,6 +611,12 @@ impl Vendors for ElzevirStore {
     fn payment_methods(&self) -> Result<Vec<PaymentMethod>, VendorsError> {
         self.readers()
             .read(read_payment_methods)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn contracts(&self, vendor: VendorId) -> Result<Vec<StoredContract>, VendorsError> {
+        self.readers()
+            .read(|connection| crate::vendor_contracts::read_contracts(connection, vendor))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

@@ -1,0 +1,5 @@
+{% let key = row.key() %}<div class="vendor-other-name{% if row.error.is_some() %} vendor-other-name-refused{% endif %}" data-other-name>
+  <label class="currency-field"><span class="visually-hidden">{{ t.get("vendor-other-name") }}</span><input type="text" name="other-{{ key }}" value="{{ row.name }}" maxlength="200" autocomplete="off"{% if row.error.is_some() %} aria-invalid="true"{% endif %}></label>
+  <button type="button" class="quiet vendor-remove-contact" data-action="remove-other-name" hidden>{{ t.get("vendor-remove-other-name") }}</button>
+  {% if let Some(error) = row.error %}<p class="vendor-contact-error" role="alert">{{ error }}</p>{% endif %}
+</div>

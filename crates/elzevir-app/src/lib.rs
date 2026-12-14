@@ -135,6 +135,7 @@ pub mod sru;
 pub mod staff;
 pub mod staff_profiles;
 pub mod statement_rows;
+pub mod subscription_expiry;
 pub mod subscription_search;
 pub mod subscription_views;
 pub mod subscriptions;

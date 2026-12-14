@@ -332,6 +332,39 @@ pub struct StaffSubscription<'a> {
     pub alerts: Option<crate::SubscriptionAlerts>,
     /// The receiving form's address, for staff who may receive while it is open.
     pub receive_url: Option<String>,
+    /// What the last change did: renewed, closed or reopened (renewal-and-expiry.md,
+    /// item 15).
+    pub done: Option<String>,
+    /// The warning that it is about to expire or has expired (item 17 there).
+    pub expiry: Option<ExpiryWarning>,
+    /// The renewal form, for staff who may renew while it is open.
+    pub renew_url: Option<String>,
+    /// Closing or reopening, for staff who may edit.
+    pub close: Option<CloseButton>,
+}
+
+/// A warning that an open subscription is about to expire or has expired, on its page,
+/// its list of issues and its receiving screen (renewal-and-expiry.md, item 17).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpiryWarning {
+    /// What the warning says, with the end date.
+    pub text: String,
+    /// Whether the subscription has expired, which colours the warning as a refusal.
+    pub expired: bool,
+    /// The renewal form, for staff who may renew.
+    pub renew_url: Option<String>,
+}
+
+/// Closing or reopening, as the subscription page offers it (renewal-and-expiry.md,
+/// item 15).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloseButton {
+    /// Where the button posts.
+    pub url: String,
+    /// The version read.
+    pub row_version: i64,
+    /// Whether it reopens a closed subscription instead of closing an open one.
+    pub reopen: bool,
 }
 
 /// An issue of a subscription (receiving.md, item 28).
@@ -413,6 +446,9 @@ pub struct StaffSubscriptionIssues<'a> {
     pub count: String,
     /// Whether the subscription is closed (item 17).
     pub closed: bool,
+    /// The warning that it is about to expire or has expired (renewal-and-expiry.md,
+    /// item 17).
+    pub expiry: Option<ExpiryWarning>,
     /// The received list, or the words for none.
     pub received: String,
     /// The missing list, or the words for none.
@@ -507,6 +543,9 @@ pub struct StaffIssueReceiving<'a> {
     pub today: String,
     /// Whether the subscription is closed (item 17): no form then.
     pub closed: bool,
+    /// The warning that it is about to expire or has expired (renewal-and-expiry.md,
+    /// item 17).
+    pub expiry: Option<ExpiryWarning>,
     /// Why the change was refused as a whole.
     pub refused: Vec<String>,
     /// The issues, in the order of the list.

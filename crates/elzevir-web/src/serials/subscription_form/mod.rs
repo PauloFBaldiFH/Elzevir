@@ -176,7 +176,7 @@ fn count_of(text: &str) -> Result<Option<u8>, ()> {
     }
 }
 
-fn length_fields(length: Option<Length>) -> (String, &'static str) {
+pub(super) fn length_fields(length: Option<Length>) -> (String, &'static str) {
     match length {
         Some(Length::Issues(count)) => (count.to_string(), "issues"),
         Some(Length::Weeks(count)) => (count.to_string(), "weeks"),
@@ -322,11 +322,7 @@ impl Fields {
     }
 
     fn length_unit(&self) -> LengthUnit {
-        match self.length_unit.as_str() {
-            "weeks" => LengthUnit::Weeks,
-            "months" => LengthUnit::Months,
-            _ => LengthUnit::Issues,
-        }
+        length_unit_of(&self.length_unit)
     }
 }
 
@@ -339,12 +335,21 @@ fn id_of(text: &str) -> Option<i64> {
     text.trim().parse().ok().filter(|id| *id > 0)
 }
 
-fn date_of(text: &str) -> Option<Date> {
+/// What a length counts, by the value of its menu; issues unless weeks or months.
+pub(super) fn length_unit_of(value: &str) -> LengthUnit {
+    match value {
+        "weeks" => LengthUnit::Weeks,
+        "months" => LengthUnit::Months,
+        _ => LengthUnit::Issues,
+    }
+}
+
+pub(super) fn date_of(text: &str) -> Option<Date> {
     text.trim().parse().ok()
 }
 
 /// A number typed, or `invalid` when it is not one; `empty` when nothing was typed.
-fn number_of(text: &str, empty: i64, invalid: i64) -> i64 {
+pub(super) fn number_of(text: &str, empty: i64, invalid: i64) -> i64 {
     let text = text.trim();
     if text.is_empty() {
         empty
@@ -761,7 +766,7 @@ fn languages(t: &I18n, chosen: &str) -> Vec<ContentChoice> {
     .collect()
 }
 
-fn length_units(t: &I18n, chosen: LengthUnit) -> Vec<ContentChoice> {
+pub(super) fn length_units(t: &I18n, chosen: LengthUnit) -> Vec<ContentChoice> {
     [
         (
             LengthUnit::Issues,

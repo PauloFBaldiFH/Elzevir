@@ -279,6 +279,9 @@ pub(crate) fn refusal_text(t: &I18n, refusal: SymbolRefusal) -> String {
                 ("found", u64::from(found)),
             ],
         ),
+        SymbolRefusal::TwoOfFiveCharacter { character: c } => {
+            character("label-print-refusal-two-of-five", c)
+        }
     }
 }
 
@@ -823,6 +826,7 @@ mod tests {
                 expected: 3,
                 found: 4,
             },
+            SymbolRefusal::TwoOfFiveCharacter { character: 'x' },
         ] {
             let text = refusal_text(&t, refusal);
             assert!(!text.starts_with("label-print-"), "{text}");

@@ -1,0 +1,2 @@
+{# The warning that a subscription is about to expire or has expired (docs/specs/serials/renewal-and-expiry.md, item 17). #}
+{% if let Some(warning) = expiry %}<p class="codes-alert subscription-expiry{% if warning.expired %} codes-refused{% endif %}" role="status">{{ warning.text }}{% if let Some(url) = warning.renew_url %} <a class="tool-btn" href="{{ url }}">{{ t.get("subscription-renew") }}</a>{% endif %}</p>{% endif %}

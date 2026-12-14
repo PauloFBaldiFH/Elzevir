@@ -199,6 +199,7 @@ mod subscriptions;
 mod suggestions;
 mod summary_holdings_import;
 mod transfers;
+mod vendor_contracts;
 mod vendors;
 mod worklist;
 mod writer;

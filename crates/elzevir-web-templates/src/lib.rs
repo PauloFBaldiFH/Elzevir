@@ -85,6 +85,7 @@ mod staff_reports;
 mod staff_serials;
 mod staff_subscription_form;
 mod staff_subscription_history;
+mod staff_subscription_renew;
 mod staff_transfers;
 mod staff_vendors;
 
@@ -234,21 +235,23 @@ pub use staff_reports::{
 };
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
-    ClaimRow, ClaimVendorLink, ClaimVendorShown, CounterFields, DeleteConfirm, GenerateFields,
-    IssueRow, PartBody, PatternPart, ReceiveBlock, ReceiveItemFields, SerialListKeys,
-    SerialRowLine, StaffIssueReceiving, StaffSerialClaims, StaffSerialFrequencyForm,
-    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptionIssues,
-    StaffSubscriptions, SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+    ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields, DeleteConfirm,
+    ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
+    ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
+    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
+    SubscriptionLink, SubscriptionRow,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
+pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_vendors::{
-    ContactCard, StaffPaymentMethods, StaffVendor, StaffVendors, VendorForm, VendorRow,
-    VendorSubscriptions,
+    ContactCard, MethodChoice, OtherNameRow, PurchasingFields, StaffPaymentMethods, StaffVendor,
+    StaffVendors, VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 
 use std::sync::RwLock;
