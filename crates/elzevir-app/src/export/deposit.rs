@@ -62,6 +62,13 @@ where
         self.source.instance_links(instance)
     }
 
+    fn holdings(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Vec<super::HoldingsSummary>, CatalogReadError> {
+        self.source.holdings(instance)
+    }
+
     fn public_address(&self) -> Option<&str> {
         self.address.as_deref()
     }

@@ -8,7 +8,7 @@ use elzevir_app::catalog::{
     NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation,
 };
 use elzevir_app::export::{
-    ExportedDeposit, ExportedFile, InstanceLinks, RecordSource, StoredRecord,
+    ExportedDeposit, ExportedFile, HoldingsSummary, InstanceLinks, RecordSource, StoredRecord,
 };
 use elzevir_app::rdf::HeldItem;
 use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId};
@@ -61,6 +61,12 @@ impl RecordSource for ElzevirStore {
             .read(|c| instance_links(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn holdings(&self, instance: InstanceId) -> Result<Vec<HoldingsSummary>, CatalogReadError> {
+        self.readers()
+            .read(|c| holdings(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
 }
 
 /// The stored records as one connection reads them: the writer's, inside its
@@ -96,6 +102,35 @@ impl RecordSource for Within<'_> {
     fn instance_links(&self, instance: InstanceId) -> Result<InstanceLinks, CatalogReadError> {
         instance_links(self.0, instance).map_err(read_error)
     }
+
+    fn holdings(&self, instance: InstanceId) -> Result<Vec<HoldingsSummary>, CatalogReadError> {
+        holdings(self.0, instance).map_err(read_error)
+    }
+}
+
+/// The summary holdings of `instance`'s subscriptions whose received list is not blank, in
+/// subscription order (docs/specs/serials/history-and-alerts.md, item 32).
+fn holdings(c: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<HoldingsSummary>> {
+    c.prepare_cached(
+        "SELECT b.name, p.name, s.call_number, h.received, h.public_note, h.staff_note
+         FROM subscriptions s
+         JOIN branches b ON b.id = s.branch_id
+         JOIN subscription_history h ON h.subscription_id = s.id
+         LEFT JOIN sublocations p ON p.id = s.sublocation_id
+         WHERE s.instance_id = ?1 AND trim(h.received) <> ''
+         ORDER BY s.id",
+    )?
+    .query_map([instance.0], |row| {
+        Ok(HoldingsSummary {
+            branch: row.get(0)?,
+            shelving: row.get(1)?,
+            call_number: row.get(2)?,
+            received: row.get(3)?,
+            public_note: row.get(4)?,
+            staff_note: row.get(5)?,
+        })
+    })?
+    .collect()
 }
 
 /// The hosts and parts of `instance` by either kind of entry, by record number
