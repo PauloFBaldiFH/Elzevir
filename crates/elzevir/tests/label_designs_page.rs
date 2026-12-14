@@ -486,6 +486,32 @@ fn element_buttons_and_refusals_keep_what_was_typed() {
 }
 
 #[test]
+fn the_call_number_splits_by_the_method_chosen() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let labels = sign_in(address, "labels");
+    let token = csrf(&request(address, "GET", NEW, &labels, ""));
+    let fields = with(
+        koha_new("Lombada LC"),
+        &[("element-6-split", "1"), ("element-6-split_method", "lc")],
+    );
+    let added = send(address, &labels, &token, NEW, &fields);
+    assert_status(&added, 303);
+    let shown = request(address, "GET", &location(&added), &labels, "");
+    // Item 75: Library of Congress where chosen, Dewey offered first elsewhere.
+    assert_eq!(
+        selected(&shown, "element-6-split_method"),
+        "Library of Congress (also NLM)"
+    );
+    assert_eq!(selected(&shown, "element-5-split_method"), "Dewey");
+    assert!(
+        shown.contains("name=\"element-6-split\" value=\"1\" checked"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn forged_forms_and_other_permissions_are_refused() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
@@ -497,6 +523,7 @@ fn forged_forms_and_other_permissions_are_refused() {
         [("element-20", "1")],
         [("element-0-part-0", "shelf")],
         [("font", "comic")],
+        [("element-6-split_method", "udc")],
         [("action", "up-0")],
         [("action", "delete-confirmed")],
     ] {

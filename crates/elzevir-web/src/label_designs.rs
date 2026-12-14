@@ -17,7 +17,8 @@ use elzevir_app::print_settings::{
 };
 use elzevir_app::printing::LabelPrinter;
 use elzevir_domain::label_design::{
-    Arrangement, Design, DesignNumber, DesignRefusal, FontFamily, MAX_ELEMENTS, MAX_PARTS, Style,
+    Arrangement, CallNumberSplit, Design, DesignNumber, DesignRefusal, FontFamily, MAX_ELEMENTS,
+    MAX_PARTS, Style,
 };
 use elzevir_domain::print_sheet::SheetKind;
 use elzevir_domain::symbology::Symbology;
@@ -365,6 +366,20 @@ fn element_rows(t: &I18n, elements: &[PostedElement], marks: &Marks) -> Vec<Elem
             lines: element.lines.clone(),
             ellipsis: element.ellipsis,
             split: element.split,
+            split_methods: choices(
+                CallNumberSplit::ALL.into_iter().map(|method| {
+                    let code = method.code();
+                    (
+                        code.to_owned(),
+                        t.get(&format!("label-design-split-{code}")),
+                    )
+                }),
+                if element.split_method.is_empty() {
+                    CallNumberSplit::Dewey.code()
+                } else {
+                    &element.split_method
+                },
+            ),
             errors: marks.of_element(index),
         })
         .collect()

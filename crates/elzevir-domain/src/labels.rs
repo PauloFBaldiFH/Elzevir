@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Printed labels and cards (docs/specs/catalog/labels.md, docs/specs/circulation/patron-cards.md).
 
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 /// The lines a Dewey call number takes on a spine label: the class, with any letters before
 /// it on a line of their own, then each word of the rest.
 ///
@@ -83,6 +87,136 @@ fn prefixed_class(class: &str) -> Option<(&str, &str)> {
         .strip_prefix(|c: char| c.is_whitespace())
         .unwrap_or(rest);
     (dewey_number(number) == Some(number.len())).then_some((prefix, number))
+}
+
+/// The lines a Library of Congress (or NLM) call number takes on a spine label: its class
+/// letters, class number, further number and up to three Cutters, each present one on its
+/// own line, then each word of the rest (docs/specs/catalog/labels.md, item 76). A call
+/// number that does not read that way is split at its spaces.
+///
+/// Koha: `C4::ClassSplitRoutine::LCC::split_callnumber` over
+/// `Library::CallNumber::LC::components` (0.23), with line breaks dropped and the call number
+/// trimmed first. As in Koha, a last piece of `0` is dropped, since Perl reads it as false,
+/// and a call number that leaves no line is split by `C4::ClassSplitRoutine::Generic`, as
+/// `C4::Labels::Label::draw_label_text` does.
+#[must_use]
+pub fn split_lc_call_number(call_number: &str) -> Vec<String> {
+    let joined: String = call_number
+        .chars()
+        .filter(|c| *c != '\n' && *c != '\r')
+        .collect();
+    let text = joined.trim();
+    if text.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = lc_components(text).unwrap_or_else(|| vec![text.to_owned()]);
+    if let Some(last) = lines.pop()
+        && !last.is_empty()
+        && last != "0"
+    {
+        lines.extend(last.split_whitespace().map(str::to_owned));
+    }
+    if lines.is_empty() {
+        return split_generic_call_number(text);
+    }
+    lines
+}
+
+/// The words of a call number, the last one cut after its last digit that a non-digit
+/// follows, unless it holds a digit, a hyphen and a digit.
+///
+/// Koha: `C4::ClassSplitRoutine::Generic::split_callnumber`
+fn split_generic_call_number(text: &str) -> Vec<String> {
+    let mut lines: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
+    let Some(last) = lines.pop() else {
+        return vec![text.to_owned()];
+    };
+    let chars: Vec<char> = last.chars().collect();
+    let digit_hyphen_digit = chars
+        .windows(3)
+        .any(|three| matches!(three, [a, '-', b] if a.is_ascii_digit() && b.is_ascii_digit()));
+    let cut = chars
+        .windows(2)
+        .rposition(|two| matches!(two, [a, b] if a.is_ascii_digit() && !b.is_ascii_digit()));
+    match cut {
+        Some(at) if !digit_hyphen_digit => {
+            let head: String = chars.iter().take(at + 1).collect();
+            let tail: String = chars.iter().skip(at + 1).collect();
+            lines.extend([head, tail]);
+        }
+        _ => lines.push(last),
+    }
+    lines
+}
+
+/// The pattern `Library::CallNumber::LC` reads a call number with, as Koha's version 0.23
+/// writes it; `\Z` and `$` are `\z` here, since the call number is trimmed first.
+const LC_PATTERN: &str = r"(?x)
+    ^ \s*
+    (?:VIDEO-D)? (?:DVD-ROM)? (?:CD-ROM)? (?:TAPE-C)?
+    \s*
+    ([A-Z]{1,3})
+    \s*
+    (?: (\d+) (?: \s*? \. \s*? (\d+) )? )?
+    \s*
+    (\d+[stndrh]*)?
+    \s*
+    (?: (\.)? \s* ([A-Z]) \s* (\d+ | \z)? )?
+    \s*
+    (?: \.? \s* ([A-Z]) \s* (\d+ | \z)? )?
+    \s*
+    (?: \.? \s* ([A-Z]) \s* (\d+ | \z)? )?
+    (\s+.+?)?
+    \s* \z
+";
+
+/// What `Library::CallNumber::LC` refuses before trying [`LC_PATTERN`]: letters, then a
+/// number with two decimal points.
+const LC_WEIRD: &str = r"^\s*[A-Z]+\s*\d+\.\d+\.\d+";
+
+/// The two patterns, built once. Both are constant and valid, so `None` never happens; the
+/// split then falls back to spaces rather than panicking.
+static LC_PATTERNS: LazyLock<Option<(Regex, Regex)>> =
+    LazyLock::new(|| Some((Regex::new(LC_WEIRD).ok()?, Regex::new(LC_PATTERN).ok()?)));
+
+/// The components of an LC call number in print order, or `None` when it does not read as
+/// one.
+///
+/// Koha: `Library::CallNumber::LC::components` (0.23) without `returnAll`.
+fn lc_components(text: &str) -> Option<Vec<String>> {
+    let (weird, pattern) = LC_PATTERNS.as_ref()?;
+    if weird.is_match(text) {
+        return None;
+    }
+    let found = pattern.captures(text)?;
+    let group = |index: usize| found.get(index).map_or("", |each| each.as_str());
+    let mut number = group(2).to_owned();
+    // Perl's `if ($dec)`: a decimal part of "0" is false and is left out.
+    let decimals = group(3);
+    if !decimals.is_empty() && decimals != "0" {
+        number.push('.');
+        number.push_str(decimals);
+    }
+    let mut first_cutter = format!("{}{}", group(6), group(7));
+    if found.get(5).is_some() {
+        first_cutter.insert(0, '.');
+    }
+    let components = [
+        group(1).to_owned(),
+        number,
+        group(4).to_owned(),
+        first_cutter,
+        format!("{}{}", group(8), group(9)),
+        format!("{}{}", group(10), group(11)),
+        group(12).to_owned(),
+    ];
+    Some(
+        components
+            .into_iter()
+            .filter(|each| each.chars().any(|c| !c.is_whitespace()))
+            .map(|each| each.trim().to_owned())
+            .collect(),
+    )
 }
 
 /// The Dewey main class of a call number: the hundreds (0, 100, …, 900) of the first line
@@ -218,6 +352,71 @@ mod tests {
 
     fn split(call_number: &str) -> Vec<String> {
         split_dewey_call_number(call_number)
+    }
+
+    fn lc(call_number: &str) -> Vec<String> {
+        split_lc_call_number(call_number)
+    }
+
+    #[test]
+    fn lc_call_numbers_split_as_in_kohas_tests() {
+        // reference/koha/t/Labels_split_lccn.t
+        assert_eq!(
+            lc("HE8700.7 .P6T44 1983"),
+            ["HE", "8700.7", ".P6", "T44", "1983"]
+        );
+        assert_eq!(
+            lc("BS2545.E8 H39 1996"),
+            ["BS", "2545", ".E8", "H39", "1996"]
+        );
+        assert_eq!(lc("NX512.S85 A4 2006"), ["NX", "512", ".S85", "A4", "2006"]);
+        assert_eq!(
+            lc("QH541.15.C6 C25 2012"),
+            ["QH", "541.15", ".C6", "C25", "2012"]
+        );
+        assert_eq!(lc("123 ABC FOO BAR"), ["123", "ABC", "FOO", "BAR"]);
+    }
+
+    #[test]
+    fn lc_call_numbers_take_every_branch_of_the_pattern() {
+        // A prefix is dropped with the spaces around it.
+        assert_eq!(lc("DVD-ROM PN1997 .C37"), ["PN", "1997", ".C37"]);
+        // A further number, with an ordinal ending.
+        assert_eq!(lc("KF 4558 15th .A2"), ["KF", "4558", "15th", ".A2"]);
+        // Three Cutters, the later ones without their dots, then the rest by words.
+        assert_eq!(
+            lc("QA76.73 .J38 .S3 .B4 2004 v. 2"),
+            ["QA", "76.73", ".J38", "S3", "B4", "2004", "v.", "2"]
+        );
+        // A Cutter at the end with no digits.
+        assert_eq!(lc("PS3545 .I345 Z"), ["PS", "3545", ".I345", "Z"]);
+        // Class letters alone.
+        assert_eq!(lc("KF"), ["KF"]);
+        // Lowercase letters do not read: split at spaces.
+        assert_eq!(lc("he8700.7 p6"), ["he8700.7", "p6"]);
+        // Two decimal points: split at spaces.
+        assert_eq!(lc("QA76.73.25 X1"), ["QA76.73.25", "X1"]);
+        // Line breaks dropped and trimmed first; nothing gives nothing.
+        assert_eq!(lc("  HE87\n00.7  "), ["HE", "8700.7"]);
+        assert!(lc("   ").is_empty());
+        // Perl reads "0" as false: a decimal part of 0 and a last piece of 0 are dropped.
+        assert_eq!(lc("QA76.0"), ["QA", "76"]);
+        // A call number that leaves no line is split as Koha's generic rule does.
+        assert_eq!(lc("0"), ["0"]);
+        assert_eq!(split_generic_call_number("X 12ab3c"), ["X", "12ab3", "c"]);
+        assert_eq!(split_generic_call_number("1-2a"), ["1-2a"]);
+    }
+
+    proptest::proptest! {
+        // Without zeros, which Perl may read as false, and without prefixes, no letter or
+        // digit is lost or added; only spaces and dots change, and no line is empty.
+        #[test]
+        fn lc_split_keeps_every_letter_and_digit(call_number in "[A-Za-z1-9 .]{0,30}") {
+            let lines = lc(&call_number);
+            let kept = |text: &str| text.chars().filter(|c| *c != ' ' && *c != '.').collect::<String>();
+            proptest::prop_assert_eq!(kept(&lines.concat()), kept(&call_number));
+            proptest::prop_assert!(lines.iter().all(|line| !line.is_empty() && !line.contains(' ')));
+        }
     }
 
     #[test]

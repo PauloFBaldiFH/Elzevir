@@ -123,7 +123,7 @@ fn layouts_arrive_as_designs_once() {
                 element.parts.as_slice(),
                 element.style,
                 element.most_lines,
-                element.split,
+                element.split.is_some(),
             )
         })
         .collect();

@@ -80,7 +80,7 @@ fn a_spine_layout_keeps_its_elements_and_reports_its_unknown_token() {
                 ..Element::of(Part::Title)
             },
             Element {
-                split: true,
+                split: Some(CallNumberSplit::Dewey),
                 ..Element::of(Part::CallNumber)
             },
             Element::of(Part::FixedText("Biblioteca Fictícia".to_owned())),
@@ -132,7 +132,7 @@ fn every_column_is_fitted() {
         style: Style::BoldItalic,
         most_lines: 1,
         ellipsis: false,
-        split: false,
+        split: None,
     };
     assert_eq!(
         fitted.elements,
@@ -303,4 +303,78 @@ fn fixed_texts_are_koha_s() {
         cases += 1;
     }
     assert_eq!(cases, 6);
+}
+
+/// The split of a fictional spine layout with `extra` dumped: preferences, classification
+/// sources, split rules and Items.
+fn split_with(extra: &str) -> (Option<CallNumberSplit>, LayoutsRead) {
+    let tables = format!(
+        "{TABLES}
+CREATE TABLE `systempreferences` (`variable` varchar(50), `value` mediumtext);
+CREATE TABLE `class_sources` (`cn_source` varchar(10), `description` longtext,
+  `used` tinyint(4), `class_sort_rule` varchar(10), `class_split_rule` varchar(10));
+CREATE TABLE `class_split_rules` (`class_split_rule` varchar(10), `description` longtext,
+  `split_routine` varchar(30), `split_regex` varchar(255));
+CREATE TABLE `items` (`itemnumber` int(11), `barcode` varchar(20), `cn_source` varchar(10));
+{ROWS}{extra}"
+    );
+    let (designs, read) = plan(
+        tables.as_bytes(),
+        date(2026, 12, 14),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap()
+    .label_designs();
+    let spine = design(&designs, 6);
+    (spine.design.elements[1].split, read)
+}
+
+const SOURCES: &str = "
+INSERT INTO `class_sources` VALUES ('ddc','',1,'dewey','dewey'),('lcc','',1,'lcc','lcc'),
+  ('nlm','',1,'lcc','nlm'),('udc','',1,'generic','generic'),('loc','',1,'generic','re');
+INSERT INTO `class_split_rules` VALUES ('dewey','','Dewey',''),('lcc','','LCC',''),
+  ('nlm','','nlm',''),('generic','','Generic',''),('re','','RegEx','s/x/y/');
+";
+
+#[test]
+fn layouts_split_by_the_default_classification_source() {
+    // Without the preference and the tables, Koha's installed defaults: ddc, Dewey.
+    let (split, read) = split_with("");
+    assert_eq!(split, Some(CallNumberSplit::Dewey));
+    let report = read.split.unwrap();
+    assert_eq!((report.source, report.routine), (None, "Dewey".to_owned()));
+    // LCC and NLM split by Library of Congress; Items of other sources are counted.
+    let lcc = format!(
+        "{SOURCES}INSERT INTO `systempreferences` VALUES ('DefaultClassificationSource','lcc');
+INSERT INTO `items` VALUES (1,'b1','ddc'),(2,'b2',''),(3,'b3',NULL),(4,'b4','lcc'),
+  (5,'b5','nlm'),(6,'b6','ddc'),(7,'b7','udc');"
+    );
+    let (split, read) = split_with(&lcc);
+    assert_eq!(split, Some(CallNumberSplit::LibraryOfCongress));
+    let report = read.split.unwrap();
+    assert_eq!(report.source.as_deref(), Some("lcc"));
+    assert_eq!(report.other_items, 3, "two ddc and one udc");
+    let nlm = format!(
+        "{SOURCES}INSERT INTO `systempreferences` VALUES ('DefaultClassificationSource','nlm');"
+    );
+    assert_eq!(split_with(&nlm).0, Some(CallNumberSplit::LibraryOfCongress));
+    // A regular expression rule splits by Dewey; a generic one, as Koha, not at all.
+    let regex = format!(
+        "{SOURCES}INSERT INTO `systempreferences` VALUES ('DefaultClassificationSource','loc');"
+    );
+    let (split, read) = split_with(&regex);
+    assert_eq!(split, Some(CallNumberSplit::Dewey));
+    assert_eq!(read.split.unwrap().routine, "RegEx");
+    let generic = format!(
+        "{SOURCES}INSERT INTO `systempreferences` VALUES ('DefaultClassificationSource','udc');"
+    );
+    assert_eq!(split_with(&generic).0, None);
+    // A source no class_sources row has is its own routine, as in Koha.
+    let unknown = format!(
+        "{SOURCES}INSERT INTO `systempreferences` VALUES ('DefaultClassificationSource','LCC');"
+    );
+    assert_eq!(
+        split_with(&unknown).0,
+        Some(CallNumberSplit::LibraryOfCongress)
+    );
 }
