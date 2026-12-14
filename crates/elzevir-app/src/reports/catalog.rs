@@ -529,9 +529,9 @@ impl WorkRelation {
     }
 }
 
-/// Fixed catalog reads for the Work subject filter.
-pub enum SubjectLookup {
-    /// Continue after the last displayed subject in heading and ID order.
+/// Fixed catalog reads for the Work subject and contribution filters.
+pub enum HeadingLookup {
+    /// Continue after the last displayed entry in heading and ID order.
     Prefix {
         /// Literal start of a catalog heading.
         prefix: String,
@@ -542,19 +542,19 @@ pub enum SubjectLookup {
     Selected(Vec<MembershipOperand>),
 }
 
-/// A local subject for display in the block editor only.
+/// A local authority heading for display in the block editor only.
 #[derive(Debug, Serialize)]
-pub struct SubjectChoice {
+pub struct HeadingChoice {
     /// Decimal text preserves the full SQLite ID in the browser.
     pub id: String,
     /// Bounded catalog heading, which need not be unique.
     pub heading: String,
 }
 
-/// A bounded group of subject choices.
-pub struct SubjectPage {
+/// A bounded group of heading choices.
+pub struct HeadingPage {
     /// Matches for the requested prefix or saved IDs.
-    pub subjects: Vec<SubjectChoice>,
+    pub choices: Vec<HeadingChoice>,
     /// Another matching heading follows the last result.
     pub more: bool,
 }

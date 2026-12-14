@@ -184,6 +184,7 @@
       {% else %}
       <button type="submit" class="quiet danger" name="action" value="delete" formnovalidate>{{ t.get("print-settings-delete") }}</button>
       {% endif %}
+      {% if let Some(uses) = form.uses %}<span class="currency-name">{{ uses }}</span>{% endif %}
     </div>
     {% endif %}
 </section>

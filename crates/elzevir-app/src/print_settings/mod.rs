@@ -248,6 +248,13 @@ pub enum PrintSettingsCommand {
         /// The default labels sheet.
         sheet: SheetId,
     },
+    /// Names the library's card printing defaults (patron-cards.md, item 45).
+    SetCardPrintDefaults {
+        /// The default card design.
+        design: CardDesignId,
+        /// The default cards sheet.
+        sheet: SheetId,
+    },
     /// Adds, changes or deletes a library image (patron-cards.md, items 7 to 9).
     Image(ImageCommand),
     /// Adds, changes or deletes a card design (patron-cards.md, items 11 to 22).
@@ -273,6 +280,7 @@ impl PrintSettingsCommand {
             Self::SetDesignState { .. } => "labels.set_design_state",
             Self::DeleteDesign { .. } => "labels.delete_design",
             Self::SetPrintDefaults { .. } => "labels.set_print_defaults",
+            Self::SetCardPrintDefaults { .. } => "cards.set_print_defaults",
             Self::Image(command) => command.kind(),
             Self::CardDesign(command) => command.kind(),
         }
@@ -498,6 +506,10 @@ pub enum PrintSettingsRefusal {
     /// retired or deleted (item 65).
     #[error("the row is a printing default")]
     PrintDefault,
+    /// The row is the library's default card design or cards sheet, so it cannot be
+    /// retired or deleted (patron-cards.md, item 45).
+    #[error("the row is a card printing default")]
+    CardPrintDefault,
     /// No library image has this number.
     #[error("there is no library image {}", .0.0)]
     UnknownImage(LibraryImageId),
@@ -517,6 +529,10 @@ pub enum PrintSettingsRefusal {
     /// No card design has this number.
     #[error("there is no card design {}", .0.0)]
     UnknownCardDesign(CardDesignId),
+    /// The card design is retired and is not the default already (patron-cards.md,
+    /// item 45).
+    #[error("the card design {} is retired", .0.0)]
+    RetiredCardDesign(CardDesignId),
     /// A card design's preferred sheet must be a cards sheet (patron-cards.md, item 18).
     #[error("the sheet {} is not a cards sheet", .0.0)]
     NotCardsSheet(SheetId),
@@ -544,11 +560,13 @@ impl PrintSettingsRefusal {
             Self::RetiredSheet(_) => "label-design-error-sheet-retired",
             Self::SheetInUse { .. } => "print-sheet-error-in-use",
             Self::PrintDefault => "print-settings-error-default",
+            Self::CardPrintDefault => "print-settings-error-card-default",
             Self::UnknownImage(_) => "library-image-error-unknown",
             Self::TooManyImages => "library-image-error-too-many",
             Self::ImageInUse { .. } => "library-image-error-in-use",
             Self::RetiredImage(_) => "card-design-error-image-retired",
             Self::UnknownCardDesign(_) => "card-design-error-unknown",
+            Self::RetiredCardDesign(_) => "card-print-defaults-error-design-retired",
             Self::NotCardsSheet(_) => "card-design-error-sheet-kind",
             Self::FieldNotPrinted(_) => "card-design-error-field",
         }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Content-free evidence for authorized catalog assistance.
 
+use crate::staff::StaffId;
+use elzevir_domain::capture::CaptureFields;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -94,5 +96,72 @@ impl Event {
             Self::Authorized { .. } => "catalog.capture_authorized",
             Self::Finished { .. } => "catalog.capture_finished",
         }
+    }
+}
+
+/// Institution writer for the two phases of an assistance request.
+pub trait CaptureAudit {
+    /// Refusal or storage failure from the institution writer.
+    type Error;
+
+    /// Commit an event under the current actor and return its audit sequence.
+    ///
+    /// # Errors
+    /// Refuses unauthorized, stale or uncommitted events.
+    fn audit_capture(
+        &self,
+        actor: StaffId,
+        institution: [u8; 16],
+        event: Event,
+    ) -> Result<i64, Self::Error>;
+}
+
+/// Transient, server-held proposal. Never serialize or log the supporting fields.
+pub struct AuditedProposal {
+    actor: StaffId,
+    institution: [u8; 16],
+    completion: i64,
+    fields: CaptureFields,
+}
+
+impl AuditedProposal {
+    /// Bind a validated response to the writer's receipt before releasing its fields.
+    /// The server supplies the authorization of this exact exchange.
+    ///
+    /// # Errors
+    /// A failed commit releases no proposal. Do not retry the provider exchange.
+    pub fn record<W: CaptureAudit>(
+        writer: &W,
+        actor: StaffId,
+        institution: [u8; 16],
+        authorization: i64,
+        fields: CaptureFields,
+        usage: Option<ReportedUsage>,
+    ) -> Result<Self, W::Error> {
+        let completion = writer.audit_capture(
+            actor,
+            institution,
+            Event::Finished {
+                authorization,
+                outcome: Outcome::Proposed,
+                usage,
+            },
+        )?;
+        Ok(Self {
+            actor,
+            institution,
+            completion,
+            fields,
+        })
+    }
+
+    /// Read validated values in the authorized review.
+    #[must_use]
+    pub fn fields(&self) -> &CaptureFields {
+        &self.fields
+    }
+
+    pub(crate) fn completion_for(&self, actor: StaffId, institution: [u8; 16]) -> Option<i64> {
+        (actor == self.actor && institution == self.institution).then_some(self.completion)
     }
 }

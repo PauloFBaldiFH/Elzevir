@@ -403,3 +403,33 @@ outside the request as a whole. Allow the choice `suggestion` only for a
 returned property. Resolve it on the server through both paths to preview,
 including the distinct-edition decision. A request invalidates a pending
 duplicate decision. Normal manual choices remain available on failure.
+
+### Approved fields and provider usage
+
+The assisted approval path receives server-held proposals from the
+[institution audit](ai-provider-formats.md#institution-audit-of-catalog-assistance).
+Keep each validated proposal with its committed completion sequence, staff
+ID and institution in memory. Accept no sequence from a browser. During
+approval, check the ticket against the proposal owner and scope, compare
+the photographic evidence with the review and resolve the operator's
+choices against the retained suggestion. Use the reviewed match snapshot
+and the usual distinct-edition decision.
+
+Keep the existing per-property origins. Only when a selected value came
+from assistance, add an `assistance` object to the writer's confirmation
+audit. Its keys match the selected origin labels `Photograph` and
+`Suggestion`. Each value is the corresponding `catalog.capture_finished`
+sequence. For example, a title from a photo and an operator-entered list
+of contributors link only to the photo. A value taken from an edition,
+omitted or replaced by hand never acquires a provider link, even when its
+text equals the proposal. The staff preview receives no audit sequences.
+
+Include the selected links in the retry identity. Preserve the original
+identity and audit shape for confirmations without links. Before creating
+a family, the writer must find each proposed result and its matching
+authorization for this actor and operation in the institution database.
+A failure rolls back the entire confirmation. Identical authorized retries
+still return the original family. Neither raw evidence nor a new copy of
+selected values belongs in the audit. This step covers the application
+and writer boundary. Passing the retained proposals through staff sessions
+and turning on the provider remain separate integrations.

@@ -4,9 +4,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
+use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    FieldType, INTEGER_AGGREGATES, InventorySource, LanguageChoice, MAX_OPERANDS,
-    MembershipOperand, SubjectChoice, SubjectLookup, SubjectPage, WorkRelation,
+    FieldType, HeadingChoice, HeadingLookup, HeadingPage, INTEGER_AGGREGATES, InventorySource,
+    LanguageChoice, MAX_OPERANDS, MembershipOperand, WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use elzevir_domain::catalog::Vocabulary;
@@ -17,17 +18,26 @@ use rusqlite::{Connection, Error, PrepFlags, Result};
 
 type SourceRow = Vec<Value>;
 
-pub(super) fn subject_choices(db: &Connection, lookup: SubjectLookup) -> Result<SubjectPage> {
+pub(super) fn heading_choices(
+    db: &Connection,
+    class: AuthorityClass,
+    lookup: HeadingLookup,
+) -> Result<HeadingPage> {
     const PAGE: u16 = 8;
-    fn choice(row: &rusqlite::Row<'_>) -> Result<SubjectChoice> {
-        Ok(SubjectChoice {
+    fn choice(row: &rusqlite::Row<'_>) -> Result<HeadingChoice> {
+        Ok(HeadingChoice {
             id: row.get::<_, i64>(0)?.to_string(),
             heading: row.get(1)?,
         })
     }
+    // Only the authority class selects a table. All search values stay bound.
+    let table = match class {
+        AuthorityClass::Subject => "subjects",
+        AuthorityClass::Agent => "agents",
+    };
     let (prefix, after) = match lookup {
-        SubjectLookup::Prefix { prefix, after } => (prefix, after),
-        SubjectLookup::Selected(operands) => {
+        HeadingLookup::Prefix { prefix, after } => (prefix, after),
+        HeadingLookup::Selected(operands) => {
             let ids: Vec<_> = operands
                 .into_iter()
                 .take(MAX_OPERANDS)
@@ -36,49 +46,49 @@ pub(super) fn subject_choices(db: &Connection, lookup: SubjectLookup) -> Result<
                     MembershipOperand::Parameter => None,
                 })
                 .collect();
-            let mut stmt = db.prepare_cached(
-                "SELECT id,substr(heading,1,256) FROM subjects
+            let mut stmt = db.prepare_cached(&format!(
+                "SELECT id,substr(heading,1,256) FROM {table}
                  WHERE id IN (SELECT value FROM json_each(?1))",
-            )?;
-            let subjects = stmt
+            ))?;
+            let choices = stmt
                 .query_map([serde_json::json!(ids).to_string()], choice)?
                 .collect::<Result<_>>()?;
-            return Ok(SubjectPage {
-                subjects,
+            return Ok(HeadingPage {
+                choices,
                 more: false,
             });
         }
     };
 
-    // Seek into subjects_by_heading. Test the prefix in the projection so that
+    // Seek into the class-specific heading index. Test the prefix in the projection so that
     // SQLite cannot restart a LIKE range scan at the first page on every request.
     // Under NOCASE the first nonmatching heading ends the contiguous range.
-    let mut stmt = db.prepare_cached(
+    let mut stmt = db.prepare_cached(&format!(
         "WITH cursor(first) AS (SELECT CASE WHEN ?2 IS NULL THEN ?1
-             ELSE (SELECT heading FROM subjects WHERE id=?2) END)
+             ELSE (SELECT heading FROM {table} WHERE id=?2) END)
          SELECT id,substr(heading,1,256),heading LIKE ?3 ESCAPE '\\'
-         FROM subjects
+         FROM {table}
          WHERE heading COLLATE NOCASE >= (SELECT first FROM cursor)
            AND (id>coalesce(?2,0) OR heading COLLATE NOCASE > (SELECT first FROM cursor))
          ORDER BY heading COLLATE NOCASE,id LIMIT ?4",
-    )?;
+    ))?;
     let pattern = crate::suggestions::starts_with(&prefix);
     let mut rows = stmt.query(rusqlite::params![prefix, after, pattern, PAGE + 1])?;
-    let mut subjects = Vec::new();
+    let mut choices = Vec::new();
     while let Some(row) = rows.next()? {
         if !row.get::<_, bool>(2)? {
             break;
         }
-        if subjects.len() == usize::from(PAGE) {
-            return Ok(SubjectPage {
-                subjects,
+        if choices.len() == usize::from(PAGE) {
+            return Ok(HeadingPage {
+                choices,
                 more: true,
             });
         }
-        subjects.push(choice(row)?);
+        choices.push(choice(row)?);
     }
-    Ok(SubjectPage {
-        subjects,
+    Ok(HeadingPage {
+        choices,
         more: false,
     })
 }

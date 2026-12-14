@@ -60,7 +60,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
             current(connection, Table::Sheets, id.0, *row_version)?;
             crate::print_defaults::refuse_default(connection, Default::Sheet, id.0)?;
             // Label and card designs name a sheet, and so do the printing defaults (items
-            // 19, 38 and 65; patron-cards.md, item 22).
+            // 19, 38 and 65; patron-cards.md, items 22 and 45).
             let designs = crate::label_designs::naming_sheet(connection, *id).map_err(storage)?
                 + crate::card_designs::naming_sheet(connection, *id).map_err(storage)?;
             if designs > 0 {
@@ -117,6 +117,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PrintSettingsCommand) -> Applied
         }
         PrintSettingsCommand::SetPrintDefaults { design, sheet } => {
             crate::print_defaults::set(connection, *design, *sheet)?
+        }
+        PrintSettingsCommand::SetCardPrintDefaults { design, sheet } => {
+            crate::print_defaults::set_cards(connection, *design, *sheet)?
         }
         PrintSettingsCommand::Image(command) => crate::print_images::apply(connection, command)?,
         PrintSettingsCommand::CardDesign(command) => {
@@ -438,7 +441,8 @@ const SHEET_COLUMNS: &str = "id, row_version, kind, factory, state, name, descri
     left_padding, columns, rows, column_gap, row_gap, adjustment_id,
     (SELECT count(*) FROM label_designs WHERE sheet_id = print_sheets.id)
         + (SELECT count(*) FROM card_designs WHERE sheet_id = print_sheets.id)
-        + (SELECT count(*) FROM label_print_defaults WHERE sheet_id = print_sheets.id)";
+        + (SELECT count(*) FROM label_print_defaults WHERE sheet_id = print_sheets.id)
+        + (SELECT count(*) FROM card_print_defaults WHERE sheet_id = print_sheets.id)";
 
 /// A stored code the schema's checks allow but this build does not know.
 fn unknown_code(column: usize, code: &str) -> rusqlite::Error {

@@ -63,3 +63,50 @@ pub(crate) fn apply(
     }
     Ok(WriteOutput::CaptureUsage(tx.audit_seq()))
 }
+
+impl elzevir_app::capture_usage::CaptureAudit for ElzevirStore {
+    type Error = Failed;
+
+    fn audit_capture(
+        &self,
+        actor: StaffId,
+        institution: [u8; 16],
+        event: Event,
+    ) -> Result<i64, Failed> {
+        self.audit_capture(actor, institution, event)
+    }
+}
+
+/// Resolve at most two pairs of audit rows by primary key. The surrounding
+/// confirmation has already checked this institution and the live operator.
+pub(crate) fn verify_assistance(
+    tx: &WriteTx<'_>,
+    actor: StaffId,
+    links: &elzevir_app::capture_confirmation::Assistance,
+) -> Result<(), Failed> {
+    for (completion, photo) in [(links.photograph, true), (links.suggestion, false)] {
+        let Some(seq) = completion else { continue };
+        let valid: bool = tx
+            .connection()
+            .query_row(
+                "SELECT EXISTS (
+                SELECT 1 FROM audit_log f
+                JOIN audit_log a ON a.seq=json_extract(f.command,'$.authorization')
+                WHERE f.seq=?1 AND f.kind='catalog.capture_finished'
+                  AND f.actor=?2 AND a.actor=?2 AND a.seq<f.seq
+                  AND a.kind='catalog.capture_authorized'
+                  AND json_extract(f.command,'$.outcome')='proposed'
+                  AND CASE WHEN ?3
+                      THEN json_type(a.command,'$.operation.photos')='object'
+                      ELSE json_extract(a.command,'$.operation')='suggest_gaps' END
+            )",
+                (seq, actor.0, photo),
+                |row| row.get(0),
+            )
+            .map_err(StoreError::from)?;
+        if !valid {
+            return Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict));
+        }
+    }
+    Ok(())
+}
