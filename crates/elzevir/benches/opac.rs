@@ -11,8 +11,9 @@
 //! nothing, because speed depends on the machine.
 //!
 //! The catalog is the staff export repeated, without barcodes so the copies do not
-//! collide: a word query matches thousands of records, which is the hard case for ranking
-//! and counting. Requests go through the whole router, rendering included.
+//! collide and with numbered uniform titles so that they do not share Hubs
+//! ([`numbered_copies`]): a word query matches thousands of records, which is the hard
+//! case for ranking and counting. Requests go through the whole router, rendering included.
 #![expect(
     clippy::unwrap_used,
     clippy::print_stdout,
@@ -455,13 +456,18 @@ fn catalog(directory: &std::path::Path, records: usize) -> (ElzevirStore, Tantiv
     };
     let started = Instant::now();
     let mut imported = 0;
+    let mut copy = 0;
     // A thousand copies at a time keeps the input in memory small.
-    let chunk = file.repeat(1000);
     while imported < records {
         let copies = (records - imported).div_ceil(200).min(1000);
-        let input = chunk.get(..file.len() * copies).unwrap();
-        imported +=
-            usize::try_from(import_marc21(input, &store, &options).unwrap().imported).unwrap();
+        let input = numbered_copies(&file, copy, copies);
+        copy += copies;
+        imported += usize::try_from(
+            import_marc21(input.as_slice(), &store, &options)
+                .unwrap()
+                .imported,
+        )
+        .unwrap();
     }
     println!(
         "imported {imported} records in {:.0} s",
@@ -574,6 +580,42 @@ fn without_barcodes(file: &[u8]) -> Vec<u8> {
             }
         }
         record.write_iso2709(&mut out).unwrap();
+    }
+    out
+}
+
+/// `count` copies of the export, numbered from `first`. Each copy's uniform titles
+/// (`130` and `240 $a`) end with its number, such as ` c42`, so that every copy of a
+/// record with a uniform title expresses a Hub of its own. Copied as they are, the 15
+/// uniform titles of the export would gather all their copies in 15 Hubs (5,000 Works
+/// each in a million records), and a page that shows one of those Works loads the whole
+/// family: that was the bench's tail, not the search's. A real catalog has few Works
+/// per Hub. The number is a word no query of the bench asks for.
+fn numbered_copies(file: &[u8], first: usize, count: usize) -> Vec<u8> {
+    let mut records = Vec::new();
+    let mut reader = MarcReader::new(file, Limits::default());
+    while let Some(record) = reader.next_record() {
+        records.push(Record::from_ref(&record.unwrap()));
+    }
+    let mut out = Vec::with_capacity(file.len() * count);
+    for copy in first..first + count {
+        let suffix = format!(" c{copy}");
+        for record in &records {
+            let mut record = record.clone();
+            for field in &mut record.fields {
+                if let Field::Data { tag, subfields, .. } = field
+                    && matches!(tag.as_bytes(), b"130" | b"240")
+                {
+                    for subfield in subfields
+                        .iter_mut()
+                        .filter(|subfield| subfield.code == b'a')
+                    {
+                        subfield.value.extend_from_slice(suffix.as_bytes());
+                    }
+                }
+            }
+            record.write_iso2709(&mut out).unwrap();
+        }
     }
     out
 }

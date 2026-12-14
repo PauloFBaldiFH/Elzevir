@@ -14,11 +14,16 @@ use crate::ElzevirStore;
 
 /// From the chosen commands (`chosen`, one `seq` column) to their families: a Work by its
 /// own, an Instance by its Work's, each family once at its latest command.
+///
+/// `CROSS JOIN` keeps the chosen commands as the outer loop, so each is looked up in
+/// `audit_entities_by_seq`. Once `PRAGMA optimize` has stored statistics, SQLite otherwise
+/// scans every entity of the two kinds and joins the commands through an automatic index:
+/// 150 ms instead of 8 ms on 200,000 imported records, growing with the catalog.
 const FAMILIES_OF_CHOSEN: &str = "
     , families AS (
         SELECT w.hub_id AS hub, w.id AS work, e.audit_seq AS seq
         FROM chosen c
-        JOIN audit_entities e ON e.audit_seq = c.seq
+        CROSS JOIN audit_entities e ON e.audit_seq = c.seq
         JOIN works w ON w.id = CASE e.entity_kind
             WHEN 2 THEN e.entity_id
             ELSE (SELECT i.work_id FROM instances i WHERE i.id = e.entity_id) END

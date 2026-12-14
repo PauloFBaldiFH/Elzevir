@@ -262,6 +262,21 @@ Evidence for step c8, the proof (item 62):
   - By call number, the 73 records with one come in exactly Koha's order both ways (Koha's `cn_sort` for Dewey and Elzevir's shelf key agree). Koha lists the 7 records without a call number first going up and last going down, as an empty key; Elzevir lists them last both ways, in Instance order.
 - How Koha was asked: the acquisition range as `limit=acqdate,ge,st-date-normalized:YYYY-MM-DD` (and `le`), the orders as `sort_by=acqdate_asc`, `acqdate_dsc`, `call_number_asc` and `call_number_dsc`, all within `limit=branch:FICB`. The oracle copy was backed up first and left as it was: the records, the branch, the item type and their queue rows were removed and the counters set back. Koha's own log keeps 188 entries of the import and deletion.
 
+#### A million records (the phase 9 check, 2026-12-14)
+
+63. The goal of the task, p95 under 50 ms per page on 1 million records with OR groups and ranges, is measured on the reference machine (the oracle VM, 12 cores, 27 GB) with `cargo bench -p elzevir --bench opac` and its default million records, in a kept catalog (`ELZEVIR_BENCH_DIR`), after one run that leaves SQLite's statistics (`PRAGMA optimize` when the writer stops), as a server that has run before has them.
+
+Evidence for the million records (item 63):
+
+- The bench's catalog repeated the export's 15 uniform titles, so 15 Hubs held 5,000 Works each in a million records, and a page that showed one loaded the whole family: that was the tail of 600 to 800 ms of items 20 and 44, not the search. Each copy now numbers its uniform titles (`numbered_copies`), so each expresses a Hub of its own, as in a real catalog.
+- Before the fixes, two runs: everything under the goal (search p95 4.1 ms, advanced page 9.2 ms, live count 10.8 ms, approximate and exact rows 9.7 ms) except the year range with two languages (p95 63.5 ms), the acquisition range (55.6 ms), the OPAC browse page of subjects (63.1 ms), and two pages of other tasks: the filtered page of task 2.10 (98.2 ms) and the work list "Imported today" (103 ms in the first run, 457 ms in the second).
+- The four searches spent their time counting facets: a query that matches most of the catalog gives the facet collector nearly every document, and a filtered facet is counted again without its filters (item 2), which for the filtered page is the whole catalog again. Three changes:
+  - The collector reads a block of documents column by column (`collect_block`), so a column's index stays in the cache and a column with at most one value per document finds the block's rows in one pass.
+  - The whole catalog's counts, every value of every facet, are kept per scope until the next commit; before, only the staff's, and only the 20 values shown. A filtered facet whose other filters leave a plain search takes them from there.
+  - A filtered facet counted again counts only itself, not every facet.
+- "Imported today" read its 2,000 commands well until SQLite had statistics; then it scanned every Work and Instance entry of `audit_entities` and joined the commands to it. A `CROSS JOIN` keeps the commands as the outer loop: on 200,000 records, 150 ms down to 8 ms for the query.
+- After the fixes, two runs on the same catalog, p50 and p95 of the second (the first was the same, apart from a cold disk on its first pages): year range with two languages 9.39 and 29.93 ms; acquisition range 30.41 and 36.39 ms; OPAC browse page of subjects 6.22 and 11.70 ms; filtered page 12.77 and 34.67 ms; work list page 7.83 and 8.71 ms; advanced page 6.22 and 8.89 ms; live count 1.90 and 4.70 ms; search 2.19 and 3.71 ms (first run). Every measure of the bench has its p95 under 50 ms. On the 4-core container, with 200,000 records, the filtered page went from p50 51 to 21 ms, the year range from 34 to 18 ms, and the browse page of subjects from 23 to 4 ms.
+
 ## 2. Origin in Koha
 
 `catalogue/search.pl` with `advsearch.tt` (rows of `idx`, `q` and `op`), `search_indexes.inc` (the indexes), `resort_form.inc` (sort), and `C4::Search::buildQuery` or `Koha::SearchEngine::Elasticsearch::QueryBuilder::build_query_compat`, which joins the rows into one query string and the limits with `AND`, OR-ing the values of one limit field (`_join_queries`), and reads `yr,st-numeric` as a year or a range (`_fix_limit_special_cases`). The oracle runs Zebra.
