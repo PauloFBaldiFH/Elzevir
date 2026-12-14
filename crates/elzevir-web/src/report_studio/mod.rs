@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of the bounded inventory projection.
 
+mod circulation;
 mod templates;
 mod transfer;
 
@@ -715,6 +716,12 @@ pub(crate) fn routes() -> axum::Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
+        .route(
+            "/equipe/relatorios/estudio/circulacao",
+            get(circulation::show)
+                .post(circulation::run)
+                .layer(axum::extract::DefaultBodyLimit::max(2048)),
+        )
         .route("/equipe/relatorios/estudio/idiomas", get(language_choices))
         .route(
             "/equipe/relatorios/estudio/assuntos",

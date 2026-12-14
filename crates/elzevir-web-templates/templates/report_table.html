@@ -1,0 +1,12 @@
+  {% for chart in table.charts %}{% if !chart.points.is_empty() %}
+  <details class="report-chart"><summary>{{ t.get("reports-chart") }} · {{ chart.measure }}</summary>
+    <p>{{ t.get("reports-chart-scope") }}{% if chart.omitted > 0 %} {{ t.get("reports-chart-omitted") }} {{ chart.omitted }}{% endif %}</p>
+    <ol>{% for (group,value) in chart.points %}<li><span>{{ group }}</span> <meter min="0" max="{{ chart.maximum }}" value="{{ value }}" aria-label="{{ group }} · {{ chart.measure }}">{{ value }}</meter> <strong>{{ value }}</strong></li>{% endfor %}</ol>
+  </details>{% endif %}{% endfor %}
+  <table class="report-lines">
+    <thead><tr>{% for header in table.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in table.rows %}<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>

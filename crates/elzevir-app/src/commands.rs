@@ -118,7 +118,7 @@ pub enum WriteCommand {
 /// Staff account commands.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StaffCommand {
-    /// Changes a local administrator's assignment for individual loan reports.
+    /// Changes a local administrator's assignment for branch-scoped circulation reports.
     SetReportBranch {
         /// Target staff login in this institution.
         login: String,

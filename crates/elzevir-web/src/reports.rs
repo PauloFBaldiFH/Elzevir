@@ -268,7 +268,7 @@ async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, Repo
 
 /// Rank the full set of grouped counts. The synthetic total is added later and cannot
 /// become a category, even when a real branch happens to share its display name.
-fn chart(
+pub(super) fn chart(
     t: &I18n,
     measure: &str,
     rows: &[Vec<String>],
@@ -465,7 +465,7 @@ fn csv_url(params: &ReportParams) -> String {
 }
 
 /// Item 13: the table as CSV, as the inventory writes it.
-fn csv(report: &str, table: &ReportTable) -> Response {
+pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
     let line = |values: &[String]| {
         values
             .iter()
@@ -480,6 +480,7 @@ fn csv(report: &str, table: &ReportTable) -> Response {
     }
     let name = match report {
         "circulacao" => "circulacao",
+        "circulacao-diaria" => "circulacao-diaria",
         "acervo" => "acervo",
         _ => "leitores",
     };

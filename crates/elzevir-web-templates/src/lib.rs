@@ -55,6 +55,7 @@ mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod staff_card_batches;
 mod staff_card_designs;
 mod staff_hub_series;
 mod staff_import;
@@ -135,6 +136,9 @@ pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBudgetFunds};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_card_batches::{
+    CardBatchEntryRow, StaffCardBatch, StaffCardBatchNew, StaffCardBatches,
+};
 pub use staff_card_designs::{
     AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardInput, StaffCardDesign,
 };
@@ -220,7 +224,7 @@ pub use staff_record_form::{
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
-    ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
+    ReportTemplates, SourceCounts, StaffReports, StudioCirculation, StudioResult, StudioScope,
 };
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
@@ -1074,6 +1078,8 @@ mod tests {
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
+            include_str!("../templates/studio_circulation.html"),
+            include_str!("../templates/report_table.html"),
             include_str!("../templates/open_loans.html"),
             include_str!("../templates/daily_returns.html"),
             include_str!("../templates/staff_patrons.html"),

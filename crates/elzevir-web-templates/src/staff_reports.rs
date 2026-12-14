@@ -72,7 +72,29 @@ pub struct ReportTable {
     pub rows: Vec<Vec<String>>,
 }
 
-/// Choose an editable inventory report and its starting branch.
+/// Daily checkout and return totals for one assigned desk.
+#[derive(Template)]
+#[template(path = "studio_circulation.html")]
+pub struct StudioCirculation<'a> {
+    /// Operator interface language.
+    pub t: &'a I18n,
+    /// Session token for running or exporting the report.
+    pub csrf: &'a str,
+    /// Current assignments in name order.
+    pub branches: Vec<(i64, String)>,
+    /// Selected desk, if any.
+    pub branch: i64,
+    /// Inclusive first and last local dates.
+    pub dates: (String, String),
+    /// Localized validation error key.
+    pub refused: Option<&'static str>,
+    /// Daily counts and the total, after a successful run.
+    pub table: Option<ReportTable>,
+    /// Whether CSV is available.
+    pub can_export: bool,
+}
+
+/// Choose a report template and its starting branch.
 #[derive(Template)]
 #[template(path = "report_templates.html")]
 pub struct ReportTemplates<'a> {
@@ -80,6 +102,8 @@ pub struct ReportTemplates<'a> {
     pub t: &'a I18n,
     /// Institution branches in name order.
     pub branches: Vec<(i64, String)>,
+    /// Whether the operator may open the circulation template.
+    pub circulation: bool,
     /// Whether the operator may open SQL templates.
     pub can_sql: bool,
 }

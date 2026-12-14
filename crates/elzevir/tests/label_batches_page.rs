@@ -315,10 +315,9 @@ fn batches_need_cataloguing_and_the_other_tabs_keep_their_permission() {
 
     let desk = sign_in(address, "desk");
     assert_status(&request(address, "GET", LIST, &desk, ""), 403);
-    assert_status(
-        &request(address, "GET", "/equipe/etiquetas", &desk, ""),
-        403,
-    );
+    // The desk keeps card batches instead (patron-cards.md, item 37).
+    let home = request(address, "GET", "/equipe/etiquetas", &desk, "");
+    assert_eq!(location(&home), "/equipe/etiquetas/lotes/carteirinhas");
 }
 
 #[test]

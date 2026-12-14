@@ -246,7 +246,7 @@ enum Command {
 
 #[derive(Subcommand)]
 enum StaffAction {
-    /// Assign a branch for individual loan reports, or remove it with --revoke.
+    /// Assign a branch for loan reports and Studio circulation totals, or remove it with --revoke.
     ReportBranch {
         /// Institution data directory.
         #[arg(long)]
@@ -288,7 +288,7 @@ enum StaffAction {
         /// Also allow handwritten inventory SQL (requires --report-studio).
         #[arg(long, requires = "report_studio")]
         report_sql: bool,
-        /// Also allow preview downloads (requires --report-studio).
+        /// Also allow Studio report downloads (requires --report-studio).
         #[arg(long, requires = "report_studio")]
         report_export: bool,
     },
@@ -911,6 +911,7 @@ fn web_app(
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
+    .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages);

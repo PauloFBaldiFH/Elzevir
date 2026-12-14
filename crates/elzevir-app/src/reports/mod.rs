@@ -7,6 +7,7 @@ pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod spreadsheet;
 pub mod studio;
 
+use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 
 use crate::material::ContentKind;
@@ -25,6 +26,15 @@ impl Period {
     #[must_use]
     pub fn new(from: Date, to: Date) -> Option<Self> {
         (from <= to).then_some(Self { from, to })
+    }
+
+    /// The Studio daily table covers at most 366 inclusive calendar days.
+    #[must_use]
+    pub fn fits_daily_table(self) -> bool {
+        use jiff::ToSpan;
+        self.from.year() > 0
+            && self.from <= self.to
+            && self.to <= self.from.saturating_add(365.days())
     }
 }
 
@@ -101,6 +111,26 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
+    /// Assigned circulation desks available to this Studio operator.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn circulation_branches(
+        &self,
+        operator: crate::staff::StaffId,
+    ) -> Result<Vec<(BranchId, String)>, ReportError>;
+
+    /// Daily totals for an authorized desk, or no result for a refused request.
+    ///
+    /// # Errors
+    /// On storage failure or interruption.
+    fn circulation_days(
+        &self,
+        operator: crate::staff::StaffId,
+        branch: BranchId,
+        period: Period,
+    ) -> Result<Option<Vec<catalog::CirculationDay>>, ReportError>;
+
     /// Reads up to 51 open loans after the cursor for the current operator's assigned branches.
     ///
     /// # Errors
@@ -248,6 +278,32 @@ mod tests {
     use jiff::civil::date;
 
     use super::*;
+
+    #[test]
+    fn daily_table_includes_a_full_leap_year() {
+        let from = date(2024, 1, 1);
+        assert!(
+            Period {
+                from,
+                to: date(2024, 12, 31)
+            }
+            .fits_daily_table()
+        );
+        assert!(
+            !Period {
+                from,
+                to: date(2025, 1, 1)
+            }
+            .fits_daily_table()
+        );
+        assert!(
+            !Period {
+                from,
+                to: date(2023, 12, 31)
+            }
+            .fits_daily_table()
+        );
+    }
 
     #[test]
     fn a_period_does_not_end_before_it_starts() {
