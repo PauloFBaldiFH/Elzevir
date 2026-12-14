@@ -3,23 +3,54 @@
 
 use super::CaptureRevision;
 use super::{CaptureApprovalError as Error, REVIEW_LIFE, Sessions, editable, random_id};
+use elzevir_app::capture_confirmation::{ApprovalTicket, Confirmation, PrepareError};
 use elzevir_app::capture_lookup::{
     CaptureCatalog, LocalCandidates, LookupError, PhotographicLookup, lookup_photograph,
 };
 use elzevir_app::capture_matches::{CaptureMatches, MatchSnapshot};
 use elzevir_app::capture_review::CaptureReview;
 use elzevir_app::capture_selection::FieldChoices;
+use elzevir_app::capture_usage::AuditedProposal;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::drafts::DraftSource;
+use elzevir_app::staff::StaffId;
 use elzevir_domain::capture::{CaptureFields, GapRequest, MissingWorkFields};
 use std::sync::Arc;
 use std::time::Instant;
+
+/// Keep receipts with the exact evidence returned by the institution adapter.
+#[derive(Clone)]
+pub(crate) enum Evidence {
+    Plain(Arc<CaptureFields>),
+    Audited(Arc<AuditedProposal>),
+}
+
+impl From<CaptureFields> for Evidence {
+    fn from(fields: CaptureFields) -> Self {
+        Self::Plain(Arc::new(fields))
+    }
+}
+
+impl From<AuditedProposal> for Evidence {
+    fn from(proposal: AuditedProposal) -> Self {
+        Self::Audited(Arc::new(proposal))
+    }
+}
+
+impl Evidence {
+    fn fields_for(&self, actor: StaffId, scope: [u8; 16]) -> Result<Arc<CaptureFields>, Error> {
+        match self {
+            Self::Plain(fields) => Ok(Arc::clone(fields)),
+            Self::Audited(p) => p.fields_for(actor, scope).ok_or(Error::Unavailable),
+        }
+    }
+}
 
 pub(in crate::session) struct Reading {
     pub(super) id: [u8; 16],
     pub(super) institution: [u8; 16],
     pub(super) deadline: Instant,
-    fields: Arc<CaptureFields>,
+    evidence: Evidence,
     page: Option<([u8; 16], Arc<PhotographicLookup>)>,
     comparison: Option<Box<Comparison>>,
 }
@@ -57,16 +88,33 @@ impl Sessions {
     where
         F: Future<Output = Result<CaptureFields, Error>>,
     {
-        let generation = self.with_capture(session, csrf, |entry| {
+        self.read_evidence(session, csrf, institution, || async {
+            read().await.map(Evidence::from)
+        })
+        .await
+    }
+
+    pub(crate) async fn read_evidence<F>(
+        &self,
+        session: &str,
+        csrf: &str,
+        institution: [u8; 16],
+        read: impl FnOnce() -> F,
+    ) -> Result<[u8; 16], Error>
+    where
+        F: Future<Output = Result<Evidence, Error>>,
+    {
+        let (generation, actor) = self.with_capture(session, csrf, |entry| {
             editable(entry, None)?;
             if entry.reading.is_some() {
                 return Err(Error::Stale);
             }
-            Ok(entry.capture_generation)
+            Ok((entry.capture_generation, entry.identity.id))
         })?;
         let id = random_id()?;
         let deadline = Instant::now() + REVIEW_LIFE;
-        let fields = Arc::new(read().await?);
+        let evidence = read().await?;
+        let fields = evidence.fields_for(actor, institution)?;
         if fields.observed_title().is_none()
             && fields.contributions.is_empty()
             && fields.isbns.is_empty()
@@ -74,7 +122,10 @@ impl Sessions {
             return Err(Error::Unreadable);
         }
         self.with_capture(session, csrf, |entry| {
-            if entry.capture_generation != generation || Instant::now() >= deadline {
+            if entry.identity.id != actor
+                || entry.capture_generation != generation
+                || Instant::now() >= deadline
+            {
                 return Err(Error::Stale);
             }
             entry.capture_generation += 1;
@@ -82,7 +133,7 @@ impl Sessions {
                 id,
                 institution,
                 deadline,
-                fields,
+                evidence,
                 page: None,
                 comparison: None,
             });
@@ -123,7 +174,7 @@ impl Sessions {
                 .as_ref()
                 .filter(|r| r.id == id && r.institution == institution)
                 .ok_or(Error::Stale)?;
-            Ok(Arc::clone(&reading.fields))
+            reading.evidence.fields_for(entry.identity.id, institution)
         })
     }
 
@@ -227,7 +278,67 @@ struct Comparison {
     review: Arc<CaptureReview>,
     pending: Option<Duplicate>,
     requested: bool,
-    suggestion: Option<Arc<CaptureFields>>,
+    sources: Sources,
+}
+
+#[derive(Clone)]
+enum Sources {
+    Plain(Option<Arc<CaptureFields>>),
+    Audited {
+        photo: Arc<AuditedProposal>,
+        suggestion: Option<Arc<AuditedProposal>>,
+    },
+}
+
+impl Sources {
+    fn new(photo: &Evidence) -> Self {
+        match photo {
+            Evidence::Plain(_) => Self::Plain(None),
+            Evidence::Audited(p) => Self::Audited {
+                photo: Arc::clone(p),
+                suggestion: None,
+            },
+        }
+    }
+
+    fn retain(&mut self, reply: Evidence) -> Result<(), Error> {
+        match (self, reply) {
+            (Self::Plain(slot), Evidence::Plain(fields)) => *slot = Some(fields),
+            (Self::Audited { suggestion, .. }, Evidence::Audited(p)) => *suggestion = Some(p),
+            _ => return Err(Error::Unavailable),
+        }
+        Ok(())
+    }
+
+    fn suggested(&self) -> Option<&CaptureFields> {
+        match self {
+            Self::Plain(fields) => fields.as_deref(),
+            Self::Audited { suggestion, .. } => suggestion.as_ref().map(|p| p.fields()),
+        }
+    }
+
+    fn confirm(
+        &self,
+        review: &CaptureReview,
+        ticket: ApprovalTicket,
+        choices: FieldChoices,
+        matches: MatchSnapshot,
+        distinct: bool,
+    ) -> Result<Confirmation, PrepareError> {
+        match self {
+            Self::Audited { photo, suggestion } => review.confirm_audited(
+                ticket,
+                choices,
+                photo,
+                suggestion.as_deref(),
+                matches,
+                distinct,
+            ),
+            Self::Plain(fields) => {
+                review.confirm_choices(ticket, choices, fields.as_deref(), matches, distinct)
+            }
+        }
+    }
 }
 
 struct Duplicate {
@@ -264,7 +375,7 @@ impl Sessions {
                 review,
                 pending: None,
                 requested: false,
-                suggestion: None,
+                sources: Sources::new(&reading.evidence),
             }));
             entry.capture_generation += 1;
             Ok(key)
@@ -277,7 +388,7 @@ impl Sessions {
         csrf: &str,
         scope: [u8; 16],
         key: [u8; 16],
-        action: impl FnOnce([u8; 16], &mut Comparison) -> Result<T, Error>,
+        action: impl FnOnce([u8; 16], StaffId, &mut Comparison) -> Result<T, Error>,
     ) -> Result<T, Error> {
         self.with_capture(session, csrf, |entry| {
             let reading = entry
@@ -290,7 +401,7 @@ impl Sessions {
                 .as_deref_mut()
                 .filter(|c| c.key == key)
                 .ok_or(Error::Stale)?;
-            action(reading.id, comparison)
+            action(reading.id, entry.identity.id, comparison)
         })
     }
 
@@ -303,9 +414,9 @@ impl Sessions {
         ask: impl FnOnce(GapRequest) -> F,
     ) -> Result<Arc<CaptureFields>, Error>
     where
-        F: Future<Output = Result<Option<CaptureFields>, Error>>,
+        F: Future<Output = Result<Option<Evidence>, Error>>,
     {
-        let request = self.with_comparison(session, csrf, scope, key, |_, c| {
+        let request = self.with_comparison(session, csrf, scope, key, |_, _, c| {
             if c.requested {
                 return Err(Error::Stale);
             }
@@ -317,16 +428,18 @@ impl Sessions {
         })?;
         let allowed = request.fields();
         let result = ask(request).await;
-        self.with_comparison(session, csrf, scope, key, |_, c| {
-            let fields = result?.unwrap_or_default();
+        self.with_comparison(session, csrf, scope, key, |_, actor, c| {
+            let Some(evidence) = result? else {
+                return Ok(Arc::new(CaptureFields::default()));
+            };
+            let fields = evidence.fields_for(actor, scope)?;
             if !fields.isbns.is_empty()
                 || (allowed == MissingWorkFields::Contributions && fields.work_title.is_some())
                 || (allowed == MissingWorkFields::Title && !fields.contributions.is_empty())
             {
                 return Err(Error::Unavailable);
             }
-            let fields = Arc::new(fields);
-            c.suggestion = Some(Arc::clone(&fields));
+            c.sources.retain(evidence)?;
             Ok(fields)
         })
     }
@@ -342,17 +455,26 @@ impl Sessions {
         fields: impl Clone + Into<FieldChoices>,
         catalog: &dyn CaptureMatches,
     ) -> Result<PreviewStep, Error> {
-        let (id, review, suggestion) =
-            self.with_comparison(session, csrf, scope, key, |id, c| {
+        let (id, review, sources) =
+            self.with_comparison(session, csrf, scope, key, |id, _, c| {
                 c.pending = None;
-                Ok((id, Arc::clone(&c.review), c.suggestion.clone()))
+                Ok((id, Arc::clone(&c.review), c.sources.clone()))
             })?;
         let selected =
-            review.match_selection(fields.clone().into(), suggestion.as_deref(), catalog)?;
+            review.match_selection(fields.clone().into(), sources.suggested(), catalog)?;
         if selected.matches().candidates.is_empty() {
             return self
                 .prepare_reading(session, csrf, scope, id, |ticket| {
-                    selected.confirm(ticket, false)
+                    if matches!(sources, Sources::Plain(_)) {
+                        return selected.confirm(ticket, false);
+                    }
+                    sources.confirm(
+                        &review,
+                        ticket,
+                        fields.into(),
+                        selected.matches().clone(),
+                        false,
+                    )
                 })
                 .map(PreviewStep::Ready);
         }
@@ -363,7 +485,7 @@ impl Sessions {
             fields: fields.into(),
             matches: Arc::clone(&matches),
         };
-        self.with_comparison(session, csrf, scope, key, |_, c| {
+        self.with_comparison(session, csrf, scope, key, |_, _, c| {
             c.pending = Some(pending);
             Ok(PreviewStep::Matches(decision, matches))
         })
@@ -377,19 +499,19 @@ impl Sessions {
         key: [u8; 16],
         decision: [u8; 16],
     ) -> Result<PreviewStep, Error> {
-        let (id, review, pending, suggestion) =
-            self.with_comparison(session, csrf, scope, key, |id, c| {
+        let (id, review, pending, sources) =
+            self.with_comparison(session, csrf, scope, key, |id, _, c| {
                 let pending = c
                     .pending
                     .take_if(|p| p.key == decision)
                     .ok_or(Error::Stale)?;
-                Ok((id, Arc::clone(&c.review), pending, c.suggestion.clone()))
+                Ok((id, Arc::clone(&c.review), pending, c.sources.clone()))
             })?;
         self.prepare_reading(session, csrf, scope, id, |ticket| {
-            review.confirm_choices(
+            sources.confirm(
+                &review,
                 ticket,
                 pending.fields,
-                suggestion.as_deref(),
                 Arc::unwrap_or_clone(pending.matches),
                 true,
             )

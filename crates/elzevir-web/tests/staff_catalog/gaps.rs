@@ -67,6 +67,10 @@ impl Station {
                     suggest,
                 ),
         );
+        Self::start(app, store).await
+    }
+
+    async fn start(app: Router, store: Arc<ReviewStore>) -> Self {
         let cookie = signed_in(&app).await;
         let csrf = page_token(&app, &cookie).await;
         let reading = text_field(&upload(&app, &cookie, &csrf).await, "id");
@@ -273,4 +277,183 @@ async fn invalid_answers_abstention_and_outages_preserve_manual_review() {
     let preview = json(s.post(&key, "previa", manual).await).await;
     assert!(preview["url"].is_string());
     assert_eq!(s.store.writes.load(Ordering::Relaxed), 0);
+}
+
+use elzevir_app::capture_usage::{AuditedProposal, CaptureAudit, Event, Outcome};
+
+struct Audit;
+
+impl CaptureAudit for Audit {
+    type Error = CaptureApprovalError;
+    fn audit_capture(&self, _: StaffId, _: [u8; 16], event: Event) -> Result<i64, Self::Error> {
+        match event {
+            Event::Finished {
+                authorization,
+                outcome: Outcome::Proposed,
+                ..
+            } => Ok(authorization + 1),
+            _ => Err(CaptureApprovalError::Unavailable),
+        }
+    }
+}
+
+const PHOTO_RECEIPT: i64 = 812_345_678;
+const GAP_RECEIPT: i64 = 912_345_678;
+
+fn photo(actor: StaffId) -> Result<AuditedProposal, CaptureApprovalError> {
+    AuditedProposal::record(
+        &Audit,
+        actor,
+        [1; 16],
+        PHOTO_RECEIPT - 1,
+        CaptureFields {
+            work_title: Some("Transcribed title".into()),
+            isbns: vec!["85-359-1066-2".into()],
+            ..Default::default()
+        },
+        None,
+    )
+}
+
+async fn audited_station(scope: [u8; 16]) -> Station {
+    let store = Arc::new(ReviewStore::default());
+    let app = router(
+        state(Arc::new(common::Editor::default()))
+            .with_draft_sources(Arc::new(PartialSource))
+            .with_audited_capture_suggestions(
+                [1; 16],
+                Arc::clone(&store),
+                |actor, _| async move { photo(actor) },
+                move |actor, _| async move {
+                    AuditedProposal::record(
+                        &Audit,
+                        actor,
+                        scope,
+                        GAP_RECEIPT - 1,
+                        CaptureFields {
+                            contributions: vec![(AgentKind::Person, "Proposed author".into())],
+                            ..Default::default()
+                        },
+                        None,
+                    )
+                    .map(Some)
+                },
+            ),
+    );
+    Station::start(app, store).await
+}
+
+const BOTH: &str =
+    r#"{"choose":{"title":"photograph","contributions":"suggestion","isbns":"omit"}}"#;
+
+#[tokio::test]
+async fn both_preview_paths_keep_exact_audit_links_private_until_approval() {
+    for duplicate in [false, true] {
+        let s = audited_station([1; 16]).await;
+        let key = s.compare(PARTIAL).await;
+        let response = json(s.post(&key, "sugerir", "").await).await;
+        assert_eq!(response["contributions"][0], "Proposed author (person)");
+        assert!(!response.to_string().contains(&GAP_RECEIPT.to_string()));
+        let picks = if duplicate {
+            PICKS.replace("edition", "photograph")
+        } else {
+            BOTH.to_owned()
+        };
+        let mut ready = json(s.post(&key, "previa", &picks).await).await;
+        if duplicate {
+            let decision = serde_json::json!({"distinct":ready["decision"]});
+            ready = json(s.post(&key, "previa", &decision.to_string()).await).await;
+        }
+        let path = text_field(&ready, "url");
+        let html = body(send(&s.app, get(&path, Some(&s.cookie), None)).await).await;
+        for secret in [PHOTO_RECEIPT, GAP_RECEIPT] {
+            assert!(!html.contains(&secret.to_string()));
+        }
+        assert!(html.contains("Transcribed title") && html.contains("Proposed author"));
+        assert_eq!(s.store.reads.load(Ordering::Relaxed), 1);
+        assert_eq!(s.store.writes.load(Ordering::Relaxed), 0);
+        let form = format!("csrf={}&distinct=yes", s.csrf);
+        for _ in 0..2 {
+            let request = post_form(&format!("{path}/aprovar"), Some(&s.cookie), &form);
+            assert_eq!(
+                send(&s.app, request).await.status(),
+                StatusCode::SERVICE_UNAVAILABLE
+            );
+        }
+        let sent = s.store.dispatched.lock().unwrap();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[0], sent[1]);
+        assert_eq!(sent[0].assistance().photograph, Some(PHOTO_RECEIPT));
+        assert_eq!(sent[0].assistance().suggestion, Some(GAP_RECEIPT));
+    }
+}
+
+#[tokio::test]
+async fn mismatched_proposals_are_never_displayed_or_retained() {
+    let app = router(
+        state(Arc::new(common::Editor::default())).with_audited_capture_review(
+            [1; 16],
+            Arc::new(ReviewStore::default()),
+            |_, _| async { photo(StaffId(99)) },
+        ),
+    );
+    let cookie = signed_in(&app).await;
+    let csrf = page_token(&app, &cookie).await;
+    let response = send(&app, upload_request(&cookie, &csrf)).await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(!body(response).await.contains("Transcribed title"));
+    let mut resume = get(ROOT, Some(&cookie), None);
+    resume
+        .headers_mut()
+        .insert("x-elzevir-csrf", csrf.parse().unwrap());
+    assert_eq!(send(&app, resume).await.status(), StatusCode::NO_CONTENT);
+
+    let s = audited_station([2; 16]).await;
+    let key = s.compare(PARTIAL).await;
+    let response = s.post(&key, "sugerir", "").await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(!body(response).await.contains("Proposed author"));
+    assert_eq!(
+        s.post(&key, "previa", BOTH).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(s.store.writes.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test]
+async fn changing_the_comparison_discards_the_prior_audited_suggestion() {
+    let s = audited_station([1; 16]).await;
+    let old = s.compare(PARTIAL).await;
+    assert_eq!(s.post(&old, "sugerir", "").await.status(), StatusCode::OK);
+    let new = s.compare(PARTIAL).await;
+    assert_eq!(
+        s.post(&old, "previa", BOTH).await.status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        s.post(&new, "previa", BOTH).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let forged = BOTH.replace(
+        r#""isbns":"omit""#,
+        r#""isbns":"omit","assistance":{"Suggestion":1}"#,
+    );
+    assert_eq!(
+        s.post(&new, "previa", &forged).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let manual = BOTH.replace("suggestion", "omit");
+    let ready = json(s.post(&new, "previa", &manual).await).await;
+    let request = post_form(
+        &format!("{}/aprovar", text_field(&ready, "url")),
+        Some(&s.cookie),
+        &format!("csrf={}", s.csrf),
+    );
+    assert_eq!(
+        send(&s.app, request).await.status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    let sent = s.store.dispatched.lock().unwrap();
+    assert_eq!(sent[0].assistance().photograph, Some(PHOTO_RECEIPT));
+    assert_eq!(sent[0].assistance().suggestion, None);
 }

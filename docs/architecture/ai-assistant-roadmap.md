@@ -362,3 +362,18 @@ The next integration must keep each committed proposal in its owning
 session, use the audited decision on both paths to preview, and discard
 the evidence with the review. Provider dispatch, activation and the
 administrative interface remain separate.
+
+### IA4 audited staff sessions
+
+Main at `7f086dc6` includes #911 with passing PR checks. The main run
+was in progress at preflight. Rechecked at `03ee10a5` after #912 landed
+its independent report filters. #913 affects card printing. #241 still
+touches the binary entry point. None shares the edited paths.
+
+[Session ownership](../specs/catalog/ai-proposals.md#session-ownership-of-audited-capture)
+keeps committed proposals with the current reading and comparison through
+direct and distinct-edition approval. Both existing plain configurations
+and the new audited readers use the same session, HTTP and writer paths.
+The institution adapter still has to authorize dispatch, validate actual
+provider results and commit usage before returning them. Server activation
+and administrative settings remain pending.

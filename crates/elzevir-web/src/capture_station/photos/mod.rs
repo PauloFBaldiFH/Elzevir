@@ -2,6 +2,7 @@
 //! Bounded photographic intake in the new family block.
 
 use super::{AppState, CaptureApprovalError, SESSION_COOKIE, cookie, failed};
+use crate::session::capture::Evidence;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Multipart, Path, State},
@@ -22,10 +23,12 @@ mod preview;
 
 const PHOTO: usize = 2 * 1024 * 1024;
 const TOTAL: usize = 2 * PHOTO;
-type ResultFields = Result<CaptureFields, CaptureApprovalError>;
-type Suggestion = Result<Option<CaptureFields>, CaptureApprovalError>;
-type Suggest = dyn Fn(StaffId, GapRequest) -> BoxFuture<'static, Suggestion> + Send + Sync;
-type Reader = dyn Fn(StaffId, Vec<Vec<u8>>) -> BoxFuture<'static, ResultFields> + Send + Sync;
+type ResultFields<T = CaptureFields> = Result<T, CaptureApprovalError>;
+type Suggestion<T = CaptureFields> = ResultFields<Option<T>>;
+type Suggest =
+    dyn Fn(StaffId, GapRequest) -> BoxFuture<'static, Suggestion<Evidence>> + Send + Sync;
+type Reader =
+    dyn Fn(StaffId, Vec<Vec<u8>>) -> BoxFuture<'static, ResultFields<Evidence>> + Send + Sync;
 
 pub(crate) struct Photos {
     institution: [u8; 16],
@@ -68,13 +71,13 @@ impl AppState {
 }
 
 impl Photos {
-    fn new<R>(
+    fn new<R, T: Into<Evidence>>(
         institution: [u8; 16],
         catalog: Option<Arc<dyn CaptureCatalog + Send + Sync>>,
         reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
     ) -> Self
     where
-        R: Future<Output = ResultFields> + Send + 'static,
+        R: Future<Output = ResultFields<T>> + Send + 'static,
     {
         Self {
             catalog,
@@ -82,7 +85,10 @@ impl Photos {
             slot: Arc::new(Semaphore::new(1)),
             matches: None,
             suggest: None,
-            read: Box::new(move |actor, images| Box::pin(reader(actor, images))),
+            read: Box::new(move |actor, images| {
+                let result = reader(actor, images);
+                Box::pin(async move { result.await.map(Into::into) })
+            }),
         }
     }
 }
@@ -165,7 +171,7 @@ async fn upload(
     let result = state
         .inner
         .sessions
-        .read_capture(&session, &active.csrf, photos.institution, || {
+        .read_evidence(&session, &active.csrf, photos.institution, || {
             (photos.read)(active.identity.id, images)
         })
         .await;
