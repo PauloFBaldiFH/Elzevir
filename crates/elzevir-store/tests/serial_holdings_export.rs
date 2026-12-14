@@ -2,7 +2,9 @@
 //! The summary holdings of a journal's subscriptions in the staff's MARC21 exports
 //! (docs/specs/serials/history-and-alerts.md, item 32): one `852` and one `866` per
 //! subscription with a received list, linked by `$8`; none in UNIMARC or in the public
-//! reading of the record. The RDF export gives each its own `bf:Item`.
+//! reading of the record. The RDF export gives each its own `bf:Item`. An imported pair
+//! attaches to the subscription of its branch, and a round trip through an empty library
+//! gives the same fields.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -12,7 +14,11 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
-use elzevir_app::export::{RecordFormat, export_record, export_selection, marc_record};
+use elzevir_app::export::{
+    ExportOptions, RecordFormat, export_marc21, export_record, export_selection, marc_record,
+};
+use elzevir_app::import::{ImportOptions, import_marc21};
+use elzevir_app::matching::{Matching, OnMatch};
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf, read_turtle, records_from};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
@@ -20,10 +26,10 @@ use elzevir_app::subscriptions::{
     HistorySettings, SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionOutput,
     Subscriptions,
 };
-use elzevir_domain::catalog::{BranchId, InstanceId, SublocationId};
+use elzevir_domain::catalog::{BranchId, InstanceId, MatchRule, SublocationId};
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
-use elzevir_marc::{Field, Limits, Record, RecordRef};
+use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
@@ -55,9 +61,21 @@ fn subscribe(
     shelved: bool,
     history: (&str, &str, &str),
 ) -> SubscriptionId {
+    subscribe_to(store, db, JOURNAL, branch, shelved, history)
+}
+
+/// [`subscribe`] to `instance`.
+fn subscribe_to(
+    store: &ElzevirStore,
+    db: &rusqlite::Connection,
+    instance: InstanceId,
+    branch: i64,
+    shelved: bool,
+    history: (&str, &str, &str),
+) -> SubscriptionId {
     let first = date(2026, 1, 15);
     let draft = SubscriptionDraft {
-        instance: JOURNAL,
+        instance,
         branch: BranchId(branch),
         sublocation: shelved.then_some(SublocationId(1)),
         collection: None,
@@ -244,4 +262,191 @@ fn the_rdf_export_gives_each_summary_an_item_that_is_not_read_back() {
         records_from(&read_turtle(&with).unwrap(), &base),
         records_from(&read_turtle(&without).unwrap(), &base)
     );
+}
+
+#[test]
+fn a_round_trip_through_an_empty_library_gives_the_same_fields() {
+    let (_dir, store, db) = institution();
+    subscribe(
+        &store,
+        &db,
+        1,
+        true,
+        ("No. 1-No. 12", "Falta o No. 3", "Doacao"),
+    );
+    subscribe(&store, &db, 2, false, ("v. 1", "", ""));
+    let first = exported(&store, RecordFormat::Marc21);
+    assert_eq!(holdings(&read(&first)).len(), 4);
+    let empty_dir = tempfile::tempdir().unwrap();
+    let empty = ElzevirStore::open(
+        &empty_dir.path().join("library.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let report = import_marc21(first.as_slice(), &empty, &ImportOptions::default()).unwrap();
+    assert_eq!(report.imported, 1, "{report:?}");
+    let mut again = Vec::new();
+    export_marc21(&empty, &mut again, &ExportOptions::default()).unwrap();
+    // No subscription took the pairs, so the record keeps them as its own.
+    assert_eq!(read(&again).fields, read(&first).fields);
+}
+
+const ISSN: &str = "0317-8471";
+
+/// Records from one known source, which a replacement requires.
+fn origin() -> ImportOptions {
+    ImportOptions {
+        origin: Some("fictional-library".into()),
+        ..ImportOptions::default()
+    }
+}
+
+fn data(tag: [u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
+    Field::Data {
+        tag: Tag::new(tag),
+        indicators,
+        subfields: subfields
+            .iter()
+            .map(|(code, value)| Subfield {
+                code: *code,
+                value: value.as_bytes().to_vec(),
+            })
+            .collect(),
+    }
+}
+
+/// The journal's record with `holdings` after its title.
+fn journal_record(holdings: Vec<Field>) -> Vec<u8> {
+    let mut fields = vec![
+        data(*b"022", *b"  ", &[(b'a', ISSN)]),
+        data(*b"245", *b"00", &[(b'a', "Revista importada")]),
+    ];
+    fields.extend(holdings);
+    let mut bytes = Vec::new();
+    Record {
+        leader: *b"00000nas a2200000 a 4500",
+        fields,
+    }
+    .write_iso2709(&mut bytes)
+    .unwrap();
+    bytes
+}
+
+/// Imports `file`, replacing the record it matches by ISSN after a reviewed preview.
+fn import_replacing(store: &ElzevirStore, file: &[u8]) {
+    let mut options = ImportOptions {
+        matching: Some(Matching {
+            on_match: OnMatch::Replace,
+            ..Matching::new(MatchRule::Issn)
+        }),
+        ..origin()
+    };
+    options.reviewed = store
+        .readers()
+        .preview_import(file, options.clone())
+        .unwrap()
+        .scopes
+        .into_iter()
+        .map(|(_, scope)| scope)
+        .collect();
+    let report = import_marc21(file, store, &options).unwrap();
+    assert_eq!(report.replaced, 1, "{report:?}");
+}
+
+fn history_of(
+    db: &rusqlite::Connection,
+    id: SubscriptionId,
+) -> (String, Option<String>, Option<String>) {
+    db.query_row(
+        "SELECT received, public_note, staff_note FROM subscription_history
+         WHERE subscription_id = ?1",
+        [id.0],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )
+    .unwrap()
+}
+
+#[test]
+fn an_imported_pair_attaches_to_the_subscription_of_its_branch() {
+    let (_dir, store, db) = institution();
+    import_marc21(journal_record(Vec::new()).as_slice(), &store, &origin()).unwrap();
+    let journal = InstanceId(
+        db.query_row("SELECT max(id) FROM instances", [], |row| row.get(0))
+            .unwrap(),
+    );
+    let central = subscribe_to(&store, &db, journal, 1, true, ("No. 1", "", ""));
+    let bairro = subscribe_to(&store, &db, journal, 2, false, ("v. 1", "", ""));
+    db.execute(
+        "UPDATE subscriptions SET manual_history = 1 WHERE id = ?1",
+        [central.0],
+    )
+    .unwrap();
+    import_replacing(
+        &store,
+        &journal_record(vec![
+            data(
+                *b"852",
+                *b"  ",
+                &[
+                    (b'8', "1"),
+                    (b'b', "Central"),
+                    (b'c', "Hemeroteca"),
+                    (b'h', "050 R454"),
+                ],
+            ),
+            data(*b"852", *b"  ", &[(b'8', "2"), (b'b', "Bairro")]),
+            // No subscription at this branch: the record keeps the pair.
+            data(*b"852", *b"  ", &[(b'8', "3"), (b'b', "Anexo")]),
+            data(
+                *b"866",
+                *b" 0",
+                &[
+                    (b'8', "1.1"),
+                    (b'a', "No. 1-No. 5"),
+                    (b'z', "Falta o No. 3"),
+                    (b'x', "Doacao"),
+                ],
+            ),
+            data(*b"866", *b" 0", &[(b'8', "2.1"), (b'a', "v. 1-v. 2")]),
+            data(*b"866", *b" 0", &[(b'8', "3.1"), (b'a', "No. 9")]),
+        ]),
+    );
+    assert_eq!(
+        history_of(&db, central),
+        (
+            "No. 1-No. 5".to_owned(),
+            Some("Falta o No. 3".to_owned()),
+            Some("Doacao".to_owned())
+        )
+    );
+    // Manual history off: receiving keeps the list.
+    assert_eq!(history_of(&db, bairro), ("v. 1".to_owned(), None, None));
+    let record = read(
+        &export_record(&store, journal, RecordFormat::Marc21, &Limits::default())
+            .unwrap()
+            .unwrap(),
+    );
+    assert_eq!(
+        holdings(&record),
+        [
+            "852    $83 $bAnexo",
+            "852    $84 $bCentral $cHemeroteca $h050 R454",
+            "852    $85 $bBairro",
+            "866  0 $83.1 $aNo. 9",
+            "866  0 $84.1 $aNo. 1-No. 5 $zFalta o No. 3 $xDoacao",
+            "866  0 $85.1 $av. 1",
+        ]
+    );
+    // Importing the export again changes nothing: the pairs attach once more.
+    let bytes = export_record(&store, journal, RecordFormat::Marc21, &Limits::default())
+        .unwrap()
+        .unwrap();
+    import_replacing(&store, &bytes);
+    let again = read(
+        &export_record(&store, journal, RecordFormat::Marc21, &Limits::default())
+            .unwrap()
+            .unwrap(),
+    );
+    assert_eq!(holdings(&again), holdings(&record));
 }

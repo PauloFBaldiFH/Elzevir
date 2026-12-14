@@ -151,6 +151,7 @@ fn replace_imported_description(
             )?);
         }
     }
+    crate::summary_holdings_import::attach_summaries(connection, instance, &mut overlay.source)?;
     replace_description(tx, instance, &overlay)
 }
 
