@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::label_batches::trimmed_description;
 pub use crate::label_batches::{Direction, PAGE_SIZE, RECENT, pages};
+use crate::print_settings::{CardDesignId, SheetId};
 
 /// The most entries a card batch holds (item 32).
 pub const MAX_ENTRIES: usize = 1_000;
@@ -241,6 +242,16 @@ impl CardBatchPage {
     }
 }
 
+/// The card design and cards sheet the quick prints use (item 45). Either is `None` only
+/// in a database the migration did not set them in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CardPrintDefaults {
+    /// The default card design.
+    pub design: Option<CardDesignId>,
+    /// The default cards sheet.
+    pub sheet: Option<SheetId>,
+}
+
 /// Why the card batches could not be read or changed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CardBatchError {
@@ -280,6 +291,12 @@ pub trait CardBatches: Send + Sync {
     /// # Errors
     /// [`CardBatchError::Unavailable`] when storage fails.
     fn card_batch_patrons(&self, id: CardBatchId) -> Result<Option<Vec<PatronId>>, CardBatchError>;
+
+    /// The library's card printing defaults (item 45).
+    ///
+    /// # Errors
+    /// [`CardBatchError::Unavailable`] when storage fails.
+    fn card_print_defaults(&self) -> Result<CardPrintDefaults, CardBatchError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

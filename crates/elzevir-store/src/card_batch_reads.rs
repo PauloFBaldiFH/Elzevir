@@ -4,9 +4,10 @@
 
 use elzevir_app::card_batches::{
     CardBatchCommand, CardBatchEntry, CardBatchError, CardBatchId, CardBatchOutput, CardBatchPage,
-    CardBatchSummary, CardBatches, CardEntryId, PAGE_SIZE, pages,
+    CardBatchSummary, CardBatches, CardEntryId, CardPrintDefaults, PAGE_SIZE, pages,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::print_settings::{CardDesignId, SheetId};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -120,6 +121,23 @@ fn read_patrons(
         .map(Some)
 }
 
+/// The card printing defaults' single row (item 45).
+fn read_defaults(connection: &Connection) -> Result<CardPrintDefaults, rusqlite::Error> {
+    connection
+        .query_row(
+            "SELECT design_id, sheet_id FROM card_print_defaults WHERE id = 1",
+            [],
+            |row| {
+                Ok(CardPrintDefaults {
+                    design: row.get::<_, Option<i64>>(0)?.map(CardDesignId),
+                    sheet: row.get::<_, Option<i64>>(1)?.map(SheetId),
+                })
+            },
+        )
+        .optional()
+        .map(Option::unwrap_or_default)
+}
+
 fn unavailable(error: &impl std::fmt::Display) -> CardBatchError {
     CardBatchError::Unavailable(error.to_string())
 }
@@ -144,6 +162,12 @@ impl CardBatches for ElzevirStore {
     fn card_batch_patrons(&self, id: CardBatchId) -> Result<Option<Vec<PatronId>>, CardBatchError> {
         self.readers()
             .read(|connection| read_patrons(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn card_print_defaults(&self) -> Result<CardPrintDefaults, CardBatchError> {
+        self.readers()
+            .read(read_defaults)
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
