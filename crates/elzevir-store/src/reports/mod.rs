@@ -7,9 +7,10 @@ mod population_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
+use elzevir_app::authority_search::AuthorityClass;
 #[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
-use elzevir_app::reports::catalog::{SubjectLookup, SubjectPage};
+use elzevir_app::reports::catalog::{HeadingLookup, HeadingPage};
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
 use elzevir_app::staff::StaffId;
@@ -162,9 +163,13 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
-    fn subject_choices(&self, lookup: SubjectLookup) -> Result<SubjectPage, ReportError> {
+    fn heading_choices(
+        &self,
+        class: AuthorityClass,
+        lookup: HeadingLookup,
+    ) -> Result<HeadingPage, ReportError> {
         self.readers()
-            .read(|db| studio::subject_choices(db, lookup))
+            .read(|db| studio::heading_choices(db, class, lookup))
             .map_err(failed)
     }
 

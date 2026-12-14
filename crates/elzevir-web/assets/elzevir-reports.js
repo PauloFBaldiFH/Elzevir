@@ -148,7 +148,7 @@
     search.autocomplete = "off";
     search.maxLength = kind === "language" ? 80 : 128;
     search.id = kind + "-" + position;
-    const name = kind === "language" ? "Language" : "Subject";
+    const name = kind[0].toUpperCase() + kind.slice(1);
     const caption = node("label", label("find" + name) + " ");
     caption.append(search);
     const hint = node("p", label(kind + "Hint"));
@@ -193,7 +193,7 @@
     }
     const picker = {search, results, status, ids, showSelected, showMatches};
     if (kind === "language") languagePicker(region, input, picker);
-    else subjectPicker(region, input, picker);
+    else headingPicker(region, input, picker, kind, name);
   }
   async function languagePicker(region, input, {search, results, status, ids, showSelected, showMatches}) {
     search.addEventListener("keydown", event => {
@@ -230,32 +230,38 @@
     input.addEventListener("input", refresh);
     refresh();
   }
-  async function loadSubjects(query) {
-    const response = await fetch("/equipe/relatorios/estudio/assuntos", {
+  const headingSources = {
+    subject: {path:"assuntos", key:"subjects"},
+    agent: {path:"agentes", key:"agents"}
+  };
+  async function loadHeadings(kind, query) {
+    const {path, key} = headingSources[kind];
+    const response = await fetch("/equipe/relatorios/estudio/" + path, {
       method:"POST", cache:"no-store",
       body:new URLSearchParams({csrf:form.elements.csrf.value, ...query})
     });
     if (!response.ok) throw new Error();
-    const {subjects, more, limit} = await response.json();
-    const choices = subjects.map(({id, heading}) => ({id, title:heading + " (#" + id + ")"}));
+    const { [key]: headings, more, limit } = await response.json();
+    const choices = headings.map(({id, heading}) => ({id, title:heading + " (#" + id + ")"}));
     return {choices, more, limit};
   }
-  // A redraw builds every condition synchronously. Resolve the union of saved
-  // IDs once, without retaining headings across requests or competing for slots.
-  let subjectBatch;
-  function selectedSubjects(ids) {
-    if (!subjectBatch) {
+  // A redraw builds every condition synchronously. Batch saved IDs by class:
+  // primary and other credits share Agents, but a subject can have the same ID.
+  const headingBatches = new Map();
+  function selectedHeadings(kind, ids) {
+    if (!headingBatches.has(kind)) {
       const values = new Set();
       const result = Promise.resolve().then(() => {
-        subjectBatch = undefined;
-        return loadSubjects({ids:[...values].join(",")});
+        headingBatches.delete(kind);
+        return loadHeadings(kind, {ids:[...values].join(",")});
       });
-      subjectBatch = {values, result};
+      headingBatches.set(kind, {values, result});
     }
-    for (const id of ids) subjectBatch.values.add(id);
-    return subjectBatch.result;
+    const batch = headingBatches.get(kind);
+    for (const id of ids) batch.values.add(id);
+    return batch.result;
   }
-  function subjectPicker(region, input, {search, results, status, ids, showSelected, showMatches}) {
+  function headingPicker(region, input, {search, results, status, ids, showSelected, showMatches}, kind, name) {
     let request = 0;
     function clear() {
       request++;
@@ -267,24 +273,24 @@
       const literals = ids().filter(id => /^[1-9]\d{0,18}$/.test(id));
       if (!literals.length) return;
       try {
-        const data = await selectedSubjects(literals);
+        const data = await selectedHeadings(kind, literals);
         if (region.isConnected && input.value === value) showSelected(data.choices);
       } catch {
-        if (input.value === value && !status.textContent) status.textContent = label("subjectUnavailable");
+        if (input.value === value && !status.textContent) status.textContent = label(kind + "Unavailable");
       }
     }
     async function lookup(after) {
       const prefix = search.value.trim();
       if ([...prefix].length < 2) {
-        status.textContent = label("subjectHint");
+        status.textContent = label(kind + "Hint");
         search.focus();
         return;
       }
       const current = ++request;
       const origin = document.activeElement;
-      status.textContent = label("loadingSubjects");
+      status.textContent = label("loading" + name + "s");
       try {
-        const data = await loadSubjects(after ? {prefix, after} : {prefix});
+        const data = await loadHeadings(kind, after ? {prefix, after} : {prefix});
         if (current !== request || !region.isConnected) return;
         const focus = document.activeElement === origin;
         const values = ids();
@@ -292,16 +298,16 @@
         if (showMatches(matches, data.limit)) {
           if (data.more) {
             const last = data.choices.at(-1).id;
-            results.append(button(label("nextSubjects"), () => lookup(last)));
+            results.append(button(label("next" + name + "s"), () => lookup(last)));
           }
-          status.textContent = results.childElementCount ? "" : label("noSubject");
+          status.textContent = results.childElementCount ? "" : label("no" + name);
         }
         if (focus) (results.querySelector("button") || search).focus();
       } catch {
-        if (current === request) status.textContent = label("subjectUnavailable");
+        if (current === request) status.textContent = label(kind + "Unavailable");
       }
     }
-    results.before(button(label("searchSubjects"), () => lookup()));
+    results.before(button(label("search" + name + "s"), () => lookup()));
     search.addEventListener("keydown", event => {
       if (event.key !== "Enter" || event.isComposing) return;
       event.preventDefault();
@@ -357,9 +363,9 @@
       input.type = "text";
       input.maxLength = 384;
       input.value = arg;
-      const field = ops.get(op).dataset.idField;
-      if (field === "language_id" || field === "subject_id") {
-        operandPicker(region, input, position, value => set({[op]:value}), field.split("_")[0]);
+      const kind = ops.get(op).dataset.idField.replace(/_id$/, "");
+      if (kind === "language" || Object.hasOwn(headingSources, kind)) {
+        operandPicker(region, input, position, value => set({[op]:value}), kind);
       }
       const caption = node("label", idsLabel(op) + " ");
       caption.append(input);
