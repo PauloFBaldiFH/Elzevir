@@ -61,6 +61,7 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let (lists, lists_read) = crate::koha_lists_cli::migrate(&data.store, &plan)?;
     let (print, print_read) = crate::koha_print_settings_cli::migrate(&data.store, &plan)?;
     let (batches, batches_read) = crate::koha_label_batches_cli::migrate(&data.store, &plan)?;
+    let card_batches = crate::koha_card_batches_cli::run(&data.store, &plan)?;
     let (serials, serials_read) = crate::koha_serials_cli::migrate(&data.store, &plan)?;
     let (subscriptions, subscriptions_read) =
         crate::koha_serials_cli::migrate_subscriptions(&data.store, &plan)?;
@@ -95,6 +96,7 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
         "{}",
         crate::koha_label_batches_cli::report(&batches, &batches_read)
     );
+    print!("{card_batches}");
     print!(
         "{}",
         crate::koha_serials_cli::report(&serials, &serials_read)

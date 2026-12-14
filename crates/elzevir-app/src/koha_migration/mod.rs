@@ -26,6 +26,7 @@ mod accounts;
 mod attributes;
 mod budgets;
 mod calendar;
+mod card_batches;
 mod card_layouts;
 mod circulation;
 mod contents;
@@ -77,6 +78,9 @@ pub use circulation::{
     KohaHold, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use card_batches::{
+    CardBatchesRead, KohaCardBatch, KohaCardBatchOutcome, KohaCardBatchWritten,
+};
 pub use card_layouts::{
     CardImageLeftOut, CardLayoutLeftOut, CardLayoutLeftOutRow, CardLayoutsRead, ImageLeftOut,
     ImageLeftOutRow, ImagesRead, KohaCardDesign, KohaCardLayoutRow, KohaImage, KohaImageRow,
@@ -555,6 +559,10 @@ pub struct KohaPlan {
     pub label_batches: Vec<KohaLabelBatch>,
     /// What reading `creator_batches` found (item 68).
     pub label_batches_read: LabelBatchesRead,
+    /// The card batches that come, by Koha number (patron-cards.md, item 47).
+    pub card_batches: Vec<KohaCardBatch>,
+    /// What reading the card rows of `creator_batches` found.
+    pub card_batches_read: CardBatchesRead,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -676,6 +684,7 @@ pub fn plan_with(
     label_layouts::read(&tables.rows, &mut plan);
     card_layouts::read(&tables.rows, &mut plan);
     label_batches::read(&tables.rows, &mut plan);
+    card_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);

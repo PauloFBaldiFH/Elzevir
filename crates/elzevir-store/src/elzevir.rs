@@ -143,6 +143,9 @@ fn dispatch(
         WriteCommand::MigrateKohaLabelBatches(batches) => {
             crate::koha_label_batches::apply(tx, batches)
         }
+        WriteCommand::MigrateKohaCardBatches(batches) => {
+            crate::koha_card_batches::apply(tx, batches)
+        }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
