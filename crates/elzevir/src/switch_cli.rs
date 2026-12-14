@@ -209,6 +209,15 @@ fn migrate_files(
     report.push(step("covers", started.elapsed()));
     report.push(crate::koha_covers_cli::report(&covers, &covers_read));
 
+    // Before the vendors, which find their currencies by Koha name (vendors.md,
+    // item 25.2). Checked before the first write by `run`.
+    let names = crate::koha_currencies_cli::names(&args.currencies)?;
+    let (currencies, currencies_read) = crate::koha_currencies_cli::migrate(store, plan, &names)
+        .map_err(|e| format!("currencies: {e}"))?;
+    report.push(crate::koha_currencies_cli::report(
+        &currencies,
+        &currencies_read,
+    ));
     let (vendors, vendors_read) =
         crate::koha_vendors_cli::migrate(store, plan).map_err(|e| format!("vendors: {e}"))?;
     report.push(crate::koha_vendors_cli::report(&vendors, &vendors_read));
@@ -244,14 +253,6 @@ fn migrate_files(
         crate::koha_issues_cli::migrate(store, plan).map_err(|e| format!("serial issues: {e}"))?;
     report.push(crate::koha_issues_cli::report(&issues, &issues_read));
 
-    // Checked before the first write by `run`.
-    let names = crate::koha_currencies_cli::names(&args.currencies)?;
-    let (currencies, currencies_read) = crate::koha_currencies_cli::migrate(store, plan, &names)
-        .map_err(|e| format!("currencies: {e}"))?;
-    report.push(crate::koha_currencies_cli::report(
-        &currencies,
-        &currencies_read,
-    ));
     let (budgets, budgets_read) = crate::koha_budgets_cli::migrate(store, plan)
         .map_err(|e| format!("budgets and funds: {e}"))?;
     report.push(crate::koha_budgets_cli::report(&budgets, &budgets_read));
