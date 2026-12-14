@@ -12,6 +12,7 @@ use elzevir_app::export::{
 };
 use elzevir_app::rdf::HeldItem;
 use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId};
+use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::catalog::{
     AgentKind, AuthorityLinkKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, Money,
     NoteKind, SubjectKind, WorkId,
@@ -112,7 +113,8 @@ impl RecordSource for Within<'_> {
 /// subscription order (docs/specs/serials/history-and-alerts.md, item 32).
 fn holdings(c: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<HoldingsSummary>> {
     c.prepare_cached(
-        "SELECT b.name, p.name, s.call_number, h.received, h.public_note, h.staff_note
+        "SELECT s.id, s.branch_id, b.name, p.name, s.call_number, h.received, h.public_note,
+                h.staff_note
          FROM subscriptions s
          JOIN branches b ON b.id = s.branch_id
          JOIN subscription_history h ON h.subscription_id = s.id
@@ -122,12 +124,14 @@ fn holdings(c: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<Holdin
     )?
     .query_map([instance.0], |row| {
         Ok(HoldingsSummary {
-            branch: row.get(0)?,
-            shelving: row.get(1)?,
-            call_number: row.get(2)?,
-            received: row.get(3)?,
-            public_note: row.get(4)?,
-            staff_note: row.get(5)?,
+            subscription: SubscriptionId(row.get(0)?),
+            branch_id: BranchId(row.get(1)?),
+            branch: row.get(2)?,
+            shelving: row.get(3)?,
+            call_number: row.get(4)?,
+            received: row.get(5)?,
+            public_note: row.get(6)?,
+            staff_note: row.get(7)?,
         })
     })?
     .collect()

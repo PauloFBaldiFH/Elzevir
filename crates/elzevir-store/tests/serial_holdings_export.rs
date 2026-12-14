@@ -2,7 +2,7 @@
 //! The summary holdings of a journal's subscriptions in the staff's MARC21 exports
 //! (docs/specs/serials/history-and-alerts.md, item 32): one `852` and one `866` per
 //! subscription with a received list, linked by `$8`; none in UNIMARC or in the public
-//! reading of the record.
+//! reading of the record. The RDF export gives each its own `bf:Item`.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
 use elzevir_app::export::{RecordFormat, export_record, export_selection, marc_record};
+use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf, read_turtle, records_from};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::{
@@ -204,4 +205,43 @@ fn a_subscription_with_nothing_received_leaves_the_bytes_as_they_were() {
     assert_ne!(exported(&store, RecordFormat::Marc21), blank);
     set_history(&db, id, ("", "", ""));
     assert_eq!(exported(&store, RecordFormat::Marc21), blank);
+}
+
+#[test]
+fn the_rdf_export_gives_each_summary_an_item_that_is_not_read_back() {
+    let (_dir, store, db) = institution();
+    let base = IriBase::new("https://biblioteca.example/bf");
+    let turtle = || {
+        export_rdf(&store, JOURNAL, RdfFormat::Turtle, &base)
+            .unwrap()
+            .unwrap()
+    };
+    let id = subscribe(&store, &db, 1, true, ("", "", ""));
+    let without = turtle();
+    assert!(!without.contains("/holdings>"), "{without}");
+    set_history(&db, id, ("No. 1-No. 12", "Falta o No. 3", "Doacao"));
+    let with = turtle();
+    let item = format!(
+        "<https://biblioteca.example/bf/subscriptions/{}/holdings>",
+        id.0
+    );
+    assert!(with.contains(&format!("bf:hasItem {item}")), "{with}");
+    for text in [
+        "bf:heldBy <https://biblioteca.example/bf/organizations/1>",
+        "rdfs:label \"Hemeroteca\"",
+        "rdfs:label \"050 R454\"",
+        "rdfs:label \"No. 1-No. 12\"",
+        "rdfs:label \"Falta o No. 3\"",
+        "bf:noteType \"internal\"",
+    ] {
+        assert!(with.contains(text), "{text} in {with}");
+    }
+    let xml = export_rdf(&store, JOURNAL, RdfFormat::RdfXml, &base)
+        .unwrap()
+        .unwrap();
+    assert!(xml.contains("No. 1-No. 12"), "{xml}");
+    assert_eq!(
+        records_from(&read_turtle(&with).unwrap(), &base),
+        records_from(&read_turtle(&without).unwrap(), &base)
+    );
 }

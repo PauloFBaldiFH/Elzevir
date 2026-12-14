@@ -6,6 +6,7 @@
 //! RDF says is what the catalogue holds.
 
 mod deposit;
+mod holdings;
 mod items;
 mod mads;
 mod parse;
@@ -31,7 +32,9 @@ use crate::catalog::CatalogReadError;
 use crate::covers::CoverId;
 use crate::export::{ExportError, RecordSource, stored_record};
 use crate::repository::{DepositId, DigitalCollectionId, FileId};
+use crate::subscriptions::SubscriptionId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
+use holdings::add_holdings;
 
 /// The BIBFRAME namespace.
 pub const BF: &str = elzevir_data::bibframe::NAMESPACE;
@@ -53,8 +56,8 @@ pub enum RdfFormat {
     RdfXml,
 }
 
-/// One stored record, its Work, Instance and Items, in `format`; `None` when the Instance
-/// does not exist.
+/// One stored record, its Work, Instance, Items and summary holdings, in `format`; `None`
+/// when the Instance does not exist.
 ///
 /// # Errors
 ///
@@ -72,7 +75,8 @@ pub fn export_rdf<S: RecordSource + ?Sized>(
     let covers = source.cover_ids(instance)?;
     let deposit = source.deposit(instance)?;
     let links = source.instance_links(instance)?;
-    let graph = record_graph(&stored, &items, &covers, deposit.as_ref(), &links, base);
+    let mut graph = record_graph(&stored, &items, &covers, deposit.as_ref(), &links, base);
+    add_holdings(&mut graph, instance, &source.holdings(instance)?, base);
     Ok(Some(match format {
         RdfFormat::Turtle => write_turtle(&graph),
         RdfFormat::RdfXml => write_rdf_xml(&graph),
@@ -102,8 +106,9 @@ impl RdfFormat {
     }
 }
 
-/// Writes every stored record, its Work, Instance and Items, as one document in `format`,
-/// in Instance order, reading `batch` records at a time; returns how many were written.
+/// Writes every stored record, its Work, Instance, Items and summary holdings, as one
+/// document in `format`, in Instance order, reading `batch` records at a time; returns how
+/// many were written.
 ///
 /// # Errors
 ///
@@ -129,7 +134,13 @@ pub fn export_rdf_catalog<W: Write, S: RecordSource + ?Sized>(
             let covers = source.cover_ids(stored.instance)?;
             let deposit = source.deposit(stored.instance)?;
             let links = source.instance_links(stored.instance)?;
-            let graph = record_graph(stored, &items, &covers, deposit.as_ref(), &links, base);
+            let mut graph = record_graph(stored, &items, &covers, deposit.as_ref(), &links, base);
+            add_holdings(
+                &mut graph,
+                stored.instance,
+                &source.holdings(stored.instance)?,
+                base,
+            );
             out.write_all(format.blocks(&graph).as_bytes())?;
             written = written.saturating_add(1);
         }
@@ -341,6 +352,13 @@ impl IriBase {
     #[must_use]
     pub fn deposit(&self, deposit: DepositId) -> String {
         format!("{}/deposits/{:032x}", self.base, deposit.0)
+    }
+
+    /// The IRI of a subscription's summary holdings, a `bf:Item` that is not one of the
+    /// catalog's Items (docs/specs/serials/history-and-alerts.md, item 32).
+    #[must_use]
+    pub fn subscription_holdings(&self, subscription: SubscriptionId) -> String {
+        format!("{}/subscriptions/{}/holdings", self.base, subscription.0)
     }
 
     /// The IRI of one of a deposit's files, a `bf:SupplementaryContent`.
