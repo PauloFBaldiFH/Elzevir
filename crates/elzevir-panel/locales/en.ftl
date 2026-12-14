@@ -903,6 +903,7 @@ storage-failed-missing = Remote copy not found. Check the WebDAV folder.
 storage-failed-denied = Access denied. Check the WebDAV username, password and permissions.
 storage-review-retry = Review and retry
 storage-folder-unavailable = Destination folder unavailable. Choose an existing folder.
+storage-folder-full = Not enough space. Free space or choose another folder.
 storage-folder-unwritable = Cannot save here. Check folder permissions and free space.
 restore-invalid-key = Invalid key file. Select the exported recovery key.
 restore-private-key = Only the owner may access the key file. Check its permissions.

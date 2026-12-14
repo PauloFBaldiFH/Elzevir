@@ -1001,6 +1001,7 @@ fn recovery_state(job: &crate::operations::Job, path: Option<&Path>) -> &'static
         (State::Failed, Some(StorageFailure::DestinationUnavailable)) => {
             "storage-folder-unavailable"
         }
+        (State::Failed, Some(StorageFailure::DestinationFull)) => "storage-folder-full",
         (State::Failed, Some(StorageFailure::DestinationUnwritable)) => "storage-folder-unwritable",
         (State::Failed, Some(StorageFailure::Occupied)) => "storage-failed-occupied",
         (State::Failed, Some(StorageFailure::Integrity)) => "storage-failed-integrity",
@@ -1166,6 +1167,12 @@ mod tests {
         assert_eq!(ops.webdav_recoveries[0].job, "newer");
         assert_eq!(ops.webdav_recoveries[0].state, "op-interrupted");
         assert_eq!(ops.webdav_recoveries[1].state, "op-completed");
+        let mut full = jobs[1].clone();
+        full.state = State::Failed;
+        full.storage_failure = Some(crate::operations::StorageFailure::DestinationFull);
+        observe_recovery(dir.path(), None, &[full], &mut ops);
+        assert_eq!(ops.webdav_recoveries[0].state, "storage-folder-full");
+        assert!(ops.recovery_result.is_none());
         ops.recovery_copies.clear();
         observe_recovery(dir.path(), None, &jobs, &mut ops);
         assert!(ops.webdav_recoveries.is_empty());

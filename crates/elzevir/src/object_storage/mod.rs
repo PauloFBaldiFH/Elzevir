@@ -403,7 +403,7 @@ async fn read_object(
         }
         let bytes = buf.get(..n).ok_or("Invalid remote read length.")?;
         sum.update(bytes);
-        output.write_all(bytes).map_err(|_| FOLDER_UNWRITABLE)?;
+        output.write_all(bytes).map_err(|e| destination_error(&e))?;
     }
     Ok(total)
 }
@@ -443,6 +443,7 @@ pub(crate) const OCCUPIED: &str =
 pub(crate) const CORRUPT: &str = "The remote contents differ from the selected file.";
 pub(crate) const DENIED: &str = "Check the account and its folder permissions.";
 pub(crate) const FOLDER_MISSING: &str = "Choose an existing destination folder.";
+pub(crate) const FOLDER_FULL: &str = "Not enough local space. Free space or choose another folder.";
 pub(crate) const FOLDER_UNWRITABLE: &str =
     "Cannot save here. Check folder permissions and free space.";
 pub(crate) const MISSING: &str = "The object or folder was not found.";
@@ -451,6 +452,11 @@ pub(crate) const INTERRUPTED: &str = "Reading the remote file was interrupted.";
 fn destination_error(error: &std::io::Error) -> &'static str {
     use std::io::ErrorKind as IoError;
     match error.kind() {
+        IoError::StorageFull | IoError::QuotaExceeded => FOLDER_FULL,
+        // Windows may report ERROR_HANDLE_DISK_FULL or ERROR_DISK_QUOTA_EXCEEDED
+        // without a specific Rust error kind.
+        #[cfg(windows)]
+        _ if matches!(error.raw_os_error(), Some(39 | 112 | 1295)) => FOLDER_FULL,
         IoError::AlreadyExists => OCCUPIED,
         IoError::NotFound | IoError::NotADirectory => FOLDER_MISSING,
         _ => FOLDER_UNWRITABLE,
@@ -647,6 +653,40 @@ fn send_to_target(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recovery_distinguishes_exhausted_storage_from_local_permissions() {
+        use std::io::ErrorKind as IoError;
+        for kind in [IoError::StorageFull, IoError::QuotaExceeded] {
+            assert_eq!(
+                destination_error(&kind.into()),
+                "Not enough local space. Free space or choose another folder."
+            );
+        }
+        #[cfg(windows)]
+        for code in [39, 112, 1295] {
+            assert_eq!(
+                destination_error(&std::io::Error::from_raw_os_error(code)),
+                FOLDER_FULL
+            );
+        }
+        for kind in [IoError::ReadOnlyFilesystem, IoError::PermissionDenied] {
+            assert_eq!(destination_error(&kind.into()), FOLDER_UNWRITABLE);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn full_destination_during_a_remote_read_reports_local_storage_failure() {
+        let op = Operator::new(opendal::services::Memory::default()).unwrap();
+        let digest = hash(b"checked");
+        op.write(&digest, b"checked".to_vec()).await.unwrap();
+        let mut full = File::options().write(true).open("/dev/full").unwrap();
+        assert_eq!(
+            parts::download(&op, &digest, &mut full).await.unwrap_err(),
+            FOLDER_FULL
+        );
+    }
 
     #[tokio::test]
     async fn copy_retry_download_and_corruption_are_checked() {

@@ -42,6 +42,20 @@ fn transfer_file(parent: &Path) -> Result<File, String> {
     tempfile::tempfile_in(parent).map_err(|e| destination_error(&e).into())
 }
 
+// Space may change while copying. A failed query must not disable recovery
+// on a volume where writes are still possible.
+#[cfg(any(windows, test))]
+fn publication_stage(
+    parent: &Path,
+    size: u64,
+    available: Option<u64>,
+) -> Result<tempfile::NamedTempFile, String> {
+    if available.is_some_and(|free| free < size) {
+        return Err(super::FOLDER_FULL.into());
+    }
+    partial(parent)
+}
+
 // A delete-on-close handle cannot simply be renamed into a durable backup.
 // Delay the named file until the network transfer has passed verification.
 #[cfg(any(windows, test))]
@@ -55,7 +69,8 @@ async fn publish_copy(
     use std::io::{Read as _, Seek as _, Write as _};
 
     file.rewind().map_err(|_| FOLDER_UNWRITABLE)?;
-    let mut stage = partial(parent)?;
+    let size = file.metadata().map_err(|_| FOLDER_UNWRITABLE)?.len();
+    let mut stage = publication_stage(parent, size, fs4::available_space(parent).ok())?;
     let mut sum = Sha256::new();
     let mut buf = vec![0; 65536];
     loop {
@@ -64,7 +79,7 @@ async fn publish_copy(
             break;
         }
         let bytes = buf.get(..n).ok_or(FOLDER_UNWRITABLE)?;
-        stage.write_all(bytes).map_err(|_| FOLDER_UNWRITABLE)?;
+        stage.write_all(bytes).map_err(|e| destination_error(&e))?;
         sum.update(bytes);
         // Keep the worker's shutdown and progress checks responsive.
         tokio::task::yield_now().await;
@@ -75,7 +90,10 @@ async fn publish_copy(
 }
 
 fn persist(stage: tempfile::NamedTempFile, parent: &Path, output: &Path) -> Result<(), String> {
-    stage.as_file().sync_all().map_err(|_| FOLDER_UNWRITABLE)?;
+    stage
+        .as_file()
+        .sync_all()
+        .map_err(|e| destination_error(&e))?;
     stage
         .persist_noclobber(output)
         .map_err(|e| destination_error(&e.error))?;
@@ -114,7 +132,7 @@ fn anonymous(parent: &Path) -> Option<(File, File)> {
 #[cfg(target_os = "linux")]
 fn publish(directory: &File, file: &File, output: &Path) -> Result<(), String> {
     use rustix::fs::{AtFlags, linkat};
-    file.sync_all().map_err(|_| FOLDER_UNWRITABLE)?;
+    file.sync_all().map_err(|e| destination_error(&e))?;
     let name = output.file_name().ok_or(FOLDER_UNWRITABLE)?;
     linkat(file, "", directory, name, AtFlags::EMPTY_PATH)
         .map_err(|e| destination_error(&e.into()))?;
@@ -161,16 +179,13 @@ mod tests {
     #[test]
     fn killing_a_download_releases_only_its_own_staging_file() {
         use std::io::Write as _;
-        use std::process::Command;
-        use std::time::{Duration, Instant};
 
         const CHILD: &str = "ELZEVIR_TEST_DOWNLOAD_DIRECTORY";
         if let Some(root) = std::env::var_os(CHILD) {
             let root = Path::new(&root);
             let mut transfer = transfer_file(&root.join("Biblioteca São João 日本")).unwrap();
             transfer.write_all(b"unfinished").unwrap();
-            File::create_new(root.join("ready")).unwrap();
-            std::thread::sleep(Duration::from_mins(1));
+            signal_and_wait(root);
             return;
         }
 
@@ -181,11 +196,32 @@ mod tests {
         std::fs::write(&other, b"unrelated").unwrap();
         let mut active = transfer_file(&folder).unwrap();
         active.write_all(b"active").unwrap();
+        kill_worker(
+            root.path(),
+            CHILD,
+            "killing_a_download_releases_only_its_own_staging_file",
+        );
+        active.write_all(b" still active").unwrap();
+        drop(active);
+        assert_eq!(std::fs::read(other).unwrap(), b"unrelated");
+        assert_eq!(folder.read_dir().unwrap().count(), 1);
+    }
+
+    fn signal_and_wait(root: &Path) {
+        File::create_new(root.join("ready")).unwrap();
+        std::thread::sleep(std::time::Duration::from_mins(1));
+    }
+
+    fn kill_worker(root: &Path, variable: &str, test: &str) {
+        use std::process::Command;
+        use std::time::{Duration, Instant};
         let mut child = Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "object_storage::download::tests::killing_a_download_releases_only_its_own_staging_file"])
-            .env(CHILD, root.path())
-            .spawn().unwrap();
-        let ready = root.path().join("ready");
+            .arg("--exact")
+            .arg(format!("object_storage::download::tests::{test}"))
+            .env(variable, root)
+            .spawn()
+            .unwrap();
+        let ready = root.join("ready");
         let deadline = Instant::now() + Duration::from_secs(20);
         while !ready.exists() && Instant::now() < deadline {
             assert!(child.try_wait().unwrap().is_none());
@@ -194,10 +230,126 @@ mod tests {
         child.kill().unwrap();
         assert!(!child.wait().unwrap().success());
         assert!(ready.exists());
-        active.write_all(b" still active").unwrap();
-        drop(active);
-        assert_eq!(std::fs::read(other).unwrap(), b"unrelated");
+    }
+
+    #[test]
+    fn publication_needs_room_for_one_more_copy_only_when_space_is_known() {
+        let dir = tempfile::tempdir().unwrap();
+        let parent = dir.path();
+        let error = publication_stage(parent, 1024, Some(1023)).unwrap_err();
+        assert_eq!(error, super::super::FOLDER_FULL);
+        assert_eq!(parent.read_dir().unwrap().count(), 0);
+        for available in [None, Some(1024)] {
+            let stage = publication_stage(parent, 1024, available).unwrap();
+            assert!(stage.path().is_file());
+        }
+    }
+
+    #[tokio::test]
+    async fn cancellation_during_local_copy_drops_the_unpublished_file() {
+        use std::io::Write as _;
+        let root = tempfile::tempdir().unwrap();
+        let parent = root.path();
+        let output = parent.join("archive.elzevir.zst");
+        let bytes = vec![17; 131_073];
+        let digest = super::super::hash(&bytes);
+        let mut file = transfer_file(parent).unwrap();
+        file.write_all(&bytes).unwrap();
+        {
+            let mut copy = std::pin::pin!(publish_copy(file, &digest, parent, &output));
+            let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+            assert!(copy.as_mut().poll(&mut cx).is_pending());
+            assert!(partial_path(parent).is_file());
+            assert!(!output.exists());
+        }
+        assert_eq!(parent.read_dir().unwrap().count(), 0);
+    }
+
+    fn partial_path(parent: &Path) -> std::path::PathBuf {
+        let mut paths = parent
+            .read_dir()
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|ext| ext == "partial"));
+        let path = paths.next().unwrap();
+        assert!(paths.next().is_none());
+        path
+    }
+
+    #[tokio::test]
+    async fn killing_local_publication_leaves_only_a_partial_and_retry_preserves_it() {
+        use std::io::Write as _;
+        const CHILD: &str = "ELZEVIR_TEST_PUBLICATION_DIRECTORY";
+        let bytes = vec![29; 131_073];
+        let digest = super::super::hash(&bytes);
+        let source = |folder: &Path| {
+            let mut file = transfer_file(folder).unwrap();
+            file.write_all(&bytes).unwrap();
+            file
+        };
+        let name = "Cópia.elzevir.zst";
+        if let Some(root) = std::env::var_os(CHILD) {
+            let root = Path::new(&root);
+            let folder = root.join("Recuperação");
+            let output = folder.join(name);
+            let mut copy = std::pin::pin!(publish_copy(source(&folder), &digest, &folder, &output));
+            let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+            assert!(copy.as_mut().poll(&mut cx).is_pending());
+            signal_and_wait(root);
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("Recuperação");
+        std::fs::create_dir(&folder).unwrap();
+        kill_worker(
+            root.path(),
+            CHILD,
+            "killing_local_publication_leaves_only_a_partial_and_retry_preserves_it",
+        );
+        let output = folder.join(name);
+        assert!(!output.exists());
+        let partial = partial_path(&folder);
+        let leftover = std::fs::read(&partial).unwrap();
+        assert!(leftover.len() < bytes.len());
         assert_eq!(folder.read_dir().unwrap().count(), 1);
+        publish_copy(source(&folder), &digest, &folder, &output)
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read(output).unwrap(), bytes);
+        assert_eq!(std::fs::read(partial).unwrap(), leftover);
+        assert_eq!(folder.read_dir().unwrap().count(), 2);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_folder_denies_file_creation_before_remote_read() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("Pasta protegida");
+        std::fs::create_dir(&folder).unwrap();
+        // Deny only FILE_ADD_FILE on this disposable folder, without inheritance.
+        let tool = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+            .join("System32/icacls.exe");
+        let acl = |args: [&str; 2]| {
+            assert!(
+                std::process::Command::new(&tool)
+                    .arg(&folder)
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        };
+        acl(["/deny", "*S-1-1-0:(WD)"]);
+        let op = Operator::new(opendal::services::Memory::default()).unwrap();
+        let output = folder.join("backup.elzevir.zst");
+        let digest = super::super::hash(b"fixture");
+        let result = super::super::get(&op, &digest, &output).await;
+        acl(["/remove:d", "*S-1-1-0"]);
+        assert_eq!(result.unwrap_err(), FOLDER_UNWRITABLE);
+        assert_eq!(folder.read_dir().unwrap().count(), 0);
+        op.write(&digest, b"fixture".to_vec()).await.unwrap();
+        super::super::get(&op, &digest, &output).await.unwrap();
+        assert_eq!(std::fs::read(output).unwrap(), b"fixture");
     }
 
     #[tokio::test]
