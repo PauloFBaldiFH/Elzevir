@@ -11,6 +11,7 @@ use elzevir_domain::serial::subscription::Terms;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::purchase_suggestions::{SuggestionFields, SuggestionRefusal};
 use crate::serials::{FrequencyId, PatternId};
 use crate::vendors::VendorId;
 
@@ -209,6 +210,12 @@ pub enum SubscriptionCommand {
         form: RenewalForm,
         /// Today in the library's time zone, the day the renewal records.
         today: Date,
+        /// The purchase suggestion it adds when `[serials] renewal_adds_suggestion` is on
+        /// (renewal-and-expiry.md, item 10), read by [`renewal_suggestion`].
+        ///
+        /// [`renewal_suggestion`]: crate::suggestion_catalog::renewal_suggestion
+        #[serde(default)]
+        suggestion: Option<Box<SuggestionFields>>,
     },
     /// The subscription closes, and its expected issue stops (renewal-and-expiry.md,
     /// item 12).
@@ -392,6 +399,10 @@ pub enum SubscriptionRefusal {
     /// The renewal breaks one of its rules (renewal-and-expiry.md, item 6).
     #[error("the renewal is refused: {0}")]
     Renewal(RenewalRefusal),
+    /// The renewal's purchase suggestion breaks one of its rules (renewal-and-expiry.md,
+    /// item 10).
+    #[error("the renewal's suggestion is refused: {0}")]
+    Suggestion(SuggestionRefusal),
 }
 
 impl SubscriptionRefusal {
@@ -419,6 +430,7 @@ impl SubscriptionRefusal {
             Self::History(refusal) => refusal.message_key(),
             Self::Closed => "subscription-closed",
             Self::Renewal(refusal) => refusal.message_key(),
+            Self::Suggestion(refusal) => refusal.message_key(),
         }
     }
 }

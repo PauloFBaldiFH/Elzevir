@@ -230,6 +230,10 @@ pub struct WebConfig {
     /// Whether receiving an issue makes the issue before it loanable
     /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
     pub previous_issue_loanable: bool,
+    /// Whether renewing a subscription adds a purchase suggestion for the library
+    /// (docs/specs/serials/renewal-and-expiry.md, item 10; Koha:
+    /// `RenewSerialAddsSuggestion`).
+    pub renewal_adds_suggestion: bool,
     /// How many latest issues the staff and OPAC records show
     /// (docs/specs/serials/history-and-alerts.md, item 5).
     pub issue_counts: elzevir_domain::serial::history::IssueCounts,
@@ -279,6 +283,7 @@ impl Default for WebConfig {
             on_site_checkouts: false,
             carry_notes: true,
             previous_issue_loanable: false,
+            renewal_adds_suggestion: false,
             issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,

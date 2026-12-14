@@ -70,7 +70,9 @@ A subscription runs from its start date for a length, and the library renews it 
     - the note;
     - the branch.
 
-    Koha records the staff member as the patron who suggested it, because Koha's staff are patrons. In Elzevir, staff are not patrons, so the suggestion names the staff member only in its audit entry.
+    Koha records the staff member as the patron who suggested it, because Koha's staff are patrons. In Elzevir, staff are not patrons, so the suggestion has no patron and names the staff member as the account that created it, as the staff form does ([suggestions](../acquisitions/suggestions.md), item 12).
+
+    The suggestion's checks are those of the staff form: its fields' rules and a branch that exists. As in Koha, an identical pending suggestion does not stop it, so each year's renewal adds its own. A note that breaks its rule refuses the renewal, which then changes nothing.
 
     A renewal of several at once (item 9) adds one suggestion for each subscription, with no note, and with the subscription's branch.
 11. **The audit log.** Every renewal, closing and reopening goes through the writer and the audit log (`subscriptions.renew`, `subscriptions.close`, `subscriptions.reopen`), with the staff member. Koha logs `SERIAL RENEW` under `SubscriptionLog`; Elzevir always logs, as for every subscription change ([subscriptions](subscriptions.md), item 15).

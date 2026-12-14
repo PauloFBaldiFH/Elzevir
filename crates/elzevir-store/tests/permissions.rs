@@ -185,6 +185,7 @@ fn subscription_command(permission: Permission) -> WriteCommand {
             row_version: 1,
             form: RenewalForm::default(),
             today: jiff::civil::date(2026, 12, 14),
+            suggestion: None,
         },
         _ => SubscriptionCommand::Delete {
             id: SubscriptionId(1),
