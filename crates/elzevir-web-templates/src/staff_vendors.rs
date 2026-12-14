@@ -134,3 +134,17 @@ pub struct StaffVendor<'a> {
     /// The empty card the "Add contact" button copies; its number is 0, written `__N__`.
     pub blank: ContactCard,
 }
+
+/// The library's list of payment methods (docs/specs/acquisitions/vendors.md, item 18).
+#[derive(Template)]
+#[template(path = "staff_payment_methods.html")]
+pub struct StaffPaymentMethods<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// Each method, by id and name, by name.
+    pub methods: Vec<(i64, String)>,
+}

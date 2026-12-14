@@ -416,3 +416,98 @@ fn staff_without_the_permission_are_refused_and_unknown_vendors_are_404() {
         400,
     );
 }
+
+const METHODS: &str = "/equipe/aquisicao/formas-de-pagamento";
+
+/// The id of the method shown with `name` on the payment methods page.
+fn method_id(page: &str, name: &str) -> String {
+    let row = page
+        .split("<li class=\"reason-row\">")
+        .find(|row| row.contains(&format!("value=\"{name}\"")))
+        .unwrap();
+    row.split_once("name=\"id\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+/// Test 22: the payment methods page adds, renames and removes a method, refuses a name
+/// taken in another case, and is 403 without the vendors permission.
+#[test]
+fn payment_methods_are_added_renamed_and_removed() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "serials");
+    let list = request(address, "GET", LIST, &session, "");
+    assert!(body(&list).contains(&format!("href=\"{METHODS}\"")));
+    let page = request(address, "GET", METHODS, &session, "");
+    assert_status(&page, 200);
+    assert!(body(&page).contains("No payment methods yet."));
+    let token = csrf(&page);
+
+    let added = post(
+        address,
+        &session,
+        METHODS,
+        &[("csrf", &token), ("name", " Boleto bancário ")],
+    );
+    assert_status(&added, 200);
+    assert!(body(&added).contains("value=\"Boleto bancário\""));
+    let duplicate = post(
+        address,
+        &session,
+        METHODS,
+        &[("csrf", &token), ("name", "BOLETO BANCÁRIO")],
+    );
+    assert_status(&duplicate, 422);
+    assert!(body(&duplicate).contains("Another payment method already has this name."));
+
+    let id = method_id(body(&added), "Boleto bancário");
+    let renamed = post(
+        address,
+        &session,
+        METHODS,
+        &[("csrf", &token), ("id", &id), ("name", "Boleto")],
+    );
+    assert_status(&renamed, 200);
+    assert!(body(&renamed).contains("value=\"Boleto\""));
+    let removed = post(
+        address,
+        &session,
+        METHODS,
+        &[("csrf", &token), ("id", &id), ("remove", "1")],
+    );
+    assert_status(&removed, 200);
+    assert!(body(&removed).contains("No payment methods yet."));
+    let gone = post(
+        address,
+        &session,
+        METHODS,
+        &[("csrf", &token), ("id", &id), ("remove", "1")],
+    );
+    assert_status(&gone, 422);
+
+    let forged = post(
+        address,
+        &session,
+        METHODS,
+        &[("csrf", "x"), ("name", "Pix")],
+    );
+    assert_status(&forged, 403);
+    let cataloguer = sign_in(address, "cat");
+    assert_status(&request(address, "GET", METHODS, &cataloguer, ""), 403);
+    // The permission is checked before the form's token, as on the vendor pages.
+    assert_status(
+        &post(
+            address,
+            &cataloguer,
+            METHODS,
+            &[("csrf", "x"), ("name", "Pix")],
+        ),
+        403,
+    );
+}
