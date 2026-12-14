@@ -47,9 +47,10 @@ const COLUMNS: [(&str, &str); 30] = [
 ];
 
 /// Columns of other parts and ones Elzevir does not keep, at Koha's defaults.
-const LEFT_OUT_DEFAULTS: [(&str, &str); 6] = [
+const LEFT_OUT_DEFAULTS: [(&str, &str); 7] = [
     ("aqbooksellerid", "NULL"),
     ("cost", "0"),
+    ("reneweddate", "NULL"),
     ("letter", "NULL"),
     ("manualhistory", "0"),
     ("staffdisplaycount", "NULL"),
@@ -253,6 +254,7 @@ fn values_elzevir_does_not_keep_and_other_locales_are_listed() {
         row(&[
             ("aqbooksellerid", "3"),
             ("cost", "'12.50'"),
+            ("reneweddate", "'2026-03-01'"),
             ("letter", "'SERIAL_ALERT'"),
             ("locale", "'fr-FR'"),
             ("internalnotes", &long_note),
@@ -264,8 +266,11 @@ fn values_elzevir_does_not_keep_and_other_locales_are_listed() {
         ]),
     ]);
     // The vendor comes with the subscription (vendors.md, item 13), and so does the
-    // letter, as the box of alerts (history-and-alerts.md, item 30); the cost does not.
+    // letter, as the box of alerts (history-and-alerts.md, item 30), and the day of the
+    // last renewal (renewal-and-expiry.md, item 20); the cost does not.
     assert_eq!(read.left_out, [(1, vec!["cost"])]);
+    assert_eq!(batch[0].renewed_on, Some(jiff::civil::date(2026, 3, 1)));
+    assert_eq!(batch[1].renewed_on, None);
     assert!(batch[0].history.offers_alerts);
     assert!(!batch[1].history.offers_alerts);
     assert_eq!(read.other_letters, []);
