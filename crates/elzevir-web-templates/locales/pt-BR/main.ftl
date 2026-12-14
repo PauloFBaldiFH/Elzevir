@@ -4019,6 +4019,7 @@ staff-permission-check_expiry = Consultar o vencimento de assinaturas de periód
 staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-permission-currencies = Moedas e taxas de câmbio
 staff-permission-vendors = Fornecedores e seus contatos
+staff-permission-contracts = Contratos dos fornecedores
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
 staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-budgets = Orçamentos e fechamento do ano

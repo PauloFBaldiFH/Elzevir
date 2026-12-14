@@ -1019,3 +1019,38 @@ fn migration_184_reads_a_vendor_of_task_10_4_as_a_new_one_starts_and_runs_again(
     // The step runs again, for fixtures that rebuild an older schema.
     migrate_range(&mut connection, 183, 184, false).unwrap();
 }
+
+#[test]
+fn migration_186_gives_the_contracts_permission_to_vendors_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 185, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'compras', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'vendors'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Aquisição'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'vendors'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 185, 186, false).unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id FROM staff_permissions WHERE permission = 'contracts'";
+    let profiles =
+        "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'contracts'";
+    assert_eq!(holders(&connection, accounts), [1]);
+    assert_eq!(holders(&connection, profiles), [1]);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 185, 186, false).unwrap();
+    assert_eq!(holders(&connection, accounts), [1]);
+}

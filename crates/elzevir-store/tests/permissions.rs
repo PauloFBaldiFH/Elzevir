@@ -29,7 +29,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
-use elzevir_app::vendors::{VendorCommand, VendorId};
+use elzevir_app::vendors::{ContractId, VendorCommand, VendorId};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -157,6 +157,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::Currencies
         | Permission::Budgets
         | Permission::Vendors
+        | Permission::Contracts
         | Permission::Funds
         | Permission::AllFunds => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
@@ -222,6 +223,9 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
             id: VendorId(1),
             row_version: 1,
         }),
+        Permission::Contracts => {
+            WriteCommand::Vendors(VendorCommand::DeleteContract(ContractId(1)))
+        }
         Permission::Funds | Permission::AllFunds => {
             WriteCommand::Budgets(BudgetCommand::DeleteFund {
                 id: FundId(1),
@@ -347,6 +351,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::PurchaseSuggestions,
         Permission::Currencies,
         Permission::Vendors,
+        Permission::Contracts,
         Permission::Budgets,
         Permission::PublicLists,
         Permission::LabelsAndCards,

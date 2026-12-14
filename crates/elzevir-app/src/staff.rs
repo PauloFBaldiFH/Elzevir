@@ -121,6 +121,11 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.vendors_manage` permission.
     Vendors,
+    /// May add, edit and delete the vendors' contracts
+    /// (docs/specs/acquisitions/vendors.md, item 22).
+    ///
+    /// Koha: the `acquisition.contracts_manage` permission.
+    Contracts,
     /// May create, fill, publish and delete the library's lists in the OPAC
     /// (docs/specs/opac/lists.md, item 8).
     ///
@@ -155,7 +160,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 30] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -163,6 +168,7 @@ impl Permission {
         Self::PurchaseSuggestions,
         Self::Currencies,
         Self::Vendors,
+        Self::Contracts,
         Self::Budgets,
         Self::Funds,
         Self::AllFunds,
@@ -214,6 +220,7 @@ impl Permission {
             Self::PurchaseSuggestions => "purchase_suggestions",
             Self::Currencies => "currencies",
             Self::Vendors => "vendors",
+            Self::Contracts => "contracts",
             Self::PublicLists => "public_lists",
             Self::LabelsAndCards => "labels_and_cards",
             Self::DeleteItems => "delete_items",
@@ -250,6 +257,7 @@ impl Permission {
             "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             "currencies" => Some(Self::Currencies),
             "vendors" => Some(Self::Vendors),
+            "contracts" => Some(Self::Contracts),
             "public_lists" => Some(Self::PublicLists),
             "labels_and_cards" => Some(Self::LabelsAndCards),
             "delete_items" => Some(Self::DeleteItems),
@@ -288,6 +296,7 @@ impl Permission {
                 Self::CheckExpiry,
                 Self::Currencies,
                 Self::Vendors,
+                Self::Contracts,
                 Self::Budgets,
                 Self::Funds,
                 Self::AllFunds,

@@ -51,6 +51,7 @@ Task 8.1 is delivered in four parts:
     | purchase suggestions | `suggestions.suggestions_manage` | `suggestion/suggestion.pl` |
     | currencies | `acquisition.currencies_manage` | `admin/currency.pl` |
     | vendors | `acquisition.vendors_manage` | `acquisition/vendors` |
+    | contracts | `acquisition.contracts_manage` | `admin/aqcontract.pl` |
     | labels and cards | `tools.label_creator` | `labels/label-home.pl` |
     | delete Items | `tools.items_batchdel` | `tools/batchMod.pl` (delete) |
     | budgets | `acquisition.period_manage` | `admin/aqbudgetperiods.pl` |
