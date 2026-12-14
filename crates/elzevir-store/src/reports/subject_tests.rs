@@ -1,14 +1,64 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use elzevir_app::authority_search::AuthorityClass;
+use elzevir_app::reports::catalog::{HeadingLookup, MembershipOperand};
 use elzevir_app::reports::studio::{Cell, Definition};
 use rusqlite::Connection;
 
 use super::studio;
 
 #[test]
-fn subject_picker_pages_tied_headings_and_resolves_saved_ids() {
-    use elzevir_app::reports::catalog::{MembershipOperand, SubjectLookup};
+fn agent_picker_keeps_namesakes_and_subject_ids_separate() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE agents(id INTEGER PRIMARY KEY, heading TEXT NOT NULL, identity TEXT);
+         CREATE INDEX agents_by_heading ON agents(heading COLLATE NOCASE);
+         CREATE TABLE subjects(id INTEGER PRIMARY KEY, heading TEXT NOT NULL);
+         INSERT INTO subjects VALUES (1,'Taylor County');
+         WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<8)
+         INSERT INTO agents SELECT i,'Taylor, Robin','private' FROM seq;
+         INSERT INTO agents VALUES (9007199254740993,'Taylor, Robin','other');",
+    )
+    .unwrap();
+    let search = |after| {
+        studio::heading_choices(
+            &db,
+            AuthorityClass::Agent,
+            HeadingLookup::Prefix {
+                prefix: "taY".into(),
+                after,
+            },
+        )
+        .unwrap()
+    };
+    let first = search(None);
+    assert!(first.more);
+    assert_eq!(first.choices.len(), 8);
+    assert_eq!(first.choices[7].id, "8");
+    let next = search(Some(8));
+    assert!(!next.more);
+    assert_eq!(next.choices.len(), 1);
+    assert_eq!(next.choices[0].id, "9007199254740993");
+    let selected = |class| {
+        studio::heading_choices(
+            &db,
+            class,
+            HeadingLookup::Selected(MembershipOperand::parse("1, :value, 1").unwrap()),
+        )
+        .unwrap()
+        .choices
+    };
+    let agents = selected(AuthorityClass::Agent);
+    assert_eq!(agents.len(), 1);
+    assert_eq!(agents[0].heading, "Taylor, Robin");
+    assert_eq!(
+        selected(AuthorityClass::Subject)[0].heading,
+        "Taylor County"
+    );
+}
 
+#[test]
+fn subject_picker_pages_tied_headings_and_resolves_saved_ids() {
     let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE subjects(id INTEGER PRIMARY KEY, heading TEXT NOT NULL);
@@ -19,9 +69,10 @@ fn subject_picker_pages_tied_headings_and_resolves_saved_ids() {
     )
     .unwrap();
     let search = |after| {
-        studio::subject_choices(
+        studio::heading_choices(
             &db,
-            SubjectLookup::Prefix {
+            AuthorityClass::Subject,
+            HeadingLookup::Prefix {
                 prefix: "art%_".into(),
                 after,
             },
@@ -29,24 +80,25 @@ fn subject_picker_pages_tied_headings_and_resolves_saved_ids() {
         .unwrap()
     };
     let first = search(None);
-    assert_eq!(first.subjects.len(), 8);
+    assert_eq!(first.choices.len(), 8);
     assert!(first.more);
-    assert_eq!(first.subjects[7].id, "8");
+    assert_eq!(first.choices[7].id, "8");
     let next = search(Some(8));
     assert!(!next.more);
-    assert_eq!(next.subjects.len(), 2);
-    assert_eq!(next.subjects[0].id, "9");
-    assert_eq!(next.subjects[1].id, "9007199254740993");
-    assert!(search(Some(100)).subjects.is_empty());
-    let saved = studio::subject_choices(
+    assert_eq!(next.choices.len(), 2);
+    assert_eq!(next.choices[0].id, "9");
+    assert_eq!(next.choices[1].id, "9007199254740993");
+    assert!(search(Some(100)).choices.is_empty());
+    let saved = studio::heading_choices(
         &db,
-        SubjectLookup::Selected(
+        AuthorityClass::Subject,
+        HeadingLookup::Selected(
             MembershipOperand::parse(":value, 9007199254740993, 100, 9007199254740993").unwrap(),
         ),
     )
     .unwrap();
-    assert_eq!(saved.subjects.len(), 1);
-    assert_eq!(saved.subjects[0].heading, "art%_Zoo");
+    assert_eq!(saved.choices.len(), 1);
+    assert_eq!(saved.choices[0].heading, "art%_Zoo");
 }
 
 #[test]

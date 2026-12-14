@@ -156,14 +156,15 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<Option<studio::History>, ReportError>;
 
-    /// Local subject headings for the block editor.
+    /// Local subject or Agent headings for the block editor.
     ///
     /// # Errors
-    /// Returns an error if the institution's subjects cannot be read.
-    fn subject_choices(
+    /// Returns an error if the institution's headings cannot be read.
+    fn heading_choices(
         &self,
-        lookup: catalog::SubjectLookup,
-    ) -> Result<catalog::SubjectPage, ReportError>;
+        class: crate::authority_search::AuthorityClass,
+        lookup: catalog::HeadingLookup,
+    ) -> Result<catalog::HeadingPage, ReportError>;
 
     /// Registered language IDs with public names for the block editor.
     ///

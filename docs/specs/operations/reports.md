@@ -218,8 +218,16 @@ or aggregate queries. Preview examines the usual first 1,000 parent rows.
 Full block counts and exports apply the filter across the complete source.
 
 **Works by Agent**, **Instances by Work Agent** and **Items by Work Agent**
-accept catalog Agent IDs
-(`agents.id`) through the same list editor. The predicate
+let staff select contributors by catalog heading or enter Agent IDs
+(`agents.id`) directly. In **Find an Agent**, type at least two characters
+from the beginning of the name as cataloged and press Enter. Use Tab and
+Enter to select a match or request the next eight. Matching follows the same
+literal prefix rules as subject selection. The local ID distinguishes namesakes.
+The list includes all catalog Agents, even those without a primary contribution.
+The filter determines which contributions count. Only IDs enter the definition.
+A subject with the same number belongs to a separate list.
+
+The predicate
 `has_any_agent(work_id, :value, 23)` checks all contributions to the Work,
 including secondary contributions and those without a controlled role.
 A Work with several matching credits appears once. At Item grain each of its
