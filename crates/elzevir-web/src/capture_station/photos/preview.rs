@@ -13,6 +13,7 @@ use elzevir_app::{
     capture_lookup::CaptureCatalog,
     capture_matches::CaptureMatches,
     capture_selection::{Choice, FieldChoices},
+    capture_usage::AuditedProposal,
     staff::StaffId,
 };
 use elzevir_domain::catalog::AgentKind;
@@ -53,17 +54,44 @@ impl AppState {
         R: Future<Output = ResultFields> + Send + 'static,
         S: Future<Output = super::Suggestion> + Send + 'static,
     {
-        self.photo_review(
-            institution,
-            store,
-            reader,
-            Some(Box::new(move |actor, request| {
-                Box::pin(suggest(actor, request))
-            })),
-        )
+        self.photo_review(institution, store, reader, Some(suggester(suggest)))
     }
 
-    fn photo_review<C, R>(
+    /// Enable review using the institution's audited photographic reader.
+    /// The reader must commit a validated proposal before returning it.
+    #[must_use]
+    pub fn with_audited_capture_review<C, R>(
+        self,
+        institution: [u8; 16],
+        store: Arc<C>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+    ) -> Self
+    where
+        C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
+        R: Future<Output = ResultFields<AuditedProposal>> + Send + 'static,
+    {
+        self.photo_review(institution, store, reader, None)
+    }
+
+    /// Enable audited capture and opt-in suggestions from this institution.
+    /// Both readers return only committed proposals for the current operator.
+    #[must_use]
+    pub fn with_audited_capture_suggestions<C, R, S>(
+        self,
+        institution: [u8; 16],
+        store: Arc<C>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+        suggest: impl Fn(StaffId, super::GapRequest) -> S + Send + Sync + 'static,
+    ) -> Self
+    where
+        C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
+        R: Future<Output = ResultFields<AuditedProposal>> + Send + 'static,
+        S: Future<Output = super::Suggestion<AuditedProposal>> + Send + 'static,
+    {
+        self.photo_review(institution, store, reader, Some(suggester(suggest)))
+    }
+
+    fn photo_review<C, R, T: Into<super::Evidence>>(
         mut self,
         institution: [u8; 16],
         store: Arc<C>,
@@ -72,7 +100,7 @@ impl AppState {
     ) -> Self
     where
         C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
-        R: Future<Output = ResultFields> + Send + 'static,
+        R: Future<Output = ResultFields<T>> + Send + 'static,
     {
         let mut photos = Photos::new(institution, Some(Arc::<C>::clone(&store)), reader);
         photos.suggest = suggest;
@@ -80,6 +108,18 @@ impl AppState {
         self.photos = Some(Arc::new(photos));
         self.with_capture_writer(store)
     }
+}
+
+fn suggester<S, T: Into<super::Evidence>>(
+    suggest: impl Fn(StaffId, super::GapRequest) -> S + Send + Sync + 'static,
+) -> Box<super::Suggest>
+where
+    S: Future<Output = super::Suggestion<T>> + Send + 'static,
+{
+    Box::new(move |actor, request| {
+        let result = suggest(actor, request);
+        Box::pin(async move { result.await.map(|fields| fields.map(Into::into)) })
+    })
 }
 
 #[derive(Clone, Deserialize)]

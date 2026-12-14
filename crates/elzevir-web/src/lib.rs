@@ -25,9 +25,11 @@ mod budget_copy;
 mod budgets;
 mod calendar;
 mod capture_station;
+mod card_batches;
 mod card_design_form;
 mod card_design_preview;
 mod card_designs;
+mod card_print_defaults;
 mod card_summary;
 mod carousel_settings;
 mod catalog;
@@ -324,6 +326,8 @@ pub struct AppState {
     print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
     /// Label batches (docs/specs/catalog/labels.md, section 4).
     label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
+    /// Card batches (docs/specs/circulation/patron-cards.md, section 3).
+    card_batches: Option<Arc<dyn elzevir_app::card_batches::CardBatches>>,
     /// What labels print, read from the catalog (docs/specs/catalog/labels.md, item 60).
     label_reader: Option<Arc<dyn elzevir_app::label_reading::LabelReader>>,
     /// The claims page's reads (docs/specs/serials/late-issues.md, items 11 and 17).
@@ -432,6 +436,7 @@ impl AppState {
             patron_lists: None,
             print_settings: None,
             label_batches: None,
+            card_batches: None,
             label_reader: None,
             serial_claims: None,
             claim_mail: None,
@@ -673,6 +678,17 @@ impl AppState {
         batches: Arc<dyn elzevir_app::label_batches::LabelBatches>,
     ) -> Self {
         self.label_batches = Some(batches);
+        self
+    }
+
+    /// Connects the card batches (docs/specs/circulation/patron-cards.md, section 3).
+    /// Without them the Card batches tab answers 404.
+    #[must_use]
+    pub fn with_card_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::card_batches::CardBatches>,
+    ) -> Self {
+        self.card_batches = Some(batches);
         self
     }
 

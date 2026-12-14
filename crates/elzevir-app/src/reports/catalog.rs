@@ -1,9 +1,41 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Versioned analytical vocabulary for inventory reporting. Each source declares its row key.
+//! Typed analytical vocabulary for reporting. Each source declares its row key.
 
 use serde::{Deserialize, Serialize};
 
 use super::studio::Predicate;
+
+/// One active local day for a single authorized branch. No event identifiers
+/// enter the Studio result. The branch is fixed for the entire run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CirculationDay {
+    /// Day in the recorded offset of each event.
+    pub day: jiff::civil::Date,
+    /// Open and completed loans issued at this desk.
+    pub checkouts: u64,
+    /// Loans received at this desk, including anonymized returns.
+    pub returns: u64,
+}
+
+/// A daily count shared by the table, charts, totals and CSV.
+pub struct CirculationMeasure {
+    /// Translation key for the column and chart.
+    pub label: &'static str,
+    /// Count at the chosen branch on this day.
+    pub value: fn(&CirculationDay) -> u64,
+}
+
+/// Published daily measures in presentation order.
+pub const CIRCULATION_MEASURES: [CirculationMeasure; 2] = [
+    CirculationMeasure {
+        label: "reports-checkouts",
+        value: |d| d.checkouts,
+    },
+    CirculationMeasure {
+        label: "reports-returns",
+        value: |d| d.returns,
+    },
+];
 
 /// Public name of the isolated Item projection.
 pub const INVENTORY_SOURCE: &str = "inventory_v1";
@@ -529,9 +561,9 @@ impl WorkRelation {
     }
 }
 
-/// Fixed catalog reads for the Work subject filter.
-pub enum SubjectLookup {
-    /// Continue after the last displayed subject in heading and ID order.
+/// Fixed catalog reads for the Work subject and contribution filters.
+pub enum HeadingLookup {
+    /// Continue after the last displayed entry in heading and ID order.
     Prefix {
         /// Literal start of a catalog heading.
         prefix: String,
@@ -542,19 +574,19 @@ pub enum SubjectLookup {
     Selected(Vec<MembershipOperand>),
 }
 
-/// A local subject for display in the block editor only.
+/// A local authority heading for display in the block editor only.
 #[derive(Debug, Serialize)]
-pub struct SubjectChoice {
+pub struct HeadingChoice {
     /// Decimal text preserves the full SQLite ID in the browser.
     pub id: String,
     /// Bounded catalog heading, which need not be unique.
     pub heading: String,
 }
 
-/// A bounded group of subject choices.
-pub struct SubjectPage {
+/// A bounded group of heading choices.
+pub struct HeadingPage {
     /// Matches for the requested prefix or saved IDs.
-    pub subjects: Vec<SubjectChoice>,
+    pub choices: Vec<HeadingChoice>,
     /// Another matching heading follows the last result.
     pub more: bool,
 }

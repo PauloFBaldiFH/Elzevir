@@ -11,16 +11,20 @@ use elzevir_app::catalog::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::items::{
-    GridItem, ItemColumn, ItemFields, ItemGridSource, ItemRow, ItemsUpdate, RowProblem, RowRefusal,
-    repeated_barcodes,
+    AutomaticBarcodes, GridItem, ItemColumn, ItemFields, ItemGridSource, ItemRow, ItemsUpdate,
+    RowProblem, RowRefusal, repeated_barcodes,
 };
+use elzevir_domain::barcode::AutoBarcode;
+use elzevir_domain::barcode_format::AutomaticRefusal;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item, lookup, record_changed, refused, status_at};
 use crate::editing::{check_version, version};
+use crate::registries::barcode_prefix;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Saved = Result<CatalogOutput, CommandFailed<WriteRefusal>>;
@@ -41,6 +45,7 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
             instance,
             row_version: current,
             items: Vec::new(),
+            automatic: Vec::new(),
         });
     }
     let mut refusals = refusals(connection, instance, &update.rows)?;
@@ -48,6 +53,7 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
         refusals.sort_by_key(|refusal| refusal.row);
         return Err(refused(CatalogRefusal::ItemRows(refusals)));
     }
+    let automatic = automatic_barcodes(connection, update)?;
     // Barcodes may move between rows of the batch (item 6): the existing rows let go of
     // theirs first, so no intermediate state breaks the unique index.
     for id in update.rows.iter().filter_map(|row| row.id) {
@@ -59,13 +65,20 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
             .map_err(StoreError::from)?;
     }
     let mut items = Vec::with_capacity(update.rows.len());
-    for row in &update.rows {
-        items.push(match row.id {
-            Some(id) => {
+    for (row, given) in update.rows.iter().zip(&automatic) {
+        items.push(match (row.id, given) {
+            (Some(id), _) => {
                 update_item(connection, id, &row.fields)?;
                 id
             }
-            None => add_grid_item(connection, instance, &row.fields)?,
+            (None, Some(barcode)) => {
+                let fields = ItemFields {
+                    barcode: Some(barcode.clone()),
+                    ..row.fields.clone()
+                };
+                add_grid_item(connection, instance, &fields)?
+            }
+            (None, None) => add_grid_item(connection, instance, &row.fields)?,
         });
     }
     record_changed(tx, instance)?;
@@ -79,7 +92,65 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
         instance,
         row_version,
         items,
+        automatic,
     })
+}
+
+/// The automatic barcode of each new row left without one, in the batch's order, given
+/// before anything is written (automatic-barcodes.md, items 8 and 9): consecutive in row
+/// order, never one a row of the batch types, and each row's own home branch prefix for
+/// the branch format. A row that cannot get one refuses the batch on its barcode cell.
+fn automatic_barcodes(
+    connection: &Connection,
+    update: &ItemsUpdate,
+) -> Result<Vec<Option<String>>, CommandFailed<WriteRefusal>> {
+    let mut given = vec![None; update.rows.len()];
+    let Some(AutomaticBarcodes { format, today }) = update.automatic else {
+        return Ok(given);
+    };
+    if format == AutoBarcode::Off {
+        return Ok(given);
+    }
+    let mut run = AutomaticRun::new(format, today);
+    for barcode in update
+        .rows
+        .iter()
+        .filter_map(|row| row.fields.barcode.as_deref())
+    {
+        run.reserve(barcode);
+    }
+    let mut refusals = Vec::new();
+    for (position, (row, slot)) in update.rows.iter().zip(&mut given).enumerate() {
+        // Only new Items get one; a saved Item without a barcode keeps it empty.
+        if row.id.is_some() || row.fields.barcode.is_some() {
+            continue;
+        }
+        let prefix =
+            barcode_prefix(connection, row.fields.home_branch).map_err(StoreError::from)?;
+        let problem = match run
+            .next(connection, prefix.as_ref())
+            .map_err(StoreError::from)?
+        {
+            Ok(barcode) => {
+                *slot = barcode;
+                continue;
+            }
+            Err(AutomaticRefusal::NoPrefix) => RowProblem::NoBarcodePrefix,
+            Err(AutomaticRefusal::Exhausted | AutomaticRefusal::AllTaken) => {
+                RowProblem::NoAutomaticBarcode
+            }
+        };
+        refusals.push(RowRefusal {
+            row: position,
+            column: ItemColumn::Barcode,
+            problem,
+        });
+    }
+    if refusals.is_empty() {
+        Ok(given)
+    } else {
+        Err(refused(CatalogRefusal::ItemRows(refusals)))
+    }
 }
 
 /// Every cell of the batch the catalog refuses (item 5), found before anything is

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of the bounded inventory projection.
 
+mod circulation;
 mod templates;
 mod transfer;
 
@@ -9,8 +10,9 @@ use std::sync::Arc;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    FieldType, IntegerComparison, InventorySource, MAX_OPERANDS, MembershipOperand, SubjectLookup,
+    FieldType, HeadingLookup, IntegerComparison, InventorySource, MAX_OPERANDS, MembershipOperand,
     WorkRelation,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
@@ -616,17 +618,18 @@ async fn language_choices(State(state): State<AppState>, headers: HeaderMap) -> 
 }
 
 #[derive(Deserialize)]
-struct SubjectInput {
+struct HeadingInput {
     csrf: String,
     prefix: Option<String>,
     after: Option<i64>,
     ids: Option<String>,
 }
 
-async fn subject_choices(
+async fn heading_choices(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(input): Form<SubjectInput>,
+    class: AuthorityClass,
+    Form(input): Form<HeadingInput>,
 ) -> Response {
     let lookup = match (input.prefix, input.after, input.ids) {
         (Some(text), after, None) if after.is_none_or(|id| id > 0) => {
@@ -635,7 +638,7 @@ async fn subject_choices(
             else {
                 return StatusCode::BAD_REQUEST.into_response();
             };
-            SubjectLookup::Prefix {
+            HeadingLookup::Prefix {
                 prefix: prefix.to_owned(),
                 after,
             }
@@ -644,13 +647,17 @@ async fn subject_choices(
             let Some(operands) = MembershipOperand::parse(&ids) else {
                 return StatusCode::BAD_REQUEST.into_response();
             };
-            SubjectLookup::Selected(operands)
+            HeadingLookup::Selected(operands)
         }
         _ => return StatusCode::BAD_REQUEST.into_response(),
     };
     choices(state, headers, Some(&input.csrf), move |reader| {
-        let page = reader.subject_choices(lookup)?;
-        Ok(serde_json::json!({"subjects": page.subjects, "more": page.more, "limit": MAX_OPERANDS}))
+        let page = reader.heading_choices(class, lookup)?;
+        let key = match class {
+            AuthorityClass::Agent => "agents",
+            AuthorityClass::Subject => "subjects",
+        };
+        Ok(serde_json::json!({(key): page.choices, "more": page.more, "limit": MAX_OPERANDS}))
     })
     .await
 }
@@ -692,6 +699,12 @@ async fn choices(
 
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
+    let headings = |class: AuthorityClass| {
+        axum::routing::post(move |state, headers, form| {
+            heading_choices(state, headers, class, form)
+        })
+        .layer(axum::extract::DefaultBodyLimit::max(2048))
+    };
     axum::Router::new()
         .route(
             "/equipe/relatorios/estudio/{id}/definicao",
@@ -703,10 +716,20 @@ pub(crate) fn routes() -> axum::Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
+        .route(
+            "/equipe/relatorios/estudio/circulacao",
+            get(circulation::show)
+                .post(circulation::run)
+                .layer(axum::extract::DefaultBodyLimit::max(2048)),
+        )
         .route("/equipe/relatorios/estudio/idiomas", get(language_choices))
         .route(
             "/equipe/relatorios/estudio/assuntos",
-            axum::routing::post(subject_choices).layer(axum::extract::DefaultBodyLimit::max(2048)),
+            headings(AuthorityClass::Subject),
+        )
+        .route(
+            "/equipe/relatorios/estudio/agentes",
+            headings(AuthorityClass::Agent),
         )
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))

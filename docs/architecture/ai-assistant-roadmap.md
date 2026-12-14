@@ -347,3 +347,33 @@ Production composition must wait for authorization before each exchange,
 map provider counters even on rejected proposals, wait for the outcome
 commit and recheck session access before disclosure. Linking the selected
 values to those requests, server activation and administration remain open.
+
+### IA4 attribution of approved values
+
+Main at `c877dc7c` includes #910. The PR checks and main run passed.
+#241 still owns changes to the binary entry point. The independent
+[attribution step](../specs/catalog/ai-proposals.md#approved-fields-and-provider-usage)
+binds approved origins to completed exchanges using the existing writer.
+Existing capture callers, including manual and unaudited review, keep
+their method signatures and original retry identity. The staff preview
+continues to use the three property origins alone.
+
+The next integration must keep each committed proposal in its owning
+session, use the audited decision on both paths to preview, and discard
+the evidence with the review. Provider dispatch, activation and the
+administrative interface remain separate.
+
+### IA4 audited staff sessions
+
+Main at `7f086dc6` includes #911 with passing PR checks. The main run
+was in progress at preflight. Rechecked at `03ee10a5` after #912 landed
+its independent report filters. #913 affects card printing. #241 still
+touches the binary entry point. None shares the edited paths.
+
+[Session ownership](../specs/catalog/ai-proposals.md#session-ownership-of-audited-capture)
+keeps committed proposals with the current reading and comparison through
+direct and distinct-edition approval. Both existing plain configurations
+and the new audited readers use the same session, HTTP and writer paths.
+The institution adapter still has to authorize dispatch, validate actual
+provider results and commit usage before returning them. Server activation
+and administrative settings remain pending.

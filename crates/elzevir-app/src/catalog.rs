@@ -1138,6 +1138,9 @@ pub enum CatalogOutput {
         row_version: i64,
         /// The Items of the batch's rows, in the batch's order.
         items: Vec<ItemId>,
+        /// The automatic barcode each row was given, in the batch's order: `None` for a
+        /// row that kept its own (docs/specs/catalog/automatic-barcodes.md, item 8).
+        automatic: Vec<Option<String>>,
     },
     /// A batch change was made (docs/specs/catalog/batch.md, item 13).
     ItemsChanged {

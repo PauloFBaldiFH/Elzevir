@@ -19,9 +19,12 @@ use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 use crate::rdf::HeldItem;
 
 mod deposit;
+mod holdings;
 
 pub use deposit::{Addressed, deposit_of_page};
 use deposit::{DepositLocator, locator, place};
+pub use holdings::HoldingsSummary;
+use holdings::place_holdings;
 
 /// One stored record, as the model holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +87,18 @@ pub trait RecordSource {
     /// When storage fails.
     fn instance_links(&self, _instance: InstanceId) -> Result<InstanceLinks, CatalogReadError> {
         Ok(InstanceLinks::default())
+    }
+
+    /// The summary holdings of `instance`'s subscriptions that have a received list, in
+    /// subscription order, for the staff's MARC21 exports
+    /// (docs/specs/serials/history-and-alerts.md, item 32). The default, for sources
+    /// without subscriptions, gives none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn holdings(&self, _instance: InstanceId) -> Result<Vec<HoldingsSummary>, CatalogReadError> {
+        Ok(Vec::new())
     }
 
     /// The server's public address, such as `https://library.example`, that the MARC
@@ -231,9 +246,9 @@ pub fn export_marc21<W: Write, S: RecordSource>(
         after = Some(last.instance);
         for stored in batch {
             bytes.clear();
-            let located = locator(source, stored.instance)?;
+            let added = additions(source, stored.instance)?;
             match to_marc(&stored.record, &options.limits, &mut bytes)
-                .and_then(|()| locate(&mut bytes, located.as_ref(), &options.limits))
+                .and_then(|()| locate(&mut bytes, &added, &options.limits))
             {
                 Ok(()) => {
                     out.write_all(&bytes)?;
@@ -324,12 +339,12 @@ pub fn export_record<S: RecordSource + ?Sized>(
     let Some(stored) = stored_record(source, instance)? else {
         return Ok(None);
     };
-    let located = locator(source, instance)?;
+    let added = additions(source, instance)?;
     let mut bytes = Vec::new();
     let mut xml = String::new();
     write_record(
         &stored.record,
-        (format, located.as_ref()),
+        (format, &added),
         limits,
         &mut bytes,
         &mut xml,
@@ -349,11 +364,11 @@ enum Layout {
     Collection,
 }
 
-/// `record` in `format`, with its deposit's `856` when `located`: ISO 2709 appended to
-/// `bytes`, MARCXML to `xml`.
+/// `record` in `format`, with what the export `added`: ISO 2709 appended to `bytes`,
+/// MARCXML to `xml`.
 fn write_record(
     record: &NewRecord,
-    (format, located): (RecordFormat, Option<&DepositLocator>),
+    (format, added): (RecordFormat, &Additions),
     limits: &Limits,
     bytes: &mut Vec<u8>,
     xml: &mut String,
@@ -361,9 +376,7 @@ fn write_record(
 ) -> Result<(), ExportFailure> {
     if matches!(format, RecordFormat::Unimarc | RecordFormat::UnimarcXml) {
         let mut unimarc = to_unimarc(record, limits)?;
-        if let Some(located) = located {
-            place(&mut unimarc, located, true);
-        }
+        added.place(&mut unimarc, true);
         return match (format, layout) {
             (RecordFormat::Unimarc, _) => unimarc.write_iso2709(bytes),
             (_, Layout::Document) => unimarc.write_unimarc_xml_document(xml),
@@ -374,15 +387,13 @@ fn write_record(
     let mut marc21 = Vec::new();
     to_marc(record, limits, &mut marc21)?;
     if format == RecordFormat::Marc21 {
-        locate(&mut marc21, located, limits)?;
+        locate(&mut marc21, added, limits)?;
         bytes.extend_from_slice(&marc21);
         return Ok(());
     }
     let mut record =
         Record::from_ref(&RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?);
-    if let Some(located) = located {
-        place(&mut record, located, false);
-    }
+    added.place(&mut record, false);
     match layout {
         Layout::Document => record.write_marcxml_document(xml),
         Layout::Collection => record.write_marcxml_collection_record(xml),
@@ -492,13 +503,13 @@ pub fn export_selection<S: RecordSource + ?Sized>(
         let Some(stored) = stored_record(source, instance)? else {
             continue;
         };
-        let located = locator(source, instance)?;
+        let added = additions(source, instance)?;
         // A record that fails leaves nothing behind: each is written apart first.
         let mut bytes = Vec::new();
         let mut one = String::new();
         match write_record(
             &stored.record,
-            (format, located.as_ref()),
+            (format, &added),
             limits,
             &mut bytes,
             &mut one,
@@ -556,19 +567,51 @@ fn to_marc(record: &NewRecord, limits: &Limits, out: &mut Vec<u8>) -> Result<(),
         .map_err(ExportFailure::Write)
 }
 
-/// Rewrites the ISO 2709 `marc21` with its deposit's `856` when `located`; leaves the bytes
-/// as they are otherwise, so a record without a deposit keeps its stored bytes.
-fn locate(
-    marc21: &mut Vec<u8>,
-    located: Option<&DepositLocator>,
-    limits: &Limits,
-) -> Result<(), ExportFailure> {
-    let Some(located) = located else {
+/// What the staff's exports add to a record at the boundary: its deposit's `856` and its
+/// subscriptions' summary holdings (docs/specs/serials/history-and-alerts.md, item 32).
+/// The public readings of a record ([`marc_record`]: OAI-PMH, citations, OPAC lists)
+/// take the `856` only, since `866 $x` is a staff note.
+struct Additions {
+    deposit: Option<DepositLocator>,
+    holdings: Vec<HoldingsSummary>,
+}
+
+impl Additions {
+    fn is_empty(&self) -> bool {
+        self.deposit.is_none() && self.holdings.is_empty()
+    }
+
+    /// Puts the additions in `record`. UNIMARC takes the `856` only: the summary holdings
+    /// are MARC21 holdings fields, which UNIMARC's bibliographic format does not have.
+    fn place(&self, record: &mut Record, unimarc: bool) {
+        if let Some(deposit) = &self.deposit {
+            place(record, deposit, unimarc);
+        }
+        if !unimarc {
+            place_holdings(record, &self.holdings);
+        }
+    }
+}
+
+fn additions<S: RecordSource + ?Sized>(
+    source: &S,
+    instance: InstanceId,
+) -> Result<Additions, CatalogReadError> {
+    Ok(Additions {
+        deposit: locator(source, instance)?,
+        holdings: source.holdings(instance)?,
+    })
+}
+
+/// Rewrites the ISO 2709 `marc21` with what the export `added`; leaves the bytes as they
+/// are when it added nothing, so such a record keeps its stored bytes.
+fn locate(marc21: &mut Vec<u8>, added: &Additions, limits: &Limits) -> Result<(), ExportFailure> {
+    if added.is_empty() {
         return Ok(());
-    };
+    }
     let mut record =
         Record::from_ref(&RecordRef::parse(marc21, limits).map_err(ExportFailure::Source)?);
-    place(&mut record, located, false);
+    added.place(&mut record, false);
     marc21.clear();
     record.write_iso2709(marc21).map_err(ExportFailure::Write)
 }

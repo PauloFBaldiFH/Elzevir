@@ -1,0 +1,414 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The Card batches tab and the card batch screen through the running server
+//! (docs/specs/circulation/patron-cards.md, items 32, 36, 37 and 45). Fictional patrons
+//! only.
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::fmt::Write as _;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    // A PDF body is not text; the tests read its headers and its first bytes.
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).unwrap();
+    String::from_utf8_lossy(&response).into_owned()
+}
+
+/// A desk clerk (circulation), a patrons clerk who also keeps the labels and cards
+/// settings, a cataloguer, and three fictional patrons.
+fn library(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (login, permissions) in [
+        ("desk", &[Permission::Circulation][..]),
+        (
+            "records",
+            &[Permission::Patrons, Permission::LabelsAndCards],
+        ),
+        ("cataloguer", &[Permission::Cataloguing]),
+    ] {
+        let mut granted = vec![Permission::StaffInterface];
+        granted.extend_from_slice(permissions);
+        let created = store
+            .submit(WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: granted.into_iter().collect(),
+            }))
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert!(matches!(created, WriteOutput::StaffCreated(_)));
+    }
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+             INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                                  enrolled, expires)
+                 VALUES (5, 'FIC-5', 'Fictícia', 'Lia', 1, 1, '2026-01-01', '2027-01-31'),
+                        (6, 'FIC-6', 'Inventada', 'Rui', 1, 1, '2026-01-01', '2027-02-28');",
+        )
+        .unwrap();
+}
+
+fn csrf(page: &str) -> String {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let login_cookie = cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {login_cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
+}
+
+fn encoded(fields: &[(&str, &str)]) -> String {
+    let mut body = String::new();
+    for (name, value) in fields {
+        if !body.is_empty() {
+            body.push('&');
+        }
+        body.push_str(name);
+        body.push('=');
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() {
+                body.push(char::from(byte));
+            } else {
+                write!(body, "%{byte:02X}").unwrap();
+            }
+        }
+    }
+    body
+}
+
+fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)]) -> String {
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(address, "POST", path, &headers, &encoded(fields))
+}
+
+fn location(response: &str) -> String {
+    response
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(": ")?;
+            name.eq_ignore_ascii_case("location")
+                .then(|| value.to_owned())
+        })
+        .unwrap()
+}
+
+/// The links of the tabs on a labels and cards page.
+fn tab_links(page: &str) -> Vec<&str> {
+    let tabs = page
+        .split_once("<nav class=\"contents-tabs\"")
+        .unwrap()
+        .1
+        .split_once("</nav>")
+        .unwrap()
+        .0;
+    tabs.split("<a href=\"")
+        .skip(1)
+        .map(|link| link.split_once('"').unwrap().0)
+        .collect()
+}
+
+const LIST: &str = "/equipe/etiquetas/lotes/carteirinhas";
+
+#[test]
+fn card_batches_need_a_permission_that_opens_patron_records() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = sign_in(address, "desk");
+    let home = request(address, "GET", "/equipe/etiquetas", &desk, "");
+    assert_eq!(location(&home), LIST);
+    let list = request(address, "GET", LIST, &desk, "");
+    assert_status(&list, 200);
+    assert_eq!(tab_links(&list), [LIST], "the desk sees only Card batches");
+    assert!(list.contains("The library has no card batch yet."));
+    // The defaults show, but only Labels and cards changes them (item 45).
+    assert!(list.contains("<dd>Patron card</dd>"), "{list}");
+    assert!(list.contains("<dd>A4, 10 ID-1 cards</dd>"), "{list}");
+    assert!(!list.contains("/padroes\""));
+    assert_status(
+        &post(
+            address,
+            &desk,
+            &format!("{LIST}/padroes"),
+            &[
+                (
+                    "csrf",
+                    &csrf(&request(address, "GET", &format!("{LIST}/novo"), &desk, "")),
+                ),
+                ("desenho", "1"),
+                ("folha", "1"),
+            ],
+        ),
+        403,
+    );
+
+    let cataloguer = sign_in(address, "cataloguer");
+    assert_status(&request(address, "GET", LIST, &cataloguer, ""), 403);
+    let labels = request(address, "GET", "/equipe/etiquetas/lotes", &cataloguer, "");
+    assert!(!tab_links(&labels).contains(&LIST));
+}
+
+#[test]
+fn a_card_batch_is_created_described_listed_and_deleted() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let new = request(address, "GET", &format!("{LIST}/novo"), &session, "");
+    assert_status(&new, 200);
+    let token = csrf(&new);
+    let refused = post(
+        address,
+        &session,
+        &format!("{LIST}/novo"),
+        &[("csrf", &token), ("description", &"x".repeat(501))],
+    );
+    assert!(refused.contains("at most 500 characters"), "{refused}");
+    assert_status(
+        &post(
+            address,
+            &session,
+            &format!("{LIST}/novo"),
+            &[("csrf", "wrong"), ("description", "")],
+        ),
+        403,
+    );
+    let created = post(
+        address,
+        &session,
+        &format!("{LIST}/novo"),
+        &[("csrf", &token), ("description", " Turma fictícia ")],
+    );
+    let batch = location(&created);
+    assert_eq!(batch, format!("{LIST}/1"));
+    let page = request(address, "GET", &batch, &session, "");
+    assert_status(&page, 200);
+    assert!(page.contains("Card batch 1"));
+    assert!(page.contains("value=\"Turma fictícia\""), "trimmed");
+    assert!(page.contains("by desk."));
+    assert!(page.contains("This card batch has no patrons yet."));
+
+    // Patrons come from the store until the batch screen adds them (part e3b).
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO card_batch_entries (batch_id, position, patron_id)
+             VALUES (1, 1, 6), (1, 2, 5);",
+        )
+        .unwrap();
+    let page = request(address, "GET", &batch, &session, "");
+    let rui = page.find("Rui Inventada").unwrap();
+    assert!(rui < page.find("Lia Fictícia").unwrap(), "in batch order");
+    assert!(page.contains("href=\"/equipe/leitores/6\""));
+    assert!(page.contains("FIC-6") && page.contains("Leitores") && page.contains("Central"));
+    assert!(page.contains("2027-02-28"), "{page}");
+    assert!(page.contains("2 entries"));
+
+    let saved = post(
+        address,
+        &session,
+        &batch,
+        &[
+            ("csrf", &token),
+            ("action", "describe"),
+            ("description", "Turma B"),
+        ],
+    );
+    assert_eq!(location(&saved), format!("{batch}?salvo=1"));
+    let list = request(
+        address,
+        "GET",
+        &format!("{LIST}?filtro=turma"),
+        &session,
+        "",
+    );
+    assert!(list.contains("Turma B") && list.contains("2 entries"));
+    let none = request(
+        address,
+        "GET",
+        &format!("{LIST}?filtro=outra"),
+        &session,
+        "",
+    );
+    assert!(none.contains("No batch matches."));
+
+    let asked = post(
+        address,
+        &session,
+        &batch,
+        &[("csrf", &token), ("action", "delete")],
+    );
+    assert!(asked.contains("Delete this card batch and all its entries?"));
+    let deleted = post(
+        address,
+        &session,
+        &batch,
+        &[("csrf", &token), ("action", "delete-confirmed")],
+    );
+    assert_eq!(location(&deleted), format!("{LIST}?apagado=1"));
+    let list = request(address, "GET", &location(&deleted), &session, "");
+    assert!(list.contains("Card batch 1 was deleted."));
+    assert_status(&request(address, "GET", &batch, &session, ""), 404);
+}
+
+#[test]
+fn labels_and_cards_changes_the_card_printing_defaults() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "records");
+    let list = request(address, "GET", LIST, &session, "");
+    assert!(list.contains("action=\"/equipe/etiquetas/lotes/carteirinhas/padroes\""));
+    let token = csrf(&list);
+    let value = |name: &str| {
+        let select = list.split_once(&format!("name=\"{name}\"")).unwrap().1;
+        select
+            .split_once("<option value=\"")
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap()
+            .0
+            .to_owned()
+    };
+    let (design, sheet) = (value("desenho"), value("folha"));
+    let saved = post(
+        address,
+        &session,
+        &format!("{LIST}/padroes"),
+        &[("csrf", &token), ("desenho", &design), ("folha", &sheet)],
+    );
+    assert_eq!(location(&saved), format!("{LIST}?padroes=salvos"));
+    let shown = request(address, "GET", &location(&saved), &session, "");
+    assert!(shown.contains("The card printing defaults were saved."));
+    let refused = post(
+        address,
+        &session,
+        &format!("{LIST}/padroes"),
+        &[("csrf", &token), ("desenho", "999"), ("folha", &sheet)],
+    );
+    let shown = request(address, "GET", &location(&refused), &session, "");
+    assert!(shown.contains("codes-refused"), "{shown}");
+    // A forged key is not shown.
+    let forged = request(
+        address,
+        "GET",
+        &format!("{LIST}?padroes=staff-login-title"),
+        &session,
+        "",
+    );
+    assert!(!forged.contains("codes-refused"));
+}

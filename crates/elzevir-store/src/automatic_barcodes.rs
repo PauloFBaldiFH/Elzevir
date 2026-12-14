@@ -3,6 +3,8 @@
 //! items 3 to 9): each format's candidate barcodes are read here, and the domain's rules in
 //! `elzevir_domain::barcode_format` pick the next one.
 
+use std::collections::HashSet;
+
 use elzevir_domain::barcode::{AutoBarcode, MAX_BARCODE_TRIES};
 use elzevir_domain::barcode_format::{
     AutomaticRefusal, BarcodePrefix, next_automatic_barcode, next_in_format, year_month,
@@ -20,27 +22,68 @@ pub(crate) fn next_free(
     today: Date,
     prefix: Option<&BarcodePrefix>,
 ) -> rusqlite::Result<Result<Option<String>, AutomaticRefusal>> {
-    let candidates = candidates(connection, format, today)?;
-    let first = match next_automatic_barcode(
-        format,
-        today,
-        prefix,
-        candidates.iter().map(String::as_str),
-    ) {
-        Ok(Some(first)) => first,
-        other => return Ok(other),
-    };
-    let mut barcode = first;
-    for _ in 0..MAX_BARCODE_TRIES {
-        if !taken(connection, &barcode)? {
-            return Ok(Ok(Some(barcode)));
-        }
-        match next_in_format(format, &barcode, prefix) {
-            Some(next) => barcode = next,
-            None => break,
+    AutomaticRun::new(format, today).next(connection, prefix)
+}
+
+/// The automatic barcodes of one save, given one after another before any is written
+/// (item 8): each counts on from those given before it, and none is a barcode the save
+/// itself types.
+pub(crate) struct AutomaticRun {
+    format: AutoBarcode,
+    today: Date,
+    /// The barcodes this run gave, which the catalog does not have yet.
+    given: Vec<String>,
+    /// The barcodes this save gives or types, lowercased.
+    reserved: HashSet<String>,
+}
+
+impl AutomaticRun {
+    /// A run of `format` on `today`.
+    pub(crate) fn new(format: AutoBarcode, today: Date) -> Self {
+        Self {
+            format,
+            today,
+            given: Vec::new(),
+            reserved: HashSet::new(),
         }
     }
-    Ok(Err(AutomaticRefusal::AllTaken))
+
+    /// Keeps `barcode`, typed in the same save, from being given.
+    pub(crate) fn reserve(&mut self, barcode: &str) {
+        self.reserved.insert(barcode.to_lowercase());
+    }
+
+    /// The next barcode for an Item whose home branch has `prefix`, kept as given.
+    pub(crate) fn next(
+        &mut self,
+        connection: &Connection,
+        prefix: Option<&BarcodePrefix>,
+    ) -> rusqlite::Result<Result<Option<String>, AutomaticRefusal>> {
+        let mut candidates = candidates(connection, self.format, self.today)?;
+        candidates.extend(self.given.iter().cloned());
+        let first = match next_automatic_barcode(
+            self.format,
+            self.today,
+            prefix,
+            candidates.iter().map(String::as_str),
+        ) {
+            Ok(Some(first)) => first,
+            other => return Ok(other),
+        };
+        let mut barcode = first;
+        for _ in 0..MAX_BARCODE_TRIES {
+            if !self.reserved.contains(&barcode.to_lowercase()) && !taken(connection, &barcode)? {
+                self.reserve(&barcode);
+                self.given.push(barcode.clone());
+                return Ok(Ok(Some(barcode)));
+            }
+            match next_in_format(self.format, &barcode, prefix) {
+                Some(next) => barcode = next,
+                None => break,
+            }
+        }
+        Ok(Err(AutomaticRefusal::AllTaken))
+    }
 }
 
 /// The barcodes `format`'s rule may count on `today`: a superset the domain narrows.

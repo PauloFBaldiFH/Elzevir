@@ -7,7 +7,8 @@ use sha2::{Digest, Sha256};
 
 use crate::capture_matches::{CaptureMatches, FinalIsbns, MatchSnapshot};
 use crate::capture_review::{CaptureReview, EditionOrigin};
-use crate::capture_selection::{FieldChoices, Preview, SelectionError};
+use crate::capture_selection::{FieldChoices, Origin, Preview, SelectionError};
+use crate::capture_usage::AuditedProposal;
 use crate::catalog::{CatalogReadError, NewRecord};
 use crate::staff::StaffId;
 
@@ -35,8 +36,28 @@ pub struct Confirmation {
     record: NewRecord,
     matches: MatchSnapshot,
     origins: serde_json::Value,
+    assistance: Assistance,
     local: Option<(InstanceId, i64, WorkId, i64)>,
     fingerprint: [u8; 32],
+}
+
+/// Committed exchanges supplying one or more selected properties.
+/// Keys correspond to the existing per-property origin labels.
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Assistance {
+    /// Completion for selected transcription values.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photograph: Option<i64>,
+    /// Completion for selected missing values.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<i64>,
+}
+
+impl Assistance {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.photograph.is_none() && self.suggestion.is_none()
+    }
 }
 
 /// A preview needs correction or fresh approval.
@@ -79,8 +100,13 @@ impl MatchedSelection<'_> {
         ticket: ApprovalTicket,
         distinct_edition: bool,
     ) -> Result<Confirmation, PrepareError> {
-        self.review
-            .confirm_preview(ticket, self.preview, self.matches, distinct_edition)
+        self.review.confirm_preview(
+            ticket,
+            self.preview,
+            self.matches,
+            distinct_edition,
+            Assistance::default(),
+        )
     }
 }
 
@@ -135,12 +161,60 @@ impl CaptureReview {
             .confirm(ticket, distinct_edition)
     }
 
+    /// Resolve a reviewed decision using the server's committed provider replies.
+    /// Only a selected provider origin may link to the corresponding exchange.
+    ///
+    /// # Errors
+    /// Refuses another actor's or institution's evidence, a changed transcription,
+    /// invalid selections and unacknowledged duplicates.
+    pub fn confirm_audited(
+        &self,
+        ticket: ApprovalTicket,
+        choices: FieldChoices,
+        photograph: &AuditedProposal,
+        suggestion: Option<&AuditedProposal>,
+        matches: MatchSnapshot,
+        distinct_edition: bool,
+    ) -> Result<Confirmation, PrepareError> {
+        let unavailable = || SelectionError::Unavailable("capture evidence");
+        if photograph.fields() != &self.photograph {
+            return Err(unavailable().into());
+        }
+        let completion = |proposal: &AuditedProposal| {
+            proposal
+                .completion_for(ticket.actor, ticket.institution)
+                .ok_or_else(unavailable)
+        };
+        let photo_seq = completion(photograph)?;
+        let suggestion_seq = suggestion.map(completion).transpose()?;
+        let selected =
+            self.resolve_selection(choices, suggestion.map(AuditedProposal::fields), |_| {
+                Ok(matches)
+            })?;
+        let preview = selected.preview;
+        let mut links = Assistance::default();
+        for origin in [&preview.title, &preview.contributions, &preview.isbns]
+            .into_iter()
+            .flatten()
+        {
+            match origin {
+                Origin::Photograph => links.photograph = Some(photo_seq),
+                Origin::Suggestion => {
+                    links.suggestion = Some(suggestion_seq.ok_or_else(unavailable)?);
+                }
+                Origin::Edition(_) | Origin::Operator => {}
+            }
+        }
+        self.confirm_preview(ticket, preview, selected.matches, distinct_edition, links)
+    }
+
     fn confirm_preview(
         &self,
         ticket: ApprovalTicket,
         preview: Preview<'_>,
         matches: MatchSnapshot,
         distinct_edition: bool,
+        assistance: Assistance,
     ) -> Result<Confirmation, PrepareError> {
         if !matches.candidates.is_empty() && !distinct_edition {
             return Err(PrepareError::Matches);
@@ -156,7 +230,7 @@ impl CaptureReview {
         };
         // Versioned identity uses only the supported capture fields, independent of
         // unrelated defaults added to the native catalog record in later releases.
-        let fingerprint = Sha256::digest(serde_json::to_vec(&(
+        let fingerprint: [u8; 32] = Sha256::digest(serde_json::to_vec(&(
             1,
             &ticket,
             &origins,
@@ -180,7 +254,14 @@ impl CaptureReview {
             distinct_edition,
         ))?)
         .into();
+        // Preserve version one for every unlinked receipt, including existing retries.
+        let fingerprint = if assistance.is_empty() {
+            fingerprint
+        } else {
+            Sha256::digest(serde_json::to_vec(&(2, fingerprint, assistance))?).into()
+        };
         Ok(Confirmation {
+            assistance,
             ticket,
             record: preview.record,
             matches,
@@ -211,6 +292,11 @@ impl Confirmation {
     #[must_use]
     pub fn origins(&self) -> &serde_json::Value {
         &self.origins
+    }
+    /// Committed exchanges to verify in the writer, separate from preview data.
+    #[must_use]
+    pub fn assistance(&self) -> &Assistance {
+        &self.assistance
     }
     /// Selected local evidence, even if the final ISBNs have been replaced.
     #[must_use]

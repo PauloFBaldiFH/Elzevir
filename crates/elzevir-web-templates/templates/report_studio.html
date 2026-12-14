@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=9" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=10" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -158,7 +158,13 @@
     ("subjectHint","studio-subject-hint"), ("noSubject","studio-no-subject"),
     ("subjectUnavailable","studio-subject-unavailable"), ("subjectLimit","studio-subject-limit"),
     ("searchSubjects","studio-search-subjects"), ("nextSubjects","studio-next-subjects"),
-    ("loadingSubjects","studio-loading-subjects")
+    ("loadingSubjects","studio-loading-subjects"),
+    ("findAgent","studio-find-agent"), ("removeAgent","studio-remove-agent"),
+    ("addedAgent","studio-added-agent"), ("removedAgent","studio-removed-agent"),
+    ("agentHint","studio-agent-hint"), ("noAgent","studio-no-agent"),
+    ("agentUnavailable","studio-agent-unavailable"), ("agentLimit","studio-agent-limit"),
+    ("searchAgents","studio-search-agents"), ("nextAgents","studio-next-agents"),
+    ("loadingAgents","studio-loading-agents")
 ] %}
 <span data-label="{{ role }}">{{ t.get(key) }}</span>{% endfor %}
 {% for (role, key) in [("up","studio-up"),("down","studio-down"),("remove","studio-remove"),("apply","studio-apply"),("socket","studio-socket"),("field","studio-field"),("empty","studio-empty"),("invalid","studio-invalid-blocks")] %}

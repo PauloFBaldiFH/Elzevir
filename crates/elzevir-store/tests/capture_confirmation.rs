@@ -4,8 +4,11 @@
 
 use elzevir_app::capture_confirmation::{ApprovalTicket, Confirmation, PrepareError};
 use elzevir_app::capture_lookup::{CaptureLookup, IsbnEvidence, LocalCandidates, SourceCandidate};
+use elzevir_app::capture_review::CaptureReview;
 use elzevir_app::capture_selection::{Choice, FieldChoices};
-use elzevir_app::capture_usage::{Event, Operation, Outcome, Profile, ReportedUsage};
+use elzevir_app::capture_usage::{
+    AuditedProposal, Event, Operation, Outcome, Profile, ReportedUsage,
+};
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
 use elzevir_app::staff::{Permission, StaffId};
@@ -35,19 +38,13 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
     (dir, store, db)
 }
 
-fn command(
-    store: &ElzevirStore,
-    id: u8,
-    title: &str,
-    expires: i64,
-    distinct: bool,
-) -> Result<Confirmation, PrepareError> {
+fn review() -> CaptureReview {
     let fields = CaptureFields {
         work_title: Some("unselected source title".into()),
         isbns: vec![ISBN.into()],
         ..Default::default()
     };
-    let review = CaptureLookup {
+    CaptureLookup {
         isbn: ISBN.into(),
         local: LocalCandidates::default(),
         sources: vec![SourceResult {
@@ -65,8 +62,17 @@ fn command(
         }],
     }
     .review_source(fields, 0, 0)
-    .unwrap();
-    review
+    .unwrap()
+}
+
+fn command(
+    store: &ElzevirStore,
+    id: u8,
+    title: &str,
+    expires: i64,
+    distinct: bool,
+) -> Result<Confirmation, PrepareError> {
+    review()
         .match_selection(
             FieldChoices {
                 title: Choice::Replace(title.into()),
@@ -121,6 +127,7 @@ fn concurrent_retry_is_one_creation_and_changed_or_stale_commands_roll_back() {
         .unwrap();
     let audit: serde_json::Value = serde_json::from_str(&payload).unwrap();
     assert_eq!(audit["title"], "Operator");
+    assert!(audit.get("assistance").is_none());
     assert_eq!(audit["isbns"]["Edition"]["Draft"]["origin"], "sru:test");
     assert!(!payload.contains("Family"));
     store
@@ -408,4 +415,233 @@ fn a_failed_audit_commit_is_not_a_receipt_and_replays_stay_blocked_after_restart
             .unwrap(),
         2
     );
+}
+
+fn ticket(store: &ElzevirStore) -> ApprovalTicket {
+    ApprovalTicket {
+        institution: store.capture_institution().unwrap(),
+        actor: ACTOR,
+        review: [3; 16],
+        revision: 1,
+        id: [7; 16],
+        expires: i64::MAX,
+    }
+}
+
+fn proposal(store: &ElzevirStore, operation: Operation, fields: CaptureFields) -> AuditedProposal {
+    let scope = store.capture_institution().unwrap();
+    let authorization = store
+        .audit_capture(
+            ACTOR,
+            scope,
+            Event::Authorized {
+                operation,
+                profile: Profile::new("example", "model"),
+            },
+        )
+        .unwrap();
+    AuditedProposal::record(store, ACTOR, scope, authorization, fields, None).unwrap()
+}
+
+fn photograph(store: &ElzevirStore) -> AuditedProposal {
+    proposal(
+        store,
+        Operation::Photos {
+            images: 1,
+            bytes: 400,
+        },
+        review().photograph,
+    )
+}
+
+fn suggested() -> CaptureFields {
+    CaptureFields {
+        contributions: vec![(
+            elzevir_domain::catalog::AgentKind::Person,
+            "Suggested author".into(),
+        )],
+        ..Default::default()
+    }
+}
+
+fn mixed() -> FieldChoices {
+    FieldChoices {
+        title: Choice::Photograph,
+        contributions: Choice::Suggestion,
+        isbns: Choice::Edition,
+    }
+}
+
+#[test]
+fn selected_origins_link_to_their_exact_exchanges_and_bind_retries() {
+    let (_dir, store, db) = institution();
+    let photo = photograph(&store);
+    let suggestion = proposal(&store, Operation::SuggestGaps, suggested());
+    let review = review();
+    let selection = review
+        .match_selection(mixed(), Some(suggestion.fields()), &store)
+        .unwrap();
+    let prepare = |image| {
+        review
+            .confirm_audited(
+                ticket(&store),
+                mixed(),
+                image,
+                Some(&suggestion),
+                selection.matches().clone(),
+                false,
+            )
+            .unwrap()
+    };
+    let first = prepare(&photo);
+    assert!(first.origins().get("assistance").is_none());
+    let other = prepare(&photograph(&store));
+    assert_ne!(first.fingerprint(), other.fingerprint());
+    let created = store.confirm_capture(ACTOR, first.clone()).unwrap();
+    assert_eq!(store.confirm_capture(ACTOR, first).unwrap(), created);
+    assert!(store.confirm_capture(ACTOR, other).is_err());
+    assert_eq!(counts(&db), (1, 1, 1, 2));
+    let effects: String = db
+        .query_row(
+            "SELECT group_concat(kind, ',' ORDER BY kind) FROM effect_outbox",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        effects,
+        "authorities.reindex_authority,catalog.reindex_instance"
+    );
+    let raw: String = db
+        .query_row(
+            "SELECT command FROM audit_log WHERE kind='catalog.confirm_capture'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(!raw.contains("Suggested author"));
+    assert!(!raw.contains("unselected source title"));
+    let audit: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(audit["title"], "Photograph");
+    assert_eq!(audit["contributions"], "Suggestion");
+    assert_eq!(audit["isbns"]["Edition"]["Draft"]["origin"], "sru:test");
+    assert_eq!(
+        audit["assistance"],
+        serde_json::json!({"Photograph":2,"Suggestion":4})
+    );
+}
+
+#[test]
+fn unselected_proposals_do_not_change_legacy_receipts_or_operator_attribution() {
+    let (_dir, store, db) = institution();
+    let photo = photograph(&store);
+    let suggestion = proposal(&store, Operation::SuggestGaps, suggested());
+    let review = review();
+    let manual = || FieldChoices {
+        title: Choice::Replace("unselected source title".into()),
+        contributions: Choice::Omit,
+        isbns: Choice::Edition,
+    };
+    let selection = review.match_selection(manual(), None, &store).unwrap();
+    let audited = review
+        .confirm_audited(
+            ticket(&store),
+            manual(),
+            &photo,
+            Some(&suggestion),
+            selection.matches().clone(),
+            false,
+        )
+        .unwrap();
+    let original = selection.confirm(ticket(&store), false).unwrap();
+    assert_eq!(audited, original);
+    store.confirm_capture(ACTOR, audited).unwrap();
+    let next = review
+        .match_selection(mixed(), Some(suggestion.fields()), &store)
+        .unwrap();
+    assert!(!next.matches().candidates.is_empty());
+    let mut second = ticket(&store);
+    second.id = [8; 16];
+    let duplicate = |distinct| {
+        review.confirm_audited(
+            second.clone(),
+            FieldChoices {
+                title: Choice::Edition,
+                ..mixed()
+            },
+            &photo,
+            Some(&suggestion),
+            next.matches().clone(),
+            distinct,
+        )
+    };
+    assert!(duplicate(false).is_err());
+    store
+        .confirm_capture(ACTOR, duplicate(true).unwrap())
+        .unwrap();
+    let links: String = db
+        .query_row(
+            "SELECT json_extract(command,'$.assistance') FROM audit_log
+         WHERE kind='catalog.confirm_capture' ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&links).unwrap(),
+        serde_json::json!({"Suggestion":4})
+    );
+}
+
+#[test]
+fn unrelated_evidence_cannot_be_attributed_to_the_operator_or_the_wrong_capability() {
+    let (_dir, store, db) = institution();
+    let photo = photograph(&store);
+    let suggestion = proposal(&store, Operation::SuggestGaps, suggested());
+    let review = review();
+    let selection = review
+        .match_selection(mixed(), Some(suggestion.fields()), &store)
+        .unwrap();
+    let prepare = |ticket, image| {
+        review.confirm_audited(
+            ticket,
+            mixed(),
+            image,
+            Some(&suggestion),
+            selection.matches().clone(),
+            false,
+        )
+    };
+    let mut other = ticket(&store);
+    other.actor = StaffId(2);
+    assert!(prepare(other, &photo).is_err());
+    let mut other = ticket(&store);
+    other.institution[0] ^= 1;
+    assert!(prepare(other, &photo).is_err());
+    let changed = proposal(
+        &store,
+        Operation::Photos {
+            images: 1,
+            bytes: 42,
+        },
+        suggested(),
+    );
+    assert!(prepare(ticket(&store), &changed).is_err());
+    let wrong = proposal(&store, Operation::SuggestGaps, review.photograph.clone());
+    let invalid = prepare(ticket(&store), &wrong).unwrap();
+    assert!(matches!(
+        store.confirm_capture(ACTOR, invalid),
+        Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict))
+    ));
+    let valid = prepare(ticket(&store), &photo).unwrap();
+    db.execute(
+        "UPDATE audit_log SET command=json_set(command,'$.outcome','rejected') WHERE seq=4",
+        [],
+    )
+    .unwrap();
+    assert!(matches!(
+        store.confirm_capture(ACTOR, valid),
+        Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict))
+    ));
+    assert_eq!(counts(&db), (0, 0, 0, 0));
 }
