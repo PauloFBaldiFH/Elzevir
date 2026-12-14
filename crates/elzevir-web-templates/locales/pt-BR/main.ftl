@@ -1938,6 +1938,10 @@ home-pending-notices = { $count ->
     [one] 1 aviso para imprimir
    *[other] { $count } avisos para imprimir
 }
+home-pending-expiring = { $count ->
+    [one] 1 assinatura para renovar
+   *[other] { $count } assinaturas para renovar
+}
 opac-hello = Olá, { $name }!
 opac-signed-in-hint = Você entrou na sua conta de leitor.
 opac-my-account = Minha conta
