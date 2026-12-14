@@ -424,7 +424,8 @@ At `1193d671`, #929 was merged and its required checks had passed. Main
 CI was running. The TUI changes in #241 and the card tests in #942 did
 not share the proposed paths. Incorporated #942 at `6a1b76c3`.
 Rechecked #943, #945 and #946. Waited for #944 at `7af826be` to keep
-vendor purchasing at migration 184 and reverse both steps in the fixtures.
+vendor purchasing at migration 184. Integrated #947 and #948 at `2167dbd7`
+to preserve payment methods at 185 and rewind all three steps in tests.
 
 [Capture settings](../specs/catalog/ai-provider-formats.md#staff-administration-of-capture-profiles)
 let an administrator choose an approved provider and model combination
@@ -437,7 +438,7 @@ not change that selection.
 
 The selection uses the existing writer, staff grants and audit log.
 The new command is internal. Generic command input cannot select a
-provider. Migration 185 adds an institution setting independent of the
+provider. Migration 186 adds an institution setting independent of the
 catalog digest. Existing installations keep the file default until an
 administrator saves. No external probe runs on the settings page.
 

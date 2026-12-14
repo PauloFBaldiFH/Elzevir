@@ -98,6 +98,7 @@ mod label_design_preview;
 mod label_designs;
 mod label_print;
 mod label_print_defaults;
+mod label_ranges;
 mod library_list_adding;
 mod library_lists;
 mod move_search;
@@ -131,6 +132,7 @@ mod patron_recovery;
 mod patron_registration;
 mod patron_sheet;
 mod patrons;
+mod payment_methods;
 mod pill_loans;
 mod print_adjustments;
 mod print_images;
@@ -1370,6 +1372,10 @@ fn suggestion_routes() -> Router<AppState> {
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
+        .route(
+            payment_methods::PAGE,
+            get(payment_methods::show).post(payment_methods::change),
+        )
         .route(
             "/equipe/aquisicao/fornecedores/novo",
             get(vendors::new).post(vendors::add),

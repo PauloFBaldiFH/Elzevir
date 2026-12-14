@@ -71,6 +71,7 @@ mod staff_item_status;
 mod staff_label_batches;
 mod staff_label_designs;
 mod staff_label_print;
+mod staff_label_range;
 mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_patrons;
@@ -196,6 +197,7 @@ pub use staff_label_designs::{
     DesignForm, DesignRow, ElementRow, NumberInput, PartSlot, StaffLabelDesign, StaffLabelDesigns,
 };
 pub use staff_label_print::{StaffLabelPrint, StartPosition};
+pub use staff_label_range::StaffLabelRange;
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,
@@ -245,7 +247,8 @@ pub use staff_subscription_form::{
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_vendors::{
-    ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow, VendorSubscriptions,
+    ContactCard, StaffPaymentMethods, StaffVendor, StaffVendors, VendorForm, VendorRow,
+    VendorSubscriptions,
 };
 
 use std::sync::RwLock;

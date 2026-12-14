@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The acquisitions fields of vendors through the writer (docs/specs/acquisitions/vendors.md,
-//! items 14 to 20, tests 18 to 20).
+//! items 14 to 20, tests 18 to 20), and the list of payment methods (item 18).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -13,7 +13,8 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::currencies::{CurrencyChangeRefusal, CurrencyCommand};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{
-    VendorChangeRefusal, VendorCommand, VendorId, VendorOutput, Vendors, VendorsError,
+    PaymentMethodChange, PaymentMethodId, VendorChangeRefusal, VendorCommand, VendorId,
+    VendorOutput, Vendors, VendorsError,
 };
 use elzevir_domain::acquisitions::amount::DecimalMark;
 use elzevir_domain::acquisitions::currency::{Currency, CurrencyCode, CurrencyState, ExchangeRate};
@@ -65,6 +66,16 @@ fn open(dir: &tempfile::TempDir) -> (ElzevirStore, StaffId) {
             )
             .unwrap()
             .wait()
+            .unwrap();
+    }
+    for name in ["Cartão", " Boleto ", "Pix"] {
+        store
+            .change(
+                staff,
+                VendorCommand::ChangePaymentMethod(PaymentMethodChange::Add {
+                    name: name.to_owned(),
+                }),
+            )
             .unwrap();
     }
     (store, staff)
@@ -283,4 +294,122 @@ fn a_currency_a_vendor_names_is_in_use() {
         "{refused}"
     );
     delete("USD").unwrap();
+}
+
+fn methods(store: &ElzevirStore) -> Vec<(i64, String)> {
+    store
+        .payment_methods()
+        .unwrap()
+        .into_iter()
+        .map(|method| (method.id.0, method.name))
+        .collect()
+}
+
+fn change_method(
+    store: &ElzevirStore,
+    staff: StaffId,
+    change: PaymentMethodChange,
+) -> Result<VendorOutput, VendorsError> {
+    store.change(staff, VendorCommand::ChangePaymentMethod(change))
+}
+
+/// Test 20: the list of payment methods, and what a vendor keeps of it.
+#[test]
+fn payment_methods_are_a_list_the_vendor_keeps_names_of() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let listed = methods(&store);
+    assert_eq!(
+        listed
+            .iter()
+            .map(|(_, name)| name.as_str())
+            .collect::<Vec<_>>(),
+        ["Boleto", "Cartão", "Pix"],
+        "trimmed, by name"
+    );
+    let boleto = PaymentMethodId(listed[0].0);
+    let card = PaymentMethodId(listed[1].0);
+    assert_eq!(
+        refusal(change_method(
+            &store,
+            staff,
+            PaymentMethodChange::Add {
+                name: "cartão".to_owned()
+            }
+        )),
+        VendorChangeRefusal::PaymentMethodTaken
+    );
+    assert_eq!(
+        refusal(change_method(
+            &store,
+            staff,
+            PaymentMethodChange::Add {
+                name: "CARTÃO".to_owned()
+            }
+        )),
+        VendorChangeRefusal::PaymentMethodTaken,
+        "case is ignored beyond ASCII too"
+    );
+    assert_eq!(
+        refusal(change_method(
+            &store,
+            staff,
+            PaymentMethodChange::Add {
+                name: "x".repeat(101)
+            }
+        )),
+        VendorChangeRefusal::BadPaymentMethodName
+    );
+    assert_eq!(
+        refusal(change_method(
+            &store,
+            staff,
+            PaymentMethodChange::Rename {
+                id: card,
+                name: "BOLETO".to_owned()
+            }
+        )),
+        VendorChangeRefusal::PaymentMethodTaken
+    );
+
+    // A vendor names only methods of the list.
+    let mut cheque = full();
+    cheque.purchasing.payment_methods = vec!["Cheque".to_owned()];
+    assert_eq!(
+        refusal(store.change(staff, VendorCommand::Add(cheque))),
+        VendorChangeRefusal::UnlistedPaymentMethod
+    );
+    let mut vendor = full();
+    vendor.purchasing.payment_methods = vec!["Boleto".to_owned()];
+    let (id, version) = saved(store.change(staff, VendorCommand::Add(vendor.clone())));
+
+    // Renaming or removing the method changes no vendor, and the vendor keeps its name.
+    change_method(
+        &store,
+        staff,
+        PaymentMethodChange::Rename {
+            id: boleto,
+            name: "Boleto bancário".to_owned(),
+        },
+    )
+    .unwrap();
+    change_method(&store, staff, PaymentMethodChange::Remove { id: card }).unwrap();
+    assert_eq!(
+        refusal(change_method(
+            &store,
+            staff,
+            PaymentMethodChange::Remove { id: card }
+        )),
+        VendorChangeRefusal::UnknownPaymentMethod
+    );
+    let read = store.vendor(id).unwrap().unwrap();
+    assert_eq!(read.vendor.purchasing.payment_methods, ["Boleto"]);
+    saved(store.change(
+        staff,
+        VendorCommand::Edit {
+            id,
+            row_version: version,
+            vendor,
+        },
+    ));
 }

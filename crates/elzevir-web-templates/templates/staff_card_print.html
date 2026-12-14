@@ -47,7 +47,7 @@
   <fieldset class="label-print-start">
     <legend>{{ t.get("label-print-start") }}</legend>
     <p class="print-hint">{{ t.get("card-print-start-hint") }}</p>
-    <div class="label-print-grid" style="--columns: {{ columns }}">
+    <div class="label-print-grid" data-columns="{{ columns }}">
       {% for position in positions %}<label class="label-print-position{% if position.used %} is-used{% endif %}"><input type="radio" name="inicio" value="{{ position.number }}"{% if position.checked %} checked{% endif %}><span>{{ position.number }}</span></label>{% endfor %}
     </div>
   </fieldset>

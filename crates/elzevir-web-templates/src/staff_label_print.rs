@@ -34,6 +34,11 @@ pub struct StaffLabelPrint<'a> {
     pub fields: Vec<(String, String)>,
     /// Why Items chosen on the spot are too many to print, if they are.
     pub too_many: Option<String>,
+    /// Whether the form offers the CSV (a barcode range has none).
+    pub csv: bool,
+    /// What the form says about what it prints, above the choices: for a barcode range,
+    /// the numbers and that printing reserves none.
+    pub notes: Vec<String>,
     /// The designs offered.
     pub designs: Vec<PrintChoice>,
     /// The labels sheets offered.

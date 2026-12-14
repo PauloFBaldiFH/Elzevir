@@ -99,6 +99,17 @@ pub fn free_barcodes(
     if count == 0 || count > MAX_COPIES {
         return Err(CopiesRefusal::BadCount.into());
     }
+    free_run(source, start, count, rule)
+}
+
+/// `count` free barcodes from `start` on, as [`free_barcodes`] gives them, for a count
+/// already checked.
+pub(crate) fn free_run(
+    source: &dyn ItemGridSource,
+    start: &str,
+    count: usize,
+    rule: &CopiesFormat,
+) -> Result<BarcodeRun, FreeBarcodesError> {
     if rule.lacks_prefix(count) {
         return Err(CopiesRefusal::NoPrefix.into());
     }
