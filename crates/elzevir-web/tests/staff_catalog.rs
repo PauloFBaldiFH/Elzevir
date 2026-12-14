@@ -2100,10 +2100,8 @@ async fn a_batch_of_items_is_refused_cell_by_cell_or_saved_whole() {
     let token = page_token(&app, &ana).await;
     let saved = send(&app, post_json(uri, Some(&ana), Some(&token), batch)).await;
     assert_eq!(saved.status(), StatusCode::OK);
-    assert_eq!(
-        body(saved).await,
-        r#"{"version":2,"ids":[3,501],"barcodes":[null,null]}"#
-    );
+    let answer = r#"{"version":2,"ids":[3,501],"barcodes":[null,null]}"#;
+    assert_eq!(body(saved).await, answer);
 
     let bad = r#"{"version": 1, "rows": [{"barcode": "0001", "home_branch": "1", "policy": "1"}, {"barcode": "0001", "home_branch": "", "policy": "1", "price": "doação"}]}"#;
     let refused = send(&app, post_json(uri, Some(&ana), Some(&token), bad)).await;
