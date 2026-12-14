@@ -2901,6 +2901,7 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-table { margin-top: 8px; }
 .vendor-name { font-weight: 600; font-size: 1rem; }
 .vendor-inactive .vendor-name { color: var(--elzevir-color-muted); }
+.vendor-other-names { display: block; font-weight: 400; font-size: 0.875rem; color: var(--elzevir-color-muted); }
 .vendor-contact-count { color: var(--elzevir-color-muted); white-space: nowrap; }
 .vendors-more { margin: 4px 0 12px; }
 .payment-methods-back { margin: 0 0 8px; }

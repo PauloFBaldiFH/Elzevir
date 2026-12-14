@@ -205,8 +205,21 @@ fn add(address: SocketAddr, session: &str, fields: &[(&str, &str)]) -> String {
     to.split_once('?').unwrap().0.to_owned()
 }
 
-/// The list after adding "Agência Periódicos Sul" (two contacts) and an inactive
-/// "Editora Antiga".
+/// The list filtered by `query` once the acquisitions index holds `expected`: the indexer
+/// follows the outbox about once a second.
+fn indexed(address: SocketAddr, session: &str, query: &str, expected: &str) -> String {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let page = request(address, "GET", &format!("{LIST}?{query}"), session, "");
+        if page.contains(expected) || Instant::now() > deadline {
+            return page;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// The list after adding "Agência Periódicos Sul" (two contacts, other name "Distribuidora
+/// Ação Cultural") and an inactive "Editora Antiga".
 fn the_list_hides_inactive_vendors_and_filters_without_accents(address: SocketAddr, session: &str) {
     let listed = request(address, "GET", LIST, session, "");
     let html = body(&listed);
@@ -218,17 +231,27 @@ fn the_list_hides_inactive_vendors_and_filters_without_accents(address: SocketAd
     );
     let with_inactive = request(address, "GET", &format!("{LIST}?inativos=1"), session, "");
     assert!(body(&with_inactive).contains("Editora Antiga"));
-    let filtered = request(
+    assert!(
+        html.contains("Also Distribuidora Ação Cultural"),
+        "the other names under the name: {html}"
+    );
+    // The box searches the acquisitions index by every word typed (item 24).
+    let filtered = indexed(
         address,
-        "GET",
-        &format!("{LIST}?nome=AGENCIA&inativos=1"),
         session,
-        "",
+        "nome=AGENCIA&inativos=1",
+        "1 of 2 vendors",
     );
     let html = body(&filtered);
     assert!(html.contains("Agência Periódicos Sul"), "{html}");
     assert!(!html.contains("Editora Antiga"), "{html}");
     assert!(html.contains("1 of 2 vendors"), "{html}");
+    let other = indexed(address, session, "nome=cultural+acao", "1 of 1 vendor");
+    assert!(body(&other).contains("Agência Periódicos Sul"), "{other}");
+    let inactive = indexed(address, session, "nome=antiga", "0 of 1 vendor");
+    assert!(!body(&inactive).contains("Editora Antiga"), "{inactive}");
+    let none = indexed(address, session, "nome=agencia+antiga&inativos=1", "0 of 2");
+    assert!(body(&none).contains("0 of 2 vendors"), "{none}");
 }
 
 #[test]
@@ -256,6 +279,7 @@ fn vendors_are_added_listed_filtered_changed_and_deleted() {
             ("contact-2-name", "Bruno Lima"),
             ("contact-2-phone", "(11) 5555-0100"),
             ("contact-3-name", ""),
+            ("other-1", "Distribuidora Ação Cultural"),
         ],
     );
     let shown = request(address, "GET", &format!("{page}?salvo=1"), &session, "");

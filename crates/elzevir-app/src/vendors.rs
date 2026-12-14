@@ -298,6 +298,8 @@ pub struct VendorLine {
     pub active: bool,
     /// How many contacts it has.
     pub contacts: u32,
+    /// Its other names, in their order (item 24).
+    pub other_names: Vec<String>,
 }
 
 /// The vendors, read and changed.

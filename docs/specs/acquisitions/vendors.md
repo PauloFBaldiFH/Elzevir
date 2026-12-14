@@ -72,7 +72,7 @@ The vendor's page (item 10) shows these fields in two groups below the name, "Ad
 
 ### Search (11.2c)
 
-24. **Finding a vendor.** Vendors are documents of their own in the acquisitions index beside the suggestions ([suggestions](suggestions.md), item 25), kept by the same effect outbox, holding the vendor's name, its other names and whether it is active. The vendor list's box (item 9) finds a vendor by every word typed, each a word of its name or of one of its other names, with the catalog's word rules (accents and case ignored), as Koha's vendor list searches `name` and `aliases.alias`; the list keeps its order by name. Renaming a vendor or changing its other names updates its document in the same way as a suggestion's.
+24. **Finding a vendor.** Vendors are documents of their own in the acquisitions index beside the suggestions ([suggestions](suggestions.md), item 25), kept by the same effect outbox, holding the vendor's name, its other names and whether it is active. The vendor list's box (item 9) finds a vendor by every word typed, each a word of its name or of one of its other names, with the catalog's word rules (accents and case ignored), as Koha's vendor list searches `name` and `aliases.alias`; the list keeps its order by name. Renaming a vendor or changing its other names updates its document in the same way as a suggestion's. The list shows each vendor's other names under its name, so a vendor found by one of them is recognized.
 
 ### The switch of the acquisitions fields (11.2d)
 

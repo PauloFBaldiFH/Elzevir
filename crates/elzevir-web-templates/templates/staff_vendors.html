@@ -35,7 +35,7 @@
   <tbody>
   {% for row in rows %}
   <tr{% if !row.active %} class="vendor-inactive"{% endif %}>
-    <th scope="row"><a class="currency-link vendor-name" href="{{ row.href }}">{{ row.name }}</a></th>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.href }}">{{ row.name }}</a>{% if !row.other_names.is_empty() %}<span class="vendor-other-names">{{ row.other_names }}</span>{% endif %}</th>
     <td>{% if row.active %}<span class="currency-state state-active">{{ t.get("vendors-active") }}</span>{% else %}<span class="currency-state state-archived">{{ t.get("vendors-inactive") }}</span>{% endif %}</td>
     <td class="vendor-contact-count">{{ row.contacts }}</td>
   </tr>

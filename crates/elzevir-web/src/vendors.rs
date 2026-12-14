@@ -2,14 +2,16 @@
 //! The staff pages of the vendor registry (docs/specs/acquisitions/vendors.md, items 9 and
 //! 10, with the acquisitions fields of items 14 to 20).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::acquisition_search::AcquisitionIndex;
 use elzevir_app::authority_duplicates::folded;
+use elzevir_app::search::SearchError;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscription_search::SubscriptionQuery;
 use elzevir_app::vendors::{
@@ -81,14 +83,49 @@ pub(crate) struct ListParams {
     apagado: Option<String>,
 }
 
-/// The lines shown: active ones unless `inactive`, whose name holds `filter` without
-/// regard to case or accents.
-fn shown<'a>(lines: &'a [VendorLine], filter: &str, inactive: bool) -> Vec<&'a VendorLine> {
-    let wanted = folded(filter);
+/// Which vendors the box asks for: every one, the ones the acquisitions index found by
+/// every word typed (item 24), or, without the index, the ones whose name or other name
+/// holds the text.
+enum Wanted {
+    Every,
+    Found(BTreeSet<VendorId>),
+    Holding(String),
+}
+
+impl Wanted {
+    fn takes(&self, line: &VendorLine) -> bool {
+        match self {
+            Self::Every => true,
+            Self::Found(ids) => ids.contains(&line.id),
+            Self::Holding(text) => std::iter::once(&line.name)
+                .chain(&line.other_names)
+                .any(|name| folded(name).contains(text.as_str())),
+        }
+    }
+}
+
+/// What the box asks for, searching the index when there is one.
+fn wanted(
+    index: Option<&dyn AcquisitionIndex>,
+    filter: &str,
+    inactive: bool,
+) -> Result<Wanted, SearchError> {
+    if filter.trim().is_empty() {
+        return Ok(Wanted::Every);
+    }
+    Ok(match index {
+        Some(index) => Wanted::Found(index.find_vendors(filter, inactive)?.into_iter().collect()),
+        None => Wanted::Holding(folded(filter)),
+    })
+}
+
+/// The lines shown, in the list's order by name: active ones unless `inactive`, that the
+/// box asks for.
+fn shown<'a>(lines: &'a [VendorLine], wanted: &Wanted, inactive: bool) -> Vec<&'a VendorLine> {
     lines
         .iter()
         .filter(|line| inactive || line.active)
-        .filter(|line| wanted.is_empty() || folded(&line.name).contains(&wanted))
+        .filter(|line| wanted.takes(line))
         .collect()
 }
 
@@ -102,13 +139,19 @@ pub(crate) async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Ok(Ok(lines)) = tokio::task::spawn_blocking(move || vendors.vendors()).await else {
+    let inactive = params.inativos.is_some();
+    let filter = params.nome.chars().take(200).collect::<String>();
+    let index = state.acquisitions.clone();
+    let typed = filter.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let wanted = wanted(index.as_deref(), &typed, inactive).ok()?;
+        Some((vendors.vendors().ok()?, wanted))
+    });
+    let Ok(Some((lines, wanted))) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let inactive = params.inativos.is_some();
-    let filter = params.nome.chars().take(200).collect::<String>();
-    let rows: Vec<VendorRow> = shown(&lines, &filter, inactive)
+    let rows: Vec<VendorRow> = shown(&lines, &wanted, inactive)
         .into_iter()
         .map(|line| VendorRow {
             href: page_of(line.id),
@@ -118,6 +161,11 @@ pub(crate) async fn list(
                 "vendors-contact-count",
                 &[("count", u64::from(line.contacts))],
             ),
+            other_names: if line.other_names.is_empty() {
+                String::new()
+            } else {
+                t.get_with("vendors-other-names", "names", &line.other_names.join(", "))
+            },
         })
         .collect();
     let total = lines.iter().filter(|line| inactive || line.active).count();
@@ -917,15 +965,30 @@ mod tests {
             name: name.to_owned(),
             active,
             contacts: 0,
+            other_names: Vec::new(),
         };
         let lines = [
             line(1, "Agência Periódicos Sul", true),
-            line(2, "Editora Norte", true),
+            VendorLine {
+                other_names: vec!["Distribuidora Ação".to_owned()],
+                ..line(2, "Editora Norte", true)
+            },
             line(3, "Agencia Antiga", false),
         ];
-        let ids = |shown: Vec<&VendorLine>| shown.iter().map(|line| line.id.0).collect::<Vec<_>>();
-        assert_eq!(ids(shown(&lines, "agencia", false)), [1]);
-        assert_eq!(ids(shown(&lines, "AGÊNCIA", true)), [1, 3]);
-        assert_eq!(ids(shown(&lines, "", false)), [1, 2]);
+        let ids = |text: &str, inactive: bool| {
+            let wanted = wanted(None, text, inactive).unwrap();
+            shown(&lines, &wanted, inactive)
+                .iter()
+                .map(|line| line.id.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids("agencia", false), [1]);
+        assert_eq!(ids("AGÊNCIA", true), [1, 3]);
+        assert_eq!(ids("", false), [1, 2]);
+        assert_eq!(ids("acao", false), [2]);
+        // Found by the index: its ids, kept in the list's order.
+        let found = Wanted::Found(BTreeSet::from([VendorId(3), VendorId(1)]));
+        let order: Vec<i64> = shown(&lines, &found, true).iter().map(|l| l.id.0).collect();
+        assert_eq!(order, [1, 3]);
     }
 }
