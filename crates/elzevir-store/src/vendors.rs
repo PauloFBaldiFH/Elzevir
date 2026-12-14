@@ -18,7 +18,7 @@ use elzevir_app::vendors::{
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::acquisitions::vendor::{Contact, Vendor};
+use elzevir_domain::acquisitions::vendor::{Contact, Vendor, VendorRefusal};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -323,6 +323,34 @@ fn read_payment_methods(connection: &Connection) -> Result<Vec<PaymentMethod>, r
             })
         })?
         .collect()
+}
+
+/// Replaces the acquisitions fields and lists of vendor `id`, checked against its name,
+/// and moves its version on (item 25: the switch fills an earlier vendor's empty fields).
+pub(crate) fn replace_purchasing(
+    connection: &Connection,
+    id: VendorId,
+    purchasing: &Purchasing,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let name: String = connection
+        .query_row("SELECT name FROM vendors WHERE id = ?1", [id.0], |row| {
+            row.get(0)
+        })
+        .map_err(storage)?;
+    let purchasing = purchasing.clone().checked(&name).map_err(|refusal| {
+        refused(VendorChangeRefusal::Invalid(VendorRefusal::Purchasing(
+            refusal,
+        )))
+    })?;
+    check_currencies(connection, &purchasing, Some(id))?;
+    for table in [
+        "DELETE FROM vendor_payment_methods WHERE vendor_id = ?1",
+        "DELETE FROM vendor_other_names WHERE vendor_id = ?1",
+        "UPDATE vendors SET row_version = row_version + 1 WHERE id = ?1",
+    ] {
+        connection.execute(table, [id.0]).map_err(storage)?;
+    }
+    write_purchasing(connection, id, &purchasing)
 }
 
 /// Writes the acquisitions fields of a vendor whose row exists, and its lists, which the

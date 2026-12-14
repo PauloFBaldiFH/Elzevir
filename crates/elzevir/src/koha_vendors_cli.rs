@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The vendors of `migrate-koha` and `switch-from-koha`
-//! (docs/specs/acquisitions/vendors.md, item 13).
+//! (docs/specs/acquisitions/vendors.md, items 13 and 25).
 
 use std::fmt::Write as _;
 
@@ -18,6 +18,15 @@ pub(crate) struct VendorsDone {
     pub(crate) contacts: usize,
     /// Vendors an earlier switch brought, left as they are.
     pub(crate) again: usize,
+    /// Of those, vendors whose empty acquisitions fields Koha filled (item 25).
+    pub(crate) filled: usize,
+    /// Koha contacts with a fax or acquisitions flags of those vendors, whose contacts
+    /// stayed as they were.
+    pub(crate) contacts_kept: usize,
+    /// Currency names the currency switch did not keep, or kept archived, left empty.
+    pub(crate) currencies_left: usize,
+    /// Payment methods added to the library's list.
+    pub(crate) methods_added: usize,
 }
 
 /// The vendors, one command each, before the serial subscriptions that name them.
@@ -36,11 +45,15 @@ pub(crate) fn migrate(
             .map_err(|e| e.to_string())?
             .wait()
             .map_err(|e| e.to_string())?;
-        let WriteOutput::Vendors(VendorOutput::Switched { again, .. }) = answer else {
+        let WriteOutput::Vendors(VendorOutput::Switched { again, fitted, .. }) = answer else {
             return Err("unexpected answer from the store".to_owned());
         };
+        done.currencies_left += fitted.currencies_left;
+        done.methods_added += fitted.methods_added;
         if again {
             done.again += 1;
+            done.filled += usize::from(fitted.filled);
+            done.contacts_kept += fitted.contacts_kept;
         } else {
             done.vendors += 1;
             done.contacts += contacts;
@@ -55,6 +68,77 @@ fn numbers(ids: impl IntoIterator<Item = u64>) -> String {
         .map(|id| id.to_string())
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// The counts of the acquisitions fields (item 25), before the registry's.
+fn acquisitions_counts(done: &VendorsDone, read: &VendorsRead) -> Vec<(usize, &'static str)> {
+    let fitted = &read.purchasing;
+    vec![
+        (
+            done.filled,
+            "vendors already here whose empty acquisitions fields were filled",
+        ),
+        (
+            done.contacts_kept,
+            "contacts with a fax or acquisitions flags of vendors already here, contacts kept as they were",
+        ),
+        (
+            done.currencies_left,
+            "list or invoice currencies the currency switch did not bring or archived, left empty",
+        ),
+        (done.methods_added, "payment methods added to the list"),
+        (
+            fitted.texts_cut,
+            "addresses, phones, websites, account numbers and types cut to their limit",
+        ),
+        (
+            fitted.tax_rates_left,
+            "tax rates over 99.99% or unreadable, left empty",
+        ),
+        (
+            fitted.discounts_left,
+            "negative or unreadable discounts, left empty",
+        ),
+        (
+            fitted.delivery_left,
+            "delivery times outside 0 to 999 days, left empty",
+        ),
+        (
+            fitted.methods_unknown,
+            "payment method codes without a VENDOR_PAYMENT_METHOD value, brought as written",
+        ),
+        (fitted.methods_cut, "payment methods cut to 100 characters"),
+        (
+            fitted.methods_over,
+            "payment methods after a vendor's 50th, left off",
+        ),
+        (
+            fitted.aliases_left,
+            "aliases empty or equal to the name or to an earlier alias, left off",
+        ),
+        (fitted.aliases_cut, "aliases cut to 200 characters"),
+        (
+            fitted.aliases_over,
+            "aliases after a vendor's 50th, left off",
+        ),
+        (
+            fitted.aliases_orphan,
+            "aliases whose vendor is not in the dump, left out",
+        ),
+        (fitted.gstreg, "vendors with gstreg set, not brought"),
+        (
+            fitted.external_ids,
+            "vendors with an external_id, not brought",
+        ),
+        (
+            read.acquisitions_flags_left,
+            "orders or acquisitions claims flags of contacts without a valid address, left off",
+        ),
+        (
+            read.acquisitions_primaries_left,
+            "second contacts primary for acquisitions, flag left off",
+        ),
+    ]
 }
 
 /// The report: counts, and the Koha numbers of the vendors that need a look. A
@@ -89,17 +173,9 @@ pub(crate) fn report(done: &VendorsDone, read: &VendorsRead) -> String {
             read.contacts_orphan,
             "contacts whose vendor is not in the dump, left out",
         ),
-        (
-            read.vendors_later,
-            "vendors with addresses, phone, website, prices or other acquisitions fields, kept from task 11.2 on",
-        ),
-        (
-            read.contacts_later,
-            "contacts with a fax or acquisitions flags, kept from task 11.2 on",
-        ),
     ];
     // Writing to a String cannot fail.
-    for (count, what) in counts {
+    for (count, what) in acquisitions_counts(done, read).into_iter().chain(counts) {
         if count > 0 {
             writeln!(text, "{what}: {count}").unwrap_or_default();
         }
@@ -127,6 +203,8 @@ pub(crate) fn report(done: &VendorsDone, read: &VendorsRead) -> String {
 mod tests {
     use std::collections::BTreeMap;
 
+    use elzevir_app::koha_migration::PurchasingRead;
+
     use super::*;
 
     #[test]
@@ -135,19 +213,27 @@ mod tests {
             vendors: 3,
             contacts: 7,
             again: 1,
+            filled: 1,
+            methods_added: 2,
+            ..VendorsDone::default()
         };
         let read = VendorsRead {
             nameless: vec![4, 9],
             emails_left: BTreeMap::from([(2, 2), (5, 1)]),
             claims_left: 1,
-            contacts_later: 2,
+            purchasing: PurchasingRead {
+                aliases_left: 2,
+                ..PurchasingRead::default()
+            },
             ..VendorsRead::default()
         };
         assert_eq!(
             report(&done, &read),
             "vendors: 3 brought with 7 contacts, 1 already here\n\
+             vendors already here whose empty acquisitions fields were filled: 1\n\
+             payment methods added to the list: 2\n\
+             aliases empty or equal to the name or to an earlier alias, left off: 2\n\
              contacts receiving serial claims without a valid address, flag left off: 1\n\
-             contacts with a fax or acquisitions flags, kept from task 11.2 on: 2\n\
              contact addresses not accepted, left off: 3, of vendors 2, 5\n\
              vendors without a name, left out: 4, 9\n"
         );
