@@ -100,7 +100,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             };
             let (next, touched) = receiving.change(&run)?;
             let arriving =
-                serial_item_making::arriving(connection, &items.blocks, changes, added.as_ref())?;
+                serial_item_making::arriving(connection, items, changes, added.as_ref())?;
             // Koha's form creates its new issue after the listed ones (`serials-edit.pl`).
             let added = added.as_ref().map(|edit| receiving.add(edit)).transpose()?;
             for instance in touched {

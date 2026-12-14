@@ -2056,11 +2056,16 @@ class ItemGridElement extends HTMLElement {
   }
 
   // The free barcodes from the typed one on, from the server, so the grid never saves a
-  // taken one (item-batches.md, items 35 and 36); null after telling why there are none.
+  // taken one (item-batches.md, items 35 and 36), counted by the library's format with the
+  // new rows' home branch, which they copy from the last row (automatic-barcodes.md,
+  // items 12 and 15); null after telling why there are none.
   async freeBarcodes(start, count) {
+    const home = this.columns.findIndex((column) => column.name === "home_branch");
+    const last = this.body.rows[this.body.rows.length - 1];
+    const branch = home >= 0 && last ? this.value(this.cells(last)[home]) : "";
     let response;
     try {
-      const query = new URLSearchParams({ de: start, quantos: String(count) });
+      const query = new URLSearchParams({ de: start, quantos: String(count), biblioteca: branch });
       response = await fetch(`${this.dataset.barcodes}?${query}`, { credentials: "same-origin" });
     } catch {
       this.alert(this.dataset.failed);

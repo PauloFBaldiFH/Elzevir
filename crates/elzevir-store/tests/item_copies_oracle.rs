@@ -14,8 +14,8 @@ use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::{ImportOptions, import_marc21};
-use elzevir_app::item_copies::{CopiesRefusal, FreeBarcodesError, free_barcodes};
-use elzevir_domain::barcode::{BarcodeRunRefusal, next_barcode};
+use elzevir_app::item_copies::{CopiesFormat, CopiesRefusal, FreeBarcodesError, free_barcodes};
+use elzevir_domain::barcode::{AutoBarcode, BarcodeRunRefusal, next_barcode};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -168,6 +168,15 @@ fn the_next_barcode_and_copy_number_are_koha_s() {
     }
 }
 
+/// The format the oracle's copy used (its recorded `autoBarcode` is `incremental`).
+fn incremental() -> CopiesFormat {
+    CopiesFormat {
+        format: AutoBarcode::Incremental,
+        today: jiff::civil::date(2026, 12, 12),
+        prefix: None,
+    }
+}
+
 #[test]
 fn several_copies_get_koha_s_barcodes() {
     let runs = runs();
@@ -177,7 +186,7 @@ fn several_copies_get_koha_s_barcodes() {
     let store = library(&dir, &taken);
     for run in &runs {
         let name = &run.name;
-        let ours = free_barcodes(&store, &run.start, run.count);
+        let ours = free_barcodes(&store, &run.start, run.count, &incremental());
         if let Some(error) = &run.error {
             assert_eq!(error, "no_next_barcode", "{name}");
             assert_eq!(

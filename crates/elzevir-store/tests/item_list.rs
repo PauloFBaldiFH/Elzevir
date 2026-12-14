@@ -451,8 +451,13 @@ fn a_list_finds_its_items_by_barcode_in_any_case_or_by_number() {
 
 #[test]
 fn the_free_barcodes_of_several_copies_pass_over_the_taken_ones() {
-    use elzevir_app::item_copies::{CopiesRefusal, FreeBarcodesError, free_barcodes};
-    use elzevir_domain::barcode::BarcodeRunRefusal;
+    use elzevir_app::item_copies::{CopiesFormat, CopiesRefusal, FreeBarcodesError, free_barcodes};
+    use elzevir_domain::barcode::{AutoBarcode, BarcodeRunRefusal};
+    let incremental = || CopiesFormat {
+        format: AutoBarcode::Incremental,
+        today: jiff::civil::date(2026, 12, 14),
+        prefix: None,
+    };
     let dir = tempfile::tempdir().unwrap();
     let store = imported(&dir);
     let [(first, _), (second, _), (third, _)] = three_items(&store);
@@ -466,15 +471,15 @@ fn the_free_barcodes_of_several_copies_pass_over_the_taken_ones() {
     }
     // Docs/specs/catalog/item-batches.md, edge case 13: a barcode taken in another case is
     // taken too, and `_` in the head is no wildcard (`AB_0100` does not take `ABC0100`).
-    let run = free_barcodes(&store, "ABC0099", 4).unwrap();
+    let run = free_barcodes(&store, "ABC0099", 4, &incremental()).unwrap();
     assert_eq!(run.barcodes, ["ABC0099", "ABC0100", "ABC0102", "ABC0104"]);
     assert_eq!(run.skipped, 2);
-    let run = free_barcodes(&store, "AB_0100", 1).unwrap();
+    let run = free_barcodes(&store, "AB_0100", 1, &incremental()).unwrap();
     assert_eq!(run.barcodes, ["AB_0101"]);
     assert_eq!(run.skipped, 1);
     // Edge case 14.
     assert_eq!(
-        free_barcodes(&store, "ABC", 2),
+        free_barcodes(&store, "ABC", 2, &incremental()),
         Err(FreeBarcodesError::Refused(CopiesRefusal::Run(
             BarcodeRunRefusal::NoNumber
         )))

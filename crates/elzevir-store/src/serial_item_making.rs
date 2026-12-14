@@ -5,9 +5,11 @@
 
 use elzevir_app::catalog::{ItemData, ItemNotes, ItemStatus};
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::item_copies::CopiesFormat;
 use elzevir_app::serial_issues::{IssueAction, IssueChange, IssueId, IssueRefusal};
 use elzevir_app::serial_items::{
-    IssueItems, ItemsFor, ItemsProblem, ItemsReasons, MadeItems, TakenBarcode, copy_barcodes,
+    IssueItems, ItemsFor, ItemsProblem, ItemsReasons, MadeItems, ReceivedItems, TakenBarcode,
+    copy_barcodes,
 };
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::AutomaticRefusal;
@@ -59,10 +61,11 @@ fn after(block: &IssueItems, changes: &[IssueChange], added: Option<&IssueEdit>)
 /// block refuses the change (item 22.3).
 pub(crate) fn arriving<'b>(
     connection: &Connection,
-    blocks: &'b [IssueItems],
+    items: &'b ReceivedItems,
     changes: &[IssueChange],
     added: Option<&IssueEdit>,
 ) -> Result<Vec<&'b IssueItems>, Failed> {
+    let blocks = &items.blocks;
     let mut arriving = Vec::new();
     let mut refused = Vec::new();
     for (position, block) in blocks.iter().enumerate() {
@@ -74,7 +77,11 @@ pub(crate) fn arriving<'b>(
         match after(block, changes, added) {
             After::Unlisted => problems.push(ItemsProblem::NotListed),
             After::State(IssueState::Arrived) => {
-                problems.extend(block.problems());
+                problems.extend(block.problems(&copies_rule(
+                    connection,
+                    block,
+                    items.auto_barcode,
+                )?));
                 check_places(connection, &block.fields, |column, problem| {
                     problems.push(ItemsProblem::Place { column, problem });
                 })
@@ -134,7 +141,12 @@ pub(crate) fn make(
             continue;
         }
         let barcodes = match block.barcode() {
-            Some(first) => copy_barcodes(Some(first.to_owned()), block.copies),
+            Some(first) => {
+                let rule = copies_rule(connection, block, auto_barcode)?;
+                copy_barcodes(Some(first.to_owned()), block.copies, |barcode| {
+                    rule.next(barcode)
+                })
+            }
             None => automatic_copies(connection, block, &mut run)?,
         };
         for barcode in barcodes {
@@ -161,6 +173,20 @@ pub(crate) fn make(
         crate::catalog::record_changed(tx, instance).map_err(storage)?;
     }
     Ok(made)
+}
+
+/// How `block`'s copies count on from a typed barcode: the library's format on the day
+/// they arrive, with the block's home branch prefix (automatic-barcodes.md, item 12).
+fn copies_rule(
+    connection: &Connection,
+    block: &IssueItems,
+    format: AutoBarcode,
+) -> Result<CopiesFormat, Failed> {
+    Ok(CopiesFormat {
+        format,
+        today: block.acquired_on,
+        prefix: barcode_prefix(connection, block.fields.home_branch).map_err(storage)?,
+    })
 }
 
 /// The automatic barcodes of `block`'s copies, typed none (automatic-barcodes.md,

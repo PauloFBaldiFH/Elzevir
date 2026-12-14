@@ -146,7 +146,8 @@ fn a_prefix_is_a_few_ascii_letters_or_digits() {
 #[test]
 fn copies_count_on_by_the_format() {
     let centro = prefix("CENTRO");
-    let next = |format, barcode| next_in_format(format, barcode, Some(&centro));
+    let today = date(2026, 12, 12);
+    let next = |format, barcode| next_in_format(format, barcode, today, Some(&centro));
     // The default rule for off and incremental.
     assert_eq!(
         next(AutoBarcode::Off, "ABC0099").as_deref(),
@@ -197,7 +198,7 @@ fn copies_count_on_by_the_format() {
         Some("CENTRO12346")
     );
     assert_eq!(
-        next_in_format(AutoBarcode::BranchYearMonth, "26120001", None).as_deref(),
+        next_in_format(AutoBarcode::BranchYearMonth, "26120001", today, None).as_deref(),
         Some("26120002")
     );
     assert_eq!(next(AutoBarcode::BranchYearMonth, "ABC0099"), None);
@@ -210,6 +211,27 @@ fn copies_count_on_by_the_format() {
     assert_eq!(next(AutoBarcode::Ean13, "9999999999994"), None);
 }
 
+#[test]
+fn after_zero_comes_the_first_barcode_of_the_format() {
+    // Koha reads "0" as no barcode and starts the format (recorded on the oracle,
+    // item-batches.md, item 35): the branch format's copies take the home branch prefix.
+    let today = date(2026, 12, 12);
+    let centro = prefix("CENTRO");
+    let next = |format| next_in_format(format, "0", today, Some(&centro));
+    assert_eq!(next(AutoBarcode::Off).as_deref(), Some("0000001"));
+    assert_eq!(next(AutoBarcode::Annual).as_deref(), Some("2026-0001"));
+    assert_eq!(
+        next(AutoBarcode::BranchYearMonth).as_deref(),
+        Some("CENTRO26120001")
+    );
+    assert_eq!(
+        next_in_format(AutoBarcode::BranchYearMonth, "0", today, None).as_deref(),
+        Some("26120001")
+    );
+    // How Koha's EAN-13 starts from "0" is recorded by the proof (part d6).
+    assert_eq!(next(AutoBarcode::Ean13), None);
+}
+
 proptest! {
     #[test]
     fn every_ean13_given_is_valid_and_follows(body in 0u64..999_999_999_999) {
@@ -218,7 +240,7 @@ proptest! {
         let next = next_ean13([highest.as_str()]).unwrap();
         prop_assert!(is_ean13(&next));
         prop_assert_eq!(next.get(..12).unwrap().parse::<u64>().unwrap(), body + 1);
-        prop_assert_eq!(next_in_format(AutoBarcode::Ean13, &highest, None), Some(next));
+        prop_assert_eq!(next_in_format(AutoBarcode::Ean13, &highest, date(2026, 12, 12), None), Some(next));
     }
 
     #[test]

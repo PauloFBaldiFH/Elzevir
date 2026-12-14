@@ -220,25 +220,32 @@ fn with_check_digit(body: &str) -> String {
     format!("{body}{}", ean13_check_digit(&digits))
 }
 
-/// The barcode after `barcode` in a run of copies, by `format`'s rule (item 12), with
-/// `prefix` the new copies' home branch prefix for the branch format. `None` when the
-/// format cannot continue `barcode`.
+/// The barcode after `barcode` in a run of copies made on `today`, by `format`'s rule
+/// (item 12), with `prefix` the new copies' home branch prefix for the branch format.
+/// After `0` comes the format's first barcode, as Koha reads `0` as no barcode. `None`
+/// when the format cannot continue `barcode`.
 ///
 /// Koha: `C4::Barcodes::next_value` with a barcode, as `C4::Barcodes::annual`,
-/// `C4::Barcodes::hbyymmincr` and `C4::Barcodes::EAN13` parse it; the home branch code is
-/// put before the branch format's copies by `cataloguing/additem.pl`.
+/// `C4::Barcodes::hbyymmincr` and `C4::Barcodes::EAN13` parse it, and their `initial`
+/// for `0`; the home branch code is put before the branch format's copies by
+/// `cataloguing/additem.pl`.
 #[must_use]
 pub fn next_in_format(
     format: AutoBarcode,
     barcode: &str,
+    today: Date,
     prefix: Option<&BarcodePrefix>,
 ) -> Option<String> {
+    let prefix = prefix.map_or("", BarcodePrefix::as_str);
+    // Koha checks the whole barcode for truth before parsing it (`unless ($max)`); the
+    // initial values were recorded on the oracle (item-batches.md, item 35).
+    let first = barcode == "0";
     match format {
         AutoBarcode::Off | AutoBarcode::Incremental => next_barcode(barcode),
+        AutoBarcode::Annual if first => Some(format!("{:04}-0001", today.year())),
         AutoBarcode::Annual => next_annual_copy(barcode),
-        AutoBarcode::BranchYearMonth => {
-            next_branch_copy(barcode, prefix.map_or("", BarcodePrefix::as_str))
-        }
+        AutoBarcode::BranchYearMonth if first => Some(format!("{prefix}{}0001", year_month(today))),
+        AutoBarcode::BranchYearMonth => next_branch_copy(barcode, prefix),
         AutoBarcode::Ean13 => next_ean13_copy(barcode),
     }
 }
