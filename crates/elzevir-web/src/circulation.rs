@@ -424,23 +424,20 @@ pub(crate) async fn record(
 }
 
 /// The record's links that depend on what the operator may do: edit the patron, suggest a
-/// purchase for them, and add them to a card batch
-/// (docs/specs/circulation/patron-cards.md, item 35).
-fn record_links(
-    state: &AppState,
-    session: &ActiveSession,
-    id: PatronId,
-) -> (Option<String>, Option<String>, Option<String>) {
-    (
+/// purchase for them, add them to a card batch and print their card through the print
+/// form (docs/specs/circulation/patron-cards.md, items 35 and 40).
+fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Option<String>; 4] {
+    let keeps = crate::card_batches::keeps_card_batches(state, session);
+    [
         session
             .identity
             .can(Permission::Patrons)
             .then(|| format!("/equipe/leitores/{}/editar", id.0)),
         crate::staff_bar::works_suggestions(state, session)
             .then(|| format!("/equipe/aquisicao/sugestoes/nova?leitor={}", id.0)),
-        crate::card_batches::keeps_card_batches(state, session)
-            .then(|| crate::card_batch_ways::choose_url([id.0])),
-    )
+        keeps.then(|| crate::card_batch_ways::choose_url([id.0])),
+        keeps.then(|| crate::card_print::listed_url([id.0])),
+    ]
 }
 
 pub(crate) async fn page(
@@ -504,7 +501,7 @@ pub(crate) async fn page(
         .fields
         .expires
         .is_some_and(|expires| is_expired(expires, day));
-    let (edit_url, suggest_url, card_batch_url) = record_links(state, session, id);
+    let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let mut response = render(&StaffPatron {
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
@@ -514,6 +511,7 @@ pub(crate) async fn page(
         edit_url,
         suggest_url,
         card_batch_url,
+        card_print_url,
         id: id.0,
         csrf: &session.csrf,
         restrictions: restriction_rows(t, &suspended),

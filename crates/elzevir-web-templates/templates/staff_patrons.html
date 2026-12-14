@@ -17,6 +17,7 @@
   <p class="muted" role="status">{{ t.get_numbers("patrons-found", [("count", rows.len() as u64)]) }}</p>
   <a class="patron-cards" href="/equipe/leitores/carteirinhas?{% for row in rows %}{% if !loop.first %}&amp;{% endif %}leitor={{ row.id }}{% endfor %}" download>{{ t.get("patron-cards-print") }}</a>
   {% if let Some(url) = card_batch_url %}<a class="patron-card-batch" href="{{ url }}">{{ t.get("card-batch-add-to") }}</a>{% endif %}
+  {% if let Some(url) = card_print_url %}<a class="patron-card-print" href="{{ url }}">{{ t.get("card-print-open") }}</a>{% endif %}
   {% include "zoom_toggle.html" %}
 </div>
 {# Contact, address, CPF and titles stay on the record, where opening it is audited (§24.6). #}

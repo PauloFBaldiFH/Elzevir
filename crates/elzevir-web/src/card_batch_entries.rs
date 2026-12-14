@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::post;
 use axum::{Form, Router};
 use elzevir_app::card_batches::{
@@ -223,8 +223,40 @@ fn removed_notice(t: &I18n, changed: CardBatchChanged, duplicates: bool) -> Noti
     }
 }
 
-/// `POST /equipe/etiquetas/lotes/carteirinhas/{id}/entradas`: removes the checked entries,
-/// removes the repeated ones, or moves the checked ones one place up or down (item 36).
+/// Opens the print form with the patrons of the checked entries of page `page`, in batch
+/// order (item 40); with none checked, the page says to check some first.
+async fn print_checked(
+    state: &AppState,
+    session: &ActiveSession,
+    batches: Arc<dyn CardBatches>,
+    id: CardBatchId,
+    page: usize,
+    entries: &BTreeSet<CardEntryId>,
+) -> Response {
+    let shown = match read(Arc::clone(&batches), id, page).await {
+        Ok(shown) => shown,
+        Err(response) => return *response,
+    };
+    let patrons: Vec<i64> = shown
+        .entries
+        .iter()
+        .filter(|entry| entries.contains(&entry.entry))
+        .map(|entry| entry.patron.0)
+        .collect();
+    if patrons.is_empty() {
+        let notice = refused(state.inner.i18n.get("label-batches-error-nothing"));
+        let shown = Shown {
+            notices: vec![notice],
+            ..Shown::default()
+        };
+        return page_with(state, session, batches, id, page, shown).await;
+    }
+    Redirect::to(&crate::card_print::listed_url(patrons)).into_response()
+}
+
+/// `POST /equipe/etiquetas/lotes/carteirinhas/{id}/entradas`: prints the checked entries,
+/// removes the checked entries, removes the repeated ones, or moves the checked ones one
+/// place up or down (items 36 and 40).
 async fn change(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -248,6 +280,9 @@ async fn change(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let batch = CardBatchId(id);
+    if field("action") == Some("print") {
+        return print_checked(&state, &session, batches, batch, page, &entries).await;
+    }
     let listed = || entries.iter().copied().collect::<Vec<_>>();
     let command = match field("action") {
         Some("remove") => CardBatchCommand::Remove {

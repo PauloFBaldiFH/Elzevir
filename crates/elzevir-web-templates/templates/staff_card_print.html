@@ -8,6 +8,8 @@
 <form class="currency-form print-form label-print" method="get" action="{{ action }}" aria-labelledby="card-print-title">
   <h2 id="card-print-title">{{ title }}</h2>
   {% if let Some(empty) = empty %}<p class="currency-empty">{{ empty }}</p>{% endif %}
+  {% if let Some(too_many) = too_many %}<p class="codes-alert codes-refused" role="alert">{{ too_many }}</p>{% endif %}
+  {% for (name, value) in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% if missing %}<p class="codes-alert codes-refused" role="alert">{{ t.get("card-print-missing") }}</p>{% endif %}
   <div class="currency-fields">
     <label class="currency-field">
@@ -52,6 +54,7 @@
   {% endif %}
   <div class="currency-buttons">
     <button type="submit">{{ t.get("print-sheets-preview-update") }}</button>
+    {% if empty.is_none() && too_many.is_none() && !missing %}<button type="submit" formaction="{{ action }}/pdf">{{ t.get("label-print-pdf") }}</button>{% endif %}
     <a class="currency-link" href="{{ back.0 }}">{{ back.1 }}</a>
   </div>
 </form>

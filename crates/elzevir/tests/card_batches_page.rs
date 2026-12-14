@@ -791,3 +791,165 @@ fn a_card_batch_print_form_previews_the_cards_and_reports_what_cannot_print() {
     let cataloguer = sign_in(address, "cataloguer");
     assert_status(&request(address, "GET", &form_url, &cataloguer, ""), 403);
 }
+
+const LISTED: &str = "/equipe/etiquetas/lotes/carteirinhas/impressao";
+
+/// The kinds of the card print entries of the audit log and the batches they name.
+fn printed(data: &Path) -> Vec<Option<i64>> {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let mut statement = db
+        .prepare(
+            "SELECT json_extract(command, '$.CardBatches.Print.batch') FROM audit_log
+             WHERE kind = 'cards.print' ORDER BY seq",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// The response's head, in lower case.
+fn head(response: &str) -> String {
+    response
+        .split_once("\r\n\r\n")
+        .unwrap()
+        .0
+        .to_ascii_lowercase()
+}
+
+#[test]
+fn a_card_batch_prints_as_a_pdf_and_every_print_is_audited() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let (batch, token) = new_batch(address, &session);
+    add(address, &session, &token, &batch, "FIC-6 FIC-5");
+    let form = request(address, "GET", &format!("{batch}/impressao"), &session, "");
+    assert!(
+        form.contains(&format!("formaction=\"{batch}/impressao/pdf\"")),
+        "{form}"
+    );
+    let pdf = request(
+        address,
+        "GET",
+        &format!("{batch}/impressao/pdf?inicio=3&ordem=surname"),
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    let head = head(&pdf);
+    assert!(head.contains("content-type: application/pdf"), "{head}");
+    assert!(
+        head.contains("filename=\"carteirinhas-lote-1.pdf\""),
+        "{head}"
+    );
+    assert!(head.contains("x-elzevir-card-warnings: 0"), "{head}");
+    assert!(pdf.contains("%PDF-"));
+    assert_eq!(printed(data.path()), [Some(1)]);
+
+    // Print selected: the checked entries' patrons, in batch order.
+    let page = request(address, "GET", &batch, &session, "");
+    let entries = entry_ids(&page);
+    let fields = [
+        ("csrf", token.as_str()),
+        ("pagina", "1"),
+        ("entry", entries[1].as_str()),
+        ("entry", entries[0].as_str()),
+        ("action", "print"),
+    ];
+    let selected = post(address, &session, &format!("{batch}/entradas"), &fields);
+    assert_eq!(location(&selected), format!("{LISTED}?leitor=6&leitor=5"));
+    let none = [
+        ("csrf", token.as_str()),
+        ("pagina", "1"),
+        ("action", "print"),
+    ];
+    let refused = post(address, &session, &format!("{batch}/entradas"), &none);
+    assert!(refused.contains("codes-refused"), "{refused}");
+}
+
+#[test]
+fn patrons_listed_on_the_spot_print_through_the_same_form() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    third_patron(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "desk");
+    let found = request(address, "GET", "/equipe/leitores?q=Fict", &session, "");
+    let listed = format!("{LISTED}?leitor=7&#38;leitor=5");
+    assert!(
+        found.contains(&format!("href=\"{listed}\">Print cards…")),
+        "{found}"
+    );
+    let record = request(address, "GET", "/equipe/leitores/6", &session, "");
+    assert!(
+        record.contains(&format!("href=\"{LISTED}?leitor=6\"")),
+        "{record}"
+    );
+
+    let form = request(address, "GET", &listed.replace("&#38;", "&"), &session, "");
+    assert_status(&form, 200);
+    assert!(
+        form.contains("<h2 id=\"card-print-title\">Print cards</h2>"),
+        "{form}"
+    );
+    assert!(form.contains("<input type=\"hidden\" name=\"leitor\" value=\"7\">"));
+    assert!(form.contains("Cards: 2. Pages: 1."), "{form}");
+    let pdf = request(
+        address,
+        "GET",
+        &format!("{LISTED}/pdf?leitor=7&leitor=5"),
+        &session,
+        "",
+    );
+    assert_status(&pdf, 200);
+    assert!(head(&pdf).contains("filename=\"carteirinhas.pdf\""));
+    assert_eq!(
+        printed(data.path()),
+        [None],
+        "an ad-hoc print names no batch"
+    );
+
+    let empty = request(address, "GET", LISTED, &session, "");
+    assert!(empty.contains("No patron was chosen"), "{empty}");
+    assert!(!empty.contains("/pdf\""), "no download");
+    let nothing = request(
+        address,
+        "GET",
+        &format!("{LISTED}/pdf?inicio=2"),
+        &session,
+        "",
+    );
+    assert_eq!(location(&nothing), format!("{LISTED}?inicio=2"));
+    assert_status(
+        &request(address, "GET", &format!("{LISTED}?leitor=x"), &session, ""),
+        400,
+    );
+    let many: Vec<String> = (0..1001).map(|_| "leitor=5".to_owned()).collect();
+    let too_many = request(
+        address,
+        "GET",
+        &format!("{LISTED}?{}", many.join("&")),
+        &session,
+        "",
+    );
+    assert!(
+        too_many.contains("1001 cards are more than one print takes"),
+        "{too_many}"
+    );
+    assert_eq!(printed(data.path()).len(), 1, "nothing else was printed");
+    let cataloguer = sign_in(address, "cataloguer");
+    assert_status(
+        &request(
+            address,
+            "GET",
+            &format!("{LISTED}?leitor=5"),
+            &cataloguer,
+            "",
+        ),
+        403,
+    );
+}

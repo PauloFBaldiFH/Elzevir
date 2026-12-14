@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The print form of cards (docs/specs/circulation/patron-cards.md, items 40 to 42).
+//! The print form of cards (docs/specs/circulation/patron-cards.md, items 40 to 43).
 
 use askama::Template;
 
@@ -19,6 +19,10 @@ pub struct StaffCardPrint<'a> {
     pub back: (String, String),
     /// Where the form asks again.
     pub action: String,
+    /// The `leitor` fields of patrons listed on the spot, sent again.
+    pub fields: Vec<(String, String)>,
+    /// Why the patrons listed are more than one print takes, if so.
+    pub too_many: Option<String>,
     /// The designs, the chosen one selected.
     pub designs: Vec<PrintChoice>,
     /// No back design, then the back designs.

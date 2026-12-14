@@ -30,6 +30,9 @@ pub struct StaffPatrons<'a> {
     /// The way into a card batch with every patron found, for staff who keep card
     /// batches (docs/specs/circulation/patron-cards.md, item 35).
     pub card_batch_url: Option<String>,
+    /// The print form of every patron found's card, for staff who keep card batches
+    /// (docs/specs/circulation/patron-cards.md, item 40).
+    pub card_print_url: Option<String>,
 }
 
 /// One patron found.
@@ -97,6 +100,9 @@ pub struct StaffPatron<'a> {
     /// The way into a card batch with this patron, for staff who keep card batches
     /// (docs/specs/circulation/patron-cards.md, item 35).
     pub card_batch_url: Option<String>,
+    /// The print form of this patron's card, for staff who keep card batches
+    /// (docs/specs/circulation/patron-cards.md, item 40).
+    pub card_print_url: Option<String>,
     /// The patron's id, for the circulation form.
     pub id: i64,
     /// Anti-forgery token of the session.
