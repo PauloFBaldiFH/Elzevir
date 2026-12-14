@@ -11,8 +11,8 @@ mod tests;
 
 pub use order::{CardOrder, OrderKey, ordered};
 pub use plan::{
-    CardPlan, CardPrint, CardValues, CardWarning, Drawn, Grid, ImageSize, PlannedCard,
-    PlannedImage, PlannedQr, plan as card_plan, print_plan as card_print_plan,
+    CardPlan, CardPrint, CardValues, CardWarning, Drawn, Footprint, Grid, ImageSize, PlannedCard,
+    PlannedImage, PlannedQr, footprints, plan as card_plan, print_plan as card_print_plan,
 };
 pub use qr::{
     LARGEST_QR, MAX_QR_CODES, MAX_QR_PARTS, NARROWEST_MODULE, QR_QUIET_ZONE, QrElement, QrRefusal,

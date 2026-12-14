@@ -5,7 +5,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::label_design::{Face, Measure, NoSuchPosition, PlannedLine};
+use crate::label_design::{Face, Measure, NoSuchPosition, PlannedLine, share};
 use crate::print_sheet::{Adjustment, Sheet, SheetDraft};
 use crate::symbology::SymbolRefusal;
 
@@ -1010,4 +1010,69 @@ proptest! {
         }
         prop_assert_eq!(dark, symbol.dark);
     }
+}
+
+#[test]
+fn footprints_give_each_element_its_rectangle_on_the_card() {
+    let frame = sheet().label_box(&Adjustment::NONE, 1).unwrap();
+    let mut name = text(CardPart::FullName, 10, Position::micrometres(2_000, 8_000));
+    name.width = Some(mm(30));
+    let wide = text(
+        CardPart::CardNumber,
+        10,
+        Position::micrometres(5_000, 20_000),
+    );
+    let elements = vec![
+        CardElement::Text(name),
+        CardElement::Text(wide),
+        CardElement::Barcode(BarcodeElement {
+            position: Position::micrometres(4_000, 30_000),
+            ..barcode()
+        }),
+        CardElement::Qr(qr(vec![CardPart::CardNumber], 15_000, 60_000, 30_000)),
+        CardElement::Image(ImageElement {
+            position: Position::micrometres(1_000, 1_000),
+            image: 7,
+            height: mm(5),
+        }),
+        CardElement::Image(ImageElement {
+            position: Position::micrometres(70_000, 1_000),
+            image: 9,
+            height: mm(6),
+        }),
+    ];
+    let sizes = |image: i64| {
+        (image == 7).then_some(ImageSize {
+            width: 200,
+            height: 100,
+        })
+    };
+    let boxes = footprints(&design(elements), frame, &sizes, &Fixed);
+    let at = |left: i64, top: i64, width: i64, height: i64| Footprint {
+        left: Length::from_micrometres(left),
+        top: Length::from_micrometres(top),
+        width: Length::from_micrometres(width),
+        height: Length::from_micrometres(height),
+    };
+    let bars = share(frame.height.micrometres(), barcode().bar_height);
+    assert_eq!(
+        boxes,
+        [
+            // From the ascent (3 mm at 10 points) to the descent, across its own width.
+            at(2_000, 5_000, 30_000, 4_000),
+            // Without a width, up to the card's right edge.
+            at(5_000, 17_000, 75_000, 4_000),
+            at(
+                4_000,
+                30_000,
+                share(frame.width.micrometres(), barcode().width),
+                bars + bars / 2
+            ),
+            at(60_000, 30_000, 15_000, 15_000),
+            // Twice as wide as tall.
+            at(1_000, 1_000, 10_000, 5_000),
+            // An image of unknown size is a square as tall as it.
+            at(70_000, 1_000, 6_000, 6_000),
+        ]
+    );
 }

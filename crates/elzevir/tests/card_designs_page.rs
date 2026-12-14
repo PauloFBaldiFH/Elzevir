@@ -242,6 +242,16 @@ fn new_design(name: &str) -> Vec<(String, String)> {
     fields
 }
 
+/// The page, card and elements the preview gives the script to drag elements with.
+fn drag_data(page: &str) -> [String; 3] {
+    let (_, rest) = page.split_once("class=\"card-drag-data\"").unwrap();
+    let tag = rest.split_once('>').unwrap().0;
+    ["data-page", "data-card", "data-elements"].map(|name| {
+        let (_, value) = tag.split_once(&format!("{name}=\"")).unwrap();
+        value.split_once('"').unwrap().0.to_owned()
+    })
+}
+
 /// `fields` with `changes` set (added when missing).
 fn with(mut fields: Vec<(String, String)>, changes: &[(&str, &str)]) -> Vec<(String, String)> {
     for (key, value) in changes {
@@ -318,6 +328,16 @@ fn card_designs_are_listed_added_changed_retired_and_deleted() {
         "{new}"
     );
     assert_eq!(selected(&new, "element-0-style"), "Bold");
+    // The script's handles (item 52): the page, the first card and each element's box.
+    let handles = drag_data(&new);
+    assert_eq!(handles[0], "210000 297000", "{new}");
+    assert_eq!(handles[1].split(' ').nth(2), Some("85600"), "{new}");
+    let boxes: Vec<&str> = handles[2].split(';').collect();
+    assert_eq!(boxes.len(), 3, "{new}");
+    assert!(
+        boxes[0].starts_with("3000 ") && boxes[2].starts_with("3000 14000 "),
+        "{boxes:?}"
+    );
     // The design has its barcode, so only texts and images can be added.
     assert!(
         new.contains("value=\"add-text\"")

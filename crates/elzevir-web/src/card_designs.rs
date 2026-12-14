@@ -23,8 +23,8 @@ use elzevir_domain::length::LengthUnit;
 use elzevir_domain::print_sheet::SheetKind;
 use elzevir_domain::symbology::Symbology;
 use elzevir_web_templates::{
-    AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardInput, I18n, Notice, PartSlot,
-    PrintChoice, StaffCardDesign,
+    AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardHandles, CardInput, I18n, Notice,
+    PartSlot, PrintChoice, StaffCardDesign,
 };
 use serde::Deserialize;
 
@@ -561,6 +561,11 @@ fn form(t: &I18n, posted: &Posted, context: Context<'_>) -> CardDesignForm {
             .preview_sheet
             .map(|sheet| t.get_with("card-design-preview-note", "sheet", &sheet_name(t, sheet))),
         preview: context.drawn.svg,
+        handles: context.drawn.handles.map(|handles| CardHandles {
+            page: handles.page,
+            card: handles.card,
+            elements: handles.elements,
+        }),
         warnings: context.drawn.warnings,
     }
 }

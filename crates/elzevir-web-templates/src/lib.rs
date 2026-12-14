@@ -146,7 +146,8 @@ pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
 pub use staff_card_designs::{
-    AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardInput, StaffCardDesign,
+    AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardHandles, CardInput,
+    StaffCardDesign,
 };
 pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_print::StaffCardPrint;

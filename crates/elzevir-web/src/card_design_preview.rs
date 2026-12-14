@@ -9,8 +9,10 @@ use elzevir_app::patron_fields::{FieldKind, PatronFieldLine};
 use elzevir_app::print_settings::{LibraryImageId, StoredAdjustment, StoredImage, StoredSheet};
 use elzevir_app::printing::LabelPrinter;
 use elzevir_domain::card_design::{
-    CardDesign, CardLanguage, CardPart, CardValues, CardWarning, ImageSize, card_plan,
+    CardDesign, CardLanguage, CardPart, CardValues, CardWarning, Footprint, ImageSize, card_plan,
+    footprints,
 };
+use elzevir_domain::print_sheet::LabelBox;
 use elzevir_domain::print_sheet::{Adjustment, Sheet};
 use elzevir_web_templates::I18n;
 use jiff::civil::date;
@@ -88,11 +90,58 @@ pub(crate) fn samples(
 }
 
 /// What the preview shows: the drawing, or none when the design or the sheet does not
-/// read, and the plan's warnings in words.
+/// read, the plan's warnings in words, and where the script places a handle over each
+/// element of the first card (item 52).
 #[derive(Debug, Default)]
 pub(crate) struct Drawn {
     pub(crate) svg: Option<String>,
     pub(crate) warnings: Vec<String>,
+    pub(crate) handles: Option<Handles>,
+}
+
+/// The rectangles, in micrometres, the script needs to drag the elements of the first
+/// card on the preview (item 52), written as numbers apart by spaces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Handles {
+    /// The page's width and height.
+    pub(crate) page: String,
+    /// The first card's left, top, width and height on the page.
+    pub(crate) card: String,
+    /// Each element's left, top, width and height on the card, apart by `;`.
+    pub(crate) elements: String,
+}
+
+impl Handles {
+    fn of(page: (i64, i64), card: &LabelBox, elements: &[Footprint]) -> Self {
+        let numbers = |values: [i64; 4]| {
+            values
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        Self {
+            page: format!("{} {}", page.0, page.1),
+            card: numbers([
+                card.x.micrometres(),
+                card.y.micrometres(),
+                card.width.micrometres(),
+                card.height.micrometres(),
+            ]),
+            elements: elements
+                .iter()
+                .map(|each| {
+                    numbers([
+                        each.left.micrometres(),
+                        each.top.micrometres(),
+                        each.width.micrometres(),
+                        each.height.micrometres(),
+                    ])
+                })
+                .collect::<Vec<_>>()
+                .join(";"),
+        }
+    }
 }
 
 /// The plan's warnings in words, each kind once.
@@ -198,13 +247,25 @@ pub(crate) async fn draw(
         )
         .ok()?;
         let svg = printer.card_svg(&planned, &urls, separator).ok()?;
-        Some((svg, planned.warnings))
+        let handles = planned.cards.first().map(|card| {
+            let boxes = footprints(&design, card.frame, &size, printer.measure());
+            Handles::of(
+                (
+                    planned.page_width.micrometres(),
+                    planned.page_height.micrometres(),
+                ),
+                &card.frame,
+                &boxes,
+            )
+        });
+        Some((svg, planned.warnings, handles))
     })
     .await;
     match drawn {
-        Ok(Some((svg, warnings))) => Drawn {
+        Ok(Some((svg, warnings, handles))) => Drawn {
             svg: Some(svg),
             warnings: warning_texts(t, &warnings),
+            handles,
         },
         // A program that fails to draw shows no preview; saving does not depend on it.
         Ok(None) | Err(_) => Drawn::default(),
