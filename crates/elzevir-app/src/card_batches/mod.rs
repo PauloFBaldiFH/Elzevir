@@ -7,6 +7,7 @@
 //! pages); the store checks what needs the database (the batch exists, the patrons still
 //! do) in the command's transaction.
 
+mod print;
 #[cfg(test)]
 mod tests;
 
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::label_batches::trimmed_description;
 pub use crate::label_batches::{Direction, PAGE_SIZE, RECENT, pages};
 use crate::print_settings::{CardDesignId, SheetId};
+pub use print::{MAX_PRINT, PatronCardData, PrintedValue};
 
 /// The most entries a card batch holds (item 32).
 pub const MAX_ENTRIES: usize = 1_000;
@@ -79,6 +81,16 @@ pub enum CardBatchCommand {
         /// The batch.
         batch: CardBatchId,
     },
+    /// Records a print of cards (item 44): who printed is the actor; the patrons are not
+    /// named, since a card holds a name and a card number.
+    Print {
+        /// The batch printed, or `None` for an ad-hoc list.
+        batch: Option<CardBatchId>,
+        /// How many cards.
+        cards: usize,
+        /// The front design.
+        design: CardDesignId,
+    },
 }
 
 impl CardBatchCommand {
@@ -93,6 +105,7 @@ impl CardBatchCommand {
             Self::Move { .. } => "cards.move_in_batch",
             Self::Describe { .. } => "cards.describe_batch",
             Self::Delete { .. } => "cards.delete_batch",
+            Self::Print { .. } => "cards.print",
         }
     }
 
@@ -127,6 +140,10 @@ impl CardBatchCommand {
             }),
             Self::Remove { entries, .. } | Self::Move { entries, .. } if entries.is_empty() => {
                 Err(CardBatchRefusal::NothingChosen)
+            }
+            Self::Print { cards: 0, .. } => Err(CardBatchRefusal::NothingChosen),
+            Self::Print { cards, .. } if *cards > MAX_PRINT => {
+                Err(CardBatchRefusal::TooManyCards(*cards))
             }
             _ => Ok(self.clone()),
         }
@@ -170,6 +187,8 @@ pub enum CardBatchOutput {
     Changed(CardBatchChanged),
     /// The batch is gone.
     Deleted(CardBatchId),
+    /// A print was recorded in the audit log (item 44).
+    Printed,
 }
 
 /// A card batch as the Card batches list shows it (item 37).
@@ -352,6 +371,16 @@ pub trait CardBatches: Send + Sync {
     /// [`CardBatchError::Unavailable`] when storage fails.
     fn patrons_by_card(&self, numbers: &[String]) -> Result<Vec<Option<PatronId>>, CardBatchError>;
 
+    /// For each patron, what a card prints of them, or `None` for a patron deleted or
+    /// anonymized (item 39); one pass for the whole print.
+    ///
+    /// # Errors
+    /// [`CardBatchError::Unavailable`] when storage fails.
+    fn card_data(
+        &self,
+        patrons: &[PatronId],
+    ) -> Result<Vec<Option<PatronCardData>>, CardBatchError>;
+
     /// The library's card printing defaults (item 45).
     ///
     /// # Errors
@@ -386,7 +415,10 @@ pub enum CardBatchRefusal {
     /// The description is longer than [`crate::label_batches::MAX_DESCRIPTION`].
     #[error("the description is too long")]
     DescriptionTooLong,
-    /// Nothing to add, remove or move.
+    /// Nothing to add, remove, move or print.
     #[error("nothing was chosen")]
     NothingChosen,
+    /// A print of more than [`MAX_PRINT`] cards (item 43).
+    #[error("{0} cards are more than one print takes")]
+    TooManyCards(usize),
 }

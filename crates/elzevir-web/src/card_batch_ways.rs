@@ -196,7 +196,7 @@ async fn add(
             ))
             .into_response();
         }
-        Ok(Ok(CardBatchOutput::Deleted(_))) => {
+        Ok(Ok(CardBatchOutput::Deleted(_) | CardBatchOutput::Printed)) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
         Ok(Err(refusal)) => refusal,

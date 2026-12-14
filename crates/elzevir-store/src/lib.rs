@@ -28,6 +28,7 @@ mod availability;
 mod card_batch_reads;
 mod card_batches;
 mod card_designs;
+mod card_print_reads;
 mod catalog_settings;
 mod joint_catalog;
 mod koha_authorities;

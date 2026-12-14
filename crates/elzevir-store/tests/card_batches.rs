@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Card batches through the writer (docs/specs/circulation/patron-cards.md, items 32 to
-//! 36), the patrons they follow (item 33) and the printing defaults' first row (item 45).
+//! 36), the patrons they follow (item 33), the printing defaults' first row (item 45) and
+//! what a print reads and records (items 39 and 44).
 //! Fictional patrons only.
 #![expect(
     clippy::unwrap_used,
@@ -12,12 +13,14 @@ use std::collections::BTreeSet;
 
 use elzevir_app::card_batches::{
     CardBatchChanged, CardBatchCommand, CardBatchError, CardBatchId, CardBatchOutput,
-    CardBatchRefusal, CardBatches, CardEntryId, Direction, MAX_ENTRIES,
+    CardBatchRefusal, CardBatches, CardEntryId, Direction, MAX_ENTRIES, PatronCardData,
+    PrintedValue,
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::label_batches::{LabelBatchCommand, LabelBatchOutput};
 use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
+use elzevir_app::print_settings::CardDesignId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::patron::PatronId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -62,7 +65,7 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, Connection, StaffId) {
 fn change(store: &ElzevirStore, staff: StaffId, command: CardBatchCommand) -> CardBatchChanged {
     match store.change_card_batch(staff, command).unwrap() {
         CardBatchOutput::Changed(changed) => changed,
-        other @ CardBatchOutput::Deleted(_) => panic!("expected a change, got {other:?}"),
+        other => panic!("expected a change, got {other:?}"),
     }
 }
 
@@ -391,5 +394,104 @@ fn card_numbers_find_current_and_replaced_cards_but_never_anonymized_patrons() {
     assert_eq!(
         store.patrons_by_card(&numbers).unwrap(),
         [Some(RUI), Some(RUI), None, Some(EVA), None, None, None]
+    );
+}
+
+#[test]
+fn a_print_reads_what_a_card_may_print_of_each_patron() {
+    let (_dir, store, db, _staff) = institution();
+    db.execute_batch(
+        "INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required,
+                                    opac_shown, searchable)
+             VALUES (1, 'Turma', 1, 1, 0, 0, 0, 0), (2, 'Curso', 3, 0, 0, 0, 0, 0),
+                    (3, 'Validade', 2, 0, 0, 0, 0, 0), (4, 'Observação', 1, 0, 0, 0, 0, 0);
+         INSERT INTO patron_field_options (id, field_id, label, position)
+             VALUES (1, 2, 'Letras', 1);
+         INSERT INTO card_printed_fields (field_id) VALUES (1), (2), (3);
+         INSERT INTO patron_field_values (patron_id, field_id, option_id, text)
+             VALUES (5, 1, NULL, 'Turma A'), (5, 4, NULL, 'not printed'),
+                    (5, 2, 1, NULL), (5, 3, NULL, '2026-12-01'), (5, 1, NULL, 'Turma B');",
+    )
+    .unwrap();
+    store
+        .submit(WriteCommand::Patrons(PatronCommand::Anonymize(RUI)))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let read = store
+        .card_data(&[LIA, EVA, PatronId(99), RUI, LIA])
+        .unwrap();
+    let lia = PatronCardData {
+        given_name: Some("Lia".to_owned()),
+        surname: "Fictícia".to_owned(),
+        card_number: "L-5".to_owned(),
+        category: "Readers".to_owned(),
+        home_branch: "Central".to_owned(),
+        enrolled: jiff::civil::date(2026, 1, 1),
+        expires: Some(jiff::civil::date(2027, 1, 1)),
+        fields: vec![
+            (
+                1,
+                vec![
+                    PrintedValue::Text("Turma A".to_owned()),
+                    PrintedValue::Text("Turma B".to_owned()),
+                ],
+            ),
+            (2, vec![PrintedValue::Text("Letras".to_owned())]),
+            (3, vec![PrintedValue::Date(jiff::civil::date(2026, 12, 1))]),
+        ],
+    };
+    assert_eq!(read.first().unwrap().as_ref(), Some(&lia));
+    let eva = read.get(1).unwrap().as_ref().unwrap();
+    assert_eq!(
+        (eva.given_name.as_deref(), eva.surname.as_str()),
+        (None, "Imaginária")
+    );
+    assert!(eva.fields.is_empty());
+    assert_eq!(read.get(2), Some(&None), "no such patron");
+    assert_eq!(read.get(3), Some(&None), "anonymized");
+    assert_eq!(
+        read.get(4).unwrap().as_ref(),
+        Some(&lia),
+        "a patron twice, twice"
+    );
+}
+
+#[test]
+fn every_print_writes_one_audit_entry_without_the_patrons() {
+    let (_dir, store, db, staff) = institution();
+    let batch = create(&store, staff, vec![LIA, RUI]);
+    let print = |batch, cards| CardBatchCommand::Print {
+        batch,
+        cards,
+        design: CardDesignId(1),
+    };
+    let printed = store
+        .change_card_batch(staff, print(Some(batch), 2))
+        .unwrap();
+    assert_eq!(printed, CardBatchOutput::Printed);
+    store.change_card_batch(staff, print(None, 1)).unwrap();
+    let gone = store.change_card_batch(staff, print(Some(CardBatchId(99)), 1));
+    assert_eq!(
+        gone,
+        Err(CardBatchError::Refused(CardBatchRefusal::UnknownBatch(
+            CardBatchId(99)
+        )))
+    );
+    let mut statement = db
+        .prepare("SELECT command, actor FROM audit_log WHERE kind = 'cards.print' ORDER BY seq")
+        .unwrap();
+    let entries: Vec<(String, i64)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(entries.len(), 2);
+    let (first, actor) = entries.first().unwrap();
+    assert_eq!(*actor, staff.0);
+    let command: serde_json::Value = serde_json::from_str(first).unwrap();
+    assert_eq!(
+        command,
+        json!({"CardBatches": {"Print": {"batch": batch.0, "cards": 2, "design": 1}}})
     );
 }

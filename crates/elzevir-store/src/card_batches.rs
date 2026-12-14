@@ -105,6 +105,14 @@ pub(crate) fn apply(
                 .map_err(storage)?;
             unchanged(*batch)
         }
+        // Only the audit entry the writer makes records a print (item 44); a batch printed
+        // must still be there.
+        CardBatchCommand::Print { batch, .. } => {
+            if let Some(batch) = batch {
+                entries(connection, *batch)?;
+            }
+            return Ok(WriteOutput::CardBatches(CardBatchOutput::Printed));
+        }
         CardBatchCommand::Delete { batch } => {
             entries(connection, *batch)?;
             connection
