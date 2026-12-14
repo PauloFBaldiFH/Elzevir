@@ -155,8 +155,8 @@ pub use uploads::{
     upload_addresses, upload_hash, without_addresses,
 };
 pub use vendors::{
-    KohaAliasRow, KohaContactRow, KohaPurchasingRow, KohaVendor, KohaVendorExtras, KohaVendorRow,
-    KohaVendorsBatch, PurchasingRead, VendorsRead,
+    ContractsRead, KohaAliasRow, KohaContactRow, KohaContract, KohaContractRow, KohaPurchasingRow,
+    KohaVendor, KohaVendorExtras, KohaVendorRow, KohaVendorsBatch, PurchasingRead, VendorsRead,
 };
 
 /// Most patrons in one write command (item 16).

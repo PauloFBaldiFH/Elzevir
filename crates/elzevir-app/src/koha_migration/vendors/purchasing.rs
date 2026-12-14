@@ -90,6 +90,8 @@ pub struct KohaVendorExtras {
     pub types: BTreeMap<String, String>,
     /// The `VENDOR_PAYMENT_METHOD` values: code to description.
     pub payment_methods: BTreeMap<String, String>,
+    /// The rows of `aqcontract`, by Koha number (item 25.6).
+    pub contracts: Vec<super::KohaContractRow>,
 }
 
 /// What fitting the acquisitions columns fitted or left out, by count (item 25).

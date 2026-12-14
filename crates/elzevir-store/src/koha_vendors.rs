@@ -19,6 +19,9 @@ use crate::{CommandFailed, StoreError};
 /// `koha_keys.kind` of a vendor.
 pub(crate) const VENDOR_KEY: i64 = 15;
 
+/// `koha_keys.kind` of a vendor's contract, by `aqcontract.contractnumber` (item 25.6).
+pub(crate) const CONTRACT_KEY: i64 = 25;
+
 type Written<T> = Result<T, CommandFailed<WriteRefusal>>;
 
 fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
@@ -113,6 +116,7 @@ pub(crate) fn migrate(connection: &Connection, koha: &KohaVendor) -> Written<Ven
             crate::vendors::replace_purchasing(connection, id, &filled)?;
             fitted.filled = true;
         }
+        add_contracts(connection, id, koha, &mut fitted)?;
         return Ok(VendorOutput::Switched {
             id,
             again: true,
@@ -129,6 +133,7 @@ pub(crate) fn migrate(connection: &Connection, koha: &KohaVendor) -> Written<Ven
             params![VENDOR_KEY, koha.koha_id.to_string(), id.0],
         )
         .map_err(storage)?;
+    add_contracts(connection, id, koha, &mut fitted)?;
     Ok(VendorOutput::Switched {
         id,
         again: false,
@@ -149,4 +154,42 @@ fn fill(connection: &Connection, id: VendorId, koha: &Purchasing) -> Written<Opt
         return Ok(None);
     };
     Ok(KohaVendor::filled(&stored.vendor.purchasing, koha, fresh))
+}
+
+/// Adds to vendor `id` each Koha contract an earlier switch did not bring, keeping its Koha
+/// number (item 25.6).
+fn add_contracts(
+    connection: &Connection,
+    id: VendorId,
+    koha: &KohaVendor,
+    fitted: &mut VendorSwitched,
+) -> Written<()> {
+    for contract in &koha.contracts {
+        let brought: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM koha_keys k
+                     JOIN vendor_contracts c ON c.id = k.local_id
+                     WHERE k.kind = ?1 AND k.koha_key = ?2 AND c.vendor_id = ?3)",
+                params![CONTRACT_KEY, contract.koha_id.to_string(), id.0],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        if brought {
+            continue;
+        }
+        let VendorOutput::ContractSaved(saved) =
+            crate::vendor_contracts::add(connection, id, &contract.contract)?
+        else {
+            // `add` answers only `ContractSaved`; any other answer writes no key.
+            continue;
+        };
+        connection
+            .execute(
+                "INSERT OR REPLACE INTO koha_keys (kind, koha_key, local_id) VALUES (?1, ?2, ?3)",
+                params![CONTRACT_KEY, contract.koha_id.to_string(), saved.0],
+            )
+            .map_err(storage)?;
+        fitted.contracts_added += 1;
+    }
+    Ok(())
 }

@@ -430,3 +430,64 @@ fn a_vendor_brought_before_task_11_2_gets_its_fields_and_keeps_its_contacts() {
     let third = switch_fitted(&store, &plan);
     assert!(!third[0].2.filled);
 }
+
+const CONTRACTS: &str = "
+CREATE TABLE `aqcontract` (`contractnumber` int, `contractstartdate` date,
+  `contractenddate` date, `contractname` varchar(50), `contractdescription` longtext,
+  `booksellerid` int);
+INSERT INTO `aqcontract` VALUES (5,'2027-01-01','2027-12-31','Periodicos 2027',
+  'Desconto de 10%',7),(6,'2026-01-01',NULL,NULL,NULL,7);
+";
+
+#[test]
+fn contracts_come_once_and_a_deleted_one_comes_anew() {
+    // Item 25.6: Koha's number stays at the edge; switching again adds nothing.
+    let dump = format!("{PATRONS}\n{ACQUISITIONS}{CONTRACTS}");
+    let plan = plan(dump.as_bytes(), date(2026, 12, 14), &TimeZone::UTC).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    switch_currencies(&store, &plan);
+    let first = switch_fitted(&store, &plan);
+    assert_eq!(first[0].2.contracts_added, 2);
+    let id = first[0].0;
+    let contracts = store.contracts(id).unwrap();
+    let names: Vec<(&str, String, String)> = contracts
+        .iter()
+        .map(|c| {
+            (
+                c.contract.name.as_str(),
+                c.contract.start.to_string(),
+                c.contract.end.to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            (
+                "Contract 6",
+                "2026-01-01".to_owned(),
+                "2026-01-01".to_owned()
+            ),
+            (
+                "Periodicos 2027",
+                "2027-01-01".to_owned(),
+                "2027-12-31".to_owned()
+            ),
+        ]
+    );
+    let again = switch_fitted(&store, &plan);
+    assert_eq!(again[0].2.contracts_added, 0);
+    assert_eq!(store.contracts(id).unwrap().len(), 2);
+    // A contract deleted since the switch comes anew, and only that one.
+    store
+        .submit(WriteCommand::Vendors(VendorCommand::DeleteContract(
+            contracts[0].id,
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let third = switch_fitted(&store, &plan);
+    assert_eq!(third[0].2.contracts_added, 1);
+    assert_eq!(store.contracts(id).unwrap().len(), 2);
+}
