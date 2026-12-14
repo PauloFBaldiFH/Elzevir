@@ -4025,6 +4025,7 @@ staff-permission-check_expiry = Check the expiry of serial subscriptions
 staff-permission-purchase_suggestions = Purchase suggestions
 staff-permission-currencies = Currencies and exchange rates
 staff-permission-vendors = Vendors and their contacts
+staff-permission-contracts = Vendors' contracts
 staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
 staff-permission-delete_items = Delete Items, one at a time or from a list
 staff-permission-budgets = Budgets and closing the year

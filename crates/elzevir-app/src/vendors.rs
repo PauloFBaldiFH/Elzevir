@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The vendor registry, as commands and a read port (docs/specs/acquisitions/vendors.md,
-//! items 1 to 8 and 14 to 20), and the library's list of payment methods (item 18).
+//! items 1 to 8 and 14 to 20), the library's list of payment methods (item 18), and the
+//! vendors' contracts (items 21 and 22).
 //!
 //! The rules of one vendor are pure, in [`elzevir_domain::acquisitions::vendor`]; the writer
 //! checks the version read and replaces the contacts in the command's transaction.
 
+use elzevir_domain::acquisitions::contract::{Contract, ContractDraft, ContractRefusal};
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::MAX_PAYMENT_METHOD;
 use elzevir_domain::acquisitions::vendor::{Vendor, VendorRefusal};
@@ -40,6 +42,22 @@ pub enum VendorCommand {
     MigrateKoha(Box<crate::koha_migration::KohaVendor>),
     /// Adds, renames or removes a payment method of the library's list (item 18).
     ChangePaymentMethod(PaymentMethodChange),
+    /// Adds a contract to a vendor (item 22).
+    AddContract {
+        /// The vendor.
+        vendor: VendorId,
+        /// The contract as typed.
+        contract: ContractDraft,
+    },
+    /// Saves a contract (item 22).
+    EditContract {
+        /// The contract.
+        id: ContractId,
+        /// What it becomes.
+        contract: ContractDraft,
+    },
+    /// Deletes a contract (item 22).
+    DeleteContract(ContractId),
 }
 
 impl VendorCommand {
@@ -52,7 +70,20 @@ impl VendorCommand {
             Self::Delete { .. } => "acquisitions.delete_vendor",
             Self::MigrateKoha(_) => "acquisitions.migrate_koha_vendor",
             Self::ChangePaymentMethod(_) => "acquisitions.change_payment_method",
+            Self::AddContract { .. } => "acquisitions.add_contract",
+            Self::EditContract { .. } => "acquisitions.edit_contract",
+            Self::DeleteContract(_) => "acquisitions.delete_contract",
         }
+    }
+
+    /// Whether it changes a contract, which needs the contracts permission instead of the
+    /// vendors permission (item 22).
+    #[must_use]
+    pub const fn changes_a_contract(&self) -> bool {
+        matches!(
+            self,
+            Self::AddContract { .. } | Self::EditContract { .. } | Self::DeleteContract(_)
+        )
     }
 }
 
@@ -77,6 +108,10 @@ pub enum VendorOutput {
     },
     /// The list of payment methods changed (item 18).
     PaymentMethodChanged,
+    /// The contract is saved (item 22).
+    ContractSaved(ContractId),
+    /// The contract is gone (item 22).
+    ContractDeleted(ContractId),
 }
 
 /// Why a vendor write was refused.
@@ -117,6 +152,12 @@ pub enum VendorChangeRefusal {
     /// No payment method has this number.
     #[error("the payment method is no longer on the list")]
     UnknownPaymentMethod,
+    /// The contract breaks a rule of item 21.
+    #[error(transparent)]
+    Contract(#[from] ContractRefusal),
+    /// No contract has this number.
+    #[error("there is no contract {}", .0.0)]
+    UnknownContract(ContractId),
 }
 
 impl VendorChangeRefusal {
@@ -134,6 +175,8 @@ impl VendorChangeRefusal {
             Self::BadPaymentMethodName => "payment-methods-error-name",
             Self::PaymentMethodTaken => "payment-methods-error-taken",
             Self::UnknownPaymentMethod => "payment-methods-error-unknown",
+            Self::Contract(refusal) => refusal.message_key(),
+            Self::UnknownContract(_) => "contract-error-unknown",
         }
     }
 }
@@ -229,6 +272,21 @@ pub struct StoredVendor {
     pub vendor: Vendor,
 }
 
+/// Internal identifier of a contract.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct ContractId(pub i64);
+
+/// A contract as stored (item 21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredContract {
+    /// The contract.
+    pub id: ContractId,
+    /// Its vendor.
+    pub vendor: VendorId,
+    /// Its name, description and days.
+    pub contract: Contract,
+}
+
 /// One line of the vendor list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VendorLine {
@@ -261,6 +319,12 @@ pub trait Vendors: Send + Sync {
     /// # Errors
     /// [`VendorsError::Unavailable`] when storage fails.
     fn payment_methods(&self) -> Result<Vec<PaymentMethod>, VendorsError>;
+
+    /// The contracts of vendor `vendor`, by start day, then name, then number (item 23).
+    ///
+    /// # Errors
+    /// [`VendorsError::Unavailable`] when storage fails.
+    fn contracts(&self, vendor: VendorId) -> Result<Vec<StoredContract>, VendorsError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///
