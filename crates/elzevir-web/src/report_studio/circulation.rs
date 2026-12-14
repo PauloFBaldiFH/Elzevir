@@ -6,7 +6,9 @@ use std::sync::Arc;
 use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::catalog::{CIRCULATION_MEASURES, CirculationDay};
+use elzevir_app::reports::catalog::{
+    CIRCULATION_MEASURES, CirculationGroup, CirculationGrouping, CirculationRow,
+};
 use elzevir_app::reports::{Period, ReportError};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
@@ -32,6 +34,8 @@ pub(super) struct Filters {
     branch: i64,
     from: String,
     to: String,
+    #[serde(default)]
+    grouping: CirculationGrouping,
     format: Format,
 }
 
@@ -40,7 +44,7 @@ impl Filters {
         let day = |s: &str| Date::strptime("%Y-%m-%d", s).map_err(|_| "reports-bad-day");
         let period = Period::new(day(&self.from)?, day(&self.to)?).ok_or("reports-bad-period")?;
         period
-            .fits_daily_table()
+            .fits_studio_circulation()
             .then_some(period)
             .ok_or("studio-circulation-range")
     }
@@ -85,11 +89,12 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
     };
     let operator = account.id;
     let branch = BranchId(input.as_ref().map_or(0, |f| f.branch));
+    let grouping = input.as_ref().map(|f| f.grouping).unwrap_or_default();
     let period = input.as_ref().map(Filters::period).transpose();
     let Ok(Ok((lines, branches))) = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let lines = match period {
-            Ok(Some(range)) => reader.circulation_days(operator, branch, range)?,
+            Ok(Some(range)) => reader.circulation_totals(operator, branch, range, grouping)?,
             _ => None,
         };
         // Read assignments again outside the aggregate snapshot before delivery.
@@ -113,11 +118,15 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
         if period.is_ok() && lines.is_none() {
             return StatusCode::FORBIDDEN.into_response();
         }
-        let table = lines.map(|rows| daily_table(t, name, &rows));
+        let table = lines.map(|rows| grouped_table(t, name, grouping, &rows));
         if matches!(filters.format, Format::Csv)
             && let Some(table) = &table
         {
-            return csv("circulacao-diaria", table);
+            let filename = match grouping {
+                CirculationGrouping::Day => "circulacao-diaria",
+                CirculationGrouping::Category => "circulacao-categorias",
+            };
+            return csv(filename, table);
         }
         table
     } else {
@@ -134,6 +143,7 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
         t,
         csrf: &session.csrf,
         branch: branch.0,
+        by_category: grouping == CirculationGrouping::Category,
         dates,
         table,
         branches: branches
@@ -151,19 +161,32 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
     (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
-fn daily_table(t: &I18n, branch: &str, days: &[CirculationDay]) -> ReportTable {
+fn grouped_table(
+    t: &I18n,
+    branch: &str,
+    grouping: CirculationGrouping,
+    groups: &[CirculationRow],
+) -> ReportTable {
     let mut table = ReportTable {
-        headers: vec![t.get("studio-circulation-day"), t.get("reports-branch")],
-        rows: days
+        headers: vec![t.get(grouping.label()), t.get("reports-branch")],
+        rows: groups
             .iter()
-            .map(|d| vec![d.day.to_string(), branch.to_owned()])
+            .map(|row| {
+                let label = match &row.group {
+                    CirculationGroup::Day(day) => day.to_string(),
+                    CirculationGroup::Category(category) => category
+                        .clone()
+                        .unwrap_or_else(|| t.get("reports-no-category")),
+                };
+                vec![label, branch.to_owned()]
+            })
             .collect(),
         charts: Vec::new(),
     };
     let mut total = vec![t.get("reports-total"), branch.to_owned()];
     for measure in CIRCULATION_MEASURES {
         table.headers.push(t.get(measure.label));
-        let counts = days.iter().map(measure.value);
+        let counts = groups.iter().map(measure.value);
         table
             .charts
             .push(chart(t, measure.label, &table.rows, counts.clone()));

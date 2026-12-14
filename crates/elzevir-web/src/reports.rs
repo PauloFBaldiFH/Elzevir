@@ -481,6 +481,7 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
     let name = match report {
         "circulacao" => "circulacao",
         "circulacao-diaria" => "circulacao-diaria",
+        "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
         _ => "leitores",
     };

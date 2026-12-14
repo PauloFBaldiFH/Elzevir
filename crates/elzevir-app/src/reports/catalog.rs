@@ -5,27 +5,57 @@ use serde::{Deserialize, Serialize};
 
 use super::studio::Predicate;
 
-/// One active local day for a single authorized branch. No event identifiers
-/// enter the Studio result. The branch is fixed for the entire run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CirculationDay {
+/// One grouping per run. Daily totals remain the default for existing forms.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CirculationGrouping {
+    /// One row per active local day.
+    #[default]
+    Day,
+    /// One row per active patron category over the selected period.
+    Category,
+}
+
+impl CirculationGrouping {
+    /// Localized dimension heading for the table and CSV.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Day => "studio-circulation-day",
+            Self::Category => "studio-circulation-category",
+        }
+    }
+}
+
+/// The single dimension returned by a branch-scoped circulation query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CirculationGroup {
     /// Day in the recorded offset of each event.
-    pub day: jiff::civil::Date,
+    Day(jiff::civil::Date),
+    /// Category name, absent for missing or deleted historical categories.
+    Category(Option<String>),
+}
+
+/// Counts for one group at a single assigned desk. No event or patron identifiers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CirculationRow {
+    /// Local date or patron category.
+    pub group: CirculationGroup,
     /// Open and completed loans issued at this desk.
     pub checkouts: u64,
     /// Loans received at this desk, including anonymized returns.
     pub returns: u64,
 }
 
-/// A daily count shared by the table, charts, totals and CSV.
+/// A grouped count shared by the table, charts, totals and CSV.
 pub struct CirculationMeasure {
     /// Translation key for the column and chart.
     pub label: &'static str,
-    /// Count at the chosen branch on this day.
-    pub value: fn(&CirculationDay) -> u64,
+    /// Count at the chosen branch in this group.
+    pub value: fn(&CirculationRow) -> u64,
 }
 
-/// Published daily measures in presentation order.
+/// Published circulation measures in presentation order.
 pub const CIRCULATION_MEASURES: [CirculationMeasure; 2] = [
     CirculationMeasure {
         label: "reports-checkouts",
