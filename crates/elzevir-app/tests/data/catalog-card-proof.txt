@@ -1,0 +1,50 @@
+# Catalog cards prepared by librarians, transcribed from the back of the title page of
+# open-access books in SciELO Livros (docs/specs/catalog/catalog-card.md, section 3).
+# One paragraph per line, its wrapped lines joined; "margin" is the call number beside
+# the heading, "classification" each line at the foot. The publishers' CIP heading and
+# the line naming the librarian are left out (items 19 and 21). The records are in
+# catalog-card-proof.mrk, in the same order, keyed as each card shows them. A
+# "difference" line names where Elzevir's card differs on purpose, as
+# "librarian => Elzevir"; the spec gives each one's reason.
+
+# 1. One author: https://books.scielo.org/id/7fj2j (EDUFBA, 2026)
+margin: S586
+heading: Silva, Laurisabel Maria de Ana da.
+body: Nordeste de Amaralina : outros carnavais na Bahia / Laurisabel Maria de Ana da Silva. – Salvador : Edufba, 2026.
+paragraph: 301 p. : il.
+paragraph: Bibliografia: p. 283-297
+paragraph: ISBN 978-65-5630-930-9
+tracings: 1. Carnaval - Nordeste de Amaralina (Salvador, BA) - História. 2. Pluralismo cultural. 3. Nordeste de Amaralina (Salvador, BA) – Condições sociais. 4. Carnaval - Bahia. I. Título.
+classification: CDD - 394.25098142
+classification: CDU – 394.25(813.8)
+
+# 2. Several authors: https://books.scielo.org/id/wn2t3 (Editora Unesp Digital, 2025)
+margin: M533
+body: Memória impressa: brasileiros homenageados no Novo Almanaque de Lembranças / organizado por Vania Pinheiro Chaves, Tania Regina de Luca. – São Paulo: Editora Unesp Digital; CLEPUL, 2025.
+paragraph: Inclui bibliografia.
+paragraph: ISBN: 978-65-5714-663-7 (Editora Unesp Digital)
+paragraph: ISBN: 978-989-8577-58-0 (Clepul: impresso)
+paragraph: ISBN: 978-989-8577-59-7 (Clepul: digital)
+tracings: 1. Literatura brasileira. 2. Crítica literária. 3. Estudos literários. 4. Memória. 5. Coleção Brasil. I. Chaves, Vania Pinheiro. II. Luca, Tania Regina de. III. Título.
+classification: CDD 869.909
+classification: CDU 821.134.3(81).09
+
+# 3. A corporate body: https://books.scielo.org/id/895sg (Editora Fiocruz, 2013)
+margin: F981s
+heading: Fundação Oswaldo Cruz
+body: A saúde no Brasil em 2030: prospecção estratégica do sistema de saúde brasileiro: desenvolvimento, Estado e políticas de saúde. volume 1 / Fundação Oswaldo Cruz... [et al.] – Rio de Janeiro : Fiocruz/Ipea/Ministério da Saúde/Secretaria de Assuntos Estratégicos da Presidência da República, 2013.
+paragraph: 328 p., : il. ; tab. ; graf.
+paragraph: ISBN: 978-85-8110-002-9
+tracings: 1. Sistemas de Saúde-organização & administração. 2. Política de Saúde. 3. Financiamento em Saúde. 4. Perfil de Saúde. 5. Força de Trabalho. 6. Serviços de Saúde. 7. Estratégias. 8. Brasil. I. Instituto de Pesquisa Econômica e Aplicada. II. Ministério da Saúde. III. Secretaria de Assuntos Estratégicos da Presidência da República. IV. Título.
+classification: CDD – 22.ed. – 362.10981
+difference: [et al.] – Rio => [et al.]. – Rio
+
+# 4. A series: https://books.scielo.org/id/kjc63 (EDUFBA, 2018)
+margin: F866
+heading: Freire, Rebeca Sobral.
+body: Hip-hop feminista?: Convenções de gênero e feminismos no movimento Hip-hop soteropolitano / Rebeca Sobral Freire. – Salvador, EDUFBA/NEIM, 2018.
+paragraph: 212 p. - (Coleção Bahianas, 20)
+paragraph: Universidade Federal da Bahia, Faculdade de Filosofia e Ciências Humanas, Programa de Pós-graduação Interdisciplinar sobre gênero, mulheres e feminismo. Orientação da Profa. Dra. Alinne Bonetti defendida em 2018.
+paragraph: ISBN: 978-85-232-1782-2
+tracings: 1. Mulheres – aspectos sociológicos. 2. Feminismo. 3. Hip Hop (cultura popular). I. Bonetti, Alinne. II. Universidade Federal da Bahia, Faculdade de Filosofia e Ciências Humanas. III. Título.
+classification: CDD – 305.4
