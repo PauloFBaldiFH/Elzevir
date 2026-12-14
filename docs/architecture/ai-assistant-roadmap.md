@@ -330,3 +330,20 @@ an edge to the AI crate. The web, application, store and public capture
 ports stay unchanged. Startup activation, provider usage audit and the
 administrative UI remain separate. The local check cannot verify the
 provider's terms, remote access or model capabilities.
+
+### IA4 audit of authorized catalog assistance
+
+Main at `a0d60caf` includes #909 with all required checks passing. The main
+run was still in progress at preflight. Rechecked at `ea2b6ac1` after #908
+landed its independent Reporting Studio changes. #241 still touches startup.
+[Catalog usage events](../specs/catalog/ai-provider-formats.md#institution-audit-of-catalog-assistance)
+use the existing writer, institution scope, staff grants and audit log.
+The new application command is in-process only. The store dispatches it
+without creating catalog entities or index effects. History still reads
+legacy command payloads and treats unrecognized audit payloads as other
+changes. There is no separate audit database or new crate dependency.
+
+Production composition must wait for authorization before each exchange,
+map provider counters even on rejected proposals, wait for the outcome
+commit and recheck session access before disclosure. Linking the selected
+values to those requests, server activation and administration remain open.

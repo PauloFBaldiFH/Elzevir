@@ -144,6 +144,7 @@ fn dispatch(
             crate::koha_label_batches::apply(tx, batches)
         }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
+        WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
         WriteCommand::Staff(StaffCommand::SetReportBranch {

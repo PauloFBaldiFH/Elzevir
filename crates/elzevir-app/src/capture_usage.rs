@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Content-free evidence for authorized catalog assistance.
+
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+/// Match an institution profile without persisting its free-text settings.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct Profile {
+    provider_sha256: String,
+    model_sha256: String,
+}
+
+impl Profile {
+    /// Fingerprint each configured label separately, before queuing the command.
+    #[must_use]
+    pub fn new(provider: &str, model: &str) -> Self {
+        Self {
+            provider_sha256: format!("{:x}", Sha256::digest(provider)),
+            model_sha256: format!("{:x}", Sha256::digest(model)),
+        }
+    }
+}
+
+/// Input dimensions, excluding all photographic and bibliographic content.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Operation {
+    /// Read a validated batch.
+    Photos {
+        /// Number of input photographs.
+        images: u8,
+        /// Total input bytes before normalization.
+        bytes: u32,
+    },
+    /// Suggest missing Work values for an identified edition.
+    SuggestGaps,
+}
+
+/// Outcome of a single exchange, independent of subsequent human approval.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    /// Values passed native validation.
+    Proposed,
+    /// No supported values were returned.
+    Empty,
+    /// Invalid proposal or values beyond the requested fields.
+    Rejected,
+    /// No usable response.
+    Failed,
+}
+
+/// Exact counters from the provider. Never substitute estimates or add cache counts.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct ReportedUsage {
+    /// Input tokens under the provider's accounting rules.
+    pub input_tokens: u64,
+    /// Output tokens.
+    pub output_tokens: u64,
+    /// Separately reported cache writes.
+    pub cache_creation_input_tokens: Option<u64>,
+    /// Separately reported cache reads.
+    pub cache_read_input_tokens: Option<u64>,
+}
+
+/// Each phase has its own audit kind. A lone authorization leaves billing unknown.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum Event {
+    /// Commit before dispatching the request.
+    Authorized {
+        /// Configured provider and selected model.
+        profile: Profile,
+        /// Requested capability.
+        operation: Operation,
+    },
+    /// Commit before disclosing a result.
+    Finished {
+        /// Sequence of the same operator's authorization.
+        authorization: i64,
+        /// Content-free result category.
+        outcome: Outcome,
+        /// Absent if the provider supplied no counters.
+        usage: Option<ReportedUsage>,
+    },
+}
+
+impl Event {
+    /// Stable writer audit kind.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Authorized { .. } => "catalog.capture_authorized",
+            Self::Finished { .. } => "catalog.capture_finished",
+        }
+    }
+}

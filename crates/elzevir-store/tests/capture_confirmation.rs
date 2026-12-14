@@ -5,10 +5,12 @@
 use elzevir_app::capture_confirmation::{ApprovalTicket, Confirmation, PrepareError};
 use elzevir_app::capture_lookup::{CaptureLookup, IsbnEvidence, LocalCandidates, SourceCandidate};
 use elzevir_app::capture_selection::{Choice, FieldChoices};
+use elzevir_app::capture_usage::{Event, Operation, Outcome, Profile, ReportedUsage};
+use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::capture::CaptureFields;
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
 const ISBN: &str = "9780306406157";
 const ACTOR: StaffId = StaffId(1);
@@ -160,7 +162,6 @@ fn wrong_scope_expiry_and_failed_receipt_leave_no_catalog_effects() {
 fn reopened_writer_replays_receipt_and_rechecks_the_local_source_after_isbn_omission() {
     use elzevir_app::capture_lookup::lookup_photograph;
     use elzevir_app::catalog::{CatalogCommand, WorkChange, WorkUpdate};
-    use elzevir_app::commands::WriteCommand;
     let (dir, store, db) = institution();
     let first = command(&store, 1, "Source", i64::MAX, false).unwrap();
     let ids = store.confirm_capture(ACTOR, first.clone()).unwrap();
@@ -227,4 +228,184 @@ fn reopened_writer_replays_receipt_and_rechecks_the_local_source_after_isbn_omis
         .unwrap();
     assert!(store.confirm_capture(ACTOR, without_isbn).is_err());
     assert_eq!(counts(&db).0, 1);
+}
+
+fn authorize() -> Event {
+    Event::Authorized {
+        profile: Profile::new("sentinel provider", "sentinel model"),
+        operation: Operation::Photos {
+            images: 2,
+            bytes: 123_456,
+        },
+    }
+}
+
+fn finish(authorization: i64) -> Event {
+    Event::Finished {
+        authorization,
+        outcome: Outcome::Rejected,
+        usage: Some(ReportedUsage {
+            input_tokens: 21,
+            output_tokens: 0,
+            cache_creation_input_tokens: None,
+            cache_read_input_tokens: Some(8),
+        }),
+    }
+}
+
+#[test]
+fn assistance_uses_the_institution_audit_without_recording_evidence_or_creating_records() {
+    let (_dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    let record = |event| store.audit_capture(ACTOR, scope, event);
+    let first = record(authorize()).unwrap();
+    let second = record(finish(first)).unwrap();
+    let read = |seq: i64, kind: &str| {
+        let raw: String = db.query_row(
+            "SELECT command FROM audit_log WHERE seq=?1 AND kind=?2 AND actor=1 AND at IS NOT NULL",
+            (seq, kind), |r| r.get(0)).unwrap();
+        assert!(!raw.contains("sentinel"));
+        serde_json::from_str::<serde_json::Value>(&raw).unwrap()
+    };
+    let start = read(first, "catalog.capture_authorized");
+    assert_eq!(
+        start,
+        serde_json::json!({
+            "operation": {"photos": {"images": 2, "bytes": 123_456}},
+            "profile": {
+                "model_sha256": "a9a0ff859b9a00b1df63bbcfe120c1335569fa71b8b43f41e0d7da9f2208bec3",
+                "provider_sha256": "843a6cf4c75b38926d6c2cfe7679218d11722fd5ff58e68c3cf77677dad6032b"
+            }
+        })
+    );
+    assert_eq!(
+        read(second, "catalog.capture_finished"),
+        serde_json::json!({
+            "authorization": first, "outcome": "rejected",
+            "usage":{"input_tokens":21, "output_tokens":0, "cache_creation_input_tokens":null, "cache_read_input_tokens":8}
+        })
+    );
+    let gap = record(Event::Authorized {
+        profile: Profile::new("example", "text"),
+        operation: Operation::SuggestGaps,
+    })
+    .unwrap();
+    let failed = record(Event::Finished {
+        authorization: gap,
+        outcome: Outcome::Failed,
+        usage: None,
+    })
+    .unwrap();
+    assert_eq!(
+        read(failed, "catalog.capture_finished"),
+        serde_json::json!({"authorization": gap, "outcome": "failed", "usage": null})
+    );
+    assert_eq!(counts(&db), (0, 0, 0, 0));
+}
+
+#[test]
+fn only_one_concurrent_completion_can_claim_an_authorization() {
+    let (_dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    let first = store.audit_capture(ACTOR, scope, authorize()).unwrap();
+    let complete = || store.audit_capture(ACTOR, scope, finish(first));
+    std::thread::scope(|threads| {
+        let other = threads.spawn(complete);
+        let results = [complete(), other.join().unwrap()];
+        assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
+        assert!(results.iter().any(|r| matches!(
+            r,
+            Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict))
+        )));
+    });
+    assert!(
+        store
+            .audit_capture(ACTOR, scope, finish(first + 1))
+            .is_err()
+    );
+    assert!(store.audit_capture(ACTOR, scope, finish(i64::MAX)).is_err());
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM audit_log", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+}
+
+#[test]
+fn unauthorized_or_cross_institution_attempts_roll_back_even_on_completion() {
+    let (_dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    let mut other = scope;
+    other[0] ^= 1;
+    let command = WriteCommand::CaptureUsage(scope, Box::new(authorize()));
+    assert!(!format!("{command:?}").contains("sentinel"));
+    assert!(serde_json::to_string(&command).is_err());
+    assert!(serde_json::from_str::<WriteCommand>(r#"{"CaptureUsage":null}"#).is_err());
+    assert!(store.submit(command).unwrap().wait().is_err());
+    assert!(store.audit_capture(StaffId(2), scope, authorize()).is_err());
+    assert!(store.audit_capture(ACTOR, other, authorize()).is_err());
+    let first = store.audit_capture(ACTOR, scope, authorize()).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id,login,password_hash) VALUES(2,'second','fixture');
+        INSERT INTO staff_permissions SELECT 2,permission FROM staff_permissions WHERE staff_id=1;",
+    )
+    .unwrap();
+    assert!(
+        store
+            .audit_capture(StaffId(2), scope, finish(first))
+            .is_err()
+    );
+    assert!(store.audit_capture(ACTOR, other, finish(first)).is_err());
+    db.execute(
+        "DELETE FROM staff_permissions WHERE staff_id=1 AND permission=?1",
+        [Permission::Cataloguing.as_str()],
+    )
+    .unwrap();
+    assert!(store.audit_capture(ACTOR, scope, finish(first)).is_err());
+    assert!(store.audit_capture(ACTOR, scope, authorize()).is_err());
+    db.execute("INSERT INTO disabled_staff(staff_id) VALUES(2)", [])
+        .unwrap();
+    assert!(store.audit_capture(StaffId(2), scope, authorize()).is_err());
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM audit_log", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    assert_eq!(counts(&db), (0, 0, 0, 0));
+}
+
+#[test]
+fn a_failed_audit_commit_is_not_a_receipt_and_replays_stay_blocked_after_restart() {
+    let (dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    let first = store.audit_capture(ACTOR, scope, authorize()).unwrap();
+    db.execute_batch(
+        "CREATE TRIGGER fail_usage BEFORE INSERT ON audit_log
+        BEGIN SELECT RAISE(ABORT,'fixture'); END;",
+    )
+    .unwrap();
+    for event in [authorize(), finish(first)] {
+        assert!(matches!(
+            store.audit_capture(ACTOR, scope, event),
+            Err(CommandFailed::Storage(_))
+        ));
+    }
+    db.execute_batch("DROP TRIGGER fail_usage").unwrap();
+    store.audit_capture(ACTOR, scope, finish(first)).unwrap();
+    store.shutdown().unwrap();
+    let reopened = ElzevirStore::open(
+        &dir.path().join("library.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    assert!(matches!(
+        reopened.audit_capture(ACTOR, scope, finish(first)),
+        Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict))
+    ));
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM audit_log", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
 }

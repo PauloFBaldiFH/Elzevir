@@ -52,24 +52,20 @@ impl ElzevirStore {
     }
 }
 
-pub(crate) fn apply(tx: &WriteTx<'_>, c: &Confirmation) -> Result<WriteOutput, Failed> {
+pub(crate) fn check_scope(tx: &WriteTx<'_>, institution: [u8; 16]) -> Result<i64, Failed> {
     let db = tx.connection();
-    let ticket = c.ticket();
-    let conflict = || CommandFailed::Rejected(WriteRefusal::CaptureConflict);
-    // The shared writer has already checked grants and disabled accounts.
-    // Capture additionally requires a real, matching account, even on replay.
-    if tx.actor() != Some(ticket.actor.0)
-        || !db
-            .query_row(
-                "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id=?1)",
-                [ticket.actor.0],
-                |row| row.get::<_, bool>(0),
-            )
-            .map_err(StoreError::from)?
+    let denied = || CommandFailed::Rejected(WriteRefusal::NotPermitted(Permission::Cataloguing));
+    let actor = tx.actor().ok_or_else(denied)?;
+    // System and import commands can lack an account. Capture always needs one.
+    if !db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id=?1)",
+            [actor],
+            |row| row.get::<_, bool>(0),
+        )
+        .map_err(StoreError::from)?
     {
-        return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
-            Permission::Cataloguing,
-        )));
+        return Err(denied());
     }
     let scope: [u8; 16] = db
         .query_row(
@@ -78,9 +74,22 @@ pub(crate) fn apply(tx: &WriteTx<'_>, c: &Confirmation) -> Result<WriteOutput, F
             |r| r.get(0),
         )
         .map_err(StoreError::from)?;
-    if ticket.institution != scope {
-        return Err(conflict());
+    if institution != scope {
+        return Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict));
     }
+    Ok(actor)
+}
+
+pub(crate) fn apply(tx: &WriteTx<'_>, c: &Confirmation) -> Result<WriteOutput, Failed> {
+    let db = tx.connection();
+    let ticket = c.ticket();
+    let conflict = || CommandFailed::Rejected(WriteRefusal::CaptureConflict);
+    if tx.actor() != Some(ticket.actor.0) {
+        return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            Permission::Cataloguing,
+        )));
+    }
+    check_scope(tx, ticket.institution)?;
     let prior = db
         .query_row(
             "SELECT fingerprint, work_id, instance_id FROM capture_confirmations WHERE id=?1",
