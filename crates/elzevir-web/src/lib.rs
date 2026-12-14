@@ -31,6 +31,7 @@ mod card_batches;
 mod card_design_form;
 mod card_design_preview;
 mod card_designs;
+mod card_print;
 mod card_print_defaults;
 mod card_summary;
 mod carousel_settings;

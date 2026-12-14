@@ -228,7 +228,7 @@ async fn printed(printer: Option<Arc<dyn LabelPrinter>>, print: Print) -> Option
 }
 
 /// The words of a barcode refusal (item 40).
-fn refusal_text(t: &I18n, refusal: SymbolRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: SymbolRefusal) -> String {
     let character =
         |key: &str, character: char| t.get_with(key, "character", &character.to_string());
     match refusal {
