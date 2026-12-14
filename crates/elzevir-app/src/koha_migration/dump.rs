@@ -352,6 +352,8 @@ pub(super) enum Table {
     Vendors,
     /// `aqcontacts`, their contacts.
     VendorContacts,
+    /// `aqbookseller_aliases`, their other names (vendors.md, item 25.4).
+    VendorAliases,
     /// `creator_templates`, the label and card templates (labels.md, item 27).
     PrintTemplates,
     /// `printers_profile`, the printer profiles.
@@ -736,6 +738,7 @@ impl Table {
             Self::FundPlanning => &["plan_id"],
             Self::Vendors => VENDORS,
             Self::VendorContacts => VENDOR_CONTACTS,
+            Self::VendorAliases => &["vendor_alias_id", "vendor_id", "alias"],
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
@@ -787,6 +790,7 @@ impl Table {
                 | Self::Funds
                 | Self::Vendors
                 | Self::VendorContacts
+                | Self::VendorAliases
                 | Self::PrintTemplates
                 | Self::PrintProfiles
                 | Self::LabelLayouts
@@ -821,6 +825,7 @@ impl Table {
             Self::Budgets => "budget_period_id",
             Self::Funds | Self::FundUsers => "budget_id",
             Self::FundPlanning => "plan_id",
+            Self::VendorAliases => "vendor_alias_id",
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
@@ -986,6 +991,7 @@ impl Target for KohaTables {
             "aqbudgets_planning" => Some(Table::FundPlanning),
             "aqbooksellers" => Some(Table::Vendors),
             "aqcontacts" => Some(Table::VendorContacts),
+            "aqbookseller_aliases" => Some(Table::VendorAliases),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),

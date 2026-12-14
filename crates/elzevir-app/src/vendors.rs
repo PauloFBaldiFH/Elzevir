@@ -103,8 +103,11 @@ pub enum VendorOutput {
     Switched {
         /// The vendor.
         id: VendorId,
-        /// Whether an earlier switch had brought it, so it was left as it is.
+        /// Whether an earlier switch had brought it, so only its empty acquisitions fields
+        /// were filled (item 25).
         again: bool,
+        /// What the writer fitted.
+        fitted: VendorSwitched,
     },
     /// The list of payment methods changed (item 18).
     PaymentMethodChanged,
@@ -300,6 +303,20 @@ pub struct VendorLine {
     pub contacts: u32,
     /// Its other names, in their order (item 24).
     pub other_names: Vec<String>,
+}
+
+/// What the writer fitted of one Koha vendor (item 25).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct VendorSwitched {
+    /// Currency names the currency switch did not keep, or kept archived, left empty.
+    pub currencies_left: usize,
+    /// Payment methods added to the library's list.
+    pub methods_added: usize,
+    /// For a vendor an earlier switch brought: whether Koha filled empty fields.
+    pub filled: bool,
+    /// For such a vendor: Koha contacts with a fax or acquisitions flags, whose contacts
+    /// stayed as they were.
+    pub contacts_kept: usize,
 }
 
 /// The vendors, read and changed.

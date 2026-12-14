@@ -190,6 +190,13 @@ fn other_names(names: Vec<String>, vendor_name: &str) -> Result<Vec<String>, Pur
     Ok(kept)
 }
 
+/// The key two other names, or an other name and the vendor's name, are compared by
+/// (item 19): trimmed, without accents and in lower case.
+#[must_use]
+pub fn other_name_key(text: &str) -> String {
+    folded(text)
+}
+
 /// `text` trimmed, without accents and in lower case, as other names are compared.
 fn folded(text: &str) -> String {
     // Lowered as a whole, so a final Greek sigma stays final on both sides.

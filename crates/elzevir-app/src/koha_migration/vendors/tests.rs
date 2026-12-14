@@ -7,6 +7,8 @@ use std::fmt::Write as _;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 
+use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
+
 use super::*;
 use crate::koha_migration::plan;
 
@@ -105,9 +107,143 @@ fn what_the_registry_refuses_is_fitted_and_counted() {
     assert_eq!(read.claims_left, 2);
     assert_eq!(batch.vendors[2].vendor.contacts[0].name, "Edu");
     assert!(!batch.vendors[2].vendor.contacts[0].serial_claims);
-    // Vendor 1 has an address, a phone, a website, a tax flag and a discount; vendor 2's
-    // zeros count as nothing. Ana has a fax and an order flag.
-    assert_eq!((read.vendors_later, read.contacts_later), (1, 1));
+    // Vendor 1's address, phone, website and discount come; its `gstreg` is counted.
+    let livraria = &batch.vendors[0].vendor.purchasing;
+    assert_eq!(
+        (
+            livraria.physical_address.as_str(),
+            livraria.phone.as_str(),
+            livraria.website.as_str()
+        ),
+        ("Rua Um", "5555-0000", "https://example.org")
+    );
+    assert_eq!(
+        livraria.discount.map(Discount::ten_thousandths),
+        Some(1_000)
+    );
+    assert_eq!(read.purchasing.gstreg, 1);
+    // Ana keeps her fax and her orders flag.
+    let ana = &batch.vendors[1].vendor.contacts[0];
+    assert_eq!(ana.fax, "5555-0008");
+    assert!(ana.orders && !ana.acquisitions_claims);
+}
+
+const ACQUISITIONS: &str = "
+CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), `surname` text,
+  `branchcode` varchar(10), `categorycode` varchar(10));
+CREATE TABLE `aqbooksellers` (`id` int, `name` longtext, `address1` longtext,
+  `address2` longtext, `address3` longtext, `address4` longtext, `phone` varchar(30),
+  `accountnumber` longtext, `type` varchar(255), `notes` longtext, `postal` longtext,
+  `url` varchar(255), `active` tinyint(4), `listprice` varchar(10),
+  `invoiceprice` varchar(10), `gstreg` tinyint(4), `listincgst` tinyint(4),
+  `invoiceincgst` tinyint(4), `tax_rate` decimal(6,4), `discount` float(6,4),
+  `fax` varchar(50), `deliverytime` int(11), `external_id` varchar(255),
+  `payment_method` varchar(255));
+CREATE TABLE `aqcontacts` (`id` int, `name` varchar(100), `fax` varchar(100),
+  `email` varchar(100), `orderacquisition` tinyint(1), `claimacquisition` tinyint(1),
+  `acqprimary` tinyint(1), `booksellerid` int);
+CREATE TABLE `aqbookseller_aliases` (`vendor_alias_id` int, `vendor_id` int,
+  `alias` varchar(255));
+CREATE TABLE `authorised_values` (`id` int, `category` varchar(32),
+  `authorised_value` varchar(80), `lib` varchar(200));
+INSERT INTO `authorised_values` VALUES (1,'VENDOR_PAYMENT_METHOD','bacs','BACS'),
+  (2,'VENDOR_PAYMENT_METHOD','card','Card'),(3,'VENDOR_TYPE','dist','Distribuidora'),
+  (4,'LOC','bacs','Estante');
+INSERT INTO `aqbooksellers` VALUES
+  (7,'Distribuidora Fictícia','Rua Dois, 20','','Sala 3',NULL,'5555-0100','C-778',
+   'dist','Notas','Caixa Postal 9','https://example.org/loja',1,'Real','Dólar',1,1,0,
+   0.1200,12.5000,'5555-0101',15,'X-1','bacs|card|pix|bacs'),
+  (8,'Livraria Inventada',NULL,NULL,NULL,NULL,NULL,NULL,'Sebo',NULL,NULL,NULL,1,NULL,
+   NULL,0,NULL,NULL,1.5000,-2.0000,NULL,1200,NULL,NULL);
+INSERT INTO `aqcontacts` VALUES (30,'Ana','5555-0102','ana@example.org',1,1,1,7),
+  (31,'Bia',NULL,'bia@example.org',0,1,1,7),(32,'Caio',NULL,NULL,1,1,0,7);
+INSERT INTO `aqbookseller_aliases` VALUES (3,7,'Edições Serra'),(1,7,'DISTRIBUIDORA ficticia'),
+  (2,7,'Ação Cultural'),(4,7,'acao cultural'),(5,7,' '),(6,99,'Sem fornecedor');
+";
+
+#[test]
+fn the_acquisitions_columns_aliases_and_methods_come_fitted() {
+    // Item 25 and test 24 of vendors.md, with fictional vendors.
+    let (batch, read) = read(ACQUISITIONS);
+    let kept = &batch.vendors[0];
+    let fields = &kept.vendor.purchasing;
+    assert_eq!(fields.postal_address, "Caixa Postal 9");
+    assert_eq!(fields.physical_address, "Rua Dois, 20\nSala 3");
+    assert_eq!(
+        (fields.phone.as_str(), fields.fax.as_str()),
+        ("5555-0100", "5555-0101")
+    );
+    assert_eq!(
+        (fields.account_number.as_str(), fields.kind.as_str()),
+        ("C-778", "Distribuidora")
+    );
+    assert_eq!(
+        (
+            kept.list_currency.as_deref(),
+            kept.invoice_currency.as_deref()
+        ),
+        (Some("Real"), Some("Dólar"))
+    );
+    assert!(fields.list_includes_tax && !fields.invoice_includes_tax);
+    assert_eq!(fields.tax_rate.map(TaxRate::ten_thousandths), Some(1_200));
+    assert_eq!(
+        fields.discount.map(Discount::ten_thousandths),
+        Some(125_000)
+    );
+    assert_eq!(fields.delivery_days, Some(15));
+    // Codes become their descriptions; one without a value comes as written.
+    assert_eq!(fields.payment_methods, ["BACS", "Card", "pix"]);
+    assert_eq!(read.purchasing.methods_unknown, 1);
+    // Aliases in Koha's order, without the one equal to the name, the repeated one and
+    // the empty one.
+    assert_eq!(fields.other_names, ["Ação Cultural", "Edições Serra"]);
+    assert_eq!(read.purchasing.aliases_left, 3);
+    assert_eq!(read.purchasing.aliases_orphan, 1);
+    // Contacts: Ana keeps every flag; Bia loses the second primary; Caio, without an
+    // address, loses the orders and claims flags.
+    let flags: Vec<(bool, bool, bool)> = kept
+        .vendor
+        .contacts
+        .iter()
+        .map(|c| (c.orders, c.acquisitions_claims, c.acquisitions_primary))
+        .collect();
+    assert_eq!(
+        flags,
+        [
+            (true, true, true),
+            (false, true, false),
+            (false, false, false)
+        ]
+    );
+    assert_eq!(kept.vendor.contacts[0].fax, "5555-0102");
+    assert_eq!(read.acquisitions_primaries_left, 1);
+    assert_eq!(read.acquisitions_flags_left, 2);
+    // A type without a value comes as written; a tax rate over 99.99%, a negative
+    // discount and a delivery time over 999 days come as none.
+    let other = &batch.vendors[1].vendor.purchasing;
+    assert_eq!(other.kind, "Sebo");
+    assert_eq!(
+        (other.tax_rate, other.discount, other.delivery_days),
+        (None, None, None)
+    );
+    assert_eq!(
+        (
+            read.purchasing.tax_rates_left,
+            read.purchasing.discounts_left,
+            read.purchasing.delivery_left
+        ),
+        (1, 1, 1)
+    );
+    assert_eq!(
+        (read.purchasing.gstreg, read.purchasing.external_ids),
+        (1, 1)
+    );
+    for kept in &batch.vendors {
+        let name = kept.vendor.name.clone();
+        let fields = kept.vendor.purchasing.clone();
+        assert_eq!(fields.clone().checked(&name).unwrap(), fields);
+        assert_eq!(kept.vendor.clone().checked().unwrap(), kept.vendor);
+    }
 }
 
 #[test]

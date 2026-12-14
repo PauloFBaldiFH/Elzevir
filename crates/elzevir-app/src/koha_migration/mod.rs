@@ -153,7 +153,10 @@ pub use uploads::{
     KohaUpload, PlannedDeposit, PlannedUpload, UploadLeftover, UploadsPlan, media_type,
     upload_addresses, upload_hash, without_addresses,
 };
-pub use vendors::{KohaContactRow, KohaVendor, KohaVendorRow, KohaVendorsBatch, VendorsRead};
+pub use vendors::{
+    KohaAliasRow, KohaContactRow, KohaPurchasingRow, KohaVendor, KohaVendorExtras, KohaVendorRow,
+    KohaVendorsBatch, PurchasingRead, VendorsRead,
+};
 
 /// Most patrons in one write command (item 16).
 pub const PATRONS_PER_COMMAND: usize = 500;
@@ -540,6 +543,8 @@ pub struct KohaPlan {
     pub vendors: Vec<KohaVendorRow>,
     /// The rows of `aqcontacts`, by Koha number.
     pub vendor_contacts: Vec<KohaContactRow>,
+    /// The vendors' aliases and the authorised values they name (vendors.md, item 25).
+    pub vendor_extras: KohaVendorExtras,
     /// The lists that come, by Koha number (lists.md, items 30 to 35).
     pub lists: Vec<KohaList>,
     /// What reading the lists fitted or left out (lists.md, item 36).
