@@ -5,7 +5,9 @@
 // script opens a new card design, sees the preview follow a change without saving, moves
 // an element with its button and with Alt+↓, adds a text, changes the unit and sees the
 // lengths converted, removes the barcode and adds it back, drags an element by its handle,
-// and saves: the stored design has the elements in the order the page showed.
+// places elements on the preview by dragging and with the arrow keys, stopping at the
+// card's edges (item 52), and saves: the stored design has the elements in the order the
+// page showed and the positions placed.
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 
@@ -100,11 +102,66 @@ try {
   });
   assert.deepEqual(await kinds(), ["text:full-name", "text:category", "text:card-number", "barcode"]);
 
+  // On the preview (item 52): the arrow keys move an element by one step of 0.01 cm, with
+  // Shift by ten, and selecting it selects its row.
+  const handleOf = (index) => `.card-drag-handle[data-index="${index}"]`;
+  await page.waitForSelector(handleOf(3));
+  assert.match(await page.getAttribute(handleOf(1), "aria-label"), /Element 2: text, Category/);
+  assert.equal(await page.isVisible("#card-drag-hint"), true);
+  const position = (index) =>
+    Promise.all([page.inputValue(`input[name=element-${index}-across]`), page.inputValue(`input[name=element-${index}-down]`)]);
+  assert.deepEqual(await position(1), ["0.3", "0.6"]);
+  await page.focus(handleOf(1));
+  assert.equal(await page.getAttribute(".card-element:nth-child(2)", "class"), "label-element card-element is-selected");
+  await previewed(() => page.keyboard.press("ArrowRight"));
+  assert.deepEqual(await position(1), ["0.31", "0.6"]);
+  await previewed(() => page.keyboard.press("Shift+ArrowDown"));
+  assert.deepEqual(await position(1), ["0.31", "0.7"]);
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.index), "1", "the focus stays on the handle");
+  // Far to the left and up it stops at the card's corner.
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press("Shift+ArrowLeft");
+  await previewed(() => page.keyboard.press("Shift+ArrowUp"));
+  await previewed(async () => {
+    for (let step = 0; step < 14; step += 1) await page.keyboard.press("Shift+ArrowUp");
+  });
+  assert.deepEqual(await position(1), ["0", "0"]);
+
+  // Dragging the barcode by 10 mm across and 5 mm down, in steps of 0.01 cm.
+  const card = await page.locator(".card-drag-layer").boundingBox();
+  const perCentimetre = card.width / 8.56;
+  const barcode = await page.locator(handleOf(3)).boundingBox();
+  const before = (await position(3)).map(Number);
+  await previewed(async () => {
+    await page.mouse.move(barcode.x + 5, barcode.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(barcode.x + 5 + perCentimetre, barcode.y + 5 + perCentimetre / 2, { steps: 8 });
+    assert.equal(await page.isVisible(`${handleOf(3)} .card-drag-at`), true, "the position shows while dragging");
+    await page.mouse.up();
+  });
+  const after = (await position(3)).map(Number);
+  assert.ok(Math.abs(after[0] - before[0] - 1) <= 0.011 && Math.abs(after[1] - before[1] - 0.5) <= 0.011, `${before} -> ${after}`);
+  // Dragged far past the card's right and bottom edges it stops on them.
+  const moved = await page.locator(handleOf(3)).boundingBox();
+  await previewed(async () => {
+    await page.mouse.move(moved.x + 5, moved.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(moved.x + 5 + card.width * 2, moved.y + 5 + card.height * 2, { steps: 8 });
+    await page.mouse.up();
+  });
+  // The last whole step of 0.01 cm on the card, whose size the preview gives in µm.
+  const [cardWidth, cardHeight] = (await page.getAttribute(".card-drag-layer", "data-card")).split(" ").map(Number);
+  const last = (micrometres) => String(Math.floor(micrometres / 100) / 100);
+  assert.deepEqual(await position(3), [last(cardWidth), last(cardHeight)]);
+  assert.equal(last(cardWidth), "8.56");
+  await previewed(() => page.fill("input[name=element-3-across]", "0.3"));
+  await previewed(() => page.fill("input[name=element-3-down]", "1.4"));
+
   // Saving keeps the order shown and the unit chosen.
   await page.fill("input[name=name]", `Teste de carteirinha ${Date.now()}`);
   await Promise.all([page.waitForURL(/carteirinhas\/\d+\?salvo=1$/), page.click(".currency-buttons button[value=save]")]);
   assert.deepEqual(await kinds(), ["text:full-name", "text:category", "text:card-number", "barcode"]);
   assert.equal(await page.inputValue("input[name=element-2-down]"), "1.1");
+  assert.deepEqual(await position(1), ["0", "0"]);
 
   assert.deepEqual(errors, []);
   console.log("card-designs: ok");

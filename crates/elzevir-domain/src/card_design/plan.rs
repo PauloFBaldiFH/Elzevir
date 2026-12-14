@@ -567,9 +567,15 @@ impl<M: Measure + ?Sized> Card<'_, M> {
         })
     }
 
-    /// Whether `entry`'s rectangle misses the card entirely (item 19): a text's from its
-    /// ascent to its descent across its width, a barcode's with its number, an image's.
-    fn outside(&self, entry: &CardElement, images: &impl Fn(i64) -> Option<ImageSize>) -> bool {
+    /// The rectangle `entry` takes on the card, from the card's top-left corner (items 19
+    /// and 52): a text's from its ascent to its descent across its width, a barcode's with
+    /// its number, a QR code's square, an image's; `None` for an image whose size is not
+    /// known.
+    fn footprint(
+        &self,
+        entry: &CardElement,
+        images: &impl Fn(i64) -> Option<ImageSize>,
+    ) -> Option<Footprint> {
         let position = entry.position();
         let (across, down) = (position.across.micrometres(), position.down.micrometres());
         let (top, width, height) = match entry {
@@ -592,22 +598,87 @@ impl<M: Measure + ?Sized> Card<'_, M> {
             }
             CardElement::Qr(qr) => (down, qr.size.micrometres(), qr.size.micrometres()),
             CardElement::Image(image) => {
-                // An image whose size is unknown is reported as such when drawn.
-                let Some(placed) = self.image(image, images) else {
-                    return false;
-                };
+                let placed = self.image(image, images)?;
                 (down, placed.width.micrometres(), image.height.micrometres())
             }
         };
+        Some(Footprint {
+            left: Length::from_micrometres(across),
+            top: Length::from_micrometres(top),
+            width: Length::from_micrometres(width),
+            height: Length::from_micrometres(height),
+        })
+    }
+
+    /// Whether `entry`'s rectangle misses the card entirely (item 19).
+    fn outside(&self, entry: &CardElement, images: &impl Fn(i64) -> Option<ImageSize>) -> bool {
+        // An image whose size is unknown is reported as such when drawn.
+        let Some(footprint) = self.footprint(entry, images) else {
+            return false;
+        };
+        let (left, top) = (footprint.left.micrometres(), footprint.top.micrometres());
+        let (width, height) = (
+            footprint.width.micrometres(),
+            footprint.height.micrometres(),
+        );
         let (card_width, card_height) = (
             self.frame.width.micrometres(),
             self.frame.height.micrometres(),
         );
         width <= 0
             || height <= 0
-            || across >= card_width
-            || across + width <= 0
+            || left >= card_width
+            || left + width <= 0
             || top >= card_height
             || top + height <= 0
     }
+}
+
+/// The rectangle an element takes on a card, from the card's top-left corner (item 52).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Footprint {
+    /// Its left edge, across the card.
+    pub left: Length,
+    /// Its top edge, down the card.
+    pub top: Length,
+    /// Its width.
+    pub width: Length,
+    /// Its height.
+    pub height: Length,
+}
+
+/// The rectangle each element of `design` takes on a card the size of `frame`, in the
+/// design's order, for the editor to place a handle over it (item 52). An image whose size
+/// is not known takes a square as tall as it.
+pub fn footprints<M: Measure + ?Sized>(
+    design: &CardDesign,
+    frame: LabelBox,
+    images: &impl Fn(i64) -> Option<ImageSize>,
+    measure: &M,
+) -> Vec<Footprint> {
+    let card = Card {
+        frame,
+        index: 0,
+        back: false,
+        measure,
+    };
+    design
+        .elements
+        .iter()
+        .map(|entry| {
+            card.footprint(entry, images).unwrap_or_else(|| {
+                let position = entry.position();
+                let side = match entry {
+                    CardElement::Image(image) => image.height,
+                    _ => Length::from_micrometres(0),
+                };
+                Footprint {
+                    left: position.across,
+                    top: position.down,
+                    width: side,
+                    height: side,
+                }
+            })
+        })
+        .collect()
 }

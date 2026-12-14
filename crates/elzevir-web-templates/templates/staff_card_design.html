@@ -219,11 +219,13 @@
     <button type="submit" class="quiet" name="action" value="preview" formnovalidate>{{ t.get("print-sheets-preview-update") }}</button>
   </div>
   {% if let Some(note) = form.preview_note %}<p class="print-hint">{{ note }}</p>{% endif %}
-  <div class="print-preview-drawing label-design-drawing card-design-drawing">
+  <p class="print-hint" id="card-drag-hint" hidden>{{ t.get("card-design-drag-hint") }}</p>
+  <div class="print-preview-drawing label-design-drawing card-design-drawing" data-separator="{{ t.get("money-decimal-separator") }}" data-name="{{ t.get_texts("card-design-drag-name", [("element", "{element}"), ("part", "{part}")]) }}" data-at="{{ t.get_texts("card-design-drag-at", [("across", "{across}"), ("down", "{down}")]) }}">
   {% match form.preview %}
   {% when Some(svg) %}{{ svg|safe }}
   {% when None %}<p class="currency-empty">{{ t.get("print-sheets-preview-invalid") }}</p>
   {% endmatch %}
+  {% if let Some(handles) = form.handles %}<div class="card-drag-data" hidden data-page="{{ handles.page }}" data-card="{{ handles.card }}" data-elements="{{ handles.elements }}"></div>{% endif %}
   </div>
   {% for warning in form.warnings %}<p class="print-warning" role="status">{{ warning }}</p>{% endfor %}
 </section>

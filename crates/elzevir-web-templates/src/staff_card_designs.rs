@@ -34,6 +34,18 @@ pub struct CardInput {
     pub invalid: bool,
 }
 
+/// Where the script places a handle over each element of the preview's first card
+/// (item 52): numbers in micrometres apart by spaces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardHandles {
+    /// The page's width and height.
+    pub page: String,
+    /// The first card's left, top, width and height on the page.
+    pub card: String,
+    /// Each element's left, top, width and height on the card, apart by `;`.
+    pub elements: String,
+}
+
 /// One element of a card design, a row of the editor (item 26).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardElementRow {
@@ -147,6 +159,8 @@ pub struct CardDesignForm {
     pub preview_note: Option<String>,
     /// The preview as SVG, drawn by Typst; `None` while the form does not read.
     pub preview: Option<String>,
+    /// Where the script places the handles that drag the elements (item 52).
+    pub handles: Option<CardHandles>,
     /// The plan's warnings in words.
     pub warnings: Vec<String>,
 }
