@@ -10,7 +10,8 @@
 use std::collections::BTreeMap;
 
 use elzevir_domain::label_design::{
-    Across, Arrangement, Design, DesignRefusal, Down, Element, FontFamily, Part, Style,
+    Across, Arrangement, CallNumberSplit, Design, DesignRefusal, Down, Element, FontFamily, Part,
+    Style,
 };
 use elzevir_domain::symbology::Symbology;
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use super::card_layouts::KohaCardLayoutRow;
 use super::dump::{Row, Table};
 use super::print_settings::decimal;
+use super::transfer_limits::preference;
 use super::{KohaPlan, number, text};
 use crate::print_settings::MAX_NAME;
 
@@ -155,6 +157,80 @@ pub struct LayoutLeftOutRow {
     pub reason: LayoutLeftOut,
 }
 
+/// What decides how Koha splits call numbers on labels (item 77): the default
+/// classification source, the split rule of each source and the routine of each rule, and
+/// the sources the Items name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KohaSplitSources {
+    /// `DefaultClassificationSource`, such as `ddc`.
+    pub default_source: Option<String>,
+    /// Each `class_sources` row's `class_split_rule`, by `cn_source`.
+    pub rules: BTreeMap<String, String>,
+    /// Each `class_split_rules` row's `split_routine`, by `class_split_rule`.
+    pub routines: BTreeMap<String, String>,
+    /// How many Items name each `cn_source`, the empty one left out.
+    pub item_sources: BTreeMap<String, u64>,
+}
+
+/// Koha's mandatory classification sources and split rules (installer
+/// `class_sources.yml`), for a dump that leaves those tables out: every Koha has them.
+const MANDATORY_ROUTINES: [(&str, &str); 6] = [
+    ("ddc", "Dewey"),
+    ("lcc", "LCC"),
+    ("udc", "Generic"),
+    ("sudocs", "Generic"),
+    ("anscr", "Generic"),
+    ("z", "Generic"),
+];
+
+/// `DefaultClassificationSource` as Koha installs it.
+const DEFAULT_SOURCE: &str = "ddc";
+
+impl KohaSplitSources {
+    /// The split routine Koha uses for `source`: its rule's, or the source itself when no
+    /// `class_sources` row has it.
+    ///
+    /// Koha: `C4::Labels::Label::draw_label_text`
+    fn routine(&self, source: &str) -> String {
+        if self.rules.is_empty() {
+            return MANDATORY_ROUTINES
+                .iter()
+                .find(|(each, _)| *each == source)
+                .map_or(source, |(_, routine)| routine)
+                .to_owned();
+        }
+        match self.rules.get(source) {
+            Some(rule) => self.routines.get(rule).cloned().unwrap_or_default(),
+            None => source.to_owned(),
+        }
+    }
+}
+
+/// The split a Koha split routine gives (item 77): `LCC` and `nlm` split by Library of
+/// Congress, `Dewey` by Dewey, and a regular expression rule by Dewey, since Elzevir has no
+/// such rule; any other routine (`Generic`) prints the call number unsplit in Koha too.
+#[must_use]
+pub fn routine_split(routine: &str) -> Option<CallNumberSplit> {
+    match routine {
+        "LCC" | "nlm" => Some(CallNumberSplit::LibraryOfCongress),
+        "Dewey" | "RegEx" => Some(CallNumberSplit::Dewey),
+        _ => None,
+    }
+}
+
+/// How the switched layouts that split the call number split it (item 77).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SplitRead {
+    /// `DefaultClassificationSource`, if set.
+    pub source: Option<String>,
+    /// Its split routine.
+    pub routine: String,
+    /// The split the layouts take.
+    pub split: Option<CallNumberSplit>,
+    /// The Items whose own source Koha splits another way.
+    pub other_items: u64,
+}
+
 /// What the switch of label layouts fitted, changed or left out (items 50 and 51).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LayoutsRead {
@@ -166,6 +242,8 @@ pub struct LayoutsRead {
     pub tokens: Vec<(u64, Option<String>, String)>,
     /// Format strings Koha itself cannot parse: Koha number, layout name, format string.
     pub unparsed: Vec<(u64, Option<String>, String)>,
+    /// How the layouts that split the call number split it, when one does (item 77).
+    pub split: Option<SplitRead>,
 }
 
 /// Reads the `creator_layouts` rows into the plan, by Koha number: the label layouts here,
@@ -206,6 +284,54 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     }
     plan.label_layouts.sort_by_key(|row| row.id);
     plan.card_layouts.sort_by_key(|row| row.id);
+    plan.split_sources = split_sources(tables);
+}
+
+/// The classification sources, split rules and the sources the Items name (item 77).
+fn split_sources(tables: &BTreeMap<Table, Vec<Row>>) -> KohaSplitSources {
+    let rows = |table: Table| tables.get(&table).map_or(&[][..], Vec::as_slice);
+    let pairs = |table: Table, key: &str, value: &str| {
+        rows(table)
+            .iter()
+            .filter_map(|row| Some((text(row, key)?, text(row, value).unwrap_or_default())))
+            .collect::<BTreeMap<_, _>>()
+    };
+    let mut item_sources = BTreeMap::new();
+    for source in rows(Table::Items)
+        .iter()
+        .filter_map(|row| text(row, "cn_source"))
+        .filter(|source| !source.is_empty())
+    {
+        *item_sources.entry(source).or_insert(0) += 1;
+    }
+    KohaSplitSources {
+        default_source: preference(tables, "DefaultClassificationSource"),
+        rules: pairs(Table::ClassSources, "cn_source", "class_split_rule"),
+        routines: pairs(Table::ClassSplitRules, "class_split_rule", "split_routine"),
+        item_sources,
+    }
+}
+
+impl KohaSplitSources {
+    /// How the layouts that split the call number split it, and the Items whose own
+    /// source Koha splits another way (item 77).
+    #[must_use]
+    pub fn read(&self) -> SplitRead {
+        let routine = self.routine(self.default_source.as_deref().unwrap_or(DEFAULT_SOURCE));
+        let split = routine_split(&routine);
+        let other_items = self
+            .item_sources
+            .iter()
+            .filter(|(source, _)| routine_split(&self.routine(source)) != split)
+            .map(|(_, count)| count)
+            .sum();
+        SplitRead {
+            source: self.default_source.clone(),
+            routine,
+            split,
+            other_items,
+        }
+    }
 }
 
 /// `text` × `factor`, rounded half away from zero; `None` when it is not a number or does
@@ -348,7 +474,11 @@ fn field_parts(field: &str) -> Field {
 
 /// The layout's design, or why it is left out; the tokens with no part and whether the
 /// format string parsed are reported through `read`.
-fn layout_design(row: &KohaLayoutRow, read: &mut LayoutsRead) -> Result<Design, LayoutLeftOut> {
+fn layout_design(
+    row: &KohaLayoutRow,
+    split: Option<CallNumberSplit>,
+    read: &mut LayoutsRead,
+) -> Result<Design, LayoutLeftOut> {
     let arrangement = row
         .printing_type
         .as_deref()
@@ -402,10 +532,10 @@ fn layout_design(row: &KohaLayoutRow, read: &mut LayoutsRead) -> Result<Design, 
             },
             most_lines: if field.title { 2 } else { 1 },
             ellipsis: false,
-            split: false,
+            split: None,
             parts: field.parts,
         };
-        let split = row.callnum_split && element.is_call_number();
+        let split = split.filter(|_| row.callnum_split && element.is_call_number());
         elements.push(Element { split, ..element });
     }
     let design = Design {
@@ -435,10 +565,18 @@ impl KohaPlan {
     /// fitted, changed or left out (items 50 and 51).
     #[must_use]
     pub fn label_designs(&self) -> (Vec<KohaDesign>, LayoutsRead) {
-        let mut read = LayoutsRead::default();
+        let split = self.split_sources.read();
+        let mut read = LayoutsRead {
+            split: self
+                .label_layouts
+                .iter()
+                .any(|row| row.callnum_split)
+                .then(|| split.clone()),
+            ..LayoutsRead::default()
+        };
         let mut designs = Vec::new();
         for row in &self.label_layouts {
-            match layout_design(row, &mut read) {
+            match layout_design(row, split.split, &mut read) {
                 Ok(design) => {
                     let name = if let Some(name) = row.name.as_deref() {
                         name.chars().take(MAX_NAME).collect()

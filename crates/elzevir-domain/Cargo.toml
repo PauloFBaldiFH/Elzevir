@@ -12,6 +12,7 @@ publish.workspace = true
 elzevir-data.workspace = true
 jiff = { workspace = true, features = ["serde"] }
 qrcode.workspace = true
+regex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 unicode-normalization.workspace = true

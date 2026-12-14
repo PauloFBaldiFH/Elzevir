@@ -6,7 +6,6 @@
 use std::collections::VecDeque;
 
 use super::{Element, FontFamily, Part, Style};
-use crate::labels::split_dewey_call_number;
 use crate::length::Length;
 
 /// A font family in one style: what a line is measured and drawn in.
@@ -48,8 +47,8 @@ pub fn element_lines(
     if text.is_empty() {
         return Vec::new();
     }
-    if element.split && element.is_call_number() {
-        return split_dewey_call_number(&text);
+    if let Some(method) = element.split.filter(|_| element.is_call_number()) {
+        return method.lines(&text);
     }
     let wrapping = Wrapping {
         most_lines: element.most_lines,
