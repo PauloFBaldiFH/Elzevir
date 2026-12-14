@@ -34,17 +34,24 @@ pub(super) fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr
     assert_status(&get(cir, "?day=invalid"), 400);
 }
 
-#[test]
-fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
-    let data = tempfile::tempdir().unwrap();
-    library(data.path());
-    stock(data.path());
-    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+fn studio_library(data: &std::path::Path) -> rusqlite::Connection {
+    library(data);
+    stock(data);
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     db.execute_batch(
         "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login IN ('cir','cat');
          INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
-         INSERT INTO report_branch_grants SELECT id,1 FROM staff_accounts WHERE login='cir';
-         INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at,category_id)
+         INSERT INTO report_branch_grants SELECT id,1 FROM staff_accounts WHERE login='cir';",
+    ).unwrap();
+    db
+}
+
+#[test]
+fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at,category_id)
          VALUES (1,2,'2026-03-02','2026-03-09',0,1,'2026-03-09T23:59:00-03:00',1);",
     ).unwrap();
     let (_server, address) = start(data.path());
@@ -106,5 +113,59 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
     assert_status(&export(), 403);
     assert_status(&categories(), 403);
     assert_status(&post(1, "2026-03-09", "html", token), 403);
+    assert!(!get(&cir).contains("name=\"branch\""));
+}
+
+#[test]
+fn studio_patron_totals_require_the_home_branch_and_only_export_counts() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch("UPDATE patrons SET last_issued_on='2026-03-02';")
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio/leitores";
+    let get = |cookie: &str| request(address, "GET", path, cookie, "");
+    assert_status(&get(""), 303);
+    assert_status(&get(&sign_in(address, "cat")), 403);
+    let cir = sign_in(address, "cir");
+    let form = get(&cir);
+    assert_status(&form, 200);
+    assert!(form.contains("Biblioteca Central") && !form.contains(">Anexo<"));
+    assert!(!form.contains(r#"name="to""#));
+    let token = csrf(&form);
+    let post = |branch: i64, since: &str, format: &str, csrf: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={csrf}&branch={branch}&from={since}&format={format}"),
+        )
+    };
+    let export = || post(1, "2026-03-02", "csv", token);
+    assert_status(&post(2, "2026-03-02", "csv", token), 403);
+    assert_status(&post(1, "2026-03-02", "html", "wrong"), 403);
+    assert_status(&post(1, "2026-02-29", "csv", token), 422);
+    assert_status(&post(1, "2026-03-02", "csv&to=2026-03-03", token), 422);
+    let csv = export();
+    assert_status(&csv, 200);
+    assert!(csv.contains("cache-control: no-store") && csv.contains("relatorio-leitores.csv"));
+    assert!(csv.ends_with("Biblioteca Central,Estudante,1,1\r\nTotal,,1,1\r\n"));
+    for value in ["Silva", "000123", "ana@example.org", "2026-03-02"] {
+        assert!(!csv.contains(value));
+    }
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&export(), 403);
+    let html = post(1, "2026-03-03", "html", token);
+    assert_status(&html, 200);
+    assert!(html.contains("<td>Biblioteca Central</td><td>Estudante</td><td>1</td><td>0</td>"));
+    db.execute_batch("INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
+                      DELETE FROM report_branch_grants;").unwrap();
+    assert_status(&export(), 403);
+    assert_status(&post(1, "2026-03-02", "html", token), 403);
     assert!(!get(&cir).contains("name=\"branch\""));
 }

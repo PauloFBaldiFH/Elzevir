@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::reports::catalog::{CountMeasure, PATRON_MEASURES};
 use elzevir_app::reports::{
     CirculationLine, CollectionLine, PatronsLine, Period, ReportError, ReportReader,
 };
@@ -268,7 +269,7 @@ async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, Repo
 
 /// Rank the full set of grouped counts. The synthetic total is added later and cannot
 /// become a category, even when a real branch happens to share its display name.
-pub(super) fn chart(
+fn chart(
     t: &I18n,
     measure: &str,
     rows: &[Vec<String>],
@@ -400,47 +401,45 @@ fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
     }
 }
 
-fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
-    let mut rows: Vec<Vec<String>> = lines
-        .iter()
-        .map(|line| {
-            vec![
-                line.branch.clone(),
-                line.category.clone(),
-                line.patrons.to_string(),
-                line.active.to_string(),
-            ]
-        })
-        .collect();
-    let charts = vec![
-        chart(
-            t,
-            "reports-patron-count",
-            &rows,
-            lines.iter().map(|l| l.patrons),
-        ),
-        chart(t, "reports-active", &rows, lines.iter().map(|l| l.active)),
-    ];
-    let sum = |pick: fn(&PatronsLine) -> u64| lines.iter().map(pick).sum::<u64>();
-    rows.push(vec![
-        t.get("reports-total"),
+pub(super) fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
+    grouped_counts(
+        t,
+        lines,
+        &PATRON_MEASURES,
+        ["reports-branch", "reports-category"],
+        |line| vec![line.branch.clone(), line.category.clone()],
         String::new(),
-        sum(|line| line.patrons).to_string(),
-        sum(|line| line.active).to_string(),
-    ]);
-    ReportTable {
-        charts,
-        headers: headers(
-            t,
-            &[
-                "reports-branch",
-                "reports-category",
-                "reports-patron-count",
-                "reports-active",
-            ],
-        ),
-        rows,
+    )
+}
+
+/// Render the same measures in the table, charts, totals and CSV.
+pub(super) fn grouped_counts<Row>(
+    t: &I18n,
+    groups: &[Row],
+    measures: &[CountMeasure<Row>],
+    dimensions: [&str; 2],
+    labels: impl Fn(&Row) -> Vec<String>,
+    total_detail: String,
+) -> ReportTable {
+    let mut table = ReportTable {
+        headers: headers(t, &dimensions),
+        rows: groups.iter().map(labels).collect(),
+        charts: Vec::new(),
+    };
+    let mut total = vec![t.get("reports-total"), total_detail];
+    for measure in measures {
+        table.headers.push(t.get(measure.label));
+        let counts = groups.iter().map(measure.value);
+        table
+            .charts
+            .push(chart(t, measure.label, &table.rows, counts.clone()));
+        total.push(counts.clone().sum::<u64>().to_string());
+        for (row, count) in table.rows.iter_mut().zip(counts) {
+            row.push(count.to_string());
+        }
     }
+    table.rows.push(total);
+    table
 }
 
 /// The link to the same report as CSV.

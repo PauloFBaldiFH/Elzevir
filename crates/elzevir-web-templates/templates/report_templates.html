@@ -4,7 +4,8 @@
 <div class="report-studio">
 <nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-new") }}</a></nav>
 <h1>{{ t.get("studio-templates") }}</h1>
-{% if circulation %}<p><a href="/equipe/relatorios/estudio/circulacao">{{ t.get("studio-circulation") }}</a></p>{% endif %}
+{% if circulation %}<p><a href="/equipe/relatorios/estudio/circulacao">{{ t.get("studio-circulation") }}</a></p>
+<p><a href="/equipe/relatorios/estudio/leitores">{{ t.get("studio-patrons") }}</a></p>{% endif %}
 {% if branches.is_empty() %}<p>{{ t.get("studio-no-template-branches") }}</p>
 {% else %}<form method="get" action="/equipe/relatorios/estudio/modelo">
 <label>{{ t.get("reports-branch") }} <select name="branch" required>
