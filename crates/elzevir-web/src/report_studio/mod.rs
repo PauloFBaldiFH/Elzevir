@@ -721,6 +721,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             circulation::route(circulation::Template::Circulation),
         )
         .route(
+            "/equipe/relatorios/estudio/circulacao-por-unidade",
+            circulation::route(circulation::Template::Comparison),
+        )
+        .route(
             "/equipe/relatorios/estudio/leitores",
             circulation::route(circulation::Template::Patrons),
         )
