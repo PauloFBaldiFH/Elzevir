@@ -3898,7 +3898,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "RenewSerialAddsSuggestion",
         default: "0",
-        field: None,
+        field: Some("[serials] renewal_adds_suggestion"),
         secret: false,
     },
     KohaSyspref {

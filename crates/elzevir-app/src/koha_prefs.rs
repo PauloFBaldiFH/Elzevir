@@ -701,6 +701,11 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
         values.place("makePreviousSerialAvailable");
         serials.push(("previous_issue_loanable", Setting::Boolean(true)));
     }
+    // Renewal and expiry, item 10: off on both sides by default.
+    if is_on(values.get("RenewSerialAddsSuggestion")) {
+        values.place("RenewSerialAddsSuggestion");
+        serials.push(("renewal_adds_suggestion", Setting::Boolean(true)));
+    }
     // Claims to vendors (late-issues.md, item 22): an address that does not read as one
     // stays in `[koha_legacy]`, where the server does not refuse it.
     for (name, key) in [
@@ -998,6 +1003,7 @@ mod tests {
             ("SuspendHoldsOpac", "1"),
             ("PreserveSerialNotes", "1"),
             ("makePreviousSerialAvailable", "0"),
+            ("RenewSerialAddsSuggestion", "0"),
             ("autoBarcode", "OFF"),
             ("ManualRenewalPeriodBase", "date_due"),
             ("AutomaticRenewalPeriodBase", "date_due"),
@@ -1014,7 +1020,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 16);
+        assert_eq!(config.report.at_default, 17);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -1038,6 +1044,7 @@ mod tests {
             ("BorrowerRenewalPeriodBase", "dateexpiry"),
             ("PreserveSerialNotes", "0"),
             ("makePreviousSerialAvailable", "1"),
+            ("RenewSerialAddsSuggestion", "1"),
             ("SerialsDefaultEmailAddress", " periodicos@example.org "),
             ("SerialsDefaultReplyTo", "respostas@example.org"),
             ("autoBarcode", "incremental"),
@@ -1074,6 +1081,7 @@ mod tests {
         );
         assert_eq!(toml["serials"]["carry_notes"], false.into());
         assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
+        assert_eq!(toml["serials"]["renewal_adds_suggestion"], true.into());
         assert_eq!(
             toml["serials"]["claims_from"],
             "periodicos@example.org".into()
@@ -1085,7 +1093,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 21);
+        assert_eq!(config.report.placed.len(), 22);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

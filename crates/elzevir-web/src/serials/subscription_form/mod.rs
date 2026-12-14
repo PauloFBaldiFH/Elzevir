@@ -440,7 +440,8 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         | SubscriptionRefusal::BadIssueCount
         | SubscriptionRefusal::History(_)
         | SubscriptionRefusal::Closed
-        | SubscriptionRefusal::Renewal(_) => "form",
+        | SubscriptionRefusal::Renewal(_)
+        | SubscriptionRefusal::Suggestion(_) => "form",
     }
 }
 

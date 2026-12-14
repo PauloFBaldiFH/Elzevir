@@ -2848,8 +2848,9 @@
       "nota": "Koha default (off): a renewal at the desk sends no notice (message-preferences.md, item 12)."
     },
     "RenewSerialAddsSuggestion": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] renewal_adds_suggestion",
+      "nota": "See docs/specs/serials/renewal-and-expiry.md, item 10."
     },
     "RentalFeesCheckoutConfirmation": {
       "destino": "revisar",

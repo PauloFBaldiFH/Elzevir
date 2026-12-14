@@ -68,7 +68,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
             row_version,
             form,
             today,
-        } => crate::subscription_renewal::renew(tx, *id, *row_version, form, *today)?,
+            suggestion,
+        } => crate::subscription_renewal::renew(
+            tx,
+            *id,
+            *row_version,
+            form,
+            *today,
+            suggestion.as_deref(),
+        )?,
         SubscriptionCommand::Close { id, row_version } => {
             crate::subscription_renewal::close(tx, *id, *row_version)?
         }

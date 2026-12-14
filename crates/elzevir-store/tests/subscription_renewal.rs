@@ -11,12 +11,15 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 use std::path::PathBuf;
 
+use elzevir_app::catalog::CatalogReader;
+use elzevir_app::purchase_suggestions::{SuggestionFields, SuggestionRefusal};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::{
     HistorySettings, Subscription, SubscriptionCommand, SubscriptionDraft, SubscriptionId,
     SubscriptionOutput, SubscriptionRefusal, Subscriptions, SubscriptionsError,
 };
+use elzevir_app::suggestion_catalog::renewal_suggestion;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::renewal::{RenewalForm, RenewalRefusal};
@@ -130,6 +133,16 @@ fn renew(
     id: SubscriptionId,
     form: RenewalForm,
 ) -> Result<SubscriptionOutput, SubscriptionsError> {
+    renew_suggesting(library, actor, id, form, None)
+}
+
+fn renew_suggesting(
+    library: &Library,
+    actor: StaffId,
+    id: SubscriptionId,
+    form: RenewalForm,
+    suggestion: Option<SuggestionFields>,
+) -> Result<SubscriptionOutput, SubscriptionsError> {
     let row_version = read(library, id).row_version;
     change(
         library,
@@ -139,6 +152,7 @@ fn renew(
             row_version,
             form,
             today: TODAY,
+            suggestion: suggestion.map(Box::new),
         },
     )
 }
@@ -315,6 +329,7 @@ fn a_renewal_against_its_rules_or_without_permission_is_refused() {
         row_version: read(&library, id).row_version - 1,
         form: twelve_issues_from(date(2027, 1, 1)),
         today: TODAY,
+        suggestion: None,
     };
     assert_eq!(
         change(&library, RENEWER, stale),
@@ -325,6 +340,7 @@ fn a_renewal_against_its_rules_or_without_permission_is_refused() {
         row_version: 1,
         form: twelve_issues_from(date(2027, 1, 1)),
         today: TODAY,
+        suggestion: None,
     };
     assert_eq!(
         change(&library, RENEWER, unknown),
@@ -426,4 +442,113 @@ fn closing_and_reopening_need_permission_to_edit_subscriptions() {
         Err(SubscriptionsError::Unavailable(_))
     ));
     assert!(!read(&library, id).closed);
+}
+
+/// The suggestion a renewal adds, read from the subscribed Instance.
+fn suggestion(library: &Library, branch: i64, note: &str) -> SuggestionFields {
+    let instance = library.store.instance(InstanceId(10)).unwrap().unwrap();
+    renewal_suggestion(&instance, Some(BranchId(branch)), Some(note.to_owned()))
+}
+
+type SuggestionRow = (
+    Option<i64>,
+    String,
+    Option<String>,
+    Option<i64>,
+    Option<i64>,
+    String,
+    String,
+    Option<i64>,
+);
+
+fn suggestions(library: &Library) -> Vec<SuggestionRow> {
+    let connection = rusqlite::Connection::open(&library.path).unwrap();
+    let mut statement = connection
+        .prepare(
+            "SELECT patron_id, title, note, branch_id, instance_id, status, suggested_on,
+                 created_by
+             FROM suggestions ORDER BY id",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+                row.get(5)?,
+                row.get(6)?,
+                row.get(7)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn a_renewal_adds_a_suggestion_for_the_library_each_time() {
+    let library = library();
+    let id = create(&library, draft(MONTHLY, Some(issues(12)), None));
+    let note = "Renovar por mais um ano";
+    for start in [date(2027, 1, 1), date(2028, 1, 1)] {
+        renew_suggesting(
+            &library,
+            RENEWER,
+            id,
+            twelve_issues_from(start),
+            Some(suggestion(&library, 1, note)),
+        )
+        .unwrap();
+    }
+    let added = (
+        None,
+        "A fictional journal".to_owned(),
+        Some(note.to_owned()),
+        Some(1),
+        Some(10),
+        "pending".to_owned(),
+        TODAY.to_string(),
+        Some(RENEWER.0),
+    );
+    // Koha checks no identical suggestion: each renewal adds its own.
+    assert_eq!(suggestions(&library), [added.clone(), added]);
+    assert_eq!(read(&library, id).draft.terms.start, date(2028, 1, 1));
+}
+
+#[test]
+fn a_refused_suggestion_refuses_the_whole_renewal() {
+    let library = library();
+    let id = create(&library, draft(MONTHLY, Some(issues(12)), None));
+    let long_note = "x".repeat(2_001);
+    assert!(matches!(
+        renew_suggesting(
+            &library,
+            RENEWER,
+            id,
+            twelve_issues_from(date(2027, 1, 1)),
+            Some(suggestion(&library, 1, &long_note)),
+        ),
+        Err(SubscriptionsError::Refused(
+            SubscriptionRefusal::Suggestion(SuggestionRefusal::BadField(_))
+        ))
+    ));
+    assert_eq!(
+        renew_suggesting(
+            &library,
+            RENEWER,
+            id,
+            twelve_issues_from(date(2027, 1, 1)),
+            Some(suggestion(&library, 99, "Outra biblioteca")),
+        ),
+        Err(SubscriptionsError::Refused(
+            SubscriptionRefusal::Suggestion(SuggestionRefusal::UnknownBranch)
+        ))
+    );
+    assert!(suggestions(&library).is_empty());
+    let after = read(&library, id);
+    assert_eq!(after.draft.terms.start, date(2026, 1, 1));
+    assert_eq!(after.renewed_on, None);
 }

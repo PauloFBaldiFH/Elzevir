@@ -3,9 +3,11 @@
 //! (docs/specs/serials/renewal-and-expiry.md, items 6 to 13).
 
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::purchase_suggestions::{NewSuggestion, SuggestionFields};
 use elzevir_app::subscriptions::{
     Subscription, SubscriptionId, SubscriptionOutput, SubscriptionRefusal,
 };
+use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_domain::serial::renewal::{RenewalForm, RenewalRefusal};
 use jiff::civil::Date;
 use rusqlite::{Connection, params};
@@ -76,6 +78,7 @@ pub(crate) fn renew(
     row_version: i64,
     form: &RenewalForm,
     today: Date,
+    suggestion: Option<&SuggestionFields>,
 ) -> Result<SubscriptionOutput, Failed> {
     let connection = tx.connection();
     let subscription = as_read(connection, id, row_version)?;
@@ -112,7 +115,37 @@ pub(crate) fn renew(
             params![id.0, today.to_string()],
         )
         .map_err(storage)?;
+    if let Some(fields) = suggestion {
+        suggest(tx, &subscription, fields, today)?;
+    }
     changed(tx, &subscription)
+}
+
+/// Adds the renewal's purchase suggestion for the library itself, from the subscribed
+/// Instance (item 10).
+fn suggest(
+    tx: &WriteTx<'_>,
+    subscription: &Subscription,
+    fields: &SuggestionFields,
+    today: Date,
+) -> Result<(), Failed> {
+    let new = NewSuggestion {
+        patron: None,
+        fields: fields.clone(),
+        instance: Some(subscription.draft.instance),
+        today,
+        limits: None,
+        cost: SuggestionCost::default(),
+    };
+    crate::purchase_suggestions::add_for_renewal(tx.connection(), tx.actor(), &new).map_err(
+        |failed| match failed {
+            CommandFailed::Rejected(WriteRefusal::PurchaseSuggestions(refusal)) => {
+                refused(SubscriptionRefusal::Suggestion(refusal))
+            }
+            other => other,
+        },
+    )?;
+    Ok(())
 }
 
 /// `CloseSubscription` (item 12): the subscription closes and its expected issue, if any,
