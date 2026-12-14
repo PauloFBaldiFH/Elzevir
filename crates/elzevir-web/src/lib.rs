@@ -1269,8 +1269,8 @@ fn appearance_routes() -> Router<AppState> {
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
     use serials::{
-        claims, frequencies, history, issue_actions, issues, patterns, receive, subscription_form,
-        subscription_page, subscriptions,
+        claims, frequencies, history, issue_actions, issues, patterns, receive, renewal,
+        subscription_form, subscription_page, subscriptions,
     };
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
@@ -1305,6 +1305,18 @@ fn serial_routes() -> Router<AppState> {
         .route(
             "/equipe/periodicos/assinaturas/{id}/historico",
             get(history::form).post(history::save),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/renovar",
+            get(renewal::form).post(renewal::save),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/encerrar",
+            post(renewal::close),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/reabrir",
+            post(renewal::reopen),
         )
         .route(
             "/equipe/acervo/instancia/{id}/assinaturas",

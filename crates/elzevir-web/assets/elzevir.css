@@ -3083,6 +3083,9 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .subscription-head .subscription-head-tags { flex-basis: 100%; }
 .subscription-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
 .subscription-actions a.tool-btn { text-decoration: none; color: var(--elzevir-color-text); }
+.subscription-close { display: contents; }
+.subscription-expiry:not(.codes-refused) { border-color: var(--elzevir-color-warning-text); background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.subscription-expiry .tool-btn { margin-left: 8px; text-decoration: none; }
 .subscription-actions a.tool-btn.tool-primary, .tool-btn.tool-primary { border-color: var(--elzevir-color-primary); background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
 .subscription-form-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
 .subscription-form form { display: grid; gap: 14px; }
