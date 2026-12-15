@@ -52,7 +52,8 @@ pub(super) struct Ports {
 
 /// Whether the staff member may see the subscriptions: any of the three permissions
 /// (item 22.1), renewing them or checking their expiry (renewal-and-expiry.md, item 14),
-/// or receiving their issues (receiving.md, item 26).
+/// receiving their issues (receiving.md, item 26), or keeping their routing lists
+/// (routing-lists.md, item 6).
 pub(crate) fn sees_subscriptions(state: &AppState, session: &ActiveSession) -> bool {
     state.subscriptions.is_some()
         && [
@@ -62,6 +63,7 @@ pub(crate) fn sees_subscriptions(state: &AppState, session: &ActiveSession) -> b
             Permission::RenewSubscriptions,
             Permission::CheckExpiry,
             Permission::ReceiveIssues,
+            Permission::RoutingLists,
         ]
         .into_iter()
         .any(|permission| session.identity.can(permission))

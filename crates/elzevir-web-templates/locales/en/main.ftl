@@ -4702,6 +4702,40 @@ routing-list-error-unknown-patron = One of the patrons no longer exists.
 routing-list-error-too-many = A routing list holds at most 500 patrons.
 routing-list-error-not-on-list = That patron is no longer on the routing list.
 routing-list-error-note-too-long = The note may have at most 2,000 characters.
+routing-list-title = Routing list for { $title }
+routing-list-back = Back to the subscription
+routing-list-empty = No one is on this list yet. Add patrons by their card numbers below.
+routing-list-position = Position
+routing-list-position-of = Position of { $name }
+routing-list-patron = Patron
+routing-list-home-branch = Home library
+routing-list-remove = Remove
+routing-list-note = Note printed on every slip
+routing-list-note-hint = Up to 2,000 characters. Leave it empty for no note.
+routing-list-save = Save
+routing-list-delete = Delete the list
+routing-list-delete-confirm = Delete every patron and the note of this list?
+routing-list-delete-yes = Yes, delete the list
+routing-list-add-cards = Card numbers to add
+routing-list-add-hint = One per line or separated by spaces. Each patron goes to the end of the list, in the order typed.
+routing-list-add = Add to the list
+routing-list-added = { $count ->
+    [one] { $count } patron was added at the end of the list.
+   *[other] { $count } patrons were added at the end of the list.
+}
+routing-list-already = { $count ->
+    [one] { $count } was on the list already.
+   *[other] { $count } were on the list already.
+}
+routing-list-not-found = { $count ->
+    [one] { $count } card number found no patron; it is still in the box.
+   *[other] { $count } card numbers found no patron; they are still in the box.
+}
+routing-list-saved = The list was saved.
+routing-list-removed = The patron was removed from the list.
+routing-list-deleted = The list was deleted.
+subscription-routing-list = Routing list ({ $count })
+subscription-routing-create = Create routing list
 opac-serial-alert-sign-in = Sign in to be told of new issues
 opac-serial-alert-ask = Tell me of new issues
 opac-serial-alert-asked = You will be told of new issues.

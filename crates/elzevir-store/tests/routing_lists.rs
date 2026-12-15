@@ -8,7 +8,7 @@
 
 use elzevir_app::routing_lists::{
     RoutingChange, RoutingListCommand, RoutingListOutput, RoutingListRefusal, RoutingLists,
-    RoutingListsError,
+    RoutingListsError, RoutingMove,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
@@ -161,6 +161,46 @@ fn moving_and_removing_keep_positions_without_gaps() {
         change(&store, JOURNAL, RoutingChange::Remove(RUI)),
         refused(RoutingListRefusal::NotOnList(RUI))
     );
+}
+
+#[test]
+fn saving_the_page_moves_each_changed_patron_in_turn_then_keeps_the_note() {
+    let (_dir, store, _db) = institution();
+    change(&store, JOURNAL, RoutingChange::Add(vec![LIA, RUI, EVA])).unwrap();
+    // Lia typed 3 and Eva typed 1: Lia goes last, then Eva first.
+    let save = RoutingChange::Save {
+        moves: vec![
+            RoutingMove {
+                patron: LIA,
+                position: 3,
+            },
+            RoutingMove {
+                patron: EVA,
+                position: 1,
+            },
+        ],
+        note: " Two days each. ".into(),
+    };
+    change(&store, JOURNAL, save).unwrap();
+    assert_eq!(order(&store, JOURNAL), [EVA, RUI, LIA]);
+    let list = store.routing_list(JOURNAL).unwrap();
+    assert_eq!(list.note.as_deref(), Some("Two days each."));
+    // A patron no longer on the list refuses the whole save, note included.
+    change(&store, JOURNAL, RoutingChange::Remove(RUI)).unwrap();
+    let stale = RoutingChange::Save {
+        moves: vec![RoutingMove {
+            patron: RUI,
+            position: 1,
+        }],
+        note: String::new(),
+    };
+    assert_eq!(
+        change(&store, JOURNAL, stale),
+        refused(RoutingListRefusal::NotOnList(RUI))
+    );
+    let list = store.routing_list(JOURNAL).unwrap();
+    assert_eq!(list.note.as_deref(), Some("Two days each."));
+    assert_eq!(order(&store, JOURNAL), [EVA, LIA]);
 }
 
 #[test]

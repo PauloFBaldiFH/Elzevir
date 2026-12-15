@@ -85,6 +85,7 @@ mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
+mod staff_routing_list;
 mod staff_serials;
 mod staff_subscription_form;
 mod staff_subscription_history;
@@ -249,6 +250,7 @@ pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, SourceCounts, StaffReports, StudioCirculation, StudioResult, StudioScope,
 };
+pub use staff_routing_list::{RoutingRow, StaffRoutingList};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
     ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields, DeleteConfirm,

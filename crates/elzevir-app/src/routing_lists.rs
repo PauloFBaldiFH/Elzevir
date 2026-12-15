@@ -37,8 +37,43 @@ pub enum RoutingChange {
     Remove(PatronId),
     /// The list's note becomes this; empty clears it (item 5).
     Note(String),
+    /// The routing list page's "Save" (item 9): each move in turn, as [`Self::Move`]
+    /// would make it, then the note.
+    Save {
+        /// The patrons whose position box changed, from the top of the page down.
+        moves: Vec<RoutingMove>,
+        /// The note as typed; empty clears it.
+        note: String,
+    },
     /// Every patron and the note go (item 4).
     Delete,
+}
+
+/// One patron's new position, as the routing list page sends it (item 9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoutingMove {
+    /// Who moves.
+    pub patron: PatronId,
+    /// Where to, from 1; past the end means last.
+    pub position: u32,
+}
+
+/// The moves of the routing list page's "Save" (item 9): for each patron of `list`, from
+/// the top down, the position typed in their box when it is not the one shown. A patron
+/// with no box, or a box left empty, unreadable or at 0, stays.
+#[must_use]
+pub fn typed_moves(list: &[PatronId], typed: &[(PatronId, &str)]) -> Vec<RoutingMove> {
+    list.iter()
+        .zip(1_u32..)
+        .filter_map(|(patron, shown)| {
+            let (_, text) = typed.iter().find(|(it, _)| it == patron)?;
+            let position: u32 = text.trim().parse().ok()?;
+            (position != 0 && position != shown).then_some(RoutingMove {
+                patron: *patron,
+                position,
+            })
+        })
+        .collect()
 }
 
 impl RoutingListCommand {
@@ -159,4 +194,36 @@ pub trait RoutingLists: Send + Sync {
         staff: crate::staff::StaffId,
         command: RoutingListCommand,
     ) -> Result<RoutingListOutput, RoutingListsError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_changed_boxes_move_from_the_top_down() {
+        let list = [PatronId(1), PatronId(2), PatronId(3)];
+        let typed = [
+            (PatronId(3), "1"),
+            (PatronId(1), " 3 "),
+            (PatronId(2), "2"),
+            (PatronId(9), "1"),
+        ];
+        let moves = typed_moves(&list, &typed);
+        assert_eq!(
+            moves,
+            [
+                RoutingMove {
+                    patron: PatronId(1),
+                    position: 3
+                },
+                RoutingMove {
+                    patron: PatronId(3),
+                    position: 1
+                },
+            ]
+        );
+        let unreadable = [(PatronId(1), ""), (PatronId(2), "x"), (PatronId(3), "0")];
+        assert!(typed_moves(&list, &unreadable).is_empty());
+    }
 }

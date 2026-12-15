@@ -4696,6 +4696,40 @@ routing-list-error-unknown-patron = Um dos leitores não existe mais.
 routing-list-error-too-many = Uma lista de circulação comporta no máximo 500 leitores.
 routing-list-error-not-on-list = Esse leitor não está mais na lista de circulação.
 routing-list-error-note-too-long = A nota pode ter no máximo 2.000 caracteres.
+routing-list-title = Lista de circulação de { $title }
+routing-list-back = Voltar à assinatura
+routing-list-empty = Ninguém está nesta lista ainda. Adicione leitores pelos números de cartão abaixo.
+routing-list-position = Posição
+routing-list-position-of = Posição de { $name }
+routing-list-patron = Leitor
+routing-list-home-branch = Biblioteca de origem
+routing-list-remove = Remover
+routing-list-note = Nota impressa em todas as guias
+routing-list-note-hint = Até 2.000 caracteres. Deixe vazia para não ter nota.
+routing-list-save = Salvar
+routing-list-delete = Apagar a lista
+routing-list-delete-confirm = Apagar todos os leitores e a nota desta lista?
+routing-list-delete-yes = Sim, apagar a lista
+routing-list-add-cards = Números de cartão a adicionar
+routing-list-add-hint = Um por linha ou separados por espaços. Cada leitor vai para o fim da lista, na ordem digitada.
+routing-list-add = Adicionar à lista
+routing-list-added = { $count ->
+    [one] { $count } leitor foi adicionado ao fim da lista.
+   *[other] { $count } leitores foram adicionados ao fim da lista.
+}
+routing-list-already = { $count ->
+    [one] { $count } já estava na lista.
+   *[other] { $count } já estavam na lista.
+}
+routing-list-not-found = { $count ->
+    [one] { $count } número de cartão não encontrou leitor; ele continua na caixa.
+   *[other] { $count } números de cartão não encontraram leitor; eles continuam na caixa.
+}
+routing-list-saved = A lista foi salva.
+routing-list-removed = O leitor foi removido da lista.
+routing-list-deleted = A lista foi apagada.
+subscription-routing-list = Lista de circulação ({ $count })
+subscription-routing-create = Criar lista de circulação
 opac-serial-alert-sign-in = Entre para ser avisado de novos fascículos
 opac-serial-alert-ask = Avise-me de novos fascículos
 opac-serial-alert-asked = Você será avisado de novos fascículos.

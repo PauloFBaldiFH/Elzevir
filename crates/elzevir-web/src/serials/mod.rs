@@ -16,6 +16,7 @@ pub(crate) mod patterns;
 pub(crate) mod receive;
 mod receive_items;
 pub(crate) mod renewal;
+pub(crate) mod routing;
 pub(crate) mod staff_alerts;
 pub(crate) mod subscription_form;
 pub(crate) mod subscription_page;

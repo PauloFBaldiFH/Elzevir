@@ -242,6 +242,9 @@ pub struct WebConfig {
     /// (docs/specs/serials/renewal-and-expiry.md, item 10; Koha:
     /// `RenewSerialAddsSuggestion`).
     pub renewal_adds_suggestion: bool,
+    /// Whether staff and patrons see routing lists (docs/specs/serials/routing-lists.md,
+    /// item 7; Koha: `RoutingSerials`).
+    pub routing_lists: bool,
     /// How many latest issues the staff and OPAC records show
     /// (docs/specs/serials/history-and-alerts.md, item 5).
     pub issue_counts: elzevir_domain::serial::history::IssueCounts,
@@ -295,6 +298,7 @@ impl Default for WebConfig {
             carry_notes: true,
             previous_issue_loanable: false,
             renewal_adds_suggestion: false,
+            routing_lists: true,
             issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
@@ -387,6 +391,8 @@ pub struct AppState {
     subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
     /// Patrons' requests for alerts of new issues (history-and-alerts.md, items 18 to 25).
     serial_alerts: Option<Arc<dyn elzevir_app::serial_alerts::SerialAlerts>>,
+    /// Subscriptions' routing lists (routing-lists.md, items 1 to 10).
+    routing_lists: Option<Arc<dyn elzevir_app::routing_lists::RoutingLists>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -482,6 +488,7 @@ impl AppState {
             serial_issues: None,
             subscription_index: None,
             serial_alerts: None,
+            routing_lists: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -916,11 +923,13 @@ impl AppState {
             + elzevir_app::serial_issues::SerialIssues
             + elzevir_app::serial_claims::SerialClaims
             + elzevir_app::serial_alerts::SerialAlerts
+            + elzevir_app::routing_lists::RoutingLists
             + 'static,
     {
         self.subscriptions = Some(Arc::clone(&store) as _);
         self.serial_claims = Some(Arc::clone(&store) as _);
         self.serial_alerts = Some(Arc::clone(&store) as _);
+        self.routing_lists = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
         self
@@ -1408,6 +1417,8 @@ fn serial_routes() -> Router<AppState> {
         .merge(serials::opac_alerts::routes())
         // Staff remove a patron's request (history-and-alerts.md, item 22).
         .merge(serials::staff_alerts::routes())
+        // A subscription's routing list (routing-lists.md, items 8 to 10).
+        .merge(serials::routing::routes())
 }
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).

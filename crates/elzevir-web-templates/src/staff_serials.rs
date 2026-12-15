@@ -341,6 +341,10 @@ pub struct StaffSubscription<'a> {
     pub renew_url: Option<String>,
     /// Closing or reopening, for staff who may edit.
     pub close: Option<CloseButton>,
+    /// The routing list page's address and "Routing list (N)" or "Create routing list",
+    /// while routing lists are on and for staff who may keep them (routing-lists.md,
+    /// item 8).
+    pub routing: Option<(String, String)>,
 }
 
 /// A warning that an open subscription is about to expire or has expired, on its page,
