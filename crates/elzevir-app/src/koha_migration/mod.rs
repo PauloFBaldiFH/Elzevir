@@ -113,7 +113,8 @@ pub use item_statuses::{
 };
 pub use label_batches::{KohaBatchOutcome, KohaBatchWritten, KohaLabelBatch, LabelBatchesRead};
 pub use label_layouts::{
-    KohaDesign, KohaLayoutRow, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead, koha_token_part,
+    KohaDesign, KohaLayoutRow, KohaSplitSources, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead,
+    SplitRead, koha_token_part, routine_split,
 };
 pub use lists::{
     KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
@@ -154,8 +155,8 @@ pub use uploads::{
     upload_addresses, upload_hash, without_addresses,
 };
 pub use vendors::{
-    KohaAliasRow, KohaContactRow, KohaPurchasingRow, KohaVendor, KohaVendorExtras, KohaVendorRow,
-    KohaVendorsBatch, PurchasingRead, VendorsRead,
+    ContractsRead, KohaAliasRow, KohaContactRow, KohaContract, KohaContractRow, KohaPurchasingRow,
+    KohaVendor, KohaVendorExtras, KohaVendorRow, KohaVendorsBatch, PurchasingRead, VendorsRead,
 };
 
 /// Most patrons in one write command (item 16).
@@ -555,6 +556,8 @@ pub struct KohaPlan {
     pub print_profiles: Vec<KohaProfileRow>,
     /// The `Labels` rows of `creator_layouts`, by Koha number (labels.md, item 50).
     pub label_layouts: Vec<KohaLayoutRow>,
+    /// What decides how Koha splits call numbers on labels (labels.md, item 77).
+    pub split_sources: KohaSplitSources,
     /// The `Patroncards` rows of `creator_layouts`, by Koha number (patron-cards.md,
     /// item 29).
     pub card_layouts: Vec<KohaCardLayoutRow>,

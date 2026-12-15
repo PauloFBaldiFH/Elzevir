@@ -125,3 +125,10 @@ length with the remaining available space when known. This check does
 not reserve space. A later write or flush can still fail. Cancellation
 drops the unpublished file. After forced termination during the copy,
 a retry must leave even a recognizable partial untouched.
+
+If the final name was created but the directory could not be synchronized,
+report `publication_uncertain` as a failure. The file may be present. Leave
+it untouched and ask the operator to check the folder before retrying.
+Never enable the completed-download action for this result. After an
+interruption, warn that a `.partial` is not a backup. Show the same guidance
+in the requesting panel and when revisiting the receipt from history.

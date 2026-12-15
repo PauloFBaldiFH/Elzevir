@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use elzevir_app::print_settings::{DesignFields, SheetId, StoredDesign};
 use elzevir_domain::label_design::{
-    Across, Arrangement, Design, DesignNumber, Down, Element, FontFamily, MAX_ELEMENTS, MAX_PARTS,
-    Part, Style,
+    Across, Arrangement, CallNumberSplit, Design, DesignNumber, Down, Element, FontFamily,
+    MAX_ELEMENTS, MAX_PARTS, Part, Style,
 };
 use elzevir_domain::symbology::Symbology;
 use elzevir_web_templates::I18n;
@@ -149,6 +149,8 @@ pub(crate) struct PostedElement {
     pub(crate) lines: String,
     pub(crate) ellipsis: bool,
     pub(crate) split: bool,
+    /// The split method's code; empty for Dewey, as forms before part f post (item 75).
+    pub(crate) split_method: String,
 }
 
 impl PostedElement {
@@ -166,7 +168,12 @@ impl PostedElement {
             style: style_code(element.style).to_owned(),
             lines: element.most_lines.to_string(),
             ellipsis: element.ellipsis,
-            split: element.split,
+            split: element.split.is_some(),
+            split_method: element
+                .split
+                .unwrap_or(CallNumberSplit::Dewey)
+                .code()
+                .to_owned(),
             ..Self::default()
         };
         for ((slot, text), part) in posted
@@ -201,6 +208,10 @@ impl PostedElement {
                 ),
             }
         }
+        let method = match self.split_method.as_str() {
+            "" => CallNumberSplit::Dewey,
+            code => CallNumberSplit::from_code(code)?,
+        };
         let Ok(most_lines) = self.lines.trim().parse() else {
             return Some(Err(()));
         };
@@ -209,7 +220,7 @@ impl PostedElement {
             style,
             most_lines,
             ellipsis: self.ellipsis,
-            split: self.split,
+            split: self.split.then_some(method),
         }))
     }
 }
@@ -437,6 +448,7 @@ fn posted_element_field(element: &mut PostedElement, field: &str, value: String)
         "lines" => element.lines = value,
         "ellipsis" => element.ellipsis = true,
         "split" => element.split = true,
+        "split_method" => element.split_method = value,
         _ => {
             if let Some(index) = slot("part-") {
                 *element.parts.get_mut(index)? = value;

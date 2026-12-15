@@ -418,6 +418,9 @@ fn stored_form(t: &I18n, stored: &StoredVendor, choices: &Choices) -> VendorForm
 struct Beside {
     subscriptions: Option<VendorSubscriptions>,
     contracts: Option<VendorContracts>,
+    /// Where the vendor's baskets are, for staff who work with baskets
+    /// (docs/specs/acquisitions/orders.md, item 24).
+    baskets: Option<String>,
 }
 
 /// The page around `form`.
@@ -445,6 +448,7 @@ fn vendor_page(
         blank: ContactCard::default(),
         blank_other_name: OtherNameRow::default(),
         contracts: beside.contracts,
+        baskets: beside.baskets,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -520,6 +524,8 @@ pub(crate) async fn show(
         subscriptions: subscriptions_of(&state, &session, stored.id).await,
         contracts: crate::vendor_contracts::beside_vendor(&state, &session, vendors, stored.id)
             .await,
+        baskets: crate::baskets::keeps_baskets(&state, &session)
+            .then(|| format!("{}/cestas", page_of(stored.id))),
     };
     let t = &state.inner.i18n;
     let notices = params
@@ -633,6 +639,13 @@ fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Mark) {
             t.get_numbers(
                 "vendor-error-in-use",
                 &[("count", u64::try_from(subscriptions).unwrap_or(u64::MAX))],
+            ),
+            Mark::Nothing,
+        ),
+        VendorChangeRefusal::HasBaskets { baskets } => (
+            t.get_numbers(
+                "vendor-error-has-baskets",
+                &[("count", u64::try_from(baskets).unwrap_or(u64::MAX))],
             ),
             Mark::Nothing,
         ),

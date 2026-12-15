@@ -9,15 +9,21 @@
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::KohaVendor;
+use elzevir_app::koha_verify::FoundContract;
 use elzevir_app::vendors::{VendorId, VendorOutput, VendorSwitched};
+use elzevir_domain::acquisitions::contract::Contract;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::vendor::Vendor;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{CommandFailed, StoreError};
 
 /// `koha_keys.kind` of a vendor.
 pub(crate) const VENDOR_KEY: i64 = 15;
+
+/// `koha_keys.kind` of a vendor's contract, by `aqcontract.contractnumber` (item 25.6).
+pub(crate) const CONTRACT_KEY: i64 = 25;
 
 type Written<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -113,6 +119,7 @@ pub(crate) fn migrate(connection: &Connection, koha: &KohaVendor) -> Written<Ven
             crate::vendors::replace_purchasing(connection, id, &filled)?;
             fitted.filled = true;
         }
+        add_contracts(connection, id, koha, &mut fitted)?;
         return Ok(VendorOutput::Switched {
             id,
             again: true,
@@ -129,6 +136,7 @@ pub(crate) fn migrate(connection: &Connection, koha: &KohaVendor) -> Written<Ven
             params![VENDOR_KEY, koha.koha_id.to_string(), id.0],
         )
         .map_err(storage)?;
+    add_contracts(connection, id, koha, &mut fitted)?;
     Ok(VendorOutput::Switched {
         id,
         again: false,
@@ -149,4 +157,104 @@ fn fill(connection: &Connection, id: VendorId, koha: &Purchasing) -> Written<Opt
         return Ok(None);
     };
     Ok(KohaVendor::filled(&stored.vendor.purchasing, koha, fresh))
+}
+
+/// Adds to vendor `id` each Koha contract an earlier switch did not bring, keeping its Koha
+/// number (item 25.6).
+fn add_contracts(
+    connection: &Connection,
+    id: VendorId,
+    koha: &KohaVendor,
+    fitted: &mut VendorSwitched,
+) -> Written<()> {
+    for contract in &koha.contracts {
+        let brought: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM koha_keys k
+                     JOIN vendor_contracts c ON c.id = k.local_id
+                     WHERE k.kind = ?1 AND k.koha_key = ?2 AND c.vendor_id = ?3)",
+                params![CONTRACT_KEY, contract.koha_id.to_string(), id.0],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        if brought {
+            continue;
+        }
+        let VendorOutput::ContractSaved(saved) =
+            crate::vendor_contracts::add(connection, id, &contract.contract)?
+        else {
+            // `add` answers only `ContractSaved`; any other answer writes no key.
+            continue;
+        };
+        connection
+            .execute(
+                "INSERT OR REPLACE INTO koha_keys (kind, koha_key, local_id) VALUES (?1, ?2, ?3)",
+                params![CONTRACT_KEY, contract.koha_id.to_string(), saved.0],
+            )
+            .map_err(storage)?;
+        fitted.contracts_added += 1;
+    }
+    Ok(())
+}
+
+/// The vendors the switch brought, by Koha's `id`, for `verify-koha` (item 26).
+pub(crate) fn koha_vendors(
+    connection: &Connection,
+) -> Result<std::collections::BTreeMap<String, Vendor>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, v.id FROM koha_keys k JOIN vendors v ON v.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let keyed = statement
+        .query_map([VENDOR_KEY], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut vendors = std::collections::BTreeMap::new();
+    for (number, id) in keyed {
+        if let Some(stored) = crate::vendors::read_vendor(connection, VendorId(id))? {
+            vendors.insert(number, stored.vendor);
+        }
+    }
+    Ok(vendors)
+}
+
+/// The contracts the switch brought, by `contractnumber`, with their vendor's Koha `id`
+/// when it has one, for `verify-koha` (item 26).
+pub(crate) fn koha_contracts(
+    connection: &Connection,
+) -> Result<std::collections::BTreeMap<String, FoundContract>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, c.id, c.vendor_id, c.name, c.description, c.start_day, c.end_day,
+                (SELECT v.koha_key FROM koha_keys v WHERE v.kind = ?2 AND v.local_id = c.vendor_id)
+         FROM koha_keys k JOIN vendor_contracts c ON c.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let rows = statement
+        .query_map(params![CONTRACT_KEY, VENDOR_KEY], |row| {
+            let day = |index: usize| -> rusqlite::Result<jiff::civil::Date> {
+                let text: String = row.get(index)?;
+                text.parse().map_err(|error: jiff::Error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        index,
+                        rusqlite::types::Type::Text,
+                        error.into(),
+                    )
+                })
+            };
+            Ok((
+                row.get::<_, String>(0)?,
+                FoundContract {
+                    vendor: row.get(7)?,
+                    contract: Contract {
+                        name: row.get(3)?,
+                        description: row.get(4)?,
+                        start: day(5)?,
+                        end: day(6)?,
+                    },
+                },
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
 }

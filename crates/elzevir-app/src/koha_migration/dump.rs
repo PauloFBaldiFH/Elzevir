@@ -306,6 +306,10 @@ pub(super) enum Table {
     TransferLimits,
     /// `systempreferences`, only the two that say how the transfer limits apply.
     Preferences,
+    /// `class_sources`, for the call number split of label layouts (labels.md, item 77).
+    ClassSources,
+    /// `class_split_rules`, for the same.
+    ClassSplitRules,
     /// `branchtransfers`, only the open ones (transfers.md, item 17).
     Transfers,
     /// `user_permissions`, the staff's sub-permissions (staff-profiles.md, item 16).
@@ -354,6 +358,8 @@ pub(super) enum Table {
     VendorContacts,
     /// `aqbookseller_aliases`, their other names (vendors.md, item 25.4).
     VendorAliases,
+    /// `aqcontract`, their contracts (vendors.md, item 25.6).
+    Contracts,
     /// `creator_templates`, the label and card templates (labels.md, item 27).
     PrintTemplates,
     /// `printers_profile`, the printer profiles.
@@ -636,6 +642,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "NoIssuesChargeGuarantorsWithGuarantees",
     "LocalCoverImages",
     "OPACLocalCoverImages",
+    "DefaultClassificationSource",
 ];
 
 impl Table {
@@ -666,6 +673,7 @@ impl Table {
                 "withdrawn",
                 "withdrawn_on",
                 "localuse",
+                "cn_source",
             ],
             Self::Issues => &[
                 "issue_id",
@@ -739,9 +747,19 @@ impl Table {
             Self::Vendors => VENDORS,
             Self::VendorContacts => VENDOR_CONTACTS,
             Self::VendorAliases => &["vendor_alias_id", "vendor_id", "alias"],
+            Self::Contracts => &[
+                "contractnumber",
+                "contractstartdate",
+                "contractenddate",
+                "contractname",
+                "contractdescription",
+                "booksellerid",
+            ],
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
+            Self::ClassSources => &["cn_source", "class_split_rule"],
+            Self::ClassSplitRules => &["class_split_rule", "split_routine"],
             Self::LabelBatches => LABEL_BATCHES,
             Self::LibraryImages => &["image_id", "image_name", "imagefile"],
             Self::Lists => LISTS,
@@ -791,9 +809,12 @@ impl Table {
                 | Self::Vendors
                 | Self::VendorContacts
                 | Self::VendorAliases
+                | Self::Contracts
                 | Self::PrintTemplates
                 | Self::PrintProfiles
                 | Self::LabelLayouts
+                | Self::ClassSources
+                | Self::ClassSplitRules
                 | Self::LibraryImages
         )
     }
@@ -826,9 +847,12 @@ impl Table {
             Self::Funds | Self::FundUsers => "budget_id",
             Self::FundPlanning => "plan_id",
             Self::VendorAliases => "vendor_alias_id",
+            Self::Contracts => "contractnumber",
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
+            Self::ClassSources => "cn_source",
+            Self::ClassSplitRules => "class_split_rule",
             Self::LabelBatches => "label_id",
             Self::LibraryImages => "image_id",
             Self::Lists | Self::ListEntries => "shelfnumber",
@@ -992,9 +1016,12 @@ impl Target for KohaTables {
             "aqbooksellers" => Some(Table::Vendors),
             "aqcontacts" => Some(Table::VendorContacts),
             "aqbookseller_aliases" => Some(Table::VendorAliases),
+            "aqcontract" => Some(Table::Contracts),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
+            "class_sources" => Some(Table::ClassSources),
+            "class_split_rules" => Some(Table::ClassSplitRules),
             "creator_batches" => Some(Table::LabelBatches),
             "creator_images" => Some(Table::LibraryImages),
             "virtualshelves" => Some(Table::Lists),

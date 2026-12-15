@@ -977,6 +977,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("vendor_contracts.sql"),
     include_str!("ai_settings.sql"),
     include_str!("vendor_index.sql"),
+    include_str!("koha_contract_keys.sql"),
+    include_str!("baskets.sql"),
 ];
 
 /// The migration that creates `match_keys`.

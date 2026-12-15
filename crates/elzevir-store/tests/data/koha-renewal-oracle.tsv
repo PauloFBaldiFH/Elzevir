@@ -1,0 +1,103 @@
+adds-suggestion	0
+today	2026-12-14
+biblionumber	22580
+subscription	monthly-issues	1	monthly	2040-01-01	2040-01-15	issues	12	2041-01-01
+subscription	weekly-weeks	2	weekly	2040-03-02	2040-03-02	weeks	52	2041-03-01
+subscription	monthly-months	3	month	2040-05-10	2040-05-10	months	6	2040-11-10
+subscription	twice-a-month	4	twice_a_month	2040-01-01	2040-01-01	issues	24	2041-01-01
+subscription	ten-days	5	ten_days	2040-01-01	2040-01-01	issues	9	2040-03-31
+subscription	month-end	6	monthly	2040-01-31	2040-01-31	months	1	2040-02-29
+subscription	irregular	7	irregular	2040-01-01	2040-01-01	issues	4	2040-12-31
+subscription	past	8	monthly	2000-01-01	2000-01-15	issues	12	2001-01-01
+subscription	closing	9	monthly	2040-01-01	2040-01-15	issues	12	2041-01-01
+sql	CREATE TABLE `subscription_frequencies` (`id` text, `description` text, `displayorder` text, `unit` text, `unitsperissue` text, `issuesperunit` text);
+sql	INSERT INTO `subscription_frequencies` VALUES ('1','1/month','2','month','1','1'),('2','1/week','1','week','1','1'),('3','Every ten days','2','day','10','1'),('4','Twice a month',NULL,'month','1','2'),('5','Irregular','3',NULL,'1','1'),('6','Two every two weeks','4','week','2','2'),('7','Monthly','5','month','1','1');
+sql	CREATE TABLE `subscription_numberpatterns` (`id` text, `label` text, `displayorder` text, `description` text, `numberingmethod` text, `label1` text, `add1` text, `every1` text, `whenmorethan1` text, `setto1` text, `numbering1` text, `label2` text, `add2` text, `every2` text, `whenmorethan2` text, `setto2` text, `numbering2` text, `label3` text, `add3` text, `every3` text, `whenmorethan3` text, `setto3` text, `numbering3` text);
+sql	INSERT INTO `subscription_numberpatterns` VALUES ('10','Volume, Number, Issue','2','Volume Number Issue 1','Vol. {X}, Number {Y}, Issue {Z}','Volume','1','48','99999','1',NULL,'Number','1','4','12','1',NULL,'Issue','1','1','4','1',NULL),('11','Number','1','Simple Numbering method','No. {X}','Number','1','1','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('12','Year, volume and number',NULL,NULL,'Year {Year}, vol. {X}, no. {Y}','Volume','1','6','99999','1',NULL,'Number','1','1','6','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL),('13','Counting down','2','Fewer each time','Issue {X}','Left','-1','1','10','10',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('14','Odd numbers','3',NULL,'No. {X}','Number','2','0','9','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('15','Weekly word','4',NULL,'No. {X} {Week}','Number','1','1','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'Unused','5','1','99999','1',NULL),('16','Blank counter','5',NULL,'Issue {X} of {Month}/{Day}',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),('17','Seasonal','4','Season Year','{X} {Y}','Season','1','1','3','0','season','Year','1','4','99999','1',NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+sql	CREATE TABLE `subscription` (`subscriptionid` text, `biblionumber` text, `librarian` text, `branchcode` text, `location` text, `ccode` text, `serialsadditems` text, `callnumber` text, `notes` text, `internalnotes` text, `periodicity` text, `numberpattern` text, `locale` text, `lastvalue1` text, `lastvalue2` text, `lastvalue3` text, `innerloop1` text, `innerloop2` text, `innerloop3` text, `countissuesperunit` text, `firstacquidate` text, `startdate` text, `numberlength` text, `weeklength` text, `monthlength` text, `enddate` text, `graceperiod` text, `irregularity` text, `skip_serialseq` text, `closed` text, `manualhistory` text, `staffdisplaycount` text, `opacdisplaycount` text, `reneweddate` text);
+sql	INSERT INTO `subscription` VALUES ('1','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'7','11','en','1',NULL,NULL,'0','0','0','1','2040-01-15','2040-01-01','12','0','0','2041-01-01','0','','0','0','0',NULL,NULL,NULL),('2','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'2','11','en','1',NULL,NULL,'0','0','0','1','2040-03-02','2040-03-02','0','52','0','2041-03-01','0','','0','0','0',NULL,NULL,NULL),('3','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'1','11','en','1',NULL,NULL,'0','0','0','1','2040-05-10','2040-05-10','0','0','6','2040-11-10','0','','0','0','0',NULL,NULL,NULL),('4','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'4','11','en','1',NULL,NULL,'0','0','0','1','2040-01-01','2040-01-01','24','0','0','2041-01-01','0','','0','0','0',NULL,NULL,NULL),('5','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'3','11','en','1',NULL,NULL,'0','0','0','1','2040-01-01','2040-01-01','9','0','0','2040-03-31','0','','0','0','0',NULL,NULL,NULL),('6','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'7','11','en','1',NULL,NULL,'0','0','0','1','2040-01-31','2040-01-31','0','0','1','2040-02-29','0','','0','0','0',NULL,NULL,NULL),('7','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'5','11','en','1',NULL,NULL,'0','0','0','1','2040-01-01','2040-01-01','4','0','0','2040-12-31','0','','0','0','0',NULL,NULL,NULL),('8','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'7','11','en','1',NULL,NULL,'0','0','0','1','2000-01-15','2000-01-01','12','0','0','2001-01-01','0','','0','0','0',NULL,NULL,NULL),('9','22580',NULL,'FIC',NULL,NULL,'0',NULL,NULL,NULL,'7','11','en','1',NULL,NULL,'0','0','0','1','2040-01-15','2040-01-01','12','0','0','2041-01-01','0','','0','0','0',NULL,NULL,NULL);
+sql	CREATE TABLE `serial` (`serialid` text, `biblionumber` text, `subscriptionid` text, `serialseq` text, `serialseq_x` text, `serialseq_y` text, `serialseq_z` text, `status` text, `planneddate` text, `publisheddate` text, `publisheddatetext` text, `notes` text, `claimdate` text, `claims_count` text, `routingnotes` text);
+sql	INSERT INTO `serial` VALUES ('1','22580','1','No. 1','1',NULL,NULL,'1','2040-01-15','2040-01-15',NULL,NULL,NULL,'0',NULL),('2','22580','2','No. 1','1',NULL,NULL,'1','2040-03-02','2040-03-02',NULL,NULL,NULL,'0',NULL),('3','22580','3','No. 1','1',NULL,NULL,'1','2040-05-10','2040-05-10',NULL,NULL,NULL,'0',NULL),('4','22580','4','No. 1','1',NULL,NULL,'1','2040-01-01','2040-01-01',NULL,NULL,NULL,'0',NULL),('5','22580','5','No. 1','1',NULL,NULL,'1','2040-01-01','2040-01-01',NULL,NULL,NULL,'0',NULL),('6','22580','6','No. 1','1',NULL,NULL,'1','2040-01-31','2040-01-31',NULL,NULL,NULL,'0',NULL),('7','22580','7','No. 1','1',NULL,NULL,'1','2040-01-01','2040-01-01',NULL,NULL,NULL,'0',NULL),('8','22580','8','No. 1','1',NULL,NULL,'1','2000-01-15','2000-01-15',NULL,NULL,NULL,'0',NULL),('9','22580','9','No. 1','1',NULL,NULL,'1','2040-01-15','2040-01-15',NULL,NULL,NULL,'0',NULL),('10','22580','9','No. 0','1',NULL,NULL,'2','2039-12-15','2039-12-15',NULL,NULL,NULL,'0',NULL);
+sql	CREATE TABLE `subscriptionhistory` (`subscriptionid` text, `histstartdate` text, `histenddate` text, `missinglist` text, `recievedlist` text, `opacnote` text, `librariannote` text);
+sql	INSERT INTO `subscriptionhistory` VALUES ('1','2040-01-01',NULL,'','',NULL,NULL),('2','2040-03-02',NULL,'','',NULL,NULL),('3','2040-05-10',NULL,'','',NULL,NULL),('4','2040-01-01',NULL,'','',NULL,NULL),('5','2040-01-01',NULL,'','',NULL,NULL),('6','2040-01-31',NULL,'','',NULL,NULL),('7','2040-01-01',NULL,'','',NULL,NULL),('8','2000-01-01',NULL,'','',NULL,NULL),('9','2040-01-01',NULL,'','No. 0',NULL,NULL);
+issue	monthly-issues	0	2040-01-15	2040-01-15
+answers	monthly-issues	0	0	0	0
+issue	monthly-issues	1	2040-11-15	2040-11-15
+answers	monthly-issues	1	0	0	0
+issue	monthly-issues	2	2040-12-15	2040-12-15
+answers	monthly-issues	2	1	0	0
+issue	monthly-issues	3	2041-01-15	2041-01-15
+answers	monthly-issues	3	1	1	0
+renewal	monthly-issues	2041-01-01	issues	12	2042-01-01	2026-12-14
+answers	monthly-issues	renewed	0	0	0
+issue	weekly-weeks	0	2040-03-02	2040-03-02
+answers	weekly-weeks	0	0	0	0
+issue	weekly-weeks	1	2041-02-15	2041-02-15
+answers	weekly-weeks	1	0	0	0
+issue	weekly-weeks	2	2041-02-22	2041-02-22
+answers	weekly-weeks	2	1	0	0
+issue	weekly-weeks	3	2041-03-01	2041-03-01
+answers	weekly-weeks	3	1	1	0
+renewal	weekly-weeks	2041-03-01	weeks	26	2041-08-30	2026-12-14
+answers	weekly-weeks	renewed	0	0	0
+issue	monthly-months	0	2040-05-10	2040-05-10
+answers	monthly-months	0	0	0	0
+issue	monthly-months	1	2040-09-10	2040-09-10
+answers	monthly-months	1	0	0	0
+issue	monthly-months	2	2040-10-10	2040-10-10
+answers	monthly-months	2	1	0	0
+issue	monthly-months	3	2040-11-10	2040-11-10
+answers	monthly-months	3	1	1	0
+renewal	monthly-months	2040-11-10	months	12	2041-11-10	2026-12-14
+answers	monthly-months	renewed	0	0	0
+issue	twice-a-month	0	2040-01-01	2040-01-01
+answers	twice-a-month	0	0	0	0
+issue	twice-a-month	1	2040-12-01	2040-12-01
+answers	twice-a-month	1	0	0	0
+issue	twice-a-month	2	2040-12-16	2040-12-16
+answers	twice-a-month	2	0	0	0
+issue	twice-a-month	3	2041-01-01	2041-01-01
+answers	twice-a-month	3	1	1	0
+renewal	twice-a-month	2041-01-01	issues	12	2041-07-01	2026-12-14
+answers	twice-a-month	renewed	0	0	0
+issue	ten-days	0	2040-01-01	2040-01-01
+answers	ten-days	0	0	0	0
+issue	ten-days	1	2040-03-11	2040-03-11
+answers	ten-days	1	0	0	0
+issue	ten-days	2	2040-03-21	2040-03-21
+answers	ten-days	2	1	0	0
+issue	ten-days	3	2040-03-31	2040-03-31
+answers	ten-days	3	1	1	0
+renewal	ten-days	2040-04-01	issues	3	2040-05-01	2026-12-14
+answers	ten-days	renewed	0	0	0
+issue	month-end	0	2040-01-31	2040-01-31
+answers	month-end	0	1	0	0
+issue	month-end	1	2040-02-29	2040-02-29
+answers	month-end	1	1	1	0
+renewal	month-end	2040-02-29	issues	3	2040-05-29	2026-12-14
+answers	month-end	renewed	0	0	0
+issue	irregular	0	2040-01-01	2040-01-01
+answers	irregular	0	0	0	0
+issue	irregular	1	2040-01-01	2040-01-01
+answers	irregular	1	0	0	0
+issue	irregular	2	2040-02-01	2040-02-01
+answers	irregular	2	0	0	0
+issue	irregular	3	2040-03-01	2040-03-01
+answers	irregular	3	0	0	0
+issue	irregular	4	2040-04-01	2040-04-01
+answers	irregular	4	1	0	0
+issue	irregular	5	2040-05-01	2040-05-01
+answers	irregular	5	1	0	0
+renewal	irregular	2040-06-01	issues	4	2040-12-31	2026-12-14
+answers	irregular	renewed	0	0	0
+issue	past	0	2000-01-15	2000-01-15
+answers	past	0	0	0	1
+issue	past	1	2000-12-15	2000-12-15
+answers	past	1	1	0	1
+issue	past	2	2001-01-15	2001-01-15
+answers	past	2	1	1	1
+renewal	past	2001-01-01	months	12	2002-01-01	2026-12-14
+answers	past	renewed	0	0	1
+states	open	No. 1	1	No. 0	2
+states	closed	No. 1	8	No. 0	2
+states	reopened	No. 1	1	No. 0	2

@@ -200,3 +200,76 @@ fn studio_patron_totals_require_the_home_branch_and_only_export_counts() {
     assert_status(&post("1", "2026-03-02", "html", token), 403);
     assert!(!get(&cir).contains("name=\"branch\""));
 }
+
+#[test]
+fn circulation_comparison_rechecks_every_desk_and_exports_only_branch_counts() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at)
+         VALUES (1,2,'2026-03-02','2026-03-09',0,1,'2026-03-09T23:59:00-03:00');
+         INSERT INTO local_uses(item_id,branch_id,used_at)
+         VALUES (1,1,'2026-03-02'),(1,1,'2026-03-02'),(1,2,'2026-03-09');",
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio/circulacao-por-unidade";
+    let get = |cookie: &str| request(address, "GET", path, cookie, "");
+    assert_status(&get(""), 303);
+    assert_status(&get(&sign_in(address, "cat")), 403);
+    let cir = sign_in(address, "cir");
+    let form = get(&cir);
+    assert_status(&form, 200);
+    assert!(form.contains(r#"name="branch" value="assigned""#));
+    assert!(!form.contains("name=\"grouping\""));
+    let token = csrf(&form);
+    let post = |branch: &str, end: &str, format: &str, csrf: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={csrf}&branch={branch}&from=2026-03-02&to={end}&format={format}"),
+        )
+    };
+    let export = || post("assigned", "2026-03-09", "csv", token);
+    assert_status(&post("2", "2026-03-09", "csv", token), 422);
+    assert_status(
+        &post("assigned", "2026-03-09", "csv&grouping=day", token),
+        422,
+    );
+    assert_status(&post("assigned", "2026-03-09", "csv", "wrong"), 403);
+    for end in ["invalid", "2026-03-01", "2027-03-03"] {
+        assert_status(&post("assigned", end, "csv", token), 422);
+    }
+    let one = export();
+    assert_status(&one, 200);
+    assert!(one.ends_with("Biblioteca Central,0,1,2\r\nTotal,0,1,2\r\n"));
+    assert!(!one.contains("Anexo") && !one.contains("23:59") && !one.contains("Silva"));
+    db.execute(
+        "INSERT INTO report_branch_grants SELECT id,2 FROM staff_accounts WHERE login='cir'",
+        [],
+    )
+    .unwrap();
+    let both = export();
+    assert_status(&both, 200);
+    assert!(
+        both.contains("relatorio-circulacao-unidades.csv")
+            && both.contains("cache-control: no-store")
+    );
+    assert!(both.ends_with("Anexo,1,0,1\r\nBiblioteca Central,0,1,2\r\nTotal,1,1,3\r\n"));
+    db.execute("DELETE FROM report_branch_grants WHERE branch_id=2", [])
+        .unwrap();
+    assert!(!export().contains("Anexo"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&export(), 403);
+    let html = post("assigned", "2026-03-09", "html", token);
+    assert_status(&html, 200);
+    assert!(html.contains("<td>Biblioteca Central</td><td>0</td><td>1</td><td>2</td>"));
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    assert_status(&post("assigned", "2026-03-09", "html", token), 403);
+    assert!(!get(&cir).contains("name=\"branch\""));
+}

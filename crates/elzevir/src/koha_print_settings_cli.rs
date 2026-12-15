@@ -7,12 +7,12 @@ use std::fmt::Write as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{
     CardLayoutsRead, ImagesRead, KohaPlan, LayoutLeftOut, LayoutsRead, LeftOut, LeftOutRow,
-    PrintSettingsRead, profile_column, template_column,
+    PrintSettingsRead, SplitRead, profile_column, template_column,
 };
 use elzevir_app::print_settings::{
     PrintSettingsCommand, PrintSettingsOutput, PrintSwitched, SwitchCounts, SwitchedRow,
 };
-use elzevir_domain::label_design::{DesignNumber, DesignRefusal};
+use elzevir_domain::label_design::{CallNumberSplit, DesignNumber, DesignRefusal};
 use elzevir_domain::length::{Length, LengthUnit};
 use elzevir_domain::print_sheet::{Axis, SheetRefusal};
 use elzevir_store::ElzevirStore;
@@ -232,6 +232,41 @@ fn layouts_report(text: &mut String, read: &LayoutsRead) {
         )
         .unwrap_or_default();
     }
+    if let Some(split) = &read.split {
+        split_report(text, split);
+    }
+}
+
+/// How the layouts that split the call number split it (item 77).
+fn split_report(text: &mut String, split: &SplitRead) {
+    let method = match split.split {
+        Some(CallNumberSplit::Dewey) => "Dewey",
+        Some(CallNumberSplit::LibraryOfCongress) => "Library of Congress",
+        None => "none: the call number prints whole, as in Koha",
+    };
+    let source = split.source.as_deref().unwrap_or("ddc, Koha's default");
+    // Writing to a String cannot fail.
+    writeln!(
+        text,
+        "call number split: {method} (DefaultClassificationSource {source}, routine {})",
+        split.routine
+    )
+    .unwrap_or_default();
+    if split.routine == "RegEx" {
+        writeln!(
+            text,
+            "the split rule is a regular expression, which Elzevir does not have: split by Dewey"
+        )
+        .unwrap_or_default();
+    }
+    if split.other_items > 0 {
+        writeln!(
+            text,
+            "{} items name a classification source Koha splits another way; designs split all items one way",
+            split.other_items
+        )
+        .unwrap_or_default();
+    }
 }
 
 /// The report: counts, then each row left out, renamed or past the page's edge, by Koha
@@ -333,6 +368,12 @@ mod tests {
             named: vec![3],
             tokens: vec![(6, Some("Lombada".to_owned()), "booksellerid".to_owned())],
             unparsed: vec![(8, None, "\"title".to_owned())],
+            split: Some(SplitRead {
+                source: Some("loc".to_owned()),
+                routine: "RegEx".to_owned(),
+                split: Some(CallNumberSplit::Dewey),
+                other_items: 12,
+            }),
         }
     }
 
@@ -422,6 +463,9 @@ mod tests {
              layout 3 has no name: named \"Koha layout 3\"\n\
              layout 6 \"Lombada\": token booksellerid prints nothing in Elzevir, left out\n\
              layout 8 \"\": Koha cannot read format_string \"title\n\
+             call number split: Dewey (DefaultClassificationSource loc, routine RegEx)\n\
+             the split rule is a regular expression, which Elzevir does not have: split by Dewey\n\
+             12 items name a classification source Koha splits another way; designs split all items one way\n\
              card images: 0 brought, 0 updated, 0 already here\n\
              card layouts: 0 brought, 0 updated, 0 already here\n"
         );

@@ -246,6 +246,76 @@ fn the_acquisitions_columns_aliases_and_methods_come_fitted() {
     }
 }
 
+const CONTRACTS: &str = "
+CREATE TABLE `aqcontract` (`contractnumber` int, `contractstartdate` date,
+  `contractenddate` date, `contractname` varchar(50), `contractdescription` longtext,
+  `booksellerid` int);
+INSERT INTO `aqcontract` VALUES (5,'2027-01-01','2027-12-31','Periodicos 2027',
+  'Desconto de 10%',7),(3,'2026-01-01',NULL,NULL,NULL,7),
+  (4,'2026-06-01','2026-05-01','Invertido',NULL,7),(6,NULL,NULL,'Sem dias',NULL,7),
+  (9,'2026-01-01','2026-12-31','Sem fornecedor',NULL,99);
+";
+
+#[test]
+fn contracts_come_with_their_vendor_fitted() {
+    // Item 25.6 of vendors.md.
+    let (batch, read) = read(&format!("{ACQUISITIONS}{CONTRACTS}"));
+    let contracts: Vec<(u64, &str, String, String)> = batch.vendors[0]
+        .contracts
+        .iter()
+        .map(|kept| {
+            let draft = &kept.contract;
+            (
+                kept.koha_id,
+                draft.name.as_str(),
+                draft.start.unwrap().to_string(),
+                draft.end.unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        contracts,
+        [
+            (
+                3,
+                "Contract 3",
+                "2026-01-01".to_owned(),
+                "2026-01-01".to_owned()
+            ),
+            (
+                4,
+                "Invertido",
+                "2026-06-01".to_owned(),
+                "2026-06-01".to_owned()
+            ),
+            (
+                5,
+                "Periodicos 2027",
+                "2027-01-01".to_owned(),
+                "2027-12-31".to_owned()
+            ),
+        ]
+    );
+    assert_eq!(
+        batch.vendors[0].contracts[2].contract.description,
+        "Desconto de 10%"
+    );
+    let fitted = &read.contracts;
+    assert_eq!(
+        (
+            fitted.names_given,
+            fitted.days_given,
+            fitted.ends_moved,
+            fitted.orphan
+        ),
+        (1, 1, 1, 1)
+    );
+    assert_eq!(fitted.without_days, [6]);
+    for kept in &batch.vendors[0].contracts {
+        kept.contract.clone().checked().unwrap();
+    }
+}
+
 #[test]
 fn long_texts_are_cut_and_contacts_past_fifty_left_out() {
     let long_name = "N".repeat(MAX_NAME + 5);

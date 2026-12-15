@@ -72,7 +72,7 @@ pub struct ReportTable {
     pub rows: Vec<Vec<String>>,
 }
 
-/// Circulation or patron totals for one assigned branch.
+/// Circulation or patron totals for assigned branches.
 #[derive(Template)]
 #[template(path = "studio_circulation.html")]
 pub struct StudioCirculation<'a> {
@@ -82,6 +82,8 @@ pub struct StudioCirculation<'a> {
     pub csrf: &'a str,
     /// Current assignments in name order.
     pub branches: Vec<(i64, String)>,
+    /// Whether this is the separate circulation comparison form.
+    pub comparison: bool,
     /// Selected desk, or all assigned home branches for a patron comparison.
     pub branch: Option<i64>,
     /// First local day or inclusive last-checkout threshold.

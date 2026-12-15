@@ -147,8 +147,20 @@ fn delete(
             subscriptions: usize::try_from(subscriptions).unwrap_or(usize::MAX),
         }));
     }
-    // The contacts go with it, by the foreign key (item 7). Its Koha number goes too, so
-    // a vendor that later takes the same row number is not taken for it (item 13).
+    let baskets = crate::baskets::baskets_of_vendor(connection, id).map_err(storage)?;
+    if baskets > 0 {
+        return Err(refused(VendorChangeRefusal::HasBaskets { baskets }));
+    }
+    // The contacts and contracts go with it, by the foreign key (item 7). Its Koha number
+    // and its contracts' go too, so a vendor or contract that later takes the same row
+    // number is not taken for it (items 13 and 25.6).
+    connection
+        .execute(
+            "DELETE FROM koha_keys WHERE kind = ?1
+                 AND local_id IN (SELECT id FROM vendor_contracts WHERE vendor_id = ?2)",
+            params![crate::koha_vendors::CONTRACT_KEY, id.0],
+        )
+        .map_err(storage)?;
     connection
         .execute("DELETE FROM vendors WHERE id = ?1", [id.0])
         .map_err(storage)?;

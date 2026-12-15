@@ -2352,6 +2352,11 @@ fn the_reports_match_the_counts_read_from_the_tables() {
     let march = Period::new(date(2026, 3, 1), date(2026, 3, 31)).unwrap();
     let circulation = library.store.circulation(march).unwrap();
     let line = |branch: &str, checkouts, returns| CirculationLine {
+        branch_id: if branch == "Central" {
+            library.central
+        } else {
+            library.annex
+        },
         branch: branch.to_owned(),
         category: Some("Adulto".to_owned()),
         checkouts,
@@ -2444,6 +2449,11 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
             .unwrap()
     };
     let line = |branch: &str, category: Option<&str>, checkouts, returns| CirculationLine {
+        branch_id: if branch == "Central" {
+            library.central
+        } else {
+            library.annex
+        },
         branch: branch.into(),
         category: category.map(str::to_owned),
         checkouts,

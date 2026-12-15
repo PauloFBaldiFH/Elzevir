@@ -126,6 +126,12 @@
                 <input type="checkbox" name="element-{{ element.index }}-split" value="1"{% if element.split %} checked{% endif %}>
                 <span>{{ t.get("label-design-split") }}</span>
               </label>
+              <label class="currency-field">
+                <span>{{ t.get("label-design-split-method") }}</span>
+                <select name="element-{{ element.index }}-split_method">
+                  {% for choice in element.split_methods %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                </select>
+              </label>
             </div>
             {% for error in element.errors %}<p class="print-error">{{ error }}</p>{% endfor %}
             <div class="label-element-actions">

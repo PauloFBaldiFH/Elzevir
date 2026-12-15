@@ -2285,6 +2285,9 @@ label-design-style = Style
 label-design-most-lines = Most lines
 label-design-ellipsis = End a cut line with "…"
 label-design-split = Split the call number for the spine
+label-design-split-method = Split as
+label-design-split-dewey = Dewey
+label-design-split-lc = Library of Congress (also NLM)
 label-design-move-up = Move up
 label-design-move-down = Move down
 label-design-remove = Remove
@@ -2860,6 +2863,10 @@ home-pending-holds = { $count ->
 home-pending-notices = { $count ->
     [one] 1 notice to print
    *[other] { $count } notices to print
+}
+home-pending-expiring = { $count ->
+    [one] 1 subscription to renew
+   *[other] { $count } subscriptions to renew
 }
 opac-hello = Hello, { $name }!
 opac-signed-in-hint = You are signed in to your patron account.
@@ -3579,6 +3586,8 @@ studio-patrons-compare = Compare assigned branches
 studio-patrons-hint = Count each patron once by current home branch and category. Active patrons borrowed at any branch on or after the selected date. Anonymized registrations are excluded.
 studio-patrons-range = Choose only a start date for patron activity.
 studio-circulation = Checkouts and returns
+studio-circulation-compare = Circulation by branch
+studio-circulation-compare-hint = Compare all assigned branches over up to 366 days. Checkouts count at the issuing branch, returns at the receiving branch and in-house uses where they were recorded. Each event uses its local date.
 studio-circulation-hint = Choose one assigned branch and up to 366 days. Each checkout counts at the issuing branch and each return at the receiving branch, on its local date. Only groups with activity appear.
 studio-circulation-none = No branches are assigned to you for circulation reports.
 studio-circulation-range = Choose an inclusive period of up to 366 days.
@@ -4049,6 +4058,8 @@ staff-permission-delete_items = Delete Items, one at a time or from a list
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
+staff-permission-orders = Baskets one created or is a user of
+staff-permission-all_orders = Every basket, whoever created it
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -5411,6 +5422,7 @@ suggestion-edit-changed = Last edited on { $day } by { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Currencies
 tool-vendors = Vendors
+tool-baskets = Baskets and orders
 currencies-title = Currencies
 currencies-hint = The active currency is the library's own: budgets, funds and prices are kept in it, and its rate is always 1. A foreign price times its currency's rate is the price in the library's currency.
 currencies-empty = No currency yet. Add the library's own first: it becomes the active one.
@@ -5487,6 +5499,10 @@ vendor-error-stale = Someone changed this vendor while you were editing it. Open
 vendor-error-in-use = { $count ->
     [one] One subscription names this vendor, so it cannot be deleted. Make it inactive instead.
    *[other] { $count } subscriptions name this vendor, so it cannot be deleted. Make it inactive instead.
+}
+vendor-error-has-baskets = { $count ->
+    [one] One basket names this vendor, so it cannot be deleted. Make it inactive instead.
+   *[other] { $count } baskets name this vendor, so it cannot be deleted. Make it inactive instead.
 }
 vendor-error-in-contact = Contact { $number }: { $reason }
 vendor-error-in-other-name = Other name { $number }: { $reason }
@@ -5599,6 +5615,76 @@ contract-error-start-missing = The contract needs a start day.
 contract-error-end-missing = The contract needs an end day.
 contract-error-end-before-start = The contract ends before it starts.
 contract-error-unknown = This contract is no longer on the list.
+contract-error-in-use = { $count ->
+    [one] One basket names this contract, so it cannot be deleted.
+   *[other] { $count } baskets name this contract, so it cannot be deleted.
+}
+baskets-title = Baskets
+baskets-hint = Orders start here: choose the vendor, then open one of its baskets or start a new one. A basket gathers the lines sent to the vendor together.
+baskets-no-vendors = No vendors yet. Add one on the vendors page first.
+baskets-count = { $open ->
+    [0] no open baskets
+    [one] one open basket
+   *[other] { $open } open baskets
+}, { $closed ->
+    [0] none closed
+    [one] one closed
+   *[other] { $closed } closed
+}
+baskets-of = Baskets of { $vendor }
+vendor-baskets = This vendor's baskets
+baskets-back = All vendors
+baskets-new = New basket
+baskets-vendor-inactive = This vendor is inactive, so it takes no new basket.
+baskets-empty = No baskets yet.
+basket-new = New basket for { $vendor }
+basket-default-name = { $vendor } { $day }
+basket-back = Back to the baskets of { $vendor }
+basket-name = Name
+basket-created = Created on
+basket-state-open = open
+basket-state-standing = standing
+basket-state-closed = closed on { $day }
+basket-header = Basket details
+basket-billing-branch = Billing branch
+basket-delivery-branch = Delivery branch
+basket-managing-branch = Managing branch
+basket-no-branch = None
+basket-items-made = Items are made
+basket-items-made-default = As the library's default
+basket-items-made-ordering = When ordering
+basket-items-made-receiving = When receiving
+basket-items-made-cataloguing = When cataloguing
+basket-contract = Contract
+basket-no-contract = No contract
+basket-standing = Standing basket
+basket-standing-hint = A standing basket stays open for titles bought again and again, one copy per line, and is never closed.
+basket-note = Note for staff
+basket-vendor-note = Note for the vendor
+basket-users = Who else manages this basket
+basket-users-hint = Besides whoever created it, these staff members may change the basket. Staff with permission for every basket always may.
+basket-users-none = No other staff accounts are active.
+basket-users-save = Save the users
+basket-saved = The basket was saved.
+basket-users-saved = The basket's users were saved.
+basket-vendor = Vendor
+basket-creator = Created by
+basket-creator-gone = an account that no longer exists
+basket-closed = Closed on
+basket-managed-by = Only { $creator }, the basket's users and staff with permission for every basket may change this basket.
+basket-error-name-missing = The basket needs a name.
+basket-error-name-too-long = The basket's name takes at most 50 characters.
+basket-error-note-too-long = The note for staff takes at most 2,000 characters.
+basket-error-vendor-note-too-long = The note for the vendor takes at most 2,000 characters.
+basket-error-unknown = This basket no longer exists.
+basket-error-stale = Someone changed this basket while you were editing it. Open it again to see the changes.
+basket-error-not-yours = Only the basket's creator, its users and staff with permission for every basket may change it.
+basket-error-unknown-vendor = This vendor is no longer on the list.
+basket-error-inactive-vendor = This vendor is inactive, so it takes no new basket.
+basket-error-unknown-contract = This contract is not one of the vendor's.
+basket-error-contract-ended = This contract has ended. Choose one in force, or none.
+basket-error-unknown-branch = This branch is no longer on the list.
+basket-error-unknown-staff = A staff account chosen no longer exists.
 tool-budgets = Budgets
 budgets-title = Budgets
 budgets-hint = A budget is the money of one period, usually a year, split into funds. Funds of active budgets are offered for new orders; a locked budget's funds cannot be changed.

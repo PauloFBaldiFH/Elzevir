@@ -162,6 +162,15 @@ pub(crate) fn migrate(
         )
         .map_err(storage)?;
     write_columns(connection, id, &draft, checked.end_date)?;
+    // Koha's `reneweddate` (renewal-and-expiry.md, item 20).
+    if let Some(day) = koha.renewed_on {
+        connection
+            .execute(
+                "INSERT INTO subscription_renewals (subscription_id, renewed_on) VALUES (?1, ?2)",
+                params![id, day.to_string()],
+            )
+            .map_err(storage)?;
+    }
     connection
         .execute(
             "INSERT OR REPLACE INTO koha_keys (kind, koha_key, local_id) VALUES (?1, ?2, ?3)",

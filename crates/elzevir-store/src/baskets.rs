@@ -1,0 +1,518 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Baskets of orders on SQLite (docs/specs/acquisitions/orders.md, items 1 to 4).
+//!
+//! The rules of one basket and of who may manage it are checked by
+//! [`elzevir_domain::acquisitions::basket::BasketDraft::checked`] and [`may_manage`]; the vendor, the contract, the branches, the
+//! people and the version read are checked here, in the command's transaction.
+
+use elzevir_app::baskets::{
+    BasketChangeRefusal, BasketCommand, BasketCount, BasketHeader, BasketId, BasketLine,
+    BasketOutput, Baskets, BasketsError, StoredBasket,
+};
+use std::collections::BTreeMap;
+
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::vendors::{ContractId, VendorId};
+use elzevir_domain::acquisitions::basket::{
+    Basket, BasketPeople, ItemsMade, OrderManager, may_manage,
+};
+use elzevir_domain::catalog::BranchId;
+use jiff::civil::Date;
+use rusqlite::types::Type;
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+
+type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
+
+fn refused(refusal: impl Into<BasketChangeRefusal>) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Baskets(refusal.into()))
+}
+
+fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
+    StoreError::from(error).into()
+}
+
+/// Applies a basket command.
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteOutput> {
+    let connection = tx.connection();
+    let manager = Manager::read(connection, tx.actor())?;
+    let output = match command {
+        BasketCommand::Add {
+            vendor,
+            header,
+            today,
+        } => add(connection, tx.actor(), *vendor, header, *today)?,
+        BasketCommand::Edit {
+            id,
+            row_version,
+            header,
+            today,
+        } => {
+            let current = current(connection, *id, *row_version, manager.as_ref())?;
+            edit(connection, *id, &current, header, *today)?
+        }
+        BasketCommand::SetUsers {
+            id,
+            row_version,
+            users,
+        } => {
+            current(connection, *id, *row_version, manager.as_ref())?;
+            set_users(connection, *id, users)?
+        }
+    };
+    Ok(WriteOutput::Baskets(output))
+}
+
+/// Who sends a basket command: `None` for the command line and the switch, which are not
+/// staff requests and may change any basket.
+struct Manager {
+    staff: StaffId,
+    orders: bool,
+    all_orders: bool,
+}
+
+impl Manager {
+    fn read(connection: &Connection, actor: Option<i64>) -> Checked<Option<Self>> {
+        let Some(actor) = actor else {
+            return Ok(None);
+        };
+        let holds = |permission: Permission| -> Checked<bool> {
+            connection
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM staff_permissions
+                                   WHERE staff_id = ?1 AND permission = ?2)",
+                    params![actor, permission.as_str()],
+                    |row| row.get(0),
+                )
+                .map_err(storage)
+        };
+        Ok(Some(Self {
+            staff: StaffId(actor),
+            orders: holds(Permission::Orders)?,
+            all_orders: holds(Permission::AllOrders)?,
+        }))
+    }
+}
+
+/// What a change reads of a stored basket.
+struct Current {
+    vendor: VendorId,
+    contract: Option<ContractId>,
+}
+
+/// Refuses an unknown basket, one changed since `row_version` was read, or one that
+/// `manager` may not manage (item 4).
+fn current(
+    connection: &Connection,
+    id: BasketId,
+    row_version: i64,
+    manager: Option<&Manager>,
+) -> Checked<Current> {
+    let found = connection
+        .query_row(
+            "SELECT vendor_id, contract_id, creator_id, row_version FROM baskets WHERE id = ?1",
+            [id.0],
+            |row| {
+                Ok((
+                    VendorId(row.get(0)?),
+                    row.get::<_, Option<i64>>(1)?.map(ContractId),
+                    row.get::<_, Option<i64>>(2)?.map(StaffId),
+                    row.get::<_, i64>(3)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(storage)?;
+    let Some((vendor, contract, creator, stored_version)) = found else {
+        return Err(refused(BasketChangeRefusal::Unknown(id)));
+    };
+    if let Some(manager) = manager {
+        let users = read_users(connection, id).map_err(storage)?;
+        let people = BasketPeople {
+            creator: creator.as_ref(),
+            users: &users,
+        };
+        let who = OrderManager {
+            id: &manager.staff,
+            orders: manager.orders,
+            all_orders: manager.all_orders,
+        };
+        if !may_manage(&people, &who) {
+            return Err(refused(BasketChangeRefusal::NotYours));
+        }
+    }
+    if stored_version != row_version {
+        return Err(refused(BasketChangeRefusal::Stale));
+    }
+    Ok(Current { vendor, contract })
+}
+
+/// The basket of `header`, checked with its branches and its contract, which must be one of
+/// `vendor`'s that has not ended by `today` unless the basket already names it (item 1).
+fn checked(
+    connection: &Connection,
+    vendor: VendorId,
+    header: &BasketHeader,
+    named: Option<ContractId>,
+    today: Date,
+) -> Checked<Basket> {
+    let basket = header.basket.clone().checked().map_err(refused)?;
+    for branch in [
+        basket.billing_branch,
+        basket.delivery_branch,
+        basket.managing_branch,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let exists: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM branches WHERE id = ?1)",
+                [branch.0],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        if !exists {
+            return Err(refused(BasketChangeRefusal::UnknownBranch(branch)));
+        }
+    }
+    if let Some(contract) = header.contract {
+        let end: Option<String> = connection
+            .query_row(
+                "SELECT end_day FROM vendor_contracts WHERE id = ?1 AND vendor_id = ?2",
+                params![contract.0, vendor.0],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage)?;
+        let Some(end) = end else {
+            return Err(refused(BasketChangeRefusal::UnknownContract(contract)));
+        };
+        // The day is stored as ISO text, so it compares as the date it holds.
+        if named != Some(contract) && end.as_str() < today.to_string().as_str() {
+            return Err(refused(BasketChangeRefusal::ContractEnded));
+        }
+    }
+    Ok(basket)
+}
+
+/// Creates a basket for active vendor `vendor`, made by `actor` on `today` (item 1).
+fn add(
+    connection: &Connection,
+    actor: Option<i64>,
+    vendor: VendorId,
+    header: &BasketHeader,
+    today: Date,
+) -> Checked<BasketOutput> {
+    let active: Option<bool> = connection
+        .query_row(
+            "SELECT active FROM vendors WHERE id = ?1",
+            [vendor.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)?;
+    match active {
+        None => return Err(refused(BasketChangeRefusal::UnknownVendor(vendor))),
+        Some(false) => return Err(refused(BasketChangeRefusal::InactiveVendor)),
+        Some(true) => {}
+    }
+    let basket = checked(connection, vendor, header, None, today)?;
+    connection
+        .execute(
+            "INSERT INTO baskets (vendor_id, name, note, vendor_note, billing_branch_id,
+                 delivery_branch_id, managing_branch_id, standing, items_made, contract_id,
+                 creator_id, created_on)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                vendor.0,
+                basket.name,
+                basket.note,
+                basket.vendor_note,
+                basket.billing_branch.map(|branch| branch.0),
+                basket.delivery_branch.map(|branch| branch.0),
+                basket.managing_branch.map(|branch| branch.0),
+                basket.standing,
+                basket.items_made.map(ItemsMade::as_str),
+                header.contract.map(|contract| contract.0),
+                actor,
+                today.to_string(),
+            ],
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::Saved {
+        id: BasketId(connection.last_insert_rowid()),
+        row_version: 1,
+    })
+}
+
+/// Saves the header of basket `id` (item 1).
+fn edit(
+    connection: &Connection,
+    id: BasketId,
+    current: &Current,
+    header: &BasketHeader,
+    today: Date,
+) -> Checked<BasketOutput> {
+    let basket = checked(connection, current.vendor, header, current.contract, today)?;
+    let row_version: i64 = connection
+        .query_row(
+            "UPDATE baskets SET name = ?2, note = ?3, vendor_note = ?4, billing_branch_id = ?5,
+                 delivery_branch_id = ?6, managing_branch_id = ?7, standing = ?8,
+                 items_made = ?9, contract_id = ?10, row_version = row_version + 1
+             WHERE id = ?1 RETURNING row_version",
+            params![
+                id.0,
+                basket.name,
+                basket.note,
+                basket.vendor_note,
+                basket.billing_branch.map(|branch| branch.0),
+                basket.delivery_branch.map(|branch| branch.0),
+                basket.managing_branch.map(|branch| branch.0),
+                basket.standing,
+                basket.items_made.map(ItemsMade::as_str),
+                header.contract.map(|contract| contract.0),
+            ],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::Saved { id, row_version })
+}
+
+/// Replaces the users of basket `id` (item 4; Koha: `ModBasketUsers`).
+fn set_users(connection: &Connection, id: BasketId, users: &[StaffId]) -> Checked<BasketOutput> {
+    for user in users {
+        let exists: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id = ?1)",
+                [user.0],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        if !exists {
+            return Err(refused(BasketChangeRefusal::UnknownStaff(*user)));
+        }
+    }
+    connection
+        .execute("DELETE FROM basket_users WHERE basket_id = ?1", [id.0])
+        .map_err(storage)?;
+    for user in users {
+        connection
+            .execute(
+                "INSERT OR IGNORE INTO basket_users (basket_id, staff_id) VALUES (?1, ?2)",
+                params![id.0, user.0],
+            )
+            .map_err(storage)?;
+    }
+    let row_version: i64 = connection
+        .query_row(
+            "UPDATE baskets SET row_version = row_version + 1 WHERE id = ?1
+             RETURNING row_version",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::Saved { id, row_version })
+}
+
+/// How many baskets name vendor `vendor`, which then cannot be deleted
+/// (docs/specs/acquisitions/vendors.md, item 7).
+pub(crate) fn baskets_of_vendor(
+    connection: &Connection,
+    vendor: VendorId,
+) -> Result<usize, rusqlite::Error> {
+    count(
+        connection,
+        "SELECT count(*) FROM baskets WHERE vendor_id = ?1",
+        vendor.0,
+    )
+}
+
+/// How many baskets name contract `contract`, which then cannot be deleted
+/// (docs/specs/acquisitions/vendors.md, item 22).
+pub(crate) fn baskets_of_contract(
+    connection: &Connection,
+    contract: ContractId,
+) -> Result<usize, rusqlite::Error> {
+    count(
+        connection,
+        "SELECT count(*) FROM baskets WHERE contract_id = ?1",
+        contract.0,
+    )
+}
+
+fn count(connection: &Connection, sql: &str, id: i64) -> Result<usize, rusqlite::Error> {
+    let count: i64 = connection.query_row(sql, [id], |row| row.get(0))?;
+    Ok(usize::try_from(count).unwrap_or(usize::MAX))
+}
+
+fn read_users(connection: &Connection, id: BasketId) -> Result<Vec<StaffId>, rusqlite::Error> {
+    let mut statement = connection
+        .prepare("SELECT staff_id FROM basket_users WHERE basket_id = ?1 ORDER BY staff_id")?;
+    statement
+        .query_map([id.0], |row| Ok(StaffId(row.get(0)?)))?
+        .collect()
+}
+
+fn day(row: &Row<'_>, at: usize) -> Result<Date, rusqlite::Error> {
+    let text: String = row.get(at)?;
+    text.parse()
+        .map_err(|error| rusqlite::Error::FromSqlConversionFailure(at, Type::Text, Box::new(error)))
+}
+
+fn closed_day(row: &Row<'_>, at: usize) -> Result<Option<Date>, rusqlite::Error> {
+    if row.get::<_, Option<String>>(at)?.is_none() {
+        return Ok(None);
+    }
+    day(row, at).map(Some)
+}
+
+fn read_baskets(
+    connection: &Connection,
+    vendor: VendorId,
+) -> Result<Vec<BasketLine>, rusqlite::Error> {
+    let mut statement = connection.prepare(
+        "SELECT id, name, standing, created_on, closed_on FROM baskets WHERE vendor_id = ?1
+         ORDER BY created_on DESC, id DESC",
+    )?;
+    statement
+        .query_map([vendor.0], |row| {
+            Ok(BasketLine {
+                id: BasketId(row.get(0)?),
+                name: row.get(1)?,
+                standing: row.get(2)?,
+                created_on: day(row, 3)?,
+                closed_on: closed_day(row, 4)?,
+            })
+        })?
+        .collect()
+}
+
+fn items_made(row: &Row<'_>, at: usize) -> Result<Option<ItemsMade>, rusqlite::Error> {
+    row.get::<_, Option<String>>(at)?
+        .map(|name| {
+            ItemsMade::from_name(&name).ok_or_else(|| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    at,
+                    Type::Text,
+                    format!("unknown moment for Items: {name}").into(),
+                )
+            })
+        })
+        .transpose()
+}
+
+fn read_basket(
+    connection: &Connection,
+    id: BasketId,
+) -> Result<Option<StoredBasket>, rusqlite::Error> {
+    let found = connection
+        .query_row(
+            "SELECT row_version, vendor_id, name, note, vendor_note, billing_branch_id,
+                 delivery_branch_id, managing_branch_id, standing, items_made, contract_id,
+                 creator_id, created_on, closed_on
+             FROM baskets WHERE id = ?1",
+            [id.0],
+            |row| {
+                let branch = |at: usize| -> Result<Option<BranchId>, rusqlite::Error> {
+                    Ok(row.get::<_, Option<i64>>(at)?.map(BranchId))
+                };
+                Ok(StoredBasket {
+                    id,
+                    row_version: row.get(0)?,
+                    vendor: VendorId(row.get(1)?),
+                    basket: Basket {
+                        name: row.get(2)?,
+                        note: row.get(3)?,
+                        vendor_note: row.get(4)?,
+                        billing_branch: branch(5)?,
+                        delivery_branch: branch(6)?,
+                        managing_branch: branch(7)?,
+                        standing: row.get(8)?,
+                        items_made: items_made(row, 9)?,
+                    },
+                    contract: row.get::<_, Option<i64>>(10)?.map(ContractId),
+                    creator: row.get::<_, Option<i64>>(11)?.map(StaffId),
+                    users: Vec::new(),
+                    created_on: day(row, 12)?,
+                    closed_on: closed_day(row, 13)?,
+                })
+            },
+        )
+        .optional()?;
+    let Some(mut basket) = found else {
+        return Ok(None);
+    };
+    basket.users = read_users(connection, id)?;
+    Ok(Some(basket))
+}
+
+fn unavailable(error: &impl std::fmt::Display) -> BasketsError {
+    BasketsError::Unavailable(error.to_string())
+}
+
+fn read_counts(
+    connection: &Connection,
+) -> Result<BTreeMap<VendorId, BasketCount>, rusqlite::Error> {
+    let mut statement = connection.prepare(
+        "SELECT vendor_id, count(*) FILTER (WHERE closed_on IS NULL),
+             count(*) FILTER (WHERE closed_on IS NOT NULL)
+         FROM baskets GROUP BY vendor_id",
+    )?;
+    statement
+        .query_map([], |row| {
+            Ok((
+                VendorId(row.get(0)?),
+                BasketCount {
+                    open: u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
+                    closed: u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0),
+                },
+            ))
+        })?
+        .collect()
+}
+
+impl Baskets for ElzevirStore {
+    fn counts(&self) -> Result<BTreeMap<VendorId, BasketCount>, BasketsError> {
+        self.readers()
+            .read(read_counts)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn baskets(&self, vendor: VendorId) -> Result<Vec<BasketLine>, BasketsError> {
+        self.readers()
+            .read(|connection| read_baskets(connection, vendor))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn basket(&self, id: BasketId) -> Result<Option<StoredBasket>, BasketsError> {
+        self.readers()
+            .read(|connection| read_basket(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn change_baskets(
+        &self,
+        actor: StaffId,
+        command: BasketCommand,
+    ) -> Result<BasketOutput, BasketsError> {
+        let pending = self
+            .submit_as(actor.0, WriteCommand::Baskets(command))
+            .map_err(|error| match error {
+                SubmitError::Busy => BasketsError::Busy,
+                SubmitError::Closed => unavailable(&error),
+            })?;
+        match pending.wait() {
+            Ok(WriteOutput::Baskets(output)) => Ok(output),
+            Ok(_) => Err(BasketsError::Unavailable(
+                "the writer answered with another result".to_owned(),
+            )),
+            Err(CommandFailed::Rejected(WriteRefusal::Baskets(refusal))) => {
+                Err(BasketsError::Refused(refusal))
+            }
+            Err(failure) => Err(unavailable(&failure)),
+        }
+    }
+}

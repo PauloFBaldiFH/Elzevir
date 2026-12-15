@@ -7,7 +7,7 @@ expression: "screen(&panel, \"pt-BR\")"
   Visão geral da instalação
 
    Servidor                          Proteção dos dados                Catálogo local                   Atualizações
-   * Em execução                     * Não lido                        * Sem consulta recente           * Sem consulta recente
+   * Em execução                     * Não lido                        * HTTP local sem teste           * Sem consulta recente
 
 
    Recursos do computador                                              Proteção e serviço

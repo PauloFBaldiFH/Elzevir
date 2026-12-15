@@ -118,7 +118,7 @@ A subscription runs from its start date for a length, and the library renews it 
     - **How many.** It shows at most 500 subscriptions, says how many match, and asks for an earlier date or a branch to see the others. Koha shows every one.
     - **Renewing several.** Tick boxes and "Renew selected" renew the ticked subscriptions (item 9), for holders of "renew subscriptions". Each box carries the version the page read, so a subscription changed meanwhile is skipped. The page then says how many were renewed and lists those skipped, with the reason.
     - **The address.** It carries the form (`ate`, `busca`, `biblioteca`, `vencidas`), so the list can be bookmarked.
-19. **The staff home.** For holders of "check expiry", the Serials card on the staff home shows a count of open subscriptions whose end date is in the next 30 days or already past. Like the circulation counts, it links to the worklist with that date and "also show expired". A count of zero shows nothing, and a failed count shows nothing either, since the home works without it. Koha has no such notice.
+19. **The staff home.** For holders of "check expiry", the Serials card on the staff home shows a count of open subscriptions whose end date is in the next 30 days or already past. It links to the worklist with that date and "also show expired". The circulation counts sit inside their card's link, but the Serials card is not a link yet, so the count is the link. A count of zero shows nothing, and a failed count shows nothing either, since the home works without it. Koha has no such notice.
 
 ## 5. The switch and the proof (10.6d)
 
@@ -134,6 +134,8 @@ A subscription runs from its start date for a length, and the library renews it 
     For each, the script runs `ReNewSubscription` with a new start and length and records `enddate`. With issues added by `NewIssue` at chosen planned and published dates, it records the answers of `abouttoexpire`, `HasSubscriptionExpired` and `HasSubscriptionStrictlyExpired`; the dates are years in the past or future, so the real today decides nothing. It also runs `CloseSubscription` and then `ReopenSubscription` on a subscription with an expected issue, and records the states of its issues after each.
 
     The recording (`crates/elzevir-store/tests/data/koha-renewal-oracle.tsv`) is replayed by a store test: Elzevir gives the same end dates, the same three answers, and the same states after closing and reopening.
+
+    Recorded on 2026-12-14 with `tools/koha-parity/serials_renewal.pl`. The subscriptions come through the switch, and `crates/elzevir-store/tests/serial_renewal_oracle.rs` renews each here. All 8 end dates after renewal, all 39 answers and the states after closing and reopening are Koha's. The irregular subscription's renewal is given Koha's kept end date, as item 6 asks for one.
 
 ## 6. Deviations from Koha
 

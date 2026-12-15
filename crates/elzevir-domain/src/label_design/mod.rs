@@ -236,8 +236,91 @@ pub struct Element {
     pub most_lines: u8,
     /// Whether a cut last line ends with "…".
     pub ellipsis: bool,
-    /// Whether the call number, its only part, is split for the spine.
-    pub split: bool,
+    /// How the call number, its only part, is split for the spine, when it is (items 4,
+    /// 75 and 76). Kept as `false`, `true` (Dewey, as before part f) or `"lc"`.
+    #[serde(with = "split_kept")]
+    pub split: Option<CallNumberSplit>,
+}
+
+/// How a call number is split into a spine label's lines (item 75).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CallNumberSplit {
+    /// Dewey, as Koha's `C4::ClassSplitRoutine::Dewey` (item 4).
+    Dewey,
+    /// Library of Congress, which Koha also uses for NLM call numbers (item 76).
+    LibraryOfCongress,
+}
+
+impl CallNumberSplit {
+    /// Every method, in the order forms offer them.
+    pub const ALL: [Self; 2] = [Self::Dewey, Self::LibraryOfCongress];
+
+    /// The code forms post.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Dewey => "dewey",
+            Self::LibraryOfCongress => "lc",
+        }
+    }
+
+    /// The method a code names.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|each| each.code() == code)
+    }
+
+    /// The lines `call_number` takes on a spine label.
+    #[must_use]
+    pub fn lines(self, call_number: &str) -> Vec<String> {
+        match self {
+            Self::Dewey => crate::labels::split_dewey_call_number(call_number),
+            Self::LibraryOfCongress => crate::labels::split_lc_call_number(call_number),
+        }
+    }
+}
+
+/// The stored form of [`Element::split`]: designs saved before part f keep `true` for
+/// Dewey and `false` for none, so they read unchanged.
+mod split_kept {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::CallNumberSplit;
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(untagged)]
+    enum Kept {
+        Flag(bool),
+        Method(String),
+    }
+
+    #[expect(
+        clippy::ref_option,
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde's `with` passes the field by reference"
+    )]
+    pub(super) fn serialize<S: Serializer>(
+        split: &Option<CallNumberSplit>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match split {
+            None => Kept::Flag(false),
+            Some(CallNumberSplit::Dewey) => Kept::Flag(true),
+            Some(method) => Kept::Method(method.code().to_owned()),
+        }
+        .serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<CallNumberSplit>, D::Error> {
+        match Kept::deserialize(deserializer)? {
+            Kept::Flag(split) => Ok(split.then_some(CallNumberSplit::Dewey)),
+            Kept::Method(code) => CallNumberSplit::from_code(&code)
+                .map(Some)
+                .ok_or_else(|| serde::de::Error::custom("unknown call number split")),
+        }
+    }
 }
 
 impl Element {
@@ -249,7 +332,7 @@ impl Element {
             style: Style::Regular,
             most_lines: 1,
             ellipsis: false,
-            split: false,
+            split: None,
         }
     }
 
@@ -425,7 +508,7 @@ impl Design {
             down: Down::Middle,
             elements: vec![Element {
                 style: Style::Bold,
-                split: true,
+                split: Some(CallNumberSplit::Dewey),
                 ..Element::of(Part::CallNumber)
             }],
             ..Self::new_default()
@@ -452,7 +535,7 @@ fn element_refusals(element: usize, entry: &Element) -> Vec<DesignRefusal> {
     if entry.parts.iter().any(bad_text) {
         refusals.push(DesignRefusal::FixedText { element });
     }
-    if entry.split && !entry.is_call_number() {
+    if entry.split.is_some() && !entry.is_call_number() {
         refusals.push(DesignRefusal::SplitNotCallNumber { element });
     }
     refusals

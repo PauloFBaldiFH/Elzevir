@@ -45,6 +45,10 @@ Operation buttons, live/diagnostic logs (P3), editing and testing addresses (P4)
 
 ## Operational overview
 
+The local catalog card reports the HTTP check on this host as passed,
+failed or not run. It makes no claim about HTTPS or public access.
+Checking for a software release has its own independent status.
+
 The protection projection separates four observations: local copy published and verified at creation, last attempt of the server, export result by the operator and transfer of the cloud plan. An old export receipt does not identify the artifact. The panel informs the result as independent observation. An uncataloged file, unreadable catalog and missing cataloged copy prevent claiming that there is verified protection. The screen does not recalculate hashes on each refresh. History uses the request time. Stale information loses its positive status indicator.
 
 In the overview, health, protection, resources and access have their own cards. The process measures come from the confirmed PID and CPU requires two samples. On compact screen the sections retain their names and the content can scroll without moving the actions.

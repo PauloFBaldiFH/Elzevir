@@ -104,6 +104,8 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::Budgets => sub(ACQUISITION, "period_manage"),
             Permission::Funds => sub(ACQUISITION, "budget_manage"),
             Permission::AllFunds => sub(ACQUISITION, "budget_manage_all"),
+            Permission::Orders => sub(ACQUISITION, "order_manage"),
+            Permission::AllOrders => sub(ACQUISITION, "order_manage_all"),
             Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
             Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),

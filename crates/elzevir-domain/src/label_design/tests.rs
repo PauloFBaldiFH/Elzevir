@@ -58,10 +58,9 @@ fn the_new_and_the_factory_designs_can_be_saved() {
     assert_eq!((spine.size, spine.line_spacing), (9, 108));
     assert_eq!((spine.across, spine.down), (Across::Centre, Down::Middle));
     assert!(
-        spine
-            .elements
-            .iter()
-            .all(|element| element.split && element.is_call_number())
+        spine.elements.iter().all(
+            |element| element.split == Some(CallNumberSplit::Dewey) && element.is_call_number()
+        )
     );
 }
 
@@ -142,7 +141,7 @@ fn elements_are_checked_one_by_one() {
             Element::of(Part::FixedText("  ".to_owned())),
             Element::of(Part::FixedText("x".repeat(MAX_FIXED_TEXT + 1))),
             Element {
-                split: true,
+                split: Some(CallNumberSplit::LibraryOfCongress),
                 parts: vec![Part::CallNumber, Part::Location],
                 ..Element::of(Part::CallNumber)
             },
@@ -229,7 +228,7 @@ fn a_trailing_slash_goes_except_on_the_call_number() {
 #[test]
 fn the_call_number_split_for_the_spine_takes_every_piece() {
     let element = Element {
-        split: true,
+        split: Some(CallNumberSplit::Dewey),
         ..Element::of(Part::CallNumber)
     };
     let values = [(Part::CallNumber, "869.3 A474d v.2 ex.3")];
@@ -238,6 +237,40 @@ fn the_call_number_split_for_the_spine_takes_every_piece() {
         lines(&element, &values, 1),
         ["869.3", "A474d", "v.2", "ex.3"]
     );
+    let lc = Element {
+        split: Some(CallNumberSplit::LibraryOfCongress),
+        ..element
+    };
+    let values = [(Part::CallNumber, "HE8700.7 .P6T44 1983")];
+    assert_eq!(
+        lines(&lc, &values, 1),
+        ["HE", "8700.7", ".P6", "T44", "1983"]
+    );
+}
+
+#[test]
+fn the_split_method_is_kept_so_older_designs_read_unchanged() {
+    let kept = |split: Option<CallNumberSplit>| {
+        let element = Element {
+            split,
+            ..Element::of(Part::CallNumber)
+        };
+        let json = serde_json::to_value(&element).unwrap();
+        let back: Element = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(back, element);
+        json["split"].clone()
+    };
+    assert_eq!(kept(None), serde_json::json!(false));
+    assert_eq!(kept(Some(CallNumberSplit::Dewey)), serde_json::json!(true));
+    assert_eq!(
+        kept(Some(CallNumberSplit::LibraryOfCongress)),
+        serde_json::json!("lc")
+    );
+    let mut unknown = serde_json::to_value(Element::of(Part::CallNumber)).unwrap();
+    unknown["split"] = serde_json::json!("udc");
+    assert!(serde_json::from_value::<Element>(unknown.clone()).is_err());
+    unknown["split"] = serde_json::json!("lc");
+    assert!(serde_json::from_value::<Element>(unknown).is_ok());
 }
 
 #[test]

@@ -7,7 +7,7 @@ expression: "screen(&panel, \"en\")"
   Installation overview
 
    Server                            Data protection                   Local catalog                    Updates
-   * Running                         * Not read                        * No release check               * No release check
+   * Running                         * Not read                        * Local HTTP not tested          * No release check
 
 
    Computer resources                                                  Protection and service

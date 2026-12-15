@@ -443,6 +443,8 @@ pub(crate) const OCCUPIED: &str =
 pub(crate) const CORRUPT: &str = "The remote contents differ from the selected file.";
 pub(crate) const DENIED: &str = "Check the account and its folder permissions.";
 pub(crate) const FOLDER_MISSING: &str = "Choose an existing destination folder.";
+pub(crate) const PUBLICATION_UNCERTAIN: &str =
+    "File may exist. Check the folder before downloading again.";
 pub(crate) const FOLDER_FULL: &str = "Not enough local space. Free space or choose another folder.";
 pub(crate) const FOLDER_UNWRITABLE: &str =
     "Cannot save here. Check folder permissions and free space.";

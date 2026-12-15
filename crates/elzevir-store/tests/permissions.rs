@@ -11,6 +11,7 @@ use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, VoidRequest};
+use elzevir_app::baskets::{BasketCommand, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
 use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
@@ -159,7 +160,9 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Vendors
         | Permission::Contracts
         | Permission::Funds
-        | Permission::AllFunds => acquisitions_command(permission),
+        | Permission::AllFunds
+        | Permission::Orders
+        | Permission::AllOrders => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
@@ -230,6 +233,13 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
             WriteCommand::Budgets(BudgetCommand::DeleteFund {
                 id: FundId(1),
                 desk: None,
+            })
+        }
+        Permission::Orders | Permission::AllOrders => {
+            WriteCommand::Baskets(BasketCommand::SetUsers {
+                id: BasketId(1),
+                row_version: 1,
+                users: Vec::new(),
             })
         }
         other => panic!("{} is not an acquisitions permission", other.as_str()),
@@ -402,6 +412,33 @@ fn fund_commands_need_funds_or_all_funds() {
         );
         let result = store
             .submit_as(staff.0, command_for(Permission::Funds, staff))
+            .unwrap()
+            .wait();
+        assert_eq!(
+            !not_permitted(&result),
+            allowed,
+            "{permission:?}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn basket_commands_need_orders_or_all_orders() {
+    // orders.md, item 4: Koha's `order_manage_all` passes without `order_manage`.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    for (login, permission, allowed) in [
+        ("fornecedores", Permission::Vendors, false),
+        ("pedidos", Permission::Orders, true),
+        ("todos-pedidos", Permission::AllOrders, true),
+    ] {
+        let staff = account(
+            &store,
+            login,
+            [Permission::StaffInterface, permission].into(),
+        );
+        let result = store
+            .submit_as(staff.0, command_for(Permission::Orders, staff))
             .unwrap()
             .wait();
         assert_eq!(

@@ -18,8 +18,10 @@ use serde::{Deserialize, Serialize};
 use super::dump::{Row, Table};
 use super::{KohaPlan, number, text};
 
+mod contracts;
 mod purchasing;
 
+pub use contracts::{ContractsRead, KohaContract, KohaContractRow};
 pub use purchasing::{KohaAliasRow, KohaPurchasingRow, KohaVendorExtras, PurchasingRead};
 
 /// A row of `aqbooksellers` as the dump has it.
@@ -63,6 +65,9 @@ pub struct KohaVendor {
     /// The name of the currency of its invoices (`invoiceprice`).
     #[serde(default)]
     pub invoice_currency: Option<String>,
+    /// Its contracts, fitted to item 21 (item 25.6).
+    #[serde(default)]
+    pub contracts: Vec<KohaContract>,
 }
 
 impl KohaVendor {
@@ -170,6 +175,8 @@ pub struct VendorsRead {
     pub acquisitions_primaries_left: usize,
     /// What fitting the acquisitions columns and aliases did (item 25).
     pub purchasing: PurchasingRead,
+    /// What fitting the contracts did (item 25.6).
+    pub contracts: ContractsRead,
 }
 
 fn flag(row: &Row, column: &str) -> bool {
@@ -218,6 +225,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         .collect();
     plan.vendor_contacts.sort_by_key(|row| row.id);
     purchasing::read_extras(tables, plan);
+    contracts::read(tables, plan);
 }
 
 /// The text cut to `most` characters, counting the cut.
@@ -256,8 +264,17 @@ impl KohaPlan {
                 read.purchasing.aliases_orphan += 1;
             }
         }
+        let mut vendor_contracts: BTreeMap<u64, Vec<&KohaContractRow>> = BTreeMap::new();
+        for row in &self.vendor_extras.contracts {
+            if numbers.contains(&row.vendor) {
+                vendor_contracts.entry(row.vendor).or_default().push(row);
+            } else {
+                read.contracts.orphan += 1;
+            }
+        }
         let mut batch = KohaVendorsBatch::default();
         for row in &self.vendors {
+            let own_contracts = vendor_contracts.remove(&row.id).unwrap_or_default();
             let own = contacts.remove(&row.id).unwrap_or_default();
             let own_aliases = aliases.remove(&row.id).unwrap_or_default();
             let Some(name) = &row.name else {
@@ -287,6 +304,7 @@ impl KohaPlan {
                 vendor,
                 list_currency: row.purchasing.list_price.clone(),
                 invoice_currency: row.purchasing.invoice_price.clone(),
+                contracts: contracts::fitted(&own_contracts, &mut read.contracts),
             });
         }
         (batch, read)
