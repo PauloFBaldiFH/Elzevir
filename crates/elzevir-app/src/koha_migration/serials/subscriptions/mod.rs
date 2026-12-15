@@ -27,13 +27,12 @@ const SERIAL_ALERT: &str = "SERIAL_ALERT";
 
 /// The columns of `subscription` whose values Elzevir does not keep, in the order the
 /// report lists them (item 26); a value counts when it is not empty and not 0.
-const LEFT_OUT: [&str; 7] = [
+const LEFT_OUT: [&str; 6] = [
     "cost",
     "aqbudgetid",
     "distributedto",
     "published_on_template",
     "preselect_issues_in_collections_table",
-    "reneweddate",
     "mana_id",
 ];
 
@@ -90,6 +89,8 @@ pub struct KohaSubscriptionRow {
     pub skip_numbers: bool,
     /// `closed`.
     pub closed: bool,
+    /// `reneweddate`, the day of its last renewal.
+    pub renewed_on: Option<Date>,
     /// `aqbooksellerid`, its vendor.
     pub vendor: Option<u64>,
     /// `letter`, the code of the notice its alerts send; none sends no alert.
@@ -143,6 +144,9 @@ pub struct KohaSubscription {
     pub in_unit: Count,
     /// Whether it is closed.
     pub closed: bool,
+    /// The day of its last renewal (docs/specs/serials/renewal-and-expiry.md, item 20).
+    #[serde(default)]
+    pub renewed_on: Option<Date>,
     /// Koha's vendor `id`, switched before (docs/specs/acquisitions/vendors.md, item 13).
     #[serde(default)]
     pub vendor: Option<u64>,
@@ -246,6 +250,7 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             irregularity: text(row, "irregularity"),
             skip_numbers: flag("skip_serialseq"),
             closed: flag("closed"),
+            renewed_on: day("reneweddate"),
             vendor: number(text(row, "aqbooksellerid").as_deref()),
             letter: text(row, "letter"),
             history: KohaHistoryCells {
@@ -474,6 +479,7 @@ fn subscription(
         terms,
         in_unit,
         closed: row.closed,
+        renewed_on: row.renewed_on,
         vendor: row.vendor,
         history,
         alerts: Vec::new(),
