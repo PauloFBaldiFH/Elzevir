@@ -2621,7 +2621,7 @@ studio-sql-selected = SQL selecionado. Use o comando Copiar do seu dispositivo.
 studio-generated = SQL gerado a partir destes blocos
 studio-sampled = Linhas da fonte na amostra
 studio-returned = Linhas de resultado exibidas
-studio-partial-source = O acervo contém outras linhas fora desta amostra.
+studio-partial-source = A fonte contém outras linhas fora desta amostra.
 studio-partial-result = Há mais linhas de resultado além desta prévia.
 studio-invalid-blocks = A definição de blocos é inválida ou excede os limites do editor.
 studio-invalid-query = A consulta não foi executada. Confira o dicionário da fonte, o SQL aceito, o parâmetro inteiro e os limites da prévia.
@@ -2694,6 +2694,9 @@ studio-patrons-compare = Comparar unidades atribuídas
 studio-patrons-hint = Cada leitor conta uma vez na unidade de origem e na categoria atuais. Leitores ativos fizeram pelo menos um empréstimo em qualquer unidade a partir da data escolhida. Cadastros anonimizados ficam de fora.
 studio-patrons-range = Escolha apenas a data inicial para a atividade dos leitores.
 studio-circulation = Empréstimos e devoluções
+studio-circulation-editor = Editar circulação por unidade
+studio-circulation-grain = Uma linha por unidade atribuída, inclusive as sem movimento.
+studio-circulation-scope = Escolha até 366 dias locais. Os filtros se aplicam aos totais das primeiras 1.000 unidades atribuídas em ordem de nome. A prévia e o arquivo incluem até 100 linhas. Ao reabrir, o período volta ao início do mês até hoje e o valor do filtro volta a zero.
 studio-circulation-compare = Circulação por unidade
 studio-circulation-compare-hint = Compare todas as unidades atribuídas a você em um período de até 366 dias. Cada empréstimo conta na unidade de saída, cada devolução na unidade que recebeu o exemplar e cada uso local onde foi registrado. Vale a data local de cada movimentação.
 studio-circulation-hint = Escolha uma biblioteca atribuída a você e um período de até 366 dias. Cada empréstimo conta na biblioteca de saída e cada devolução na biblioteca de recebimento, na data local. Só aparecem grupos com movimentação.
@@ -5775,6 +5778,10 @@ funds-error-parent = Um fundo não pode ficar abaixo dele mesmo nem de um dos fu
 funds-error-over-free = Só { $free } está livre ali.
 funds-error-below-children = O valor não pode ficar abaixo dos { $given } já distribuídos aos fundos abaixo dele.
 funds-error-has-children = Um fundo com fundos abaixo dele não pode ser apagado. Apague ou mova esses fundos antes.
+funds-error-has-lines = { $count ->
+    [one] { $count } linha de pedido usa este fundo, por isso ele não pode ser apagado.
+   *[other] { $count } linhas de pedido usam este fundo, por isso ele não pode ser apagado.
+}
 funds-error-code-taken = O código { $code } já é usado neste orçamento.
 funds-error-not-yours = Você não pode alterar este fundo.
 funds-error-branch = Esta unidade não está mais na lista.
@@ -6044,6 +6051,7 @@ item-batches-keep-subscription = Tem uma assinatura
 item-batches-keep-host-or-part = É hospedeiro de partes ou parte de outro registro
 item-batches-keep-deposit = Tem um depósito no repositório digital
 item-batches-keep-linked = Outra descrição aponta para este registro
+item-batches-keep-order = Uma linha de pedido não cancelada compra este registro
 
 capture-photos-open = Ler fotografias
 capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.

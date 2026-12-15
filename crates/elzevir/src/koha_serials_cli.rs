@@ -35,7 +35,7 @@ pub(crate) fn migrate(
     Ok((done, read))
 }
 
-const fn refusal(why: RuleRefusal) -> &'static str {
+pub(crate) const fn refusal(why: RuleRefusal) -> &'static str {
     match why {
         RuleRefusal::BadCount => "a count outside 1 to 99",
         RuleRefusal::BothAboveOne => "both counts above 1",
@@ -243,7 +243,7 @@ pub(crate) fn migrate_subscriptions(
 }
 
 /// Why a Koha subscription does not come, as the report says it (item 25.3).
-fn left_out(why: &SubscriptionLeftOut) -> String {
+pub(crate) fn left_out(why: &SubscriptionLeftOut) -> String {
     match why {
         SubscriptionLeftOut::NoRecord => "it has no record".to_owned(),
         SubscriptionLeftOut::NoFrequency => "it has no frequency the switch brings".to_owned(),

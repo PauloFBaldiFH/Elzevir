@@ -3513,7 +3513,7 @@ studio-sql-selected = SQL selected. Use your device’s Copy command.
 studio-generated = SQL generated from these blocks
 studio-sampled = Source rows in sample
 studio-returned = Result rows shown
-studio-partial-source = The collection contains additional rows outside this sample.
+studio-partial-source = The source contains additional rows outside this sample.
 studio-partial-result = Additional result rows were omitted from this preview.
 studio-invalid-blocks = The block definition is invalid or exceeds the editor limits.
 studio-invalid-query = The query could not run. Check the source dictionary, supported SQL, integer parameter and preview limits.
@@ -3586,6 +3586,9 @@ studio-patrons-compare = Compare assigned branches
 studio-patrons-hint = Count each patron once by current home branch and category. Active patrons borrowed at any branch on or after the selected date. Anonymized registrations are excluded.
 studio-patrons-range = Choose only a start date for patron activity.
 studio-circulation = Checkouts and returns
+studio-circulation-editor = Edit circulation by branch
+studio-circulation-grain = One row per assigned branch, including branches with no activity.
+studio-circulation-scope = Choose up to 366 local days. Filters apply to totals for the first 1,000 assigned branches in name order. Preview and download up to 100 rows. Reopening resets the dates to this month through today and the filter value to zero.
 studio-circulation-compare = Circulation by branch
 studio-circulation-compare-hint = Compare all assigned branches over up to 366 days. Checkouts count at the issuing branch, returns at the receiving branch and in-house uses where they were recorded. Each event uses its local date.
 studio-circulation-hint = Choose one assigned branch and up to 366 days. Each checkout counts at the issuing branch and each return at the receiving branch, on its local date. Only groups with activity appear.
@@ -5779,6 +5782,10 @@ funds-error-parent = A fund cannot go under itself or one of its own funds.
 funds-error-over-free = Only { $free } is free there.
 funds-error-below-children = The amount cannot be below the { $given } already given to the funds under it.
 funds-error-has-children = A fund with funds under it cannot be deleted. Delete or move them first.
+funds-error-has-lines = { $count ->
+    [one] One order line names this fund, so it cannot be deleted.
+   *[other] { $count } order lines name this fund, so it cannot be deleted.
+}
 funds-error-code-taken = The code { $code } is already used in this budget.
 funds-error-not-yours = You may not change this fund.
 funds-error-branch = This branch is no longer on the list.
@@ -5995,6 +6002,7 @@ item-batches-keep-subscription = It has a subscription
 item-batches-keep-host-or-part = It hosts parts or is a part of another record
 item-batches-keep-deposit = It has a deposit in the digital repository
 item-batches-keep-linked = Another description links to this record
+item-batches-keep-order = An order line that is not cancelled buys it
 
 capture-photos-open = Read photographs
 capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.

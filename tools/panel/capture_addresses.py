@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Exercise address navigation, cancellation and explicit HTTP probes on a disposable host."""
+"""Exercise local HTTP checks and service loss in a disposable terminal."""
 import argparse
 import json
 import os
@@ -46,104 +46,62 @@ def exercise(binary, root, folder, baseline):
             capture(term, folder, "antes-gerenciar")
             return
 
-        term.wait_for("Estado do acesso público")
-        capture(term, folder, "enderecos-160x45")
-        term.size(80, 24)
-        capture(term, folder, "enderecos-80x24")
-        point = term.point("Domínio próprio")
-        term.mouse(0, point)
-        term.size(120, 30)
-        term.mouse(0, point, release=True)
-        assert term.contains("Estado do acesso público")
-        term.size(80, 24)
-        term.click("Endereço gratuito")
-        term.wait_for("Cadastro e conector local")
-        capture(term, folder, "gratuito-80x24")
-        term.click("Solicitar endereço")
-        term.wait_for("Nome da instituição")
-        for label, text in [("Nome da instituição", "Biblioteca Horizonte"),
-                            ("Email de contato", "cadastro@example.invalid"),
-                            ("Slug solicitado", "biblioteca-horizonte")]:
-            term.click(label, last=True)
-            term.send(text.encode())
-        term.wait_for("Nome solicitado")
-        capture(term, folder, "solicitar-gratuito-80x24")
-        term.click("Serviço de endereços", last=True)
-        term.wait_for("Broker HTTPS")
-        term.click("Cancelar", last=True)
-        term.click("Recuperar endereço")
-        term.wait_for("Operação com confirmação")
-        term.click("Cancelar", last=True)
-        term.click("Domínio próprio")
-        term.wait_for("Autorizar Cloudflare")
-        term.click("Autorizar Cloudflare")
-        term.wait_for("Entrar na Cloudflare")
-        capture(term, folder, "autorizar-cloudflare")
-        term.click("Cancelar", last=True)
-        term.click("Configurar nomes")
-        term.wait_for("Publicar endereços")
-        term.wait_for("página de login")
-        term.wait_for("Informe dois nomes")
-        term.click("Nome de host do catálogo")
-        term.send(b"catalogo.example.org")
-        term.click("Nome de host da equipe")
-        term.send(b"equipe.example.org")
-        assert not term.contains("Informe dois nomes")
-        capture(term, folder, "revisar-dominio-80x24")
-        term.send(b"\x1b")
-        term.size(160, 45)
-        capture(term, folder, "dominio-160x45")
-        term.click("Testes", last=True)
+        addresses = json.loads(cli("addresses", "--config", config))
+        listener = json.loads((data / "elzevir-runtime.json").read_bytes())["listen"]
+        assert addresses["observed_listen"] == listener
+        assert addresses["catalog"] == f"http://{listener}/"
+        assert addresses["staff"] == f"http://{listener}/equipe"
+        assert addresses["tested_at"] is None
+        assert addresses["dns"] == addresses["internet"] == "not_tested"
         term.wait_for("Testar acessos locais")
-        term.click("Testar acessos locais")
-        term.wait_for("Teste HTTP do catálogo: OK")
-        term.wait_for("Teste HTTP do formulário de login: OK")
-        capture(term, folder, "testes-160x45")
-        term.click("Eventos", last=True)
-        term.wait_for("Eventos recentes do conector")
-        capture(term, folder, "eventos-do-conector")
-        term.click("Meus endereços")
+        term.wait_for("Teste HTTP do catálogo: Não executado")
+        term.wait_for("Teste HTTP do formulário de login: Não executado")
+        point = term.point("Testar acessos locais")
+        term.mouse(0, point)
         term.size(80, 24)
-        term.click("Testes", last=True)
-        term.click("Próximo", last=True)
-        term.wait_for("Anterior")
-        term.click("Anterior", last=True)
-        term.wait_for("O teste local consulta")
-        term.click("Meus endereços")
-        # Tab through the visible targets and activate the route using Enter.
-        for _ in range(24):
-            term.send(b"\t")
-            if term.contains("> Domínio próprio"):
-                break
-        term.wait_for("> Domínio próprio")
-        term.send(b"\r")
-        term.wait_for("Configurar nomes")
-        for width, height in [(100, 30), (120, 30), (180, 50), (200, 60)]:
+        term.mouse(0, point, release=True)
+        assert term.contains("Teste HTTP do catálogo: Não executado")
+        for key in [b"t", b"Q", b"m"]:
+            term.send(key)
+            assert term.contains("Testar acessos locais")
+            assert not term.contains("Operação com confirmação")
+        term.click("Testar acessos locais")
+        catalog_ok = "Teste HTTP do catálogo: OK"
+        staff_ok = "Teste HTTP do formulário de login: OK"
+        term.wait_for(catalog_ok)
+        term.wait_for(staff_ok)
+        for width, height in [(80, 24), (100, 30), (120, 30), (160, 45), (180, 50), (200, 60)]:
             term.size(width, height)
-            assert term.contains("Autorizar Cloudflare") and term.contains("Configurar nomes")
+            for label in (catalog_ok, staff_ok, addresses["catalog"], addresses["staff"],
+                          "DNS, TLS e acesso remoto não foram testados.", "Testar acessos locais"):
+                assert term.contains(label), (width, height, label)
+            assert not any(term.contains(label) for label in
+                           ("Domínio próprio", "Endereço gratuito", "Autorizar Cloudflare"))
+            if width in (80, 160):
+                capture(term, folder, f"enderecos-{width}x{height}")
+
+        # A fresh panel must wait for explicit keyboard input before testing.
+        term.close()
+        term = None
+        term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR", "--ascii"], env)
+        term.size(80, 24)
+        term.wait_for("Em execução")
+        term.send(b"3")
+        term.wait_for("Teste HTTP do catálogo: Não executado")
+        term.send(b"v")
+        term.wait_for(catalog_ok)
+        term.wait_for(staff_ok)
+        cli("stop", "--data-dir", data)
+        server.wait(timeout=15)
+        wait_for(lambda: (term.read(0.2) or not term.contains(addresses["catalog"])),
+                 "stopped listener removed")
+        assert not term.contains(catalog_ok) and not term.contains(staff_ok)
         assert config.read_bytes() == original_config
         assert not any((data / "host-jobs").glob("*.json"))
         assert not any((data / "secrets" / name).exists() for name in
                        ("broker.json", "cf-intent.json", "cf-config.json"))
-        assert json.loads(cli("address", "--config", config, "status"))["phase"] == "not_registered"
-        # An explicit lookup on this unregistered institution must finish with a failure receipt.
-        term.size(160, 45)
-        term.click("Endereço gratuito")
-        term.click("Consultar cadastro")
-        term.wait_for("Operação com confirmação")
-        term.click("Confirmar", last=True)
-
-        def failed_lookup():
-            receipts = [json.loads(p.read_bytes()) for p in (data / "host-jobs").glob("*.json")]
-            return len(receipts) == 1 and (receipts[0]["action"], receipts[0]["state"]) == ("broker", "failed")
-
-        wait_for(failed_lookup, "single failed lookup recorded by the host helper")
-        term.wait_for("Serviço de endereços: Falhou")
-        capture(term, folder, "consulta-sem-cadastro")
-        assert config.read_bytes() == original_config and not (data / "secrets/broker.json").exists()
-        print("PTY OK: both routes, mouse and keyboard, resize, cancelled forms without jobs, "
-              "real local catalog and staff HTTP responses, one confirmed lookup with a failed "
-              "host receipt on the unregistered institution.")
+        print("PTY OK: actual listener, local catalog and login HTTP checks, mouse, keyboard, "
+              "six sizes and stale results cleared after shutdown.")
     finally:
         if term:
             term.close()

@@ -73,6 +73,7 @@ pub(super) fn review(panel: &Panel, id: &str) -> Option<Operation> {
     let (destination, binding) = ops.object_destination.clone()?;
     Some(Operation::Cloud(CloudOperation::StoreObject {
         id: id.into(),
+        format: archive.format,
         destination,
         binding,
     }))

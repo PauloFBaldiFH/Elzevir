@@ -126,6 +126,29 @@ and export permissions as the single-branch report. Recheck the full assignment
 list before delivery and discard the result on a mismatch. No assignments
 means no report. Expose no identifiers, individual dates, categories or history.
 
+### Editable circulation comparison
+
+In Report templates choose **Edit circulation by branch** to start a private
+block report. The source `branch_circulation_v1` (block version 101) has one
+row per assigned branch, ordered by name and then internal ID, including desks
+with zero activity. The selectable fields are `branch_name`, `checkouts`,
+`returns` and `local_uses`. Only the three counts accept integer comparisons.
+Use the existing column controls, Boolean filters, undo and redo. The filter
+applies to totals after grouping, including measures omitted from the output.
+
+Select up to 366 inclusive local days. Dates default to the start of the current
+month through today. Saving a revision or transferring a definition preserves
+the columns and filter only. The dates, integer value, assignments and results
+are runtime inputs. Reopening requires current circulation access and at least
+one assigned branch. Each preview and download recomputes the comparison and
+rechecks all assignments before delivery. The usual preview limits and download
+formats apply. Use the fixed comparison for a complete table with totals.
+
+The operator cannot supply SQL, reference inventory fields or use inventory
+paging, counts or full exports with this source. Only validated blocks execute
+on a disposable database populated with branch labels and counts. Event rows,
+patrons, items and branch identifiers never enter the editor projection.
+
 ### Registered and active patrons in Report Studio
 
 Open **Report templates** and choose **Registered and active patrons**. Select

@@ -56,6 +56,18 @@ pub struct CirculationLine {
     pub local_uses: u64,
 }
 
+impl CirculationLine {
+    /// Comparisons include every assigned desk, even those with zero activity.
+    #[must_use]
+    pub fn matches_assignments(rows: &[Self], current: &[(BranchId, String)]) -> bool {
+        !current.is_empty()
+            && rows
+                .iter()
+                .map(|line| (line.branch_id, &line.branch))
+                .eq(current.iter().map(|(id, name)| (*id, name)))
+    }
+}
+
 /// One line of the collection report: a Dewey main class and a kind of content (item 5).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollectionLine {
@@ -162,6 +174,18 @@ pub trait ReportReader: Send + Sync {
         operator: crate::staff::StaffId,
         period: Period,
     ) -> Result<Option<Vec<CirculationLine>>, ReportError>;
+
+    /// Run validated blocks on the scoped branch comparison.
+    ///
+    /// # Errors
+    /// On refusal, storage failure or interruption.
+    fn circulation_preview(
+        &self,
+        operator: crate::staff::StaffId,
+        period: Period,
+        definition: &studio::Definition,
+        value: i64,
+    ) -> Result<studio::Preview, studio::PreviewError>;
 
     /// Grouped totals for an authorized desk, or no result for a refused request.
     ///

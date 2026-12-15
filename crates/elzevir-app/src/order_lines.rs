@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Order lines, as commands and a read port (docs/specs/acquisitions/orders.md, items 10,
+//! 11, 13 and 16).
+//!
+//! The rules of one line and its prices are pure, in
+//! [`elzevir_domain::acquisitions::order_line`]; the writer checks the basket, who may
+//! manage it, the record, the fund, the currency and the version read in the command's
+//! transaction, and computes the prices with the currency's rate and the vendor's tax
+//! setting at that moment.
+
+use elzevir_domain::acquisitions::currency::{CurrencyCode, ExchangeRate};
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::order_line::{
+    LineDraft, LinePrices, LineRefusal, LineStatus, LineTerms,
+};
+use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::catalog::InstanceId;
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::baskets::BasketId;
+use crate::staff::StaffId;
+
+/// Internal identifier of an order line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct LineId(pub i64);
+
+/// What staff fill in for a line besides its record: the fund, the currency of the list
+/// price and the terms.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineOrder {
+    /// The fund that pays (item 11).
+    pub fund: FundId,
+    /// The currency of the list price; `None` takes the vendor's list currency, or else
+    /// the library's active one.
+    pub currency: Option<CurrencyCode>,
+    /// The terms.
+    pub terms: LineDraft,
+}
+
+/// A change to the order lines.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LineCommand {
+    /// Adds a line for an existing record to an open basket (items 10 and 13; Koha:
+    /// `addorder.pl`).
+    Add {
+        /// The basket.
+        basket: BasketId,
+        /// The record bought.
+        instance: InstanceId,
+        /// The fund, currency and terms.
+        order: LineOrder,
+        /// The library's rounding, for the tax value (item 16).
+        rounding: PriceRounding,
+        /// The library's today, the day it is created on.
+        today: Date,
+    },
+    /// Saves a line of an open basket with new terms, priced again at the currency's
+    /// rate now (item 10).
+    Edit {
+        /// The line.
+        id: LineId,
+        /// The version the person read.
+        row_version: i64,
+        /// What it becomes.
+        order: LineOrder,
+        /// The library's rounding.
+        rounding: PriceRounding,
+    },
+    /// Takes a line out of an open basket (item 10).
+    Remove {
+        /// The line.
+        id: LineId,
+        /// The version the person read.
+        row_version: i64,
+    },
+}
+
+impl LineCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Add { .. } => "acquisitions.add_order_line",
+            Self::Edit { .. } => "acquisitions.edit_order_line",
+            Self::Remove { .. } => "acquisitions.remove_order_line",
+        }
+    }
+}
+
+/// What an order line write did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineOutput {
+    /// The line is saved, at this version.
+    Saved {
+        /// The line.
+        id: LineId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The line is gone.
+    Removed(LineId),
+}
+
+/// Why an order line write was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum LineChangeRefusal {
+    /// The line breaks a rule of item 10.
+    #[error(transparent)]
+    Invalid(#[from] LineRefusal),
+    /// No line has this number.
+    #[error("there is no order line {}", .0.0)]
+    Unknown(LineId),
+    /// Someone changed the line since it was read.
+    #[error("the order line changed since it was read")]
+    Stale,
+    /// No basket has this number.
+    #[error("there is no basket {}", .0.0)]
+    UnknownBasket(BasketId),
+    /// The staff member may not manage the basket (item 4).
+    #[error("the basket is managed by others")]
+    NotYours,
+    /// The basket is closed, so its lines are not changed (item 10).
+    #[error("the basket is closed")]
+    BasketClosed,
+    /// The line has left the status new, so it is not changed or removed here.
+    #[error("the order line is no longer new")]
+    NotNew,
+    /// No record has this number.
+    #[error("there is no record {}", .0.0)]
+    UnknownInstance(InstanceId),
+    /// No fund has this number.
+    #[error("there is no fund {}", .0.0)]
+    UnknownFund(FundId),
+    /// The staff member may not order from the fund (item 11).
+    #[error("the fund is not offered to this staff member")]
+    FundNotYours,
+    /// The fund's budget is not active or is locked (item 11).
+    #[error("the fund's budget is closed to new orders")]
+    FundClosed,
+    /// No currency has this code, or it is archived and the line did not name it.
+    #[error("the currency is not offered")]
+    UnknownCurrency,
+}
+
+impl LineChangeRefusal {
+    /// The Fluent key that explains it.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Invalid(refusal) => refusal.message_key(),
+            Self::Unknown(_) => "order-line-error-unknown",
+            Self::Stale => "order-line-error-stale",
+            Self::UnknownBasket(_) => "order-line-error-unknown-basket",
+            Self::NotYours => "order-line-error-not-yours",
+            Self::BasketClosed => "order-line-error-basket-closed",
+            Self::NotNew => "order-line-error-not-new",
+            Self::UnknownInstance(_) => "order-line-error-unknown-record",
+            Self::UnknownFund(_) => "order-line-error-unknown-fund",
+            Self::FundNotYours => "order-line-error-fund-not-yours",
+            Self::FundClosed => "order-line-error-fund-closed",
+            Self::UnknownCurrency => "order-line-error-unknown-currency",
+        }
+    }
+}
+
+/// A storage failure, or a refusal, while reading or changing order lines.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum LinesError {
+    /// The writer refused the change.
+    #[error(transparent)]
+    Refused(#[from] LineChangeRefusal),
+    /// The writer's queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("order lines unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// An order line as stored, with its version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredLine {
+    /// The line.
+    pub id: LineId,
+    /// Its version, sent back with a change.
+    pub row_version: i64,
+    /// Its basket.
+    pub basket: BasketId,
+    /// The record bought; `None` once the record was deleted (a cancelled line).
+    pub instance: Option<InstanceId>,
+    /// The record's title, or the deleted record's.
+    pub title: String,
+    /// The fund that pays.
+    pub fund: FundId,
+    /// The currency of the list price; `None` in a library without currencies.
+    pub currency: Option<CurrencyCode>,
+    /// The currency's rate when the line was saved (edge case 4).
+    pub rate: ExchangeRate,
+    /// Whether the vendor's list prices included tax when it was saved.
+    pub list_includes_tax: bool,
+    /// The terms as typed.
+    pub terms: LineTerms,
+    /// The prices computed from them.
+    pub prices: LinePrices,
+    /// Where it stands.
+    pub status: LineStatus,
+    /// How many copies were received (task 11.5).
+    pub received: u16,
+    /// Who created it; `None` when the account is gone or the command line made it.
+    pub creator: Option<StaffId>,
+    /// The day it was created (Koha: `entrydate`).
+    pub created_on: Date,
+}
+
+/// The order lines, read and changed.
+pub trait OrderLines: Send + Sync {
+    /// The lines of `basket`, in the order they were added.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn lines(&self, basket: BasketId) -> Result<Vec<StoredLine>, LinesError>;
+
+    /// One line, or `None` when there is no such line.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn line(&self, id: LineId) -> Result<Option<StoredLine>, LinesError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`LinesError`] when it is refused or storage fails.
+    fn change_lines(&self, actor: StaffId, command: LineCommand) -> Result<LineOutput, LinesError>;
+}

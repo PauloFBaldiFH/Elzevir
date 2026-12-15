@@ -450,6 +450,25 @@ fn form_buttons(
     .draw(frame, cancel, scene);
 }
 
+fn webdav_upload_header(
+    header: &mut Vec<Line<'static>>,
+    messages: &Messages,
+    id: &str,
+    format: crate::BackupFormat,
+    destination: &str,
+) {
+    header.push(Line::from(text(&format.filename(id))));
+    if format == crate::BackupFormat::Zstandard {
+        header.push(Line::styled(
+            messages.get("storage-privacy"),
+            Style::new().fg(theme::WARNING),
+        ));
+    }
+    header.push(Line::from(text(destination)));
+    header.push(Line::from(messages.get("storage-review")));
+    header.push(Line::from(messages.get("storage-parts")));
+}
+
 fn destination_header(
     panel: &Panel,
     form: &crate::Form,
@@ -493,12 +512,12 @@ fn destination_header(
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::StoreObject {
-            id, destination, ..
+            id,
+            format,
+            destination,
+            ..
         }) => {
-            header.push(Line::from(text(id)));
-            header.push(Line::from(text(destination)));
-            header.push(Line::from(messages.get("storage-review")));
-            header.push(Line::from(messages.get("storage-parts")));
+            webdav_upload_header(header, messages, id, *format, destination);
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::SendGroup(targets, _)) => {

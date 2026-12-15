@@ -38,8 +38,14 @@ class Destination(BaseHTTPRequestHandler):
         if not self.authenticated():
             return
         content = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.server.race:
+            self.racing_put(content)
+            return
         # Count attempts even if the client later reconciles a failed PUT.
         self.server.puts.append(self.path)
+        if self.headers.get("If-None-Match") != "*":
+            self.send_error(428)
+            return
         assert content == self.server.expected[self.path]
         # Exclusive creation catches a retry that replaces even identical bytes.
         with self.server.objects[self.path].open("xb") as output:
@@ -56,6 +62,22 @@ class Destination(BaseHTTPRequestHandler):
             self.close_connection = True
             return
         self.send_response(201)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def racing_put(self, content):
+        # Synchronize after discovery, before committing either write.
+        server = self.server
+        server.race.wait(timeout=15)
+        with server.lock:
+            obj = server.objects[self.path]
+            if obj.exists() and self.headers.get("If-None-Match") == "*":
+                status = 412
+            else:
+                status = 204 if obj.exists() else 201
+                obj.write_bytes(content)
+            server.puts.append(status)
+        self.send_response(status)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -185,6 +207,47 @@ def expect_objects(root, server, original, multipart):
     return server.objects[server.hold], server.expected[server.hold]
 
 
+def concurrent_writers(binary, data, root, server, env):
+    source = root / "concurrent"
+    source.write_bytes(b"same archive")
+    name = "/" + hashlib.sha256(source.read_bytes()).hexdigest()
+    obj = root / "winner"
+    server.objects = {name: obj}
+    server.race = threading.Barrier(2)
+    command = [binary, "storage", "--data-dir", data, "put", source]
+    with subprocess.Popen(command, env=env) as first, subprocess.Popen(command, env=env) as second:
+        try:
+            assert first.wait(timeout=30) == 0
+            assert second.wait(timeout=30) == 0
+        finally:
+            for client in (first, second):
+                if client.poll() is None:
+                    client.kill()
+    assert server.puts == [201, 412], server.puts
+    assert server.reads == [name, name]
+    assert obj.read_bytes() == source.read_bytes()
+    server.race = None
+    server.puts.clear()
+    server.reads.clear()
+
+
+def conflicting_writer(info, send, server, held, receipt):
+    # Publish unrelated bytes after PROPFIND, while the worker is sending PUT.
+    foreign = b"another writer's file"
+    server.race = threading.Barrier(2, action=lambda: held.write_bytes(foreign))
+    job = start_job(info, send)
+    server.race.wait(timeout=15)
+    failure = wait_job(info, job, "failed")
+    assert server.puts == [412], server.puts
+    assert server.reads == [server.hold]
+    assert failure["storage_failure"] == "integrity"
+    assert held.read_bytes() == foreign and not receipt.exists()
+    server.race = None
+    server.puts.clear()
+    server.reads.clear()
+    held.unlink()
+
+
 def exercise(binary, root, server, env, multipart):
     data = root / "data"
     config = str(root / "server.toml")
@@ -206,6 +269,8 @@ def exercise(binary, root, server, env, multipart):
         finally:
             db.close()
     configure(binary, data, url, env)
+    if not multipart:
+        concurrent_writers(binary, data, root, server, env)
     previous = None
     for attempt in range(2):
         app = subprocess.Popen([binary, "serve", "--config", config, "--listen", "127.0.0.1:0"], env=env)
@@ -221,6 +286,8 @@ def exercise(binary, root, server, env, multipart):
                 receipt = data / f"webdav-copy-{backup}.json"
                 original = (data / "backups" / f"elzevir-{backup}.elzevir.zst").read_bytes()
                 held, contents = expect_objects(root, server, original, multipart)
+                if not multipart:
+                    conflicting_writer(info, send, server, held, receipt)
                 start_job(info, send)
                 assert server.stored.wait(15)
                 app.kill()
@@ -401,6 +468,8 @@ def main(binary, multipart):
             server.password = "fixture-password"
             server.deny_method = None
             server.interrupt_download = False
+            server.race = None
+            server.lock = threading.Lock()
             server.puts = []
             server.reads = []
             threading.Thread(target=server.serve_forever, daemon=True).start()
