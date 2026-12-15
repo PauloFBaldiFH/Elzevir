@@ -208,6 +208,7 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         | BudgetChangeRefusal::NotYours
         | BudgetChangeRefusal::UnknownBranch(_)
         | BudgetChangeRefusal::UnknownStaff(_)
+        | BudgetChangeRefusal::FundHasLines { .. }
         | BudgetChangeRefusal::Copy(_) => t.get("budgets-error-unknown"),
     }
 }

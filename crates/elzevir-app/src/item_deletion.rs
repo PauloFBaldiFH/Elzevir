@@ -152,15 +152,18 @@ pub enum KeepRecord {
     Deposit,
     /// A statement of another entity has it as its value.
     Linked,
+    /// An order line that is not cancelled buys it (orders.md, item 10).
+    Order,
 }
 
 impl KeepRecord {
     /// Every reason, in the order the writer checks them.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Subscription,
         Self::HostOrPart,
         Self::Deposit,
         Self::Linked,
+        Self::Order,
     ];
 
     /// The reason's name, as Fluent keys use it.
@@ -171,6 +174,7 @@ impl KeepRecord {
             Self::HostOrPart => "host-or-part",
             Self::Deposit => "deposit",
             Self::Linked => "linked",
+            Self::Order => "order",
         }
     }
 }

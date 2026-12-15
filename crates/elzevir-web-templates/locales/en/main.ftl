@@ -5764,6 +5764,10 @@ funds-error-parent = A fund cannot go under itself or one of its own funds.
 funds-error-over-free = Only { $free } is free there.
 funds-error-below-children = The amount cannot be below the { $given } already given to the funds under it.
 funds-error-has-children = A fund with funds under it cannot be deleted. Delete or move them first.
+funds-error-has-lines = { $count ->
+    [one] One order line names this fund, so it cannot be deleted.
+   *[other] { $count } order lines name this fund, so it cannot be deleted.
+}
 funds-error-code-taken = The code { $code } is already used in this budget.
 funds-error-not-yours = You may not change this fund.
 funds-error-branch = This branch is no longer on the list.
@@ -5980,6 +5984,7 @@ item-batches-keep-subscription = It has a subscription
 item-batches-keep-host-or-part = It hosts parts or is a part of another record
 item-batches-keep-deposit = It has a deposit in the digital repository
 item-batches-keep-linked = Another description links to this record
+item-batches-keep-order = An order line that is not cancelled buys it
 
 capture-photos-open = Read photographs
 capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.

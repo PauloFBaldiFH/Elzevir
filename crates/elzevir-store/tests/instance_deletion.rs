@@ -80,7 +80,7 @@ fn open(path: &Path) -> ElzevirStore {
 }
 
 /// The records, each with the Items named, in import order (so in Item number order).
-const RECORDS: [(&str, &str, &[&str]); 11] = [
+const RECORDS: [(&str, &str, &[&str]); 12] = [
     ("9650001", "Registro livre", &["FICT-E1"]),
     ("9650002", "Registro irmão", &["FICT-E2"]),
     ("9650003", "Registro que fica", &["FICT-E3"]),
@@ -92,6 +92,7 @@ const RECORDS: [(&str, &str, &[&str]); 11] = [
     ("9650009", "Registro ligado", &["FICT-E9"]),
     ("9650010", "Registro com dois", &["FICT-F1", "FICT-F2"]),
     ("9650011", "Registro emprestado", &["FICT-G1"]),
+    ("9650012", "Registro encomendado", &["FICT-H1"]),
 ];
 
 /// The records and a cataloguer who may delete Items and records, with:
@@ -103,6 +104,8 @@ const RECORDS: [(&str, &str, &[&str]); 11] = [
 /// - "Registro hospedeiro" hosting "Registro parte";
 /// - "Registro depositado" with a deposit in the repository;
 /// - "Registro ligado" named by a statement of "Registro que fica";
+/// - "Registro encomendado" bought by an order line, and "Registro livre" by a cancelled
+///   one;
 /// - "Registro emprestado" with its Item on loan.
 fn library(dir: &Path) -> StaffId {
     let store = open(dir);
@@ -205,6 +208,32 @@ fn library(dir: &Path) -> StaffId {
                  FROM items WHERE barcode = 'FICT-G1';",
         )
         .unwrap();
+    with_order_lines(&connection, staff)
+}
+
+/// Adds a basket with a new line for "Registro encomendado" and a cancelled one for
+/// "Registro livre"; `staff` again.
+fn with_order_lines(connection: &Connection, staff: StaffId) -> StaffId {
+    connection
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Livraria Fictícia', 1, '');
+             INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+                 VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0);
+             INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 0, 'anyone');
+             INSERT INTO baskets (id, vendor_id, name, created_on)
+                 VALUES (1, 1, 'Cesta fictícia', '2027-01-05');
+             INSERT INTO order_lines (basket_id, instance_id, fund_id, quantity, rate,
+                 list_includes_tax, list_price, discount, tax_rate, retail, replacement,
+                 estimated, unit, retail_tax_included, retail_tax_excluded,
+                 estimated_tax_included, estimated_tax_excluded, unit_tax_included,
+                 unit_tax_excluded, tax_value, status, created_on)
+                 SELECT 1, id, 1, 1, 100000, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                        CASE title WHEN 'Registro livre' THEN 'cancelled' ELSE 'new' END,
+                        '2027-01-05'
+                 FROM n WHERE title IN ('Registro encomendado', 'Registro livre');",
+        )
+        .unwrap();
     staff
 }
 
@@ -262,7 +291,7 @@ fn the_records_left_without_items_go_unless_a_reason_keeps_them() {
             .filter(|outcome| outcome.result == DeletedResult::Deleted)
             .count(),
         // Every Item listed but FICT-G1, on loan.
-        8
+        9
     );
     let results: Vec<(InstanceId, &str, RecordResult)> = deleted
         .records
@@ -346,6 +375,11 @@ fn expected(
             "Registro ligado",
             kept(KeepRecord::Linked),
         ),
+        (
+            instance("Registro encomendado"),
+            "Registro encomendado",
+            kept(KeepRecord::Order),
+        ),
     ]
 }
 
@@ -419,6 +453,15 @@ fn check_what_was_kept(dir: &Path, before: &HashMap<String, (InstanceId, WorkId)
             "{title}"
         );
     }
+    // Its cancelled order line keeps its number, as Koha's `deleted_biblionumber`.
+    let cancelled: (Option<i64>, Option<i64>) = connection
+        .query_row(
+            "SELECT instance_id, deleted_instance_id FROM order_lines WHERE status = 'cancelled'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(cancelled, (None, Some(before["Registro livre"].0.0)));
     // Its ended hold keeps its number.
     assert_eq!(
         count(

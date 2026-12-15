@@ -65,16 +65,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteO
     Ok(WriteOutput::Baskets(output))
 }
 
-/// Who sends a basket command: `None` for the command line and the switch, which are not
-/// staff requests and may change any basket.
-struct Manager {
+/// Who sends a basket or order line command: `None` for the command line and the switch,
+/// which are not staff requests and may change any basket.
+pub(crate) struct Manager {
     staff: StaffId,
     orders: bool,
     all_orders: bool,
 }
 
 impl Manager {
-    fn read(connection: &Connection, actor: Option<i64>) -> Checked<Option<Self>> {
+    /// The staff member `actor` with their order permissions; `None` without one.
+    pub(crate) fn read(connection: &Connection, actor: Option<i64>) -> Checked<Option<Self>> {
         let Some(actor) = actor else {
             return Ok(None);
         };
@@ -93,6 +94,26 @@ impl Manager {
             orders: holds(Permission::Orders)?,
             all_orders: holds(Permission::AllOrders)?,
         }))
+    }
+
+    /// Whether they may manage basket `id`, created by `creator` (item 4).
+    pub(crate) fn manages(
+        &self,
+        connection: &Connection,
+        id: BasketId,
+        creator: Option<StaffId>,
+    ) -> Checked<bool> {
+        let users = read_users(connection, id).map_err(storage)?;
+        let people = BasketPeople {
+            creator: creator.as_ref(),
+            users: &users,
+        };
+        let who = OrderManager {
+            id: &self.staff,
+            orders: self.orders,
+            all_orders: self.all_orders,
+        };
+        Ok(may_manage(&people, &who))
     }
 }
 
@@ -128,20 +149,10 @@ fn current(
     let Some((vendor, contract, creator, stored_version)) = found else {
         return Err(refused(BasketChangeRefusal::Unknown(id)));
     };
-    if let Some(manager) = manager {
-        let users = read_users(connection, id).map_err(storage)?;
-        let people = BasketPeople {
-            creator: creator.as_ref(),
-            users: &users,
-        };
-        let who = OrderManager {
-            id: &manager.staff,
-            orders: manager.orders,
-            all_orders: manager.all_orders,
-        };
-        if !may_manage(&people, &who) {
-            return Err(refused(BasketChangeRefusal::NotYours));
-        }
+    if let Some(manager) = manager
+        && !manager.manages(connection, id, creator)?
+    {
+        return Err(refused(BasketChangeRefusal::NotYours));
     }
     if stored_version != row_version {
         return Err(refused(BasketChangeRefusal::Stale));
@@ -356,13 +367,13 @@ fn read_users(connection: &Connection, id: BasketId) -> Result<Vec<StaffId>, rus
         .collect()
 }
 
-fn day(row: &Row<'_>, at: usize) -> Result<Date, rusqlite::Error> {
+pub(crate) fn day(row: &Row<'_>, at: usize) -> Result<Date, rusqlite::Error> {
     let text: String = row.get(at)?;
     text.parse()
         .map_err(|error| rusqlite::Error::FromSqlConversionFailure(at, Type::Text, Box::new(error)))
 }
 
-fn closed_day(row: &Row<'_>, at: usize) -> Result<Option<Date>, rusqlite::Error> {
+pub(crate) fn closed_day(row: &Row<'_>, at: usize) -> Result<Option<Date>, rusqlite::Error> {
     if row.get::<_, Option<String>>(at)?.is_none() {
         return Ok(None);
     }

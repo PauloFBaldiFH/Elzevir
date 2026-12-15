@@ -101,6 +101,8 @@ pub enum WriteCommand {
     Vendors(crate::vendors::VendorCommand),
     /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
     Baskets(crate::baskets::BasketCommand),
+    /// Adds, changes or removes an order line (docs/specs/acquisitions/orders.md).
+    OrderLines(crate::order_lines::LineCommand),
     /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
     /// item 13).
     LibraryLists(crate::record_lists::LibraryListCommand),
@@ -288,6 +290,8 @@ pub enum WriteOutput {
     Vendors(crate::vendors::VendorOutput),
     /// A basket command succeeded.
     Baskets(crate::baskets::BasketOutput),
+    /// An order line command succeeded.
+    OrderLines(crate::order_lines::LineOutput),
     /// A library list command succeeded.
     LibraryLists(crate::record_lists::LibraryListOutput),
     /// A patron list command succeeded.
@@ -390,6 +394,9 @@ pub enum WriteRefusal {
     /// A basket command was refused.
     #[error(transparent)]
     Baskets(#[from] crate::baskets::BasketChangeRefusal),
+    /// An order line command was refused.
+    #[error(transparent)]
+    OrderLines(#[from] crate::order_lines::LineChangeRefusal),
     /// A library list command was refused.
     #[error(transparent)]
     LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
@@ -706,6 +713,7 @@ impl WriteCommand {
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
             Self::Baskets(command) => command.kind(),
+            Self::OrderLines(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
             Self::SerialAlerts(command) => command.kind(),
@@ -781,7 +789,7 @@ impl WriteCommand {
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
             // Koha: `acquisition.order_manage` (orders.md, item 4).
-            Self::Baskets(_) => Permission::Orders,
+            Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
             // The switch runs with no staff member, as the rest of the switch does.
             Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
@@ -878,7 +886,7 @@ impl WriteCommand {
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
             // (orders.md, item 4).
-            Self::Baskets(_) => {
+            Self::Baskets(_) | Self::OrderLines(_) => {
                 granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
             }
             // A batch that changes a status needs the desk's permission too

@@ -90,6 +90,10 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         BudgetChangeRefusal::UnknownBranch(_) => t.get("funds-error-branch"),
         BudgetChangeRefusal::UnknownBudget(_) => t.get("budgets-error-unknown"),
         BudgetChangeRefusal::UnknownStaff(_) => t.get("funds-error-staff"),
+        BudgetChangeRefusal::FundHasLines { lines } => t.get_numbers(
+            "funds-error-has-lines",
+            &[("count", u64::try_from(*lines).unwrap_or(u64::MAX))],
+        ),
         // This page sends no budget change.
         BudgetChangeRefusal::UnknownFund(_)
         | BudgetChangeRefusal::Copy(_)

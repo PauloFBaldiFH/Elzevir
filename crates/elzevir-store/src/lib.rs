@@ -77,6 +77,7 @@ mod koha_serials;
 mod koha_serials_verify;
 mod koha_subscriptions;
 mod koha_suggestions;
+mod order_lines;
 pub use elzevir::can_review_mixed_import;
 mod error;
 mod export;

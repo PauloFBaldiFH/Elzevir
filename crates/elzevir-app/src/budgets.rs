@@ -187,6 +187,13 @@ pub enum BudgetChangeRefusal {
     /// The owner or a user named is not a staff account.
     #[error("there is no such staff account")]
     UnknownStaff(StaffId),
+    /// Order lines name the fund, so it is not deleted (orders.md, item 10; Koha deletes
+    /// the lines with the fund).
+    #[error("{lines} order lines name the fund")]
+    FundHasLines {
+        /// How many lines name it.
+        lines: usize,
+    },
 }
 
 /// A storage failure, or a refusal, while reading or changing budgets.
