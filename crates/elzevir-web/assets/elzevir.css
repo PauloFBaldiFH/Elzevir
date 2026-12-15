@@ -2913,6 +2913,10 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-contact-count { color: var(--elzevir-color-muted); white-space: nowrap; }
 .vendors-more { margin: 4px 0 12px; }
 .payment-methods-back { margin: 0 0 8px; }
+.basket-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 10px 20px; margin: 8px 0 16px; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.basket-facts dt { font-size: 0.82rem; color: var(--elzevir-color-muted); }
+.basket-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.basket-user-list { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 12px; padding: 0; border: 0; }
 .vendors-back { margin: 0 0 6px; }
 .vendor-form .currency-form + .currency-form { margin-top: 16px; }
 .vendor-name-field { grid-column: span 2; }

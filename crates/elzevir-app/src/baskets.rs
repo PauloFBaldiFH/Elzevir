@@ -6,6 +6,8 @@
 //! [`elzevir_domain::acquisitions::basket`]; the writer checks the vendor, the contract, the
 //! branches, the people and the version read in the command's transaction.
 
+use std::collections::BTreeMap;
+
 use elzevir_domain::acquisitions::basket::{Basket, BasketDraft, BasketRefusal};
 use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
@@ -194,8 +196,23 @@ pub struct BasketLine {
     pub closed_on: Option<Date>,
 }
 
+/// How many baskets of a vendor are open and closed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BasketCount {
+    /// Baskets not closed, standing ones included.
+    pub open: u64,
+    /// Closed baskets.
+    pub closed: u64,
+}
+
 /// The baskets, read and changed.
 pub trait Baskets: Send + Sync {
+    /// How many baskets each vendor with any has (item 24).
+    ///
+    /// # Errors
+    /// [`BasketsError::Unavailable`] when storage fails.
+    fn counts(&self) -> Result<BTreeMap<VendorId, BasketCount>, BasketsError>;
+
     /// The baskets of vendor `vendor`, newest first, then by number.
     ///
     /// # Errors

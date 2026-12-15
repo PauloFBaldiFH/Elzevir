@@ -6,9 +6,11 @@
 //! people and the version read are checked here, in the command's transaction.
 
 use elzevir_app::baskets::{
-    BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketLine, BasketOutput, Baskets,
-    BasketsError, StoredBasket,
+    BasketChangeRefusal, BasketCommand, BasketCount, BasketHeader, BasketId, BasketLine,
+    BasketOutput, Baskets, BasketsError, StoredBasket,
 };
+use std::collections::BTreeMap;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{ContractId, VendorId};
@@ -451,7 +453,34 @@ fn unavailable(error: &impl std::fmt::Display) -> BasketsError {
     BasketsError::Unavailable(error.to_string())
 }
 
+fn read_counts(
+    connection: &Connection,
+) -> Result<BTreeMap<VendorId, BasketCount>, rusqlite::Error> {
+    let mut statement = connection.prepare(
+        "SELECT vendor_id, count(*) FILTER (WHERE closed_on IS NULL),
+             count(*) FILTER (WHERE closed_on IS NOT NULL)
+         FROM baskets GROUP BY vendor_id",
+    )?;
+    statement
+        .query_map([], |row| {
+            Ok((
+                VendorId(row.get(0)?),
+                BasketCount {
+                    open: u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
+                    closed: u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0),
+                },
+            ))
+        })?
+        .collect()
+}
+
 impl Baskets for ElzevirStore {
+    fn counts(&self) -> Result<BTreeMap<VendorId, BasketCount>, BasketsError> {
+        self.readers()
+            .read(read_counts)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn baskets(&self, vendor: VendorId) -> Result<Vec<BasketLine>, BasketsError> {
         self.readers()
             .read(|connection| read_baskets(connection, vendor))
