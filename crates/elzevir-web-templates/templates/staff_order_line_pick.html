@@ -19,5 +19,6 @@
 {% for choice in choices %}<li><a href="{{ choice.url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a></li>{% endfor %}
 </ul>{% endif %}
 {% endif %}
+<p class="order-record-new">{{ t.get("order-record-not-found") }} <a class="currency-link" href="{{ action }}?novo=1">{{ t.get("order-record-type") }}</a></p>
 </div>
 {% endblock %}

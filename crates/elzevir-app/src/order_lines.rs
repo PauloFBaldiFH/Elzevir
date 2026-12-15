@@ -20,6 +20,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
+use crate::catalog::NewRecord;
 use crate::staff::StaffId;
 use crate::suggestion_cost::CostChoices;
 
@@ -57,6 +58,21 @@ pub enum LineCommand {
         /// The library's today, the day it is created on.
         today: Date,
     },
+    /// Adds a line for a new record, stored with it in one write so that a refused line
+    /// leaves no record behind (item 12; Koha: `addorder.pl`, which calls `AddBiblio`
+    /// first).
+    AddWithRecord {
+        /// The basket.
+        basket: BasketId,
+        /// The record bought, as [`crate::order_record::ShortRecord::record`] makes it.
+        record: Box<NewRecord>,
+        /// The fund, currency and terms.
+        order: LineOrder,
+        /// The library's rounding, for the tax value (item 16).
+        rounding: PriceRounding,
+        /// The library's today, the day it is created on.
+        today: Date,
+    },
     /// Saves a line of an open basket with new terms, priced again at the currency's
     /// rate now (item 10).
     Edit {
@@ -84,6 +100,7 @@ impl LineCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Add { .. } => "acquisitions.add_order_line",
+            Self::AddWithRecord { .. } => "acquisitions.add_order_line_and_record",
             Self::Edit { .. } => "acquisitions.edit_order_line",
             Self::Remove { .. } => "acquisitions.remove_order_line",
         }
@@ -131,6 +148,9 @@ pub enum LineChangeRefusal {
     /// No record has this number.
     #[error("there is no record {}", .0.0)]
     UnknownInstance(InstanceId),
+    /// The catalog refused the new record (item 12).
+    #[error("the new record was refused")]
+    RecordRefused,
     /// No fund has this number.
     #[error("there is no fund {}", .0.0)]
     UnknownFund(FundId),
@@ -158,6 +178,7 @@ impl LineChangeRefusal {
             Self::BasketClosed => "order-line-error-basket-closed",
             Self::NotNew => "order-line-error-not-new",
             Self::UnknownInstance(_) => "order-line-error-unknown-record",
+            Self::RecordRefused => "order-line-error-record-refused",
             Self::UnknownFund(_) => "order-line-error-unknown-fund",
             Self::FundNotYours => "order-line-error-fund-not-yours",
             Self::FundClosed => "order-line-error-fund-closed",

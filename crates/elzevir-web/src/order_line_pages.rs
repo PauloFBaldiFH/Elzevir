@@ -26,8 +26,9 @@ use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{
-    BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineChoice, OrderLineForm,
-    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick, SuggestionChoice,
+    BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineChoice, OrderLineDuplicate,
+    OrderLineForm, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
+    SuggestionChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -36,6 +37,7 @@ use crate::baskets::{Opened, basket_page, blocking, manages, open, stored_basket
 use crate::budgets::{amount_field, amount_text, balance_text, decimal_mark};
 use crate::circulation::{ok, refused};
 use crate::currencies::shown_rate;
+use crate::order_line_record::{TypedRecord, duplicates, field_of};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::serials::patterns::today;
@@ -204,6 +206,12 @@ struct Posted {
     note: String,
     vendor_note: String,
     delivery_on: String,
+    /// The record typed for a line with a new record (item 12).
+    typed: TypedRecord,
+    /// Whether the line brings a new record.
+    new_record: bool,
+    /// Whether the staff member chose "Create anyway" over the records it may repeat.
+    confirmed: bool,
 }
 
 /// `text` as an amount; empty is `None`.
@@ -228,6 +236,9 @@ impl Posted {
         }
         let mut posted = Self::default();
         for (name, value) in pairs {
+            if posted.typed.read(&name, &value) {
+                continue;
+            }
             let text = match name.as_str() {
                 "row_version" => {
                     posted.row_version = value.parse().ok();
@@ -239,6 +250,14 @@ impl Posted {
                 }
                 "uncertain" => {
                     posted.uncertain = true;
+                    continue;
+                }
+                "novo" => {
+                    posted.new_record = true;
+                    continue;
+                }
+                "confirmed" => {
+                    posted.confirmed = true;
                     continue;
                 }
                 "csrf" => &mut posted.csrf,
@@ -419,6 +438,8 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
         vendor_note: posted.vendor_note.clone(),
         delivery_on: posted.delivery_on.clone(),
         refused_field: String::new(),
+        record_inputs: posted.new_record.then(|| posted.typed.inputs(t)),
+        duplicates: Vec::new(),
     }
 }
 
@@ -481,6 +502,11 @@ enum Shown {
         record: InstanceId,
         title: String,
     },
+    /// A new line with a record typed for it, and the stored ones it may repeat.
+    NewRecord {
+        basket: StoredBasket,
+        duplicates: Vec<OrderLineDuplicate>,
+    },
     Stored {
         basket: StoredBasket,
         line: Box<StoredLine>,
@@ -499,7 +525,7 @@ async fn line_page(
 ) -> Response {
     let t = &state.inner.i18n;
     let (basket, line) = match &shown {
-        Shown::New { basket, .. } => (basket, None),
+        Shown::New { basket, .. } | Shown::NewRecord { basket, .. } => (basket, None),
         Shown::Stored { basket, line } => (basket, Some(&**line)),
     };
     let staff = opened.session.identity.id;
@@ -527,9 +553,20 @@ async fn line_page(
                     ..Posted::default()
                 },
             ),
+            Shown::NewRecord { basket, .. } => (
+                new_line_of(basket.id),
+                Posted {
+                    new_record: true,
+                    ..Posted::default()
+                },
+            ),
             Shown::Stored { line, .. } => (line_page_of(line.id), Posted::of(t, line)),
         };
-        form(t, action, posted.as_ref().unwrap_or(&fresh), &choices)
+        let mut form = form(t, action, posted.as_ref().unwrap_or(&fresh), &choices);
+        if let Shown::NewRecord { duplicates, .. } = &shown {
+            form.duplicates.clone_from(duplicates);
+        }
+        form
     });
     if let Some(refusal) = refusal {
         notices.push(refused(t.get(refusal.key)));
@@ -545,6 +582,7 @@ async fn line_page(
     }
     let (heading, facts, remove) = match &shown {
         Shown::New { title, .. } => (title.clone(), Vec::new(), None),
+        Shown::NewRecord { .. } => (t.get("order-record-heading"), Vec::new(), None),
         Shown::Stored { line, .. } => (
             line.title.clone(),
             facts(t, line, &choices),
@@ -596,6 +634,8 @@ pub(crate) struct NewLineParams {
     busca: Option<String>,
     #[serde(default)]
     registro: Option<String>,
+    #[serde(default)]
+    novo: Option<String>,
 }
 
 /// The record `id` and its title; the answer that ends the request when it is unknown.
@@ -638,6 +678,9 @@ pub(crate) async fn new(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    if params.novo.is_some() {
+        return new_record_form(&state, &opened, lines, basket).await;
+    }
     let Some(chosen) = params.registro else {
         return pick(&state, &basket, params.busca.as_deref().unwrap_or("")).await;
     };
@@ -670,6 +713,91 @@ pub(crate) async fn new(
         Some(posted),
         Vec::new(),
         None,
+    )
+    .await
+}
+
+/// The form of a line with a record typed for it, starting from the vendor's terms
+/// (item 12).
+async fn new_record_form(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    basket: StoredBasket,
+) -> Response {
+    let vendor = match crate::baskets::vendor_of(&opened.vendors, basket.vendor).await {
+        Ok(vendor) => vendor,
+        Err(response) => return *response,
+    };
+    let posted = Posted {
+        new_record: true,
+        ..Posted::fresh(&state.inner.i18n, &vendor.vendor.purchasing)
+    };
+    let shown = Shown::NewRecord {
+        basket,
+        duplicates: Vec::new(),
+    };
+    line_page(state, opened, lines, shown, Some(posted), Vec::new(), None).await
+}
+
+/// Adds a line with the record typed for it, unless the record may repeat stored ones
+/// and the staff member did not choose "Create anyway" (item 12; record-creation.md,
+/// items 29 to 33).
+async fn add_with_record(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    basket: StoredBasket,
+    posted: Posted,
+) -> Response {
+    let new_line = new_line_of(basket.id);
+    let mut found = Vec::new();
+    let refusal = match (
+        posted.typed.short().record(),
+        posted.order(decimal_mark(&state.inner.i18n)),
+    ) {
+        (Err(errors), _) => errors
+            .first()
+            .map(|error| Refusal::new(field_of(error), error.message_key)),
+        (Ok(_), Err(refusal)) => Some(refusal),
+        (Ok(record), Ok(order)) => {
+            if !posted.confirmed {
+                found = duplicates(state, record.clone(), &new_line).await;
+            }
+            if found.is_empty() {
+                let command = LineCommand::AddWithRecord {
+                    basket: basket.id,
+                    record: Box::new(record),
+                    order,
+                    rounding: rounding(state),
+                    today: today(state),
+                };
+                match send(opened, &lines, command).await {
+                    Ok(Ok(LineOutput::Saved { id, .. })) => {
+                        return Redirect::to(&format!("{}?salvo=1", line_page_of(id)))
+                            .into_response();
+                    }
+                    Ok(Ok(LineOutput::Removed(_))) => return unavailable(),
+                    Ok(Err(refusal)) => Some(Refusal::from(refusal)),
+                    Err(response) => return *response,
+                }
+            } else {
+                None
+            }
+        }
+    };
+    let shown = Shown::NewRecord {
+        basket,
+        duplicates: found,
+    };
+    line_page(
+        state,
+        opened,
+        lines,
+        shown,
+        Some(posted),
+        Vec::new(),
+        refusal,
     )
     .await
 }
@@ -731,6 +859,9 @@ pub(crate) async fn add(
         Ok(posted) => posted,
         Err(response) => return *response,
     };
+    if posted.new_record {
+        return add_with_record(&state, &opened, lines, basket, posted).await;
+    }
     let Some(record_id) = posted.record.map(InstanceId) else {
         return StatusCode::BAD_REQUEST.into_response();
     };

@@ -18,6 +18,14 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
   {% if let Some(record) = form.record %}<input type="hidden" name="record" value="{{ record }}">{% endif %}
+  {% if let Some(inputs) = form.record_inputs %}
+  <input type="hidden" name="novo" value="1">
+  <fieldset class="order-record">
+    <legend>{{ t.get("order-record-legend") }}</legend>
+    {% include "suggestion_fields.html" %}
+    <p class="form-hint">{{ t.get("order-record-hint") }} <a class="currency-link" href="/equipe/acervo/nova" target="_blank" rel="noopener">{{ t.get("order-record-full-form") }}</a></p>
+  </fieldset>
+  {% endif %}
   <div class="currency-fields vendor-fields">
     <label class="currency-field"><span>{{ t.get("order-line-fund") }}</span><select name="fund" required{% if form.refused("fund") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("order-line-choose-fund") }}</option>{% for group in form.funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select>{% if form.funds.is_empty() %}<span class="form-hint">{{ t.get("order-line-no-funds") }}</span>{% endif %}</label>
     <label class="currency-field"><span>{{ t.get("order-line-quantity") }}</span><input type="number" name="quantity" value="{{ form.quantity }}" min="1" max="1000" required{% if form.refused("quantity") %} aria-invalid="true"{% endif %}></label>
@@ -33,6 +41,17 @@
     <label class="currency-field vendor-notes-field"><span>{{ t.get("order-line-vendor-note") }}</span><textarea name="vendor_note" rows="3" maxlength="2000"{% if form.refused("vendor_note") %} aria-invalid="true"{% endif %}>{{ form.vendor_note }}</textarea></label>
   </div>
   <p class="form-hint">{{ t.get("order-line-prices-hint") }}</p>
+  {% if !form.duplicates.is_empty() %}
+  <section class="order-record-duplicates" role="alert" aria-labelledby="order-record-duplicates-title">
+    <h3 id="order-record-duplicates-title"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-alert"></use></svg>{{ t.get("duplicates-title") }}</h3>
+    <ul>
+    {% for duplicate in form.duplicates %}<li><strong>{{ duplicate.title }}</strong>{% if !duplicate.detail.is_empty() %} <span class="muted">{{ duplicate.detail }}</span>{% endif %} <span class="muted">({{ duplicate.why }})</span>
+      <span class="order-record-duplicate-actions"><a class="currency-link" href="{{ duplicate.use_url }}">{{ t.get("order-record-use") }}</a> <a class="currency-link" href="{{ duplicate.open_url }}" target="_blank" rel="noopener">{{ t.get("duplicates-open") }}</a></span></li>{% endfor %}
+    </ul>
+    <p class="form-hint">{{ t.get("order-record-duplicates-hint") }}</p>
+    <div class="currency-buttons"><button type="submit" name="confirmed" value="1" class="secondary">{{ t.get("duplicates-create-anyway") }}</button></div>
+  </section>
+  {% endif %}
   <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
 </form>
 {% endif %}

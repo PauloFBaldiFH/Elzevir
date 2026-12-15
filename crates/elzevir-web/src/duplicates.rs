@@ -33,7 +33,7 @@ struct Duplicates {
 
 /// The stored records the new one may repeat. A look-up that fails lets the creation go
 /// on: the check is a warning and never stands in the way (item 29).
-async fn look_up(state: &AppState, created: Created) -> Vec<Candidate> {
+pub(crate) async fn look_up(state: &AppState, created: Created) -> Vec<Candidate> {
     let listing = Arc::clone(&state.inner.staff_ports.listing);
     let index = Arc::clone(&state.inner.opac.index);
     let catalog = Arc::clone(&state.inner.opac.catalog);
@@ -96,7 +96,7 @@ fn view(candidate: Candidate, family: bool) -> DuplicateView {
     }
 }
 
-fn page(candidate: &Candidate) -> String {
+pub(crate) fn page(candidate: &Candidate) -> String {
     match candidate.work.family {
         FamilyHead::Hub(hub) => hub_page(&candidate.work.family_title, hub),
         FamilyHead::Work(work) => family_page(&candidate.work.family_title, work),
