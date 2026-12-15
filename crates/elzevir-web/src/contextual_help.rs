@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Staff help accepts a topic, never the contents of the screen.
+
+use crate::{AppState, editing::CSRF_HEADER, security::tokens_match, staff::current_session};
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode, header},
+    response::IntoResponse,
+};
+use elzevir_app::contextual_help::Topic;
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+pub(crate) async fn help(
+    State(state): State<AppState>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        procedure(&state, &headers, &name).await,
+    )
+}
+
+async fn procedure(
+    state: &AppState,
+    headers: &HeaderMap,
+    name: &str,
+) -> Result<Json<Value>, StatusCode> {
+    let session = current_session(state, headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let token = headers
+        .get(CSRF_HEADER)
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or_default();
+    if !tokens_match(&session.csrf, token) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let topic = match name {
+        "search" => Topic::Search,
+        "advanced" => Topic::Advanced,
+        "photos" => Topic::Photos,
+        "daily" => Topic::Daily,
+        "settings" => Topic::Settings,
+        "other" => Topic::Other,
+        _ => return Err(StatusCode::NOT_FOUND),
+    };
+    let directory = Arc::clone(&state.inner.staff);
+    let operator = session.identity.clone();
+    let allowed = tokio::task::spawn_blocking(move || {
+        directory
+            .by_login(&operator.login)
+            .map(|account| account.is_some_and(|account| topic.allowed(&operator, &account)))
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    // Logout or a profile edit can race the directory lookup.
+    let current = current_session(state, headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    if !allowed || current.identity != session.identity || !tokens_match(&current.csrf, token) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    let advanced = "/equipe/acervo?advanced=1";
+    let (text, label, href) = match topic {
+        Topic::Search => ("help-search", "bar-advanced", advanced),
+        Topic::Advanced => ("help-advanced", "bar-advanced", advanced),
+        Topic::Photos | Topic::Daily if state.photos.is_none() => {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        Topic::Photos => ("help-photos", "staff-home-catalog", "/equipe/acervo"),
+        Topic::Daily => ("help-daily", "staff-home-catalog", "/equipe/acervo"),
+        Topic::Settings if state.capture_settings.is_none() => return Err(StatusCode::NOT_FOUND),
+        Topic::Settings => ("help-settings", "ai-settings-title", "/equipe/admin/ia"),
+        Topic::Other => ("help-other", "staff-home-title", "/equipe"),
+    };
+    let t = &state.inner.i18n;
+    Ok(Json(
+        json!({"text": t.get(text), "label": t.get(label), "href": href}),
+    ))
+}

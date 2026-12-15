@@ -59,6 +59,7 @@ export async function photoAction(form, action) {
     station.querySelector('[data-action="photo-back"]').focus();
   }
   if (read.disabled) return;
+  station.removeAttribute("data-daily-exhausted");
   let url = station.dataset.url;
   const options = {
     headers: { "x-elzevir-csrf": form.closest(".catalog").dataset.csrf },
@@ -89,7 +90,9 @@ export async function photoAction(form, action) {
     const response = await fetch(url, options);
     if (!response.ok) {
       const reason = { 409: "stale", 413: "invalid", 422: "invalid", 429: "busy" }[response.status];
-      status.textContent = dailyLimit(response) ? station.dataset.limit : station.dataset[reason ?? "failed"];
+      const exhausted = dailyLimit(response);
+      station.toggleAttribute("data-daily-exhausted", exhausted);
+      status.textContent = exhausted ? station.dataset.limit : station.dataset[reason ?? "failed"];
       if ([401, 403, 409].includes(response.status)) showReading(station, null);
       return;
     }
@@ -124,6 +127,7 @@ function leaveChoices(station) {
 const pendingSuggestions = new WeakMap();
 
 function clearComparison(station) {
+  station.removeAttribute("data-daily-exhausted");
   const panel = station.querySelector("[data-comparison]");
   panel.hidden = true;
   panel.querySelector("tbody").replaceChildren();
@@ -330,6 +334,7 @@ function offerSuggestions(station, picks, data, prepare, invalidate) {
       const result = response.ok ? await response.json() : null;
       if (!ask.isConnected || controller.signal.aborted) return;
       if (dailyLimit(response)) {
+        station.setAttribute("data-daily-exhausted", "");
         status.textContent = station.dataset.limit;
       } else if (response.status === 429) {
         ask.disabled = false;

@@ -461,3 +461,16 @@ schema migration, dependency or provider request is required.
 
 Monetary estimates and live trials remain outside this increment. The next
 independent area is contextual help from authorized documentation (IA5).
+
+### IA5 local staff guidance
+
+Rechecked the daily limit in #977 on main at `5bbe7044`. The TUI work
+in #241 uses separate paths. The [staff help](../specs/interface/contextual-help.md)
+button and Alt+I select a reviewed procedure by task or daily refusal.
+The web layer supplies localized instructions and an existing destination.
+The application checks both session and current account grants. No prompt,
+provider, page contents, new data store or change to a shared port is needed.
+
+Coverage starts with catalog search, photo review and profile administration.
+Other screens report the gap explicitly. Reassess the analytical catalog
+and discovery contracts on main before choosing the next independent slice.

@@ -5,6 +5,59 @@
 // document.
 (() => {
   "use strict";
+  // Only a closed topic leaves this page. Never inspect a field or error message.
+  const helpTopic = () => {
+    const focused = document.activeElement;
+    const panel = document.querySelector("#advanced-panel:not([hidden])");
+    if (panel?.contains(focused)) return "advanced";
+    if (focused?.closest(".search-row")) return "search";
+    const station = document.querySelector(".photo-station:not([hidden])");
+    if (station) return station.hasAttribute("data-daily-exhausted") ? "daily" : "photos";
+    if (panel) return "advanced";
+    if (location.pathname === "/equipe/admin/ia") return "settings";
+    if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
+    return "other";
+  };
+  let pending;
+  const closeHelp = () => {
+    pending?.abort();
+    document.getElementById("staff-help")?.close();
+  };
+  window.addEventListener("pagehide", closeHelp);
+  document.addEventListener("elzevir:navigate", closeHelp);
+  const openHelp = async () => {
+    const dialog = document.getElementById("staff-help");
+    const csrf = document.querySelector('#staff-bar form[action="/equipe/logout"] input[name="csrf"]');
+    if (!dialog || !csrf || document.querySelector("dialog[open]")) return;
+    const topic = helpTopic();
+    const status = dialog.querySelector("[role=status]");
+    const link = dialog.querySelector("a");
+    pending?.abort();
+    const request = new AbortController();
+    pending = request;
+    dialog.addEventListener("close", () => request.abort(), { once: true });
+    status.textContent = dialog.dataset.loading;
+    link.hidden = true;
+    link.removeAttribute("href");
+    // Keep document shortcuts (including new record) out of this modal.
+    dialog.onkeydown = event => event.stopPropagation();
+    dialog.showModal();
+    try {
+      const response = await fetch("/equipe/ia/ajuda/" + topic, {
+        headers: { "x-elzevir-csrf": csrf.value }, signal: request.signal,
+        mode: "same-origin", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+      });
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (request.signal.aborted || !dialog.open || !dialog.isConnected) return;
+      status.textContent = result.text;
+      link.textContent = result.label + " · " + dialog.dataset.tab;
+      link.href = result.href;
+      link.hidden = false;
+    } catch {
+      if (!request.signal.aborted) status.textContent = dialog.dataset.failed;
+    }
+  };
   const query = () => document.getElementById("bar-query");
   const typing = (element) =>
     element instanceof HTMLElement &&
@@ -48,7 +101,10 @@
   });
   // A click outside an open menu closes it.
   document.addEventListener("click", (event) => {
-    const filter = event.target instanceof Element ? event.target.closest(".search-filter[data-advanced]") : null;
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('button[aria-controls="staff-help"]')) openHelp();
+    if (event.target.closest("#staff-help button")) closeHelp();
+    const filter = event.target.closest(".search-filter[data-advanced]");
     if (filter && document.getElementById("advanced-panel")) {
       event.preventDefault();
       toggleAdvanced();
@@ -59,9 +115,15 @@
     }
   });
   document.addEventListener("keydown", (event) => {
+    if (document.querySelector("#staff-help[open]")) return;
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code.startsWith("Key")) {
       // The physical key, so Alt still works where it types accented letters (macOS).
       const letter = event.code.slice(3).toLowerCase();
+      if (letter === "i" && document.getElementById("staff-help")) {
+        event.preventDefault();
+        openHelp();
+        return;
+      }
       if (letter === "k") {
         event.preventDefault();
         toggleAdvanced();
