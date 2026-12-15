@@ -1091,3 +1091,45 @@ fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_
     migrate_range(&mut connection, 189, 190, false).unwrap();
     assert_eq!(holders(&connection, accounts), granted);
 }
+
+#[test]
+fn migration_192_lets_whoever_edits_subscriptions_keep_routing_lists() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 191, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'periodicos', ''), (2, 'recebimento', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'edit_subscriptions'),
+                 (2, 'staff_interface'), (2, 'receive_issues');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Periódicos'), (2, 'Recebimento');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'edit_subscriptions'), (2, 'receive_issues');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 191, 192, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'routing_lists'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'routing_lists'"
+        ),
+        [1]
+    );
+    // The step runs again, for fixtures that rebuild an older schema.
+    connection
+        .execute_batch(include_str!("routing_lists.sql"))
+        .unwrap();
+}

@@ -129,6 +129,8 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             // docs/specs/serials/renewal-and-expiry.md, item 21.
             Permission::RenewSubscriptions => sub(SERIALS, "renew_subscription"),
             Permission::CheckExpiry => sub(SERIALS, "check_expiration"),
+            // docs/specs/serials/routing-lists.md, item 21.
+            Permission::RoutingLists => sub(SERIALS, "routing"),
         })
         .collect()
 }

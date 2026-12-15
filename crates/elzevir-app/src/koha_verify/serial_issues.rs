@@ -51,7 +51,7 @@ pub struct FoundHistory {
 }
 
 /// The permissions the serials sub-permissions of Koha give (item 27).
-const SERIAL_PERMISSIONS: [(Permission, &str); 8] = [
+const SERIAL_PERMISSIONS: [(Permission, &str); 9] = [
     (Permission::SerialSettings, "serials"),
     (Permission::CreateSubscriptions, "create_subscription"),
     (Permission::EditSubscriptions, "edit_subscription"),
@@ -60,6 +60,7 @@ const SERIAL_PERMISSIONS: [(Permission, &str); 8] = [
     (Permission::ClaimIssues, "claim_serials"),
     (Permission::RenewSubscriptions, "renew_subscription"),
     (Permission::CheckExpiry, "check_expiration"),
+    (Permission::RoutingLists, "routing"),
 ];
 
 /// The issues the switch brings, by `serialid`.
