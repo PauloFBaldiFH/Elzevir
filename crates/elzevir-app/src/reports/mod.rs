@@ -56,18 +56,6 @@ pub struct CirculationLine {
     pub local_uses: u64,
 }
 
-impl CirculationLine {
-    /// Comparisons include every assigned desk, even those with zero activity.
-    #[must_use]
-    pub fn matches_assignments(rows: &[Self], current: &[(BranchId, String)]) -> bool {
-        !current.is_empty()
-            && rows
-                .iter()
-                .map(|line| (line.branch_id, &line.branch))
-                .eq(current.iter().map(|(id, name)| (*id, name)))
-    }
-}
-
 /// One line of the collection report: a Dewey main class and a kind of content (item 5).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollectionLine {
@@ -108,6 +96,58 @@ pub struct PatronsLine {
     pub patrons: u64,
     /// Of those, the ones who borrowed on the day asked or after it.
     pub active: u64,
+}
+
+/// Runtime parameters for assigned-branch reports, never persisted with a definition.
+#[derive(Clone, Copy)]
+pub enum BranchQuery {
+    /// Events in the selected period.
+    Circulation(Period),
+    /// Current patrons who borrowed since this local date.
+    Patrons(Date),
+}
+
+/// Each comparison must include every assigned branch once in name and ID order.
+pub trait BranchTotal: Sized + 'static {
+    /// Source and measure order for the disposable database.
+    const SOURCE: catalog::BranchSource;
+    /// The same count accessors as the fixed report.
+    const MEASURES: &'static [catalog::CountMeasure<Self>];
+    /// Category rows are ineligible for branch comparisons.
+    fn branch(&self) -> Option<(BranchId, &str)>;
+
+    /// Reject changed assignments or labels before delivery.
+    #[must_use]
+    fn matches_assignments(rows: &[Self], current: &[(BranchId, String)]) -> bool {
+        !current.is_empty()
+            && rows
+                .iter()
+                .map(Self::branch)
+                .eq(current.iter().map(|(id, name)| Some((*id, name.as_str()))))
+    }
+}
+
+impl BranchTotal for CirculationLine {
+    const SOURCE: catalog::BranchSource = catalog::BranchSource::Circulation;
+    const MEASURES: &'static [catalog::CountMeasure<Self>] = &catalog::BRANCH_CIRCULATION_MEASURES;
+
+    fn branch(&self) -> Option<(BranchId, &str)> {
+        self.category
+            .is_none()
+            .then_some((self.branch_id, &self.branch))
+    }
+}
+
+impl BranchTotal for PatronsLine {
+    const SOURCE: catalog::BranchSource = catalog::BranchSource::Patrons;
+    const MEASURES: &'static [catalog::CountMeasure<Self>] = &catalog::PATRON_MEASURES;
+
+    fn branch(&self) -> Option<(BranchId, &str)> {
+        match self.group {
+            PatronGroup::Home(id) => Some((id, &self.branch)),
+            PatronGroup::Category(_) => None,
+        }
+    }
 }
 
 /// One open checkout at an assigned lending branch.
@@ -179,10 +219,10 @@ pub trait ReportReader: Send + Sync {
     ///
     /// # Errors
     /// On refusal, storage failure or interruption.
-    fn circulation_preview(
+    fn branch_preview(
         &self,
         operator: crate::staff::StaffId,
-        period: Period,
+        query: BranchQuery,
         definition: &studio::Definition,
         value: i64,
     ) -> Result<studio::Preview, studio::PreviewError>;

@@ -5,8 +5,7 @@ use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
 use super::catalog::{
-    BlockSource, CIRCULATION_VERSION, IntegerComparison, InventorySource, MembershipOperand,
-    WorkRelation,
+    BlockSource, BranchSource, IntegerComparison, InventorySource, MembershipOperand, WorkRelation,
 };
 
 /// A field predicate or a Boolean combination of child predicates.
@@ -121,11 +120,10 @@ impl Definition {
 
     /// Only for the isolated assigned-branch aggregate, never an inventory query.
     #[must_use]
-    pub fn circulation_sql(&self) -> Option<String> {
-        if self.version != CIRCULATION_VERSION {
-            return None;
-        }
-        self.compile(BlockSource::Circulation)
+    pub fn branch_sql(&self) -> Option<String> {
+        self.compile(BlockSource::Assigned(BranchSource::for_version(
+            self.version,
+        )?))
     }
 
     fn compile(&self, source: BlockSource) -> Option<String> {

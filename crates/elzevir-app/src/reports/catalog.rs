@@ -86,11 +86,11 @@ pub const BRANCH_CIRCULATION_MEASURES: [CountMeasure<super::CirculationLine>; 3]
 /// Current registrations and the subset active since the selected date.
 pub const PATRON_MEASURES: [CountMeasure<super::PatronsLine>; 2] = [
     CountMeasure {
-        label: "reports-patron-count",
+        label: Field::Registered.dictionary_entry().1,
         value: |line| line.patrons,
     },
     CountMeasure {
-        label: "reports-active",
+        label: Field::Active.dictionary_entry().1,
         value: |line| line.active,
     },
 ];
@@ -99,15 +99,32 @@ pub const PATRON_MEASURES: [CountMeasure<super::PatronsLine>; 2] = [
 pub const INVENTORY_SOURCE: &str = "inventory_v1";
 
 /// Block definitions for scoped operational aggregates use a separate version.
-pub const CIRCULATION_VERSION: u8 = 101;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum BranchSource {
+    /// Events in a bounded local period.
+    Circulation = 101,
+    /// Current home registrations with an inclusive activity threshold.
+    Patrons = 102,
+}
+
+impl BranchSource {
+    /// Resolve only sources that require current circulation grants.
+    #[must_use]
+    pub fn for_version(version: u8) -> Option<Self> {
+        [Self::Circulation, Self::Patrons]
+            .into_iter()
+            .find(|source| *source as u8 == version)
+    }
+}
 
 /// Only inventory sources can be selected in handwritten SQL.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlockSource {
     /// Institution-wide catalog source.
     Inventory(InventorySource),
-    /// Assigned desk totals for a required local period.
-    Circulation,
+    /// One aggregate row per assigned branch.
+    Assigned(BranchSource),
 }
 
 impl From<InventorySource> for BlockSource {
@@ -132,7 +149,8 @@ impl BlockSource {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Inventory(source) => source.name(),
-            Self::Circulation => "branch_circulation_v1",
+            Self::Assigned(BranchSource::Circulation) => "branch_circulation_v1",
+            Self::Assigned(BranchSource::Patrons) => "branch_patrons_v1",
         }
     }
 
@@ -141,7 +159,10 @@ impl BlockSource {
     pub const fn fields(self) -> &'static [Field] {
         match self {
             Self::Inventory(source) => source.fields(),
-            Self::Circulation => &[
+            Self::Assigned(BranchSource::Patrons) => {
+                &[Field::BranchName, Field::Registered, Field::Active]
+            }
+            Self::Assigned(BranchSource::Circulation) => &[
                 Field::BranchName,
                 Field::Checkouts,
                 Field::Returns,
@@ -153,7 +174,7 @@ impl BlockSource {
     pub(super) fn inventory(self) -> Option<InventorySource> {
         match self {
             Self::Inventory(source) => Some(source),
-            Self::Circulation => None,
+            Self::Assigned(_) => None,
         }
     }
 
@@ -392,6 +413,10 @@ pub enum FieldType {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Field {
+    /// Non-anonymized registrations at this home branch.
+    Registered,
+    /// Registrations with a checkout on or after the threshold.
+    Active,
     /// Name of the assigned desk.
     BranchName,
     /// Issues at the desk.
@@ -498,6 +523,8 @@ impl Field {
     #[must_use]
     pub const fn dictionary_entry(self) -> (&'static str, &'static str) {
         match self {
+            Self::Registered => ("registered", "reports-patron-count"),
+            Self::Active => ("active", "reports-active"),
             Self::BranchName => ("branch_name", "reports-branch"),
             Self::Checkouts => ("checkouts", "reports-checkouts"),
             Self::Returns => ("returns", "reports-returns"),

@@ -12,11 +12,11 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, CIRCULATION_VERSION, Field, FieldType, HeadingLookup, IntegerComparison,
-    InventorySource, MAX_OPERANDS, MembershipOperand, WorkRelation,
+    BlockSource, BranchSource, Field, FieldType, HeadingLookup, IntegerComparison, InventorySource,
+    MAX_OPERANDS, MembershipOperand, WorkRelation,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
-use elzevir_app::reports::{ConversionError, Period, ReportError, ReportReader};
+use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
@@ -43,7 +43,7 @@ pub(crate) struct Input {
     definition: String,
     sql: String,
     from: String,
-    to: String,
+    to: Option<String>,
     value: i64,
     format: String,
     csv_semicolon: bool,
@@ -64,7 +64,7 @@ impl Default for Input {
             definition: DEFAULT_BLOCKS.into(),
             sql: DEFAULT_SQL.into(),
             from: String::new(),
-            to: String::new(),
+            to: None,
             value: 0,
             format: "html".into(),
             csv_semicolon: false,
@@ -122,15 +122,11 @@ fn screen<'a>(
     input: &'a Input,
 ) -> ReportStudio<'a> {
     let (source, source_version, default_field, grain_label) = input.dictionary();
-    let scoped = source == BlockSource::Circulation;
-    let period = scoped.then(|| {
-        if input.from.is_empty() && input.to.is_empty() {
-            let day = crate::patrons::today(state);
-            (day.first_of_month().to_string(), day.to_string())
-        } else {
-            (input.from.clone(), input.to.clone())
-        }
-    });
+    let period = match source {
+        BlockSource::Inventory(_) => None,
+        BlockSource::Assigned(branch) => Some(input.dates(branch, crate::patrons::today(state))),
+    };
+    let scoped = period.is_some();
     ReportStudio {
         t: &state.inner.i18n,
         id: input.id,
@@ -424,21 +420,51 @@ fn convert(
 
 enum PreviewQuery {
     Inventory(String),
-    Circulation(Period, Definition),
+    Assigned(BranchQuery, Definition),
+}
+
+impl PreviewQuery {
+    fn download_source(&self) -> &'static str {
+        match self {
+            Self::Inventory(_) => "inventory",
+            Self::Assigned(BranchQuery::Circulation(_), _) => "circulation",
+            Self::Assigned(BranchQuery::Patrons(_), _) => "patrons",
+        }
+    }
 }
 
 impl Input {
+    fn dates(&self, source: BranchSource, today: jiff::civil::Date) -> (String, Option<String>) {
+        match source {
+            BranchSource::Patrons => {
+                let from = if self.from.is_empty() {
+                    circulation::default_since(today)
+                } else {
+                    self.from.clone()
+                };
+                (from, None)
+            }
+            BranchSource::Circulation if self.from.is_empty() && self.to.is_none() => {
+                (today.first_of_month().to_string(), Some(today.to_string()))
+            }
+            BranchSource::Circulation => {
+                (self.from.clone(), Some(self.to.clone().unwrap_or_default()))
+            }
+        }
+    }
+
     fn dictionary(&self) -> (BlockSource, u8, Field, &'static str) {
         let version = serde_json::from_str::<Definition>(&self.definition)
             .ok()
             .map(|d| d.version);
-        if self.mode == "blocks" && version == Some(CIRCULATION_VERSION) {
-            return (
-                BlockSource::Circulation,
-                CIRCULATION_VERSION,
-                Field::Checkouts,
-                "studio-circulation-grain",
-            );
+        if self.mode == "blocks"
+            && let Some(branch) = version.and_then(BranchSource::for_version)
+        {
+            let (field, grain) = match branch {
+                BranchSource::Circulation => (Field::Checkouts, "studio-circulation-grain"),
+                BranchSource::Patrons => (Field::Active, "studio-patrons-grain"),
+            };
+            return (BlockSource::Assigned(branch), branch as u8, field, grain);
         }
         let inventory = version
             .and_then(InventorySource::for_version)
@@ -469,12 +495,20 @@ impl Input {
         }
         let invalid = "studio-invalid-blocks";
         let blocks = serde_json::from_str::<Definition>(&self.definition).map_err(|_| invalid)?;
-        if blocks.version == CIRCULATION_VERSION {
-            if self.definition.len() > 8192 || blocks.circulation_sql().is_none() {
+        if let Some(branch) = BranchSource::for_version(blocks.version) {
+            if self.definition.len() > 8192 || blocks.branch_sql().is_none() {
                 return Err(invalid);
             }
-            let period = circulation::period(&self.from, &self.to)?;
-            return Ok(PreviewQuery::Circulation(period, blocks));
+            let dates = match branch {
+                BranchSource::Circulation => BranchQuery::Circulation(circulation::period(
+                    &self.from,
+                    self.to.as_deref().unwrap_or_default(),
+                )?),
+                BranchSource::Patrons => {
+                    BranchQuery::Patrons(circulation::since(&self.from, self.to.as_deref())?)
+                }
+            };
+            return Ok(PreviewQuery::Assigned(dates, blocks));
         }
         blocks.sql().map(PreviewQuery::Inventory).ok_or(invalid)
     }
@@ -545,12 +579,13 @@ pub(crate) async fn run(
     if input.format == "save" {
         return save(reader, slot, account.id, &input, page).await;
     }
+    let source = query.download_source();
     let value = input.value;
     let preview = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         match query {
-            PreviewQuery::Circulation(period, blocks) => {
-                reader.circulation_preview(account.id, period, &blocks, value)
+            PreviewQuery::Assigned(dates, blocks) => {
+                reader.branch_preview(account.id, dates, &blocks, value)
             }
             PreviewQuery::Inventory(sql) => reader.inventory_preview(&sql, value),
         }
@@ -564,7 +599,7 @@ pub(crate) async fn run(
         }
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let source = if page.period.is_some() {
+    if page.period.is_some() {
         let Ok((_, current)) = access(&state, &headers).await else {
             return StatusCode::FORBIDDEN.into_response();
         };
@@ -574,10 +609,7 @@ pub(crate) async fn run(
         {
             return StatusCode::FORBIDDEN.into_response();
         }
-        "circulation"
-    } else {
-        "inventory"
-    };
+    }
     if input.format != "html" {
         return super::report_download::download(source, &input.format, &result, csv);
     }

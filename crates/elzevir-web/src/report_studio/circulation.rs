@@ -11,7 +11,7 @@ use elzevir_app::reports::catalog::{
     CirculationRow,
 };
 use elzevir_app::reports::{
-    BranchScope, CirculationLine, PatronGroup, PatronsLine, Period, ReportError,
+    BranchScope, BranchTotal, CirculationLine, PatronsLine, Period, ReportError,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
@@ -123,19 +123,8 @@ impl Lines {
 
 // Each comparison and the fresh grant list include empty branches in name and ID order.
 fn same_assignments(lines: &Lines, current: &[(BranchId, String)]) -> bool {
-    if current.is_empty() {
-        return false;
-    }
     match lines {
-        Lines::Patrons(rows) => {
-            rows.iter()
-                .map(|row| (&row.group, &row.branch))
-                .zip(current)
-                .all(|((group, branch), (id, name))| {
-                    *group == PatronGroup::Home(*id) && branch == name
-                })
-                && rows.len() == current.len()
-        }
+        Lines::Patrons(rows) => PatronsLine::matches_assignments(rows, current),
         Lines::Comparison(rows) => CirculationLine::matches_assignments(rows, current),
         Lines::Circulation(..) => false,
     }
@@ -144,7 +133,7 @@ fn same_assignments(lines: &Lines, current: &[(BranchId, String)]) -> bool {
 impl Template {
     fn dates(self, input: Option<Filters>, day: Date) -> (String, Option<(String, bool)>) {
         match (self, input) {
-            (Self::Patrons, None) => (day.saturating_sub(1.year()).to_string(), None),
+            (Self::Patrons, None) => (default_since(day), None),
             (Self::Patrons, Some(f)) => (f.from, None),
             (Self::Circulation | Self::Comparison, None) => (
                 day.first_of_month().to_string(),
@@ -156,6 +145,17 @@ impl Template {
             }
         }
     }
+}
+
+pub(super) fn default_since(day: Date) -> String {
+    day.saturating_sub(1.year()).to_string()
+}
+
+pub(super) fn since(from: &str, to: Option<&str>) -> Result<Date, &'static str> {
+    if to.is_some() {
+        return Err("studio-patrons-range");
+    }
+    day(from)
 }
 
 fn day(s: &str) -> Result<Date, &'static str> {
@@ -174,8 +174,8 @@ pub(super) fn period(from: &str, to: &str) -> Result<Period, &'static str> {
 impl Filters {
     fn query(&self, template: Template) -> Result<Query, &'static str> {
         match template {
-            Template::Patrons if self.to.is_none() && self.grouping.is_none() => {
-                Ok(Query::Patrons(day(&self.from)?))
+            Template::Patrons if self.grouping.is_none() => {
+                Ok(Query::Patrons(since(&self.from, self.to.as_deref())?))
             }
             Template::Patrons => Err("studio-patrons-range"),
             Template::Circulation | Template::Comparison => {
@@ -336,7 +336,7 @@ mod tests {
     #[test]
     fn comparison_must_still_match_every_grant_before_delivery() {
         let patrons = Lines::Patrons(vec![PatronsLine {
-            group: PatronGroup::Home(BranchId(1)),
+            group: elzevir_app::reports::PatronGroup::Home(BranchId(1)),
             branch: "East".into(),
             patrons: 5,
             active: 3,

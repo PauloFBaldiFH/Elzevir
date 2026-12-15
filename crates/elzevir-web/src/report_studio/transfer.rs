@@ -135,7 +135,7 @@ pub(super) async fn import(
     };
     match file.definition {
         Body::Blocks(blocks) => {
-            if blocks.circulation_sql().is_some() {
+            if blocks.branch_sql().is_some() {
                 if let Err(status) = super::circulation_access(&state, &account).await {
                     return status.into_response();
                 }
