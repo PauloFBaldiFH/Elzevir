@@ -329,10 +329,23 @@ fn the_slip_names_the_first_item_s_holding_branch_or_the_subscription_s() {
     db.execute_batch(
         "INSERT INTO circulation_policies (id, name) VALUES (1, 'Periódicos');
          INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id)
-             VALUES (40, 10, 1, 2, 1), (41, 10, 1, 1, 1);",
+             VALUES (40, 10, 1, 2, 1), (41, 10, 1, 1, 1);
+         INSERT INTO serial_issues (id, subscription_id, status, published,
+                                    value_x, value_y, value_z)
+             VALUES (60, 1, 'arrived', '2026-03-15', 3, 0, 0),
+                    (61, 1, 'arrived', '2026-02-15', 2, 0, 0);
+         INSERT INTO serial_items (item_id, issue_id) VALUES (40, 60), (41, 61);",
     )
     .unwrap();
-    // The first Item, by number, and where it is now, not its home.
+    // The Item of the earliest published issue, and where it is now, not its home.
+    assert_eq!(store.slip_branch(JOURNAL).unwrap(), Some(BranchId(1)));
+    // An Item of no issue comes first.
+    db.execute(
+        "INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id)
+         VALUES (42, 10, 2, 2, 1)",
+        [],
+    )
+    .unwrap();
     assert_eq!(store.slip_branch(JOURNAL).unwrap(), Some(BranchId(2)));
     assert_eq!(store.slip_branch(SubscriptionId(9)).unwrap(), None);
 }

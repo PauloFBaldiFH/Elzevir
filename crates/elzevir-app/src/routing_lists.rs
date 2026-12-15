@@ -185,11 +185,13 @@ pub trait RoutingLists: Send + Sync {
     fn routing_list(&self, subscription: SubscriptionId) -> Result<RoutingList, RoutingListsError>;
 
     /// The branch a routing slip of `subscription` names: the holding branch of its
-    /// record's first Item, or the subscription's branch when the record has none
-    /// (item 12); `None` when there is no such subscription.
+    /// record's first Item, in the order of the issues the Items belong to, or the
+    /// subscription's branch when the record has none (item 12); `None` when there is no
+    /// such subscription.
     ///
-    /// Koha: `serials/routing-preview.pl` (the first of `$biblio->items`, else the
-    /// subscription's `branchcode`).
+    /// Koha: `serials/routing-preview.pl` (the first of `$biblio->items->search_ordered`,
+    /// which for a serial sorts by `serialid.publisheddate`, else the subscription's
+    /// `branchcode`).
     ///
     /// # Errors
     /// [`RoutingListsError::Unavailable`] when storage fails.

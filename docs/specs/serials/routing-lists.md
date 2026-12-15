@@ -38,7 +38,7 @@ A routing list says who reads a subscription's issues, and in which order: each 
 11. **Which issue.** The slip is for one issue: staff choose among the subscription's arrived and missing issues, newest published first (Koha's `GetLatestSerials` in `routing.pl`). The slip names the issue as Koha's does: its number and, in brackets, its published date.
 12. **What it prints** (`/equipe/periodicos/assinaturas/{id}/circulacao/guia?fasciculo={issue}`, Koha's `routing-preview-slip.tt`), as a page made for printing:
     - "Routing slip for {title}" as the heading;
-    - the branch's name: the holding branch of the record's first Item, or the subscription's branch when the record has no Item (Koha's `routing-preview.pl`);
+    - the branch's name: the holding branch of the record's first Item, or the subscription's branch when the record has no Item (Koha's `routing-preview.pl`). Items are taken in the order of Koha's `search_ordered` for a serial: by the published date of the issue each belongs to, an Item of no issue or of an undated issue first, then by Item number (Koha's next key, `enumchron`, is left out; the proof of item 23 checks the branch);
     - the title and the issue;
     - a table with the patrons' names in list order and an empty "Date due" column to fill by hand;
     - the library's routing slip blocks (item 13), then the list's note.

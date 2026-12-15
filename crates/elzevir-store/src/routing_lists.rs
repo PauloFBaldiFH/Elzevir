@@ -245,9 +245,17 @@ impl RoutingLists for ElzevirStore {
             .read(|connection| {
                 connection
                     .query_row(
+                        // A record with a subscription is a serial to Koha, whose
+                        // `search_ordered` sorts its Items by their issue's published
+                        // date; an Item of no issue, or of an undated one, comes first
+                        // (MySQL sorts NULL first), and the Item's number breaks ties.
                         "SELECT coalesce(
-                             (SELECT holding_branch FROM items
-                              WHERE instance_id = s.instance_id ORDER BY id LIMIT 1),
+                             (SELECT i.holding_branch FROM items i
+                              LEFT JOIN serial_items si ON si.item_id = i.id
+                              LEFT JOIN serial_issues si2 ON si2.id = si.issue_id
+                              WHERE i.instance_id = s.instance_id
+                              ORDER BY si2.published IS NOT NULL, si2.published, i.id
+                              LIMIT 1),
                              s.branch_id)
                          FROM subscriptions s WHERE s.id = ?1",
                         [subscription.0],
