@@ -282,6 +282,44 @@ pub enum BatchCommand {
     Confirm(String, u64),
     /// Remove a batch, explicitly acknowledging an interrupted confirmation when applicable.
     Cancel(String, Option<u64>, bool),
+    /// Read the records of a reviewed MARC batch for ordering, at its revision
+    /// (docs/specs/acquisitions/orders.md, item 15).
+    Order(String, u64, OrderPick),
+}
+
+/// Which records of a batch ordering reads, by zero-based position.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OrderPick {
+    /// `count` records from `from`, for a page.
+    Page {
+        /// The first position.
+        from: u64,
+        /// How many.
+        count: u64,
+    },
+    /// These positions, for making their lines.
+    Each(std::collections::BTreeSet<u64>),
+}
+
+impl OrderPick {
+    /// Whether the record at `index` is read.
+    #[must_use]
+    pub fn wants(&self, index: u64) -> bool {
+        match self {
+            Self::Page { from, count } => index >= *from && index - from < *count,
+            Self::Each(indexes) => indexes.contains(&index),
+        }
+    }
+}
+
+/// A reviewed MARC batch's records, read for ordering.
+pub struct OrderBatch {
+    /// The batch.
+    pub batch: BatchSummary,
+    /// How many records the batch has.
+    pub read: u64,
+    /// The records picked, in batch order, each with what its line is for.
+    pub sources: Vec<(super::ordering::OrderSource, super::ordering::OrderTarget)>,
 }
 
 /// Result of the requested operation.
@@ -306,6 +344,8 @@ pub enum BatchReply {
     Completed(Completion),
     /// The batch was removed explicitly.
     Cancelled,
+    /// The records read for ordering.
+    Order(Box<OrderBatch>),
 }
 
 /// A request that could not proceed.
