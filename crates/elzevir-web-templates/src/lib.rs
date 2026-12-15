@@ -145,7 +145,10 @@ pub use staff_baskets::{
     StaffOrderVendors, StaffVendorBaskets,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
-pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBudgetFunds};
+pub use staff_budget_funds::{
+    BudgetHead, FundChoice, FundForm, FundRow, FundUseLine, FundUseRow, FundUseSums,
+    StaffBudgetFunds,
+};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_batches::{

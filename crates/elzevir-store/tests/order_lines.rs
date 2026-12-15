@@ -22,12 +22,13 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::acquisitions::basket::BasketDraft;
+use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatus};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::acquisitions::totals::{LineState, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -418,4 +419,46 @@ fn a_fund_a_currency_and_a_record_that_lines_name_stay() {
         .unwrap();
     let line = library.store.line(id).unwrap().unwrap();
     assert_eq!(line.status, LineStatus::Cancelled);
+}
+
+#[test]
+fn a_budget_reads_its_lines_as_ordered_spent_or_cancelled() {
+    let library = library();
+    let ids: Vec<LineId> = (1..=4)
+        .map(|quantity| saved(add(&library, library.buyer, order(1, quantity))))
+        .collect();
+    let connection = library.connection();
+    connection
+        .execute_batch(&format!(
+            "UPDATE order_lines SET status = 'cancelled' WHERE id = {};
+             UPDATE order_lines SET status = 'partial', received = 1 WHERE id = {};
+             UPDATE order_lines SET fund_id = 3 WHERE id = {};",
+            ids[1].0, ids[2].0, ids[3].0
+        ))
+        .unwrap();
+    let lines = library.store.budget_lines(BudgetId(1)).unwrap();
+    let read: Vec<(LineId, LineState, i64)> = lines
+        .iter()
+        .map(|line| (line.line, line.cost.state, line.cost.quantity))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (ids[0], LineState::Ordered, 1),
+            (ids[1], LineState::Cancelled, 2),
+            (ids[2], LineState::Received, 3),
+        ]
+    );
+    let first = &lines[0];
+    assert_eq!(first.title, "Romance fictício");
+    assert_eq!(first.cost.fund, FundId(1));
+    assert_eq!(first.cost.estimated.tax_included, Some(91_454_475));
+    assert_eq!(first.cost.unit.tax_excluded, Some(87_090_000));
+    // The line moved to the locked budget's fund is that budget's.
+    let other = library.store.budget_lines(BudgetId(2)).unwrap();
+    assert_eq!(
+        other.iter().map(|line| line.line).collect::<Vec<_>>(),
+        [ids[3]]
+    );
+    assert!(library.store.budget_lines(BudgetId(9)).unwrap().is_empty());
 }

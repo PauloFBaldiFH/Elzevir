@@ -9,19 +9,20 @@
 use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::order_lines::{
-    LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError, OrderLines,
-    StoredLine,
+    FundLineCost, LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError,
+    OrderLines, StoredLine,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::{CostChoices, FundChoice};
 use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, CurrencyState, ExchangeRate};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{LinePrices, LineStatus, LineTerms, PriceSetting};
 use elzevir_domain::acquisitions::order_price::{FormPrices, OrderingPrices, Taxed};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::acquisitions::totals::{LineCost, LineState, Price, PriceRounding};
 use elzevir_domain::catalog::InstanceId;
 use jiff::civil::Date;
 use rusqlite::types::{Type, Value};
@@ -581,6 +582,57 @@ fn read_choices(
     Ok(CostChoices { funds, currencies })
 }
 
+/// The lines charged to the funds of `budget`, as their totals read them.
+///
+/// Koha: `C4::Budgets::GetBudgetOrdered`, `GetBudgetSpent`: a cancelled line counts
+/// nowhere, a line with something received is spent and any other is ordered.
+fn read_budget_lines(
+    connection: &Connection,
+    budget: BudgetId,
+) -> Result<Vec<FundLineCost>, rusqlite::Error> {
+    let mut statement = connection.prepare(
+        "SELECT l.id, coalesce(i.title, d.title, ''), l.fund_id, l.quantity, l.status,
+                l.received, l.estimated_tax_included, l.estimated_tax_excluded,
+                l.unit_tax_included, l.unit_tax_excluded
+         FROM order_lines l
+         JOIN funds f ON f.id = l.fund_id
+         LEFT JOIN instances i ON i.id = l.instance_id
+         LEFT JOIN deleted_instances d ON d.id = l.deleted_instance_id
+         WHERE f.budget_id = ?1
+         ORDER BY l.id",
+    )?;
+    statement
+        .query_map([budget.0], |row| {
+            let status: String = row.get(4)?;
+            let received: i64 = row.get(5)?;
+            let state = if status == LineStatus::Cancelled.as_str() {
+                LineState::Cancelled
+            } else if received > 0 {
+                LineState::Received
+            } else {
+                LineState::Ordered
+            };
+            let price = |at: usize| -> Result<Price, rusqlite::Error> {
+                Ok(Price {
+                    tax_included: Some(row.get(at)?),
+                    tax_excluded: Some(row.get(at + 1)?),
+                })
+            };
+            Ok(FundLineCost {
+                line: LineId(row.get(0)?),
+                title: row.get(1)?,
+                cost: LineCost {
+                    fund: FundId(row.get(2)?),
+                    quantity: row.get(3)?,
+                    state,
+                    estimated: price(6)?,
+                    unit: price(8)?,
+                },
+            })
+        })?
+        .collect()
+}
+
 fn unavailable(error: &impl std::fmt::Display) -> LinesError {
     LinesError::Unavailable(error.to_string())
 }
@@ -606,6 +658,12 @@ impl OrderLines for ElzevirStore {
     ) -> Result<CostChoices, LinesError> {
         self.readers()
             .read(|connection| read_choices(connection, staff, kept_fund, kept_currency))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn budget_lines(&self, budget: BudgetId) -> Result<Vec<FundLineCost>, LinesError> {
+        self.readers()
+            .read(|connection| read_budget_lines(connection, budget))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

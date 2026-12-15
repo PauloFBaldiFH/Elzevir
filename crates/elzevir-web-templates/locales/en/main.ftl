@@ -5887,6 +5887,20 @@ funds-desk-none = Not chosen
 funds-desk-apply = Apply
 funds-desk-hint = Funds open to the staff of their branch take the branch you work at.
 funds-error-staff = This staff member is no longer on the list.
+funds-use-title = Use of the funds
+funds-use-with-tax = Ordered lines count their estimated cost and received lines their unit price, with tax, times their copies. Available is what was given less both.
+funds-use-without-tax = Ordered lines count their estimated cost and received lines their unit price, without tax, times their copies. Available is what was given less both.
+funds-ordered = Ordered
+funds-spent = Spent
+funds-available = Available
+funds-with-below = { $amount } with the funds under it
+funds-lines-behind = { $count ->
+    [one] { $count } line
+   *[other] { $count } lines
+}
+funds-warning-overdrawn = Uses more than it was given.
+funds-warning-over-percent = Past { $percent }% of what it was given.
+funds-warning-over-amount = Past the warning amount of { $amount }.
 
 ## Parts and host (docs/specs/catalog/parts-and-host.md, items 19 and 20)
 staff-field-in = In

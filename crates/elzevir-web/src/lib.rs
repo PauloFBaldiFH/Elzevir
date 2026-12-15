@@ -64,6 +64,7 @@ mod editing;
 mod facets;
 mod form_sections;
 mod fund_form;
+mod fund_uses;
 mod funds;
 mod history;
 mod hold_history;
