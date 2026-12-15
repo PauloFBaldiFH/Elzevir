@@ -464,6 +464,7 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
         "circulacao-unidades" => "circulacao-unidades",
         "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
+        "pedidos-por-fundo" => "pedidos-por-fundo",
         "leitores-unidades" => "leitores-unidades",
         _ => "leitores",
     };

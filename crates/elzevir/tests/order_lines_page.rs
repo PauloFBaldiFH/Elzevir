@@ -778,3 +778,140 @@ fn a_line_past_its_fund_s_limits_asks_first() {
     assert!(!page.contains("warning amount"), "{page}");
     assert_eq!(lines(), 1);
 }
+
+#[test]
+fn studio_counts_each_visible_funds_direct_orders_and_rechecks_grants() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login IN ('cat','orcamento');
+         INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='orcamento';
+         INSERT INTO funds(id,budget_id,code,code_key,name,allocated,access,parent_id)
+         VALUES(4,1,'SUB','sub','Child',0,'anyone',1),(5,1,'HID','hid','Hidden',0,'owner_users',NULL);"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let add = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    for _ in 0..2 {
+        line_is_added(address, &buyer, &add, instance);
+    }
+    let path = "/equipe/relatorios/estudio/pedidos-por-fundo";
+    let user = sign_in(address, "orcamento");
+    let cataloguer = sign_in(address, "cat");
+    let templates = "/equipe/relatorios/estudio/modelos";
+    assert!(!get(address, &cataloguer, templates).contains(path));
+    assert_status(&get(address, &cataloguer, path), 403);
+    assert!(get(address, &user, templates).contains(path));
+    let page = get(address, &user, path);
+    assert_status(&page, 200);
+    let token = csrf(&page);
+    let run = |budget: &str, prefix: &str, format: &str| {
+        post(
+            address,
+            &user,
+            path,
+            &[
+                ("csrf", &token),
+                ("budget", budget),
+                ("prefix", prefix),
+                ("format", format),
+            ],
+        )
+    };
+    let export = || run("1", "", "csv");
+    let csv = export();
+    assert_status(&csv, 200);
+    assert!(
+        csv.contains("cache-control: no-store") && csv.contains("relatorio-pedidos-por-fundo.csv")
+    );
+    // Both lines order two copies at 94.50 with tax.
+    assert!(
+        csv.ends_with("LIV,Livros,378.00\r\nSUB,Child,0.00\r\nTotal,,378.00\r\n"),
+        "{csv}"
+    );
+    assert!(!csv.contains("Hidden") && !csv.contains("Romance") && !csv.contains("Antigo"));
+    assert!(get(address, &user, "/equipe/aquisicao/orcamentos/1").contains(">378.00<"));
+    assert!(run("1", "", "html").contains("<td>Livros</td><td>378.00</td>"));
+    assert_status(&run("999", "", "html"), 404);
+    assert_status(
+        &post(
+            address,
+            &user,
+            path,
+            &[("csrf", "bad"), ("budget", "1"), ("format", "csv")],
+        ),
+        403,
+    );
+    db.execute("UPDATE order_lines SET fund_id=4 WHERE id=1", [])
+        .unwrap();
+    assert!(export().ends_with("LIV,Livros,189.00\r\nSUB,Child,189.00\r\nTotal,,378.00\r\n"));
+    assert!(run("1", "sU", "csv").ends_with("SUB,Child,189.00\r\nTotal,,189.00\r\n"));
+    db.execute_batch(
+        "UPDATE order_lines SET status='cancelled' WHERE id=1;
+        UPDATE order_lines SET received=1 WHERE id=2;",
+    )
+    .unwrap();
+    assert!(export().ends_with("LIV,Livros,0.00\r\nSUB,Child,0.00\r\nTotal,,0.00\r\n"));
+    db.execute("UPDATE funds SET access='owner_users' WHERE id=1", [])
+        .unwrap();
+    assert!(!export().contains("Livros"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&export(), 403);
+    assert_status(&run("1", "", "html"), 200);
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='budgets'",
+        [],
+    )
+    .unwrap();
+    assert_status(&run("1", "", "html"), 403);
+}
+
+#[test]
+fn studio_never_publishes_a_partial_fund_total() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login='orcamento';
+         INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='orcamento';
+         WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<100)
+         INSERT INTO funds(budget_id,code,code_key,name,allocated,access)
+         SELECT 1,'A'||i,'a'||i,'Extra',0,'anyone' FROM n;"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let user = sign_in(address, "orcamento");
+    let path = "/equipe/relatorios/estudio/pedidos-por-fundo";
+    let token = csrf(&get(address, &user, path));
+    let run = |prefix: &str, format: &str| {
+        post(
+            address,
+            &user,
+            path,
+            &[
+                ("csrf", &token),
+                ("budget", "1"),
+                ("prefix", prefix),
+                ("format", format),
+            ],
+        )
+    };
+    for format in ["html", "csv"] {
+        let refused = run("", format);
+        assert_status(&refused, 422);
+        assert!(refused.contains("More than 100 funds") && !refused.contains("Extra"));
+    }
+    let narrowed = run("a", "csv");
+    assert_status(&narrowed, 200);
+    assert_eq!(narrowed.matches(",Extra,").count(), 100);
+    assert!(!run("%", "csv").contains("Extra"));
+    db.execute("UPDATE funds SET access='owner_users' WHERE id=1", [])
+        .unwrap();
+    assert_status(&run("", "csv"), 200);
+    db.execute("INSERT INTO staff_permissions SELECT id,'all_funds' FROM staff_accounts WHERE login='orcamento'",[]).unwrap();
+    assert_status(&run("", "csv"), 422);
+}

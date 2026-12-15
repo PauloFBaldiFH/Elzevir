@@ -25,12 +25,7 @@ use crate::reports::{csv, grouped_counts, patrons_table};
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Format {
-    Html,
-    Csv,
-}
+use super::Format;
 
 #[derive(Clone, Copy)]
 pub(super) enum Template {

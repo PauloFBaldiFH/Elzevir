@@ -203,6 +203,28 @@ to one year before today and the integer parameter to zero. No patron details,
 categories, identifiers, threshold dates or results enter the definition.
 Keep the source out of handwritten SQL and inventory operations.
 
+### Ordered amount by fund in Report Studio
+
+Choose **Ordered amount by fund** in Report templates and select a budget.
+A literal, case-insensitive fund code prefix is optional. The result lists
+each eligible fund in code order, including zero balances. The last row
+sums only the displayed funds, before formatting to cents. Narrow the prefix
+when over 100 funds match. Neither preview nor CSV returns a partial total.
+
+Use the direct ordered amount from [fund use](../acquisitions/budgets.md)
+for each fund in the library's currency. Count each unreceived, uncancelled
+order line once, including lines of open baskets. Apply the configured tax
+basis and price rounding before multiplying by quantity. Equal amounts from
+different lines count separately. Never join copies or roll a child into its
+parent. This first report covers order lines only. Revisit adjustments when
+invoices arrive in task 11.5.
+
+Require staff and Studio access and one of the existing budget permissions
+(`budgets`, `funds`, `all_funds`). Apply the fund use rule without a claimed
+desk before reading its costs. Check assignments again before delivery.
+CSV additionally needs `report_export`. The fixed report exposes no titles,
+vendor, staff or line details. It does not register a staff SQL source.
+
 ## 2. Koha origins
 
 - `reports/issues_stats.pl` (circulation by branch and category over a period), `reports/catalogue_stats.pl` and `reports/catalog_by_itemtype.pl` (collection by call number and type), and `reports/borrowers_stats.pl` (patrons by category and branch, active with a checkout since a date).

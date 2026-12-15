@@ -2,6 +2,7 @@
 //! Staff-only preview of bounded analytical projections.
 
 mod circulation;
+mod fund_orders;
 mod templates;
 mod transfer;
 
@@ -25,6 +26,13 @@ use crate::inventory_snapshot::{self, Action, Prepared};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Format {
+    Html,
+    Csv,
+}
 
 const DEFAULT_SQL: &str = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id";
 const DEFAULT_BLOCKS: &str = r#"{"version":1,"columns":["item_id","instance_id","home_branch_id"],"filter":{"equal":"withdrawn"}}"#;
@@ -856,6 +864,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
+        .route(
+            "/equipe/relatorios/estudio/pedidos-por-fundo",
+            fund_orders::route(),
+        )
         .route(
             "/equipe/relatorios/estudio/circulacao",
             circulation::route(circulation::Template::Circulation),

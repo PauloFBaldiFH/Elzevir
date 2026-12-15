@@ -106,12 +106,32 @@ pub struct ReportTemplates<'a> {
     pub t: &'a I18n,
     /// Institution branches in name order.
     pub branches: Vec<(i64, String)>,
-    /// Whether the operator may open circulation and patron templates.
-    pub circulation: bool,
-    /// Whether the operator has a current desk assignment for block reports.
-    pub editable_circulation: bool,
+    /// Available operational reports, with Studio paths and translation keys.
+    pub operational: Vec<(&'static str, &'static str)>,
     /// Whether the operator may open SQL templates.
     pub can_sql: bool,
+}
+
+/// Budget selector and direct order charges for permitted funds.
+#[derive(Template)]
+#[template(path = "studio_fund_orders.html")]
+pub struct StudioFundOrders<'a> {
+    /// Operator interface language.
+    pub t: &'a I18n,
+    /// Session form token.
+    pub csrf: &'a str,
+    /// ID, description and first day of each budget.
+    pub budgets: Vec<(i64, String, String)>,
+    /// Selected budget ID.
+    pub selected: Option<i64>,
+    /// Literal prefix of the fund code.
+    pub prefix: &'a str,
+    /// Whether downloads are allowed.
+    pub can_export: bool,
+    /// Narrow the prefix before calculating a total.
+    pub too_many: bool,
+    /// Complete results for the current selection.
+    pub table: Option<ReportTable>,
 }
 
 /// Staff report designer.

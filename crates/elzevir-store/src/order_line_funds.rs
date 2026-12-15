@@ -73,7 +73,7 @@ fn thresholds(
 /// What the fund's own lines, but `excluded`, have ordered and spent.
 ///
 /// Koha: `C4::Budgets::GetBudgetOrdered`, `GetBudgetSpent`, the `aqorders` part.
-fn own_totals(
+pub(crate) fn own_totals(
     connection: &Connection,
     fund: FundId,
     values: FundValues,
