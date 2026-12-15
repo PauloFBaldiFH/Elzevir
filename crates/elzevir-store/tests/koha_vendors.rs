@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's vendors written by the switch (docs/specs/acquisitions/vendors.md, item 13,
-//! tests 14 and 17), with fictional vendors and contacts, some of them stored by Koha's
+//! Koha's vendors written by the switch (docs/specs/acquisitions/vendors.md, items 13 and
+//! 25 to 27, tests 14, 17 and 23 to 26), with fictional vendors and contacts, some of them stored by Koha's
 //! own code on the oracle (`tools/koha-parity/vendors_switch.pl`).
 #![expect(
     clippy::unwrap_used,
@@ -11,7 +11,10 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::koha_migration::{KohaPlan, plan};
+use elzevir_app::koha_verify::{self, Cause, Unexplained};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, VendorSwitched, Vendors};
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -194,7 +197,8 @@ fn the_vendors_koha_stored_on_the_oracle_switch_as_fitted() {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     let switched = switch(&store, &plan);
-    assert_eq!(switched.len(), 3);
+    // Vendors 1, 2, 3, 5 and 6; 5 and 6 are item 27's.
+    assert_eq!(switched.len(), 5);
     let read_back = |index: usize| store.vendor(switched[index].0).unwrap().unwrap().vendor;
 
     let agency = read_back(0);
@@ -490,4 +494,213 @@ fn contracts_come_once_and_a_deleted_one_comes_anew() {
     let third = switch_fitted(&store, &plan);
     assert_eq!(third[0].2.contracts_added, 1);
     assert_eq!(store.contracts(id).unwrap().len(), 2);
+}
+
+#[test]
+fn verify_koha_finds_the_vendors_and_contracts_and_names_a_changed_phone() {
+    // Item 26 and test 25 of vendors.md.
+    let dump = format!("{PATRONS}\n{ACQUISITIONS}{CONTRACTS}");
+    let plan = plan(dump.as_bytes(), date(2026, 12, 14), &TimeZone::UTC).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    switch_currencies(&store, &plan);
+    let switched = switch_fitted(&store, &plan);
+    let found = store.koha_footprint().unwrap();
+    let checked = koha_verify::vendors(&plan, &found);
+    assert_eq!((checked.in_dump, checked.arrived), (2, 2));
+    assert!(checked.unexplained.is_empty(), "{:?}", checked.unexplained);
+    let contracts = koha_verify::contracts(&plan, &found);
+    assert_eq!((contracts.in_dump, contracts.arrived), (2, 2));
+    assert!(
+        contracts.unexplained.is_empty(),
+        "{:?}",
+        contracts.unexplained
+    );
+
+    // A phone changed after the switch is a difference without a cause.
+    let id = switched[0].0;
+    let stored = store.vendor(id).unwrap().unwrap();
+    let mut changed = stored.vendor.clone();
+    changed.purchasing.phone = "5555-0199".to_owned();
+    store
+        .submit(WriteCommand::Vendors(VendorCommand::Edit {
+            id,
+            row_version: stored.row_version,
+            vendor: changed,
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let found = store.koha_footprint().unwrap();
+    let checked = koha_verify::vendors(&plan, &found);
+    assert_eq!(
+        checked.unexplained,
+        [("7".to_owned(), Unexplained::Field("phone"))]
+    );
+}
+
+#[test]
+fn verify_koha_explains_a_vendor_brought_before_task_11_2() {
+    let dump = format!("{PATRONS}\n{ACQUISITIONS}");
+    let plan = plan(dump.as_bytes(), date(2026, 12, 14), &TimeZone::UTC).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    switch_currencies(&store, &plan);
+    let id = switch_fitted(&store, &plan)[0].0;
+    // As a vendor of task 10.4 whose contacts came without the acquisitions fields.
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute(
+            "DELETE FROM vendor_contact_acquisitions WHERE vendor_id = ?1",
+            [id.0],
+        )
+        .unwrap();
+    let found = store.koha_footprint().unwrap();
+    let checked = koha_verify::vendors(&plan, &found);
+    assert!(checked.unexplained.is_empty(), "{:?}", checked.unexplained);
+    assert_eq!(
+        checked.explained.get(&Cause::ContactsKept),
+        Some(&vec!["7".to_owned()])
+    );
+}
+
+#[test]
+fn the_acquisitions_fields_koha_stored_on_the_oracle_switch_as_fitted() {
+    // Item 27 and test 26 of vendors.md: vendor 5 has every acquisitions column, three
+    // aliases, two payment method codes, contacts with the acquisitions flags and two
+    // contracts; vendor 6 a negative discount.
+    let plan = plan(
+        format!("{PATRONS}\n{ORACLE}").as_bytes(),
+        date(2026, 12, 14),
+        &TimeZone::UTC,
+    )
+    .unwrap();
+    let names = std::collections::BTreeMap::from([(
+        "REAL".to_owned(),
+        CurrencyCode::parse("BRL").unwrap(),
+    )]);
+    let (_, read) = plan.vendors_batch();
+    let fitted = &read.purchasing;
+    assert_eq!(fitted.aliases_left, 1, "the alias equal to the name");
+    assert_eq!(fitted.discounts_left, 1, "vendor 6's negative discount");
+    assert_eq!((fitted.gstreg, fitted.external_ids), (1, 1));
+    assert_eq!(read.acquisitions_primaries_left, 1, "Hel");
+    assert_eq!(
+        read.contracts.days_given, 1,
+        "the contract without an end day"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let (batch, _) = plan.currencies_batch(&names);
+    store
+        .submit(WriteCommand::Currencies(CurrencyCommand::MigrateKoha(
+            Box::new(batch),
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let switched = switch_fitted(&store, &plan);
+    let (id, _, written) = switched[3];
+    // `FICT` has no ISO code, so the currency switch left it out.
+    assert_eq!(written.currencies_left, 1);
+    assert_eq!(written.methods_added, 2);
+    assert_eq!(written.contracts_added, 2);
+    let vendor = store.vendor(id).unwrap().unwrap().vendor;
+    assert_eq!(vendor.name, "Distribuidora Ficticia");
+    let fields = &vendor.purchasing;
+    assert_eq!(fields.postal_address, "Caixa Postal 9");
+    assert_eq!(fields.physical_address, "Rua Dois, 20\nSala 3\nCentro");
+    assert_eq!(
+        (
+            fields.phone.as_str(),
+            fields.fax.as_str(),
+            fields.website.as_str()
+        ),
+        ("5555-0200", "5555-0201", "https://example.org/loja")
+    );
+    assert_eq!(
+        (fields.account_number.as_str(), fields.kind.as_str()),
+        ("C-778", "Distribuidora")
+    );
+    assert_eq!(
+        fields.list_currency,
+        Some(CurrencyCode::parse("BRL").unwrap())
+    );
+    assert_eq!(fields.invoice_currency, None);
+    assert!(fields.list_includes_tax && !fields.invoice_includes_tax);
+    assert_eq!(fields.tax_rate.map(TaxRate::ten_thousandths), Some(1_200));
+    assert_eq!(
+        fields.discount.map(Discount::ten_thousandths),
+        Some(125_000)
+    );
+    assert_eq!(fields.delivery_days, Some(15));
+    assert_eq!(fields.payment_methods, ["BACS", "Card"]);
+    assert_eq!(fields.other_names, ["Edicoes Serra", "Acao Cultural"]);
+    contacts_and_contracts_of_vendor_5(&store, &vendor, id);
+    let sebo = store.vendor(switched[4].0).unwrap().unwrap().vendor;
+    assert_eq!(
+        (sebo.purchasing.kind.as_str(), sebo.purchasing.discount),
+        ("Sebo", None)
+    );
+
+    // `verify-koha` finds every vendor and contract as item 25 fits them.
+    let found = store.koha_footprint().unwrap();
+    let vendors = koha_verify::vendors(&plan, &found);
+    assert_eq!((vendors.in_dump, vendors.arrived), (6, 5));
+    assert!(vendors.unexplained.is_empty(), "{:?}", vendors.unexplained);
+    let contracts = koha_verify::contracts(&plan, &found);
+    assert_eq!((contracts.in_dump, contracts.arrived), (2, 2));
+    assert!(
+        contracts.unexplained.is_empty(),
+        "{:?}",
+        contracts.unexplained
+    );
+}
+
+/// Vendor 5's contacts with their acquisitions flags and its contracts (item 27).
+fn contacts_and_contracts_of_vendor_5(store: &ElzevirStore, vendor: &Vendor, id: VendorId) {
+    let flags: Vec<(&str, bool, bool, bool)> = vendor
+        .contacts
+        .iter()
+        .map(|c| {
+            (
+                c.fax.as_str(),
+                c.orders,
+                c.acquisitions_claims,
+                c.acquisitions_primary,
+            )
+        })
+        .collect();
+    assert_eq!(
+        flags,
+        [("5555-0202", true, true, true), ("", false, false, false)]
+    );
+    let contracts: Vec<(String, String, String)> = store
+        .contracts(id)
+        .unwrap()
+        .into_iter()
+        .map(|c| {
+            (
+                c.contract.name,
+                c.contract.start.to_string(),
+                c.contract.end.to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        contracts,
+        [
+            (
+                "Sem fim".to_owned(),
+                "2026-01-01".to_owned(),
+                "2026-01-01".to_owned()
+            ),
+            (
+                "Periodicos 2027".to_owned(),
+                "2027-01-01".to_owned(),
+                "2027-12-31".to_owned()
+            ),
+        ]
+    );
 }

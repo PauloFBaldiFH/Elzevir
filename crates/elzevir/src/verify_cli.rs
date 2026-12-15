@@ -77,6 +77,8 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::Currencies => ("currencies", "currency"),
         Table::Budgets => ("budgets", "budget_period_id"),
         Table::Funds => ("funds", "budget_id"),
+        Table::Vendors => ("vendors", "id"),
+        Table::Contracts => ("vendor contracts", "contractnumber"),
     }
 }
 
@@ -117,6 +119,12 @@ fn cause(cause: &Cause) -> String {
             "a fund left out {}",
             crate::koha_budgets_cli::fund_leftover(*why)
         ),
+        Cause::VendorNameless => "a vendor without a name, left out".to_owned(),
+        Cause::ContactsKept => {
+            "contacts of a vendor brought before, kept without acquisitions fields".to_owned()
+        }
+        Cause::ContractWithoutDays => "a contract without a start or end day".to_owned(),
+        Cause::VendorLeftOut => "its vendor did not come".to_owned(),
     }
 }
 

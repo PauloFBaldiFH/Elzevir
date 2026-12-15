@@ -9,9 +9,12 @@
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::KohaVendor;
+use elzevir_app::koha_verify::FoundContract;
 use elzevir_app::vendors::{VendorId, VendorOutput, VendorSwitched};
+use elzevir_domain::acquisitions::contract::Contract;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::vendor::Vendor;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{CommandFailed, StoreError};
@@ -192,4 +195,66 @@ fn add_contracts(
         fitted.contracts_added += 1;
     }
     Ok(())
+}
+
+/// The vendors the switch brought, by Koha's `id`, for `verify-koha` (item 26).
+pub(crate) fn koha_vendors(
+    connection: &Connection,
+) -> Result<std::collections::BTreeMap<String, Vendor>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, v.id FROM koha_keys k JOIN vendors v ON v.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let keyed = statement
+        .query_map([VENDOR_KEY], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut vendors = std::collections::BTreeMap::new();
+    for (number, id) in keyed {
+        if let Some(stored) = crate::vendors::read_vendor(connection, VendorId(id))? {
+            vendors.insert(number, stored.vendor);
+        }
+    }
+    Ok(vendors)
+}
+
+/// The contracts the switch brought, by `contractnumber`, with their vendor's Koha `id`
+/// when it has one, for `verify-koha` (item 26).
+pub(crate) fn koha_contracts(
+    connection: &Connection,
+) -> Result<std::collections::BTreeMap<String, FoundContract>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, c.id, c.vendor_id, c.name, c.description, c.start_day, c.end_day,
+                (SELECT v.koha_key FROM koha_keys v WHERE v.kind = ?2 AND v.local_id = c.vendor_id)
+         FROM koha_keys k JOIN vendor_contracts c ON c.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let rows = statement
+        .query_map(params![CONTRACT_KEY, VENDOR_KEY], |row| {
+            let day = |index: usize| -> rusqlite::Result<jiff::civil::Date> {
+                let text: String = row.get(index)?;
+                text.parse().map_err(|error: jiff::Error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        index,
+                        rusqlite::types::Type::Text,
+                        error.into(),
+                    )
+                })
+            };
+            Ok((
+                row.get::<_, String>(0)?,
+                FoundContract {
+                    vendor: row.get(7)?,
+                    contract: Contract {
+                        name: row.get(3)?,
+                        description: row.get(4)?,
+                        start: day(5)?,
+                        end: day(6)?,
+                    },
+                },
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
 }
