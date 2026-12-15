@@ -5806,6 +5806,12 @@ order-line-error-unknown-currency = This currency is not offered. Choose another
 order-line-error-record-refused = The catalog refused this record. Check its fields and try again.
 order-line-error-unknown-suggestion = This suggestion no longer exists.
 order-line-error-suggestion-not-accepted = This suggestion is no longer accepted, so no line is ordered for it.
+order-line-error-fund-warned = This line takes its fund past its limits. Read the fund's warnings below, then save anyway or change the line.
+order-line-fund-warnings-title = The fund's warnings
+order-line-warning-over-available = This line costs more than the fund has left ({ $available }).
+order-line-warning-over-percent = With this line, the fund passes { $percent }% of what it was given.
+order-line-warning-over-amount = With this line, the fund passes its warning amount of { $amount }.
+order-line-save-anyway = Save anyway
 order-line-suggestions = Accepted suggestions
 order-line-suggestion-copies = { $count ->
     [one] { $count } copy

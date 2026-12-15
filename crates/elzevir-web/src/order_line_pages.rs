@@ -12,8 +12,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::baskets::{BasketId, StoredBasket};
 use elzevir_app::order_lines::{
-    FromSuggestion, LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError,
-    OrderLines, StoredLine,
+    FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
+    LineOutput, LinesError, OrderLines, StoredLine,
 };
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::suggestion_cost::CostChoices;
@@ -24,7 +24,7 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatus};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::acquisitions::totals::{FundWarning, PriceRounding};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
@@ -66,6 +66,11 @@ const MAX_FIELDS: usize = 40;
 /// `OrderPriceRounding`).
 fn rounding(state: &AppState) -> PriceRounding {
     state.inner.config.fund_values.rounding
+}
+
+/// Whether the library sums its funds with tax (budgets.md, item 19).
+fn include_tax(state: &AppState) -> bool {
+    state.inner.config.fund_values.include_tax
 }
 
 /// Where line `id`'s page is.
@@ -169,11 +174,17 @@ fn may_change(opened: &Opened, basket: &StoredBasket) -> bool {
 struct Refusal {
     field: &'static str,
     key: &'static str,
+    /// The fund's warnings, which staff may confirm (item 17).
+    warned: Option<FundWarned>,
 }
 
 impl Refusal {
     const fn new(field: &'static str, key: &'static str) -> Self {
-        Self { field, key }
+        Self {
+            field,
+            key,
+            warned: None,
+        }
     }
 }
 
@@ -187,6 +198,12 @@ impl From<LineChangeRefusal> for Refusal {
             | LineChangeRefusal::FundNotYours
             | LineChangeRefusal::FundClosed => "fund",
             LineChangeRefusal::UnknownCurrency => "currency",
+            LineChangeRefusal::FundWarned(warned) => {
+                return Self {
+                    warned: Some(warned),
+                    ..Self::new("fund", refusal.message_key())
+                };
+            }
             _ => "",
         };
         Self::new(field, refusal.message_key())
@@ -195,6 +212,10 @@ impl From<LineChangeRefusal> for Refusal {
 
 /// The line form as posted, field by field.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a separate posted checkbox or button, read as sent"
+)]
 struct Posted {
     csrf: String,
     row_version: Option<i64>,
@@ -218,6 +239,8 @@ struct Posted {
     new_record: bool,
     /// Whether the staff member chose "Create anyway" over the records it may repeat.
     confirmed: bool,
+    /// Whether the staff member chose "Save anyway" over the fund's warnings (item 17).
+    fund_confirmed: bool,
 }
 
 /// `text` as an amount; empty is `None`.
@@ -268,6 +291,10 @@ impl Posted {
                 }
                 "confirmed" => {
                     posted.confirmed = true;
+                    continue;
+                }
+                "fund_confirmed" => {
+                    posted.fund_confirmed = true;
                     continue;
                 }
                 "csrf" => &mut posted.csrf,
@@ -349,7 +376,7 @@ impl Posted {
     ///
     /// # Errors
     /// The first field the form could not read.
-    fn order(&self, mark: DecimalMark) -> Result<LineOrder, Refusal> {
+    fn order(&self, mark: DecimalMark, include_tax: bool) -> Result<LineOrder, Refusal> {
         let fund = self
             .fund
             .trim()
@@ -383,6 +410,11 @@ impl Posted {
         Ok(LineOrder {
             fund: FundId(fund),
             currency,
+            fund_check: if self.fund_confirmed {
+                FundCheck::Confirmed
+            } else {
+                FundCheck::Warn { include_tax }
+            },
             terms: LineDraft {
                 quantity,
                 list_price,
@@ -451,6 +483,29 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
         refused_field: String::new(),
         record_inputs: posted.new_record.then(|| posted.typed.inputs(t)),
         duplicates: Vec::new(),
+        confirmed: posted.confirmed,
+        fund_warnings: Vec::new(),
+    }
+}
+
+/// What a fund's warning says when a line is saved (item 17; budgets.md, item 16).
+fn warning_text(t: &I18n, warning: FundWarning) -> String {
+    match warning {
+        FundWarning::OverAvailable { available } => t.get_with(
+            "order-line-warning-over-available",
+            "available",
+            &balance_text(t, available),
+        ),
+        FundWarning::OverPercent { percent } => t.get_with(
+            "order-line-warning-over-percent",
+            "percent",
+            &scaled_text(percent.hundredths(), 2, decimal_mark(t)),
+        ),
+        FundWarning::OverAmount { amount } => t.get_with(
+            "order-line-warning-over-amount",
+            "amount",
+            &amount_text(t, amount),
+        ),
     }
 }
 
@@ -579,10 +634,15 @@ async fn line_page(
         }
         form
     });
+    // The fund's warnings ask for a choice; nothing in the form is wrong.
+    let warned = refusal.and_then(|refusal| refusal.warned);
     if let Some(refusal) = refusal {
         notices.push(refused(t.get(refusal.key)));
         if let Some(form) = form.as_mut() {
             refusal.field.clone_into(&mut form.refused_field);
+            if let Some(warned) = warned {
+                form.fund_warnings = warned.each().map(|w| warning_text(t, w)).collect();
+            }
         }
     }
     if !changes {
@@ -615,7 +675,7 @@ async fn line_page(
         form,
         remove,
     });
-    if refusal && response.status() == StatusCode::OK {
+    if refusal && warned.is_none() && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     response
@@ -854,7 +914,7 @@ async fn add_with_record(
     let mut found = Vec::new();
     let refusal = match (
         posted.typed.short().record(),
-        posted.order(decimal_mark(&state.inner.i18n)),
+        posted.order(decimal_mark(&state.inner.i18n), include_tax(state)),
     ) {
         (Err(errors), _) => errors
             .first()
@@ -1001,7 +1061,7 @@ pub(crate) async fn add(
         Ok(title) => title,
         Err(response) => return *response,
     };
-    let refusal = match posted.order(decimal_mark(&state.inner.i18n)) {
+    let refusal = match posted.order(decimal_mark(&state.inner.i18n), include_tax(&state)) {
         Ok(order) => {
             let command = LineCommand::Add {
                 basket: basket.id,
@@ -1115,7 +1175,7 @@ pub(crate) async fn save(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let id = LineId(id);
-    let refusal = match posted.order(decimal_mark(&state.inner.i18n)) {
+    let refusal = match posted.order(decimal_mark(&state.inner.i18n), include_tax(&state)) {
         Ok(order) => {
             let command = LineCommand::Edit {
                 id,
@@ -1255,7 +1315,7 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!((posted.row_version, posted.record), (Some(2), Some(9)));
-        let order = posted.order(DecimalMark::Comma).unwrap();
+        let order = posted.order(DecimalMark::Comma, true).unwrap();
         assert_eq!(order.fund, FundId(4));
         assert_eq!(order.currency, Some(CurrencyCode::parse("USD").unwrap()));
         let terms = &order.terms;
@@ -1278,12 +1338,12 @@ mod tests {
             quantity: "1".to_owned(),
             ..Posted::default()
         };
-        let order = blank.order(DecimalMark::Point).unwrap();
+        let order = blank.order(DecimalMark::Point, true).unwrap();
         assert_eq!(order.terms.list_price, Amount::ZERO);
         assert_eq!(order.terms.discount, Discount::ZERO);
         assert_eq!(order.terms.tax_rate, TaxRate::ZERO);
         assert_eq!(order.currency, None);
-        let field = |posted: Posted| posted.order(DecimalMark::Point).unwrap_err().field;
+        let field = |posted: Posted| posted.order(DecimalMark::Point, true).unwrap_err().field;
         assert_eq!(
             field(Posted {
                 fund: String::new(),
@@ -1365,11 +1425,11 @@ mod tests {
             delivery_on: "2027-05-06".to_owned(),
             ..Posted::default()
         };
-        let order = posted.order(decimal_mark(&t)).unwrap();
+        let order = posted.order(decimal_mark(&t), true).unwrap();
         let terms = order.terms.clone().checked(false).unwrap();
         let shown = |line: &StoredLine| Posted::of(&t, line);
         let line = stored_for(order.fund, terms);
-        let again = shown(&line).order(decimal_mark(&t)).unwrap();
+        let again = shown(&line).order(decimal_mark(&t), true).unwrap();
         assert_eq!(again.terms.checked(false).unwrap(), line.terms);
     }
 

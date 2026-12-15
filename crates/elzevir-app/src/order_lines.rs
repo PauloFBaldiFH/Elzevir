@@ -14,7 +14,7 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{
     LineDraft, LinePrices, LineRefusal, LineStatus, LineTerms,
 };
-use elzevir_domain::acquisitions::totals::{LineCost, PriceRounding};
+use elzevir_domain::acquisitions::totals::{FundWarning, LineCost, PriceRounding};
 use elzevir_domain::catalog::InstanceId;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -41,6 +41,52 @@ pub struct LineOrder {
     pub currency: Option<CurrencyCode>,
     /// The terms.
     pub terms: LineDraft,
+    /// Whether the writer first warns about the fund's limits (item 17).
+    #[serde(default)]
+    pub fund_check: FundCheck,
+}
+
+/// Whether the writer warns before saving a line that takes its fund past what it has
+/// left or past its warning thresholds (item 17; Koha: `addorder.pl`,
+/// `confirm_budget_exceeding`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FundCheck {
+    /// Saves without warning: staff saw the warning and confirmed, or nothing asks.
+    #[default]
+    Confirmed,
+    /// Refuses with the warnings, summing the fund with tax or without it
+    /// (docs/specs/acquisitions/budgets.md, item 19).
+    Warn {
+        /// Whether the fund's sums include tax.
+        include_tax: bool,
+    },
+}
+
+/// The warnings of a line's fund, at most two: costing more than is left gives that one
+/// alone; otherwise the percentage, the amount or both (budgets.md, item 16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FundWarned {
+    /// The first warning.
+    pub first: FundWarning,
+    /// The second, when both thresholds are passed.
+    pub second: Option<FundWarning>,
+}
+
+impl FundWarned {
+    /// The warnings of `warnings`, or `None` when there are none.
+    #[must_use]
+    pub fn of(warnings: &[FundWarning]) -> Option<Self> {
+        let (first, rest) = warnings.split_first()?;
+        Some(Self {
+            first: *first,
+            second: rest.first().copied(),
+        })
+    }
+
+    /// Each warning, in order.
+    pub fn each(self) -> impl Iterator<Item = FundWarning> {
+        std::iter::once(self.first).chain(self.second)
+    }
 }
 
 /// The accepted purchase suggestion a new line is ordered for (item 14).
@@ -178,6 +224,9 @@ pub enum LineChangeRefusal {
     /// No record has this number.
     #[error("there is no record {}", .0.0)]
     UnknownInstance(InstanceId),
+    /// The line takes its fund past its limits, and staff have not confirmed (item 17).
+    #[error("the line takes its fund past its limits")]
+    FundWarned(FundWarned),
     /// The catalog refused the new record (item 12).
     #[error("the new record was refused")]
     RecordRefused,
@@ -215,6 +264,7 @@ impl LineChangeRefusal {
             Self::NotNew => "order-line-error-not-new",
             Self::UnknownInstance(_) => "order-line-error-unknown-record",
             Self::RecordRefused => "order-line-error-record-refused",
+            Self::FundWarned(_) => "order-line-error-fund-warned",
             Self::UnknownSuggestion(_) => "order-line-error-unknown-suggestion",
             Self::SuggestionNotAccepted => "order-line-error-suggestion-not-accepted",
             Self::UnknownFund(_) => "order-line-error-unknown-fund",
