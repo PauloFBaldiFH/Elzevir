@@ -10,6 +10,7 @@ use elzevir_app::routing_lists::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::routing::{RoutingRefusal, kept_note, moved, removed, with_added};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -233,6 +234,35 @@ impl RoutingLists for ElzevirStore {
     fn routing_list(&self, subscription: SubscriptionId) -> Result<RoutingList, RoutingListsError> {
         self.readers()
             .read(|connection| read_list(connection, subscription))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn slip_branch(
+        &self,
+        subscription: SubscriptionId,
+    ) -> Result<Option<BranchId>, RoutingListsError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .query_row(
+                        // A record with a subscription is a serial to Koha, whose
+                        // `search_ordered` sorts its Items by their issue's published
+                        // date; an Item of no issue, or of an undated one, comes first
+                        // (MySQL sorts NULL first), and the Item's number breaks ties.
+                        "SELECT coalesce(
+                             (SELECT i.holding_branch FROM items i
+                              LEFT JOIN serial_items si ON si.item_id = i.id
+                              LEFT JOIN serial_issues si2 ON si2.id = si.issue_id
+                              WHERE i.instance_id = s.instance_id
+                              ORDER BY si2.published IS NOT NULL, si2.published, i.id
+                              LIMIT 1),
+                             s.branch_id)
+                         FROM subscriptions s WHERE s.id = ?1",
+                        [subscription.0],
+                        |row| row.get(0).map(BranchId),
+                    )
+                    .optional()
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

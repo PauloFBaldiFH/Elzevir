@@ -1677,6 +1677,11 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
   .topbar, .print-hide { display: none; }
   .printed-notice { border: 0; break-after: page; }
 }
+/* Routing slip (docs/specs/serials/routing-lists.md, item 12): a table to fill by hand. */
+.routing-slip-lines { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+.routing-slip-lines th, .routing-slip-lines td { border: 1px solid var(--elzevir-color-border-strong); padding: 10px 8px; text-align: left; }
+.routing-slip-lines td:last-child { width: 30%; }
+.routing-slip-note { white-space: pre-line; }
 /* Holds to pull (docs/specs/circulation/holds-to-pull.md, items 7 and 8). */
 main:has(.pull-list) { max-width: 68rem; }
 .pull-list { padding: 8px 0 64px; }

@@ -184,6 +184,22 @@ pub trait RoutingLists: Send + Sync {
     /// [`RoutingListsError::Unavailable`] when storage fails.
     fn routing_list(&self, subscription: SubscriptionId) -> Result<RoutingList, RoutingListsError>;
 
+    /// The branch a routing slip of `subscription` names: the holding branch of its
+    /// record's first Item, in the order of the issues the Items belong to, or the
+    /// subscription's branch when the record has none (item 12); `None` when there is no
+    /// such subscription.
+    ///
+    /// Koha: `serials/routing-preview.pl` (the first of `$biblio->items->search_ordered`,
+    /// which for a serial sorts by `serialid.publisheddate`, else the subscription's
+    /// `branchcode`).
+    ///
+    /// # Errors
+    /// [`RoutingListsError::Unavailable`] when storage fails.
+    fn slip_branch(
+        &self,
+        subscription: SubscriptionId,
+    ) -> Result<Option<elzevir_domain::catalog::BranchId>, RoutingListsError>;
+
     /// Sends `command` as `staff` (items 2 to 5).
     ///
     /// # Errors

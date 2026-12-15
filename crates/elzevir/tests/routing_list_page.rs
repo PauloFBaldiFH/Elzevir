@@ -562,3 +562,82 @@ fn the_page_needs_the_permission_and_the_setting() {
     assert_status(&subscription, 200);
     assert!(!subscription.contains(ROUTING), "{subscription}");
 }
+
+#[test]
+fn staff_print_a_routing_slip_for_an_arrived_or_missing_issue() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO serial_issues (id, subscription_id, status, planned, published,
+                                        value_x, value_y, value_z, number)
+                 VALUES (10, 1, 'arrived', '2026-02-15', '2026-02-15', 2, 0, 0, 'n. 2'),
+                        (11, 1, 'missing_lost', '2026-03-15', '2026-03-15', 3, 0, 0, 'n. 3'),
+                        (12, 1, 'late', '2026-04-15', '2026-04-15', 4, 0, 0, 'n. 4');
+             INSERT INTO contents (kind, title, body, audience, place, branch_id, updated_at)
+                 VALUES ('block', 'Prazo', 'Pass it on within two days.', 'staff',
+                         'staff_routing_slip', NULL, 0),
+                        ('block', 'Central', 'Return it to the Central desk.', 'staff',
+                         'staff_routing_slip', 1, 0),
+                        ('block', 'Norte', 'Return it to the Norte desk.', 'staff',
+                         'staff_routing_slip', 2, 0);",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "circulacao");
+    let token = three_on_the_list(address, &session);
+    let note = [
+        ("csrf", token.as_str()),
+        ("row_version", "1"),
+        ("nota", "Sign and pass on."),
+        ("acao", "salvar"),
+    ];
+    assert_status(&post(address, &session, ROUTING, &note), 303);
+
+    // The page offers the arrived and missing issues, newest published first.
+    let page = get(address, &session, ROUTING);
+    let missing = page
+        .find("<option value=\"11\">n. 3 (2026-03-15)</option>")
+        .unwrap();
+    let arrived = page
+        .find("<option value=\"10\">n. 2 (2026-02-15)</option>")
+        .unwrap();
+    assert!(missing < arrived, "{page}");
+    assert!(!page.contains("n. 4"), "{page}");
+
+    let slip = get(address, &session, &format!("{ROUTING}/guia?fasciculo=10"));
+    assert_status(&slip, 200);
+    assert!(
+        slip.contains("<h1>Routing slip for Revista Fictícia de Letras</h1>"),
+        "{slip}"
+    );
+    // No Item: the subscription's branch.
+    assert!(
+        slip.contains("<p class=\"routing-slip-branch\">Central</p>"),
+        "{slip}"
+    );
+    assert!(slip.contains("<dd>n. 2 (2026-02-15)</dd>"), "{slip}");
+    let names: Vec<usize> = ["Lia Fictícia", "Rui Inventada", "Eva Imaginária"]
+        .iter()
+        .map(|name| {
+            slip.find(&format!("<tr><td>{name}</td><td></td></tr>"))
+                .unwrap()
+        })
+        .collect();
+    assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "{slip}");
+    let every = slip.find("Pass it on within two days.").unwrap();
+    let central = slip.find("Return it to the Central desk.").unwrap();
+    let note = slip.find("Sign and pass on.").unwrap();
+    assert!(every < note && central < note, "{slip}");
+    assert!(!slip.contains("Norte desk"), "{slip}");
+
+    for wrong in ["12", "99", "x"] {
+        let path = format!("{ROUTING}/guia?fasciculo={wrong}");
+        assert_status(&get(address, &session, &path), 404);
+    }
+    assert_status(&get(address, &session, &format!("{ROUTING}/guia")), 404);
+    let editor = sign_in(address, "editor");
+    let path = format!("{ROUTING}/guia?fasciculo=10");
+    assert_status(&get(address, &editor, &path), 403);
+}

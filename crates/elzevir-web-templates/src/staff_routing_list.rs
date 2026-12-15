@@ -47,4 +47,39 @@ pub struct StaffRoutingList<'a> {
     pub cards: String,
     /// Whether "Delete the list" asks to confirm.
     pub confirm_delete: bool,
+    /// The slip's address and the issues it may be printed for, newest first (item 11).
+    pub slip: (String, Vec<SlipIssue>),
+}
+
+/// An issue the routing slip may be printed for (item 11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlipIssue {
+    /// The issue's number, sent as `fasciculo`.
+    pub id: i64,
+    /// "number (published date)".
+    pub label: String,
+}
+
+/// The routing slip of one issue, made for printing (item 12).
+#[derive(Template)]
+#[template(path = "staff_routing_slip.html")]
+pub struct StaffRoutingSlip<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// "Routing slip for {title}".
+    pub heading: String,
+    /// The routing list page.
+    pub back: String,
+    /// The branch's name.
+    pub branch: String,
+    /// The subscription's title.
+    pub title: String,
+    /// "number (published date)".
+    pub issue: String,
+    /// The patrons' names, in list order.
+    pub names: Vec<String>,
+    /// The library's routing slip blocks, as safe HTML (item 13).
+    pub blocks: Vec<String>,
+    /// The list's note.
+    pub note: Option<String>,
 }

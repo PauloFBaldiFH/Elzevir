@@ -38,13 +38,13 @@ A routing list says who reads a subscription's issues, and in which order: each 
 11. **Which issue.** The slip is for one issue: staff choose among the subscription's arrived and missing issues, newest published first (Koha's `GetLatestSerials` in `routing.pl`). The slip names the issue as Koha's does: its number and, in brackets, its published date.
 12. **What it prints** (`/equipe/periodicos/assinaturas/{id}/circulacao/guia?fasciculo={issue}`, Koha's `routing-preview-slip.tt`), as a page made for printing:
     - "Routing slip for {title}" as the heading;
-    - the branch's name: the holding branch of the record's first Item, or the subscription's branch when the record has no Item (Koha's `routing-preview.pl`);
+    - the branch's name: the holding branch of the record's first Item, or the subscription's branch when the record has no Item (Koha's `routing-preview.pl`). Items are taken in the order of Koha's `search_ordered` for a serial: by the published date of the issue each belongs to, an Item of no issue or of an undated issue first, then by Item number (Koha's next key, `enumchron`, is left out; the proof of item 23 checks the branch);
     - the title and the issue;
     - a table with the patrons' names in list order and an empty "Date due" column to fill by hand;
     - the library's routing slip blocks (item 13), then the list's note.
 
     A list without patrons prints the slip with an empty table, as Koha's.
-13. **The library's text.** A new place for blocks, **routing slip** (Koha's `RoutingListNote`), joins those of [appearance](../interface/appearance.md), item 10. Its blocks belong to the staff interface. The slip shows the blocks of the staff member's branch and those of every branch, as Koha picks `RoutingListNote` by the signed-in staff member's branch.
+13. **The library's text.** A new place for blocks, **routing slip** (Koha's `RoutingListNote`), joins those of [appearance](../interface/appearance.md), item 10. Its blocks belong to the staff interface and are written in Markdown. The slip shows the blocks for every branch and those of the slip's branch (item 12). Koha picks `RoutingListNote` by the signed-in staff member's branch; Elzevir's staff sign in without a branch, so the slip's own branch stands for it. Migration 194 rebuilds `contents` to take the place `staff_routing_slip`, keeping the former names and history of pages.
 
 ## 4. Holds from the list (10.7c)
 
@@ -79,6 +79,7 @@ A routing list says who reads a subscription's issues, and in which order: each 
 
 - **One note per subscription** (item 5), where Koha writes it on each issue.
 - **The slip needs the routing permission** (item 6), where Koha shows it to any serials staff.
+- **The routing slip blocks follow the slip's branch** (item 13), where Koha follows the signed-in staff member's branch, which Elzevir does not have.
 - **Anonymizing removes the patron from every list, and merging moves their places** (item 19), where Koha keeps the places until the patron is deleted, and loses them on a merge.
 - **A card number that names no patron is reported** (item 2), where Koha's page only adds patrons chosen in its search.
 

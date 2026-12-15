@@ -38,6 +38,13 @@
     <a href="{{ action }}">{{ t.get("subscription-form-cancel") }}</a>{% else %}{% if row_version > 0 %}<button type="submit" class="quiet danger" name="acao" value="apagar" formnovalidate>{{ t.get("routing-list-delete") }}</button>{% endif %}{% endif %}
   </div>
 </form>
+<form method="get" action="{{ slip.0 }}" class="routing-list-slip">
+  {% if slip.1.is_empty() %}<p class="muted">{{ t.get("routing-list-no-issue") }}</p>{% else %}<div class="subscription-field">
+    <label for="routing-issue">{{ t.get("routing-list-slip-issue") }}</label>
+    <select id="routing-issue" name="fasciculo">{% for issue in slip.1 %}<option value="{{ issue.id }}">{{ issue.label }}</option>{% endfor %}</select>
+  </div>
+  <div class="form-actions"><button type="submit">{{ t.get("routing-list-print-slip") }}</button></div>{% endif %}
+</form>
 <form method="post" action="{{ action }}" class="routing-list-add">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ row_version }}">

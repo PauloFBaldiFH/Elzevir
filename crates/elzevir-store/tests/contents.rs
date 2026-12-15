@@ -351,6 +351,39 @@ fn a_block_shows_only_in_its_place_with_its_place_s_branches() {
 }
 
 #[test]
+fn the_routing_slip_shows_the_blocks_for_every_branch_and_the_slip_s_branch() {
+    let (_dir, store, _db) = institution();
+    let central = branch(&store, "Biblioteca Central");
+    let district = branch(&store, "Biblioteca do Bairro");
+    let block = |title, branch| {
+        let mut block = draft(title, ContentDates::Block(BlockPlace::RoutingSlip));
+        block.branch = branch;
+        block
+    };
+    let every = create(&store, block("Prazo", None)).unwrap();
+    create(&store, block("Central", Some(central))).unwrap();
+    create(&store, block("Bairro", Some(district))).unwrap();
+    let titles_of = |branch| -> Vec<String> {
+        store
+            .branch_blocks(BlockPlace::RoutingSlip, branch)
+            .unwrap()
+            .into_iter()
+            .map(|content| content.draft.title.as_str().to_owned())
+            .collect()
+    };
+    assert_eq!(titles_of(central), ["Prazo", "Central"]);
+    assert_eq!(titles_of(district), ["Prazo", "Bairro"]);
+    // Read without a branch, the place shows only the blocks for every branch.
+    assert_eq!(
+        block_titles(&store, BlockPlace::RoutingSlip, None),
+        ["Prazo"]
+    );
+    // The slip belongs to the staff interface, whatever the form sent.
+    let stored = store.content(every).unwrap().unwrap();
+    assert_eq!(stored.draft.audience, ContentAudience::Staff);
+}
+
+#[test]
 fn the_database_refuses_a_block_without_its_place_or_on_the_wrong_side() {
     let (_dir, _store, db) = institution();
     for (kind, audience, place) in [
@@ -359,6 +392,7 @@ fn the_database_refuses_a_block_without_its_place_or_on_the_wrong_side() {
         ("block", "opac", Some("staff_home")),
         ("block", "both", Some("opac_footer")),
         ("block", "opac", Some("sidebar")),
+        ("block", "opac", Some("staff_routing_slip")),
     ] {
         let inserted = db.execute(
             "INSERT INTO contents (kind, title, body, audience, place, updated_at)
