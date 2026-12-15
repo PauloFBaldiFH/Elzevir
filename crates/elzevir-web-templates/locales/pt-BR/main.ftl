@@ -2930,6 +2930,7 @@ opac-not-found-title = Registro não encontrado
 opac-not-found-back = Voltar ao catálogo
 item-status-available = Disponível
 item-status-not-for-loan = Não circula
+item-status-on-order = Encomendado
 item-status-damaged = Danificado
 item-status-lost = Perdido
 item-status-withdrawn = Retirado
@@ -5947,9 +5948,15 @@ order-line-warning-over-available = Esta linha custa mais do que resta no fundo 
 order-line-warning-over-percent = Com esta linha, o fundo passa de { $percent }% do que recebeu.
 order-line-warning-over-amount = Com esta linha, o fundo passa do valor de alerta de { $amount }.
 order-line-save-anyway = Salvar mesmo assim
+order-line-items-title = Exemplares criados com a linha
+order-line-items-hint = A cesta cria os exemplares no pedido: um por exemplar encomendado, com a situação "encomendado" até o recebimento, cada um com estes campos.
+order-line-items-made = { $count ->
+    [one] Esta linha criou 1 exemplar.
+   *[other] Esta linha criou { $count } exemplares.
+}
 order-line-items-missing = Esta cesta cria os exemplares no pedido: preencha os campos dos exemplares.
 order-line-items-not-now = Esta cesta não cria exemplares no pedido, então a linha não leva campos de exemplares.
-order-line-items-below = A linha já criou { $items } exemplares: não pode encomendar menos.
+order-line-items-below = A linha já criou mais exemplares do que isso: não pode encomendar menos.
 order-line-items-barcode-taken = Outro exemplar tem este código de barras.
 order-line-items-kept = Um exemplar desta linha não pode ser excluído, então a linha fica.
 order-line-suggestions = Sugestões aceitas

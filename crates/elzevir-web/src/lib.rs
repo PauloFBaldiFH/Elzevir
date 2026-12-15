@@ -115,6 +115,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
+mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
 mod own_list_adding;

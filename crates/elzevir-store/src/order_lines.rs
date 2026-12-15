@@ -603,7 +603,7 @@ const SELECT_LINE: &str = "SELECT l.id, l.row_version, l.basket_id, l.instance_i
          l.retail_tax_excluded, l.estimated_tax_included, l.estimated_tax_excluded,
          l.unit_tax_included, l.unit_tax_excluded, l.tax_value, l.uncertain, l.note,
          l.vendor_note, l.delivery_on, l.status, l.received, l.creator_id, l.created_on,
-         f.code
+         f.code, (SELECT count(*) FROM order_line_items o WHERE o.line_id = l.id)
      FROM order_lines l
      JOIN funds f ON f.id = l.fund_id
      LEFT JOIN instances i ON i.id = l.instance_id
@@ -672,6 +672,7 @@ fn line_row(row: &Row<'_>) -> Result<StoredLine, rusqlite::Error> {
         received: row.get(31)?,
         creator: row.get::<_, Option<i64>>(32)?.map(StaffId),
         created_on: day(row, 33)?,
+        items: row.get(35)?,
     })
 }
 

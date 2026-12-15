@@ -249,6 +249,7 @@ opac-not-found-back = Back to the catalog
 ## Item status
 item-status-available = Available
 item-status-not-for-loan = Not for loan
+item-status-on-order = On order
 item-status-damaged = Damaged
 item-status-lost = Lost
 item-status-withdrawn = Withdrawn
@@ -5951,9 +5952,15 @@ order-line-warning-over-available = This line costs more than the fund has left 
 order-line-warning-over-percent = With this line, the fund passes { $percent }% of what it was given.
 order-line-warning-over-amount = With this line, the fund passes its warning amount of { $amount }.
 order-line-save-anyway = Save anyway
+order-line-items-title = Items made with the line
+order-line-items-hint = The basket makes its Items when ordering: one per copy, on order until received, each with these fields.
+order-line-items-made = { $count ->
+    [one] This line made 1 Item.
+   *[other] This line made { $count } Items.
+}
 order-line-items-missing = This basket makes its Items when ordering: fill in the Items' fields.
 order-line-items-not-now = This basket does not make Items when ordering, so the line takes no Items' fields.
-order-line-items-below = The line already made { $items } Items: it cannot order fewer copies.
+order-line-items-below = The line already made more Items than that: it cannot order fewer copies.
 order-line-items-barcode-taken = Another Item has this barcode.
 order-line-items-kept = An Item of this line cannot be deleted, so the line stays.
 order-line-suggestions = Accepted suggestions

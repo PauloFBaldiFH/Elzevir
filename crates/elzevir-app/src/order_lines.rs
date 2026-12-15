@@ -332,6 +332,8 @@ pub struct StoredLine {
     pub creator: Option<StaffId>,
     /// The day it was created (Koha: `entrydate`).
     pub created_on: Date,
+    /// How many Items it made on ordering (item 18).
+    pub items: u16,
 }
 
 /// An order line as its fund's totals read it (docs/specs/acquisitions/budgets.md,

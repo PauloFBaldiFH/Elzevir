@@ -42,6 +42,7 @@
     <label class="currency-field vendor-notes-field"><span>{{ t.get("order-line-vendor-note") }}</span><textarea name="vendor_note" rows="3" maxlength="2000"{% if form.refused("vendor_note") %} aria-invalid="true"{% endif %}>{{ form.vendor_note }}</textarea></label>
   </div>
   <p class="form-hint">{{ t.get("order-line-prices-hint") }}</p>
+  {% if let Some(items) = form.items %}{% include "staff_order_line_items.html" %}{% endif %}
   {% if form.confirmed %}<input type="hidden" name="confirmed" value="1">{% endif %}
   {% if !form.duplicates.is_empty() %}
   <section class="order-record-duplicates" role="alert" aria-labelledby="order-record-duplicates-title">
