@@ -266,6 +266,10 @@ pub struct WebConfig {
     /// When the Items of a basket that names no moment are made
     /// (docs/specs/acquisitions/orders.md, item 3; Koha: `AcqCreateItem`).
     pub items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// Which fields and subfields of a MARC file's records give their lines and Items
+    /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
+    /// `MarcItemFieldsToOrder`).
+    pub marc_order: elzevir_app::order_file::MarcOrderMapping,
     /// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
     /// item 27; Koha: `BorrowerRenewalPeriodBase`).
     pub enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
@@ -314,6 +318,7 @@ impl Default for WebConfig {
             record_local_use: false,
             fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
             items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
+            marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             list_sharing: None,
