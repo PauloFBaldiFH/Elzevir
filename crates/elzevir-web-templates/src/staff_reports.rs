@@ -108,11 +108,13 @@ pub struct ReportTemplates<'a> {
     pub branches: Vec<(i64, String)>,
     /// Whether the operator may open circulation and patron templates.
     pub circulation: bool,
+    /// Whether the operator has a current desk assignment for block reports.
+    pub editable_circulation: bool,
     /// Whether the operator may open SQL templates.
     pub can_sql: bool,
 }
 
-/// Staff inventory report designer.
+/// Staff report designer.
 #[derive(Template)]
 #[template(path = "report_studio.html")]
 pub struct ReportStudio<'a> {
@@ -120,6 +122,8 @@ pub struct ReportStudio<'a> {
     pub source: &'static str,
     /// Published analytical sources for the SQL editor hint.
     pub sql_sources: String,
+    /// Local date bounds for assigned branch totals.
+    pub period: Option<(String, String)>,
     /// Block version used by this source dictionary.
     pub source_version: u8,
     /// Field used to initialize comparisons and group the full count.
@@ -181,7 +185,7 @@ pub struct ReportStudio<'a> {
     /// Line, column, and textarea caret offset of an unsupported SQL construct.
     pub sql_position: Option<(usize, usize, usize)>,
     /// Generated query of the successful block run.
-    pub generated: Option<&'a str>,
+    pub generated: Option<String>,
     /// Navigation for the displayed inventory result.
     pub scope: StudioScope,
     /// Matching entities by binary dimension from one full inventory snapshot.

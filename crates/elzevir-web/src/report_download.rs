@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Downloads of the same bounded inventory preview as the Staff results table.
+//! Downloads of the same bounded report preview as the Staff results table.
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -37,7 +37,7 @@ impl Delimited {
     }
 }
 
-pub(super) fn download(format: &str, preview: &Preview, csv: Delimited) -> Response {
+pub(super) fn download(source: &str, format: &str, preview: &Preview, csv: Delimited) -> Response {
     let (mime, body) = match format {
         "ods" | "xlsx" => {
             let (kind, mime) = if format == "ods" { (Format::Ods, "application/vnd.oasis.opendocument.spreadsheet") }
@@ -59,7 +59,7 @@ pub(super) fn download(format: &str, preview: &Preview, csv: Delimited) -> Respo
             (header::CACHE_CONTROL, "no-store".to_owned()),
             (
                 header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"inventory-preview.{format}\""),
+                format!("attachment; filename=\"{source}-preview.{format}\""),
             ),
         ],
         body,

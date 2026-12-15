@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Versioned inventory definitions for transfer between staff libraries.
+//! Versioned report definitions for transfer between staff libraries.
 
 use std::sync::Arc;
 
@@ -135,7 +135,11 @@ pub(super) async fn import(
     };
     match file.definition {
         Body::Blocks(blocks) => {
-            if blocks.sql().is_none() {
+            if blocks.circulation_sql().is_some() {
+                if let Err(status) = super::circulation_access(&state, &account).await {
+                    return status.into_response();
+                }
+            } else if blocks.sql().is_none() {
                 return invalid(StatusCode::UNPROCESSABLE_ENTITY);
             }
             let Ok(body) = serde_json::to_string(&blocks) else {

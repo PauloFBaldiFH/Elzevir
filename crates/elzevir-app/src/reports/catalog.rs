@@ -58,11 +58,11 @@ pub struct CountMeasure<Row> {
 /// Published circulation measures in presentation order.
 pub const CIRCULATION_MEASURES: [CountMeasure<CirculationRow>; 2] = [
     CountMeasure {
-        label: "reports-checkouts",
+        label: Field::Checkouts.dictionary_entry().1,
         value: |d| d.checkouts,
     },
     CountMeasure {
-        label: "reports-returns",
+        label: Field::Returns.dictionary_entry().1,
         value: |d| d.returns,
     },
 ];
@@ -70,15 +70,15 @@ pub const CIRCULATION_MEASURES: [CountMeasure<CirculationRow>; 2] = [
 /// Institutional circulation measures, including uses that have no patron.
 pub const BRANCH_CIRCULATION_MEASURES: [CountMeasure<super::CirculationLine>; 3] = [
     CountMeasure {
-        label: "reports-checkouts",
+        label: Field::Checkouts.dictionary_entry().1,
         value: |line| line.checkouts,
     },
     CountMeasure {
-        label: "reports-returns",
+        label: Field::Returns.dictionary_entry().1,
         value: |line| line.returns,
     },
     CountMeasure {
-        label: "reports-local-uses",
+        label: Field::LocalUses.dictionary_entry().1,
         value: |line| line.local_uses,
     },
 ];
@@ -97,6 +97,86 @@ pub const PATRON_MEASURES: [CountMeasure<super::PatronsLine>; 2] = [
 
 /// Public name of the isolated Item projection.
 pub const INVENTORY_SOURCE: &str = "inventory_v1";
+
+/// Block definitions for scoped operational aggregates use a separate version.
+pub const CIRCULATION_VERSION: u8 = 101;
+
+/// Only inventory sources can be selected in handwritten SQL.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockSource {
+    /// Institution-wide catalog source.
+    Inventory(InventorySource),
+    /// Assigned desk totals for a required local period.
+    Circulation,
+}
+
+impl From<InventorySource> for BlockSource {
+    fn from(source: InventorySource) -> Self {
+        Self::Inventory(source)
+    }
+}
+
+impl BlockSource {
+    /// SQL name and localized description in this source's dictionary.
+    #[must_use]
+    pub fn dictionary_entry(self, field: Field) -> (&'static str, &'static str) {
+        if field == Field::HubId && !self.nullable(field) {
+            (field.name(), "studio-hub-id")
+        } else {
+            field.dictionary_entry()
+        }
+    }
+
+    /// Name in the disposable database.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Inventory(source) => source.name(),
+            Self::Circulation => "branch_circulation_v1",
+        }
+    }
+
+    /// Columns in insertion order.
+    #[must_use]
+    pub const fn fields(self) -> &'static [Field] {
+        match self {
+            Self::Inventory(source) => source.fields(),
+            Self::Circulation => &[
+                Field::BranchName,
+                Field::Checkouts,
+                Field::Returns,
+                Field::LocalUses,
+            ],
+        }
+    }
+
+    pub(super) fn inventory(self) -> Option<InventorySource> {
+        match self {
+            Self::Inventory(source) => Some(source),
+            Self::Circulation => None,
+        }
+    }
+
+    /// Only inventory sources support optional fields.
+    #[must_use]
+    pub fn nullable(self, field: Field) -> bool {
+        self.inventory().is_some_and(|s| s.nullable(field))
+    }
+
+    /// Membership filters available for this projection.
+    #[must_use]
+    pub fn work_relations(self) -> &'static [WorkRelation] {
+        self.inventory()
+            .map_or(&[], InventorySource::work_relations)
+    }
+
+    /// Preserve insertion order for assigned branches, whose names need not be unique.
+    #[must_use]
+    pub fn key_sql(self) -> String {
+        self.inventory()
+            .map_or_else(|| "rowid".into(), InventorySource::key_sql)
+    }
+}
 
 /// Versioned analytical relations available to inventory staff.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -284,16 +364,6 @@ impl InventorySource {
         field.nullable() && !self.row_key().contains(&field)
     }
 
-    /// SQL name and localized description in this source's dictionary.
-    #[must_use]
-    pub fn dictionary_entry(self, field: Field) -> (&'static str, &'static str) {
-        if field == Field::HubId && !self.nullable(field) {
-            (field.name(), "studio-hub-id")
-        } else {
-            field.dictionary_entry()
-        }
-    }
-
     /// Resolves only fields available to this source.
     #[must_use]
     pub fn field(self, name: &str) -> Option<Field> {
@@ -310,16 +380,26 @@ pub const INTEGER_AGGREGATES: [&str; 5] = ["count", "sum", "min", "max", "avg"];
 /// Values admitted to the isolated reporting projection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FieldType {
+    /// Display text, with no integer comparisons.
+    Text,
     /// Integer identifier, position or flag.
     Integer,
     /// A validated three-letter language code.
     LanguageCode,
 }
 
-/// Stable identifiers for inventory columns across supported sources.
+/// Stable analytical identifiers across supported sources.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Field {
+    /// Name of the assigned desk.
+    BranchName,
+    /// Issues at the desk.
+    Checkouts,
+    /// Returns received at the desk.
+    Returns,
+    /// Local uses recorded at the desk.
+    LocalUses,
     /// Local Item identifier.
     ItemId,
     /// Instance to which the Item belongs.
@@ -378,6 +458,7 @@ impl Field {
     pub const fn field_type(self) -> FieldType {
         match self {
             Self::LanguageCode => FieldType::LanguageCode,
+            Self::BranchName => FieldType::Text,
             _ => FieldType::Integer,
         }
     }
@@ -417,6 +498,10 @@ impl Field {
     #[must_use]
     pub const fn dictionary_entry(self) -> (&'static str, &'static str) {
         match self {
+            Self::BranchName => ("branch_name", "reports-branch"),
+            Self::Checkouts => ("checkouts", "reports-checkouts"),
+            Self::Returns => ("returns", "reports-returns"),
+            Self::LocalUses => ("local_uses", "reports-local-uses"),
             Self::ItemId => ("item_id", "studio-item"),
             Self::InstanceId => ("instance_id", "studio-instance"),
             Self::HomeBranchId => ("home_branch_id", "studio-home"),
@@ -533,7 +618,8 @@ impl IntegerComparison {
 
     /// Checks field membership and the source-specific nullability contract.
     #[must_use]
-    pub fn accepts(self, source: InventorySource, field: Field) -> bool {
+    pub fn accepts(self, source: impl Into<BlockSource>, field: Field) -> bool {
+        let source = source.into();
         source.fields().contains(&field)
             && if self.presence {
                 source.nullable(field)
@@ -550,7 +636,7 @@ impl IntegerComparison {
             .map(|op| (op.build)(field))
     }
 
-    pub(super) fn sql(self, field: Field, source: InventorySource) -> Option<String> {
+    pub(super) fn sql(self, field: Field, source: BlockSource) -> Option<String> {
         let operand = if self.presence { "" } else { " :value" };
         self.accepts(source, field)
             .then(|| format!("{} {}{operand}", field.name(), self.symbol))

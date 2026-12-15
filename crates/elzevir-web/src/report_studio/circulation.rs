@@ -136,10 +136,7 @@ fn same_assignments(lines: &Lines, current: &[(BranchId, String)]) -> bool {
                 })
                 && rows.len() == current.len()
         }
-        Lines::Comparison(rows) => rows
-            .iter()
-            .map(|row| (row.branch_id, &row.branch))
-            .eq(current.iter().map(|(id, name)| (*id, name))),
+        Lines::Comparison(rows) => CirculationLine::matches_assignments(rows, current),
         Lines::Circulation(..) => false,
     }
 }
@@ -161,24 +158,28 @@ impl Template {
     }
 }
 
+fn day(s: &str) -> Result<Date, &'static str> {
+    let date = Date::strptime("%Y-%m-%d", s).map_err(|_| "reports-bad-day")?;
+    (date.year() > 0).then_some(date).ok_or("reports-bad-day")
+}
+
+pub(super) fn period(from: &str, to: &str) -> Result<Period, &'static str> {
+    let period = Period::new(day(from)?, day(to)?).ok_or("reports-bad-period")?;
+    period
+        .fits_studio_circulation()
+        .then_some(period)
+        .ok_or("studio-circulation-range")
+}
+
 impl Filters {
     fn query(&self, template: Template) -> Result<Query, &'static str> {
-        let day = |s: &str| {
-            let date = Date::strptime("%Y-%m-%d", s).map_err(|_| "reports-bad-day")?;
-            (date.year() > 0).then_some(date).ok_or("reports-bad-day")
-        };
-        let from = day(&self.from)?;
         match template {
             Template::Patrons if self.to.is_none() && self.grouping.is_none() => {
-                Ok(Query::Patrons(from))
+                Ok(Query::Patrons(day(&self.from)?))
             }
             Template::Patrons => Err("studio-patrons-range"),
             Template::Circulation | Template::Comparison => {
-                let to = day(self.to.as_deref().unwrap_or_default())?;
-                let period = Period::new(from, to).ok_or("reports-bad-period")?;
-                if !period.fits_studio_circulation() {
-                    return Err("studio-circulation-range");
-                }
+                let period = period(&self.from, self.to.as_deref().unwrap_or_default())?;
                 match (template, self.branch, self.grouping) {
                     (Template::Comparison, BranchScope::Assigned, None) => {
                         Ok(Query::Comparison(period))
