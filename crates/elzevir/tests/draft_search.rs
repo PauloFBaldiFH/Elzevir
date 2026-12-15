@@ -37,21 +37,20 @@ fn message(stream: &mut TcpStream) -> Vec<u8> {
 
 /// Starts a stand-in Z39.50 server that answers each message with the next recorded
 /// one: its address and the first byte (the tag) of every message it received.
-fn z3950() -> (std::net::SocketAddr, Arc<Mutex<Vec<u8>>>) {
+fn z3950() -> (std::net::SocketAddr, std::thread::JoinHandle<Vec<u8>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    let kept = Arc::clone(&seen);
-    std::thread::spawn(move || {
-        for mut stream in listener.incoming().flatten() {
-            for answer in Z3950_ANSWERS {
-                let asked = message(&mut stream);
-                kept.lock().unwrap().push(*asked.first().unwrap());
-                stream.write_all(answer).unwrap();
-            }
-            let close = message(&mut stream);
-            kept.lock().unwrap().push(*close.first().unwrap());
+    let seen = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut tags = Vec::new();
+        for answer in Z3950_ANSWERS {
+            let asked = message(&mut stream);
+            tags.push(*asked.first().unwrap());
+            stream.write_all(answer).unwrap();
         }
+        let close = message(&mut stream);
+        tags.push(*close.first().unwrap());
+        tags
     });
     (address, seen)
 }
@@ -193,9 +192,10 @@ fn z3950_and_sru_servers_answer_together_in_the_configured_order() {
         ),
         "{stdout}"
     );
+    // The CLI can exit before the stand-in has read Close from the socket.
     // Init [20], Search [22], Present [24] and Close [48], as context-specific
     // constructed tags in their long form (0xBF) or short form (0xB4 for 20).
-    assert_eq!(seen.lock().unwrap().as_slice(), [0xB4, 0xB6, 0xB8, 0xBF]);
+    assert_eq!(seen.join().unwrap(), [0xB4, 0xB6, 0xB8, 0xBF]);
 }
 
 #[test]
