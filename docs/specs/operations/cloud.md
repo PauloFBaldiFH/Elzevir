@@ -56,6 +56,12 @@ confirm delivery by reading the object from the same destination and matching
 its SHA-256. During that check it sends no second upload. A missing, unreadable
 or mismatched object leaves the copy unconfirmed.
 
+Before a manual WebDAV send or retry, show the selected filename and folder.
+For a Zstandard archive, warn that anyone with access to the folder could
+read the unencrypted backup. Keep the destination verification guidance
+visible at 80×24. Do not label historical age files as unencrypted. If a
+panel refresh changes the selected format, require a fresh review.
+
 For initial WebDAV setup in Schedules, the limited worker checks folder metadata
 over HTTPS before publishing the account and private credential. It refuses to
 replace existing settings. A successful read check enables manual use only.
@@ -132,3 +138,14 @@ it untouched and ask the operator to check the folder before retrying.
 Never enable the completed-download action for this result. After an
 interruption, warn that a `.partial` is not a backup. Show the same guidance
 in the requesting panel and when revisiting the receipt from history.
+
+### Concurrent WebDAV writers
+
+A missing object during discovery can appear before the write. Send
+`If-None-Match: *` on every WebDAV PUT, including each part and the length
+marker. The server must honor conditional creation. Never retry with an
+unconditional write. On HTTP 412, read back the winning object through the
+same verification path used after a lost acknowledgement. Only matching
+content can lead to a receipt. A conflict must leave the other writer's
+object untouched. This does not lock a folder against unrelated clients
+or protect against a server that ignores the precondition.

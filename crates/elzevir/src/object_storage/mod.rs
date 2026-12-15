@@ -328,7 +328,16 @@ fn secure_transport() -> Result<HttpTransporter, String> {
 struct WebdavTransport(opendal_http_transport_reqwest::ReqwestTransport);
 
 impl HttpTransport for WebdavTransport {
-    async fn fetch(&self, request: Request<Buffer>) -> opendal::Result<Response<HttpBody>> {
+    async fn fetch(&self, mut request: Request<Buffer>) -> opendal::Result<Response<HttpBody>> {
+        use axum::http::{HeaderValue, Method, header};
+
+        // OpenDAL WebDAV 0.59.5 exposes conditional reads only. Protect each
+        // object at creation, even if two writers both saw a missing name.
+        if request.method() == Method::PUT {
+            request
+                .headers_mut()
+                .insert(header::IF_NONE_MATCH, HeaderValue::from_static("*"));
+        }
         let response = self.0.fetch(request).await?;
         if response.status() == StatusCode::UNAUTHORIZED {
             return Err(opendal::Error::new(ErrorKind::PermissionDenied, DENIED));
@@ -425,9 +434,13 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
     match op.stat(key).await {
         Ok(_) => {}
         Err(e) if e.kind() == ErrorKind::NotFound => {
-            // A lost PUT response can hide a committed write. Read it back once.
+            // A lost acknowledgement or another writer winning the race
+            // both require the caller's read-back check before confirmation.
             if let Err(error) = op.write(key, data).await
-                && error.kind() != ErrorKind::Unexpected
+                && !matches!(
+                    error.kind(),
+                    ErrorKind::Unexpected | ErrorKind::ConditionNotMatch
+                )
             {
                 return Err(message(error.kind()));
             }

@@ -877,6 +877,7 @@ dav-help-offline = Aguardando o serviço.
 dav-help-busy = Aguarde o fim da tarefa atual.
 dav-help-idle = Sem cópia confirmada nesta pasta.
 storage-copy = Copiar para pasta WebDAV
+storage-privacy = Sem criptografia. Quem tiver acesso à pasta poderá ler a cópia.
 storage-large = Acima de 8 GiB. Escolha outro destino.
 storage-parts = Acima de 8 MiB, guarde as partes. Reenvie o mesmo arquivo para retomar.
 storage-review = A cópia será lida novamente no destino para conferir o conteúdo.

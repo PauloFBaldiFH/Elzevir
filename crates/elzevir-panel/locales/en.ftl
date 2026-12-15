@@ -877,6 +877,7 @@ dav-help-offline = Waiting for the service.
 dav-help-busy = Wait for the current task to finish.
 dav-help-idle = No confirmed copy in this folder.
 storage-copy = Copy to WebDAV folder
+storage-privacy = Unencrypted. Anyone with access to the folder can read the backup.
 storage-large = Over 8 GiB. Choose another destination.
 storage-parts = Over 8 MiB, keep all parts. Retry the same file to resume.
 storage-review = The stored copy will be read back to verify its contents.

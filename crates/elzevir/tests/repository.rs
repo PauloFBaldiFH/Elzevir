@@ -286,6 +286,16 @@ fn checked_backup(args: &[&str]) -> serde_json::Value {
     }
 }
 #[test]
+fn backup_help_distinguishes_integrity_from_encryption() {
+    let output = backup(&["--help"]);
+    assert!(output.status.success());
+    let help = String::from_utf8_lossy(&output.stdout);
+    assert!(help.contains("unencrypted Zstandard"), "{help}");
+    assert!(help.contains("archive hashes"), "{help}");
+    assert!(!help.contains("Authenticate"), "{help}");
+}
+
+#[test]
 fn full_backup_moves_history_shared_objects_and_permissions_to_another_institution() {
     let src = institution();
     let s = src.path();
