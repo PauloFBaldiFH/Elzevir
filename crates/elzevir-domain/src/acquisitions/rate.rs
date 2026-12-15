@@ -34,6 +34,9 @@ impl From<TaxRate> for i64 {
 }
 
 impl TaxRate {
+    /// No tax, an order line's rate when neither staff nor the vendor give one.
+    pub const ZERO: Self = Self(0);
+
     /// A rate of `ten_thousandths` of one, from 0 to 99.99%.
     ///
     /// # Errors
@@ -87,6 +90,9 @@ impl From<Discount> for i64 {
 }
 
 impl Discount {
+    /// No discount, an order line's when neither staff nor the vendor give one.
+    pub const ZERO: Self = Self(0);
+
     /// A discount of `ten_thousandths` of a percentage point, from 0 to 99.9999%. Koha's
     /// form also takes a negative discount; a surcharge is not a discount, so it is
     /// refused.

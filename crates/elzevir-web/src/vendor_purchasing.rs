@@ -291,7 +291,7 @@ fn days(text: &str) -> Result<Option<u16>, FormProblem> {
 
 /// `value` with `places` decimal places as a field shows it, trailing zeros dropped:
 /// 1,250 with 2 places is `12.5`.
-fn scaled_text(value: i64, places: u32, mark: DecimalMark) -> String {
+pub(crate) fn scaled_text(value: i64, places: u32, mark: DecimalMark) -> String {
     let scale = 10_i64.pow(places);
     let decimal = match mark {
         DecimalMark::Comma => ',',

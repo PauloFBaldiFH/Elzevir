@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::staff::StaffId;
+use crate::suggestion_cost::CostChoices;
 
 /// Internal identifier of an order line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -193,6 +194,8 @@ pub struct StoredLine {
     pub title: String,
     /// The fund that pays.
     pub fund: FundId,
+    /// The fund's code.
+    pub fund_code: String,
     /// The currency of the list price; `None` in a library without currencies.
     pub currency: Option<CurrencyCode>,
     /// The currency's rate when the line was saved (edge case 4).
@@ -226,6 +229,24 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn line(&self, id: LineId) -> Result<Option<StoredLine>, LinesError>;
+
+    /// What the line form offers `staff` (item 11): the funds they may order from in
+    /// open budgets and the currencies not archived, each keeping what the line names.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn line_choices(
+        &self,
+        staff: StaffId,
+        kept_fund: Option<FundId>,
+        kept_currency: Option<CurrencyCode>,
+    ) -> Result<CostChoices, LinesError>;
+
+    /// The title of record `instance`, or `None` when there is no such record.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn record_title(&self, instance: InstanceId) -> Result<Option<String>, LinesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The staff pages of order lines (docs/specs/acquisitions/orders.md, items 10, 11, 13,
+//! 16 and 24): the record search that starts a line, and one line with its form.
+
+use askama::Template;
+
+use crate::{BasketFact, FundGroup, I18n, Notice, SuggestionChoice};
+
+/// A line of a basket as its page lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineRow {
+    /// The line's page.
+    pub href: String,
+    /// The record's title.
+    pub title: String,
+    /// How many copies.
+    pub quantity: u16,
+    /// The fund's code.
+    pub fund: String,
+    /// The estimated cost of one copy, with tax, in the library's currency.
+    pub estimated: String,
+    /// Where it stands.
+    pub status: String,
+}
+
+/// A record the search found, leading to a new line for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineChoice {
+    /// The new line's form for the record.
+    pub url: String,
+    /// Its title.
+    pub title: String,
+    /// Its main contributor and date.
+    pub detail: String,
+}
+
+/// `GET /equipe/aquisicao/cestas/{id}/linhas/nova` without a record: the search for one
+/// (item 13).
+#[derive(Template)]
+#[template(path = "staff_order_line_pick.html")]
+pub struct StaffOrderLinePick<'a> {
+    /// The language.
+    pub t: &'a I18n,
+    /// The basket's name.
+    pub basket: String,
+    /// The basket's page.
+    pub basket_page: String,
+    /// The page itself, where the search is sent.
+    pub action: String,
+    /// The words searched.
+    pub search: String,
+    /// What the search found.
+    pub choices: Vec<OrderLineChoice>,
+}
+
+/// A line's form.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OrderLineForm {
+    /// Where it is sent.
+    pub action: String,
+    /// The version read, for a stored line.
+    pub row_version: Option<i64>,
+    /// The record a new line buys.
+    pub record: Option<i64>,
+    /// The funds offered, by budget.
+    pub funds: Vec<FundGroup>,
+    /// The currencies offered; empty in a library without currencies.
+    pub currencies: Vec<SuggestionChoice>,
+    /// How many copies.
+    pub quantity: String,
+    /// The list price.
+    pub list_price: String,
+    /// The discount, as a percentage.
+    pub discount: String,
+    /// The tax rate, as a percentage.
+    pub tax_rate: String,
+    /// The replacement price, empty for the retail price.
+    pub replacement: String,
+    /// The unit price, empty for the estimated cost.
+    pub unit: String,
+    /// Whether the price is uncertain.
+    pub uncertain: bool,
+    /// The note for staff.
+    pub note: String,
+    /// The note for the vendor.
+    pub vendor_note: String,
+    /// The day the copies are expected, `YYYY-MM-DD`.
+    pub delivery_on: String,
+    /// The field a refusal names, or empty.
+    pub refused_field: String,
+}
+
+impl OrderLineForm {
+    /// Whether the refusal names `field`.
+    #[must_use]
+    pub fn refused(&self, field: &str) -> bool {
+        self.refused_field == field
+    }
+}
+
+/// `/equipe/aquisicao/cestas/{id}/linhas/nova` with a record, and
+/// `/equipe/aquisicao/linhas/{id}`: a line's facts and prices, its form for staff who may
+/// change it, and the button that removes it.
+#[derive(Template)]
+#[template(path = "staff_order_line.html")]
+pub struct StaffOrderLine<'a> {
+    /// The language.
+    pub t: &'a I18n,
+    /// The form token.
+    pub csrf: &'a str,
+    /// The record's title.
+    pub heading: String,
+    /// The basket's name.
+    pub basket: String,
+    /// The basket's page.
+    pub basket_page: String,
+    /// Saved, refused.
+    pub notices: Vec<Notice>,
+    /// The line's facts and prices, for a stored line.
+    pub facts: Vec<BasketFact>,
+    /// The form, for staff who may change the line.
+    pub form: Option<OrderLineForm>,
+    /// The button that removes a stored line that may be.
+    pub remove: Option<OrderLineRemoval>,
+}
+
+/// The removal of a line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineRemoval {
+    /// Where it is sent.
+    pub action: String,
+    /// The version read.
+    pub row_version: i64,
+}

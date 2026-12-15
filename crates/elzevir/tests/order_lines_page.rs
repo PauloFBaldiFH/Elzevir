@@ -1,0 +1,486 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The order line pages through the running server (docs/specs/acquisitions/orders.md,
+//! items 10, 11, 13, 16 and 24).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::fmt::Write as _;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets};
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput, WorkChange};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::creating::new_record;
+use elzevir_app::staff::{Permission, StaffId, hash_password};
+use elzevir_app::vendors::{VendorCommand, VendorOutput, Vendors};
+use elzevir_domain::acquisitions::amount::DecimalMark;
+use elzevir_domain::acquisitions::basket::BasketDraft;
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
+use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_domain::catalog::InstanceId;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+fn account(store: &ElzevirStore, login: &str, permission: Permission) -> StaffId {
+    let created = submit(
+        store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, permission].into(),
+        }),
+    );
+    let WriteOutput::StaffCreated(id) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    id
+}
+
+/// Staff with `orders` (the buyer and a colleague) and a cataloguer; a record; the real
+/// and the US dollar at 5; a fund in an open budget and one in a locked budget; a vendor
+/// that lists in dollars without tax, with a 10% discount and a 5% tax rate; and the
+/// buyer's basket.
+fn library(data: &Path) -> (BasketId, InstanceId) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let keeper = account(&store, "fornecedores", Permission::Vendors);
+    let buyer = account(&store, "compras", Permission::Orders);
+    account(&store, "colega", Permission::Orders);
+    account(&store, "cat", Permission::Cataloguing);
+    let record = new_record(
+        vec![WorkChange::Title("Romance Fictício das Marés".to_owned())],
+        Vec::new(),
+    )
+    .unwrap();
+    let instance = match submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(record))),
+    ) {
+        WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) => instance,
+        other => panic!("a new record answers with its Instance, got {other:?}"),
+    };
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO currencies VALUES ('BRL', 'R$', 1, 1, 100000, 'active'),
+                 ('USD', 'US$', 1, 0, 500000, 'offered');
+             INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+                 VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0),
+                        (2, 'Livros 2026', '2026-01-01', '2026-12-31', 1, 1);
+             INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 0, 'anyone'),
+                        (3, 2, 'ANT', 'ant', 'Antigo', 0, 'anyone');",
+        )
+        .unwrap();
+    let purchasing = Purchasing {
+        list_currency: Some(CurrencyCode::parse("USD").unwrap()),
+        list_includes_tax: false,
+        discount: Discount::parse("10", DecimalMark::Point).unwrap(),
+        tax_rate: TaxRate::parse("5", DecimalMark::Point).unwrap(),
+        ..Purchasing::new_vendor()
+    };
+    let added = Vendors::change(
+        &store,
+        keeper,
+        VendorCommand::Add(Vendor {
+            name: "Livraria Fictícia".to_owned(),
+            active: true,
+            notes: String::new(),
+            contacts: Vec::new(),
+            purchasing,
+        }),
+    )
+    .unwrap();
+    let VendorOutput::Saved { id: vendor, .. } = added else {
+        panic!("expected a vendor, got {added:?}")
+    };
+    let saved = store
+        .change_baskets(
+            buyer,
+            BasketCommand::Add {
+                vendor,
+                header: BasketHeader {
+                    basket: BasketDraft {
+                        name: "Livros 2027".to_owned(),
+                        ..BasketDraft::default()
+                    },
+                    contract: None,
+                },
+                today: jiff::civil::date(2027, 3, 10),
+            },
+        )
+        .unwrap();
+    let BasketOutput::Saved { id: basket, .. } = saved;
+    store.shutdown().unwrap();
+    (basket, instance)
+}
+
+fn csrf(page: &str) -> String {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let login_cookie = cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {login_cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
+}
+
+fn encoded(fields: &[(&str, &str)]) -> String {
+    let mut body = String::new();
+    for (name, value) in fields {
+        if !body.is_empty() {
+            body.push('&');
+        }
+        body.push_str(name);
+        body.push('=');
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() {
+                body.push(char::from(byte));
+            } else {
+                write!(body, "%{byte:02X}").unwrap();
+            }
+        }
+    }
+    body
+}
+
+fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)]) -> String {
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(address, "POST", path, &headers, &encoded(fields))
+}
+
+/// The `Location:` of a redirect.
+fn location(response: &str) -> String {
+    response
+        .lines()
+        .find(|line| line.to_ascii_lowercase().starts_with("location: "))
+        .and_then(|line| line.split_once(": "))
+        .unwrap()
+        .1
+        .trim()
+        .to_owned()
+}
+
+fn body(response: &str) -> &str {
+    response.split_once("\r\n\r\n").unwrap().1
+}
+
+fn get(address: SocketAddr, session: &str, path: &str) -> String {
+    request(address, "GET", path, session, "")
+}
+
+#[test]
+fn lines_are_found_added_changed_and_removed() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let basket_page = format!("/equipe/aquisicao/cestas/{}", basket.0);
+    let new_line = format!("{basket_page}/linhas/nova");
+
+    // The basket offers a line to its manager and lists none yet.
+    let empty = get(address, &buyer, &basket_page);
+    assert_status(&empty, 200);
+    assert!(body(&empty).contains(&format!("href=\"{new_line}\"")));
+    assert!(body(&empty).contains("No lines yet."));
+
+    record_is_found(address, &buyer, &new_line, instance);
+    let line = line_is_added(address, &buyer, &new_line, instance);
+    line_is_changed(address, &buyer, &line);
+    others_only_see(address, &line, &basket_page);
+    line_is_removed(address, &buyer, &line, &basket_page);
+}
+
+/// The search finds the record once the indexer caught up.
+fn record_is_found(address: SocketAddr, buyer: &str, new_line: &str, instance: InstanceId) {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    let found = loop {
+        let page = get(address, buyer, &format!("{new_line}?busca=mar%C3%A9s"));
+        if page.contains("Romance Fictício das Marés") || Instant::now() > deadline {
+            break page;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_status(&found, 200);
+    assert!(
+        body(&found).contains(&format!("href=\"{new_line}?registro={}\"", instance.0)),
+        "{found}"
+    );
+    let none = get(address, buyer, &format!("{new_line}?busca=atlas"));
+    assert!(body(&none).contains("No record matches"), "{none}");
+    assert_status(
+        &get(address, buyer, &format!("{new_line}?registro=999")),
+        404,
+    );
+}
+
+/// The form starts from the vendor's terms; a bad field and a locked fund are refused
+/// and named; then the line is saved with Koha's prices. Returns its page.
+fn line_is_added(address: SocketAddr, buyer: &str, new_line: &str, instance: InstanceId) -> String {
+    let form = get(
+        address,
+        buyer,
+        &format!("{new_line}?registro={}", instance.0),
+    );
+    assert_status(&form, 200);
+    let page = body(&form);
+    assert!(page.contains("Romance Fictício das Marés"), "{page}");
+    assert!(page.contains("name=\"discount\" value=\"10\""), "{page}");
+    assert!(page.contains("name=\"tax_rate\" value=\"5\""), "{page}");
+    assert!(page.contains("value=\"USD\" selected"), "{page}");
+    assert!(page.contains("LIV – Livros"), "{page}");
+    assert!(
+        !page.contains("ANT – Antigo"),
+        "the locked budget's fund: {page}"
+    );
+    let token = csrf(page);
+    let record = instance.0.to_string();
+    let fields = |fund: &'static str, price: &'static str| {
+        vec![
+            ("csrf", token.clone()),
+            ("record", record.clone()),
+            ("fund", fund.to_owned()),
+            ("currency", "USD".to_owned()),
+            ("quantity", "2".to_owned()),
+            ("list_price", price.to_owned()),
+            ("discount", "10".to_owned()),
+            ("tax_rate", "5".to_owned()),
+            ("note", "Para a sala infantil".to_owned()),
+        ]
+    };
+    let send = |fields: Vec<(&str, String)>| {
+        let pairs: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, buyer, new_line, &pairs)
+    };
+    let bad_price = send(fields("1", "vinte"));
+    assert_status(&bad_price, 422);
+    assert!(body(&bad_price).contains("Type the price as a number"));
+    assert!(body(&bad_price).contains("Para a sala infantil"));
+    let locked = send(fields("3", "20"));
+    assert_status(&locked, 422);
+    assert!(
+        body(&locked).contains("is not active or is locked"),
+        "{locked}"
+    );
+
+    let saved = send(fields("1", "20"));
+    assert_status(&saved, 303);
+    let line = location(&saved);
+    assert!(line.ends_with("?salvo=1"), "{line}");
+    let shown = get(address, buyer, &line);
+    let page = body(&shown);
+    // 20 US$ at 5 is 100.00; less 10% is 90.00 without tax, 94.50 with 5%; the tax on
+    // two copies is 9.00.
+    for fact in [
+        "The line was saved.",
+        "USD at 5",
+        "100.00 BRL",
+        "94.50 BRL",
+        "90.00 BRL",
+        "9.00 BRL",
+        "LIV",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    line.split('?').next().unwrap().to_owned()
+}
+
+/// A change prices the line again; a stale form is refused.
+fn line_is_changed(address: SocketAddr, buyer: &str, line: &str) {
+    let shown = get(address, buyer, line);
+    let token = csrf(body(&shown));
+    let change = |version: &str, quantity: &str| {
+        post(
+            address,
+            buyer,
+            line,
+            &[
+                ("csrf", &token),
+                ("row_version", version),
+                ("fund", "1"),
+                ("currency", "BRL"),
+                ("quantity", quantity),
+                ("list_price", "50"),
+                ("discount", ""),
+                ("tax_rate", ""),
+                ("uncertain", "1"),
+            ],
+        )
+    };
+    let too_many = change("1", "1001");
+    assert_status(&too_many, 422);
+    assert!(body(&too_many).contains("1 to 1,000 copies"));
+    assert_status(&change("1", "3"), 303);
+    let page = get(address, buyer, line);
+    assert!(body(&page).contains("50.00 BRL"), "{page}");
+    assert!(body(&page).contains("uncertain"), "{page}");
+    let stale = change("1", "4");
+    assert_status(&stale, 422);
+    assert!(body(&stale).contains("Someone changed this line"));
+    assert!(
+        body(&stale).contains("name=\"quantity\" value=\"3\""),
+        "{stale}"
+    );
+}
+
+/// A colleague who does not manage the basket sees the line without its form; staff
+/// without an order permission are refused.
+fn others_only_see(address: SocketAddr, line: &str, basket_page: &str) {
+    let colleague = sign_in(address, "colega");
+    let seen = get(address, &colleague, line);
+    assert_status(&seen, 200);
+    assert!(!body(&seen).contains("name=\"row_version\""), "{seen}");
+    assert!(body(&seen).contains("Only staff who manage the basket"));
+    let basket = get(address, &colleague, basket_page);
+    assert!(!body(&basket).contains("/linhas/nova"), "{basket}");
+    assert_status(
+        &get(address, &colleague, &format!("{basket_page}/linhas/nova")),
+        303,
+    );
+    let cataloguer = sign_in(address, "cat");
+    assert_status(&get(address, &cataloguer, line), 403);
+    assert_status(
+        &get(
+            address,
+            &sign_in(address, "compras"),
+            "/equipe/aquisicao/linhas/999",
+        ),
+        404,
+    );
+}
+
+/// The basket lists the line; removing it empties the basket again.
+fn line_is_removed(address: SocketAddr, buyer: &str, line: &str, basket_page: &str) {
+    let listed = get(address, buyer, basket_page);
+    let page = body(&listed);
+    assert!(page.contains(&format!("href=\"{line}\"")), "{page}");
+    assert!(page.contains("Romance Fictício das Marés"), "{page}");
+    let token = csrf(body(&get(address, buyer, line)));
+    let removed = post(
+        address,
+        buyer,
+        &format!("{line}/remover"),
+        &[("csrf", &token), ("row_version", "2")],
+    );
+    assert_status(&removed, 303);
+    let after = get(address, buyer, &location(&removed));
+    assert!(body(&after).contains("The line was removed."), "{after}");
+    assert!(body(&after).contains("No lines yet."), "{after}");
+    assert_status(&get(address, buyer, line), 404);
+}

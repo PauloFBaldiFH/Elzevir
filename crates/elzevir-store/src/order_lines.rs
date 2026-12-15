@@ -13,6 +13,7 @@ use elzevir_app::order_lines::{
     StoredLine,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_app::suggestion_cost::{CostChoices, FundChoice};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, CurrencyState, ExchangeRate};
 use elzevir_domain::acquisitions::fund::FundId;
@@ -455,8 +456,10 @@ const SELECT_LINE: &str = "SELECT l.id, l.row_version, l.basket_id, l.instance_i
          l.retail, l.replacement, l.estimated, l.unit, l.retail_tax_included,
          l.retail_tax_excluded, l.estimated_tax_included, l.estimated_tax_excluded,
          l.unit_tax_included, l.unit_tax_excluded, l.tax_value, l.uncertain, l.note,
-         l.vendor_note, l.delivery_on, l.status, l.received, l.creator_id, l.created_on
+         l.vendor_note, l.delivery_on, l.status, l.received, l.creator_id, l.created_on,
+         f.code
      FROM order_lines l
+     JOIN funds f ON f.id = l.fund_id
      LEFT JOIN instances i ON i.id = l.instance_id
      LEFT JOIN deleted_instances d ON d.id = l.deleted_instance_id";
 
@@ -487,6 +490,7 @@ fn line_row(row: &Row<'_>) -> Result<StoredLine, rusqlite::Error> {
         instance: row.get::<_, Option<i64>>(3)?.map(InstanceId),
         title: row.get(4)?,
         fund: FundId(row.get(5)?),
+        fund_code: row.get(34)?,
         currency,
         rate: ExchangeRate::from_scaled(row.get(7)?).map_err(|e| conversion(7, &e))?,
         list_includes_tax: row.get(8)?,
@@ -541,6 +545,42 @@ fn read_line(connection: &Connection, id: LineId) -> Result<Option<StoredLine>, 
         .optional()
 }
 
+/// The funds `staff` may order from in open budgets, keeping `kept`, and the currencies.
+fn read_choices(
+    connection: &Connection,
+    staff: StaffId,
+    kept: Option<FundId>,
+    kept_currency: Option<CurrencyCode>,
+) -> Result<CostChoices, rusqlite::Error> {
+    let mut statement = connection.prepare(
+        "SELECT f.id, f.code, f.name, b.description, b.active AND NOT b.locked
+         FROM funds f JOIN budgets b ON b.id = f.budget_id
+         ORDER BY b.active DESC, b.first_day DESC, b.id, f.code_key",
+    )?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(FundChoice {
+                id: FundId(row.get(0)?),
+                code: row.get(1)?,
+                name: row.get(2)?,
+                budget: row.get(3)?,
+                active: row.get(4)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut funds = Vec::new();
+    for fund in rows {
+        let offered = kept == Some(fund.id)
+            || (fund.active
+                && crate::funds::may_order_from(connection, fund.id, staff)? == Some(true));
+        if offered {
+            funds.push(fund);
+        }
+    }
+    let currencies = crate::suggestion_costs::currency_choices(connection, kept_currency)?;
+    Ok(CostChoices { funds, currencies })
+}
+
 fn unavailable(error: &impl std::fmt::Display) -> LinesError {
     LinesError::Unavailable(error.to_string())
 }
@@ -555,6 +595,31 @@ impl OrderLines for ElzevirStore {
     fn line(&self, id: LineId) -> Result<Option<StoredLine>, LinesError> {
         self.readers()
             .read(|connection| read_line(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn line_choices(
+        &self,
+        staff: StaffId,
+        kept_fund: Option<FundId>,
+        kept_currency: Option<CurrencyCode>,
+    ) -> Result<CostChoices, LinesError> {
+        self.readers()
+            .read(|connection| read_choices(connection, staff, kept_fund, kept_currency))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn record_title(&self, instance: InstanceId) -> Result<Option<String>, LinesError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .query_row(
+                        "SELECT title FROM instances WHERE id = ?1",
+                        [instance.0],
+                        |row| row.get(0),
+                    )
+                    .optional()
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

@@ -76,6 +76,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_library_lists;
 mod staff_notice_rules;
+mod staff_order_lines;
 mod staff_patrons;
 mod staff_print_images;
 mod staff_print_settings;
@@ -214,6 +215,10 @@ pub use staff_library_lists::{
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
     StaffPrintNotices,
+};
+pub use staff_order_lines::{
+    OrderLineChoice, OrderLineForm, OrderLineRemoval, OrderLineRow, StaffOrderLine,
+    StaffOrderLinePick,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
