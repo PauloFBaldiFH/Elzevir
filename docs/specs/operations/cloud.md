@@ -126,13 +126,31 @@ space, including when reopening the receipt after a restart. Do not store
 the local path, byte count or system error in history. Permission failures
 keep the existing `destination_unwritable` result.
 
+For multipart recovery, validate the length marker before using it to
+check the free space available to the worker in the destination folder.
+If known space cannot hold one archive (two on Windows), report
+`destination_full` before requesting the first part. A failed space query
+alone must not block recovery. Show the space requirement in the folder
+form in both languages, including at 80×24.
+
 Before creating the Windows publication copy, compare the verified file
-length with the remaining available space when known. This check does
-not reserve space. A later write or flush can still fail. Cancellation
+length with the remaining available space again. Neither check reserves
+space. A later write or flush can still fail. Cancellation
 drops the unpublished file. After forced termination during the copy,
 a retry must leave even a recognizable partial untouched.
 
-If the final name was created but the directory could not be synchronized,
+Before publishing an unnamed Linux download, check that the requested
+folder still refers to the open directory. On Windows, recheck the
+resolved destination before the local copy and before the final move.
+If the destination disappears or changes during these checks, report
+`destination_unavailable` and require an explicit retry. A disconnected
+device is a local destination failure. For a named Unix staging file,
+verify that its name still identifies the open file before publication.
+Leave a replacement untouched during publication and cancellation, even
+when it uses the same temporary name.
+
+If the final name was created but the directory could not be synchronized
+or the selected path could no longer be confirmed,
 report `publication_uncertain` as a failure. The file may be present. Leave
 it untouched and ask the operator to check the folder before retrying.
 Never enable the completed-download action for this result. After an

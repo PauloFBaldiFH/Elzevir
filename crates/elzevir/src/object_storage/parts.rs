@@ -104,7 +104,12 @@ pub(super) async fn put_file(op: &Operator, mut file: File, digest: &str) -> Res
     Ok(())
 }
 
-pub(super) async fn download(op: &Operator, digest: &str, output: &mut File) -> Result<(), String> {
+pub(super) async fn download(
+    op: &Operator,
+    digest: &str,
+    output: &mut File,
+    available: impl FnOnce() -> Option<u64>,
+) -> Result<(), String> {
     let mut sum = Sha256::new();
     match read_object(op, digest, PART, &mut *output, &mut sum).await {
         Ok(_) => return check_hash(sum, digest),
@@ -112,6 +117,12 @@ pub(super) async fn download(op: &Operator, digest: &str, output: &mut File) -> 
         Err(error) => return Err(error),
     }
     let size = read_size(op, &format!("{digest}.parts-v1")).await?;
+    // The bounded marker gives us the length before any part is requested.
+    // Windows retains the verified transfer while writing the publication copy.
+    let required = if cfg!(windows) { size * 2 } else { size };
+    if available().is_some_and(|free| free < required) {
+        return Err(super::FOLDER_FULL.into());
+    }
     for index in 0..size.div_ceil(PART) {
         let key = format!("{digest}.v1.{index}");
         let length = part_size(size, index);
