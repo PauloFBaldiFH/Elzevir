@@ -98,6 +98,10 @@ pub(crate) fn delete(
     connection: &Connection,
     id: ContractId,
 ) -> Result<VendorOutput, CommandFailed<WriteRefusal>> {
+    let baskets = crate::baskets::baskets_of_contract(connection, id).map_err(storage)?;
+    if baskets > 0 {
+        return Err(refused(VendorChangeRefusal::ContractInUse { baskets }));
+    }
     let changed = connection
         .execute("DELETE FROM vendor_contracts WHERE id = ?1", [id.0])
         .map_err(storage)?;

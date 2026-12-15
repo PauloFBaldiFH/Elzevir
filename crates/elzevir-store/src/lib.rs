@@ -40,6 +40,7 @@ mod ai_settings;
 mod authority_matching;
 mod authority_occurrences;
 mod backup;
+mod baskets;
 mod batch;
 mod biblivre;
 mod board;
