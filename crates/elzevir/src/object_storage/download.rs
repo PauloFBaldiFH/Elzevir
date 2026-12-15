@@ -422,15 +422,20 @@ mod tests {
         #[cfg(windows)]
         {
             // A junction between disposable directories needs no symlink privilege.
-            let cmd = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap())
-                .join("System32/cmd.exe");
+            let powershell = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+                .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+            let result = std::process::Command::new(powershell)
+                .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"])
+                .arg("New-Item -ItemType Junction -Path $env:ELZEVIR_TEST_LINK -Target $env:ELZEVIR_TEST_TARGET -ErrorAction Stop")
+                .env_remove("PSModulePath")
+                .env("ELZEVIR_TEST_LINK", root.join("selected"))
+                .env("ELZEVIR_TEST_TARGET", root.join("original"))
+                .output()
+                .unwrap();
             assert!(
-                std::process::Command::new(cmd)
-                    .current_dir(root)
-                    .args(["/d", "/c", "mklink", "/J", "selected", "original"])
-                    .status()
-                    .unwrap()
-                    .success()
+                result.status.success(),
+                "could not create test junction: {}",
+                String::from_utf8_lossy(&result.stderr)
             );
         }
     }
@@ -445,6 +450,7 @@ mod tests {
         link_folder(root.path());
         let selected = root.path().join("selected");
         let original = selected.canonicalize().unwrap();
+        assert_eq!(original, folder.canonicalize().unwrap());
         let output = selected.join("copy.elzevir.zst");
         let bytes = vec![19; 131_073];
         let digest = super::super::hash(&bytes);
