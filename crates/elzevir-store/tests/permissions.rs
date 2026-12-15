@@ -149,6 +149,13 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::RenewSubscriptions => subscription_command(permission),
         Permission::ReceiveIssues => issue_command(),
         Permission::ClaimIssues => claim_command(),
+        Permission::RoutingLists => {
+            WriteCommand::RoutingLists(elzevir_app::routing_lists::RoutingListCommand {
+                subscription: SubscriptionId(1),
+                row_version: 0,
+                change: elzevir_app::routing_lists::RoutingChange::Delete,
+            })
+        }
         Permission::PurchaseSuggestions => {
             WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
                 id: SuggestionId(1),

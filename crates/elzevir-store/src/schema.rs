@@ -980,6 +980,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_contract_keys.sql"),
     include_str!("baskets.sql"),
     include_str!("order_lines.sql"),
+    include_str!("routing_lists.sql"),
 ];
 
 /// The migration that creates `match_keys`.

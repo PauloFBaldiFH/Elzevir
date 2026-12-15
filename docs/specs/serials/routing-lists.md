@@ -4,8 +4,8 @@
 >
 > Delivered in parts:
 > - **10.7b, the rules and the staff screens** (items 1 to 13):
->   - b1: the list, its order, the note, the permission, the setting and storage (items 1 to 7);
->   - b2: the routing list page (items 8 to 10);
+>   - b1: the list, its order, the note, the permission and storage (items 1 to 6, and the storage of item 7);
+>   - b2: the setting and the routing list page (items 7 to 10);
 >   - b3: the routing slip and its block (items 11 to 13).
 > - **10.7c, holds from the list** (items 14 to 16).
 > - **10.7d, the patron's side** (items 17 to 19): the OPAC page, and anonymizing, exporting and merging.
@@ -20,10 +20,10 @@ A routing list says who reads a subscription's issues, and in which order: each 
 3. **Moving.** Staff move a patron to another position. The others keep their order, and the list is numbered again 1, 2, 3… (Koha's `reorder_members`, which takes the patron out and puts them back at the chosen position). A position past the end puts the patron last.
 4. **Removing.** Staff remove one patron, and the list is numbered again (Koha's `delroutingmember` with a member, which renumbers through `reorder_members`). "Delete the list" removes every patron and the note (Koha's `routing-preview.pl` `cud-delete`, which also clears `routingnotes`).
 5. **The note.** Each list has one note, up to 2,000 characters, printed on every slip (item 12). Koha keeps it in `serial.routingnotes` and writes the same text on every issue of the subscription when the list is saved; its pages read it from the first issue `GetSerials` returns. Elzevir keeps one note per subscription, which is what Koha's pages show.
-6. **Permission.** A new permission, "Keep routing lists" (`routing_lists`, Koha's `serials.routing`), lets staff see a subscription's list with its patrons' names and card numbers, change it, and print its slips. The list shows patron data, so it lives on its own route under the subscription and every change is audited without the patrons' names, as the [Catalog and Patrons boundary](../../UI_BIBFRAME_INTERACTION_SPEC.md) asks. Koha shows the slip to any staff with a serials permission; Elzevir asks for this one, since the slip names patrons.
+6. **Permission.** A new permission, "Keep routing lists" (`routing_lists`, Koha's `serials.routing`), lets staff see a subscription's list with its patrons' names and card numbers, change it, and print its slips. The list shows patron data, so it lives on its own route under the subscription and every change is audited without the patrons' names, as the [Catalog and Patrons boundary](../../UI_BIBFRAME_INTERACTION_SPEC.md) asks. Koha shows the slip to any staff with a serials permission; Elzevir asks for this one, since the slip names patrons. The migration gives it to every account and profile that may edit subscriptions, since none held it before.
 7. **The setting.** `[serials] routing_lists` in `elzevir.toml` (on by default, as Koha's `RoutingSerials`) shows routing lists on the staff screens and the OPAC. Turned off, the lists are kept but not shown, and their pages answer "not found", as Koha's OPAC page does.
 
-   Storage: one migration adds `routing_lists` (subscription, patron, position, unique on subscription and patron, and on subscription and position) and `routing_notes` (subscription, note). Deleting a subscription deletes its list and note.
+   Storage: one migration adds `routing_lists` (one row per list: subscription, note and version) and `routing_list_patrons` (subscription, patron and position, unique on subscription and patron and on subscription and position). Deleting a subscription deletes its list and note. The writer stores a changed list whole, numbered 1 to N.
 
 ## 2. The routing list page (10.7b2)
 

@@ -112,6 +112,9 @@ pub enum WriteCommand {
     /// A patron asks to be told of a subscription's new issues, or the patron or staff
     /// stop it (docs/specs/serials/history-and-alerts.md, item 23).
     SerialAlerts(crate::serial_alerts::SerialAlertCommand),
+    /// Adds, moves or removes patrons of a subscription's routing list, sets its note, or
+    /// deletes it (docs/specs/serials/routing-lists.md, items 2 to 5).
+    RoutingLists(crate::routing_lists::RoutingListCommand),
     /// Adds, edits, retires or deletes a sheet or a printer adjustment
     /// (docs/specs/catalog/labels.md, section 2).
     PrintSettings(crate::print_settings::PrintSettingsCommand),
@@ -298,6 +301,8 @@ pub enum WriteOutput {
     PatronLists(crate::patron_lists::PatronListOutput),
     /// An alert request command succeeded.
     SerialAlerts(crate::serial_alerts::SerialAlertOutput),
+    /// A routing list command succeeded.
+    RoutingLists(crate::routing_lists::RoutingListOutput),
     /// A sheet or printer adjustment command succeeded.
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A label batch command succeeded.
@@ -409,6 +414,9 @@ pub enum WriteRefusal {
     /// An alert request command was refused.
     #[error(transparent)]
     SerialAlerts(#[from] crate::serial_alerts::SerialAlertRefusal),
+    /// A routing list command was refused.
+    #[error(transparent)]
+    RoutingLists(#[from] crate::routing_lists::RoutingListRefusal),
     /// A sheet or printer adjustment command was refused.
     #[error(transparent)]
     PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
@@ -720,6 +728,7 @@ impl WriteCommand {
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
             Self::SerialAlerts(command) => command.kind(),
+            Self::RoutingLists(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::LabelBatches(command) => command.kind(),
             Self::CardBatches(command) => command.kind(),
@@ -826,6 +835,8 @@ impl WriteCommand {
             Self::Subscriptions(SubscriptionCommand::Renew { .. }) => {
                 Permission::RenewSubscriptions
             }
+            // Koha: `serials.routing` (routing-lists.md, item 6).
+            Self::RoutingLists(_) => Permission::RoutingLists,
             // Koha: `serials.claim_serials` (late-issues.md, item 15).
             Self::Issues(IssueCommand::Claim(_)) => Permission::ClaimIssues,
             // Koha: `serials.receive_serials` (receiving.md, item 21).

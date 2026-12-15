@@ -105,6 +105,11 @@ pub enum Permission {
     ///
     /// Koha: the `serials.check_expiration` permission.
     CheckExpiry,
+    /// May see, keep and print the routing lists of subscriptions, which name patrons
+    /// (docs/specs/serials/routing-lists.md, item 6).
+    ///
+    /// Koha: the `serials.routing` permission.
+    RoutingLists,
     /// May suggest a purchase for a patron, keep the reason lists and work through the
     /// suggestions (docs/specs/acquisitions/suggestions.md, item 23).
     ///
@@ -169,7 +174,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -202,6 +207,7 @@ impl Permission {
         Self::ClaimIssues,
         Self::RenewSubscriptions,
         Self::CheckExpiry,
+        Self::RoutingLists,
     ];
 
     /// Stable name used in storage.
@@ -228,6 +234,7 @@ impl Permission {
             Self::ClaimIssues => "claim_issues",
             Self::RenewSubscriptions => "renew_subscriptions",
             Self::CheckExpiry => "check_expiry",
+            Self::RoutingLists => "routing_lists",
             Self::PurchaseSuggestions => "purchase_suggestions",
             Self::Currencies => "currencies",
             Self::Vendors => "vendors",
@@ -267,6 +274,7 @@ impl Permission {
             "claim_issues" => Some(Self::ClaimIssues),
             "renew_subscriptions" => Some(Self::RenewSubscriptions),
             "check_expiry" => Some(Self::CheckExpiry),
+            "routing_lists" => Some(Self::RoutingLists),
             "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             "currencies" => Some(Self::Currencies),
             "vendors" => Some(Self::Vendors),
@@ -287,9 +295,9 @@ impl Permission {
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
     /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
-    /// checking the expiry of subscriptions in 10.6b1), which the command line still gives
-    /// along with it, as migrations 91, 108, 117, 120, 133, 139, 142, 144, 152, 155, 156,
-    /// 164 and 182 did
+    /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1), which the
+    /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
+    /// 142, 144, 152, 155, 156, 164, 182 and 192 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
@@ -309,6 +317,7 @@ impl Permission {
                 Self::ClaimIssues,
                 Self::RenewSubscriptions,
                 Self::CheckExpiry,
+                Self::RoutingLists,
                 Self::Currencies,
                 Self::Vendors,
                 Self::Contracts,
