@@ -746,6 +746,10 @@ struct Acquisitions {
     /// How unit prices and the tax of a line are rounded: `exact` (when absent) or
     /// `nearest_cent` (Koha: `OrderPriceRounding`).
     price_rounding: Option<elzevir_domain::acquisitions::totals::PriceRounding>,
+    /// When the Items of a basket that names no moment are made: `ordering` (when
+    /// absent), `receiving` or `cataloguing` (docs/specs/acquisitions/orders.md, item 3;
+    /// Koha: `AcqCreateItem`).
+    create_items: Option<elzevir_domain::acquisitions::basket::ItemsMade>,
 }
 
 impl Acquisitions {
@@ -755,6 +759,12 @@ impl Acquisitions {
             include_tax: self.fund_values_include_tax.unwrap_or(true),
             rounding: self.price_rounding.unwrap_or_default(),
         }
+    }
+
+    /// When Items are made, on ordering where absent as Koha's default.
+    fn items_made(&self) -> elzevir_domain::acquisitions::basket::ItemsMade {
+        self.create_items
+            .unwrap_or(elzevir_domain::acquisitions::basket::ItemsMade::Ordering)
     }
 }
 
@@ -917,6 +927,8 @@ pub(crate) struct Loaded {
     pub(crate) claim_addresses: ClaimAddresses,
     /// How acquisitions sum and round prices.
     pub(crate) fund_values: elzevir_domain::acquisitions::totals::FundValues,
+    /// When the Items of a basket that names no moment are made.
+    pub(crate) items_made: elzevir_domain::acquisitions::basket::ItemsMade,
     /// Whether an Item made without a barcode is numbered automatically.
     pub(crate) auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// How long history and expired patrons are kept.
@@ -1108,6 +1120,7 @@ pub(crate) fn from_text(
         issue_counts,
         claim_addresses: config.serials.claim_addresses(path)?,
         fund_values: config.acquisitions.fund_values(),
+        items_made: config.acquisitions.items_made(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
         mail,
@@ -1636,6 +1649,18 @@ mod tests {
             }
         );
         std::fs::write(&path, "[acquisitions]\nprice_rounding = \"cents\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn items_are_made_on_ordering_unless_set() {
+        use elzevir_domain::acquisitions::basket::ItemsMade;
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Ordering);
+        let path = dir.path().join("elzevir.toml");
+        std::fs::write(&path, "[acquisitions]\ncreate_items = \"cataloguing\"\n").unwrap();
+        assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Cataloguing);
+        std::fs::write(&path, "[acquisitions]\ncreate_items = \"never\"\n").unwrap();
         assert!(load(dir.path()).is_err());
     }
 

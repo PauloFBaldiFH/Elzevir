@@ -14,8 +14,9 @@
       "nota": "Decide in the fines and payments spec (Phase 3)."
     },
     "AcqCreateItem": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] create_items",
+      "nota": "See docs/specs/acquisitions/orders.md, item 3."
     },
     "AcqEnableFiles": {
       "destino": "fora-v1",

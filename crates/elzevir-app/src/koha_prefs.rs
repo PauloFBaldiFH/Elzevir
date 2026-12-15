@@ -665,8 +665,9 @@ fn issue_count(values: &mut Values, name: &str) -> Option<Setting> {
     Some(Setting::Integer(i64::from(count.get())))
 }
 
-/// `[acquisitions]` (docs/specs/acquisitions/budgets.md, item 19): only what differs
-/// from the defaults, with tax and no rounding on both sides.
+/// `[acquisitions]` (docs/specs/acquisitions/budgets.md, item 19, and orders.md, item 3):
+/// only what differs from the defaults, with tax, no rounding and Items made on ordering
+/// on both sides.
 fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
     let mut settings = Vec::new();
     if values.get("CalculateFundValuesIncludingTax").trim() == "0" {
@@ -676,6 +677,13 @@ fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
     if values.get("OrderPriceRounding").trim() == "nearest_cent" {
         values.place("OrderPriceRounding");
         settings.push(("price_rounding", Setting::Text("nearest_cent".to_owned())));
+    }
+    // Koha: `AcqCreateItem` (orders.md, item 3); `ordering` is the default on both sides.
+    let create_items = values.get("AcqCreateItem").trim();
+    if matches!(create_items, "receiving" | "cataloguing") {
+        let create_items = create_items.to_owned();
+        values.place("AcqCreateItem");
+        settings.push(("create_items", Setting::Text(create_items)));
     }
     settings
 }
@@ -1025,6 +1033,7 @@ mod tests {
             ("RenewSerialAddsSuggestion", "0"),
             ("CalculateFundValuesIncludingTax", "1"),
             ("OrderPriceRounding", ""),
+            ("AcqCreateItem", "ordering"),
             ("autoBarcode", "OFF"),
             ("ManualRenewalPeriodBase", "date_due"),
             ("AutomaticRenewalPeriodBase", "date_due"),
@@ -1041,7 +1050,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 19);
+        assert_eq!(config.report.at_default, 20);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -1073,6 +1082,7 @@ mod tests {
             ("OPACSerialIssueDisplayCount", " 100 "),
             ("CalculateFundValuesIncludingTax", "0"),
             ("OrderPriceRounding", "nearest_cent"),
+            ("AcqCreateItem", "receiving"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1105,7 +1115,11 @@ mod tests {
         assert_eq!(toml["serials"]["carry_notes"], false.into());
         assert_eq!(
             toml["acquisitions"],
-            table("fund_values_include_tax = false\nprice_rounding = \"nearest_cent\"").into()
+            table(
+                "fund_values_include_tax = false\nprice_rounding = \"nearest_cent\"\n\
+                 create_items = \"receiving\""
+            )
+            .into()
         );
         assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
         assert_eq!(toml["serials"]["renewal_adds_suggestion"], true.into());
@@ -1120,7 +1134,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 24);
+        assert_eq!(config.report.placed.len(), 25);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
