@@ -588,3 +588,65 @@ fn koha_end_dates() -> std::collections::BTreeMap<String, Date> {
         .filter_map(|row| row.end.map(|end| (row.id.to_string(), end)))
         .collect()
 }
+
+#[test]
+fn the_verifier_finds_the_switched_serials_as_the_dump_has_them() {
+    use elzevir_app::koha_migration::SubscriptionLeftOut;
+    use elzevir_app::koha_verify::{
+        Cause, SerialCause, SerialPart, Unexplained, frequencies, patterns, subscriptions,
+    };
+
+    let plan = the_plan();
+    let (_dir, store, db) = institution(&plan);
+    // The verifier finds records by the switch's import identities
+    // (koha-verification.md, item 7).
+    db.execute_batch(
+        "INSERT INTO import_identities (origin, entity, system, external_id, instance_id)
+         VALUES ('koha', 'instance', 'koha.biblionumber', '501', 10);",
+    )
+    .unwrap();
+    switch(&store, &plan);
+    let found = store.koha_footprint().unwrap();
+    for check in [frequencies(&plan, &found), patterns(&plan, &found)] {
+        assert_eq!((check.in_dump, check.arrived), (1, 1), "{check:?}");
+        assert!(check.unexplained.is_empty(), "{check:?}");
+    }
+    let check = subscriptions(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (4, 1));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+    let explained = |cause: SerialCause| check.explained.get(&Cause::Serial(cause)).cloned();
+    assert_eq!(
+        explained(SerialCause::Missing(SerialPart::Record)),
+        Some(vec!["2".to_owned()])
+    );
+    assert_eq!(
+        explained(SerialCause::Missing(SerialPart::Branch)),
+        Some(vec!["3".to_owned()])
+    );
+    assert_eq!(
+        explained(SerialCause::Subscription(SubscriptionLeftOut::NoFrequency)),
+        Some(vec!["4".to_owned()])
+    );
+
+    // A changed grace period, a lost renewal day and a changed rule are differences.
+    db.execute_batch(
+        "UPDATE subscriptions SET grace_days = 9;
+         DELETE FROM subscription_renewals;
+         UPDATE serial_frequencies SET units_per_issue = 2
+         WHERE id = (SELECT local_id FROM koha_keys WHERE kind = 9);",
+    )
+    .unwrap();
+    let found = store.koha_footprint().unwrap();
+    assert_eq!(
+        subscriptions(&plan, &found).unexplained,
+        [
+            ("1".to_owned(), Unexplained::Field("reneweddate")),
+            ("1".to_owned(), Unexplained::Field("graceperiod")),
+        ]
+    );
+    let changed = frequencies(&plan, &found).unexplained;
+    assert!(
+        changed.contains(&("7".to_owned(), Unexplained::Field("unitsperissue"))),
+        "{changed:?}"
+    );
+}

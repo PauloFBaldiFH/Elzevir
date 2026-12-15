@@ -20,6 +20,7 @@ mod calendar;
 mod circulation;
 mod currencies;
 mod rules;
+mod serials;
 mod statuses;
 mod suggestions;
 mod vendors;
@@ -30,6 +31,10 @@ pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
+pub use serials::{
+    FoundFrequency, FoundPattern, FoundSubscription, SerialCause, SerialPart, frequencies,
+    patterns, subscriptions,
+};
 pub use suggestions::FoundSuggestion;
 pub use vendors::{FoundContract, contracts, vendors};
 
@@ -80,6 +85,12 @@ pub struct Footprint {
     pub vendors: BTreeMap<String, elzevir_domain::acquisitions::vendor::Vendor>,
     /// The vendors' contracts, by `contractnumber`.
     pub contracts: BTreeMap<String, FoundContract>,
+    /// The serial frequencies, by Koha's `id` (item 20).
+    pub frequencies: BTreeMap<String, FoundFrequency>,
+    /// The numbering patterns, by Koha's `id` (item 21).
+    pub patterns: BTreeMap<String, FoundPattern>,
+    /// The subscriptions, by `subscriptionid` (item 22).
+    pub subscriptions: BTreeMap<String, FoundSubscription>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -165,6 +176,12 @@ pub enum Table {
     Vendors,
     /// `aqcontract`, by `contractnumber`.
     Contracts,
+    /// `subscription_frequencies`, by `id`.
+    Frequencies,
+    /// `subscription_numberpatterns`, by `id`.
+    Patterns,
+    /// `subscription`, by `subscriptionid`.
+    Subscriptions,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -220,6 +237,9 @@ pub enum Cause {
     ContractWithoutDays,
     /// The contract's vendor did not come.
     VendorLeftOut,
+    /// A serials row the switch leaves out, or whose record, branch, frequency or pattern
+    /// is not in the Elzevir (items 20 to 22).
+    Serial(SerialCause),
 }
 
 /// A difference without a cause.
@@ -316,6 +336,9 @@ pub fn verify(
         funds(plan, found),
         vendors(plan, found),
         contracts(plan, found),
+        frequencies(plan, found),
+        patterns(plan, found),
+        subscriptions(plan, found),
     ]
 }
 

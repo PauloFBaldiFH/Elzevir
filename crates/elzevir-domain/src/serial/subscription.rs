@@ -68,7 +68,7 @@ pub struct TermsForm {
 }
 
 /// Why a subscription was refused (item 3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
 pub enum TermsRefusal {
     /// The first issue's date is missing.
     #[error("the first issue's date is required")]

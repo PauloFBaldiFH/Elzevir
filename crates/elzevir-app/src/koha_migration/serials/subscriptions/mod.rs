@@ -161,7 +161,7 @@ pub struct KohaSubscription {
 }
 
 /// Why a Koha subscription does not come (item 25.3).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SubscriptionLeftOut {
     /// No record.
     NoRecord,
