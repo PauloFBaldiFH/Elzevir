@@ -116,6 +116,7 @@ fn library(data: &Path) -> (BasketId, InstanceId) {
     let buyer = account(&store, "compras", Permission::Orders);
     account(&store, "colega", Permission::Orders);
     account(&store, "cat", Permission::Cataloguing);
+    account(&store, "orcamento", Permission::Budgets);
     let record = new_record(
         vec![WorkChange::Title("Romance Fictício das Marés".to_owned())],
         Vec::new(),
@@ -300,6 +301,7 @@ fn lines_are_found_added_changed_and_removed() {
     record_is_found(address, &buyer, &new_line, instance);
     let line = line_is_added(address, &buyer, &new_line, instance);
     line_is_changed(address, &buyer, &line);
+    budget_counts_the_line(address, &line);
     others_only_see(address, &line, &basket_page);
     line_is_removed(address, &buyer, &line, &basket_page);
 }
@@ -437,6 +439,28 @@ fn line_is_changed(address: SocketAddr, buyer: &str, line: &str) {
         body(&stale).contains("name=\"quantity\" value=\"3\""),
         "{stale}"
     );
+}
+
+/// The budget's page counts the line as ordered by its fund and links to it; a fund
+/// given nothing is overdrawn by it (budgets.md, items 14, 16, 17 and 20).
+fn budget_counts_the_line(address: SocketAddr, line: &str) {
+    let keeper = sign_in(address, "orcamento");
+    let shown = get(address, &keeper, "/equipe/aquisicao/orcamentos/1");
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    // Three copies at 50.00 without tax: 150.00 ordered, nothing spent.
+    for fact in [
+        "Use of the funds",
+        ">150.00<",
+        "Uses more than it was given.",
+        "1 line",
+        &format!("href=\"{line}\""),
+        "Romance Fictício das Marés",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let locked = get(address, &keeper, "/equipe/aquisicao/orcamentos/2");
+    assert!(!body(&locked).contains("Uses more than"), "{locked}");
 }
 
 /// A colleague who does not manage the basket sees the line without its form; staff

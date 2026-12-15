@@ -72,6 +72,40 @@
   </tbody>
 </table>
 {% endif %}
+{% if let Some(uses) = uses %}{% if !uses.is_empty() %}
+<section class="fund-uses" aria-labelledby="fund-uses-title">
+<h2 id="fund-uses-title" class="fund-heading">{{ t.get("funds-use-title") }}</h2>
+<p class="form-hint">{% if with_tax %}{{ t.get("funds-use-with-tax") }}{% else %}{{ t.get("funds-use-without-tax") }}{% endif %}</p>
+<table class="currency-table fund-use-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("funds-fund") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("funds-allocated") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("funds-ordered") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("funds-spent") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("funds-available") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in uses %}
+  <tr>
+    <th scope="row" class="fund-depth-{{ row.depth }}"><span class="currency-code">{{ row.code }}</span> <span class="fund-name">{{ row.name }}</span>
+      {% for warning in row.warnings %}<span class="fund-warning" role="note">{{ warning }}</span>{% endfor %}
+      {% if !row.ordered_lines.is_empty() || !row.spent_lines.is_empty() %}
+      <details class="fund-lines"><summary>{{ t.get_numbers("funds-lines-behind", [("count", (row.ordered_lines.len() + row.spent_lines.len()) as u64)]) }}</summary>
+        {% if !row.ordered_lines.is_empty() %}<p class="fund-lines-kind">{{ t.get("funds-ordered") }}</p><ul>{% for line in row.ordered_lines %}<li><a href="{{ line.href }}">{{ line.title }}</a> <span class="currency-name">{{ line.amount }}</span></li>{% endfor %}</ul>{% endif %}
+        {% if !row.spent_lines.is_empty() %}<p class="fund-lines-kind">{{ t.get("funds-spent") }}</p><ul>{% for line in row.spent_lines %}<li><a href="{{ line.href }}">{{ line.title }}</a> <span class="currency-name">{{ line.amount }}</span></li>{% endfor %}</ul>{% endif %}
+      </details>
+      {% endif %}
+    </th>
+    <td class="currency-rate" data-label="{{ t.get("funds-allocated") }}">{{ row.allocated }}</td>
+    <td class="currency-rate" data-label="{{ t.get("funds-ordered") }}">{{ row.own.ordered }}{% if let Some(below) = row.subtree %}<span class="fund-subtree">{{ t.get_with("funds-with-below", "amount", below.ordered) }}</span>{% endif %}</td>
+    <td class="currency-rate" data-label="{{ t.get("funds-spent") }}">{{ row.own.spent }}{% if let Some(below) = row.subtree %}<span class="fund-subtree">{{ t.get_with("funds-with-below", "amount", below.spent) }}</span>{% endif %}</td>
+    <td class="currency-rate{% if row.own.overdrawn %} fund-overdrawn{% endif %}" data-label="{{ t.get("funds-available") }}">{{ row.own.available }}{% if let Some(below) = row.subtree %}<span class="fund-subtree{% if below.overdrawn %} fund-overdrawn{% endif %}">{{ t.get_with("funds-with-below", "amount", below.available) }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endif %}{% endif %}
 {% match form %}
 {% when Some(form) %}
 <section class="currency-form" id="currency-form" aria-labelledby="fund-form-title">

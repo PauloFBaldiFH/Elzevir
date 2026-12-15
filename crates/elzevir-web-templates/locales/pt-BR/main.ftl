@@ -5890,6 +5890,20 @@ funds-desk-none = Não escolhida
 funds-desk-apply = Aplicar
 funds-desk-hint = Os fundos abertos à equipe da unidade deles levam em conta a unidade onde você trabalha.
 funds-error-staff = Esta pessoa da equipe não está mais na lista.
+funds-use-title = Uso dos fundos
+funds-use-with-tax = As linhas encomendadas contam o custo estimado e as recebidas o preço unitário, com imposto, vezes os exemplares. O disponível é o que foi dado menos os dois.
+funds-use-without-tax = As linhas encomendadas contam o custo estimado e as recebidas o preço unitário, sem imposto, vezes os exemplares. O disponível é o que foi dado menos os dois.
+funds-ordered = Encomendado
+funds-spent = Gasto
+funds-available = Disponível
+funds-with-below = { $amount } com os fundos abaixo
+funds-lines-behind = { $count ->
+    [one] { $count } linha
+   *[other] { $count } linhas
+}
+funds-warning-overdrawn = Usa mais do que recebeu.
+funds-warning-over-percent = Passou de { $percent }% do que foi dado.
+funds-warning-over-amount = Passou do valor de alerta de { $amount }.
 
 ## Partes e obra principal (docs/specs/catalog/parts-and-host.md, itens 19 e 20)
 staff-field-in = Em

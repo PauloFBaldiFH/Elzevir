@@ -8,12 +8,13 @@
 //! transaction, and computes the prices with the currency's rate and the vendor's tax
 //! setting at that moment.
 
+use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, ExchangeRate};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{
     LineDraft, LinePrices, LineRefusal, LineStatus, LineTerms,
 };
-use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::acquisitions::totals::{LineCost, PriceRounding};
 use elzevir_domain::catalog::InstanceId;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -216,6 +217,18 @@ pub struct StoredLine {
     pub created_on: Date,
 }
 
+/// An order line as its fund's totals read it (docs/specs/acquisitions/budgets.md,
+/// items 14, 17 and 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundLineCost {
+    /// The line.
+    pub line: LineId,
+    /// The record's title, or the deleted record's.
+    pub title: String,
+    /// What it costs its fund.
+    pub cost: LineCost,
+}
+
 /// The order lines, read and changed.
 pub trait OrderLines: Send + Sync {
     /// The lines of `basket`, in the order they were added.
@@ -247,6 +260,12 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn record_title(&self, instance: InstanceId) -> Result<Option<String>, LinesError>;
+
+    /// The lines charged to the funds of `budget`, in the order they were added.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn budget_lines(&self, budget: BudgetId) -> Result<Vec<FundLineCost>, LinesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///
