@@ -95,7 +95,14 @@ when sending from the panel, or in the system temporary folder for
 `storage put`. [Archive verification](specs/operations/backup.md) can also
 require space for decompression. For downloads, reserve space in the
 destination folder for one copy on Linux and two on Windows during final
-publication.
+publication. For multipart backups, Elzevir checks available space before
+fetching the first part. Windows also checks before the final copy. These
+checks cannot reserve space and may be unavailable on some filesystems.
+
+Keep the destination connected and in place throughout the download. If
+Elzevir reports an unavailable folder, check the drive or share and select
+an existing folder. If the final write is uncertain, check the original
+location before retrying.
 
 After an interrupted download, open its receipt in **History**. Check the
 destination before starting again. A file may already exist even if the final
