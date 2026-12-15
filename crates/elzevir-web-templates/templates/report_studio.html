@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=10" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=11" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -39,6 +39,7 @@
 {% if let Some((_, to)) = period %}
 {% if to.is_some() %}<p>{{ t.get("studio-circulation-scope") }}</p>
 {% else %}<p>{{ t.get("studio-patrons-scope") }}</p>{% endif %}
+{% else if funds.is_some() %}<p id="fund-scope">{{ t.get("studio-fund-scope") }}</p>
 {% else %}<p>{{ t.get("studio-scope") }}</p>{% endif %}
 {% if let Some((title, rev)) = copy_source %}<p>{{ t.get("studio-copy-source") }} <strong>{{ title }}</strong> · {{ t.get("studio-revision") }} {{ rev }}. {{ t.get("studio-copy-name") }}</p>{% endif %}
 {% if let Some(source) = source_revision %}<p>{{ t.get("studio-edit-source") }} <strong>{{ source }}</strong>. {{ t.get("studio-edit-append") }}</p>{% endif %}
@@ -64,7 +65,17 @@
 <label>{{ t.get("reports-to") }} <input type="date" name="to" value="{{ end }}" required></label>
 {% else %}<label>{{ t.get("reports-since") }} <input type="date" name="from" value="{{ from }}" required></label>{% endif %}
 {% endif %}
+{% if let Some(params) = funds %}
+{% if params.budgets.is_empty() %}<p role="status">{{ t.get("studio-fund-empty") }}</p>{% endif %}
+<label>{{ t.get("studio-fund-budget") }} <select name="budget" required aria-describedby="fund-scope">
+<option value="">{{ t.get("studio-fund-select") }}</option>
+{% for (id, name, day) in params.budgets %}<option value="{{ id }}"{% if let Some(key) = params.selected %}{% if id == key %} selected{% endif %}{% endif %}>{{ name }} · {{ day }}</option>{% endfor %}
+</select></label>
+<label>{{ t.get("studio-fund-prefix") }} <input name="prefix" maxlength="30" value="{{ params.prefix }}"{% if message == Some("studio-fund-limit") %} aria-invalid="true" aria-describedby="studio-error" autofocus{% endif %}></label>
+<label>{{ t.get("studio-amount") }} <input name="amount" inputmode="decimal" required maxlength="48" value="{{ params.amount }}"{% if message == Some("studio-amount-invalid") %} aria-invalid="true" aria-describedby="studio-error" autofocus{% endif %}></label>
+{% else %}
 <label>{{ t.get("studio-value") }} <input type="number" required name="value" value="{{ value }}" step="1"></label>
+{% endif %}
 <button name="format" value="html">{{ t.get("studio-preview") }}</button>
 </div>
 {% if can_export %}<details><summary>{{ t.get("studio-csv-options") }}</summary>
@@ -73,7 +84,7 @@
 </details>{% endif %}
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
-{% if period.is_none() %}
+{% if period.is_none() && funds.is_none() %}
 <button name="format" value="count">{% if default_field != "withdrawn" %}{{ t.get("studio-count-entities") }}{% else %}{{ t.get("studio-count") }}{% endif %}</button>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
 {% if can_export %}
@@ -114,14 +125,14 @@
 <details><summary>{{ t.get("studio-dictionary") }}</summary>
 <p><code>{{ source }}</code> · {{ t.get(grain_label) }}</p>
 <dl>
-{% for (field, key, nullable, integer) in fields %}
-<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}"{% if nullable %} data-nullable{% endif %}{% if integer %} data-integer{% endif %}>{{ t.get(key) }}</dd>{% endfor %}
+{% for (field, key, nullable, comparable) in fields %}
+<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}"{% if nullable %} data-nullable{% endif %}{% if comparable %} data-comparable{% endif %}>{{ t.get(key) }}</dd>{% endfor %}
 </dl></details>
 {% if can_export %}<fieldset><legend>{{ t.get("studio-export") }}</legend><p class="form-hint">{{ t.get("studio-rerun") }}</p>
 {% for fmt in ["csv","tsv","json","ods","xlsx"] %}<button name="format" value="{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}
 </fieldset>{% endif %}
 </form>
-{% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}
+{% if let Some(key) = message %}<p role="alert" id="studio-error">{{ t.get(key) }}
 {% if let Some((line, column, offset)) = sql_position %}<a href="#studio-sql" data-sql-offset="{{ offset }}">{{ t.get_numbers("studio-sql-position", [("line", *line as u64), ("column", *column as u64)]) }}</a>{% endif %}</p>{% endif %}
 {% if let Some(query) = generated %}<details>
 <summary id="studio-generated-label">{{ t.get("studio-generated") }}</summary>

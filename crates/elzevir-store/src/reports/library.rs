@@ -3,19 +3,40 @@
 
 use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::reports::catalog::BranchSource;
+use elzevir_app::reports::catalog::{BlockSource, BranchSource};
 use elzevir_app::reports::studio::{Definition, Draft, History, Library};
 use elzevir_app::staff::StaffId;
 use rusqlite::{Connection, OptionalExtension, params};
 
-fn scoped(mode: &str, body: &str) -> bool {
-    mode == "blocks"
-        && serde_json::from_str::<Definition>(body)
-            .is_ok_and(|d| BranchSource::for_version(d.version).is_some())
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum Scope {
+    Inventory,
+    Assigned,
+    Funds,
 }
 
-fn assigned(db: &Connection, owner: StaffId) -> rusqlite::Result<bool> {
-    Ok(!super::circulation::branches(db, owner)?.is_empty())
+impl Scope {
+    fn of(mode: &str, body: &str) -> Self {
+        if mode == "blocks"
+            && let Ok(d) = serde_json::from_str::<Definition>(body)
+        {
+            if d.version == BlockSource::FUND_VERSION {
+                return Self::Funds;
+            }
+            if BranchSource::for_version(d.version).is_some() {
+                return Self::Assigned;
+            }
+        }
+        Self::Inventory
+    }
+
+    fn allowed(self, db: &Connection, owner: StaffId) -> rusqlite::Result<bool> {
+        match self {
+            Self::Inventory => Ok(true),
+            Self::Assigned => Ok(!super::circulation::branches(db, owner)?.is_empty()),
+            Self::Funds => super::fund_orders::allowed(db, owner),
+        }
+    }
 }
 
 pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Result<Library> {
@@ -28,14 +49,20 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
     )?;
     let mut rows = statement.query(params![owner.0, sql])?;
     let mut library = Vec::new();
-    let mut access = None;
+    let mut assigned = None;
+    let mut funds = None;
     while let Some(r) = rows.next()? {
         let mode: String = r.get(3)?;
-        if scoped(&mode, &r.get::<_, String>(5)?) {
+        let scope = Scope::of(&mode, &r.get::<_, String>(5)?);
+        if let Some(access) = match scope {
+            Scope::Inventory => None,
+            Scope::Assigned => Some(&mut assigned),
+            Scope::Funds => Some(&mut funds),
+        } {
             if access.is_none() {
-                access = Some(assigned(db, owner)?);
+                *access = Some(scope.allowed(db, owner)?);
             }
-            if access == Some(false) {
+            if *access == Some(false) {
                 continue;
             }
         }
@@ -70,7 +97,9 @@ pub(super) fn load(
             },
         )
         .optional()?;
-    if draft.as_ref().is_some_and(|d| scoped(&d.mode, &d.body)) && !assigned(db, owner)? {
+    if let Some(d) = &draft
+        && !Scope::of(&d.mode, &d.body).allowed(db, owner)?
+    {
         return Ok(None);
     }
     Ok(draft)
@@ -128,33 +157,36 @@ pub(crate) fn save(
     if !allowed("staff_interface")? || !allowed("report_studio")? {
         return Err(refuse());
     }
-    let circulation = match draft.mode.as_str() {
+    let scope = match draft.mode.as_str() {
         "blocks" => {
             let definition =
                 serde_json::from_str::<Definition>(&draft.body).map_err(|_| refuse())?;
             if definition.sql().is_some() {
-                false
-            } else if definition.branch_sql().is_some()
-                && assigned(db, owner).map_err(StoreError::from)?
-            {
-                true
+                Scope::Inventory
+            } else if definition.branch_sql().is_some() {
+                Scope::Assigned
+            } else if definition.fund_sql().is_some() {
+                Scope::Funds
             } else {
                 return Err(refuse());
             }
         }
-        "sql" if sql && super::studio::accepts_sql(&draft.body) => false,
+        "sql" if sql && super::studio::accepts_sql(&draft.body) => Scope::Inventory,
         _ => return Err(refuse()),
     };
+    if !scope.allowed(db, owner).map_err(StoreError::from)? {
+        return Err(refuse());
+    }
     let id = if draft.id == 0 && draft.revision == 0 {
         if db.execute("INSERT INTO report_definitions(owner,name,revision) SELECT ?1,?2,1 WHERE
             (SELECT count(*) FROM report_definitions WHERE owner=?1)<100 ON CONFLICT(owner,name) DO NOTHING",params![owner.0,name]).map_err(StoreError::from)? != 1 {return Err(refuse());}
         db.last_insert_rowid()
     } else {
-        // Keep the entire revision chain under the same circulation grant.
+        // Keep the entire revision chain under the same access rules.
         let head = load(db, owner, draft.id, None, sql)
             .map_err(StoreError::from)?
             .ok_or_else(refuse)?;
-        if scoped(&head.mode, &head.body) != circulation {
+        if Scope::of(&head.mode, &head.body) != scope {
             return Err(refuse());
         }
         if db.execute("UPDATE OR IGNORE report_definitions SET name=?1,revision=revision+1 WHERE id=?2 AND owner=?3 AND revision=?4",params![name,draft.id,owner.0,draft.revision]).map_err(StoreError::from)? != 1 {return Err(refuse());}

@@ -13,12 +13,13 @@ use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::Permission;
 use serde::Deserialize;
 
-use super::{Input, access, screen};
+use super::{Input, access};
 use crate::{AppState, render};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Template {
+    FundOrders,
     Circulation,
     Patrons,
     Bibliographic,
@@ -81,6 +82,7 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
     let mut operational = Vec::new();
     if state.budgets.is_some() && super::fund_orders::allowed(&account) {
         operational.push(("pedidos-por-fundo", "studio-fund-orders"));
+        operational.push(("modelo?template=fund_orders", "studio-fund-editor"));
     }
     if account.permissions.contains(&Permission::Circulation) {
         operational.push(("circulacao", "studio-circulation"));
@@ -121,6 +123,9 @@ pub(super) async fn open(
         kind @ (Template::OwningBranch | Template::HoldingBranch) => {
             branch_template(&state, kind, query.branch).await
         }
+        Template::FundOrders => {
+            unfiltered_template(t.get("studio-fund-orders"), BlockSource::FundOrders)
+        }
         kind @ (Template::Circulation | Template::Patrons) => {
             if let Err(status) = super::circulation_access(&state, &account).await {
                 return status.into_response();
@@ -130,16 +135,7 @@ pub(super) async fn open(
             } else {
                 (BranchSource::Circulation, "studio-circulation-compare")
             };
-            Ok(Input {
-                name: t.get(title),
-                definition: serde_json::json!({
-                    "version": source as u8,
-                    "columns": BlockSource::Assigned(source).fields(),
-                    "filter": null
-                })
-                .to_string(),
-                ..Input::default()
-            })
+            unfiltered_template(t.get(title), BlockSource::Assigned(source))
         }
         Template::Bibliographic => bibliographic_template(t.get("studio-template-bibliographic")),
         Template::WorksBySubject => by(Works, Subject, "studio-template-subject-works"),
@@ -196,7 +192,10 @@ pub(super) async fn open(
         Ok(input) => input,
         Err(status) => return status.into_response(),
     };
-    let page = screen(&state, &session, &account, &input);
+    let page = match super::editor(&state, &session, &account, &input).await {
+        Ok(page) => page,
+        Err(status) => return status.into_response(),
+    };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
@@ -241,7 +240,8 @@ fn bibliographic_template(name: String) -> Result<Input, StatusCode> {
     )
 }
 
-fn unfiltered_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
+fn unfiltered_template(name: String, source: impl Into<BlockSource>) -> Result<Input, StatusCode> {
+    let source = source.into();
     block_template(name, source, source.fields().to_vec(), None)
 }
 
@@ -269,18 +269,26 @@ fn membership_template(
 
 fn block_template(
     name: String,
-    source: InventorySource,
+    source: impl Into<BlockSource>,
     columns: Vec<Field>,
     filter: Option<Predicate>,
 ) -> Result<Input, StatusCode> {
+    let source = source.into();
     let blocks = Definition {
-        version: source as u8,
+        version: match source {
+            BlockSource::FundOrders => BlockSource::FUND_VERSION,
+            BlockSource::Assigned(branch) => branch as u8,
+            BlockSource::Inventory(inventory) => inventory as u8,
+        },
         columns,
         filter,
     };
     Ok(Input {
         name,
-        sql: blocks.sql().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
+        sql: match source {
+            BlockSource::Inventory(_) => blocks.sql().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
+            BlockSource::Assigned(_) | BlockSource::FundOrders => String::new(),
+        },
         definition: serde_json::to_string(&blocks)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
         ..Input::default()

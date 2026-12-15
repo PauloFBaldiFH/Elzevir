@@ -139,7 +139,7 @@ pub(super) async fn import(
                 if let Err(status) = super::circulation_access(&state, &account).await {
                     return status.into_response();
                 }
-            } else if blocks.sql().is_none() {
+            } else if blocks.sql().is_none() && blocks.fund_sql().is_none() {
                 return invalid(StatusCode::UNPROCESSABLE_ENTITY);
             }
             let Ok(body) = serde_json::to_string(&blocks) else {
@@ -167,6 +167,9 @@ pub(super) async fn import(
             input.mode = "sql".into();
         }
     }
-    let page = screen(&state, &session, &account, &input);
+    let page = match super::editor(&state, &session, &account, &input).await {
+        Ok(page) => page,
+        Err(status) => return status.into_response(),
+    };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }

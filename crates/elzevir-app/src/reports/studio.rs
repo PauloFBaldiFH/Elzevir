@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
 use super::catalog::{
-    BlockSource, BranchSource, IntegerComparison, InventorySource, MembershipOperand, WorkRelation,
+    BlockSource, BranchSource, FieldComparison, InventorySource, MembershipOperand, WorkRelation,
 };
 
 /// A field predicate or a Boolean combination of child predicates.
@@ -72,14 +72,14 @@ impl Predicate {
             Self::HasAnyLanguage(list) => {
                 MembershipOperand::sql(source.inventory()?, WorkRelation::Language, list, operands)?
             }
-            Self::Equal(field) => IntegerComparison::EQ.sql(*field, source)?,
-            Self::Greater(field) => IntegerComparison::GT.sql(*field, source)?,
-            Self::NotEqual(field) => IntegerComparison::NE.sql(*field, source)?,
-            Self::Less(field) => IntegerComparison::LT.sql(*field, source)?,
-            Self::LessOrEqual(field) => IntegerComparison::LE.sql(*field, source)?,
-            Self::GreaterOrEqual(field) => IntegerComparison::GE.sql(*field, source)?,
-            Self::IsNull(field) => IntegerComparison::IS_NULL.sql(*field, source)?,
-            Self::IsNotNull(field) => IntegerComparison::IS_NOT_NULL.sql(*field, source)?,
+            Self::Equal(field) => FieldComparison::EQ.sql(*field, source)?,
+            Self::Greater(field) => FieldComparison::GT.sql(*field, source)?,
+            Self::NotEqual(field) => FieldComparison::NE.sql(*field, source)?,
+            Self::Less(field) => FieldComparison::LT.sql(*field, source)?,
+            Self::LessOrEqual(field) => FieldComparison::LE.sql(*field, source)?,
+            Self::GreaterOrEqual(field) => FieldComparison::GE.sql(*field, source)?,
+            Self::IsNull(field) => FieldComparison::IS_NULL.sql(*field, source)?,
+            Self::IsNotNull(field) => FieldComparison::IS_NOT_NULL.sql(*field, source)?,
             Self::Not(child) => {
                 format!("NOT ({})", child.emit(source, depth + 1, nodes, operands)?)
             }
@@ -124,6 +124,15 @@ impl Definition {
         self.compile(BlockSource::Assigned(BranchSource::for_version(
             self.version,
         )?))
+    }
+
+    /// Only for the isolated fund projection after budget and fund authorization.
+    #[must_use]
+    pub fn fund_sql(&self) -> Option<String> {
+        if self.version != BlockSource::FUND_VERSION {
+            return None;
+        }
+        self.compile(BlockSource::FundOrders)
     }
 
     fn compile(&self, source: BlockSource) -> Option<String> {
