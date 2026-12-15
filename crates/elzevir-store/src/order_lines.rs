@@ -71,6 +71,27 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             let id = insert(connection, *basket, *instance, &priced, tx.actor(), *today)?;
             LineOutput::Saved { id, row_version: 1 }
         }
+        LineCommand::AddWithRecord {
+            basket,
+            record,
+            order,
+            rounding,
+            today,
+        } => {
+            let (facts, closed) = basket_facts(connection, *basket, manager.as_ref())?;
+            if closed {
+                return Err(refused(LineChangeRefusal::BasketClosed));
+            }
+            // Priced first: a refused line is answered before the record is built.
+            let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
+            let instance =
+                crate::catalog::add_record_for(tx, record).map_err(|failure| match failure {
+                    CommandFailed::Rejected(_) => refused(LineChangeRefusal::RecordRefused),
+                    failure => failure,
+                })?;
+            let id = insert(connection, *basket, instance, &priced, tx.actor(), *today)?;
+            LineOutput::Saved { id, row_version: 1 }
+        }
         LineCommand::Edit {
             id,
             row_version,

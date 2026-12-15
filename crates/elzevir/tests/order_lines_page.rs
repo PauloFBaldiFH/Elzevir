@@ -306,6 +306,108 @@ fn lines_are_found_added_changed_and_removed() {
     line_is_removed(address, &buyer, &line, &basket_page);
 }
 
+#[test]
+fn a_line_brings_a_typed_record() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+
+    // The search offers a typed record; its form has the record's fields and the
+    // vendor's terms.
+    record_is_found(address, &buyer, &new_line, instance);
+    let pick = get(address, &buyer, &format!("{new_line}?busca=atlas"));
+    assert!(
+        body(&pick).contains(&format!("href=\"{new_line}?novo=1\"")),
+        "{pick}"
+    );
+    let form = get(address, &buyer, &format!("{new_line}?novo=1"));
+    assert_status(&form, 200);
+    let page = body(&form);
+    for fact in [
+        "New line with a new record",
+        "name=\"novo\" value=\"1\"",
+        "name=\"title\"",
+        "name=\"ean\"",
+        "name=\"edition\"",
+        "name=\"format\"",
+        "name=\"discount\" value=\"10\"",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let token = csrf(page);
+    let send = |title: &str, isbn: &str, fund: &str, confirmed: bool| {
+        let mut fields = vec![
+            ("csrf", token.as_str()),
+            ("novo", "1"),
+            ("title", title),
+            ("author", ""),
+            ("isbn", isbn),
+            ("publisher", "Editora Fictícia"),
+            ("year", "2027"),
+            ("format", "text"),
+            ("fund", fund),
+            ("currency", "BRL"),
+            ("quantity", "1"),
+            ("list_price", "40"),
+        ];
+        if confirmed {
+            fields.push(("confirmed", "1"));
+        }
+        post(address, &buyer, &new_line, &fields)
+    };
+    let instances = || -> i64 {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .query_row("SELECT count(*) FROM instances", [], |row| row.get(0))
+            .unwrap()
+    };
+    let before = instances();
+
+    // Refusals keep what was typed and store nothing.
+    let untitled = send(" ", "", "1", false);
+    assert_status(&untitled, 422);
+    assert!(body(&untitled).contains("The title cannot be empty."));
+    let bad_isbn = send("Atlas Inédito", "978-85-359-0277-0", "1", false);
+    assert_status(&bad_isbn, 422);
+    assert!(
+        body(&bad_isbn).contains("This ISBN is not valid"),
+        "{bad_isbn}"
+    );
+    assert!(body(&bad_isbn).contains("value=\"Atlas Inédito\""));
+    let locked = send("Atlas Inédito", "", "3", true);
+    assert_status(&locked, 422);
+    assert!(body(&locked).contains("is not active or is locked"));
+    assert_eq!(instances(), before);
+
+    // A title the catalog has is a probable duplicate: the stored record is offered,
+    // and "Create anyway" stores the typed one with the line.
+    let repeated = send("Romance Fictício das Marés", "", "1", false);
+    assert_status(&repeated, 200);
+    let page = body(&repeated);
+    assert!(
+        page.contains("This may already be in the catalog"),
+        "{page}"
+    );
+    assert!(
+        page.contains(&format!("href=\"{new_line}?registro={}\"", instance.0)),
+        "{page}"
+    );
+    assert!(page.contains("name=\"confirmed\" value=\"1\""), "{page}");
+    assert_eq!(instances(), before);
+    let saved = send("Romance Fictício das Marés", "", "1", true);
+    assert_status(&saved, 303);
+    let line = location(&saved);
+    assert_eq!(instances(), before + 1);
+    let shown = get(address, &buyer, &line);
+    assert!(
+        body(&shown).contains("Romance Fictício das Marés"),
+        "{shown}"
+    );
+    assert!(body(&shown).contains("40.00 BRL"), "{shown}");
+}
+
 /// The search finds the record once the indexer caught up.
 fn record_is_found(address: SocketAddr, buyer: &str, new_line: &str, instance: InstanceId) {
     let deadline = Instant::now() + Duration::from_mins(1);

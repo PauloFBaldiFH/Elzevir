@@ -228,8 +228,14 @@ pub fn entry(logged: LoggedCommand) -> HistoryEntry {
 }
 
 fn change_of(command: &WriteCommand) -> Change {
-    let WriteCommand::Catalog(command) = command else {
-        return Change::Other;
+    let command = match command {
+        WriteCommand::Catalog(command) => command,
+        // An order line that brought its record (docs/specs/acquisitions/orders.md,
+        // item 12).
+        WriteCommand::OrderLines(crate::order_lines::LineCommand::AddWithRecord { .. }) => {
+            return Change::Created;
+        }
+        _ => return Change::Other,
     };
     match command {
         // A record with its source record came from a file.

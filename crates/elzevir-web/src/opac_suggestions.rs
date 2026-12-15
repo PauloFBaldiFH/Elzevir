@@ -337,7 +337,7 @@ pub(crate) fn inputs(
 
 /// The official content categories, each with its icon (complete-bibframe.md, items 14
 /// and 15).
-fn formats(t: &I18n, chosen: Option<&str>) -> Vec<SuggestionChoice> {
+pub(crate) fn formats(t: &I18n, chosen: Option<&str>) -> Vec<SuggestionChoice> {
     ContentKind::all()
         .iter()
         .map(|kind| {

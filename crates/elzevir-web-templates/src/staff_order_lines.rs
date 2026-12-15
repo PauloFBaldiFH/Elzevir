@@ -4,7 +4,8 @@
 
 use askama::Template;
 
-use crate::{BasketFact, FundGroup, I18n, Notice, SuggestionChoice};
+use crate::purchase_suggestions::SuggestionInputKind;
+use crate::{BasketFact, FundGroup, I18n, Notice, SuggestionChoice, SuggestionInput};
 
 /// A line of a basket as its page lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,6 +117,26 @@ pub struct OrderLineForm {
     pub delivery_on: String,
     /// The field a refusal names, or empty.
     pub refused_field: String,
+    /// The fields of the record typed for the line, for a line with a new record
+    /// (item 12).
+    pub record_inputs: Option<Vec<SuggestionInput>>,
+    /// The stored records the typed one may repeat, with "Create anyway" (item 12).
+    pub duplicates: Vec<OrderLineDuplicate>,
+}
+
+/// A stored record that a record typed for a line may repeat (item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineDuplicate {
+    /// Its title.
+    pub title: String,
+    /// Its main contributor and date.
+    pub detail: String,
+    /// Why it was found.
+    pub why: String,
+    /// The line's form for it, in place of the typed one.
+    pub use_url: String,
+    /// Its family's page.
+    pub open_url: String,
 }
 
 impl OrderLineForm {

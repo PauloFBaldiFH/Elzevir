@@ -11,13 +11,17 @@ use std::collections::BTreeSet;
 
 use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets};
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
+use elzevir_app::catalog::CatalogReader;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::currencies::{
     Currencies, CurrenciesError, CurrencyChangeRefusal, CurrencyCommand,
 };
+use elzevir_app::history::{Change, HistoryReader, entry};
+use elzevir_app::material::ContentKind;
 use elzevir_app::order_lines::{
     LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError, OrderLines,
 };
+use elzevir_app::order_record::ShortRecord;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
@@ -31,6 +35,7 @@ use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::totals::{LineState, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use rusqlite::Connection;
@@ -461,4 +466,63 @@ fn a_budget_reads_its_lines_as_ordered_spent_or_cancelled() {
         [ids[3]]
     );
     assert!(library.store.budget_lines(BudgetId(9)).unwrap().is_empty());
+}
+
+#[test]
+fn a_line_brings_its_new_record_in_the_same_write() {
+    let library = library();
+    let short = ShortRecord {
+        title: "Atlas fictício das marés".to_owned(),
+        author: "Souza, Bia Fictícia".to_owned(),
+        isbn: "978-85-359-0277-8".to_owned(),
+        content: Some(ContentKind::Cartography),
+        ..ShortRecord::default()
+    };
+    let with_record = |fund: i64| LineCommand::AddWithRecord {
+        basket: library.basket,
+        record: Box::new(short.record().unwrap()),
+        order: order(fund, 1),
+        rounding: PriceRounding::Exact,
+        today: TODAY,
+    };
+    let instances = || -> i64 {
+        library
+            .connection()
+            .query_row("SELECT count(*) FROM instances", [], |row| row.get(0))
+            .unwrap()
+    };
+
+    // A refused line stores no record.
+    let before = instances();
+    assert_eq!(
+        refusal(library.store.change_lines(library.buyer, with_record(3))),
+        LineChangeRefusal::FundClosed
+    );
+    assert_eq!(instances(), before);
+
+    let id = saved(library.store.change_lines(library.buyer, with_record(1)));
+    assert_eq!(instances(), before + 1);
+    let line = library.store.line(id).unwrap().unwrap();
+    assert_eq!(line.title, "Atlas fictício das marés");
+    let instance = line.instance.unwrap();
+    let view = library.store.instance(instance).unwrap().unwrap();
+    assert_eq!(
+        view.contributors.first().map(|(_, name)| name.as_str()),
+        Some("Souza, Bia Fictícia")
+    );
+    // Its history says it was created, by the buyer.
+    let history = library
+        .store
+        .history(
+            EntityRef {
+                entity: EntityKind::Instance,
+                id: instance.0,
+            },
+            10,
+        )
+        .unwrap();
+    let [created] = history.as_slice() else {
+        panic!("one entry: {history:?}")
+    };
+    assert_eq!(entry(created.clone()).change, Change::Created);
 }

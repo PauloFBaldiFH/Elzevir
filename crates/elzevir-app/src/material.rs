@@ -104,6 +104,28 @@ impl ContentKind {
         CONTENT_KINDS.into_iter().find(|kind| kind.name() == name)
     }
 
+    /// The classes a new record of this kind takes: the subclass of `bf:Work` and of
+    /// `bf:Instance`, as [`material_of`] reads them back. Tactile content is a
+    /// `bf:Tactile` Instance, as the Work has no tactile class.
+    #[must_use]
+    pub const fn classes(self) -> (Option<&'static str>, Option<&'static str>) {
+        let work = match self {
+            Self::Text => "Text",
+            Self::NotatedMusic => "NotatedMusic",
+            Self::Audio => "Audio",
+            Self::MovingImage => "MovingImage",
+            Self::StillImage => "StillImage",
+            Self::Serial => "Serial",
+            Self::Tactile => return (None, Some("Tactile")),
+            Self::Cartography => "Cartography",
+            Self::Object => "Object",
+            Self::Multimedia => "Multimedia",
+            Self::Mixed => "MixedMaterial",
+            Self::Dataset => "Dataset",
+        };
+        (Some(work), None)
+    }
+
     /// The kind a subclass of `bf:Work` stands for, if any.
     #[must_use]
     pub fn of_class(class: &str) -> Option<Self> {
@@ -254,6 +276,25 @@ fn concepts<'a>(
 mod tests {
     use super::*;
     use crate::description::concept;
+
+    #[test]
+    fn each_kind_reads_back_from_its_classes() {
+        for kind in ContentKind::all() {
+            let (work, instance) = kind.classes();
+            let classes = |class: Option<&str>| class.map(str::to_owned).into_iter().collect();
+            let material = material_of(
+                &Description {
+                    classes: classes(work),
+                    statements: Vec::new(),
+                },
+                &Description {
+                    classes: classes(instance),
+                    statements: Vec::new(),
+                },
+            );
+            assert_eq!(material.content, Some(*kind), "{kind:?}");
+        }
+    }
 
     fn described(classes: &[&str], statements: &[(&str, &str, &str)]) -> Description {
         Description {

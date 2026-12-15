@@ -220,8 +220,8 @@ pub use staff_notice_rules::{
     StaffPrintNotices,
 };
 pub use staff_order_lines::{
-    BasketSumsRow, BasketTotalsView, OrderLineChoice, OrderLineForm, OrderLineRemoval,
-    OrderLineRow, StaffOrderLine, StaffOrderLinePick,
+    BasketSumsRow, BasketTotalsView, OrderLineChoice, OrderLineDuplicate, OrderLineForm,
+    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
