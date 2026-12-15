@@ -182,6 +182,7 @@ fn dispatch(
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
+        WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
         WriteCommand::LibraryLists(command) => crate::record_lists::apply(tx, command),
         WriteCommand::PatronLists(command) => crate::patron_lists::apply(tx, command),
         WriteCommand::SerialAlerts(command) => crate::serial_alerts::apply(tx, command),

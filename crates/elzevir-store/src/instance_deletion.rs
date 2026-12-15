@@ -92,6 +92,12 @@ fn keeps(
                  OR EXISTS (SELECT 1 FROM instance_parts WHERE part_id = ?1 OR host_id = ?1)"
         }
         KeepRecord::Deposit => "SELECT EXISTS (SELECT 1 FROM repo_deposits WHERE instance_id = ?1)",
+        // Koha warns that the record's orders will be cancelled and deletes it; here a
+        // line still waiting for it keeps it (orders.md, item 10).
+        KeepRecord::Order => {
+            "SELECT EXISTS (SELECT 1 FROM order_lines
+                            WHERE instance_id = ?1 AND status <> 'cancelled')"
+        }
         // A statement naming the Instance, nested or not, whose top statement belongs to
         // another entity; the Instance's own statements go with it.
         KeepRecord::Linked => {
@@ -135,6 +141,14 @@ fn delete_instance(
         )
         .map_err(StoreError::from)?;
     cancel_holds(connection, instance)?;
+    // A cancelled line keeps the deleted record's number, as Koha's
+    // `deleted_biblionumber`; its `instance_id` goes with the record.
+    connection
+        .execute(
+            "UPDATE order_lines SET deleted_instance_id = instance_id WHERE instance_id = ?1",
+            params![instance.0],
+        )
+        .map_err(StoreError::from)?;
     // An Instance heads no family in saved lists: only its Work does.
     forget_description(connection, EntityKind::Instance, instance.0)?;
     connection

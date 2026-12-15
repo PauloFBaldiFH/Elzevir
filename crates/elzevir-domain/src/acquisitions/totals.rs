@@ -86,7 +86,8 @@ const fn round_to_cents(millionths: i128) -> i128 {
 }
 
 /// How unit prices are rounded before they are multiplied by the quantity (item 19).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PriceRounding {
     /// Prices keep their millionths. Koha: `OrderPriceRounding` empty.
     #[default]

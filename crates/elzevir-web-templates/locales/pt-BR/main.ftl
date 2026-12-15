@@ -5760,6 +5760,10 @@ funds-error-parent = Um fundo não pode ficar abaixo dele mesmo nem de um dos fu
 funds-error-over-free = Só { $free } está livre ali.
 funds-error-below-children = O valor não pode ficar abaixo dos { $given } já distribuídos aos fundos abaixo dele.
 funds-error-has-children = Um fundo com fundos abaixo dele não pode ser apagado. Apague ou mova esses fundos antes.
+funds-error-has-lines = { $count ->
+    [one] { $count } linha de pedido usa este fundo, por isso ele não pode ser apagado.
+   *[other] { $count } linhas de pedido usam este fundo, por isso ele não pode ser apagado.
+}
 funds-error-code-taken = O código { $code } já é usado neste orçamento.
 funds-error-not-yours = Você não pode alterar este fundo.
 funds-error-branch = Esta unidade não está mais na lista.
@@ -6029,6 +6033,7 @@ item-batches-keep-subscription = Tem uma assinatura
 item-batches-keep-host-or-part = É hospedeiro de partes ou parte de outro registro
 item-batches-keep-deposit = Tem um depósito no repositório digital
 item-batches-keep-linked = Outra descrição aponta para este registro
+item-batches-keep-order = Uma linha de pedido não cancelada compra este registro
 
 capture-photos-open = Ler fotografias
 capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.
