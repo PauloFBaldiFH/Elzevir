@@ -5802,6 +5802,12 @@ order-line-error-unknown-currency = Esta moeda não é oferecida. Escolha outra.
 order-line-error-record-refused = O catálogo recusou este registro. Confira os campos e tente de novo.
 order-line-error-unknown-suggestion = Esta sugestão não existe mais.
 order-line-error-suggestion-not-accepted = Esta sugestão não está mais aceita, então não se faz linha para ela.
+order-line-error-fund-warned = Esta linha leva o fundo além dos limites. Leia os avisos do fundo abaixo e salve mesmo assim ou mude a linha.
+order-line-fund-warnings-title = Avisos do fundo
+order-line-warning-over-available = Esta linha custa mais do que resta no fundo ({ $available }).
+order-line-warning-over-percent = Com esta linha, o fundo passa de { $percent }% do que recebeu.
+order-line-warning-over-amount = Com esta linha, o fundo passa do valor de alerta de { $amount }.
+order-line-save-anyway = Salvar mesmo assim
 order-line-suggestions = Sugestões aceitas
 order-line-suggestion-copies = { $count ->
     [one] { $count } exemplar

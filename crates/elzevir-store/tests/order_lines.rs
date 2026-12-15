@@ -19,8 +19,8 @@ use elzevir_app::currencies::{
 use elzevir_app::history::{Change, HistoryReader, entry};
 use elzevir_app::material::ContentKind;
 use elzevir_app::order_lines::{
-    FromSuggestion, LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError,
-    OrderLines,
+    FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
+    LineOutput, LinesError, OrderLines,
 };
 use elzevir_app::order_record::ShortRecord;
 use elzevir_app::purchase_suggestions::SuggestionId;
@@ -30,11 +30,11 @@ use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::acquisitions::basket::BasketDraft;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
-use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::fund::{FundId, Percent};
 use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatus};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::acquisitions::totals::{LineState, PriceRounding};
+use elzevir_domain::acquisitions::totals::{Balance, FundWarning, LineState, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -175,6 +175,7 @@ fn order(fund: i64, quantity: u16) -> LineOrder {
     LineOrder {
         fund: FundId(fund),
         currency: None,
+        fund_check: FundCheck::Confirmed,
         terms: LineDraft {
             quantity,
             list_price: amount("20"),
@@ -644,4 +645,80 @@ fn a_line_orders_an_accepted_suggestion_and_its_removal_accepts_it_again() {
         .unwrap();
     assert_eq!(status(5), ("accepted".to_owned(), Some(NOVEL.0)));
     assert_eq!(status(7).0, "ordered");
+}
+
+#[test]
+fn a_line_past_its_fund_s_limits_waits_for_confirmation() {
+    let library = library();
+    library
+        .connection()
+        .execute(
+            "UPDATE funds SET allocated = 300000000, warn_amount = 180000000 WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    let warned = |include_tax: bool, quantity: u16| LineOrder {
+        fund_check: FundCheck::Warn { include_tax },
+        ..order(1, quantity)
+    };
+    let amount_warning = FundWarning::OverAmount {
+        amount: amount("180"),
+    };
+    // Two copies cost 182.90895 with tax and 174.199 without.
+    assert_eq!(
+        refusal(add(&library, library.buyer, warned(true, 2))),
+        LineChangeRefusal::FundWarned(FundWarned {
+            first: amount_warning,
+            second: None,
+        })
+    );
+    let first = saved(add(&library, library.buyer, warned(false, 2)));
+    // More than is left gives that warning alone.
+    assert_eq!(
+        refusal(add(&library, library.buyer, warned(false, 2))),
+        LineChangeRefusal::FundWarned(FundWarned {
+            first: FundWarning::OverAvailable {
+                available: Balance::from(amount("125.801")),
+            },
+            second: None,
+        })
+    );
+    let second = saved(add(&library, library.buyer, order(1, 2)));
+    assert_eq!(library.store.lines(library.basket).unwrap().len(), 2);
+
+    // An edited line's old cost counts as free: 174.199 of the other line plus 87.0995.
+    library
+        .connection()
+        .execute("UPDATE funds SET warn_percent = 5000 WHERE id = 1", [])
+        .unwrap();
+    let percent_warning = FundWarning::OverPercent {
+        percent: Percent::from_hundredths(5000).unwrap(),
+    };
+    let edit = |order: LineOrder| {
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::Edit {
+                id: first,
+                row_version: 1,
+                order,
+                rounding: PriceRounding::Exact,
+            },
+        )
+    };
+    assert_eq!(
+        refusal(edit(warned(false, 1))),
+        LineChangeRefusal::FundWarned(FundWarned {
+            first: percent_warning,
+            second: Some(amount_warning),
+        })
+    );
+    // A cancelled line counts nowhere: the same edit then passes no limit.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET status = 'cancelled' WHERE id = ?1",
+            [second.0],
+        )
+        .unwrap();
+    saved(edit(warned(false, 1)));
 }

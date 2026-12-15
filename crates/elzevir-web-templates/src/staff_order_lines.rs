@@ -126,6 +126,10 @@ pub struct OrderLineForm {
     pub record_inputs: Option<Vec<SuggestionInput>>,
     /// The stored records the typed one may repeat, with "Create anyway" (item 12).
     pub duplicates: Vec<OrderLineDuplicate>,
+    /// Whether "Create anyway" was chosen, kept when the form comes back.
+    pub confirmed: bool,
+    /// The fund's warnings, with "Save anyway" (item 17).
+    pub fund_warnings: Vec<String>,
 }
 
 /// A stored record that a record typed for a line may repeat (item 12).
