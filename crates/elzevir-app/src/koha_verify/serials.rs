@@ -72,6 +72,20 @@ pub enum SerialCause {
     Subscription(SubscriptionLeftOut),
     /// What the row needs is not in the Elzevir.
     Missing(SerialPart),
+    /// The switch's reading leaves the issue out (item 23).
+    Issue(crate::koha_migration::IssueLeftOut),
+    /// An earlier row of `serialitems` linked the same Item (item 24).
+    LinkedBefore,
+    /// The history holds no list, date or note, so nothing is written (item 25).
+    EmptyHistory,
+    /// The alert is of another type than new issues (item 26).
+    AlertType,
+    /// The alert names no patron.
+    AlertWithoutPatron,
+    /// An earlier alert of the same patron asks for the same subscription.
+    RepeatedAlert,
+    /// The alert's patron was anonymized after the switch, which removes the request.
+    PatronAnonymized,
 }
 
 /// What a serials row needs that may not be in the Elzevir.
@@ -85,6 +99,14 @@ pub enum SerialPart {
     Frequency,
     /// Its numbering pattern.
     Pattern,
+    /// Its subscription.
+    Subscription,
+    /// Its issue.
+    Issue,
+    /// Its Item, as one Item.
+    Item,
+    /// Its patron.
+    Patron,
 }
 
 /// Compares each frequency the dump brings with the row under its Koha number: the

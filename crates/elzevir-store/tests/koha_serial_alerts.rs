@@ -190,3 +190,48 @@ fn an_anonymized_patron_has_no_request() {
     );
     assert_eq!(requests(&db), [("1".to_owned(), "1".to_owned(), 0)]);
 }
+
+#[test]
+fn the_verifier_finds_the_requests_the_switch_brought() {
+    use elzevir_app::koha_verify::{Cause, SerialCause, SerialPart, Unexplained, alerts};
+
+    let plan = the_plan();
+    let (_dir, store, db) = institution(&plan);
+    switch(&store, &plan, Timestamp::UNIX_EPOCH);
+    let check = alerts(&plan, &store.koha_footprint().unwrap());
+    assert_eq!((check.in_dump, check.arrived), (4, 2));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+    let cause = |why| check.explained.get(&Cause::Serial(why)).cloned();
+    assert_eq!(
+        cause(SerialCause::Missing(SerialPart::Patron)),
+        Some(vec!["13".to_owned()])
+    );
+    assert_eq!(
+        cause(SerialCause::RepeatedAlert),
+        Some(vec!["14".to_owned()])
+    );
+
+    // Anonymizing patron 2 removes the request, which the verifier explains; a request
+    // the dump does not make is a difference named by its subscription.
+    db.execute_batch(
+        "UPDATE patrons SET anonymized_at = 1 WHERE id =
+             (SELECT local_id FROM koha_keys WHERE kind = 2 AND koha_key = '2');
+         DELETE FROM serial_alerts WHERE patron_id =
+             (SELECT local_id FROM koha_keys WHERE kind = 2 AND koha_key = '2');
+         INSERT INTO serial_alerts (patron_id, subscription_id, asked_at)
+             SELECT p.local_id, s.local_id, 0 FROM koha_keys p, koha_keys s
+             WHERE p.kind = 2 AND p.koha_key = '1' AND s.kind = 12 AND s.koha_key = '2';",
+    )
+    .unwrap();
+    let check = alerts(&plan, &store.koha_footprint().unwrap());
+    assert_eq!(
+        check
+            .explained
+            .get(&Cause::Serial(SerialCause::PatronAnonymized)),
+        Some(&vec!["11".to_owned()])
+    );
+    assert_eq!(
+        check.unexplained,
+        [("2".to_owned(), Unexplained::ExtraBy("subscriptionid"))]
+    );
+}

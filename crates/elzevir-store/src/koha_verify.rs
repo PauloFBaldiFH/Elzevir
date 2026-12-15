@@ -54,6 +54,10 @@ impl crate::ElzevirStore {
                 frequencies: crate::koha_serials_verify::koha_frequencies(connection)?,
                 patterns: crate::koha_serials_verify::koha_patterns(connection)?,
                 subscriptions: crate::koha_serials_verify::koha_subscriptions(connection)?,
+                issues: crate::koha_serials_verify::koha_issues(connection)?,
+                histories: crate::koha_serials_verify::koha_histories(connection)?,
+                alerts: crate::koha_serials_verify::koha_alerts(connection)?,
+                staff_permissions: crate::koha_serials_verify::staff_permissions(connection)?,
             })
         })
     }

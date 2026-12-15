@@ -2,16 +2,21 @@
 //! The serials the Elzevir holds under Koha's numbers, read for `elzevir verify-koha`
 //! (docs/specs/migration/koha-verification.md, items 20 to 22).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use elzevir_app::koha_verify::{FoundFrequency, FoundPattern, FoundSubscription};
+use elzevir_app::koha_verify::{
+    FoundFrequency, FoundHistory, FoundIssue, FoundPattern, FoundSubscription,
+};
 use elzevir_app::serials::PatternId;
+use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::serial::frequency::{FactoryFrequency, FrequencyRule};
 use elzevir_domain::serial::numbering::FactoryPattern;
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
 
+use crate::koha_migration::Keyed;
 use crate::koha_vendors::VENDOR_KEY;
 use crate::places::Coded;
 
@@ -133,6 +138,130 @@ pub(crate) fn koha_subscriptions(
                 renewed_on: subscription.renewed_on,
             },
         );
+    }
+    Ok(found)
+}
+
+/// `koha_keys.kind` of an issue (migration 165).
+const ISSUE_KEY: i64 = 19;
+
+fn day(text: Option<String>, column: usize) -> rusqlite::Result<Option<Date>> {
+    text.map(|text| {
+        text.parse()
+            .map_err(|_| rusqlite::Error::InvalidColumnType(column, "date".to_owned(), Type::Text))
+    })
+    .transpose()
+}
+
+/// The issues under Koha numbers, with their subscription's Koha number and their Items'
+/// `itemnumber`s (items 23 and 24).
+pub(crate) fn koha_issues(
+    connection: &Connection,
+) -> rusqlite::Result<BTreeMap<String, FoundIssue>> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key,
+                (SELECT koha_key FROM koha_keys WHERE kind = ?2 AND local_id = i.subscription_id
+                 ORDER BY koha_key LIMIT 1),
+                i.status, i.number, i.planned, i.published, i.claims, i.claimed_on, i.id
+         FROM koha_keys k JOIN serial_issues i ON i.id = k.local_id WHERE k.kind = ?1",
+    )?;
+    let mut items = connection.prepare(
+        "SELECT coalesce((SELECT external_id FROM item_origins
+                          WHERE item_id = s.item_id AND system = 'koha.itemnumber'
+                          ORDER BY external_id LIMIT 1), '#' || s.item_id)
+         FROM serial_items s WHERE s.issue_id = ?1 ORDER BY 1",
+    )?;
+    let mut found = BTreeMap::new();
+    let mut rows = statement.query(params![ISSUE_KEY, SUBSCRIPTION_KEY])?;
+    while let Some(row) = rows.next()? {
+        let id: i64 = row.get(8)?;
+        found.insert(
+            row.get(0)?,
+            FoundIssue {
+                subscription: row.get(1)?,
+                state: row.get(2)?,
+                number: row.get(3)?,
+                planned: day(row.get(4)?, 4)?,
+                published: day(row.get(5)?, 5)?,
+                claims: row.get(6)?,
+                claimed_on: day(row.get(7)?, 7)?,
+                items: items
+                    .query_map([id], |row| row.get(0))?
+                    .collect::<rusqlite::Result<_>>()?,
+            },
+        );
+    }
+    Ok(found)
+}
+
+/// The histories of the subscriptions under Koha numbers (item 25).
+pub(crate) fn koha_histories(
+    connection: &Connection,
+) -> rusqlite::Result<BTreeMap<String, FoundHistory>> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, h.received, h.missing, h.start_date, h.end_date, h.staff_note,
+                h.public_note
+         FROM koha_keys k JOIN subscription_history h ON h.subscription_id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let mut found = BTreeMap::new();
+    let mut rows = statement.query([SUBSCRIPTION_KEY])?;
+    while let Some(row) = rows.next()? {
+        found.insert(
+            row.get(0)?,
+            FoundHistory {
+                received: row.get(1)?,
+                missing: row.get(2)?,
+                start: day(row.get(3)?, 3)?,
+                end: day(row.get(4)?, 4)?,
+                staff_note: row.get(5)?,
+                public_note: row.get(6)?,
+            },
+        );
+    }
+    Ok(found)
+}
+
+/// The patrons asking for new issues of each subscription under a Koha number: their
+/// `borrowernumber`, or `#` and the Elzevir id (item 26).
+pub(crate) fn koha_alerts(
+    connection: &Connection,
+) -> rusqlite::Result<BTreeMap<String, BTreeSet<String>>> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key,
+                coalesce((SELECT koha_key FROM koha_keys WHERE kind = ?2 AND local_id = a.patron_id
+                          ORDER BY koha_key LIMIT 1), '#' || a.patron_id)
+         FROM koha_keys k JOIN serial_alerts a ON a.subscription_id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut rows = statement.query(params![SUBSCRIPTION_KEY, Keyed::Patron as i64])?;
+    while let Some(row) = rows.next()? {
+        found.entry(row.get(0)?).or_default().insert(row.get(1)?);
+    }
+    Ok(found)
+}
+
+/// The permissions of each staff account, by login (item 27).
+pub(crate) fn staff_permissions(
+    connection: &Connection,
+) -> rusqlite::Result<BTreeMap<String, BTreeSet<Permission>>> {
+    let mut statement = connection.prepare(
+        "SELECT a.login, p.permission
+         FROM staff_accounts a LEFT JOIN staff_permissions p ON p.staff_id = a.id",
+    )?;
+    let mut found: BTreeMap<String, BTreeSet<Permission>> = BTreeMap::new();
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        let held = found.entry(row.get(0)?).or_default();
+        // A name this version does not know grants nothing here, as at login.
+        if let Some(permission) = row
+            .get::<_, Option<String>>(1)?
+            .as_deref()
+            .and_then(Permission::from_name)
+        {
+            held.insert(permission);
+        }
     }
     Ok(found)
 }
