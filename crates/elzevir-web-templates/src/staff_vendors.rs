@@ -247,6 +247,9 @@ pub struct StaffVendor<'a> {
     pub blank_other_name: OtherNameRow,
     /// The vendor's contracts, for a vendor that exists (item 23).
     pub contracts: Option<VendorContracts>,
+    /// Where the vendor's baskets are, for staff who work with baskets
+    /// (docs/specs/acquisitions/orders.md, item 24).
+    pub baskets: Option<String>,
 }
 
 /// The library's list of payment methods (docs/specs/acquisitions/vendors.md, item 18).

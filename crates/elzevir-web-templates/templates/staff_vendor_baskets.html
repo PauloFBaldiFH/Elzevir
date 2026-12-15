@@ -1,0 +1,33 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/cestas">{{ t.get("baskets-back") }}</a>{% if let Some(url) = vendor_page %} · <a class="currency-link" href="{{ url }}">{{ t.get("contracts-back") }}</a>{% endif %}</p>
+<div class="vendors-head">
+  <h1>{{ heading }}</h1>
+  {% if let Some(url) = new_basket %}<a class="vendors-add" href="{{ url }}">{{ t.get("baskets-new") }}</a>{% endif %}
+</div>
+{% if new_basket.is_none() %}<p class="form-hint">{{ t.get("baskets-vendor-inactive") }}</p>{% endif %}
+{% if rows.is_empty() %}
+<p class="currency-empty">{{ t.get("baskets-empty") }}</p>
+{% else %}
+<table class="currency-table basket-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("basket-name") }}</th>
+    <th scope="col">{{ t.get("basket-created") }}</th>
+    <th scope="col">{{ t.get("vendors-state") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.name }}</a></th>
+    <td>{{ row.created }}</td>
+    <td><span class="currency-state {% if row.closed %}state-archived{% else %}state-active{% endif %}">{{ row.state }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}

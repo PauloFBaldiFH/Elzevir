@@ -5403,6 +5403,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Moedas
 tool-vendors = Fornecedores
+tool-baskets = Cestas e pedidos
 currencies-title = Moedas
 currencies-hint = A moeda ativa é a da biblioteca: orçamentos, fundos e preços ficam nela, e sua taxa é sempre 1. Um preço estrangeiro vezes a taxa da sua moeda dá o preço na moeda da biblioteca.
 currencies-empty = Nenhuma moeda ainda. Cadastre primeiro a da biblioteca: ela será a ativa.
@@ -5599,6 +5600,72 @@ contract-error-in-use = { $count ->
     [one] { $count } cesta usa este contrato, por isso ele não pode ser apagado.
    *[other] { $count } cestas usam este contrato, por isso ele não pode ser apagado.
 }
+baskets-title = Cestas
+baskets-hint = Os pedidos começam aqui: escolha o fornecedor e abra uma das cestas dele ou comece uma nova. A cesta reúne as linhas enviadas juntas ao fornecedor.
+baskets-no-vendors = Ainda não há fornecedores. Cadastre um na página de fornecedores primeiro.
+baskets-count = { $open ->
+    [0] nenhuma cesta aberta
+    [one] { $open } cesta aberta
+   *[other] { $open } cestas abertas
+}, { $closed ->
+    [0] nenhuma fechada
+    [one] { $closed } fechada
+   *[other] { $closed } fechadas
+}
+baskets-of = Cestas de { $vendor }
+vendor-baskets = Cestas deste fornecedor
+baskets-back = Todos os fornecedores
+baskets-new = Nova cesta
+baskets-vendor-inactive = Este fornecedor está inativo e não recebe cestas novas.
+baskets-empty = Ainda não há cestas.
+basket-new = Nova cesta para { $vendor }
+basket-default-name = { $vendor } { $day }
+basket-back = Voltar às cestas de { $vendor }
+basket-name = Nome
+basket-created = Criada em
+basket-state-open = aberta
+basket-state-standing = permanente
+basket-state-closed = fechada em { $day }
+basket-header = Dados da cesta
+basket-billing-branch = Unidade de faturamento
+basket-delivery-branch = Unidade de entrega
+basket-managing-branch = Unidade responsável
+basket-no-branch = Nenhuma
+basket-items-made = Os exemplares são criados
+basket-items-made-default = Como o padrão da biblioteca
+basket-items-made-ordering = No pedido
+basket-items-made-receiving = No recebimento
+basket-items-made-cataloguing = Na catalogação
+basket-contract = Contrato
+basket-no-contract = Sem contrato
+basket-standing = Cesta permanente
+basket-standing-hint = Uma cesta permanente fica aberta para títulos comprados repetidas vezes, um exemplar por linha, e nunca é fechada.
+basket-note = Nota interna
+basket-vendor-note = Nota para o fornecedor
+basket-users = Quem mais gerencia esta cesta
+basket-users-hint = Além de quem a criou, estas pessoas da equipe podem alterar a cesta. Quem tem permissão para todas as cestas sempre pode.
+basket-users-none = Não há outras contas da equipe ativas.
+basket-users-save = Salvar os usuários
+basket-saved = A cesta foi salva.
+basket-users-saved = Os usuários da cesta foram salvos.
+basket-vendor = Fornecedor
+basket-creator = Criada por
+basket-creator-gone = uma conta que não existe mais
+basket-closed = Fechada em
+basket-managed-by = Só { $creator }, os usuários da cesta e quem tem permissão para todas as cestas podem alterar esta cesta.
+basket-error-name-missing = A cesta precisa de um nome.
+basket-error-name-too-long = O nome da cesta tem no máximo 50 caracteres.
+basket-error-note-too-long = A nota interna tem no máximo 2.000 caracteres.
+basket-error-vendor-note-too-long = A nota para o fornecedor tem no máximo 2.000 caracteres.
+basket-error-unknown = Esta cesta não existe mais.
+basket-error-stale = Alguém alterou esta cesta enquanto você a editava. Abra-a de novo para ver as mudanças.
+basket-error-not-yours = Só quem criou a cesta, os usuários dela e quem tem permissão para todas as cestas podem alterá-la.
+basket-error-unknown-vendor = Este fornecedor não está mais na lista.
+basket-error-inactive-vendor = Este fornecedor está inativo e não recebe cestas novas.
+basket-error-unknown-contract = Este contrato não é deste fornecedor.
+basket-error-contract-ended = Este contrato terminou. Escolha um em vigor, ou nenhum.
+basket-error-unknown-branch = Esta unidade não está mais na lista.
+basket-error-unknown-staff = Uma conta da equipe escolhida não existe mais.
 tool-budgets = Orçamentos
 budgets-title = Orçamentos
 budgets-hint = Um orçamento é o dinheiro de um período, em geral um ano, dividido em fundos. Os fundos dos orçamentos ativos aparecem nos novos pedidos; os fundos de um orçamento travado não podem ser alterados.

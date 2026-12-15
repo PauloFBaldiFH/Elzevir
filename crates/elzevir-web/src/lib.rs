@@ -19,6 +19,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod baskets;
 mod batch;
 mod board;
 mod browse_view;
@@ -331,6 +332,8 @@ pub struct AppState {
     budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
     /// The vendor registry (docs/specs/acquisitions/vendors.md).
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
+    /// The baskets of orders (docs/specs/acquisitions/orders.md).
+    baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
     library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
     /// Patrons' own lists (docs/specs/opac/lists.md, items 15 to 20).
@@ -447,6 +450,7 @@ impl AppState {
             currencies: None,
             budgets: None,
             vendors: None,
+            baskets: None,
             library_lists: None,
             patron_lists: None,
             print_settings: None,
@@ -740,6 +744,14 @@ impl AppState {
     #[must_use]
     pub fn with_vendors(mut self, vendors: Arc<dyn elzevir_app::vendors::Vendors>) -> Self {
         self.vendors = Some(vendors);
+        self
+    }
+
+    /// Connects the baskets of orders (docs/specs/acquisitions/orders.md). Without it, or
+    /// without the vendor registry, their pages answer 404.
+    #[must_use]
+    pub fn with_baskets(mut self, baskets: Arc<dyn elzevir_app::baskets::Baskets>) -> Self {
+        self.baskets = Some(baskets);
         self
     }
 
@@ -1406,6 +1418,23 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/fornecedores/{id}/contratos",
             get(vendor_contracts::show).post(vendor_contracts::change),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/cestas",
+            get(baskets::list),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/cestas/nova",
+            get(baskets::new).post(baskets::add),
+        )
+        .route("/equipe/aquisicao/cestas", get(baskets::home))
+        .route(
+            "/equipe/aquisicao/cestas/{id}",
+            get(baskets::show).post(baskets::save),
+        )
+        .route(
+            "/equipe/aquisicao/cestas/{id}/usuarios",
+            post(baskets::users),
         )
         .route(
             "/equipe/aquisicao/orcamentos",
