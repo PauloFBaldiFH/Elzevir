@@ -38,13 +38,26 @@ class Destination(BaseHTTPRequestHandler):
         if not self.authenticated():
             return
         content = self.rfile.read(int(self.headers["Content-Length"]))
-        assert self.path == "/" + hashlib.sha256(content).hexdigest()
-        self.server.object.write_bytes(content)
-        self.server.puts += 1
-        self.server.stored.set()
-        # Hold the response until the client has been killed.
-        self.server.release.wait(15)
-        self.close_connection = True
+        # Count attempts even if the client later reconciles a failed PUT.
+        self.server.puts.append(self.path)
+        assert content == self.server.expected[self.path]
+        # Exclusive creation catches a retry that replaces even identical bytes.
+        with self.server.objects[self.path].open("xb") as output:
+            output.write(content)
+        if self.path == self.server.hold:
+            self.server.stored.set()
+            # Hold the response until the client has been killed.
+            self.server.release.wait(15)
+            self.close_connection = True
+            return
+        if self.path == self.server.marker:
+            # The marker was committed but the peer lost its acknowledgement.
+            # The client must read it back without another PUT.
+            self.close_connection = True
+            return
+        self.send_response(201)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def do_PROPFIND(self):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
@@ -53,10 +66,11 @@ class Destination(BaseHTTPRequestHandler):
         if self.server.deny_method == self.command:
             self.send_error(403)
             return
-        if not self.server.object.exists():
+        obj = self.server.objects.get(self.path)
+        if not obj or not obj.exists():
             self.send_error(404)
             return
-        length = self.server.object.stat().st_size
+        length = obj.stat().st_size
         body = (f'<multistatus xmlns="DAV:"><response><href>{self.path}</href>'
                 f'<propstat><prop><getlastmodified>Sun, 01 May 2022 06:39:47 GMT</getlastmodified><resourcetype/><getcontentlength>{length}</getcontentlength></prop>'
                 '<status>HTTP/1.1 200 OK</status></propstat></response></multistatus>')
@@ -67,20 +81,21 @@ class Destination(BaseHTTPRequestHandler):
         self.wfile.write(body.encode())
 
     def do_GET(self):
-        self.server.reads += 1
         if not self.authenticated():
             return
         if self.server.deny_method == self.command:
             self.send_error(403)
             return
-        if not self.server.object.exists():
+        obj = self.server.objects.get(self.path)
+        if not obj or not obj.exists():
             self.send_error(404)
             return
-        content = self.server.object.read_bytes()
+        content = obj.read_bytes()
+        self.server.reads.append(self.path)
         self.send_response(200)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
-        if self.server.interrupt_download:
+        if self.server.interrupt_download and self.path == self.server.hold:
             self.wfile.write(content[:len(content) // 2])
             self.close_connection = True
             return
@@ -152,7 +167,25 @@ def ready(app, data, previous=None):
     raise TimeoutError("service startup")
 
 
-def exercise(binary, root, server, env):
+def expect_objects(root, server, original, multipart):
+    key = "/" + hashlib.sha256(original).hexdigest()
+    if multipart:
+        part = 8 * 1024 * 1024
+        assert 2 * part < len(original) < 3 * part
+        server.expected = {f"{key}.v1.{i}": original[i * part:(i + 1) * part] for i in range(3)}
+        server.marker = key + ".parts-v1"
+        server.expected[server.marker] = str(len(original)).encode()
+        server.hold = key + ".v1.1"
+    else:
+        server.marker = None
+        server.expected = {key: original}
+        server.hold = key
+    # Never turn request paths into filesystem paths.
+    server.objects = {name: root / f"object-{i}" for i, name in enumerate(server.expected)}
+    return server.objects[server.hold], server.expected[server.hold]
+
+
+def exercise(binary, root, server, env, multipart):
     data = root / "data"
     config = str(root / "server.toml")
     url = f"https://127.0.0.1:{server.server_port}"
@@ -162,6 +195,16 @@ def exercise(binary, root, server, env):
                "data" / "koha-opac-bib1.mrc")
     subprocess.run([binary, "import", "--data-dir", data, "--create-codes", fixture],
                    check=True, env=env)
+    if multipart:
+        # Pad only this offline fixture with incompressible bytes. The service
+        # still creates, validates and restores a real Zstandard archive.
+        db = sqlite3.connect(data / "elzevir.db")
+        try:
+            with db:
+                db.execute("CREATE TABLE disposable_padding(content BLOB)")
+                db.execute("INSERT INTO disposable_padding VALUES (randomblob(?))", (18 * 1024 * 1024,))
+        finally:
+            db.close()
     configure(binary, data, url, env)
     previous = None
     for attempt in range(2):
@@ -177,24 +220,30 @@ def exercise(binary, root, server, env):
                         "id": backup, "binding": binding}}
                 receipt = data / f"webdav-copy-{backup}.json"
                 original = (data / "backups" / f"elzevir-{backup}.elzevir.zst").read_bytes()
+                held, contents = expect_objects(root, server, original, multipart)
                 start_job(info, send)
                 assert server.stored.wait(15)
                 app.kill()
                 app.wait(timeout=10)
                 server.release.set()
-                assert server.object.read_bytes() == original
+                assert server.puts == list(server.expected)[:2 if multipart else 1]
+                assert held.read_bytes() == contents
                 assert not receipt.exists()
             else:
                 assert not receipt.exists()
-                server.object.write_bytes(bytes([original[0] ^ 1]) + original[1:])
-                reads = server.reads
+                corrupt = bytes([contents[0] ^ 1]) + contents[1:]
+                held.write_bytes(corrupt)
+                reads = len(server.reads)
                 failure = wait_job(info, start_job(info, send), "failed")
                 assert failure["storage_failure"] == "integrity"
-                assert server.reads > reads and not receipt.exists()
-                server.object.write_bytes(original)
-                reads = server.reads
+                assert server.hold in server.reads[reads:] and not receipt.exists()
+                if multipart:
+                    assert not server.objects[server.marker].exists()
+                held.write_bytes(contents)
+                reads = len(server.reads)
                 wait_job(info, start_job(info, send), "completed")
-                assert server.reads > reads and server.puts == 1
+                assert set(server.reads[reads:]) == set(server.expected)
+                assert server.puts == list(server.expected)
                 assert json.loads(receipt.read_bytes()) == {
                     "format": "zstandard", "binding": binding, "sha256": hashlib.sha256(original).hexdigest()}
                 recover = {"type": "configure_cloud", "action": {"action": "recover_object",
@@ -228,11 +277,22 @@ def exercise(binary, root, server, env):
                     assert failure.get("storage_failure") == "remote_denied", (method, failure)
                     assert not list(destination.iterdir()) and receipt.read_bytes() == stored_receipt
                 server.deny_method = None
-                server.object.unlink()
+                if multipart:
+                    marker = server.objects[server.marker]
+                    marker.unlink()
+                    failure = wait_job(info, start_job(info, recover), "failed")
+                    assert failure.get("storage_failure") == "remote_missing", failure
+                    assert not list(destination.iterdir()) and receipt.read_bytes() == stored_receipt
+                    marker.write_bytes(server.expected[server.marker])
+                held.write_bytes(corrupt)
+                failure = wait_job(info, start_job(info, recover), "failed")
+                assert failure.get("storage_failure") == "integrity", failure
+                assert not list(destination.iterdir()) and receipt.read_bytes() == stored_receipt
+                held.unlink()
                 failure = wait_job(info, start_job(info, recover), "failed")
                 assert failure.get("storage_failure") == "remote_missing", failure
                 assert not list(destination.iterdir()) and receipt.read_bytes() == stored_receipt
-                server.object.write_bytes(original)
+                held.write_bytes(contents)
 
                 server.interrupt_download = True
                 failure = wait_job(info, start_job(info, recover), "failed")
@@ -243,7 +303,7 @@ def exercise(binary, root, server, env):
                 wait_job(info, start_job(info, recover), "completed")
                 recovered = destination / f"elzevir-{backup}.elzevir.zst"
                 assert list(destination.iterdir()) == [recovered]
-                assert recovered.read_bytes() == original and server.puts == 1
+                assert recovered.read_bytes() == original and server.puts == list(server.expected)
                 verify_recovered(binary, data, recovered, backup, env)
                 restore_disposable_institution(binary, root, recovered, env)
         finally:
@@ -324,7 +384,7 @@ def restore_disposable_institution(binary, root, archive, env):
         app.wait(timeout=10)
 
 
-def main(binary):
+def main(binary, multipart):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         cert, key = root / "cert.pem", root / "key.pem"
@@ -337,21 +397,23 @@ def main(binary):
         tls.load_cert_chain(cert, key)
         with ThreadingHTTPServer(("127.0.0.1", 0), Destination) as server:
             server.socket = tls.wrap_socket(server.socket, server_side=True)
-            server.object = root / "object"
             server.stored, server.release = threading.Event(), threading.Event()
             server.password = "fixture-password"
             server.deny_method = None
             server.interrupt_download = False
-            server.puts = server.reads = 0
+            server.puts = []
+            server.reads = []
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 exercise(binary, root, server, dict(os.environ, SSL_CERT_FILE=str(cert),
-                                                    NO_PROXY="127.0.0.1", no_proxy="127.0.0.1"))
+                                                    NO_PROXY="127.0.0.1", no_proxy="127.0.0.1"), multipart)
             finally:
                 server.release.set()
                 server.shutdown()
-    print("Verified WebDAV recovery, confirmed offline restore, safety database and catalog search after restart.")
+    print("Verified WebDAV recovery, confirmed offline restore, safety database and catalog search after restart.",
+          "Multipart" if multipart else "Single object")
 
 
 if __name__ == "__main__":
-    main(str(Path(sys.argv[1]).resolve()))
+    for multipart in (False, True):
+        main(str(Path(sys.argv[1]).resolve()), multipart)
