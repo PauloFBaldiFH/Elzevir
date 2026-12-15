@@ -8,7 +8,9 @@ use std::path::PathBuf;
 use clap::Args;
 use elzevir_app::import::koha_sql::read_database_catalog;
 use elzevir_app::koha_migration::plan_with;
-use elzevir_app::koha_verify::{Cause, Table, TableCheck, Unexplained, currencies, verify};
+use elzevir_app::koha_verify::{
+    Cause, SerialCause, SerialPart, Table, TableCheck, Unexplained, currencies, verify,
+};
 
 use crate::koha_migration_cli::{circulation_leftover, leftover, open};
 use crate::open_store;
@@ -79,6 +81,9 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::Funds => ("funds", "budget_id"),
         Table::Vendors => ("vendors", "id"),
         Table::Contracts => ("vendor contracts", "contractnumber"),
+        Table::Frequencies => ("serial frequencies", "id"),
+        Table::Patterns => ("numbering patterns", "id"),
+        Table::Subscriptions => ("serial subscriptions", "subscriptionid"),
     }
 }
 
@@ -125,6 +130,28 @@ fn cause(cause: &Cause) -> String {
         }
         Cause::ContractWithoutDays => "a contract without a start or end day".to_owned(),
         Cause::VendorLeftOut => "its vendor did not come".to_owned(),
+        Cause::Serial(why) => serial_cause(why),
+    }
+}
+
+/// Why a serials row is not in the Elzevir (items 20 to 22).
+fn serial_cause(why: &SerialCause) -> String {
+    match why {
+        SerialCause::Rule(why) => format!(
+            "a frequency left out with {}",
+            crate::koha_serials_cli::refusal(*why)
+        ),
+        SerialCause::Subscription(why) => format!(
+            "a subscription left out: {}",
+            crate::koha_serials_cli::left_out(why)
+        ),
+        SerialCause::Missing(part) => match part {
+            SerialPart::Record => "its record did not come as one Instance",
+            SerialPart::Branch => "its branch is not in the Elzevir",
+            SerialPart::Frequency => "its frequency did not come",
+            SerialPart::Pattern => "its numbering pattern did not come",
+        }
+        .to_owned(),
     }
 }
 

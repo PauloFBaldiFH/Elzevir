@@ -51,6 +51,9 @@ impl crate::ElzevirStore {
                 staff: crate::koha_budgets::staff_logins(connection)?,
                 vendors: crate::koha_vendors::koha_vendors(connection)?,
                 contracts: crate::koha_vendors::koha_contracts(connection)?,
+                frequencies: crate::koha_serials_verify::koha_frequencies(connection)?,
+                patterns: crate::koha_serials_verify::koha_patterns(connection)?,
+                subscriptions: crate::koha_serials_verify::koha_subscriptions(connection)?,
             })
         })
     }

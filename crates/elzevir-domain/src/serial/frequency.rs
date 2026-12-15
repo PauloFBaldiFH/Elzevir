@@ -122,7 +122,7 @@ pub enum FrequencyRule {
 }
 
 /// Why a frequency's rule was refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, thiserror::Error)]
 pub enum RuleRefusal {
     /// A count is below 1 or above [`MAX_COUNT`].
     #[error("a count must be 1 to {MAX_COUNT}")]
