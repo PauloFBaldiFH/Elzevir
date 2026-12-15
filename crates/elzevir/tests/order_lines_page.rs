@@ -408,6 +408,94 @@ fn a_line_brings_a_typed_record() {
     assert!(body(&shown).contains("40.00 BRL"), "{shown}");
 }
 
+#[test]
+fn a_line_orders_an_accepted_suggestion() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO suggestions (id, title, author, quantity, instance_id, status,
+                 suggested_on)
+                 VALUES (5, 'Romance Fictício das Marés', 'Souza, Bia Fictícia', 3, {}, 'accepted',
+                         '2027-03-01'),
+                        (6, 'Guia Fictício do Litoral', NULL, NULL, NULL, 'accepted', '2027-03-02'),
+                        (7, 'Pedido Recusado', NULL, NULL, NULL, 'rejected', '2027-03-03');
+             INSERT INTO suggestion_costs (suggestion_id, fund_id, price, currency, total)
+                 VALUES (5, 1, 12500000, 'USD', 187500000);",
+            instance.0
+        ))
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+
+    // The search lists the accepted suggestions only.
+    let pick = get(address, &buyer, &new_line);
+    let page = body(&pick);
+    assert!(page.contains("Accepted suggestions"), "{page}");
+    assert!(
+        page.contains(&format!("href=\"{new_line}?sugestao=5\"")),
+        "{page}"
+    );
+    assert!(page.contains("Souza, Bia Fictícia · 3 copies"), "{page}");
+    assert!(page.contains("Guia Fictício do Litoral"), "{page}");
+    assert!(!page.contains("Pedido Recusado"), "{page}");
+
+    // A rejected one leads back to the search; one without a record is typed.
+    let rejected = get(address, &buyer, &format!("{new_line}?sugestao=7"));
+    assert_status(&rejected, 303);
+    let typed = get(address, &buyer, &format!("{new_line}?sugestao=6"));
+    assert!(
+        body(&typed).contains("name=\"title\" value=\"Guia Fictício do Litoral\""),
+        "{typed}"
+    );
+    assert!(body(&typed).contains("name=\"suggestion\" value=\"6\""));
+
+    // One with a record starts from its fund, price, currency and copies.
+    let form = get(address, &buyer, &format!("{new_line}?sugestao=5"));
+    assert_status(&form, 200);
+    let page = body(&form);
+    for fact in [
+        "This line orders the suggestion “Romance Fictício das Marés”",
+        "name=\"suggestion\" value=\"5\"",
+        &format!("name=\"record\" value=\"{}\"", instance.0),
+        "name=\"quantity\" value=\"3\"",
+        "name=\"list_price\" value=\"12.50\"",
+        "value=\"USD\" selected",
+        "value=\"1\" selected",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let token = csrf(page);
+    let record = instance.0.to_string();
+    let saved = post(
+        address,
+        &buyer,
+        &new_line,
+        &[
+            ("csrf", &token),
+            ("record", &record),
+            ("suggestion", "5"),
+            ("fund", "1"),
+            ("currency", "USD"),
+            ("quantity", "3"),
+            ("list_price", "12.50"),
+        ],
+    );
+    assert_status(&saved, 303);
+    let status: String = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT status FROM suggestions WHERE id = 5", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(status, "ordered");
+    // Ordered, it is no longer offered.
+    let pick = get(address, &buyer, &new_line);
+    assert!(!body(&pick).contains("?sugestao=5"), "{pick}");
+}
+
 /// The search finds the record once the indexer caught up.
 fn record_is_found(address: SocketAddr, buyer: &str, new_line: &str, instance: InstanceId) {
     let deadline = Instant::now() + Duration::from_mins(1);

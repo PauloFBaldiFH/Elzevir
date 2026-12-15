@@ -12,9 +12,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::baskets::{BasketId, StoredBasket};
 use elzevir_app::order_lines::{
-    LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError, OrderLines,
-    StoredLine,
+    FromSuggestion, LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError,
+    OrderLines, StoredLine,
 };
+use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::suggestion_cost::CostChoices;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::acquisitions::basket_totals::{LineSum, Sums, basket_totals, line_total};
@@ -25,6 +26,7 @@ use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
     BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineChoice, OrderLineDuplicate,
     OrderLineForm, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
@@ -35,7 +37,7 @@ use serde::Deserialize;
 
 use crate::baskets::{Opened, basket_page, blocking, manages, open, stored_basket, unavailable};
 use crate::budgets::{amount_field, amount_text, balance_text, decimal_mark};
-use crate::circulation::{ok, refused};
+use crate::circulation::{now, ok, refused};
 use crate::currencies::shown_rate;
 use crate::order_line_record::{TypedRecord, duplicates, field_of};
 use crate::patrons::shown;
@@ -50,6 +52,9 @@ const LINES: &str = "/equipe/aquisicao/linhas";
 
 /// How many records the search offers.
 const CHOICES: usize = 10;
+
+/// Most accepted suggestions the record search lists (item 14).
+const SUGGESTIONS: usize = 50;
 
 /// The longest search kept.
 const MAX_SEARCH_CHARS: usize = 200;
@@ -194,6 +199,7 @@ struct Posted {
     csrf: String,
     row_version: Option<i64>,
     record: Option<i64>,
+    suggestion: Option<i64>,
     fund: String,
     currency: String,
     quantity: String,
@@ -246,6 +252,10 @@ impl Posted {
                 }
                 "record" => {
                     posted.record = value.parse().ok();
+                    continue;
+                }
+                "suggestion" => {
+                    posted.suggestion = value.parse().ok();
                     continue;
                 }
                 "uncertain" => {
@@ -425,6 +435,7 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
         action,
         row_version: posted.row_version,
         record: posted.record,
+        suggestion: posted.suggestion,
         funds: fund_groups(t, &choices.funds, &posted.fund),
         currencies: currency_choices(choices, &posted.currency),
         quantity: posted.quantity.clone(),
@@ -636,6 +647,8 @@ pub(crate) struct NewLineParams {
     registro: Option<String>,
     #[serde(default)]
     novo: Option<String>,
+    #[serde(default)]
+    sugestao: Option<String>,
 }
 
 /// The record `id` and its title; the answer that ends the request when it is unknown.
@@ -681,8 +694,15 @@ pub(crate) async fn new(
     if params.novo.is_some() {
         return new_record_form(&state, &opened, lines, basket).await;
     }
+    if let Some(chosen) = params.sugestao {
+        let Ok(id) = chosen.trim().parse::<i64>() else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        return suggestion_form(&state, &opened, lines, basket, SuggestionId(id)).await;
+    }
     let Some(chosen) = params.registro else {
-        return pick(&state, &basket, params.busca.as_deref().unwrap_or("")).await;
+        let search = params.busca.as_deref().unwrap_or("");
+        return pick(&state, &lines, &basket, search).await;
     };
     let Ok(record_id) = chosen.trim().parse::<i64>() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -740,6 +760,86 @@ async fn new_record_form(
     line_page(state, opened, lines, shown, Some(posted), Vec::new(), None).await
 }
 
+/// The accepted suggestion `posted` names, as the writer takes it.
+fn from_suggestion(state: &AppState, suggestion: Option<i64>) -> Option<FromSuggestion> {
+    suggestion.map(|id| FromSuggestion {
+        suggestion: SuggestionId(id),
+        at: now(state),
+    })
+}
+
+/// The form of a line for an accepted suggestion (item 14): its record, or the record
+/// typed from its fields when it has none, and its fund, price, currency and copies over
+/// the vendor's terms. A suggestion no longer accepted leads back to the search.
+async fn suggestion_form(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    basket: StoredBasket,
+    id: SuggestionId,
+) -> Response {
+    let reader = Arc::clone(&lines);
+    let found = match blocking(move || reader.suggestion_to_order(id)).await {
+        Ok(Some(found)) => found,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(response) => return *response,
+    };
+    if found.suggestion.status != SuggestionStatus::Accepted {
+        return Redirect::to(&new_line_of(basket.id)).into_response();
+    }
+    let vendor = match crate::baskets::vendor_of(&opened.vendors, basket.vendor).await {
+        Ok(vendor) => vendor,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let fresh = Posted::fresh(t, &vendor.vendor.purchasing);
+    let fields = &found.suggestion.fields;
+    let price = found.cost.price;
+    let posted = Posted {
+        suggestion: Some(id.0),
+        record: found.suggestion.instance.map(|instance| instance.0),
+        new_record: found.suggestion.instance.is_none(),
+        typed: TypedRecord::of_suggestion(fields),
+        quantity: fields
+            .quantity
+            .map_or(fresh.quantity.clone(), |quantity| quantity.to_string()),
+        fund: found
+            .cost
+            .fund
+            .map(|fund| fund.0.to_string())
+            .unwrap_or_default(),
+        list_price: price
+            .map(|price| amount_field(t, price.amount))
+            .unwrap_or_default(),
+        currency: price
+            .and_then(|price| price.currency)
+            .map_or(fresh.currency.clone(), |code| code.as_str().to_owned()),
+        ..fresh
+    };
+    let notices = vec![Notice {
+        text: t.get_with("order-line-from-suggestion", "title", &fields.title),
+        refused: false,
+    }];
+    let shown = match found.suggestion.instance {
+        Some(record) => {
+            let title = match self::record(&lines, record).await {
+                Ok(title) => title,
+                Err(response) => return *response,
+            };
+            Shown::New {
+                basket,
+                record,
+                title,
+            }
+        }
+        None => Shown::NewRecord {
+            basket,
+            duplicates: Vec::new(),
+        },
+    };
+    line_page(state, opened, lines, shown, Some(posted), notices, None).await
+}
+
 /// Adds a line with the record typed for it, unless the record may repeat stored ones
 /// and the staff member did not choose "Create anyway" (item 12; record-creation.md,
 /// items 29 to 33).
@@ -771,6 +871,7 @@ async fn add_with_record(
                     order,
                     rounding: rounding(state),
                     today: today(state),
+                    suggestion: from_suggestion(state, posted.suggestion),
                 };
                 match send(opened, &lines, command).await {
                     Ok(Ok(LineOutput::Saved { id, .. })) => {
@@ -803,7 +904,12 @@ async fn add_with_record(
 }
 
 /// The records the search finds, each leading to its line's form (item 13).
-async fn pick(state: &AppState, basket: &StoredBasket, search: &str) -> Response {
+async fn pick(
+    state: &AppState,
+    lines: &Arc<dyn OrderLines>,
+    basket: &StoredBasket,
+    search: &str,
+) -> Response {
     let search: String = search.trim().chars().take(MAX_SEARCH_CHARS).collect();
     let index = Arc::clone(&state.inner.opac.index);
     let text = search.clone();
@@ -834,13 +940,39 @@ async fn pick(state: &AppState, basket: &StoredBasket, search: &str) -> Response
             title: hit.title,
         })
         .collect();
+    let reader = Arc::clone(lines);
+    let accepted = match blocking(move || reader.accepted_suggestions(SUGGESTIONS)).await {
+        Ok(accepted) => accepted,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let suggestions = accepted
+        .into_iter()
+        .map(|found| {
+            let fields = found.suggestion.fields;
+            let copies = t.get_numbers(
+                "order-line-suggestion-copies",
+                &[("count", u64::from(fields.quantity.unwrap_or(1)))],
+            );
+            OrderLineChoice {
+                url: format!("{action}?sugestao={}", found.suggestion.id.0),
+                detail: [fields.author, Some(copies)]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+                title: fields.title,
+            }
+        })
+        .collect();
     render(&StaffOrderLinePick {
-        t: &state.inner.i18n,
+        t,
         basket: basket.basket.name.clone(),
         basket_page: basket_page(basket.id),
         action,
         search,
         choices,
+        suggestions,
     })
 }
 
@@ -877,6 +1009,7 @@ pub(crate) async fn add(
                 order,
                 rounding: rounding(&state),
                 today: today(&state),
+                suggestion: from_suggestion(&state, posted.suggestion),
             };
             match send(&opened, &lines, command).await {
                 Ok(Ok(LineOutput::Saved { id, .. })) => {
@@ -1069,7 +1202,17 @@ pub(crate) async fn remove(
     };
     let basket = basket.id;
     let id = LineId(id);
-    match send(&opened, &lines, LineCommand::Remove { id, row_version }).await {
+    match send(
+        &opened,
+        &lines,
+        LineCommand::Remove {
+            id,
+            row_version,
+            at: now(&state),
+        },
+    )
+    .await
+    {
         Ok(Ok(_)) => {
             Redirect::to(&format!("{}?linha-retirada=1", basket_page(basket))).into_response()
         }

@@ -19,9 +19,11 @@ use elzevir_app::currencies::{
 use elzevir_app::history::{Change, HistoryReader, entry};
 use elzevir_app::material::ContentKind;
 use elzevir_app::order_lines::{
-    LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError, OrderLines,
+    FromSuggestion, LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError,
+    OrderLines,
 };
 use elzevir_app::order_record::ShortRecord;
+use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
@@ -42,6 +44,10 @@ use rusqlite::Connection;
 
 const TODAY: Date = date(2027, 3, 10);
 const NOVEL: InstanceId = InstanceId(10);
+
+fn noon() -> jiff::Zoned {
+    TODAY.at(12, 0, 0, 0).in_tz("America/Sao_Paulo").unwrap()
+}
 
 fn account(store: &ElzevirStore, login: &str, permissions: &[Permission]) -> StaffId {
     let created = store
@@ -202,6 +208,7 @@ fn add_to(
             order,
             rounding: PriceRounding::Exact,
             today: TODAY,
+            suggestion: None,
         },
     )
 }
@@ -298,6 +305,7 @@ fn lines_are_refused_for_their_reasons() {
             order: order(1, 1),
             rounding: PriceRounding::Exact,
             today: TODAY,
+            suggestion: None,
         },
     );
     assert_eq!(
@@ -344,7 +352,14 @@ fn changes_need_the_version_read_an_open_basket_and_a_new_line() {
         .unwrap();
     let removed = library
         .store
-        .change_lines(library.buyer, LineCommand::Remove { id, row_version: 1 })
+        .change_lines(
+            library.buyer,
+            LineCommand::Remove {
+                id,
+                row_version: 1,
+                at: noon(),
+            },
+        )
         .unwrap();
     assert_eq!(removed, LineOutput::Removed(id));
     assert!(library.store.lines(library.basket).unwrap().is_empty());
@@ -484,6 +499,7 @@ fn a_line_brings_its_new_record_in_the_same_write() {
         order: order(fund, 1),
         rounding: PriceRounding::Exact,
         today: TODAY,
+        suggestion: None,
     };
     let instances = || -> i64 {
         library
@@ -525,4 +541,107 @@ fn a_line_brings_its_new_record_in_the_same_write() {
         panic!("one entry: {history:?}")
     };
     assert_eq!(entry(created.clone()).change, Change::Created);
+}
+
+#[test]
+fn a_line_orders_an_accepted_suggestion_and_its_removal_accepts_it_again() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO suggestions (id, title, author, quantity, status, suggested_on)
+                 VALUES (5, 'Atlas fictício', 'Souza, Bia Fictícia', 2, 'accepted', '2027-03-01'),
+                        (6, 'Guia fictício', NULL, NULL, 'pending', '2027-03-02'),
+                        (7, 'Mapa fictício', NULL, NULL, 'accepted', '2027-03-03');
+             INSERT INTO suggestion_costs (suggestion_id, fund_id, price, currency, total)
+                 VALUES (5, 1, 30000000, 'BRL', 60000000);",
+        )
+        .unwrap();
+    let accepted = library.store.accepted_suggestions(10).unwrap();
+    let ids: Vec<i64> = accepted.iter().map(|found| found.suggestion.id.0).collect();
+    assert_eq!(ids, [7, 5], "newest first, accepted only");
+    assert_eq!(accepted[1].cost.fund, Some(FundId(1)));
+
+    let from = |id: i64| {
+        Some(FromSuggestion {
+            suggestion: SuggestionId(id),
+            at: noon(),
+        })
+    };
+    let for_suggestion = |id: i64| LineCommand::Add {
+        basket: library.basket,
+        instance: NOVEL,
+        order: order(1, 2),
+        rounding: PriceRounding::Exact,
+        today: TODAY,
+        suggestion: from(id),
+    };
+    assert_eq!(
+        refusal(
+            library
+                .store
+                .change_lines(library.buyer, for_suggestion(99))
+        ),
+        LineChangeRefusal::UnknownSuggestion(SuggestionId(99))
+    );
+    assert_eq!(
+        refusal(library.store.change_lines(library.buyer, for_suggestion(6))),
+        LineChangeRefusal::SuggestionNotAccepted
+    );
+    let status = |id: i64| -> (String, Option<i64>) {
+        library
+            .connection()
+            .query_row(
+                "SELECT status, instance_id FROM suggestions WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    let id = saved(library.store.change_lines(library.buyer, for_suggestion(5)));
+    assert_eq!(status(5), ("ordered".to_owned(), Some(NOVEL.0)));
+    let found = library
+        .store
+        .suggestion_to_order(SuggestionId(5))
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.suggestion.instance, Some(NOVEL));
+    // An ordered suggestion is not ordered twice.
+    assert_eq!(
+        refusal(library.store.change_lines(library.buyer, for_suggestion(5))),
+        LineChangeRefusal::SuggestionNotAccepted
+    );
+
+    // A typed record is the suggestion's record too.
+    let short = ShortRecord {
+        title: "Mapa fictício".to_owned(),
+        ..ShortRecord::default()
+    };
+    let typed = saved(library.store.change_lines(
+        library.buyer,
+        LineCommand::AddWithRecord {
+            basket: library.basket,
+            record: Box::new(short.record().unwrap()),
+            order: order(1, 1),
+            rounding: PriceRounding::Exact,
+            today: TODAY,
+            suggestion: from(7),
+        },
+    ));
+    let typed_record = library.store.line(typed).unwrap().unwrap().instance;
+    assert_eq!(status(7), ("ordered".to_owned(), typed_record.map(|i| i.0)));
+
+    library
+        .store
+        .change_lines(
+            library.buyer,
+            LineCommand::Remove {
+                id,
+                row_version: 1,
+                at: noon(),
+            },
+        )
+        .unwrap();
+    assert_eq!(status(5), ("accepted".to_owned(), Some(NOVEL.0)));
+    assert_eq!(status(7).0, "ordered");
 }

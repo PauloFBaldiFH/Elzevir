@@ -7,6 +7,7 @@ use elzevir_app::duplicates::{Candidate, Likeness};
 use elzevir_app::editing::FieldError;
 use elzevir_app::material::ContentKind;
 use elzevir_app::order_record::{MAX_SHORT_CHARS, ShortRecord};
+use elzevir_app::purchase_suggestions::SuggestionFields;
 use elzevir_web_templates::{I18n, OrderLineDuplicate, SuggestionInput, SuggestionInputKind};
 
 use crate::AppState;
@@ -44,6 +45,22 @@ impl TypedRecord {
         };
         value.clone_into(field);
         true
+    }
+
+    /// The fields of an accepted suggestion without a record (orders.md, item 14).
+    pub(crate) fn of_suggestion(fields: &SuggestionFields) -> Self {
+        let text = |value: &Option<String>| value.clone().unwrap_or_default();
+        Self {
+            title: fields.title.clone(),
+            author: text(&fields.author),
+            isbn: text(&fields.isbn),
+            ean: String::new(),
+            publisher: text(&fields.publisher),
+            year: fields.year.map(|year| year.to_string()).unwrap_or_default(),
+            edition: String::new(),
+            series: text(&fields.series),
+            format: text(&fields.format),
+        }
     }
 
     /// The record as the catalog will check it; an unknown kind of content is none.

@@ -10,8 +10,9 @@ use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::order_lines::{
     FundLineCost, LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError,
-    OrderLines, StoredLine,
+    OrderLines, StoredLine, SuggestionToOrder,
 };
+use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::{CostChoices, FundChoice};
 use elzevir_domain::acquisitions::amount::Amount;
@@ -29,6 +30,7 @@ use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
 use crate::baskets::{Manager, closed_day, day};
+use crate::order_line_suggestions;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -52,10 +54,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             order,
             rounding,
             today,
+            suggestion,
         } => {
             let (facts, closed) = basket_facts(connection, *basket, manager.as_ref())?;
             if closed {
                 return Err(refused(LineChangeRefusal::BasketClosed));
+            }
+            if let Some(from) = suggestion {
+                order_line_suggestions::check(connection, from)?;
             }
             let exists: bool = connection
                 .query_row(
@@ -69,6 +75,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             }
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
             let id = insert(connection, *basket, *instance, &priced, tx.actor(), *today)?;
+            if let Some(from) = suggestion {
+                order_line_suggestions::order(connection, tx.actor(), id, *instance, from)?;
+            }
             LineOutput::Saved { id, row_version: 1 }
         }
         LineCommand::AddWithRecord {
@@ -77,10 +86,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             order,
             rounding,
             today,
+            suggestion,
         } => {
             let (facts, closed) = basket_facts(connection, *basket, manager.as_ref())?;
             if closed {
                 return Err(refused(LineChangeRefusal::BasketClosed));
+            }
+            if let Some(from) = suggestion {
+                order_line_suggestions::check(connection, from)?;
             }
             // Priced first: a refused line is answered before the record is built.
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
@@ -90,6 +103,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
                     failure => failure,
                 })?;
             let id = insert(connection, *basket, instance, &priced, tx.actor(), *today)?;
+            if let Some(from) = suggestion {
+                order_line_suggestions::order(connection, tx.actor(), id, instance, from)?;
+            }
             LineOutput::Saved { id, row_version: 1 }
         }
         LineCommand::Edit {
@@ -113,8 +129,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
                 row_version: row_version + 1,
             }
         }
-        LineCommand::Remove { id, row_version } => {
+        LineCommand::Remove {
+            id,
+            row_version,
+            at,
+        } => {
             current(connection, *id, *row_version, manager.as_ref())?;
+            order_line_suggestions::unorder(connection, tx.actor(), *id, at)?;
             connection
                 .execute("DELETE FROM order_lines WHERE id = ?1", [id.0])
                 .map_err(storage)?;
@@ -679,6 +700,21 @@ impl OrderLines for ElzevirStore {
     ) -> Result<CostChoices, LinesError> {
         self.readers()
             .read(|connection| read_choices(connection, staff, kept_fund, kept_currency))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn accepted_suggestions(&self, limit: usize) -> Result<Vec<SuggestionToOrder>, LinesError> {
+        self.readers()
+            .read(|connection| order_line_suggestions::accepted(connection, limit))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn suggestion_to_order(
+        &self,
+        id: SuggestionId,
+    ) -> Result<Option<SuggestionToOrder>, LinesError> {
+        self.readers()
+            .read(|connection| order_line_suggestions::to_order(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
