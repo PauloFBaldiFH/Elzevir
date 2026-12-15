@@ -1019,9 +1019,15 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let mut stage = run("stage-set");
     stage.args(["--origin", "test-library"]);
     for (name, data) in [
-        ("a", "x\nsecret1\nsecret2\nsecret3\n"),
-        ("b", "y\nsecret1\nsecret1\nsecret2\nsecret3\n"),
-        ("c", "z\nsecret2\nsecret3\nsecret1\n"),
+        (
+            "a",
+            "x,j,k,l\nsecret1,A,X,U1\nsecret2,A,Y,U2\nsecret3,B,X,U3\nother,B,Y,U1\n",
+        ),
+        (
+            "b",
+            "y,i,h\nsecret1,X,A\nsecret1,X,A\nsecret2,Y,A\nsecret3,X,B\nsecret3,Y,B\n",
+        ),
+        ("c", "z,q\nsecret2,U3\nsecret3,U1\nsecret1,U2\n"),
     ] {
         let file = dir.path().join(name);
         std::fs::write(&file, data).unwrap();
@@ -1033,49 +1039,56 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let id = text.split_whitespace().nth(1).unwrap();
     let manifest: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
     let digest = manifest["members"][1]["sha256"].as_str().unwrap();
-    let inspect = || {
+    let inspect = |reader: &str| {
         run("inspect")
-            .args([id, "1", "--sha256", digest, "--reader", "keys-csv"])
+            .args([id, "1", "--sha256", digest, "--reader", reader])
             .output()
             .unwrap()
     };
-    let output = inspect();
-    assert!(output.status.success(), "{output:?}");
-    let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(cli["report"]["pairs"][0]["competing"], true);
-    assert_eq!(cli["report"]["pairs"][1]["assessment"], "ambiguous");
     let (_server, address) = start(dir.path());
     let cookie = sign_in(address, "bia");
     let url = format!("{IMPORT}/{id}");
     let page = request(address, "GET", &url, &format!("Cookie: {cookie}\r\n"), "");
     assert!(page.contains("value=\"keys-csv\""));
     let token = csrf(&page);
-    let submit = |rev| {
+    let submit = |rev, reader: &str| {
         form(
             address,
             &format!("{url}/inspecionar"),
             &cookie,
-            &format!("csrf={token}&revision={rev}&digest={digest}&reader=keys-csv"),
+            &format!("csrf={token}&revision={rev}&digest={digest}&reader={reader}"),
         )
     };
-    assert_status(&submit(2), 409);
-    let page = submit(1);
-    assert_status(&page, 200);
-    assert_eq!(header(&page, "cache-control"), "no-store");
-    assert!(
-        page.contains(
-            &elzevir_web_templates::I18n::english()
-                .unwrap()
-                .get("import-keys-competing")
-        )
-    );
-    assert_inspection_page(&page, &cli);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    assert!(page.contains("value=\"composite-csv\""));
+    for reader in ["keys-csv", "composite-csv"] {
+        let output = inspect(reader);
+        assert!(output.status.success(), "{output:?}");
+        let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let report = &cli["report"];
+        assert_eq!(report["pairs"][0]["competing"], true);
+        assert_eq!(report["pairs"][4]["assessment"], "ambiguous");
+        assert_status(&submit(2, reader), 409);
+        let page = submit(1, reader);
+        assert_status(&page, 200);
+        assert_eq!(header(&page, "cache-control"), "no-store");
+        assert!(page.contains(&t.get("import-keys-competing")));
+        if reader == "composite-csv" {
+            assert_eq!(report["version"], 2);
+            assert_eq!(report["paths"][0]["rows"], serde_json::json!([2, 2, 3]));
+            assert!(page.contains(&t.get("import-composite-paths")));
+            assert!(page.contains("2 · 2, 3"));
+        }
+        assert_inspection_page(&page, &cli);
+    }
     let original = dir.path().join("imports").join(id).join("original");
     let mut bytes = std::fs::read(&original).unwrap();
     *bytes.last_mut().unwrap() = b'X';
     std::fs::write(original, bytes).unwrap();
-    assert!(!inspect().status.success());
-    assert_status(&submit(1), 422);
+    for reader in ["keys-csv", "composite-csv"] {
+        assert!(!inspect(reader).status.success());
+        assert_status(&submit(1, reader), 422);
+    }
 }
 
 #[test]

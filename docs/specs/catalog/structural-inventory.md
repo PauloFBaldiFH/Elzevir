@@ -202,3 +202,45 @@ first 50 overlapping pairs. JSON retains all comparisons.
 cargo test --locked -p elzevir-app --test import_keys
 cargo test --locked -p elzevir --test staff_import key_evidence
 ```
+
+## Composite keys and two-step references (phase 4d)
+
+Choose `composite-csv`, `composite-semicolon` or `composite-tsv` in
+`import inspect` or the corresponding Staff option. Version 2 of key
+discovery starts at the selected member of one verified source set. The
+single-column readers retain their version 1 contract and streaming limits.
+
+1. Compare single columns with every other table. Within each parent table,
+   try pairs of distinct columns whose corresponding components each share
+   at least one value. Skip supersets of complete unique parent keys. Keep
+   child positions in ascending order and test both possible parent orders
+   when eligible. The optional `second` position belongs to the same row
+   as `column`. Compare exact tuples, preserving component boundaries and
+   spelling. A missing component counts the row as blank. Count partially
+   blank tuples separately within that total.
+2. Apply the single-column vetoes to whole tuples. Two integer components
+   count as numeric. Complete alternatives for the same ordered child key
+   compete across files and alignments before any candidate is shown.
+   Report every comparison, including eligible pairs whose components
+   overlap separately but never together. JSON orders the root comparisons
+   first, then the direct candidate parents in member order.
+3. Compare each direct candidate parent against all peers under the same
+   rules. A path requires two candidate relationships and three different
+   members. Report the one-based positions of both comparisons in `pairs`
+   and one witness of the three logical rows. Follow the actual middle row
+   reached from the first child. Each edge has full coverage across all
+   rows. A path describes structure only. No semantic roles, identity
+   assignments, transitive merges or writes follow from it.
+
+The decoded tables are private to one invocation. Limit the set to two
+million cells and 48 MiB of decoded values. Bound the search to 2,048
+comparisons and 256 paths. Index construction across all comparisons and
+witness checks may visit four million keys and 256 MiB of components.
+Refuse the entire inspection on excess work, cancellation or invalid input.
+Staff summarizes the paths and shows up to 50 overlapping comparisons.
+The complete JSON is available in both interfaces.
+
+```sh
+cargo test --locked -p elzevir-app --test import_keys
+cargo test --locked -p elzevir --test staff_import key_evidence
+```

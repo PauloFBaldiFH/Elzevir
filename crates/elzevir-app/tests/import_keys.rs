@@ -19,6 +19,8 @@ fn opaque_many_to_one_requires_value_matches_across_independent_row_orders() {
     let parent = "secret,q\nprivate,X2\nx,X7\ny,X9\n";
     let report = inspect("keys-csv", &[parent, child], 2).unwrap();
     assert_eq!(report["version"], 1);
+    assert!(report.get("paths").is_none());
+    assert!(report["pairs"][0]["child"].get("second").is_none());
     assert_eq!(report["pairs"][0]["assessment"], "unmapped");
     let link = &report["pairs"][1];
     assert_eq!(link["child"]["column"], 1);
@@ -130,4 +132,115 @@ fn a_decoded_stream_interrupted_after_complete_matches_exposes_no_partial_result
     .to_string();
     assert!(error.contains("member 2, row 5"));
     assert!(!error.contains("private"));
+}
+
+#[test]
+fn composite_keys_follow_the_actual_middle_row_across_opaque_tables() {
+    let child = "x,y\nB,02\nA,01\nB,01\nB,02\n";
+    let middle = "p,q,r\n01,A,T2\n01,B,T3\n02,A,T3\n02,B,T1\n";
+    let end = "z\nT2\nT1\nT3\n";
+    let report = inspect("composite-csv", &[middle, child, end], 2).unwrap();
+    assert_eq!(report["version"], 2);
+    let paths = report["paths"].as_array().unwrap();
+    assert_eq!(paths.len(), 1, "{report}");
+    let path = &paths[0];
+    assert_eq!(path["rows"], json!([2, 5, 3]));
+    let first = &report["pairs"][usize::try_from(path["first"].as_u64().unwrap()).unwrap() - 1];
+    let next = &report["pairs"][usize::try_from(path["next"].as_u64().unwrap()).unwrap() - 1];
+    assert_eq!(first["child"]["column"], 1);
+    assert_eq!(first["child"]["second"], 2);
+    assert_eq!(first["parent"]["column"], 2);
+    assert_eq!(first["parent"]["second"], 1);
+    assert_eq!(first["matched"], 4);
+    assert_eq!(first["assessment"], "candidate");
+    assert_eq!(next["first_match"], json!([2, 2]));
+    assert_eq!(next["parent"]["member"], 3);
+    assert!(!report.to_string().contains("T2"));
+    let duplicate = inspect("composite-csv", &[middle, child, end, end], 2).unwrap();
+    assert_eq!(duplicate["paths"], json!([]));
+}
+
+fn aligned(report: &Value) -> Option<&Value> {
+    report.get("pairs")?.as_array()?.iter().find(|p| {
+        p.pointer("/child/member").and_then(Value::as_u64) == Some(1)
+            && p.pointer("/child/second").and_then(Value::as_u64) == Some(2)
+            && p.pointer("/parent/second").and_then(Value::as_u64) == Some(2)
+    })
+}
+
+#[test]
+fn matching_components_in_separate_rows_never_establish_a_tuple() {
+    let parent = "p;q\nA;01\nA;02\nB;01\n";
+    let child = "x;y\nA;01\nB;02\nA;\n;\nA;1\nA;01\n";
+    let report = inspect("composite-semicolon", &[child, parent], 1).unwrap();
+    let p = aligned(&report).unwrap();
+    assert_eq!(p["child"]["blank"], 2);
+    assert_eq!(p["child"]["partial"], 1);
+    assert_eq!(p["orphans"], 2);
+    assert_eq!(p["first_orphan"], 3);
+    assert_eq!(p["matched"], 2);
+    assert_eq!(p["assessment"], "incompatible");
+    let child = "a;b\nB;02\n";
+    let report = inspect("composite-semicolon", &[child, parent], 1).unwrap();
+    assert_eq!(aligned(&report).unwrap()["assessment"], "unmapped");
+}
+
+#[test]
+fn tuple_boundaries_duplicate_parents_and_partial_keys_survive_review() {
+    let child = "a\tb\nab\tc\na\tbc\nab\tc\na\tc\n";
+    let parent = "x\ty\na\tbc\nab\tc\na\tc\n";
+    let report = inspect("composite-tsv", &[child, parent], 1).unwrap();
+    let p = aligned(&report).unwrap();
+    assert_eq!(p["matched"], 4);
+    assert_eq!(p["first_match"], json!([2, 3]));
+    assert_eq!(p["assessment"], "candidate");
+    for (extra, multiple) in [("ab\tc\n", 2), ("a\t\n", 0)] {
+        let report = inspect("composite-tsv", &[child, &format!("{parent}{extra}")], 1).unwrap();
+        let p = aligned(&report).unwrap();
+        assert_eq!(p["multiple"], multiple);
+        assert_eq!(p["assessment"], "incompatible");
+    }
+}
+
+#[test]
+fn alignments_and_peer_tables_compete_before_paths_are_admitted() {
+    let child = "a,b\nA,B\nB,A\nA,A\nA,B\n";
+    let parent = "x,y\nA,A\nA,B\nB,A\n";
+    let report = inspect("composite-csv", &[child, parent], 1).unwrap();
+    for p in report["pairs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["child"]["second"] == 2)
+    {
+        assert_eq!(p["assessment"], "ambiguous");
+        assert_eq!(p["competing"], true);
+    }
+    let child = "a,b\nA,X\nA,Y\nB,X\nA,X\n";
+    let parent = "x,y\nA,X\nA,Y\nB,X\n";
+    let other = "x,y\nX,B\nY,A\nX,A\n";
+    for files in [[child, parent, other], [child, other, parent]] {
+        let report = inspect("composite-csv", &files, 1).unwrap();
+        assert_eq!(aligned(&report).unwrap()["competing"], true);
+        assert_eq!(report["paths"], json!([]));
+    }
+}
+
+#[test]
+fn complete_unique_parent_columns_need_no_superset_and_late_errors_abort() {
+    let child = "x,y\nA,B\nB,C\nC,C\nA,B\n";
+    let parent = "x,y\nA,B\nB,C\nC,C\n";
+    let report = inspect("composite-csv", &[child, parent], 1).unwrap();
+    assert!(aligned(&report).is_none());
+    let numbers = inspect(
+        "composite-csv",
+        &["x,y\n1,2\n1,3\n2,3\n2,3", "x,y\n1,2\n1,3\n2,3"],
+        1,
+    )
+    .unwrap();
+    assert_eq!(aligned(&numbers).unwrap()["assessment"], "ambiguous");
+    let wide = "x,".repeat(46);
+    assert!(inspect("composite-csv", &[&wide, &wide], 1).is_err());
+    let error = inspect("composite-csv", &[child, parent, "x\n\"secret"], 1).unwrap_err();
+    assert!(!error.contains("secret"));
 }

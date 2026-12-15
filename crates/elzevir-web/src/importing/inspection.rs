@@ -74,10 +74,9 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
     let mut rows = Vec::new();
     let (counts, headers) = match data.report.inventory {
         Report::Authorities { inventory, .. } => (authority_counts(&inventory, t), Vec::new()),
-        Report::Keys { inventory, .. } => (
-            key_rows(&inventory.pairs, t, &mut rows),
-            KEY_HEADERS.to_vec(),
-        ),
+        Report::Keys { inventory, .. } => {
+            (key_rows(&inventory, t, &mut rows), KEY_HEADERS.to_vec())
+        }
         Report::Columns { inventory, .. } => {
             rows.extend(inventory.columns.iter().take(50).map(|c| column_row(c, t)));
             (evidence_counts(&inventory, t), COLUMN_HEADERS.to_vec())
@@ -173,17 +172,31 @@ const KEY_HEADERS: [&str; 9] = [
 ];
 
 fn key_rows(
-    pairs: &[keys::Pair],
+    inventory: &keys::Inventory,
     t: &super::I18n,
     rows: &mut Vec<Vec<String>>,
 ) -> Vec<(String, u64)> {
-    let overlaps = pairs.iter().filter(|p| p.matched + p.multiple > 0);
+    let overlaps = inventory
+        .pairs
+        .iter()
+        .filter(|p| p.matched + p.multiple > 0);
     let total = overlaps.clone().count();
     rows.extend(overlaps.take(50).map(|p| key_row(p, t)));
-    vec![
-        (t.get("import-keys-compared"), pairs.len() as u64),
+    let mut counts = vec![
+        (t.get("import-keys-compared"), inventory.pairs.len() as u64),
         (t.get("import-keys-overlap"), total as u64),
-    ]
+    ];
+    if let Some(paths) = &inventory.paths {
+        counts.push((t.get("import-composite-paths"), paths.len() as u64));
+    }
+    counts
+}
+
+fn positions(key: &keys::Column) -> String {
+    match key.second {
+        Some(n) => format!("{}, {n}", key.column),
+        None => key.column.to_string(),
+    }
 }
 
 fn key_row(p: &keys::Pair, t: &super::I18n) -> Vec<String> {
@@ -198,9 +211,9 @@ fn key_row(p: &keys::Pair, t: &super::I18n) -> Vec<String> {
         keys::Assessment::Unmapped => "import-evidence-unmapped",
     };
     vec![
-        p.child.column.to_string(),
+        format!("{} · {}", p.child.member, positions(&p.child)),
         p.parent.member.to_string(),
-        p.parent.column.to_string(),
+        positions(&p.parent),
         p.child.blank.to_string(),
         p.matched.to_string(),
         p.orphans.to_string(),

@@ -21,6 +21,8 @@ pub enum Reader {
     Columns(Delimiter),
     /// Compare references from the selected table to every other member.
     Keys(Delimiter),
+    /// Compare single and two-column keys and trace two-step references.
+    Composite(Delimiter),
     /// Bounded MySQL-style declarations and VALUES lists.
     SqlValues,
     /// Independent MARC21 authority records.
@@ -38,6 +40,9 @@ impl Reader {
             "keys-csv" => Ok(Self::Keys(Delimiter::Comma)),
             "keys-semicolon" => Ok(Self::Keys(Delimiter::Semicolon)),
             "keys-tsv" => Ok(Self::Keys(Delimiter::Tab)),
+            "composite-csv" => Ok(Self::Composite(Delimiter::Comma)),
+            "composite-semicolon" => Ok(Self::Composite(Delimiter::Semicolon)),
+            "composite-tsv" => Ok(Self::Composite(Delimiter::Tab)),
             "columns-csv" => Ok(Self::Columns(Delimiter::Comma)),
             "columns-semicolon" => Ok(Self::Columns(Delimiter::Semicolon)),
             "columns-tsv" => Ok(Self::Columns(Delimiter::Tab)),
@@ -102,14 +107,18 @@ pub fn read_set<R: BufRead>(
     reader: Reader,
     mut open: impl FnMut(usize) -> Result<R, String>,
 ) -> Result<Report, String> {
-    let Reader::Keys(delimiter) = reader else {
+    let (Reader::Keys(delimiter) | Reader::Composite(delimiter)) = reader else {
         return read(open(member)?, reader);
     };
-    let inventory = evidence::keys::analyze(member, count, |n| {
+    let rows = |n| {
         let table = TableReader::new(open(n)?, delimiter, Encoding::Utf8)
             .map_err(|_| "cannot open table")?;
         Ok::<_, String>(table.map(|r| r.map(|row| row.cells)))
-    })
+    };
+    let inventory = match reader {
+        Reader::Composite(_) => evidence::keys::discover(member, count, rows),
+        _ => evidence::keys::analyze(member, count, rows),
+    }
     .map_err(|e| e.to_string())?;
     Ok(Report::Keys {
         delimiter,
@@ -122,7 +131,7 @@ pub fn read_set<R: BufRead>(
 /// Refuses malformed, truncated, interrupted or oversized sources.
 pub fn read(input: impl BufRead, reader: Reader) -> Result<Report, String> {
     match reader {
-        Reader::Keys(_) => Err("key discovery requires a source set".into()),
+        Reader::Keys(_) | Reader::Composite(_) => Err("key discovery requires a source set".into()),
         Reader::Columns(delimiter) => {
             let table = TableReader::new(input, delimiter, Encoding::Utf8)
                 .map_err(|_| "cannot open table")?;
