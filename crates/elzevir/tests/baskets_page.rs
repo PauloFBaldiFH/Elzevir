@@ -336,6 +336,11 @@ fn new_basket(
     assert!(page.contains("value=\"Livraria Fictícia "), "{page}");
     assert!(page.contains("Contrato vigente"), "{page}");
     assert!(!page.contains("Contrato antigo"), "{page}");
+    // The first moment names the library's default, on ordering when unset.
+    assert!(
+        page.contains("When ordering (the library&#39;s default)"),
+        "{page}"
+    );
     let token = csrf(page);
 
     // An empty name is refused and named; what was typed stays.

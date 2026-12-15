@@ -28,7 +28,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AcqCreateItem",
         default: "ordering",
-        field: None,
+        field: Some("[acquisitions] create_items"),
         secret: false,
     },
     KohaSyspref {

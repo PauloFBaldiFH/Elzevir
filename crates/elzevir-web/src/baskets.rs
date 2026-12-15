@@ -387,6 +387,7 @@ fn form(
     offered: &Offered,
     named: Option<ContractId>,
     today: Date,
+    library: ItemsMade,
 ) -> BasketForm {
     let branches = |chosen: &str| {
         choices(
@@ -414,7 +415,11 @@ fn form(
         managing_branches: branches(&posted.managing_branch),
         standing: posted.standing,
         items_made: choices(
-            t.get("basket-items-made-default"),
+            t.get_with(
+                "basket-items-made-default",
+                "moment",
+                &t.get(&format!("basket-items-made-{}", library.as_str())),
+            ),
             ItemsMade::ALL.into_iter().map(|made| {
                 (
                     made.as_str().to_owned(),
@@ -532,7 +537,15 @@ async fn new_page(
     };
     let t = &state.inner.i18n;
     let action = format!("{}/nova", baskets_of(vendor.id));
-    let mut form = form(t, action, posted, &offered, None, today(state));
+    let mut form = form(
+        t,
+        action,
+        posted,
+        &offered,
+        None,
+        today(state),
+        state.inner.config.items_made,
+    );
     let notices = refusal.map_or_else(Vec::new, |refusal| {
         refused_field(refusal).clone_into(&mut form.refused_field);
         vec![refused(t.get(refusal.message_key()))]
@@ -708,6 +721,7 @@ async fn basket_page_of(
             &offered,
             stored.contract,
             today(state),
+            state.inner.config.items_made,
         );
         if let Some(refusal) = refusal {
             refused_field(refusal).clone_into(&mut form.refused_field);
