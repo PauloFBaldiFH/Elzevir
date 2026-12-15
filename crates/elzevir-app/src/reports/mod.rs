@@ -38,12 +38,14 @@ impl Period {
     }
 }
 
-/// One line of the circulation report: a branch and a patron category (item 2).
+/// Event counts at one branch, optionally broken down by category.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CirculationLine {
+    /// Checked against the current assignments before delivering a Studio comparison.
+    pub branch_id: BranchId,
     /// The branch's name.
     pub branch: String,
-    /// The category's name; `None` for loans whose category is no longer known.
+    /// Category name when known and grouped by category.
     pub category: Option<String>,
     /// Loans issued at the branch in the period.
     pub checkouts: u64,
@@ -70,7 +72,7 @@ pub struct CollectionLine {
 pub enum BranchScope {
     /// One assigned branch.
     One(BranchId),
-    /// Compare all currently assigned home branches.
+    /// Compare all currently assigned branches.
     Assigned,
 }
 
@@ -149,6 +151,17 @@ pub trait ReportReader: Send + Sync {
         scope: BranchScope,
         since: Date,
     ) -> Result<Option<Vec<PatronsLine>>, ReportError>;
+
+    /// One row per assigned desk, including those without activity.
+    /// Returns no result for a refused request.
+    ///
+    /// # Errors
+    /// On storage failure or interruption.
+    fn circulation_by_branch(
+        &self,
+        operator: crate::staff::StaffId,
+        period: Period,
+    ) -> Result<Option<Vec<CirculationLine>>, ReportError>;
 
     /// Grouped totals for an authorized desk, or no result for a refused request.
     ///

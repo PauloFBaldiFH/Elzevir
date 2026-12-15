@@ -70,6 +70,8 @@ The five integer fields of `inventory_v1` form a released contract with one row 
 
    **Compare assigned home branches.** Offer an explicit comparison in the patron template. Restrict the population to current grants in the read snapshot before counting, include assigned branches with zero registrations and reconcile each branch with its category rows. Recheck the complete list of branch IDs before delivery. Exercise revocation, reassignment and forged circulation requests. Do not infer institutional access from the absence of grants.
 
+   **Compare circulation across assigned branches.** Count each event at the relevant issuing, receiving or in-house desk on its recorded local day. Filter desks before aggregation, include inactive desks after counting and verify the complete assignment list again before delivery. Use the fixed report's event query and the same three typed measures for charts, table and CSV. Reconcile cross-branch returns, anonymized loans, repeated in-house uses and empty branches against the fixed report. Keep the single-desk templates unchanged.
+
 5. **Publish acquisitions when the domain is available.** Follow the acquisitions phase in the project roadmap. Start with one supported question, such as ordered amount by fund, once actual orders, lines, funds, amount units and permissions exist. Use the same catalog and projection mechanism.
 
    **Acceptance test.** Two order lines of the same amount both contribute to the fund total and multiple related copies leave that total unchanged. Reconcile with the acquisitions ledger or an independent query, including cancellations according to that domain's rules. Verify institution and fund access for preview and download. [Project roadmap, phase 11](03-reconstruction-strategy.md)

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::reports::catalog::{CountMeasure, PATRON_MEASURES};
+use elzevir_app::reports::catalog::{BRANCH_CIRCULATION_MEASURES, CountMeasure, PATRON_MEASURES};
 use elzevir_app::reports::{
     CirculationLine, CollectionLine, PatronGroup, PatronsLine, Period, ReportError, ReportReader,
 };
@@ -313,57 +313,21 @@ fn headers(t: &I18n, keys: &[&str]) -> Vec<String> {
 }
 
 fn circulation_table(t: &I18n, lines: &[CirculationLine]) -> ReportTable {
-    let mut rows: Vec<Vec<String>> = lines
-        .iter()
-        .map(|line| {
+    grouped_counts(
+        t,
+        lines,
+        &BRANCH_CIRCULATION_MEASURES,
+        &["reports-branch", "reports-category"],
+        |line| {
             vec![
                 line.branch.clone(),
                 line.category
                     .clone()
                     .unwrap_or_else(|| t.get("reports-no-category")),
-                line.checkouts.to_string(),
-                line.returns.to_string(),
-                line.local_uses.to_string(),
             ]
-        })
-        .collect();
-    let charts = vec![
-        chart(
-            t,
-            "reports-checkouts",
-            &rows,
-            lines.iter().map(|l| l.checkouts),
-        ),
-        chart(t, "reports-returns", &rows, lines.iter().map(|l| l.returns)),
-        chart(
-            t,
-            "reports-local-uses",
-            &rows,
-            lines.iter().map(|l| l.local_uses),
-        ),
-    ];
-    let sum = |pick: fn(&CirculationLine) -> u64| lines.iter().map(pick).sum::<u64>();
-    rows.push(vec![
-        t.get("reports-total"),
-        String::new(),
-        sum(|line| line.checkouts).to_string(),
-        sum(|line| line.returns).to_string(),
-        sum(|line| line.local_uses).to_string(),
-    ]);
-    ReportTable {
-        charts,
-        headers: headers(
-            t,
-            &[
-                "reports-branch",
-                "reports-category",
-                "reports-checkouts",
-                "reports-returns",
-                "reports-local-uses",
-            ],
-        ),
-        rows,
-    }
+        },
+        None,
+    )
 }
 
 fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
@@ -497,6 +461,7 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
     let name = match report {
         "circulacao" => "circulacao",
         "circulacao-diaria" => "circulacao-diaria",
+        "circulacao-unidades" => "circulacao-unidades",
         "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
         "leitores-unidades" => "leitores-unidades",

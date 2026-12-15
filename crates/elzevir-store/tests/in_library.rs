@@ -316,6 +316,7 @@ fn a_checkin_of_an_item_not_on_loan_records_an_in_house_use() {
         library.store.circulation(day).unwrap(),
         [
             CirculationLine {
+                branch_id: library.central,
                 branch: "Central".to_owned(),
                 category: Some("Adulto".to_owned()),
                 checkouts: 1,
@@ -323,6 +324,7 @@ fn a_checkin_of_an_item_not_on_loan_records_an_in_house_use() {
                 local_uses: 0,
             },
             CirculationLine {
+                branch_id: library.central,
                 branch: "Central".to_owned(),
                 category: None,
                 checkouts: 0,

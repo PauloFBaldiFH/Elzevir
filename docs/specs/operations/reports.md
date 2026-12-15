@@ -104,6 +104,28 @@ The table, charts and CSV share the selected grouping and counts. The template
 exposes no individual event records, patron or item identifiers, saved definitions
 or new source for staff SQL.
 
+### Comparing circulation across assigned branches
+
+Open **Report templates** and choose **Circulation by branch**. Select an
+inclusive period of up to 366 days. The initial range is the start of the
+current month through today in the institution's time zone. The report covers
+all currently assigned branches in name order, including branches with no
+activity. The table, charts and `relatorio-circulacao-unidades.csv` show
+checkouts, returns and in-house uses separately. The final row sums each
+column across the assigned branches.
+
+Use the same local dates and event rules as the institutional circulation
+report. A checkout in A followed by a return in B contributes to each desk
+only when that desk is assigned and its event falls in the period. Count each
+recorded in-house use at its own desk, even for repeated uses of the same Item.
+These events have no patron. They remain outside the single-branch daily and
+category views.
+
+The server determines the branch list. Require the same circulation, Studio
+and export permissions as the single-branch report. Recheck the full assignment
+list before delivery and discard the result on a mismatch. No assignments
+means no report. Expose no identifiers, individual dates, categories or history.
+
 ### Registered and active patrons in Report Studio
 
 Open **Report templates** and choose **Registered and active patrons**. Select
@@ -139,7 +161,7 @@ The server determines the assignments for each run and each CSV export.
 If the set of assignments changes during a comparison, discard the result.
 No assignments means no report. The table, charts and
 `relatorio-leitores-unidades.csv` contain branch names and the two counts.
-This option is specific to patron totals and does not broaden event reports.
+The single-branch event form continues to require an individual branch.
 
 ## 2. Koha origins
 

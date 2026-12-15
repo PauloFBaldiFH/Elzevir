@@ -67,6 +67,22 @@ pub const CIRCULATION_MEASURES: [CountMeasure<CirculationRow>; 2] = [
     },
 ];
 
+/// Institutional circulation measures, including uses that have no patron.
+pub const BRANCH_CIRCULATION_MEASURES: [CountMeasure<super::CirculationLine>; 3] = [
+    CountMeasure {
+        label: "reports-checkouts",
+        value: |line| line.checkouts,
+    },
+    CountMeasure {
+        label: "reports-returns",
+        value: |line| line.returns,
+    },
+    CountMeasure {
+        label: "reports-local-uses",
+        value: |line| line.local_uses,
+    },
+];
+
 /// Current registrations and the subset active since the selected date.
 pub const PATRON_MEASURES: [CountMeasure<super::PatronsLine>; 2] = [
     CountMeasure {

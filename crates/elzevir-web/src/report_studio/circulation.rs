@@ -7,9 +7,12 @@ use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
-    CIRCULATION_MEASURES, CirculationGroup, CirculationGrouping, CirculationRow,
+    BRANCH_CIRCULATION_MEASURES, CIRCULATION_MEASURES, CirculationGroup, CirculationGrouping,
+    CirculationRow,
 };
-use elzevir_app::reports::{BranchScope, PatronGroup, PatronsLine, Period, ReportError};
+use elzevir_app::reports::{
+    BranchScope, CirculationLine, PatronGroup, PatronsLine, Period, ReportError,
+};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{I18n, ReportTable, StudioCirculation};
@@ -32,6 +35,7 @@ enum Format {
 #[derive(Clone, Copy)]
 pub(super) enum Template {
     Circulation,
+    Comparison,
     Patrons,
 }
 
@@ -60,11 +64,13 @@ fn selection<'de, D: serde::Deserializer<'de>>(input: D) -> Result<BranchScope, 
 
 #[derive(Clone, Copy)]
 enum Query {
+    Comparison(Period),
     Circulation(BranchId, Period, CirculationGrouping),
     Patrons(Date),
 }
 
 enum Lines {
+    Comparison(Vec<CirculationLine>),
     Circulation(Vec<CirculationRow>, CirculationGrouping),
     Patrons(Vec<PatronsLine>),
 }
@@ -78,17 +84,29 @@ impl Lines {
     ) -> Option<(&'static str, ReportTable)> {
         match scope {
             BranchScope::Assigned => {
-                let Self::Patrons(rows) = self else {
-                    return None;
-                };
-                if !same_assignments(rows, current) {
+                if !same_assignments(self, current) {
                     return None;
                 }
-                Some(("leitores-unidades", patrons_table(t, rows)))
+                match self {
+                    Self::Patrons(rows) => Some(("leitores-unidades", patrons_table(t, rows))),
+                    Self::Comparison(rows) => Some((
+                        "circulacao-unidades",
+                        grouped_counts(
+                            t,
+                            rows,
+                            &BRANCH_CIRCULATION_MEASURES,
+                            &["reports-branch"],
+                            |line| vec![line.branch.clone()],
+                            None,
+                        ),
+                    )),
+                    Self::Circulation(..) => None,
+                }
             }
             BranchScope::One(id) => {
                 let (_, branch) = current.iter().find(|(key, _)| *key == id)?;
                 Some(match self {
+                    Self::Comparison(_) => return None,
                     Self::Patrons(rows) => ("leitores", patrons_table(t, rows)),
                     Self::Circulation(rows, grouping) => {
                         let filename = match grouping {
@@ -103,14 +121,27 @@ impl Lines {
     }
 }
 
-// Both queries order by branch name and ID, including homes with zero patrons.
-fn same_assignments(rows: &[PatronsLine], current: &[(BranchId, String)]) -> bool {
-    !current.is_empty()
-        && rows.len() == current.len()
-        && rows
+// Each comparison and the fresh grant list include empty branches in name and ID order.
+fn same_assignments(lines: &Lines, current: &[(BranchId, String)]) -> bool {
+    if current.is_empty() {
+        return false;
+    }
+    match lines {
+        Lines::Patrons(rows) => {
+            rows.iter()
+                .map(|row| (&row.group, &row.branch))
+                .zip(current)
+                .all(|((group, branch), (id, name))| {
+                    *group == PatronGroup::Home(*id) && branch == name
+                })
+                && rows.len() == current.len()
+        }
+        Lines::Comparison(rows) => rows
             .iter()
-            .zip(current)
-            .all(|(row, (id, name))| row.group == PatronGroup::Home(*id) && row.branch == *name)
+            .map(|row| (row.branch_id, &row.branch))
+            .eq(current.iter().map(|(id, name)| (*id, name))),
+        Lines::Circulation(..) => false,
+    }
 }
 
 impl Template {
@@ -118,11 +149,11 @@ impl Template {
         match (self, input) {
             (Self::Patrons, None) => (day.saturating_sub(1.year()).to_string(), None),
             (Self::Patrons, Some(f)) => (f.from, None),
-            (Self::Circulation, None) => (
+            (Self::Circulation | Self::Comparison, None) => (
                 day.first_of_month().to_string(),
                 Some((day.to_string(), false)),
             ),
-            (Self::Circulation, Some(f)) => {
+            (Self::Circulation | Self::Comparison, Some(f)) => {
                 let by_category = f.grouping == Some(CirculationGrouping::Category);
                 (f.from, Some((f.to.unwrap_or_default(), by_category)))
             }
@@ -142,20 +173,22 @@ impl Filters {
                 Ok(Query::Patrons(from))
             }
             Template::Patrons => Err("studio-patrons-range"),
-            Template::Circulation => {
-                let BranchScope::One(branch) = self.branch else {
-                    return Err("studio-circulation-hint");
-                };
+            Template::Circulation | Template::Comparison => {
                 let to = day(self.to.as_deref().unwrap_or_default())?;
                 let period = Period::new(from, to).ok_or("reports-bad-period")?;
-                period
-                    .fits_studio_circulation()
-                    .then_some(Query::Circulation(
-                        branch,
-                        period,
-                        self.grouping.unwrap_or_default(),
-                    ))
-                    .ok_or("studio-circulation-range")
+                if !period.fits_studio_circulation() {
+                    return Err("studio-circulation-range");
+                }
+                match (template, self.branch, self.grouping) {
+                    (Template::Comparison, BranchScope::Assigned, None) => {
+                        Ok(Query::Comparison(period))
+                    }
+                    (Template::Comparison, _, _) => Err("studio-circulation-compare-hint"),
+                    (Template::Circulation, BranchScope::One(branch), grouping) => Ok(
+                        Query::Circulation(branch, period, grouping.unwrap_or_default()),
+                    ),
+                    _ => Err("studio-circulation-hint"),
+                }
             }
         }
     }
@@ -205,6 +238,9 @@ async fn page(
     let Ok(Ok((lines, branches))) = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let lines = match query {
+            Ok(Some(Query::Comparison(period))) => reader
+                .circulation_by_branch(operator, period)?
+                .map(Lines::Comparison),
             Ok(Some(Query::Circulation(branch, period, grouping))) => reader
                 .circulation_totals(operator, branch, period, grouping)?
                 .map(|rows| Lines::Circulation(rows, grouping)),
@@ -244,6 +280,7 @@ async fn page(
     let (from, period) = template.dates(input, today(&state));
     let page = StudioCirculation {
         t,
+        comparison: matches!(template, Template::Comparison),
         csrf: &session.csrf,
         branch: match scope {
             BranchScope::One(id) => Some(id.0),
@@ -297,19 +334,29 @@ mod tests {
 
     #[test]
     fn comparison_must_still_match_every_grant_before_delivery() {
-        let rows = [PatronsLine {
+        let patrons = Lines::Patrons(vec![PatronsLine {
             group: PatronGroup::Home(BranchId(1)),
             branch: "East".into(),
             patrons: 5,
             active: 3,
-        }];
-        let east = (BranchId(1), "East".into());
-        assert!(same_assignments(&rows, std::slice::from_ref(&east)));
-        assert!(!same_assignments(&rows, &[]));
-        assert!(!same_assignments(&rows, &[(BranchId(2), "East".into())]));
-        assert!(!same_assignments(
-            &rows,
-            &[east, (BranchId(2), "West".into())]
-        ));
+        }]);
+        let events = Lines::Comparison(vec![CirculationLine {
+            branch_id: BranchId(1),
+            branch: "East".into(),
+            category: None,
+            checkouts: 2,
+            returns: 1,
+            local_uses: 0,
+        }]);
+        for rows in [patrons, events] {
+            let east = (BranchId(1), "East".into());
+            assert!(same_assignments(&rows, std::slice::from_ref(&east)));
+            assert!(!same_assignments(&rows, &[]));
+            assert!(!same_assignments(&rows, &[(BranchId(2), "East".into())]));
+            assert!(!same_assignments(
+                &rows,
+                &[east, (BranchId(2), "West".into())]
+            ));
+        }
     }
 }
