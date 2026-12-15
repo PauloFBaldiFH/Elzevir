@@ -97,7 +97,8 @@ fn persist(stage: tempfile::NamedTempFile, parent: &Path, output: &Path) -> Resu
     stage
         .persist_noclobber(output)
         .map_err(|e| destination_error(&e.error))?;
-    crate::installation::sync_directory(parent).map_err(|_| FOLDER_UNWRITABLE.into())
+    // The name already exists. Sync failure does not undo publication.
+    crate::installation::sync_directory(parent).map_err(|_| super::PUBLICATION_UNCERTAIN.into())
 }
 
 fn partial(parent: &Path) -> Result<tempfile::NamedTempFile, String> {
@@ -136,12 +137,35 @@ fn publish(directory: &File, file: &File, output: &Path) -> Result<(), String> {
     let name = output.file_name().ok_or(FOLDER_UNWRITABLE)?;
     linkat(file, "", directory, name, AtFlags::EMPTY_PATH)
         .map_err(|e| destination_error(&e.into()))?;
-    directory.sync_all().map_err(|_| FOLDER_UNWRITABLE.into())
+    directory
+        .sync_all()
+        .map_err(|_| super::PUBLICATION_UNCERTAIN.into())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn failed_directory_sync_keeps_the_published_file_and_reports_uncertainty() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("Cópia.elzevir.zst");
+        let mut stage = partial(dir.path()).unwrap();
+        stage.write_all(b"verified").unwrap();
+        // Simulate a directory no longer reachable by its original name at sync.
+        let missing = dir.path().join("gone");
+        let error = persist(stage, &missing, &output).unwrap_err();
+        assert_eq!(std::fs::read(&output).unwrap(), b"verified");
+        assert_eq!(error, super::super::PUBLICATION_UNCERTAIN);
+        let retry = partial(dir.path()).unwrap();
+        assert_eq!(
+            persist(retry, dir.path(), &output).unwrap_err(),
+            super::super::OCCUPIED
+        );
+        assert_eq!(std::fs::read(output).unwrap(), b"verified");
+    }
 
     #[test]
     fn portable_staging_is_recognizable_and_never_claims_another_partial() {

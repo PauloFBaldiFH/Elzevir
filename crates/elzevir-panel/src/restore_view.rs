@@ -313,11 +313,15 @@ fn current_download(
         true,
     );
     top += 1;
-    if state == "op-failed" {
+    if matches!(state, "op-failed" | "op-interrupted") {
         line(
             ui.f,
             row(r, top, 1),
-            m.get("storage-recovery-retry"),
+            m.get(if state == "op-interrupted" {
+                "storage-download-interrupted"
+            } else {
+                "storage-recovery-retry"
+            }),
             theme::TEXT,
             true,
         );

@@ -125,6 +125,14 @@ The first-use wizard now ends with a review and an explicit service decision. Th
 
 ## Current acceptance scope
 
-The panel shows the configured and observed HTTP listener, local URLs and local HTTP checks. The institution manages any reverse proxy and its credentials separately. Existing installations should preserve their catalog and staff host rules during migration. Previously installed proxy services remain under operator control.
+This section supersedes the historical milestone proposals above. Keep operational
+tasks in the single Rust binary and library work in the web interface. The panel
+checks local HTTP only. The operator controls reverse proxies, TLS and DNS.
+Embedded tunnels and external probes are out of scope.
 
-Manual OpenDAL WebDAV copies are limited to 8 MiB. Legacy plans default to preserving remote archives, including after restoration. Remaining storage acceptance covers native Windows permissions, large transfers interrupted around the receipt boundary and guided recovery before migration of scheduled destinations.
+| Priority | Area and evidence | Remaining work |
+| --- | --- | --- |
+| 1 | WebDAV recovery. PR #902 binds history to a receipt. PRs #914 and #922 passed Windows x86_64 and ARM64 CI for handle cleanup, Unicode paths, collisions and publication failures. | Exercise real Windows quota exhaustion and volume loss on disposable storage. A forced exit during final copying can leave a private-data-bearing `.partial`. Never sweep the folder or reuse these files. |
+| 2 | [OpenDAL WebDAV](specs/operations/cloud.md) uses 8 MiB objects up to 8 GiB per archive. The loopback HTTPS test exercises a lost acknowledgement, interruption, recovery and offline restore. | Exercise large multipart transfers across worker restarts and measure peak disk and memory. Retrying a download starts over. Keep remote deletion off by default. |
+| 3 | [Local backups](specs/operations/backup.md) use Zstandard without a password. The Linux launcher installs an icon for `*.elzevir.zst`. | Verify native Windows icon handling without taking over unrelated Zstandard files. Prove S3-compatible storage and R2 separately before offering them. Only WebDAV is enabled in the production OpenDAL dependency. Preserve legacy readers and plans during migration. |
+| 4 | Linux terminal exercises in `tools/panel` cover setup, local checks, backup creation, scheduling and personal restore review. Managed replacement uses a separate privileged flow. | Repeat the complete journey on native services and SSH, including rollback and post-restore search. Review mouse and keyboard use, resizing, both languages and compact terminals with operators before final acceptance. |
