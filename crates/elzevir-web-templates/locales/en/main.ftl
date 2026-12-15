@@ -413,6 +413,7 @@ opac-own-list-delete-warning = The list goes for you and for the people you shar
 opac-own-list-delete-confirm = Delete the list
 opac-account-lists = My lists
 opac-account-serial-alerts = Alerts of new issues
+opac-account-routing-lists = Routing lists
 opac-own-list-added = The titles were saved to this list.
 opac-own-list-share-title = Share
 opac-own-list-share-hint = Make a link and send it to one person as you like. It works once, for 14 days; whoever opens it sees the list's name and your given name.
@@ -4876,6 +4877,15 @@ routing-slip-date-due = Date due
 routing-slip-heading = Routing slip for { $title }
 routing-list-holds-hint = Printing the slip also places holds on this record in the list's order, picked up at the slip's library, without checking the circulation rules or the patrons' blocks.
 routing-slip-holds-done = Holds: { $placed } placed, { $moved } moved to the list's order, { $left } left as they were (held for one item or already set aside).
+opac-routing-lists-title = Routing lists
+opac-routing-lists-intro = You are on the routing lists of these serial titles. If you wish to make changes, please contact the library.
+opac-routing-lists-none = You are currently not listed on any routing lists.
+opac-routing-lists-record = Subscription title
+patron-routing-lists-title = { $count ->
+    [one] On 1 routing list
+   *[other] On { $count } routing lists
+}
+patron-routing-lists-position = Position
 subscription-routing-list = Routing list ({ $count })
 subscription-routing-create = Create routing list
 opac-serial-alert-sign-in = Sign in to be told of new issues

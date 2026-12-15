@@ -3087,6 +3087,7 @@ opac-own-list-delete-warning = A lista some para você e para as pessoas com que
 opac-own-list-delete-confirm = Apagar a lista
 opac-account-lists = Minhas listas
 opac-account-serial-alerts = Avisos de novos fascículos
+opac-account-routing-lists = Listas de circulação
 opac-own-list-added = Os títulos foram salvos nesta lista.
 opac-own-list-share-title = Compartilhar
 opac-own-list-share-hint = Gere um link e envie a uma pessoa como preferir. Ele funciona uma vez, por 14 dias; quem abrir verá o nome da lista e o seu primeiro nome.
@@ -4870,6 +4871,15 @@ routing-slip-date-due = Data de devolução
 routing-slip-heading = Guia de circulação de { $title }
 routing-list-holds-hint = Imprimir a guia também faz reservas deste registro na ordem da lista, para retirar na biblioteca da guia, sem verificar as regras de circulação nem os bloqueios dos leitores.
 routing-slip-holds-done = Reservas: { $placed } feitas, { $moved } movidas para a ordem da lista, { $left } mantidas como estavam (de um exemplar ou já separadas).
+opac-routing-lists-title = Listas de circulação
+opac-routing-lists-intro = Você está nas listas de circulação destes periódicos. Para mudar algo, fale com a biblioteca.
+opac-routing-lists-none = Você não está em nenhuma lista de circulação.
+opac-routing-lists-record = Título da assinatura
+patron-routing-lists-title = { $count ->
+    [one] Em 1 lista de circulação
+   *[other] Em { $count } listas de circulação
+}
+patron-routing-lists-position = Posição
 subscription-routing-list = Lista de circulação ({ $count })
 subscription-routing-create = Criar lista de circulação
 opac-serial-alert-sign-in = Entre para ser avisado de novos fascículos

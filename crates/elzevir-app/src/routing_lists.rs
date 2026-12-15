@@ -199,6 +199,23 @@ pub struct RoutingPatron {
     pub home_branch: String,
 }
 
+/// A routing list that names a patron, as the patron and staff see it (items 17 and 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatronRoutingList {
+    /// The subscription whose list it is.
+    pub subscription: SubscriptionId,
+    /// The subscription's record.
+    pub instance: elzevir_domain::catalog::InstanceId,
+    /// The record's title.
+    pub title: String,
+    /// The subscription's branch name.
+    pub branch: String,
+    /// The patron's place on the list, from 1.
+    pub position: u32,
+    /// Whether the record is hidden from the OPAC, which then shows the title unlinked.
+    pub opac_hidden: bool,
+}
+
 /// Routing lists, read and changed.
 pub trait RoutingLists: Send + Sync {
     /// The routing list of `subscription`; an empty one with version 0 when it has none.
@@ -222,6 +239,17 @@ pub trait RoutingLists: Send + Sync {
         &self,
         subscription: SubscriptionId,
     ) -> Result<Option<elzevir_domain::catalog::BranchId>, RoutingListsError>;
+
+    /// The lists that name `patron`, by title (items 17 and 18).
+    ///
+    /// Koha: `Koha::Patron::get_routing_lists`.
+    ///
+    /// # Errors
+    /// [`RoutingListsError::Unavailable`] when storage fails.
+    fn patron_routing_lists(
+        &self,
+        patron: PatronId,
+    ) -> Result<Vec<PatronRoutingList>, RoutingListsError>;
 
     /// Sends `command` as `staff` (items 2 to 5).
     ///

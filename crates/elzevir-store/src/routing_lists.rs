@@ -5,12 +5,12 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::routing_lists::{
-    RoutingChange, RoutingHoldsOutput, RoutingList, RoutingListCommand, RoutingListOutput,
-    RoutingListRefusal, RoutingLists, RoutingListsError, RoutingPatron,
+    PatronRoutingList, RoutingChange, RoutingHoldsOutput, RoutingList, RoutingListCommand,
+    RoutingListOutput, RoutingListRefusal, RoutingLists, RoutingListsError, RoutingPatron,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::routing::{RoutingRefusal, kept_note, moved, removed, with_added};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -269,6 +269,36 @@ impl RoutingLists for ElzevirStore {
     fn routing_list(&self, subscription: SubscriptionId) -> Result<RoutingList, RoutingListsError> {
         self.readers()
             .read(|connection| read_list(connection, subscription))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn patron_routing_lists(
+        &self,
+        patron: PatronId,
+    ) -> Result<Vec<PatronRoutingList>, RoutingListsError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare_cached(
+                        "SELECT s.id, n.id, n.title, b.name, p.position, n.opac_hidden
+                         FROM routing_list_patrons p
+                         JOIN subscriptions s ON s.id = p.subscription_id
+                         JOIN instances n ON n.id = s.instance_id
+                         JOIN branches b ON b.id = s.branch_id
+                         WHERE p.patron_id = ?1 ORDER BY n.title, s.id",
+                    )?
+                    .query_map([patron.0], |row| {
+                        Ok(PatronRoutingList {
+                            subscription: SubscriptionId(row.get(0)?),
+                            instance: InstanceId(row.get(1)?),
+                            title: row.get(2)?,
+                            branch: row.get(3)?,
+                            position: row.get(4)?,
+                            opac_hidden: row.get(5)?,
+                        })
+                    })?
+                    .collect()
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

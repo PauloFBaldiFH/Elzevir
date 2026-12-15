@@ -124,6 +124,9 @@ pub struct StaffPatron<'a> {
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
+    /// The routing lists that name the patron, for staff with the patrons permission
+    /// (docs/specs/serials/routing-lists.md, item 18).
+    pub routing_lists: Vec<crate::PatronRoutingRow>,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.

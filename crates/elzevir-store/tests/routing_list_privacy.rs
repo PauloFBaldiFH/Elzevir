@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! A patron's places on routing lists when they are anonymized, exported and merged
-//! (docs/specs/serials/routing-lists.md, items 19 and 24), with fictional patrons.
+//! A patron's places on routing lists as they read them, and when they are anonymized,
+//! exported and merged (docs/specs/serials/routing-lists.md, items 17 to 19 and 24), with
+//! fictional patrons.
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -9,6 +10,9 @@
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
+use elzevir_app::routing_lists::{PatronRoutingList, RoutingLists};
+use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::patron::PatronId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::json;
@@ -151,4 +155,33 @@ fn merging_gives_the_kept_patron_the_better_place_of_the_two() {
         .unwrap(),
         0
     );
+}
+
+#[test]
+fn a_patron_reads_the_lists_that_name_them_by_title() {
+    let (_dir, store, db) = institution();
+    db.execute("UPDATE instances SET opac_hidden = 1 WHERE id = 20", [])
+        .unwrap();
+    assert_eq!(
+        store.patron_routing_lists(LIA).unwrap(),
+        [
+            PatronRoutingList {
+                subscription: SubscriptionId(2),
+                instance: InstanceId(20),
+                title: "A bulletin".to_owned(),
+                branch: "Norte".to_owned(),
+                position: 2,
+                opac_hidden: true,
+            },
+            PatronRoutingList {
+                subscription: SubscriptionId(1),
+                instance: InstanceId(10),
+                title: "A fictional journal".to_owned(),
+                branch: "Central".to_owned(),
+                position: 2,
+                opac_hidden: false,
+            },
+        ]
+    );
+    assert_eq!(store.patron_routing_lists(PatronId(99)).unwrap(), []);
 }

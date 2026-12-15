@@ -218,5 +218,22 @@
   </form>
 </section>
 {% endif %}
+{% if !routing_lists.is_empty() %}
+<section class="patron-routing-lists z-full" id="listas-de-circulacao" aria-labelledby="routing-lists-title">
+  <h2 id="routing-lists-title">{{ t.get_numbers("patron-routing-lists-title", [("count", routing_lists.len() as u64)]) }}</h2>
+  <table class="account-lines">
+    <thead><tr>
+      <th scope="col">{{ t.get("opac-routing-lists-record") }}</th>
+      <th scope="col">{{ t.get("subscription-page-branch") }}</th>
+      <th scope="col">{{ t.get("patron-routing-lists-position") }}</th>
+    </tr></thead>
+    <tbody>{% for list in routing_lists %}<tr>
+      <th scope="row">{% if let Some(href) = list.href %}<a href="{{ href }}">{{ list.title }}</a>{% else %}{{ list.title }}{% endif %}</th>
+      <td>{{ list.library }}</td>
+      <td>{{ list.position }}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
 </div>
 {% endblock %}

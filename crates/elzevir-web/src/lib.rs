@@ -1444,6 +1444,7 @@ fn serial_routes() -> Router<AppState> {
         .merge(serials::staff_alerts::routes())
         // A subscription's routing list (routing-lists.md, items 8 to 10).
         .merge(serials::routing::routes())
+        .merge(serials::routing_patron::routes())
 }
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
