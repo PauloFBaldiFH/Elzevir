@@ -849,9 +849,12 @@ async fn the_items_of_the_selection_change_at_once_or_come_back_refused() {
     let page = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
     // The catalog card dialog is for every reader, and so is the move dialog's frame,
     // which a reader only fills with an authority's Works (authorities.md, item 28); no
-    // dialog that changes the catalog.
+    // dialog that changes the catalog. The staff help dialog is read-only.
     assert!(!page.contains("selection-items"));
-    assert_eq!(page.matches("<dialog").count(), 2);
+    assert_eq!(page.matches("<dialog").count(), 3);
+    let (_, help) = page.split_once(r#"<dialog id="staff-help""#).unwrap();
+    let (help, _) = help.split_once("</dialog>").unwrap();
+    assert!(!help.contains("<form") && !help.contains("<input"));
     assert!(page.contains(r#"<dialog class="card-dialog""#));
     assert!(page.contains(r#"<dialog class="move-dialog""#));
     let bia_token = page_token(&app, &bia).await;
