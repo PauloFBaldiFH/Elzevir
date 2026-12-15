@@ -20,6 +20,7 @@ mod calendar;
 mod circulation;
 mod currencies;
 mod rules;
+mod serial_issues;
 mod serials;
 mod statuses;
 mod suggestions;
@@ -31,6 +32,9 @@ pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
+pub use serial_issues::{
+    FoundHistory, FoundIssue, alerts, histories, issue_items, issues, serial_permissions,
+};
 pub use serials::{
     FoundFrequency, FoundPattern, FoundSubscription, SerialCause, SerialPart, frequencies,
     patterns, subscriptions,
@@ -91,6 +95,15 @@ pub struct Footprint {
     pub patterns: BTreeMap<String, FoundPattern>,
     /// The subscriptions, by `subscriptionid` (item 22).
     pub subscriptions: BTreeMap<String, FoundSubscription>,
+    /// The serial issues, by `serialid` (item 23).
+    pub issues: BTreeMap<String, FoundIssue>,
+    /// The subscriptions' histories, by `subscriptionid` (item 25).
+    pub histories: BTreeMap<String, FoundHistory>,
+    /// The patrons asking for new issues, by the `subscriptionid` of the subscription:
+    /// each patron's `borrowernumber`, or `#` and the Elzevir id (item 26).
+    pub alerts: BTreeMap<String, BTreeSet<String>>,
+    /// The permissions of each staff account, by login (item 27).
+    pub staff_permissions: BTreeMap<String, BTreeSet<crate::staff::Permission>>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -182,6 +195,16 @@ pub enum Table {
     Patterns,
     /// `subscription`, by `subscriptionid`.
     Subscriptions,
+    /// `serial`, by `serialid`.
+    Issues,
+    /// `serialitems`, by `itemnumber`.
+    IssueItems,
+    /// `subscriptionhistory`, by `subscriptionid`.
+    Histories,
+    /// `alert`, by `alertid`.
+    Alerts,
+    /// The serials permissions of `user_permissions`, by `borrowernumber`.
+    SerialPermissions,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -339,6 +362,11 @@ pub fn verify(
         frequencies(plan, found),
         patterns(plan, found),
         subscriptions(plan, found),
+        issues(plan, found),
+        issue_items(plan, found),
+        histories(plan, found),
+        alerts(plan, found),
+        serial_permissions(plan, found),
     ]
 }
 
@@ -658,6 +686,11 @@ mod tests {
                     when: holiday.when().unwrap(),
                     text: holiday.text().unwrap().clone(),
                 });
+        }
+        for account in &plan.staff_accounts.accounts {
+            found
+                .staff_permissions
+                .insert(account.login.clone(), account.permissions.clone());
         }
         found
     }

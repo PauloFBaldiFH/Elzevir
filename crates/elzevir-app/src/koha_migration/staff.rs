@@ -21,6 +21,10 @@ pub struct KohaStaff {
     pub password_hash: Option<String>,
     /// What the account may do (item 17).
     pub permissions: BTreeSet<Permission>,
+    /// The Koha patron's `borrowernumber`, which `verify-koha` names the account by
+    /// (koha-verification.md, item 27).
+    #[serde(default)]
+    pub borrowernumber: u64,
 }
 
 /// The Koha profiles and the accounts that follow them (item 18).
@@ -161,6 +165,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                     login,
                     password_hash: text(row, "password").filter(|hash| is_koha_hash(hash)),
                     permissions,
+                    borrowernumber: borrower.unwrap_or(0),
                 }),
             }
         } else {
@@ -266,6 +271,7 @@ mod tests {
             login: login.to_owned(),
             password_hash: None,
             permissions: permissions.iter().copied().collect(),
+            borrowernumber: 0,
         };
         let desk = [Permission::StaffInterface, Permission::Circulation];
         let all = Permission::ALL;

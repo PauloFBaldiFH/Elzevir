@@ -140,7 +140,7 @@ impl KohaHistoryExtras {
 }
 
 /// Why a Koha issue does not come (item 24.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum IssueLeftOut {
     /// Its subscription is not in the dump.
     NoSubscription,

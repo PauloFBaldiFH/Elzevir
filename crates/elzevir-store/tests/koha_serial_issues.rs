@@ -273,3 +273,54 @@ fn a_subscription_with_issues_of_its_own_keeps_them() {
     assert!(matches!(&outcomes[0], (1, Ok(switched)) if switched.again));
     assert_eq!(store.issues(subscription).unwrap().len(), 1);
 }
+
+#[test]
+fn the_verifier_finds_the_switched_issues_items_and_history() {
+    use elzevir_app::koha_verify::{
+        Cause, SerialCause, SerialPart, Unexplained, histories, issue_items, issues,
+    };
+
+    let plan = the_plan();
+    let (_dir, store, db, _) = institution(&plan);
+    switch(&store, &plan);
+    let found = store.koha_footprint().unwrap();
+    let missing = |part| Cause::Serial(SerialCause::Missing(part));
+    let check = issues(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (5, 4));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+    assert_eq!(
+        check.explained.get(&missing(SerialPart::Subscription)),
+        Some(&vec!["21".to_owned()])
+    );
+    let check = issue_items(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (3, 2));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+    assert_eq!(
+        check.explained.get(&missing(SerialPart::Item)),
+        Some(&vec!["803".to_owned()])
+    );
+    let check = histories(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (1, 1));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+
+    // A changed claim count, an Item unlinked and a changed list are differences.
+    db.execute_batch(
+        "UPDATE serial_issues SET claims = 3 WHERE number = 'No. 3';
+         DELETE FROM serial_items WHERE item_id = 2;
+         UPDATE subscription_history SET missing = '';",
+    )
+    .unwrap();
+    let found = store.koha_footprint().unwrap();
+    assert_eq!(
+        issues(&plan, &found).unexplained,
+        [("13".to_owned(), Unexplained::Field("claims_count"))]
+    );
+    assert_eq!(
+        issue_items(&plan, &found).unexplained,
+        [("802".to_owned(), Unexplained::Missing)]
+    );
+    assert_eq!(
+        histories(&plan, &found).unexplained,
+        [("1".to_owned(), Unexplained::Field("missinglist"))]
+    );
+}
