@@ -80,6 +80,8 @@ pub struct StaffOrderLinePick<'a> {
     pub search: String,
     /// What the search found.
     pub choices: Vec<OrderLineChoice>,
+    /// The accepted suggestions, each leading to its line's form (item 14).
+    pub suggestions: Vec<OrderLineChoice>,
 }
 
 /// A line's form.
@@ -91,6 +93,8 @@ pub struct OrderLineForm {
     pub row_version: Option<i64>,
     /// The record a new line buys.
     pub record: Option<i64>,
+    /// The accepted suggestion a new line is ordered for (item 14).
+    pub suggestion: Option<i64>,
     /// The funds offered, by budget.
     pub funds: Vec<FundGroup>,
     /// The currencies offered; empty in a library without currencies.

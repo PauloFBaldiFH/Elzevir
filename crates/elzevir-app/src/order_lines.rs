@@ -16,13 +16,15 @@ use elzevir_domain::acquisitions::order_line::{
 };
 use elzevir_domain::acquisitions::totals::{LineCost, PriceRounding};
 use elzevir_domain::catalog::InstanceId;
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::catalog::NewRecord;
+use crate::purchase_suggestions::{Suggestion, SuggestionId};
 use crate::staff::StaffId;
-use crate::suggestion_cost::CostChoices;
+use crate::suggestion_cost::{CostChoices, SuggestionCost};
 
 /// Internal identifier of an order line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -41,6 +43,25 @@ pub struct LineOrder {
     pub terms: LineDraft,
 }
 
+/// The accepted purchase suggestion a new line is ordered for (item 14).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FromSuggestion {
+    /// The suggestion, which becomes ordered and names the line's record.
+    pub suggestion: SuggestionId,
+    /// Now in the library time zone: the day the status change records, and the moment
+    /// the reader's notice is queued (suggestions.md, item 24).
+    pub at: Zoned,
+}
+
+/// An accepted suggestion as a new line starts from it (item 14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionToOrder {
+    /// The suggestion.
+    pub suggestion: Suggestion,
+    /// Its fund and price (docs/specs/acquisitions/budgets.md, item 21).
+    pub cost: SuggestionCost,
+}
+
 /// A change to the order lines.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineCommand {
@@ -57,6 +78,9 @@ pub enum LineCommand {
         rounding: PriceRounding,
         /// The library's today, the day it is created on.
         today: Date,
+        /// The suggestion it is ordered for, if any.
+        #[serde(default)]
+        suggestion: Option<FromSuggestion>,
     },
     /// Adds a line for a new record, stored with it in one write so that a refused line
     /// leaves no record behind (item 12; Koha: `addorder.pl`, which calls `AddBiblio`
@@ -72,6 +96,9 @@ pub enum LineCommand {
         rounding: PriceRounding,
         /// The library's today, the day it is created on.
         today: Date,
+        /// The suggestion it is ordered for, if any.
+        #[serde(default)]
+        suggestion: Option<FromSuggestion>,
     },
     /// Saves a line of an open basket with new terms, priced again at the currency's
     /// rate now (item 10).
@@ -85,12 +112,15 @@ pub enum LineCommand {
         /// The library's rounding.
         rounding: PriceRounding,
     },
-    /// Takes a line out of an open basket (item 10).
+    /// Takes a line out of an open basket (item 10); the suggestion it was ordered for
+    /// is accepted again (item 14).
     Remove {
         /// The line.
         id: LineId,
         /// The version the person read.
         row_version: i64,
+        /// Now in the library time zone, for the suggestion's status change.
+        at: Zoned,
     },
 }
 
@@ -151,6 +181,12 @@ pub enum LineChangeRefusal {
     /// The catalog refused the new record (item 12).
     #[error("the new record was refused")]
     RecordRefused,
+    /// No suggestion has this number (item 14).
+    #[error("there is no suggestion {}", .0.0)]
+    UnknownSuggestion(SuggestionId),
+    /// The suggestion is not accepted, so no line is ordered for it (item 14).
+    #[error("the suggestion is not accepted")]
+    SuggestionNotAccepted,
     /// No fund has this number.
     #[error("there is no fund {}", .0.0)]
     UnknownFund(FundId),
@@ -179,6 +215,8 @@ impl LineChangeRefusal {
             Self::NotNew => "order-line-error-not-new",
             Self::UnknownInstance(_) => "order-line-error-unknown-record",
             Self::RecordRefused => "order-line-error-record-refused",
+            Self::UnknownSuggestion(_) => "order-line-error-unknown-suggestion",
+            Self::SuggestionNotAccepted => "order-line-error-suggestion-not-accepted",
             Self::UnknownFund(_) => "order-line-error-unknown-fund",
             Self::FundNotYours => "order-line-error-fund-not-yours",
             Self::FundClosed => "order-line-error-fund-closed",
@@ -287,6 +325,21 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn budget_lines(&self, budget: BudgetId) -> Result<Vec<FundLineCost>, LinesError>;
+
+    /// The accepted suggestions not archived, newest first, at most `limit` (item 14).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn accepted_suggestions(&self, limit: usize) -> Result<Vec<SuggestionToOrder>, LinesError>;
+
+    /// Suggestion `id` with its cost, whatever its status; `None` when there is none.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn suggestion_to_order(
+        &self,
+        id: SuggestionId,
+    ) -> Result<Option<SuggestionToOrder>, LinesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

@@ -5804,6 +5804,14 @@ order-line-error-fund-not-yours = You may not order from this fund.
 order-line-error-fund-closed = This fund's budget is not active or is locked, so it takes no new orders.
 order-line-error-unknown-currency = This currency is not offered. Choose another.
 order-line-error-record-refused = The catalog refused this record. Check its fields and try again.
+order-line-error-unknown-suggestion = This suggestion no longer exists.
+order-line-error-suggestion-not-accepted = This suggestion is no longer accepted, so no line is ordered for it.
+order-line-suggestions = Accepted suggestions
+order-line-suggestion-copies = { $count ->
+    [one] { $count } copy
+   *[other] { $count } copies
+}
+order-line-from-suggestion = This line orders the suggestion “{ $title }”. Saving it marks the suggestion as ordered and tells the reader.
 order-record-not-found = Not in the catalog?
 order-record-type = Type a new record
 order-record-heading = New line with a new record

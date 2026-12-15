@@ -19,6 +19,14 @@
 {% for choice in choices %}<li><a href="{{ choice.url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a></li>{% endfor %}
 </ul>{% endif %}
 {% endif %}
+{% if !suggestions.is_empty() %}
+<section class="order-line-suggestions" aria-labelledby="order-line-suggestions-title">
+<h2 id="order-line-suggestions-title">{{ t.get("order-line-suggestions") }}</h2>
+<ul class="subscription-choices">
+{% for choice in suggestions %}<li><a href="{{ choice.url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a></li>{% endfor %}
+</ul>
+</section>
+{% endif %}
 <p class="order-record-new">{{ t.get("order-record-not-found") }} <a class="currency-link" href="{{ action }}?novo=1">{{ t.get("order-record-type") }}</a></p>
 </div>
 {% endblock %}
