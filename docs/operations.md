@@ -80,10 +80,22 @@ The dashboard checks the local catalog over HTTP. A successful check says nothin
 about public reachability or TLS. Configure external access in your own reverse
 proxy and trust forwarded headers only from explicitly trusted sources.
 
-Use **Schedules** to configure the HTTPS WebDAV folder. Manual copies use the
-built-in OpenDAL client. Daily copies require separate approval. Keep all parts
-together for archives over 8 MiB. The maximum archive size is 8 GiB. See the
-[storage contract](specs/operations/cloud.md) for limits on older approvals.
+Use **Schedules** to configure the HTTPS WebDAV folder for the built-in
+OpenDAL client. Restrict folder access to trusted accounts. New `.elzevir.zst` backups are unencrypted and may contain
+personal data. Before sending, check the filename, account and folder. Elzevir
+reads the stored copy back to check its integrity. Daily copies require
+separate approval. Keep all parts together for archives over 8 MiB. The
+maximum archive size is 8 GiB. Choose a server that honors
+`If-None-Match: *` on PUT to prevent simultaneous uploads from overwriting
+each other. See the [storage contract](specs/operations/cloud.md)
+for limits on older approvals.
+
+Allow room for a temporary copy of the archive in the institution folder
+when sending from the panel, or in the system temporary folder for
+`storage put`. [Archive verification](specs/operations/backup.md) can also
+require space for decompression. For downloads, reserve space in the
+destination folder for one copy on Linux and two on Windows during final
+publication.
 
 After an interrupted download, open its receipt in **History**. Check the
 destination before starting again. A file may already exist even if the final

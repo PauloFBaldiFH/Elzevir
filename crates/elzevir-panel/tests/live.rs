@@ -1159,13 +1159,54 @@ fn webdav_retry_is_visible_after_interruption_even_with_an_older_receipt() {
 }
 
 #[test]
+fn compact_webdav_review_identifies_the_file_and_warns_about_plaintext() {
+    use elzevir_panel::{BackupFormat, BackupPage, CloudOperation, Form, Operation};
+    let mut panel = interrupted_upload();
+    panel.backups.page = BackupPage::Result;
+    let id = "a".repeat(32);
+    for format in [BackupFormat::Zstandard, BackupFormat::Age] {
+        panel.form = Some(Form::new(Operation::Cloud(CloudOperation::StoreObject {
+            id: id.clone(),
+            format,
+            destination: "Library".into(),
+            binding: "first".into(),
+        })));
+        if let Mode::Live(state) = &mut panel.mode {
+            state.snapshot.as_mut().unwrap().operations.artifacts[0].format = format;
+        }
+        for (lang, warning) in [("en", "Unencrypted"), ("pt-BR", "Sem criptografia")] {
+            let m = Messages::new(lang).unwrap();
+            let screen = sized_screen(&panel, lang, 80, 24);
+            assert!(screen.contains(&format.filename(&id)), "{screen}");
+            assert!(screen.contains("Library"), "{screen}");
+            assert_eq!(
+                screen.contains(warning),
+                format == BackupFormat::Zstandard,
+                "{screen}"
+            );
+            for key in [
+                "storage-review",
+                "storage-parts",
+                "desk-confirm",
+                "desk-cancel",
+            ] {
+                assert!(screen.contains(&m.get(key)), "{screen}");
+            }
+        }
+    }
+}
+
+#[test]
 fn stale_webdav_retry_cannot_send_to_a_different_folder_or_a_busy_worker() {
-    for change in ["folder", "busy", "missing", "failed", "offline", "large"] {
+    for change in [
+        "folder", "format", "busy", "missing", "failed", "offline", "large",
+    ] {
         let mut panel = interrupted_upload();
         panel.backups.page = elzevir_panel::BackupPage::Result;
         panel.form = Some(elzevir_panel::Form::new(elzevir_panel::Operation::Cloud(
             elzevir_panel::CloudOperation::StoreObject {
                 id: "a".repeat(32),
+                format: elzevir_panel::BackupFormat::Zstandard,
                 destination: "Library".into(),
                 binding: "first".into(),
             },
@@ -1175,6 +1216,7 @@ fn stale_webdav_retry_cannot_send_to_a_different_folder_or_a_busy_worker() {
             let ops = &mut snapshot.operations;
             match change {
                 "folder" => ops.object_destination = Some(("Library".into(), "second".into())),
+                "format" => ops.artifacts[0].format = elzevir_panel::BackupFormat::Age,
                 "busy" => ops.jobs[0].state = "op-running",
                 "failed" => ops.artifacts[0].recheck = Some("op-failed"),
                 "offline" => snapshot.status = ServerStatus::Stopped,

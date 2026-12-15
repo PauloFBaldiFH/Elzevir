@@ -91,6 +91,8 @@ pub enum CloudOperation {
     StoreObject {
         /// Managed archive identifier.
         id: String,
+        /// Format shown when the operator reviewed the file.
+        format: crate::BackupFormat,
         /// Display name of the reviewed account and folder.
         destination: String,
         /// Identifies the reviewed storage configuration.

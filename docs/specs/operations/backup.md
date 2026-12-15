@@ -7,6 +7,10 @@ copy includes the SHA-256 manifest and schema version, operational
 configuration, local library configuration and repository objects.
 Restore rebuilds the index, which is excluded from the backup.
 
+Command help must identify new Zstandard backups as unencrypted. Verification
+checks hashes and database integrity. It cannot authenticate the origin of
+an unencrypted archive.
+
 Historical .age packages use the private recovery key in `backup.key`.
 The key never appears in the package, arguments, or logs. The export command
 writes only to a new private file. Legacy recovery requires this key, which the
