@@ -244,3 +244,45 @@ The complete JSON is available in both interfaces.
 cargo test --locked -p elzevir-app --test import_keys
 cargo test --locked -p elzevir --test staff_import key_evidence
 ```
+
+## Evidence for junction tables (phase 4e)
+
+Select a possible junction in a verified set and choose `roles-csv`,
+`roles-semicolon` or `roles-tsv` in the CLI or Staff. Version 1 of the
+`roles` report combines the complete record classification from phase 4b
+for **each** member with the direct key comparisons from phase 4d. A common
+delimiter and headers are required. The existing readers remain unchanged.
+
+1. Consider each unordered pair of direct candidate references from the
+   selected member to two different parent members. Retain every direct
+   comparison, including refusals. A numeric coincidence, an orphan or
+   another complete key competing for the same reference cannot be rescued
+   by the record classes.
+2. Count distinct associations using both exact keys from the same row.
+   Record the number of repeated associations and the first repeated row.
+   The distinct association count must exceed each side's distinct reference
+   count to demonstrate branching in both directions. Report the one-based
+   comparison positions and the first left parent, junction and right
+   parent rows as a witness. Headers count as row one.
+3. Keep every alternative ambiguous when there is more than one possible
+   junction. Also withhold a suggestion for shared key components, repeated
+   associations, missing branching, any record probe in the junction or
+   conflicting parent evidence. A parent with probes must contain exactly
+   one supported record of a single class per row. Count the projections
+   independently of the bounded page of probe locations.
+4. Without vetoes, report a structural candidate. When one parent carries
+   catalog records and the other authorities, suggest a catalog–authority
+   association for review. This cannot establish identity, the meaning
+   of an extra field, or a BIBFRAME role such as contribution, subject or
+   place of publication. Never create links, mappings or catalog records.
+
+Reuse the set and key budgets from phase 4d. Charge both keys on each
+association visit and refuse more than 256 possible junctions. Any failure
+invalidates the report. Staff shows member classes and the first 50
+junctions. JSON includes all positions, counts and reasons without headers,
+cell values or lookup keys.
+
+```sh
+cargo test --locked -p elzevir-app --test import_roles --test import_keys --test import_evidence
+cargo test --locked -p elzevir --test staff_import key_evidence
+```
