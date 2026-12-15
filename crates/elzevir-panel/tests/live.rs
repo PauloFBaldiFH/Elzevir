@@ -1287,6 +1287,48 @@ fn a_reopened_panel_keeps_download_history_separate_from_uploads() {
 }
 
 #[test]
+fn recovery_explains_space_before_confirming_in_a_compact_terminal() {
+    use elzevir_panel::{CloudOperation, Form, Operation};
+    let mut panel = interrupted_upload();
+    panel.backups.page = elzevir_panel::BackupPage::Restore;
+    let id = "a".repeat(32);
+    let destination = format!(
+        "Library · https://example.invalid/{}/backups",
+        "a".repeat(65)
+    );
+    panel.form = Some(Form::new(Operation::Cloud(CloudOperation::RecoverObject {
+        id: id.clone(),
+        destination,
+        binding: "first".into(),
+        folder: String::new(),
+    })));
+    for lang in ["en", "pt-BR"] {
+        let messages = Messages::new(lang).unwrap();
+        let space = if cfg!(windows) {
+            "storage-space-windows"
+        } else {
+            "storage-space"
+        };
+        for height in [18, 24] {
+            let screen = sized_screen(&panel, lang, 80, height);
+            for key in [
+                space,
+                "storage-recovery-help",
+                "storage-browse",
+                "desk-confirm",
+                "desk-cancel",
+            ] {
+                assert!(screen.contains(&messages.get(key)), "{key}: {screen}");
+            }
+            assert!(
+                screen.contains("/backups") && screen.contains(&id),
+                "{screen}"
+            );
+        }
+    }
+}
+
+#[test]
 fn recovery_rechecks_the_selected_copy_before_submitting() {
     use elzevir_panel::{CloudOperation, Form, Operation};
     for change in ["folder", "busy", "missing", "offline", "stale", "unchanged"] {

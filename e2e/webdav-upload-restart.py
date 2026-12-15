@@ -114,6 +114,13 @@ class Destination(BaseHTTPRequestHandler):
             return
         content = obj.read_bytes()
         self.server.reads.append(self.path)
+        if self.server.move_destination is not None and self.path == self.server.hold:
+            # Lose the selected directory after staging but before publication.
+            folder, moved = self.server.move_destination
+            self.server.move_destination = None
+            folder.rename(moved)
+            folder.mkdir()
+            (folder / "existing").write_bytes(b"unrelated")
         self.send_response(200)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
@@ -367,6 +374,17 @@ def exercise(binary, root, server, env, multipart):
                 assert not list(destination.iterdir())
 
                 server.interrupt_download = False
+                if not multipart and sys.platform == "linux":
+                    moved = root / "detached"
+                    server.move_destination = (destination, moved)
+                    failure = wait_job(info, start_job(info, recover), "failed")
+                    assert failure.get("storage_failure") == "destination_unavailable", failure
+                    assert not list(moved.glob("*.elzevir.zst"))
+                    assert list(destination.iterdir()) == [destination / "existing"]
+                    assert (destination / "existing").read_bytes() == b"unrelated"
+                    assert receipt.read_bytes() == stored_receipt
+                    destination.rename(root / "replacement")
+                    destination.mkdir()
                 wait_job(info, start_job(info, recover), "completed")
                 recovered = destination / f"elzevir-{backup}.elzevir.zst"
                 assert list(destination.iterdir()) == [recovered]
@@ -468,6 +486,7 @@ def main(binary, multipart):
             server.password = "fixture-password"
             server.deny_method = None
             server.interrupt_download = False
+            server.move_destination = None
             server.race = None
             server.lock = threading.Lock()
             server.puts = []

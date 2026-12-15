@@ -472,17 +472,31 @@ fn destination_error(error: &std::io::Error) -> &'static str {
         // without a specific Rust error kind.
         #[cfg(windows)]
         _ if matches!(error.raw_os_error(), Some(39 | 112 | 1295)) => FOLDER_FULL,
+        // Invalid drive, device not ready, disconnected share or device,
+        // dismounted volume, missing media and device disconnected.
+        #[cfg(windows)]
+        _ if matches!(
+            error.raw_os_error(),
+            Some(15 | 21 | 53 | 55 | 67 | 1005 | 1006 | 1112 | 1167)
+        ) =>
+        {
+            FOLDER_MISSING
+        }
         IoError::AlreadyExists => OCCUPIED,
         IoError::NotFound | IoError::NotADirectory => FOLDER_MISSING,
         _ => FOLDER_UNWRITABLE,
     }
 }
 
-async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
-    let parent = output
+fn download_parent(output: &Path) -> &Path {
+    output
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
+        .unwrap_or(Path::new("."))
+}
+
+async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
+    let parent = download_parent(output);
     if !parent
         .metadata()
         .map_err(|e| destination_error(&e))?
@@ -685,6 +699,13 @@ mod tests {
                 FOLDER_FULL
             );
         }
+        #[cfg(windows)]
+        for code in [15, 21, 53, 55, 67, 1005, 1006, 1112, 1167] {
+            assert_eq!(
+                destination_error(&std::io::Error::from_raw_os_error(code)),
+                FOLDER_MISSING
+            );
+        }
         for kind in [IoError::ReadOnlyFilesystem, IoError::PermissionDenied] {
             assert_eq!(destination_error(&kind.into()), FOLDER_UNWRITABLE);
         }
@@ -698,7 +719,9 @@ mod tests {
         op.write(&digest, b"checked".to_vec()).await.unwrap();
         let mut full = File::options().write(true).open("/dev/full").unwrap();
         assert_eq!(
-            parts::download(&op, &digest, &mut full).await.unwrap_err(),
+            parts::download(&op, &digest, &mut full, || None)
+                .await
+                .unwrap_err(),
             FOLDER_FULL
         );
     }
