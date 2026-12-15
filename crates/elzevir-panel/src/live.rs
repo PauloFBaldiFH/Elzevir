@@ -4,7 +4,7 @@
 use std::net::SocketAddr;
 
 /// Institution selected when opening the panel.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Institution {
     /// Optional configured display name.
     pub name: Option<String>,

@@ -172,6 +172,8 @@ pub struct RestoreReview {
     pub schema: i64,
     /// Authenticated backup scope.
     pub scope: crate::BackupScope,
+    /// The personal installation was stopped and bound to its configuration at validation.
+    pub personal_offline: bool,
     /// The artifact belongs to the selected institution's catalog.
     pub managed: bool,
 }
@@ -302,6 +304,8 @@ pub struct Operations {
     pub daily_webdav: Option<(String, u64)>,
     /// Optional manual `WebDAV` destination (display name and identity).
     pub object_destination: Option<(String, String)>,
+    /// Settings reloaded from the selected installation after a completed restore.
+    pub restored_institution: Option<crate::Institution>,
     /// Completed validation awaiting review.
     pub review: Option<RestoreReview>,
     /// Result of checking the local catalog and the retained file.

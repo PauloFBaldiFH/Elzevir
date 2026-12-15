@@ -42,6 +42,16 @@ pub(crate) fn run(args: PanelArgs, no_self_update: bool) -> Result<(), String> {
     crate::panel_startup::open(&input, args.ascii, false, no_self_update)
 }
 
+fn institution(settings: &crate::server_config::Settings, config: Option<&Path>) -> Institution {
+    Institution {
+        name: settings.institution_name.clone(),
+        configured_listen: config.map(|_| settings.listen),
+        configured_access: config.map(|_| crate::addresses::presentation(&settings.staff)),
+        language: Some(settings.lang.clone()),
+        managed: managed(),
+    }
+}
+
 pub(crate) fn connected(
     settings: &crate::server_config::Settings,
     config: Option<PathBuf>,
@@ -49,15 +59,7 @@ pub(crate) fn connected(
     no_self_update: bool,
     stopping: impl Fn() -> bool,
 ) -> Result<(), String> {
-    let institution = Institution {
-        name: settings.institution_name.clone(),
-        configured_listen: config.as_ref().map(|_| settings.listen),
-        configured_access: config
-            .as_ref()
-            .map(|_| crate::addresses::presentation(&settings.staff)),
-        language: Some(settings.lang.clone()),
-        managed: managed(),
-    };
+    let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
     collector.config = config;
     collector.no_self_update = no_self_update;
@@ -87,12 +89,13 @@ pub(crate) fn managed() -> bool {
 
 struct PreparedRestore {
     review: elzevir_panel::RestoreReview,
-    task: crate::host_jobs::Task,
+    task: Option<crate::host_jobs::Task>,
 }
 const RECOVERED_CHANGED: &str = "The recovered file has a different archive ID.";
 
 struct Collector {
     restore: Option<PreparedRestore>,
+    personal_restore_job: Option<String>,
     directory: PathBuf,
     system: Option<sysinfo::System>,
     cpu_at: Option<Instant>,
@@ -117,6 +120,7 @@ impl Collector {
             system: None,
             cpu_at: None,
             restore: None,
+            personal_restore_job: None,
             cpu: None,
             process_sample: None,
             diagnostics: crate::diagnostics::Context::default(),
@@ -134,7 +138,42 @@ impl Collector {
 
     fn collect(&mut self, request: &ObservationRequest) -> Snapshot {
         let observed = crate::status::inspect(&self.directory);
-        let operations = self.operations(request);
+        if observed.state != "stopped"
+            && self
+                .restore
+                .as_ref()
+                .is_some_and(|r| r.review.personal_offline)
+        {
+            self.restore = None;
+        }
+        let mut operations = self.operations(request);
+        if let Some(id) = &self.personal_restore_job
+            && let Some(job) = operations
+                .jobs
+                .iter()
+                .find(|j| j.id == *id && j.action == "op-restore")
+        {
+            operations.result = Some(job.state);
+            if job.state == "op-completed" {
+                operations.restored_institution = self.config.as_deref().and_then(|config| {
+                    let executable = std::env::current_exe().ok()?;
+                    let settings = crate::personal_update::require_personal(
+                        &executable,
+                        &self.directory,
+                        config,
+                    )
+                    .ok()?;
+                    Some(institution(&settings, Some(config)))
+                });
+                if observed.state == "stopped" {
+                    operations.result = Some(if operations.restored_institution.is_some() {
+                        "restore-offline-done"
+                    } else {
+                        "restore-stale"
+                    });
+                }
+            }
+        }
         let diagnostics = self
             .diagnostics
             .observe(&self.directory, &observed, request);
@@ -472,6 +511,12 @@ impl Collector {
         {
             self.latest = Some(release);
         }
+        if matches!(
+            request,
+            ObservationRequest::Administrator(..) | ObservationRequest::Operate(_)
+        ) {
+            self.personal_restore_job = None;
+        }
         if let ObservationRequest::Administrator(login, password) = request {
             let created =
                 crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))
@@ -513,6 +558,9 @@ impl Collector {
                         RECOVERED_CHANGED => "storage-recovered-changed",
                         _ => "restore-invalid",
                     }
+                }
+                Err(_) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
+                    "restore-stale"
                 }
                 Ok(()) => "op-submitted",
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",
@@ -561,7 +609,33 @@ impl Collector {
             return Err("downloaded archive identity differs from the selected object".into());
         }
         crate::backup_cli::prepare(extracted, &self.directory, true)?;
-        let reviewed = crate::managed_restore::signature(&m)?;
+        let task = if managed() {
+            Some(crate::host_jobs::Task::Restore {
+                input: input.clone(),
+                key,
+                config: self.config.clone(),
+                reviewed: crate::managed_restore::signature(&m)?,
+            })
+        } else {
+            self.config.as_deref().and_then(|path| {
+                // Validation stays available to running or unbound installations.
+                let config = crate::installation::absolute(path).ok()?;
+                let _lock = crate::backup_cli::lock(&self.directory).ok()?;
+                let reviewed = crate::backup_cli::personal_signature(
+                    &self.directory,
+                    &config,
+                    &m,
+                    format == elzevir_panel::BackupFormat::Zstandard,
+                )
+                .ok()?;
+                Some(crate::host_jobs::Task::PersonalRestore {
+                    input: input.clone(),
+                    key,
+                    config,
+                    reviewed,
+                })
+            })
+        };
         let managed = crate::local_artifacts::ids(&self.directory)
             .unwrap_or_default()
             .contains(&m.id)
@@ -571,6 +645,10 @@ impl Collector {
         self.restore = Some(PreparedRestore {
             review: elzevir_panel::RestoreReview {
                 format,
+                personal_offline: matches!(
+                    task,
+                    Some(crate::host_jobs::Task::PersonalRestore { .. })
+                ),
                 token: crate::backup_archive::identifier()?,
                 id: m.id,
                 created: m.created_at,
@@ -583,12 +661,7 @@ impl Collector {
                     .to_string_lossy()
                     .into_owned(),
             },
-            task: crate::host_jobs::Task::Restore {
-                input,
-                key,
-                config: self.config.clone(),
-                reviewed,
-            },
+            task,
         });
         Ok(())
     }
@@ -638,7 +711,14 @@ impl Collector {
                 .take()
                 .filter(|r| r.review == *review)
                 .ok_or("restore review expired")?;
-            crate::host_jobs::launch(&self.directory, prepared.task)?;
+            let task = prepared.task.ok_or("read-only restore review")?;
+            if review.personal_offline
+                && (managed() || crate::status::inspect(&self.directory).state != "stopped")
+            {
+                return Err("personal restore requires a stopped installation".into());
+            }
+            let id = crate::host_jobs::launch(&self.directory, task)?;
+            self.personal_restore_job = review.personal_offline.then_some(id);
             return Ok(());
         }
         let host = self.host_operation(operation)?;
@@ -1318,6 +1398,105 @@ mod tests {
         assert!(collector.recovery_job.is_none());
         assert!(!dir.path().join("host-jobs").exists());
         data.store.shutdown().unwrap();
+    }
+
+    #[test]
+    fn personal_restore_rechecks_the_archive_configuration_and_lock_before_publication() {
+        use crate::backup_cli::{lock, restore_personal};
+        use crate::managed_restore::{BEFORE, PENDING};
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("Target library");
+        let config = directory.join("server.toml");
+        let original = "[server]\ndata_dir = '.'\n[institution]\nname = 'Target'\n";
+        let source = root.path().join("Cópia.elzevir.zst");
+        let replacement = root.path().join("another.elzevir.zst");
+        {
+            let data = crate::open_store(&directory).unwrap();
+            std::fs::write(&config, original).unwrap();
+            for path in [&source, &replacement] {
+                crate::backup_archive::create(
+                    &directory,
+                    "[institution]\nname = 'Recovered'\n",
+                    path,
+                    Some(data.store.readers()),
+                )
+                .unwrap();
+            }
+            data.store.shutdown().unwrap();
+        }
+        let mut collector = Collector::new(directory.clone());
+        collector.config = Some(config.clone());
+        let validate = |collector: &mut Collector| {
+            collector
+                .validate_restore(source.to_str().unwrap(), "")
+                .unwrap();
+            collector.restore.as_ref().unwrap().review.clone()
+        };
+        let submit = |collector: &mut Collector, review| {
+            collector.operate(&elzevir_panel::Operation::ApplyRestore(review))
+        };
+        let busy = lock(&directory).unwrap();
+        let read_only = validate(&mut collector);
+        assert!(!read_only.personal_offline);
+        drop(busy);
+        assert!(submit(&mut collector, read_only).is_err());
+        let review = validate(&mut collector);
+        assert!(review.personal_offline);
+        let Some(crate::host_jobs::Task::PersonalRestore {
+            input,
+            key,
+            config: target,
+            reviewed,
+        }) = collector.restore.as_ref().unwrap().task.clone()
+        else {
+            panic!("the offline review must have a personal task");
+        };
+        let apply = || restore_personal(&directory, &input, &key, &target, &reviewed);
+        let busy = lock(&directory).unwrap();
+        assert_eq!(apply().unwrap_err(), BEFORE);
+        assert!(submit(&mut collector, review.clone()).is_err());
+        drop(busy);
+        assert!(submit(&mut collector, review).is_err());
+        assert!(!directory.join("host-jobs").exists());
+
+        let journal = directory.join("elzevir-restore.json");
+        std::fs::write(&journal, b"pending").unwrap();
+        assert_eq!(apply().unwrap_err(), PENDING);
+        assert_eq!(std::fs::read(&journal).unwrap(), b"pending");
+        std::fs::remove_file(journal).unwrap();
+
+        let wal = directory.join("elzevir.db-wal");
+        assert!(!wal.exists());
+        std::fs::write(&wal, b"changed").unwrap();
+        assert_eq!(apply().unwrap_err(), BEFORE);
+        std::fs::remove_file(wal).unwrap();
+        std::fs::write(&config, original.replace("Target", "Changed")).unwrap();
+        assert_eq!(apply().unwrap_err(), BEFORE);
+        std::fs::write(&config, original).unwrap();
+        std::fs::rename(&source, root.path().join("saved")).unwrap();
+        std::fs::rename(&replacement, &source).unwrap();
+        assert_eq!(apply().unwrap_err(), BEFORE);
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+        std::fs::rename(&source, &replacement).unwrap();
+        std::fs::rename(root.path().join("saved"), &source).unwrap();
+        apply().unwrap();
+        assert!(
+            std::fs::read_to_string(config)
+                .unwrap()
+                .contains("Recovered")
+        );
+        assert_eq!(crate::status::inspect(&directory).state, "stopped");
+        assert!(!crate::restore_journal::pending(&directory));
+        let images = root
+            .path()
+            .read_dir()
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().join("database.sqlite").is_file())
+            .count();
+        assert_eq!(images, 1);
+        elzevir_store::inspect_snapshot(&directory.join("elzevir.db")).unwrap();
     }
 
     #[test]

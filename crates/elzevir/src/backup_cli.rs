@@ -380,6 +380,7 @@ fn restore_with(
         rebuild_action,
         true,
         &mut false,
+        None,
     )
     .map(drop)
 }
@@ -397,6 +398,7 @@ pub(crate) fn restore_rollback(
         rebuild,
         false,
         &mut false,
+        None,
     )
     .map(drop)
 }
@@ -446,6 +448,7 @@ pub(crate) fn restore_managed(
         rebuild,
         true,
         &mut swapping,
+        None,
     )
     .map_err(|error| {
         if swapping {
@@ -456,6 +459,98 @@ pub(crate) fn restore_managed(
     })
 }
 
+/// Bind the reviewed manifest and its envelope to this personal configuration.
+/// Callers hold the institution lock both at review and immediately before the swap.
+pub(crate) fn personal_signature(
+    directory: &Path,
+    config: &Path,
+    manifest: &archive::Manifest,
+    unencrypted: bool,
+) -> Result<String, String> {
+    use sha2::{Digest as _, Sha256};
+    if crate::restore_journal::pending(directory) {
+        return Err(crate::managed_restore::PENDING.into());
+    }
+    let executable = std::env::current_exe().map_err(|_| "restore executable unavailable")?;
+    crate::personal_update::require_personal(&executable, directory, config)?;
+    let directory = directory
+        .canonicalize()
+        .map_err(|_| "restore directory unavailable")?;
+    let mut digest = Sha256::new();
+    digest.update(crate::managed_restore::signature(manifest)?);
+    digest.update([u8::from(unencrypted)]);
+    digest.update(Sha256::digest(directory.as_os_str().as_encoded_bytes()));
+    digest.update(Sha256::digest(config.as_os_str().as_encoded_bytes()));
+    // Catch intervening database activity without reading the entire library.
+    for name in ["elzevir.db", "elzevir.db-wal"] {
+        match std::fs::symlink_metadata(directory.join(name)) {
+            Ok(file) if file.is_file() => {
+                let modified = file
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .ok_or("restore database timestamp unavailable")?;
+                digest.update(file.len().to_le_bytes());
+                digest.update(modified.as_nanos().to_le_bytes());
+            }
+            Err(error)
+                if name == "elzevir.db-wal" && error.kind() == std::io::ErrorKind::NotFound => {}
+            _ => return Err("restore database unavailable".into()),
+        }
+    }
+    digest.update(Sha256::digest(text(config)?));
+    Ok(format!("{:x}", digest.finalize()))
+}
+
+/// Apply the selected archive offline without issuing any service command.
+pub(crate) fn restore_personal(
+    directory: &Path,
+    input: &Path,
+    key: &Path,
+    config: &Path,
+    reviewed: &str,
+) -> Result<(), String> {
+    use crate::managed_restore::{BEFORE, PENDING, RECOVERED};
+    let prepared = prepare(archive::extract(input, key)?, directory, true)?;
+    let mut swapping = false;
+    restore_inner(
+        prepared,
+        directory,
+        Some(config),
+        rebuild,
+        true,
+        &mut swapping,
+        Some(reviewed),
+    )
+    .map(drop)
+    .map_err(|error| {
+        if error == RECOVERED {
+            error
+        } else if swapping || crate::restore_journal::pending(directory) {
+            PENDING.into()
+        } else {
+            BEFORE.into()
+        }
+    })
+}
+
+fn restore_config(
+    directory: &Path,
+    config: Option<&Path>,
+    restored: &archive::Extracted,
+    personal_review: Option<&str>,
+) -> Result<PathBuf, String> {
+    let config = config.map_or_else(|| directory.join("server.toml"), Path::to_owned);
+    let config = crate::installation::absolute(&config)?;
+    if let Some(reviewed) = personal_review
+        && personal_signature(directory, &config, &restored.manifest, restored.unencrypted)?
+            != reviewed
+    {
+        return Err(crate::managed_restore::BEFORE.into());
+    }
+    Ok(config)
+}
+
 fn restore_inner(
     prepared: Prepared,
     directory: &Path,
@@ -463,6 +558,7 @@ fn restore_inner(
     rebuild_action: impl FnOnce(&Path) -> Result<(), String>,
     safety_snapshot: bool,
     swapping: &mut bool,
+    personal_review: Option<&str>,
 ) -> Result<crate::restore_journal::Journal, String> {
     let directory = directory
         .canonicalize()
@@ -473,8 +569,7 @@ fn restore_inner(
         configuration,
     } = prepared;
     let full = configuration.is_some();
-    let config = config.map_or_else(|| directory.join("server.toml"), Path::to_owned);
-    let config = crate::installation::absolute(&config)?;
+    let config = restore_config(&directory, config, &restored, personal_review)?;
 
     let stage =
         crate::private_temp::directory_in(crate::restore_journal::trusted_parent(&directory)?)
@@ -563,6 +658,9 @@ fn restore_inner(
     })();
     if result.is_err() {
         journal.rollback(&directory)?;
+        if personal_review.is_some() {
+            return Err(crate::managed_restore::RECOVERED.into());
+        }
     } else {
         crate::restore_journal::Journal::commit(&directory)?;
     }

@@ -171,6 +171,9 @@ fn observe(
         && let Mode::Live(state) = &mut panel.mode
     {
         let review = new_restore_review(state.snapshot.as_ref(), &snapshot);
+        if let Some(institution) = &snapshot.operations.restored_institution {
+            state.institution.clone_from(institution);
+        }
         state.snapshot = Some(snapshot);
         if let Some(review) = review
             && panel.form.is_none()

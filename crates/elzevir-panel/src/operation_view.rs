@@ -298,8 +298,7 @@ pub(crate) fn form(
     };
     let area = frame.area();
     let header = form_header(panel, form, messages);
-    let personal_review =
-        matches!(form.operation, crate::Operation::ApplyRestore(_)) && !panel.managed();
+    let personal_review = panel.restore_read_only(&form.operation);
     let mut rows = header.len();
     if matches!(
         form.operation,
@@ -616,6 +615,17 @@ fn institution_header(
     }
 }
 
+fn restore_hint(panel: &Panel) -> &'static str {
+    if matches!(
+        crate::backup_center::sample(panel).map(|s| &s.status),
+        Some(crate::ServerStatus::Running(_) | crate::ServerStatus::Degraded(_))
+    ) {
+        "restore-personal"
+    } else {
+        "restore-stale"
+    }
+}
+
 fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Line<'static>> {
     let mut header = vec![Line::from(messages.get(form.operation.key()))];
     institution_header(panel, form, messages, &mut header);
@@ -674,8 +684,10 @@ fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Li
         }
         if panel.managed() {
             header.push(Line::from(messages.get("restore-outage")));
+        } else if !panel.restore_read_only(&form.operation) {
+            header.push(Line::from(messages.get("restore-offline")));
         } else {
-            header.push(Line::from(messages.get("restore-personal")));
+            header.push(Line::from(messages.get(restore_hint(panel))));
             header.push(Line::from("elzevir backup restore --help"));
             header.push(Line::from(messages.get("restore-personal-reopen")));
         }
