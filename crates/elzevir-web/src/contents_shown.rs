@@ -552,6 +552,24 @@ fn blocks_of(
     library.blocks(place, patron).unwrap_or_default()
 }
 
+/// The routing slip's blocks for every branch and for `branch`, as safe HTML; none when
+/// they cannot be read, since the slip still prints without them (routing-lists.md,
+/// item 13). They are Markdown only, so they lead to no page.
+pub(crate) async fn routing_slip_blocks(state: &AppState, branch: BranchId) -> Vec<String> {
+    let Some(library) = state.contents.clone() else {
+        return Vec::new();
+    };
+    // The error is the store's to log; the slip goes without the library's text.
+    let blocks = tokio::task::spawn_blocking(move || {
+        library
+            .branch_blocks(BlockPlace::RoutingSlip, branch)
+            .unwrap_or_default()
+    })
+    .await
+    .unwrap_or_default();
+    html(&state.inner.i18n, &blocks, &PageAddresses::default())
+}
+
 async fn blocks(state: &AppState, place: BlockPlace, patron: Option<PatronId>) -> Vec<Content> {
     let Some(library) = state.contents.clone() else {
         return Vec::new();

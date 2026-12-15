@@ -10,6 +10,7 @@ use elzevir_app::routing_lists::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::routing::{RoutingRefusal, kept_note, moved, removed, with_added};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -233,6 +234,27 @@ impl RoutingLists for ElzevirStore {
     fn routing_list(&self, subscription: SubscriptionId) -> Result<RoutingList, RoutingListsError> {
         self.readers()
             .read(|connection| read_list(connection, subscription))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn slip_branch(
+        &self,
+        subscription: SubscriptionId,
+    ) -> Result<Option<BranchId>, RoutingListsError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .query_row(
+                        "SELECT coalesce(
+                             (SELECT holding_branch FROM items
+                              WHERE instance_id = s.instance_id ORDER BY id LIMIT 1),
+                             s.branch_id)
+                         FROM subscriptions s WHERE s.id = ?1",
+                        [subscription.0],
+                        |row| row.get(0).map(BranchId),
+                    )
+                    .optional()
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

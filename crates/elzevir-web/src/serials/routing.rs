@@ -38,16 +38,21 @@ const DELETED: &str = "apagada";
 /// The `feito` value after adding patrons.
 const ADDED: &str = "adicionados";
 
-/// The routing list page's route.
+/// The routing list page's route and its slip's (items 8 and 12).
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route(
-        "/equipe/periodicos/assinaturas/{id}/circulacao",
-        get(page).post(change),
-    )
+    Router::new()
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/circulacao",
+            get(page).post(change),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
+            get(super::routing_slip::slip),
+        )
 }
 
 /// The routing list page of subscription `id` (item 8).
-fn routing_url(id: SubscriptionId) -> String {
+pub(super) fn routing_url(id: SubscriptionId) -> String {
     format!("{LIST}/{}/circulacao", id.0)
 }
 
@@ -85,7 +90,7 @@ pub(super) async fn subscription_link(
 
 /// The signed-in staff member who may keep routing lists, the subscription and the port,
 /// or the answer that ends the request (items 6 and 7).
-async fn opened(
+pub(super) async fn opened(
     state: &AppState,
     headers: &HeaderMap,
     id: &str,
@@ -179,6 +184,10 @@ async fn page_with(
         note: shown.note.or(list.note).unwrap_or_default(),
         cards: shown.cards,
         confirm_delete: shown.confirm_delete,
+        slip: (
+            super::routing_slip::slip_url(&routing_url(id)),
+            super::routing_slip::slip_choices(state, found).await,
+        ),
     });
     (status, body).into_response()
 }

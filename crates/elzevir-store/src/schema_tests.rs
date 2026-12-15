@@ -1133,3 +1133,49 @@ fn migration_192_lets_whoever_edits_subscriptions_keep_routing_lists() {
         .execute_batch(include_str!("routing_lists.sql"))
         .unwrap();
 }
+
+#[test]
+fn migration_193_adds_the_routing_slip_place_and_keeps_pages_with_their_names_and_history() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 192, false).unwrap();
+    connection
+        .execute_batch(
+            "PRAGMA foreign_keys = ON;
+             INSERT INTO contents (id, kind, title, body, audience, updated_at, slug, state,
+                                   on_home, in_footer)
+                 VALUES (4, 'page', 'Horário', 'x', 'opac', 0, 'horario', 'published', 1, 0);
+             INSERT INTO contents (id, kind, title, body, audience, place, updated_at)
+                 VALUES (5, 'block', 'Rodapé', 'x', 'opac', 'opac_footer', 0);
+             INSERT INTO page_former_slugs (slug, page_id) VALUES ('horas', 4);
+             INSERT INTO content_versions (id, page_id, title, format, body, saved_at)
+                 VALUES (7, 4, 'Horas', 'markdown', 'antes', 0);",
+        )
+        .unwrap();
+    // Before, the place does not exist.
+    let slip = "INSERT INTO contents (kind, title, body, audience, place, updated_at)
+                VALUES ('block', 'Prazo', 'x', 'staff', 'staff_routing_slip', 0)";
+    assert!(connection.execute(slip, []).is_err());
+    migrate_range(&mut connection, 192, 193, false).unwrap();
+    connection.execute(slip, []).unwrap();
+    let count = |sql: &str| -> i64 { connection.query_row(sql, [], |row| row.get(0)).unwrap() };
+    assert_eq!(count("SELECT count(*) FROM contents"), 3);
+    assert_eq!(
+        count("SELECT page_id FROM page_former_slugs WHERE slug = 'horas'"),
+        4
+    );
+    assert_eq!(
+        count("SELECT page_id FROM content_versions WHERE id = 7"),
+        4
+    );
+    // The slip belongs to the staff interface.
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO contents (kind, title, body, audience, place, updated_at)
+                 VALUES ('block', 'Prazo', 'x', 'opac', 'staff_routing_slip', 0)",
+                [],
+            )
+            .is_err()
+    );
+}

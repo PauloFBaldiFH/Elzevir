@@ -12,6 +12,7 @@ use elzevir_app::routing_lists::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::routing::MAX_PATRONS;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -318,4 +319,20 @@ fn a_list_holds_at_most_its_limit_and_goes_with_its_subscription() {
         })
         .unwrap();
     assert_eq!(rows, 0);
+}
+
+#[test]
+fn the_slip_names_the_first_item_s_holding_branch_or_the_subscription_s() {
+    let (_dir, store, db) = institution();
+    // No Item: the subscription's branch.
+    assert_eq!(store.slip_branch(BULLETIN).unwrap(), Some(BranchId(2)));
+    db.execute_batch(
+        "INSERT INTO circulation_policies (id, name) VALUES (1, 'Periódicos');
+         INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id)
+             VALUES (40, 10, 1, 2, 1), (41, 10, 1, 1, 1);",
+    )
+    .unwrap();
+    // The first Item, by number, and where it is now, not its home.
+    assert_eq!(store.slip_branch(JOURNAL).unwrap(), Some(BranchId(2)));
+    assert_eq!(store.slip_branch(SubscriptionId(9)).unwrap(), None);
 }

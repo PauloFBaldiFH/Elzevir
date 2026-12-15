@@ -130,16 +130,20 @@ pub enum BlockPlace {
     StaffHome,
     /// The staff sign-in page (Koha `StaffLoginInstructions`).
     StaffSignIn,
+    /// The routing slip of a subscription's issue (routing-lists.md, item 13; Koha
+    /// `RoutingListNote`).
+    RoutingSlip,
 }
 
 impl BlockPlace {
     /// Every place, in the order the form offers them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::OpacHome,
         Self::OpacFooter,
         Self::OpacSignIn,
         Self::StaffHome,
         Self::StaffSignIn,
+        Self::RoutingSlip,
     ];
 
     /// The value stored in `contents.place` and sent by the form.
@@ -151,6 +155,8 @@ impl BlockPlace {
             Self::OpacSignIn => "opac_sign_in",
             Self::StaffHome => "staff_home",
             Self::StaffSignIn => "staff_sign_in",
+            // Named for the staff interface it belongs to, as the database reads it.
+            Self::RoutingSlip => "staff_routing_slip",
         }
     }
 
@@ -181,18 +187,20 @@ impl BlockPlace {
     pub const fn audience(self) -> ContentAudience {
         match self {
             Self::OpacHome | Self::OpacFooter | Self::OpacSignIn => ContentAudience::Opac,
-            Self::StaffHome | Self::StaffSignIn => ContentAudience::Staff,
+            Self::StaffHome | Self::StaffSignIn | Self::RoutingSlip => ContentAudience::Staff,
         }
     }
 
     /// Which branches' blocks the place shows (appearance.md, item 11): the staff home
     /// shows every branch's; the OPAC home adds a signed-in patron's branch to the blocks
     /// for every branch; the footer and the sign-in places, drawn the same for everyone,
-    /// show only the blocks for every branch.
+    /// show only the blocks for every branch; the routing slip adds those of the slip's
+    /// branch (routing-lists.md, item 13).
     #[must_use]
     pub const fn branches(self) -> BlockBranches {
         match self {
             Self::StaffHome => BlockBranches::Any,
+            Self::RoutingSlip => BlockBranches::Chosen,
             Self::OpacHome => BlockBranches::Reader,
             Self::OpacFooter | Self::OpacSignIn | Self::StaffSignIn => BlockBranches::Every,
         }
@@ -208,7 +216,7 @@ impl BlockPlace {
         match self {
             Self::OpacHome | Self::StaffHome => &BlockType::ALL,
             Self::OpacFooter => &[BlockType::Text, BlockType::Links],
-            Self::OpacSignIn | Self::StaffSignIn => &[],
+            Self::OpacSignIn | Self::StaffSignIn | Self::RoutingSlip => &[],
         }
     }
 
@@ -241,6 +249,9 @@ pub enum BlockBranches {
     Reader,
     /// Only those for every branch.
     Every,
+    /// Those for every branch and those of the branch the page is for: the routing
+    /// slip's (routing-lists.md, item 13).
+    Chosen,
 }
 
 /// The kind of a content with what belongs to it: news have days (spec, item 3), pages a
@@ -1067,6 +1078,17 @@ pub trait ContentLibrary: Send + Sync {
         &self,
         place: BlockPlace,
         patron: Option<PatronId>,
+    ) -> Result<Vec<Content>, ContentError>;
+
+    /// The blocks of `place` for every branch and those of `branch`, in
+    /// [`display_order`]: the routing slip's (routing-lists.md, item 13).
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn branch_blocks(
+        &self,
+        place: BlockPlace,
+        branch: BranchId,
     ) -> Result<Vec<Content>, ContentError>;
 
     /// The page that had the address name `name` before it was renamed

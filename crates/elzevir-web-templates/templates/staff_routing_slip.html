@@ -1,0 +1,24 @@
+{# The routing slip of one issue (docs/specs/serials/routing-lists.md, items 11 to 13). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="routing-slip">
+<p class="print-hide"><a href="{{ back }}">{{ t.get("routing-list-back-to-list") }}</a> · {{ t.get("slip-print-hint") }}</p>
+<h1>{{ heading }}</h1>
+<p class="routing-slip-branch">{{ branch }}</p>
+<dl class="routing-slip-facts">
+  <dt>{{ t.get("routing-slip-title") }}</dt><dd>{{ title }}</dd>
+  <dt>{{ t.get("routing-slip-issue") }}</dt><dd>{{ issue }}</dd>
+</dl>
+<table class="routing-slip-lines">
+  <thead><tr>
+    <th scope="col">{{ t.get("routing-slip-name") }}</th>
+    <th scope="col">{{ t.get("routing-slip-date-due") }}</th>
+  </tr></thead>
+  <tbody>{% for name in names %}<tr><td>{{ name }}</td><td></td></tr>{% endfor %}</tbody>
+</table>
+{% for html in blocks %}<div class="content-body routing-slip-block">{{ html|safe }}</div>{% endfor %}
+{% if let Some(note) = note %}<p class="routing-slip-note">{{ note }}</p>{% endif %}
+</div>
+{% endblock %}
