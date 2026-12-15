@@ -910,6 +910,7 @@ fn web_app(
     .with_budgets(Arc::clone(store) as _)
     .with_vendors(Arc::clone(store) as _)
     .with_baskets(Arc::clone(store) as _)
+    .with_order_lines(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)

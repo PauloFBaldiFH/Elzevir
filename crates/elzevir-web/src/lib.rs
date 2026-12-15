@@ -113,6 +113,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
+mod order_line_pages;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -334,6 +335,8 @@ pub struct AppState {
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
+    /// The lines of the baskets (docs/specs/acquisitions/orders.md, items 10 to 18).
+    order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
     library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
     /// Patrons' own lists (docs/specs/opac/lists.md, items 15 to 20).
@@ -451,6 +454,7 @@ impl AppState {
             budgets: None,
             vendors: None,
             baskets: None,
+            order_lines: None,
             library_lists: None,
             patron_lists: None,
             print_settings: None,
@@ -752,6 +756,17 @@ impl AppState {
     #[must_use]
     pub fn with_baskets(mut self, baskets: Arc<dyn elzevir_app::baskets::Baskets>) -> Self {
         self.baskets = Some(baskets);
+        self
+    }
+
+    /// Connects the lines of the baskets (docs/specs/acquisitions/orders.md, items 10 to
+    /// 18). Without it, the baskets' pages list no lines and the line pages answer 404.
+    #[must_use]
+    pub fn with_order_lines(
+        mut self,
+        order_lines: Arc<dyn elzevir_app::order_lines::OrderLines>,
+    ) -> Self {
+        self.order_lines = Some(order_lines);
         self
     }
 
@@ -1435,6 +1450,18 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/cestas/{id}/usuarios",
             post(baskets::users),
+        )
+        .route(
+            "/equipe/aquisicao/cestas/{id}/linhas/nova",
+            get(order_line_pages::new).post(order_line_pages::add),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/{id}",
+            get(order_line_pages::show).post(order_line_pages::save),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/{id}/remover",
+            post(order_line_pages::remove),
         )
         .route(
             "/equipe/aquisicao/orcamentos",

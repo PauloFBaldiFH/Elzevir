@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice};
+use crate::{I18n, Notice, OrderLineRow};
 
 /// One choice of a select or a box of a list.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -154,4 +154,9 @@ pub struct StaffBasket<'a> {
     pub form: Option<BasketForm>,
     /// The users form, for staff who may manage a stored basket.
     pub users: Option<BasketUsersForm>,
+    /// A stored basket's lines; `None` for a new basket, or when the library keeps no
+    /// lines (item 24).
+    pub lines: Option<Vec<OrderLineRow>>,
+    /// Where a line is added, for staff who may manage an open basket (item 13).
+    pub new_line: Option<String>,
 }

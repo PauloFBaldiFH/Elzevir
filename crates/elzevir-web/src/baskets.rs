@@ -23,13 +23,14 @@ use elzevir_domain::acquisitions::basket::{
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    BasketChoice, BasketFact, BasketForm, BasketRow, BasketUsersForm, I18n, Notice, OrderVendorRow,
-    StaffBasket, StaffOrderVendors, StaffVendorBaskets,
+    BasketChoice, BasketFact, BasketForm, BasketRow, BasketUsersForm, I18n, Notice, OrderLineRow,
+    OrderVendorRow, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
+use crate::order_line_pages::{line_rows, new_line_of};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::serials::patterns::today;
@@ -50,7 +51,7 @@ fn baskets_of(id: VendorId) -> String {
 }
 
 /// Where basket `id`'s page is.
-fn basket_page(id: BasketId) -> String {
+pub(crate) fn basket_page(id: BasketId) -> String {
     format!("{HOME}/{}", id.0)
 }
 
@@ -65,15 +66,15 @@ pub(crate) fn keeps_baskets(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// What a basket page reads through.
-struct Opened {
-    session: ActiveSession,
-    baskets: Arc<dyn Baskets>,
-    vendors: Arc<dyn Vendors>,
+pub(crate) struct Opened {
+    pub(crate) session: ActiveSession,
+    pub(crate) baskets: Arc<dyn Baskets>,
+    pub(crate) vendors: Arc<dyn Vendors>,
 }
 
 /// The signed-in operator who works with baskets and the stores; or the answer that ends
 /// the request.
-fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -90,12 +91,12 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> 
     })
 }
 
-fn unavailable() -> Response {
+pub(crate) fn unavailable() -> Response {
     StatusCode::SERVICE_UNAVAILABLE.into_response()
 }
 
 /// Runs a read off the async thread; the answer that ends the request when it fails.
-async fn blocking<T: Send + 'static, E: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static, E: Send + 'static>(
     read: impl FnOnce() -> Result<T, E> + Send + 'static,
 ) -> Result<T, Box<Response>> {
     match tokio::task::spawn_blocking(read).await {
@@ -145,7 +146,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
 
 /// Reads vendor `id`; the answer that ends the request when it is unknown or storage
 /// fails.
-async fn vendor_of(
+pub(crate) async fn vendor_of(
     vendors: &Arc<dyn Vendors>,
     id: VendorId,
 ) -> Result<StoredVendor, Box<Response>> {
@@ -463,6 +464,8 @@ struct Page {
     managed_by: Option<String>,
     form: Option<BasketForm>,
     users: Option<BasketUsersForm>,
+    lines: Option<Vec<OrderLineRow>>,
+    new_line: Option<String>,
 }
 
 fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Response {
@@ -479,6 +482,8 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         managed_by: page.managed_by,
         form: page.form,
         users: page.users,
+        lines: page.lines,
+        new_line: page.new_line,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -538,6 +543,8 @@ async fn new_page(
         managed_by: None,
         form: Some(form),
         users: None,
+        lines: None,
+        new_line: None,
     };
     basket_response(state, &opened.session, page)
 }
@@ -612,10 +619,12 @@ pub(crate) struct BasketParams {
     salvo: Option<String>,
     #[serde(default)]
     usuarios: Option<String>,
+    #[serde(default, rename = "linha-retirada")]
+    line_removed: Option<String>,
 }
 
 /// Whether the operator may manage `stored` (item 4).
-fn manages(session: &ActiveSession, stored: &StoredBasket) -> bool {
+pub(crate) fn manages(session: &ActiveSession, stored: &StoredBasket) -> bool {
     may_manage(
         &BasketPeople {
             creator: stored.creator.as_ref(),
@@ -722,6 +731,12 @@ async fn basket_page_of(
             Some(t.get_with("basket-managed-by", "creator", &creator)),
         )
     };
+    let lines = match basket_lines(state, stored.id).await {
+        Ok(lines) => lines,
+        Err(response) => return *response,
+    };
+    let new_line =
+        (lines.is_some() && manage && stored.closed_on.is_none()).then(|| new_line_of(stored.id));
     let page = Page {
         heading: stored.basket.name.clone(),
         vendor,
@@ -730,13 +745,30 @@ async fn basket_page_of(
         managed_by,
         form,
         users,
+        lines,
+        new_line,
     };
     basket_response(state, &opened.session, page)
 }
 
+/// The rows of basket `id`'s lines; `None` when the library keeps no lines.
+async fn basket_lines(
+    state: &AppState,
+    id: BasketId,
+) -> Result<Option<Vec<OrderLineRow>>, Box<Response>> {
+    let Some(lines) = state.order_lines.clone() else {
+        return Ok(None);
+    };
+    let stored = blocking(move || lines.lines(id)).await?;
+    Ok(Some(line_rows(&state.inner.i18n, &stored)))
+}
+
 /// Reads basket `id`; the answer that ends the request when it is unknown or storage
 /// fails.
-async fn stored_basket(opened: &Opened, id: BasketId) -> Result<StoredBasket, Box<Response>> {
+pub(crate) async fn stored_basket(
+    opened: &Opened,
+    id: BasketId,
+) -> Result<StoredBasket, Box<Response>> {
     let baskets = Arc::clone(&opened.baskets);
     match blocking(move || baskets.basket(id)).await? {
         Some(stored) => Ok(stored),
@@ -767,6 +799,9 @@ pub(crate) async fn show(
     }
     if params.usuarios.is_some() {
         notices.push(ok(t.get("basket-users-saved")));
+    }
+    if params.line_removed.is_some() {
+        notices.push(ok(t.get("basket-line-removed")));
     }
     basket_page_of(&state, &opened, stored, None, notices, None).await
 }

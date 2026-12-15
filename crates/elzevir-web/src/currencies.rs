@@ -172,7 +172,7 @@ fn sample(t: &I18n, currency: &Currency) -> String {
 }
 
 /// The rate as the page language writes numbers.
-fn shown_rate(t: &I18n, rate: ExchangeRate) -> String {
+pub(crate) fn shown_rate(t: &I18n, rate: ExchangeRate) -> String {
     let shown = rate.to_string();
     if t.get("currencies-sample-amount").contains(',') {
         shown.replace('.', ",")
