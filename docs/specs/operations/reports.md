@@ -186,6 +186,23 @@ No assignments means no report. The table, charts and
 `relatorio-leitores-unidades.csv` contain branch names and the two counts.
 The single-branch event form continues to require an individual branch.
 
+### Editable patron comparison
+
+Choose **Edit patron counts by branch** to work with one row per assigned
+home branch in the block editor. The source `branch_patrons_v1` (version 102)
+publishes `branch_name`, `registered` and `active`. Use the same population
+and inclusive **Borrowed since** date as the fixed comparison. Reject any end
+date. Only the counts accept integer comparisons. Filters apply after grouping
+and may use an unselected count.
+
+As with editable circulation, sample the first 1,000 assigned branches in
+name and ID order and return up to 100 rows. Recheck current permissions
+and assignments for each run and download. Private revisions and transfers
+retain the column selection, order and filter. Reopening resets the threshold
+to one year before today and the integer parameter to zero. No patron details,
+categories, identifiers, threshold dates or results enter the definition.
+Keep the source out of handwritten SQL and inventory operations.
+
 ## 2. Koha origins
 
 - `reports/issues_stats.pl` (circulation by branch and category over a period), `reports/catalogue_stats.pl` and `reports/catalog_by_itemtype.pl` (collection by call number and type), and `reports/borrowers_stats.pl` (patrons by category and branch, active with a checkout since a date).

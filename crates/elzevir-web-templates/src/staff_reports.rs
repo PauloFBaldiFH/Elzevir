@@ -122,8 +122,8 @@ pub struct ReportStudio<'a> {
     pub source: &'static str,
     /// Published analytical sources for the SQL editor hint.
     pub sql_sources: String,
-    /// Local date bounds for assigned branch totals.
-    pub period: Option<(String, String)>,
+    /// Activity threshold, with an end date only for circulation events.
+    pub period: Option<(String, Option<String>)>,
     /// Block version used by this source dictionary.
     pub source_version: u8,
     /// Field used to initialize comparisons and group the full count.

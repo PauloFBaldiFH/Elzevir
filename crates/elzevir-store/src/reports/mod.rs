@@ -22,8 +22,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    BranchScope, CirculationLine, CollectionLine, OpenLoanLine, PatronGroup, PatronsLine, Period,
-    ReportError, ReportReader, ReturnLine,
+    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, OpenLoanLine,
+    PatronGroup, PatronsLine, Period, ReportError, ReportReader, ReturnLine,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::labels::dewey_main_class;
@@ -100,6 +100,29 @@ fn count(value: i64) -> u64 {
     u64::try_from(value).unwrap_or_default()
 }
 
+impl ElzevirStore {
+    fn checked_preview<Row: BranchTotal>(
+        &self,
+        operator: StaffId,
+        totals: Result<Option<Vec<Row>>, ReportError>,
+        definition: &Definition,
+        value: i64,
+    ) -> Result<Preview, PreviewError> {
+        let lines = totals
+            .map_err(|_| PreviewError::Unavailable)?
+            .ok_or(PreviewError::Refused)?;
+        let preview =
+            studio::branch_preview(&lines, definition, value).map_err(|_| PreviewError::Refused)?;
+        let current = self
+            .circulation_branches(operator)
+            .map_err(|_| PreviewError::Unavailable)?;
+        if !Row::matches_assignments(&lines, &current) {
+            return Err(PreviewError::Refused);
+        }
+        Ok(preview)
+    }
+}
+
 impl ReportReader for ElzevirStore {
     fn circulation_branches(
         &self,
@@ -129,26 +152,27 @@ impl ReportReader for ElzevirStore {
         circulation::comparison(&mut reader, operator, period).map_err(failed)
     }
 
-    fn circulation_preview(
+    fn branch_preview(
         &self,
         operator: StaffId,
-        period: Period,
+        query: BranchQuery,
         definition: &Definition,
         value: i64,
     ) -> Result<Preview, PreviewError> {
-        let lines = self
-            .circulation_by_branch(operator, period)
-            .map_err(|_| PreviewError::Unavailable)?
-            .ok_or(PreviewError::Refused)?;
-        let preview = studio::circulation_preview(&lines, definition, value)
-            .map_err(|_| PreviewError::Refused)?;
-        let current = self
-            .circulation_branches(operator)
-            .map_err(|_| PreviewError::Unavailable)?;
-        if !CirculationLine::matches_assignments(&lines, &current) {
-            return Err(PreviewError::Refused);
+        match query {
+            BranchQuery::Circulation(period) => self.checked_preview(
+                operator,
+                self.circulation_by_branch(operator, period),
+                definition,
+                value,
+            ),
+            BranchQuery::Patrons(since) => self.checked_preview(
+                operator,
+                self.patron_totals(operator, BranchScope::Assigned, since),
+                definition,
+                value,
+            ),
         }
-        Ok(preview)
     }
 
     fn circulation_totals(

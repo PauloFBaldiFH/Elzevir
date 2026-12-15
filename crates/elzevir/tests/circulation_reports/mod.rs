@@ -369,3 +369,90 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
         assert_status(&get(&cir, suffix), 404);
     }
 }
+
+#[test]
+fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "UPDATE patrons SET last_issued_on='2026-03-02';
+         INSERT INTO patrons(cardnumber,surname,branch_id,category_id,enrolled,expires,last_issued_on,anonymized_at)
+         VALUES ('p2','Expired',1,1,'2020-01-01','2021-01-01',NULL,NULL),
+                ('p3','Excluded',1,1,'2020-01-01','2030-01-01','2026-03-03','2026-03-04'),
+                ('p4','Elsewhere',2,1,'2020-01-01','2030-01-01','2026-03-03',NULL);"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let template = "/modelo?template=patrons";
+    let cir = sign_in(address, "cir");
+    let get = |cookie: &str, suffix: &str| {
+        request(address, "GET", &format!("{path}{suffix}"), cookie, "")
+    };
+    assert_status(&get(&sign_in(address, "cat"), template), 403);
+    assert!(get(&cir, "/modelos").contains(template));
+    let form = get(&cir, template);
+    assert_status(&form, 200);
+    assert!(form.contains(r#"data-source-version="102""#));
+    assert!(form.contains(r#"name="from""#) && !form.contains(r#"name="to""#));
+    let token = csrf(&form);
+    let blocks = r#"{"version":102,"columns":["branch_name","registered","active"],"filter":null}"#;
+    let post = |definition: &str, date: &str, format: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!(
+                "csrf={token}&name=PatronTotals&mode=blocks&definition={definition}&value=0&from={date}&format={format}"
+            ),
+        )
+    };
+    let run = |format: &str| post(blocks, "2026-03-02", format);
+    let csv = run("csv");
+    assert_status(&csv, 200);
+    assert!(csv.contains("patrons-preview.csv") && csv.ends_with("Biblioteca Central,2,1\r\n"));
+    for excluded in ["Silva", "Expired", "Anexo", "Estudante", "2026-03-02"] {
+        assert!(!csv.contains(excluded));
+    }
+    assert!(post(blocks, "2026-03-03", "csv").ends_with("Biblioteca Central,2,0\r\n"));
+    assert_status(&post(blocks, "2026-02-29", "html"), 422);
+    assert_status(&run("html&to=2026-03-03"), 422);
+    assert_status(&run("full_csv"), 422);
+    for field in ["checkouts", "item_id", "patron_id"] {
+        assert_status(
+            &post(&blocks.replace("active", field), "2026-03-02", "save"),
+            422,
+        );
+    }
+    assert_status(&run("save"), 303);
+    assert!(get(&cir, "?id=1").contains(r#"data-source-version="102""#));
+    let file = get(&cir, "/1/definicao");
+    assert!(
+        file.contains(blocks)
+            && !file.contains("2026-03-02")
+            && !file.contains("Biblioteca Central")
+    );
+    db.execute_batch(
+        "INSERT INTO report_branch_grants SELECT id,2 FROM staff_accounts WHERE login='cir';
+                     UPDATE patrons SET branch_id=1 WHERE cardnumber='p4';",
+    )
+    .unwrap();
+    assert!(run("csv").ends_with("Anexo,0,0\r\nBiblioteca Central,3,2\r\n"));
+    let filtered =
+        r#"{"version":102,"columns":["registered","branch_name"],"filter":{"greater":"active"}}"#;
+    let json = post(filtered, "2026-03-02", "json");
+    assert!(json.contains(r#""rows":[[3,"Biblioteca Central"]]"#));
+    db.execute("DELETE FROM report_branch_grants WHERE branch_id=1", [])
+        .unwrap();
+    assert!(run("csv").ends_with("Anexo,0,0\r\n"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='circulation'",
+        [],
+    )
+    .unwrap();
+    assert_status(&run("html"), 403);
+    assert_status(&run("csv"), 403);
+    assert_status(&get(&cir, "?id=1"), 404);
+    assert_status(&get(&cir, "/1/definicao"), 404);
+    assert!(!get(&cir, "").contains("PatronTotals"));
+}

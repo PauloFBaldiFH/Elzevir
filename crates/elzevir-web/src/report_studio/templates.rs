@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
-    BlockSource, CIRCULATION_VERSION, Field, InventorySource, WorkRelation,
+    BlockSource, BranchSource, Field, InventorySource, WorkRelation,
 };
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::Permission;
@@ -20,6 +20,7 @@ use crate::{AppState, render};
 #[serde(rename_all = "snake_case")]
 enum Template {
     Circulation,
+    Patrons,
     Bibliographic,
     WorksWithoutItems,
     HubsWithoutWorks,
@@ -108,15 +109,20 @@ pub(super) async fn open(
         kind @ (Template::OwningBranch | Template::HoldingBranch) => {
             branch_template(&state, kind, query.branch).await
         }
-        Template::Circulation => {
+        kind @ (Template::Circulation | Template::Patrons) => {
             if let Err(status) = super::circulation_access(&state, &account).await {
                 return status.into_response();
             }
+            let (source, title) = if matches!(kind, Template::Patrons) {
+                (BranchSource::Patrons, "studio-patrons")
+            } else {
+                (BranchSource::Circulation, "studio-circulation-compare")
+            };
             Ok(Input {
-                name: t.get("studio-circulation-compare"),
+                name: t.get(title),
                 definition: serde_json::json!({
-                    "version": CIRCULATION_VERSION,
-                    "columns": BlockSource::Circulation.fields(),
+                    "version": source as u8,
+                    "columns": BlockSource::Assigned(source).fields(),
                     "filter": null
                 })
                 .to_string(),

@@ -5,7 +5,8 @@
 <nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-new") }}</a></nav>
 <h1>{{ t.get("studio-templates") }}</h1>
 {% if circulation %}<p><a href="/equipe/relatorios/estudio/circulacao">{{ t.get("studio-circulation") }}</a></p>
-{% if editable_circulation %}<p><a href="/equipe/relatorios/estudio/modelo?template=circulation">{{ t.get("studio-circulation-editor") }}</a></p>{% endif %}
+{% if editable_circulation %}<p><a href="/equipe/relatorios/estudio/modelo?template=circulation">{{ t.get("studio-circulation-editor") }}</a></p>
+<p><a href="/equipe/relatorios/estudio/modelo?template=patrons">{{ t.get("studio-patrons-editor") }}</a></p>{% endif %}
 <p><a href="/equipe/relatorios/estudio/circulacao-por-unidade">{{ t.get("studio-circulation-compare") }}</a></p>
 <p><a href="/equipe/relatorios/estudio/leitores">{{ t.get("studio-patrons") }}</a></p>{% endif %}
 {% if branches.is_empty() %}<p>{{ t.get("studio-no-template-branches") }}</p>

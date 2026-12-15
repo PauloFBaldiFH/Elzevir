@@ -3,14 +3,15 @@
 
 use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::reports::catalog::CIRCULATION_VERSION;
+use elzevir_app::reports::catalog::BranchSource;
 use elzevir_app::reports::studio::{Definition, Draft, History, Library};
 use elzevir_app::staff::StaffId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 fn scoped(mode: &str, body: &str) -> bool {
     mode == "blocks"
-        && serde_json::from_str::<Definition>(body).is_ok_and(|d| d.version == CIRCULATION_VERSION)
+        && serde_json::from_str::<Definition>(body)
+            .is_ok_and(|d| BranchSource::for_version(d.version).is_some())
 }
 
 fn assigned(db: &Connection, owner: StaffId) -> rusqlite::Result<bool> {
@@ -133,7 +134,7 @@ pub(crate) fn save(
                 serde_json::from_str::<Definition>(&draft.body).map_err(|_| refuse())?;
             if definition.sql().is_some() {
                 false
-            } else if definition.circulation_sql().is_some()
+            } else if definition.branch_sql().is_some()
                 && assigned(db, owner).map_err(StoreError::from)?
             {
                 true
