@@ -78,6 +78,7 @@ mod koha_serials_verify;
 mod koha_subscriptions;
 mod koha_suggestions;
 mod order_line_funds;
+mod order_line_items;
 mod order_line_suggestions;
 mod order_lines;
 pub use elzevir::{can_review_mixed_import, cli_mixed_import_access};

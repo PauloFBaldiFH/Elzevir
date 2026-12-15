@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::catalog::NewRecord;
+use crate::order_line_items::{ItemsRefusal, OrderItems};
 use crate::purchase_suggestions::{Suggestion, SuggestionId};
 use crate::staff::StaffId;
 use crate::suggestion_cost::{CostChoices, SuggestionCost};
@@ -44,6 +45,9 @@ pub struct LineOrder {
     /// Whether the writer first warns about the fund's limits (item 17).
     #[serde(default)]
     pub fund_check: FundCheck,
+    /// The Items the line makes now, when its basket makes them on ordering (item 18).
+    #[serde(default)]
+    pub items: OrderItems,
 }
 
 /// Whether the writer warns before saving a line that takes its fund past what it has
@@ -230,6 +234,9 @@ pub enum LineChangeRefusal {
     /// The catalog refused the new record (item 12).
     #[error("the new record was refused")]
     RecordRefused,
+    /// The line's Items were refused (item 18).
+    #[error("the line's Items were refused")]
+    Items(ItemsRefusal),
     /// No suggestion has this number (item 14).
     #[error("there is no suggestion {}", .0.0)]
     UnknownSuggestion(SuggestionId),
@@ -264,6 +271,7 @@ impl LineChangeRefusal {
             Self::NotNew => "order-line-error-not-new",
             Self::UnknownInstance(_) => "order-line-error-unknown-record",
             Self::RecordRefused => "order-line-error-record-refused",
+            Self::Items(refusal) => refusal.message_key(),
             Self::FundWarned(_) => "order-line-error-fund-warned",
             Self::UnknownSuggestion(_) => "order-line-error-unknown-suggestion",
             Self::SuggestionNotAccepted => "order-line-error-suggestion-not-accepted",

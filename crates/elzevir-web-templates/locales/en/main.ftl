@@ -5951,6 +5951,11 @@ order-line-warning-over-available = This line costs more than the fund has left 
 order-line-warning-over-percent = With this line, the fund passes { $percent }% of what it was given.
 order-line-warning-over-amount = With this line, the fund passes its warning amount of { $amount }.
 order-line-save-anyway = Save anyway
+order-line-items-missing = This basket makes its Items when ordering: fill in the Items' fields.
+order-line-items-not-now = This basket does not make Items when ordering, so the line takes no Items' fields.
+order-line-items-below = The line already made { $items } Items: it cannot order fewer copies.
+order-line-items-barcode-taken = Another Item has this barcode.
+order-line-items-kept = An Item of this line cannot be deleted, so the line stays.
 order-line-suggestions = Accepted suggestions
 order-line-suggestion-copies = { $count ->
     [one] { $count } copy
