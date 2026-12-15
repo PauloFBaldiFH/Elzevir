@@ -471,6 +471,10 @@ fn line_is_removed(address: SocketAddr, buyer: &str, line: &str, basket_page: &s
     let page = body(&listed);
     assert!(page.contains(&format!("href=\"{line}\"")), "{page}");
     assert!(page.contains("Romance Fictício das Marés"), "{page}");
+    // Three copies at 50.00 without tax: the line's total and the basket's.
+    assert!(page.contains("Totals in BRL"), "{page}");
+    assert!(page.contains("Tax rate 0%"), "{page}");
+    assert_eq!(page.matches(">150.00<").count(), 5, "{page}");
     let token = csrf(body(&get(address, buyer, line)));
     let removed = post(
         address,
@@ -482,5 +486,6 @@ fn line_is_removed(address: SocketAddr, buyer: &str, line: &str, basket_page: &s
     let after = get(address, buyer, &location(&removed));
     assert!(body(&after).contains("The line was removed."), "{after}");
     assert!(body(&after).contains("No lines yet."), "{after}");
+    assert!(!body(&after).contains("Totals in"), "{after}");
     assert_status(&get(address, buyer, line), 404);
 }

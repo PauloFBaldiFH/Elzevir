@@ -21,16 +21,17 @@ use elzevir_app::vendors::{ContractId, StoredContract, StoredVendor, VendorId, V
 use elzevir_domain::acquisitions::basket::{
     BasketDraft, BasketPeople, BasketRefusal, ItemsMade, MAX_BASKET_NAME, OrderManager, may_manage,
 };
+use elzevir_domain::acquisitions::currency::CurrencyState;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    BasketChoice, BasketFact, BasketForm, BasketRow, BasketUsersForm, I18n, Notice, OrderLineRow,
-    OrderVendorRow, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
+    BasketChoice, BasketFact, BasketForm, BasketRow, BasketTotalsView, BasketUsersForm, I18n,
+    Notice, OrderLineRow, OrderVendorRow, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
-use crate::order_line_pages::{line_rows, new_line_of};
+use crate::order_line_pages::{line_rows, new_line_of, totals_view};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::serials::patterns::today;
@@ -466,6 +467,7 @@ struct Page {
     users: Option<BasketUsersForm>,
     lines: Option<Vec<OrderLineRow>>,
     new_line: Option<String>,
+    totals: Option<BasketTotalsView>,
 }
 
 fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Response {
@@ -484,6 +486,7 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         users: page.users,
         lines: page.lines,
         new_line: page.new_line,
+        totals: page.totals,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -545,6 +548,7 @@ async fn new_page(
         users: None,
         lines: None,
         new_line: None,
+        totals: None,
     };
     basket_response(state, &opened.session, page)
 }
@@ -731,8 +735,9 @@ async fn basket_page_of(
             Some(t.get_with("basket-managed-by", "creator", &creator)),
         )
     };
-    let lines = match basket_lines(state, stored.id).await {
-        Ok(lines) => lines,
+    let (lines, totals) = match basket_lines(state, stored.id).await {
+        Ok(Some((lines, totals))) => (Some(lines), totals),
+        Ok(None) => (None, None),
         Err(response) => return *response,
     };
     let new_line =
@@ -747,20 +752,34 @@ async fn basket_page_of(
         users,
         lines,
         new_line,
+        totals,
     };
     basket_response(state, &opened.session, page)
 }
 
-/// The rows of basket `id`'s lines; `None` when the library keeps no lines.
+/// The rows and totals of basket `id`'s lines; `None` when the library keeps no lines.
 async fn basket_lines(
     state: &AppState,
     id: BasketId,
-) -> Result<Option<Vec<OrderLineRow>>, Box<Response>> {
+) -> Result<Option<(Vec<OrderLineRow>, Option<BasketTotalsView>)>, Box<Response>> {
     let Some(lines) = state.order_lines.clone() else {
         return Ok(None);
     };
     let stored = blocking(move || lines.lines(id)).await?;
-    Ok(Some(line_rows(&state.inner.i18n, &stored)))
+    let currency = match state.currencies.clone() {
+        Some(currencies) => blocking(move || currencies.currencies())
+            .await?
+            .into_iter()
+            .find(|currency| currency.state == CurrencyState::Active)
+            .map(|currency| currency.code.as_str().to_owned()),
+        None => None,
+    };
+    let t = &state.inner.i18n;
+    let rounding = state.inner.config.fund_values.rounding;
+    Ok(Some((
+        line_rows(t, &stored, rounding),
+        totals_view(t, &stored, rounding, currency),
+    )))
 }
 
 /// Reads basket `id`; the answer that ends the request when it is unknown or storage

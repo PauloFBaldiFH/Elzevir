@@ -250,6 +250,9 @@ pub struct WebConfig {
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
+    /// How acquisitions sum and round prices (docs/specs/acquisitions/budgets.md, item 19;
+    /// Koha: `CalculateFundValuesIncludingTax`, `OrderPriceRounding`).
+    pub fund_values: elzevir_domain::acquisitions::totals::FundValues,
     /// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
     /// item 27; Koha: `BorrowerRenewalPeriodBase`).
     pub enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
@@ -294,6 +297,7 @@ impl Default for WebConfig {
             issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
+            fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             list_sharing: None,

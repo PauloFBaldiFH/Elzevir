@@ -789,6 +789,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         issue_counts: loaded.issue_counts,
         auto_barcode: loaded.auto_barcode,
         record_local_use: loaded.record_local_use,
+        fund_values: loaded.fund_values,
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
         list_sharing: loaded.list_sharing.clone(),
