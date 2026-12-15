@@ -38,6 +38,9 @@ pub enum CaptureApprovalError {
     /// No usable transcription was returned for the uploaded images.
     #[error("unreadable catalog photographs")]
     Unreadable,
+    /// This institution cannot authorize another request today.
+    #[error("daily capture limit reached")]
+    DailyLimit,
     /// Ticket issuance or the institution catalog is temporarily unavailable.
     #[error("capture ticket unavailable")]
     Unavailable,

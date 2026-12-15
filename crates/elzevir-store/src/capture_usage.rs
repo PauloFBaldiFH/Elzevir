@@ -37,6 +37,28 @@ pub(crate) fn apply(
     event: &Event,
 ) -> Result<WriteOutput, Failed> {
     let actor = crate::capture_confirmation::check_scope(tx, institution)?;
+    if let Event::Authorized { profile, .. } = event
+        && let Some(limit) = profile.daily_limit()
+    {
+        // The current row already occupies a slot. Read its timestamp once so
+        // crossing midnight cannot charge a different day. Rejection rolls it back.
+        let exceeded: bool = tx
+            .connection()
+            .query_row(
+                "SELECT EXISTS (
+                SELECT 1 FROM audit_log
+                WHERE kind='catalog.capture_authorized'
+                  AND at >= date(current.at) AND at < date(current.at,'+1 day')
+                LIMIT 1 OFFSET ?2
+             ) FROM audit_log AS current WHERE current.seq=?1",
+                (tx.audit_seq(), limit),
+                |row| row.get(0),
+            )
+            .map_err(StoreError::from)?;
+        if exceeded {
+            return Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit));
+        }
+    }
     if let Event::Finished { authorization, .. } = event {
         // The writer already inserted the current event inside the savepoint.
         // Seek the authorization by primary key, then only this actor's intervening rows.

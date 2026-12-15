@@ -321,6 +321,9 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// The institution has spent its UTC day's capture allowance.
+    #[error("daily capture limit reached")]
+    CaptureDailyLimit,
     /// Another administrator saved a newer choice.
     #[error("capture settings changed")]
     CaptureSettingsConflict,

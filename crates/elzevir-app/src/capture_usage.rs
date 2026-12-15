@@ -12,13 +12,30 @@ use std::sync::Arc;
 pub struct Profile {
     provider_sha256: String,
     model_sha256: String,
+    // Host policy travels with both model bindings, outside the audit payload.
+    #[serde(skip)]
+    daily_limit: Option<u32>,
 }
 
 impl Profile {
+    /// Apply the host's institution-wide ceiling to this model.
+    #[must_use]
+    pub fn with_daily_limit(mut self, limit: Option<u32>) -> Self {
+        self.daily_limit = limit;
+        self
+    }
+
+    /// Maximum authorizations across all operators and models per UTC day.
+    #[must_use]
+    pub const fn daily_limit(&self) -> Option<u32> {
+        self.daily_limit
+    }
+
     /// Fingerprint each configured label separately, before queuing the command.
     #[must_use]
     pub fn new(provider: &str, model: &str) -> Self {
         Self {
+            daily_limit: None,
             provider_sha256: format!("{:x}", Sha256::digest(provider)),
             model_sha256: format!("{:x}", Sha256::digest(model)),
         }
@@ -55,7 +72,7 @@ pub enum Outcome {
 }
 
 /// Exact counters from the provider. Never substitute estimates or add cache counts.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, serde::Deserialize)]
 pub struct ReportedUsage {
     /// Input tokens under the provider's accounting rules.
     pub input_tokens: u64,

@@ -443,3 +443,40 @@ fn assert_selection_audit(root: &Path, profile: &str) {
     );
     assert!(serde_json::from_str::<WriteCommand>(&command).is_err());
 }
+
+#[test]
+fn daily_limit_survives_restart_and_is_visible_only_to_administrators() {
+    let dir = institution();
+    // The administrator sees the public model and provider labels.
+    let profile = SETTINGS
+        .replace("Fixture service", "Gateway")
+        .replace("example/vision", "reader");
+    let settings = format!("ai_daily_limit = 1\n{profile}");
+    for expected in [503, 429] {
+        let (_server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
+        let session = login(address, "cataloger");
+        let catalog = request(address, "/equipe/acervo", &session, "", None);
+        let csrf = field(catalog.body(), r#"data-csrf=""#);
+        let truncated = b"--fixture\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"test.jpg\"\r\n\
+            Content-Type: image/jpeg\r\n\r\n\xff\xd8\xff\x00\r\n--fixture--\r\n";
+        let upload = Some(("multipart/form-data; boundary=fixture", &truncated[..]));
+        let response = request(address, PHOTOS, &session, csrf, upload);
+        assert_eq!(response.status(), expected);
+        if expected == 429 {
+            assert_eq!(response.headers()["x-elzevir-limit"], "daily");
+        }
+        assert_eq!(request(address, NEW, &session, "", None).status(), 200);
+        assert_eq!(
+            request(address, "/equipe/admin/ia", &session, "", None).status(),
+            403
+        );
+        let admin = login(address, "admin");
+        let page = request(address, "/equipe/admin/ia", &admin, "", None);
+        assert_eq!(page.status(), 200);
+        assert!(page.body().contains("data-daily-used>1<"));
+        assert!(page.body().contains("data-daily-limit>1<"));
+        assert!(page.body().contains("data-daily-remaining>0<"));
+        assert!(!page.body().contains("provider_sha256"));
+        assert_eq!(audit(dir.path()).len(), 2);
+    }
+}

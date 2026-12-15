@@ -19,6 +19,26 @@ pub struct CaptureOption {
     pub seconds: u64,
 }
 
+/// One UTC day's institution-wide activity, stripped of audit identities.
+pub struct CaptureTotals {
+    /// Authorized operations.
+    pub used: u64,
+    /// Configured allowance and remaining slots.
+    pub allowance: Option<(u32, u64)>,
+    /// Authorized photo batches.
+    pub photos: u64,
+    /// Authorized requests for suggestions.
+    pub suggestions: u64,
+    /// Failed operations with an outcome.
+    pub failed: u64,
+    /// Authorizations without an outcome.
+    pub unfinished: u64,
+    /// Outcomes reporting counters.
+    pub reported: u64,
+    /// Reported input and output tokens, when known.
+    pub tokens: Option<(u128, u128)>,
+}
+
 /// The profile in service and the selection for the next start.
 #[derive(Template)]
 #[template(path = "staff_ai_settings.html")]
@@ -39,4 +59,8 @@ pub struct StaffCaptureSettings<'a> {
     pub missing: bool,
     /// A selection was saved.
     pub saved: bool,
+    /// The activity query failed.
+    pub usage_error: bool,
+    /// Present when the adapter supports activity review and the read succeeded.
+    pub totals: Option<CaptureTotals>,
 }

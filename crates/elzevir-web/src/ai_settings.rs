@@ -14,7 +14,7 @@ use elzevir_app::{
     ai_settings::{CaptureSettings, Selection, SettingsError},
     staff::Permission,
 };
-use elzevir_web_templates::{CaptureOption, StaffCaptureSettings};
+use elzevir_web_templates::{CaptureOption, CaptureTotals, StaffCaptureSettings};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -23,23 +23,38 @@ pub(crate) struct Admin {
     profiles: Vec<CaptureOption>,
     default: Option<String>,
     active: Option<String>,
+    limit: Option<u32>,
 }
 
 impl AppState {
     /// Offer the institution's public profile descriptions to administrators.
     #[must_use]
     pub fn with_capture_settings(
+        self,
+        store: Arc<dyn CaptureSettings>,
+        profiles: Vec<CaptureOption>,
+        default: Option<String>,
+        active: Option<String>,
+    ) -> Self {
+        self.with_capture_settings_and_limit(store, profiles, default, active, None)
+    }
+
+    /// Display the same host limit applied to both readers by the writer.
+    #[must_use]
+    pub fn with_capture_settings_and_limit(
         mut self,
         store: Arc<dyn CaptureSettings>,
         profiles: Vec<CaptureOption>,
         default: Option<String>,
         active: Option<String>,
+        limit: Option<u32>,
     ) -> Self {
         self.capture_settings = Some(Arc::new(Admin {
             store,
             profiles,
             default,
             active,
+            limit,
         }));
         self
     }
@@ -80,7 +95,9 @@ pub(crate) async fn page(
         Err(response) => return *response,
     };
     let store = Arc::clone(&admin.store);
-    let Ok(Ok(choice)) = tokio::task::spawn_blocking(move || store.selection()).await else {
+    let Ok((Ok(choice), usage)) =
+        tokio::task::spawn_blocking(move || (store.selection(), store.daily_usage())).await
+    else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let selected = choice.effective(admin.default.as_deref());
@@ -98,6 +115,21 @@ pub(crate) async fn page(
         missing,
         active,
         saved: notice.saved == Some(1),
+        // Keep profile deactivation available even if an audit row cannot be read.
+        usage_error: usage.is_err(),
+        totals: usage.unwrap_or_default().map(|u| {
+            let used = u.photos + u.suggestions;
+            CaptureTotals {
+                used,
+                allowance: admin.limit.map(|n| (n, u64::from(n).saturating_sub(used))),
+                photos: u.photos,
+                suggestions: u.suggestions,
+                failed: u.failed,
+                unfinished: used.saturating_sub(u.finished),
+                reported: u.reported,
+                tokens: (u.reported > 0).then_some((u.input_tokens, u.output_tokens)),
+            }
+        }),
     })
 }
 

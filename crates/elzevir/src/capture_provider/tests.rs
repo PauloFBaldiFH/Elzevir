@@ -224,3 +224,23 @@ async fn cancellation_during_dispatch_leaves_billing_unknown() {
         [json!({"operation":"suggest_gaps", "profile":profile()})]
     );
 }
+
+#[tokio::test]
+async fn zero_daily_allowance_prevents_dispatch_and_leaves_no_audit_row() {
+    let (_dir, audit, db) = institution();
+    let dispatched = std::sync::atomic::AtomicBool::new(false);
+    let result = audit
+        .exchange(
+            ACTOR,
+            profile().with_daily_limit(Some(0)),
+            Operation::SuggestGaps,
+            || async {
+                dispatched.store(true, std::sync::atomic::Ordering::Relaxed);
+                proposal()
+            },
+        )
+        .await;
+    assert!(matches!(result, Err(Error::DailyLimit)));
+    assert!(!dispatched.load(std::sync::atomic::Ordering::Relaxed));
+    assert!(events(&db).is_empty());
+}
