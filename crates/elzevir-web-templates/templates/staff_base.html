@@ -21,4 +21,13 @@
       <button type="submit" class="search-submit" aria-label="{{ t.get("bar-search") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-search"></use></svg></button>
     </div>
   </form>
-</header>{% endblock %}
+</header>
+<dialog id="staff-help" aria-labelledby="help-title" data-loading="{{ t.get("help-loading") }}" data-failed="{{ t.get("help-failed") }}" data-tab="{{ t.get("help-tab") }}">
+  <div class="card-dialog-head">
+    <h2 id="help-title">{{ t.get("help-title") }}</h2>
+    <button class="tool-btn" type="button" autofocus>{{ t.get("bar-close") }}</button>
+  </div>
+  <p role="status"></p>
+  <a hidden target="_blank" rel="noopener noreferrer" data-no-prefetch></a>
+</dialog>
+{% endblock %}

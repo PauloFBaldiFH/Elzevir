@@ -32,6 +32,15 @@
     </div>
   </form>
 </header>
+<dialog id="staff-help" aria-labelledby="help-title" data-loading="Looking up instructions…" data-failed="Help is unavailable. Check that you are still signed in and have access to this task." data-tab="Opens in a new tab">
+  <div class="card-dialog-head">
+    <h2 id="help-title">AI · Local help</h2>
+    <button class="tool-btn" type="button" autofocus>Close</button>
+  </div>
+  <p role="status"></p>
+  <a hidden target="_blank" rel="noopener noreferrer" data-no-prefetch></a>
+</dialog>
+
   <main>
 
 <section id="import-workspace" class="import-workspace" hx-history="false">

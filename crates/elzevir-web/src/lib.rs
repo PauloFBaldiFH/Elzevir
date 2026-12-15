@@ -49,6 +49,7 @@ mod content_media;
 mod content_showcase;
 mod contents;
 mod contents_shown;
+mod contextual_help;
 mod cover_choices;
 mod covers;
 mod creating;
@@ -1166,11 +1167,12 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .with_state(state)
 }
 
-/// The staff signing in and out (docs/specs/operations/access-addresses.md).
+/// Staff session endpoints and the help bound to the current session.
 fn staff_session_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
+        .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
 }
 
 /// The patron's side of the OPAC and the staff setting their password

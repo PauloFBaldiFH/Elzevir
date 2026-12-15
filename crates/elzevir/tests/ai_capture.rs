@@ -292,6 +292,10 @@ fn missing_or_unusable_vision_keeps_manual_cataloging_available() {
         assert_eq!(form.status(), 200);
         assert!(form.body().contains("new-record"));
         assert!(!form.body().contains("photo-open"));
+        let bar = request(address, "/equipe/barra", &session, "", None);
+        let token = field(bar.body(), r#"name="csrf" value=""#);
+        let help = request(address, "/equipe/ia/ajuda/photos", &session, token, None);
+        assert_eq!(help.status(), 404);
         assert_eq!(request(address, PHOTOS, &session, "", None).status(), 404);
         assert!(audit(dir.path()).is_empty());
     }
@@ -479,4 +483,61 @@ fn daily_limit_survives_restart_and_is_visible_only_to_administrators() {
         assert!(!page.body().contains("provider_sha256"));
         assert_eq!(audit(dir.path()).len(), 2);
     }
+}
+
+#[test]
+fn contextual_help_is_private_scoped_and_never_reflects_input() {
+    let dir = institution();
+    let (_server, address) = start(dir.path(), SETTINGS, PIN, Some(SECRET));
+    let read = |topic: &str, session: &str, token: &str| {
+        request(
+            address,
+            &format!("/equipe/ia/ajuda/{topic}"),
+            session,
+            token,
+            None,
+        )
+    };
+    assert_eq!(read("search", "", "").status(), 401);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    assert!(bar.body().contains(r#"aria-keyshortcuts="Alt+I""#));
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    for (topic, link) in [
+        ("search", "/equipe/acervo?advanced=1"),
+        ("advanced", "/equipe/acervo?advanced=1"),
+        ("other", "/equipe"),
+    ] {
+        let reply = read(topic, &desk, token);
+        assert_eq!(reply.status(), 200);
+        assert_eq!(reply.headers()["cache-control"], "no-store");
+        assert!(reply.body().contains(&format!(r#""href":"{link}""#)));
+        assert!(!reply.body().contains(token));
+    }
+    for topic in ["settings", "daily", "photos"] {
+        assert_eq!(read(topic, &desk, token).status(), 403);
+    }
+    let hostile = read("%3Cscript%3Eprivate", &desk, token);
+    assert_eq!(hostile.status(), 404);
+    assert!(!hostile.body().contains("private"));
+    let cataloger = login(address, "cataloger");
+    let catalog = request(address, "/equipe/acervo", &cataloger, "", None);
+    let catalog_token = field(catalog.body(), r#"data-csrf=""#);
+    assert_eq!(read("daily", &cataloger, token).status(), 403);
+    assert_eq!(read("photos", &cataloger, catalog_token).status(), 200);
+    let daily = read("daily?q=private", &cataloger, catalog_token);
+    assert_eq!(daily.status(), 200);
+    assert!(daily.body().contains("UTC"));
+    assert!(!daily.body().contains("private"));
+    assert!(!daily.body().contains("/equipe/admin"));
+    let admin = login(address, "admin");
+    let bar = request(address, "/equipe/barra", &admin, "", None);
+    let settings = read(
+        "settings",
+        &admin,
+        field(bar.body(), r#"name="csrf" value=""#),
+    );
+    assert_eq!(settings.status(), 200);
+    assert!(settings.body().contains("/equipe/admin/ia"));
+    assert!(audit(dir.path()).is_empty());
 }

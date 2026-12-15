@@ -40,6 +40,7 @@ pub mod codes;
 pub mod commands;
 pub mod content_images;
 pub mod contents;
+pub mod contextual_help;
 pub mod cover_lookup;
 pub mod cover_sketch;
 pub mod covers;
