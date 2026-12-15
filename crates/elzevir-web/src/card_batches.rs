@@ -13,7 +13,7 @@ use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::card_batches::{
     CardBatchCommand, CardBatchError, CardBatchId, CardBatchOutput, CardBatchPage,
-    CardBatchRefusal, CardBatchSummary, CardBatches, MAX_ENTRIES,
+    CardBatchRefusal, CardBatchSummary, CardBatches, MAX_ENTRIES, MAX_PRINT,
 };
 use elzevir_app::label_batches::MAX_DESCRIPTION;
 use elzevir_web_templates::{
@@ -46,6 +46,8 @@ pub(crate) fn routes() -> Router<AppState> {
             get(show).post(change),
         )
         .merge(crate::card_batch_entries::routes())
+        .merge(crate::card_batch_ways::routes())
+        .merge(crate::card_print::routes())
         .merge(crate::card_print_defaults::routes())
 }
 
@@ -76,7 +78,7 @@ pub(crate) fn page_of(id: CardBatchId) -> String {
     format!("{LIST}/{}", id.0)
 }
 
-fn entries_text(t: &I18n, entries: usize) -> String {
+pub(crate) fn entries_text(t: &I18n, entries: usize) -> String {
     t.get_numbers(
         "label-batches-entries",
         &[("entries", u64::try_from(entries).unwrap_or(u64::MAX))],
@@ -182,6 +184,10 @@ pub(crate) fn refusal_text(t: &I18n, refusal: CardBatchRefusal) -> String {
             &[("limit", number(MAX_DESCRIPTION))],
         ),
         CardBatchRefusal::NothingChosen => t.get("label-batches-error-nothing"),
+        CardBatchRefusal::TooManyCards(cards) => t.get_numbers(
+            "card-print-error-too-many",
+            &[("cards", number(cards)), ("limit", number(MAX_PRINT))],
+        ),
     }
 }
 
@@ -251,7 +257,9 @@ async fn add(
             new_page(t, &session, notices, posted.description)
         }
         // A creation never answers anything else.
-        Ok(Ok(CardBatchOutput::Deleted(_))) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Ok(Ok(CardBatchOutput::Deleted(_) | CardBatchOutput::Printed)) => {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
         Err(response) => *response,
     }
 }
@@ -261,6 +269,9 @@ async fn add(
 pub(crate) struct ShowParams {
     pagina: Option<usize>,
     salvo: Option<u8>,
+    /// How many patrons a way in added, and how many were gone (item 35).
+    adicionados: Option<usize>,
+    ausentes: Option<usize>,
 }
 
 /// Reads page `page` of a batch: 404 when there is none.
@@ -380,17 +391,35 @@ async fn show(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let batch = match read(batches, CardBatchId(id), params.pagina.unwrap_or(1)).await {
+    // After a way in, the batch opens at its last page, where the patrons went.
+    let last = if params.adicionados.is_some() {
+        usize::MAX
+    } else {
+        1
+    };
+    let batch = match read(batches, CardBatchId(id), params.pagina.unwrap_or(last)).await {
         Ok(batch) => batch,
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
+    let count = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
+    let mut notices: Vec<Notice> = params
+        .salvo
+        .map(|_| ok(t.get("label-batch-saved")))
+        .into_iter()
+        .collect();
+    if let Some(added) = params.adicionados {
+        notices.push(ok(
+            t.get_numbers("label-batch-added", &[("count", count(added))])
+        ));
+    }
+    if let Some(gone) = params.ausentes.filter(|gone| *gone > 0) {
+        notices.push(refused(
+            t.get_numbers("card-batch-gone", &[("count", count(gone))]),
+        ));
+    }
     let shown = Shown {
-        notices: params
-            .salvo
-            .map(|_| ok(t.get("label-batch-saved")))
-            .into_iter()
-            .collect(),
+        notices,
         ..Shown::default()
     };
     batch_page(&state, &session, &batch, shown)
@@ -438,6 +467,8 @@ async fn change(
         Ok(Ok(CardBatchOutput::Changed(_))) => {
             Redirect::to(&format!("{}?salvo=1", page_of(id))).into_response()
         }
+        // Describing or deleting never prints.
+        Ok(Ok(CardBatchOutput::Printed)) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         Ok(Err(CardBatchRefusal::UnknownBatch(_))) => StatusCode::NOT_FOUND.into_response(),
         Ok(Err(refusal)) => {
             let batch = match read(batches, id, 1).await {

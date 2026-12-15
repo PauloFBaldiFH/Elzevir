@@ -21,6 +21,10 @@ pub struct KohaStaff {
     pub password_hash: Option<String>,
     /// What the account may do (item 17).
     pub permissions: BTreeSet<Permission>,
+    /// The Koha patron's `borrowernumber`, which `verify-koha` names the account by
+    /// (koha-verification.md, item 27).
+    #[serde(default)]
+    pub borrowernumber: u64,
 }
 
 /// The Koha profiles and the accounts that follow them (item 18).
@@ -97,12 +101,15 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),
             Permission::Currencies => sub(ACQUISITION, "currencies_manage"),
             Permission::Vendors => sub(ACQUISITION, "vendors_manage"),
+            Permission::Contracts => sub(ACQUISITION, "contracts_manage"),
             Permission::PublicLists => sub(LISTS, "edit_public_lists"),
             Permission::LabelsAndCards => sub(TOOLS, "label_creator"),
             Permission::DeleteItems => sub(TOOLS, "items_batchdel"),
             Permission::Budgets => sub(ACQUISITION, "period_manage"),
             Permission::Funds => sub(ACQUISITION, "budget_manage"),
             Permission::AllFunds => sub(ACQUISITION, "budget_manage_all"),
+            Permission::Orders => sub(ACQUISITION, "order_manage"),
+            Permission::AllOrders => sub(ACQUISITION, "order_manage_all"),
             Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
             Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
@@ -119,6 +126,11 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::DeleteSubscriptions => sub(SERIALS, "delete_subscription"),
             Permission::ReceiveIssues => sub(SERIALS, "receive_serials"),
             Permission::ClaimIssues => sub(SERIALS, "claim_serials"),
+            // docs/specs/serials/renewal-and-expiry.md, item 21.
+            Permission::RenewSubscriptions => sub(SERIALS, "renew_subscription"),
+            Permission::CheckExpiry => sub(SERIALS, "check_expiration"),
+            // docs/specs/serials/routing-lists.md, item 21.
+            Permission::RoutingLists => sub(SERIALS, "routing"),
         })
         .collect()
 }
@@ -155,6 +167,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                     login,
                     password_hash: text(row, "password").filter(|hash| is_koha_hash(hash)),
                     permissions,
+                    borrowernumber: borrower.unwrap_or(0),
                 }),
             }
         } else {
@@ -260,6 +273,7 @@ mod tests {
             login: login.to_owned(),
             password_hash: None,
             permissions: permissions.iter().copied().collect(),
+            borrowernumber: 0,
         };
         let desk = [Permission::StaffInterface, Permission::Circulation];
         let all = Permission::ALL;

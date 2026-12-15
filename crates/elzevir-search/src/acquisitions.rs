@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The acquisitions' search index, beside the catalog's, with Tantivy
 //! (docs/specs/acquisitions/suggestions.md, item 25). One document per purchase
-//! suggestion now; orders and vendors join it in later tasks under their own `kind`.
+//! suggestion and one per vendor (docs/specs/acquisitions/vendors.md, item 24); orders
+//! join them in a later task under their own `kind`.
 //! Like the catalog's, it owns its only writer and one shared reader, and each commit
 //! stores the outbox cursor it reaches as its payload.
 
@@ -9,10 +10,11 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use elzevir_app::acquisition_search::{
-    AcquisitionBatch, AcquisitionIndex, MAX_FOUND, SuggestionDocument,
+    AcquisitionBatch, AcquisitionIndex, MAX_FOUND, SuggestionDocument, VendorDocument,
 };
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::SearchError;
+use elzevir_app::vendors::VendorId;
 use tantivy::collector::TopDocs;
 use tantivy::collector::sort_key::SortByStaticFastValue;
 use tantivy::directory::MmapDirectory;
@@ -34,13 +36,20 @@ const WRITER_MEMORY: usize = 32 * 1024 * 1024;
 /// The `kind` of a suggestion's document.
 const SUGGESTION: &str = "suggestion";
 
+/// The `kind` of a vendor's document.
+const VENDOR: &str = "vendor";
+
 /// The fields of the acquisitions schema.
 struct Fields {
-    /// What the document is: `suggestion` (orders and vendors later).
+    /// What the document is: `suggestion` or `vendor` (orders later).
     kind: Field,
-    /// The suggestion's id.
+    /// The kind and the id together (`vendor:3`), the one term that names a document
+    /// when it is replaced or removed: ids of different kinds repeat.
+    key: Field,
+    /// The suggestion's or vendor's id.
     id: Field,
-    /// Title, author, publisher and series, as words.
+    /// A suggestion's title, author, publisher and series, or a vendor's name and other
+    /// names, as words.
     words: Field,
     /// The ISBN without hyphens.
     isbn: Field,
@@ -50,6 +59,8 @@ struct Fields {
     branch: Field,
     /// Whether staff archived it.
     archived: Field,
+    /// Whether the vendor is active.
+    active: Field,
 }
 
 fn schema() -> (Schema, Fields) {
@@ -61,12 +72,14 @@ fn schema() -> (Schema, Fields) {
     );
     let fields = Fields {
         kind: builder.add_text_field("kind", STRING),
+        key: builder.add_text_field("key", STRING),
         id: builder.add_u64_field("id", INDEXED | STORED | FAST),
         words: builder.add_text_field("words", words),
         isbn: builder.add_text_field("isbn", STRING),
         status: builder.add_text_field("status", STRING),
         branch: builder.add_u64_field("branch", INDEXED),
         archived: builder.add_bool_field("archived", INDEXED),
+        active: builder.add_bool_field("active", INDEXED),
     };
     (builder.build(), fields)
 }
@@ -138,6 +151,7 @@ impl AcquisitionsIndex {
         let fields = &self.fields;
         let mut document = TantivyDocument::default();
         document.add_text(fields.kind, SUGGESTION);
+        document.add_text(fields.key, key(SUGGESTION, source.id.0));
         document.add_u64(fields.id, id(source.id.0));
         let typed = [&source.author, &source.publisher, &source.series];
         document.add_text(fields.words, &source.title);
@@ -153,6 +167,60 @@ impl AcquisitionsIndex {
         }
         document.add_bool(fields.archived, source.archived);
         document
+    }
+
+    fn vendor(&self, source: &VendorDocument) -> TantivyDocument {
+        let fields = &self.fields;
+        let mut document = TantivyDocument::default();
+        document.add_text(fields.kind, VENDOR);
+        document.add_text(fields.key, key(VENDOR, source.id.0));
+        document.add_u64(fields.id, id(source.id.0));
+        document.add_text(fields.words, &source.name);
+        for name in &source.other_names {
+            document.add_text(fields.words, name);
+        }
+        document.add_bool(fields.active, source.active);
+        document
+    }
+
+    /// A query that every one of `words` must match.
+    fn all_of(words: Vec<Term>) -> BooleanQuery {
+        BooleanQuery::new(
+            words
+                .into_iter()
+                .map(|term| {
+                    let query: Box<dyn Query> =
+                        Box::new(TermQuery::new(term, IndexRecordOption::Basic));
+                    (Occur::Must, query)
+                })
+                .collect(),
+        )
+    }
+
+    /// The query for the documents of `kind`.
+    fn of_kind(&self, kind: &str) -> Box<dyn Query> {
+        Box::new(TermQuery::new(
+            Term::from_field_text(self.fields.kind, kind),
+            IndexRecordOption::Basic,
+        ))
+    }
+
+    /// The ids of the documents `query` finds, by id.
+    fn ids(&self, query: &dyn Query) -> Result<Vec<i64>, SearchError> {
+        let searcher = self.reader.searcher();
+        let top = TopDocs::with_limit(MAX_FOUND)
+            .order_by((SortByStaticFastValue::<u64>::for_field("id"), Order::Asc));
+        let found = searcher.search(query, &top).map_err(error)?;
+        let mut ids = Vec::with_capacity(found.len());
+        for (_, address) in found {
+            let document: TantivyDocument = searcher.doc(address).map_err(error)?;
+            if let Some(value) = document.get_first(self.fields.id).and_then(|v| v.as_u64())
+                && let Ok(value) = i64::try_from(value)
+            {
+                ids.push(value);
+            }
+        }
+        Ok(ids)
     }
 
     /// The words of `text` as the index keeps them.
@@ -173,23 +241,12 @@ impl AcquisitionsIndex {
     }
 
     fn query(&self, text: &str) -> Option<Box<dyn Query>> {
-        let suggestion: Box<dyn Query> = Box::new(TermQuery::new(
-            Term::from_field_text(self.fields.kind, SUGGESTION),
-            IndexRecordOption::Basic,
-        ));
+        let suggestion = self.of_kind(SUGGESTION);
         let words = self.terms(text);
         let isbn = SuggestionDocument::isbn_key(text);
         let mut either: Vec<(Occur, Box<dyn Query>)> = Vec::new();
         if !words.is_empty() {
-            let all = words
-                .into_iter()
-                .map(|term| {
-                    let query: Box<dyn Query> =
-                        Box::new(TermQuery::new(term, IndexRecordOption::Basic));
-                    (Occur::Must, query)
-                })
-                .collect();
-            either.push((Occur::Should, Box::new(BooleanQuery::new(all))));
+            either.push((Occur::Should, Box::new(Self::all_of(words))));
         }
         if !isbn.is_empty() {
             either.push((
@@ -224,20 +281,28 @@ impl AcquisitionIndex for AcquisitionsIndex {
         // A poisoned lock means an earlier apply panicked; Tantivy discards uncommitted
         // work on the next commit, so the writer is still usable.
         let mut writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
-        let replaced = batch
+        let suggestions = batch
             .upserts
             .iter()
             .map(|document| document.id)
-            .chain(batch.removals.iter().copied());
-        for suggestion in replaced {
-            // Only suggestions are in the index yet; orders and vendors will key their
-            // documents by kind as well as id.
-            writer.delete_term(Term::from_field_u64(self.fields.id, id(suggestion.0)));
+            .chain(batch.removals.iter().copied())
+            .map(|suggestion| key(SUGGESTION, suggestion.0));
+        let vendors = batch
+            .vendors
+            .iter()
+            .map(|document| document.id)
+            .chain(batch.gone_vendors.iter().copied())
+            .map(|vendor| key(VENDOR, vendor.0));
+        for replaced in suggestions.chain(vendors) {
+            writer.delete_term(Term::from_field_text(self.fields.key, &replaced));
         }
         for document in &batch.upserts {
             writer
                 .add_document(self.document(document))
                 .map_err(error)?;
+        }
+        for document in &batch.vendors {
+            writer.add_document(self.vendor(document)).map_err(error)?;
         }
         let mut commit = writer.prepare_commit().map_err(error)?;
         commit.set_payload(&batch.cursor.to_string());
@@ -250,21 +315,35 @@ impl AcquisitionIndex for AcquisitionsIndex {
         let Some(query) = self.query(text) else {
             return Ok(Vec::new());
         };
-        let searcher = self.reader.searcher();
-        let top = TopDocs::with_limit(MAX_FOUND)
-            .order_by((SortByStaticFastValue::<u64>::for_field("id"), Order::Asc));
-        let found = searcher.search(&query, &top).map_err(error)?;
-        let mut ids = Vec::with_capacity(found.len());
-        for (_, address) in found {
-            let document: TantivyDocument = searcher.doc(address).map_err(error)?;
-            if let Some(value) = document.get_first(self.fields.id).and_then(|v| v.as_u64())
-                && let Ok(value) = i64::try_from(value)
-            {
-                ids.push(SuggestionId(value));
-            }
-        }
-        Ok(ids)
+        Ok(self.ids(&*query)?.into_iter().map(SuggestionId).collect())
     }
+
+    fn find_vendors(&self, text: &str, inactive: bool) -> Result<Vec<VendorId>, SearchError> {
+        let words = self.terms(text);
+        if words.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut wanted: Vec<(Occur, Box<dyn Query>)> = vec![
+            (Occur::Must, self.of_kind(VENDOR)),
+            (Occur::Must, Box::new(Self::all_of(words))),
+        ];
+        if !inactive {
+            wanted.push((
+                Occur::Must,
+                Box::new(TermQuery::new(
+                    Term::from_field_bool(self.fields.active, true),
+                    IndexRecordOption::Basic,
+                )),
+            ));
+        }
+        let query = BooleanQuery::new(wanted);
+        Ok(self.ids(&query)?.into_iter().map(VendorId).collect())
+    }
+}
+
+/// The term that names one document: its kind and id.
+fn key(kind: &str, value: i64) -> String {
+    format!("{kind}:{value}")
 }
 
 /// An id as the index stores it; ids are never negative.
@@ -323,6 +402,8 @@ mod tests {
             .apply(AcquisitionBatch {
                 upserts: vec![rios, lagoa],
                 removals: Vec::new(),
+                vendors: Vec::new(),
+                gone_vendors: Vec::new(),
                 cursor: 7,
             })
             .unwrap();
@@ -341,12 +422,88 @@ mod tests {
             .apply(AcquisitionBatch {
                 upserts: vec![suggestion(2, "Contos do rio")],
                 removals: vec![SuggestionId(1)],
+                vendors: Vec::new(),
+                gone_vendors: Vec::new(),
                 cursor: 9,
             })
             .unwrap();
         assert_eq!(found(&index, "mendes"), Vec::<i64>::new());
         assert_eq!(found(&index, "contos rio"), [2]);
         assert_eq!(found(&index, "lagoa"), Vec::<i64>::new());
+    }
+
+    fn vendor(id: i64, name: &str, other_names: &[&str]) -> VendorDocument {
+        VendorDocument {
+            id: VendorId(id),
+            name: name.to_owned(),
+            other_names: other_names.iter().map(|&n| n.to_owned()).collect(),
+            active: true,
+        }
+    }
+
+    fn vendors(index: &AcquisitionsIndex, text: &str, inactive: bool) -> Vec<i64> {
+        index
+            .find_vendors(text, inactive)
+            .unwrap()
+            .into_iter()
+            .map(|id| id.0)
+            .collect()
+    }
+
+    fn vendor_batch(vendors: Vec<VendorDocument>, gone: Vec<VendorId>) -> AcquisitionBatch {
+        AcquisitionBatch {
+            upserts: Vec::new(),
+            removals: Vec::new(),
+            vendors,
+            gone_vendors: gone,
+            cursor: 1,
+        }
+    }
+
+    #[test]
+    fn a_vendor_is_found_by_its_name_and_other_names() {
+        // Test 23 of vendors.md: a word of the name or of an other name, accents and case
+        // aside; new other names replace the old; a deleted vendor is gone.
+        let index = AcquisitionsIndex::in_memory().unwrap();
+        let closed = VendorDocument {
+            active: false,
+            ..vendor(2, "Papelaria Antiga", &[])
+        };
+        index
+            .apply(vendor_batch(
+                vec![
+                    vendor(1, "Livraria Exemplo", &["Distribuidora Ação Cultural"]),
+                    closed,
+                ],
+                Vec::new(),
+            ))
+            .unwrap();
+        // A suggestion with the same id is a document of its own.
+        index
+            .apply(AcquisitionBatch {
+                upserts: vec![suggestion(1, "Livraria de bairro")],
+                ..vendor_batch(Vec::new(), Vec::new())
+            })
+            .unwrap();
+        assert_eq!(vendors(&index, "LIVRARIA", false), [1]);
+        assert_eq!(vendors(&index, "acao distribuidora", false), [1]);
+        assert_eq!(vendors(&index, "exemplo cultural", false), [1]);
+        assert_eq!(vendors(&index, "exemplo antiga", true), Vec::<i64>::new());
+        assert_eq!(vendors(&index, "papelaria", false), Vec::<i64>::new());
+        assert_eq!(vendors(&index, "papelaria", true), [2]);
+        assert_eq!(vendors(&index, " ", true), Vec::<i64>::new());
+        assert_eq!(found(&index, "livraria"), [1]);
+        index
+            .apply(vendor_batch(
+                vec![vendor(1, "Livraria Exemplo", &["Edições Serra"])],
+                vec![VendorId(2)],
+            ))
+            .unwrap();
+        assert_eq!(vendors(&index, "serra edicoes", false), [1]);
+        assert_eq!(vendors(&index, "cultural", false), Vec::<i64>::new());
+        assert_eq!(vendors(&index, "papelaria", true), Vec::<i64>::new());
+        // The suggestion stayed when vendor 1 was replaced.
+        assert_eq!(found(&index, "bairro"), [1]);
     }
 
     #[test]

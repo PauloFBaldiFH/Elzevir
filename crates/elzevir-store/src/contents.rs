@@ -631,24 +631,17 @@ impl ContentLibrary for ElzevirStore {
         let (any, patron) = match place.branches() {
             BlockBranches::Any => (true, None),
             BlockBranches::Reader => (false, patron.map(|patron| patron.0)),
-            BlockBranches::Every => (false, None),
+            BlockBranches::Every | BlockBranches::Chosen => (false, None),
         };
-        let mut blocks = self
-            .readers()
-            .read(|c| {
-                let mut statement = c.prepare_cached(&format!(
-                    "SELECT {COLUMNS}
-                     WHERE contents.kind = 'block' AND contents.place = ?1
-                       AND (?2 OR contents.branch_id IS NULL
-                            OR contents.branch_id = (SELECT branch_id FROM patrons WHERE id = ?3))"
-                ))?;
-                statement
-                    .query_map(params![place.as_str(), any, patron], content)?
-                    .collect::<Result<Vec<_>, _>>()
-            })
-            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))?;
-        blocks.sort_by(display_order);
-        Ok(blocks)
+        self.read_blocks(place, any, patron, None)
+    }
+
+    fn branch_blocks(
+        &self,
+        place: BlockPlace,
+        branch: BranchId,
+    ) -> Result<Vec<Content>, ContentError> {
+        self.read_blocks(place, false, None, Some(branch.0))
     }
 
     fn former_page(&self, name: &str) -> Result<Option<ContentId>, ContentError> {
@@ -713,5 +706,35 @@ impl ContentLibrary for ElzevirStore {
             }
             Err(failure) => Err(ContentError::Unavailable(failure.to_string())),
         }
+    }
+}
+
+impl ElzevirStore {
+    /// The blocks of `place`: of any branch when `any`, else those for every branch, of
+    /// `patron`'s home branch and of `branch`.
+    fn read_blocks(
+        &self,
+        place: BlockPlace,
+        any: bool,
+        patron: Option<i64>,
+        branch: Option<i64>,
+    ) -> Result<Vec<Content>, ContentError> {
+        let mut blocks = self
+            .readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(&format!(
+                    "SELECT {COLUMNS}
+                     WHERE contents.kind = 'block' AND contents.place = ?1
+                       AND (?2 OR contents.branch_id IS NULL
+                            OR contents.branch_id = (SELECT branch_id FROM patrons WHERE id = ?3)
+                            OR contents.branch_id = ?4)"
+                ))?;
+                statement
+                    .query_map(params![place.as_str(), any, patron, branch], content)?
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))?;
+        blocks.sort_by(display_order);
+        Ok(blocks)
     }
 }

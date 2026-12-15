@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Parameterized circulation template, scoped independently of inventory drafts.
+//! Circulation and patron templates, scoped independently of inventory drafts.
 
 use std::sync::Arc;
 
@@ -7,62 +7,201 @@ use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
-    CIRCULATION_MEASURES, CirculationGroup, CirculationGrouping, CirculationRow,
+    BRANCH_CIRCULATION_MEASURES, CIRCULATION_MEASURES, CirculationGroup, CirculationGrouping,
+    CirculationRow,
 };
-use elzevir_app::reports::{Period, ReportError};
+use elzevir_app::reports::{
+    BranchScope, BranchTotal, CirculationLine, PatronsLine, Period, ReportError,
+};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{I18n, ReportTable, StudioCirculation};
+use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::patrons::today;
-use crate::reports::{chart, csv};
+use crate::reports::{csv, grouped_counts, patrons_table};
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Format {
-    Html,
-    Csv,
+use super::Format;
+
+#[derive(Clone, Copy)]
+pub(super) enum Template {
+    Circulation,
+    Comparison,
+    Patrons,
 }
 
 #[derive(Deserialize)]
-pub(super) struct Filters {
+struct Filters {
     csrf: String,
-    branch: i64,
+    #[serde(deserialize_with = "selection")]
+    branch: BranchScope,
     from: String,
-    to: String,
-    #[serde(default)]
-    grouping: CirculationGrouping,
+    to: Option<String>,
+    grouping: Option<CirculationGrouping>,
     format: Format,
 }
 
-impl Filters {
-    fn period(&self) -> Result<Period, &'static str> {
-        let day = |s: &str| Date::strptime("%Y-%m-%d", s).map_err(|_| "reports-bad-day");
-        let period = Period::new(day(&self.from)?, day(&self.to)?).ok_or("reports-bad-period")?;
-        period
-            .fits_studio_circulation()
-            .then_some(period)
-            .ok_or("studio-circulation-range")
+fn selection<'de, D: serde::Deserializer<'de>>(input: D) -> Result<BranchScope, D::Error> {
+    let value = String::deserialize(input)?;
+    if value == "assigned" {
+        Ok(BranchScope::Assigned)
+    } else {
+        value
+            .parse()
+            .map(|id| BranchScope::One(BranchId(id)))
+            .map_err(serde::de::Error::custom)
     }
 }
 
-pub(super) async fn show(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    page(state, headers, None).await
+#[derive(Clone, Copy)]
+enum Query {
+    Comparison(Period),
+    Circulation(BranchId, Period, CirculationGrouping),
+    Patrons(Date),
 }
 
-pub(super) async fn run(
-    State(state): State<AppState>,
+enum Lines {
+    Comparison(Vec<CirculationLine>),
+    Circulation(Vec<CirculationRow>, CirculationGrouping),
+    Patrons(Vec<PatronsLine>),
+}
+
+impl Lines {
+    fn table(
+        &self,
+        t: &I18n,
+        scope: BranchScope,
+        current: &[(BranchId, String)],
+    ) -> Option<(&'static str, ReportTable)> {
+        match scope {
+            BranchScope::Assigned => {
+                if !same_assignments(self, current) {
+                    return None;
+                }
+                match self {
+                    Self::Patrons(rows) => Some(("leitores-unidades", patrons_table(t, rows))),
+                    Self::Comparison(rows) => Some((
+                        "circulacao-unidades",
+                        grouped_counts(
+                            t,
+                            rows,
+                            &BRANCH_CIRCULATION_MEASURES,
+                            &["reports-branch"],
+                            |line| vec![line.branch.clone()],
+                            None,
+                        ),
+                    )),
+                    Self::Circulation(..) => None,
+                }
+            }
+            BranchScope::One(id) => {
+                let (_, branch) = current.iter().find(|(key, _)| *key == id)?;
+                Some(match self {
+                    Self::Comparison(_) => return None,
+                    Self::Patrons(rows) => ("leitores", patrons_table(t, rows)),
+                    Self::Circulation(rows, grouping) => {
+                        let filename = match grouping {
+                            CirculationGrouping::Day => "circulacao-diaria",
+                            CirculationGrouping::Category => "circulacao-categorias",
+                        };
+                        (filename, grouped_table(t, branch, *grouping, rows))
+                    }
+                })
+            }
+        }
+    }
+}
+
+// Each comparison and the fresh grant list include empty branches in name and ID order.
+fn same_assignments(lines: &Lines, current: &[(BranchId, String)]) -> bool {
+    match lines {
+        Lines::Patrons(rows) => PatronsLine::matches_assignments(rows, current),
+        Lines::Comparison(rows) => CirculationLine::matches_assignments(rows, current),
+        Lines::Circulation(..) => false,
+    }
+}
+
+impl Template {
+    fn dates(self, input: Option<Filters>, day: Date) -> (String, Option<(String, bool)>) {
+        match (self, input) {
+            (Self::Patrons, None) => (default_since(day), None),
+            (Self::Patrons, Some(f)) => (f.from, None),
+            (Self::Circulation | Self::Comparison, None) => (
+                day.first_of_month().to_string(),
+                Some((day.to_string(), false)),
+            ),
+            (Self::Circulation | Self::Comparison, Some(f)) => {
+                let by_category = f.grouping == Some(CirculationGrouping::Category);
+                (f.from, Some((f.to.unwrap_or_default(), by_category)))
+            }
+        }
+    }
+}
+
+pub(super) fn default_since(day: Date) -> String {
+    day.saturating_sub(1.year()).to_string()
+}
+
+pub(super) fn since(from: &str, to: Option<&str>) -> Result<Date, &'static str> {
+    if to.is_some() {
+        return Err("studio-patrons-range");
+    }
+    day(from)
+}
+
+fn day(s: &str) -> Result<Date, &'static str> {
+    let date = Date::strptime("%Y-%m-%d", s).map_err(|_| "reports-bad-day")?;
+    (date.year() > 0).then_some(date).ok_or("reports-bad-day")
+}
+
+pub(super) fn period(from: &str, to: &str) -> Result<Period, &'static str> {
+    let period = Period::new(day(from)?, day(to)?).ok_or("reports-bad-period")?;
+    period
+        .fits_studio_circulation()
+        .then_some(period)
+        .ok_or("studio-circulation-range")
+}
+
+impl Filters {
+    fn query(&self, template: Template) -> Result<Query, &'static str> {
+        match template {
+            Template::Patrons if self.grouping.is_none() => {
+                Ok(Query::Patrons(since(&self.from, self.to.as_deref())?))
+            }
+            Template::Patrons => Err("studio-patrons-range"),
+            Template::Circulation | Template::Comparison => {
+                let period = period(&self.from, self.to.as_deref().unwrap_or_default())?;
+                match (template, self.branch, self.grouping) {
+                    (Template::Comparison, BranchScope::Assigned, None) => {
+                        Ok(Query::Comparison(period))
+                    }
+                    (Template::Comparison, _, _) => Err("studio-circulation-compare-hint"),
+                    (Template::Circulation, BranchScope::One(branch), grouping) => Ok(
+                        Query::Circulation(branch, period, grouping.unwrap_or_default()),
+                    ),
+                    _ => Err("studio-circulation-hint"),
+                }
+            }
+        }
+    }
+}
+
+pub(super) fn route(template: Template) -> axum::routing::MethodRouter<AppState> {
+    axum::routing::get(move |State(state), headers| page(state, headers, template, None))
+        .post(move |State(state), headers, Form(input)| page(state, headers, template, Some(input)))
+        .layer(axum::extract::DefaultBodyLimit::max(2048))
+}
+
+async fn page(
+    state: AppState,
     headers: HeaderMap,
-    Form(input): Form<Filters>,
+    template: Template,
+    input: Option<Filters>,
 ) -> Response {
-    page(state, headers, Some(input)).await
-}
-
-async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Response {
     let (session, account) = match super::access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
@@ -88,13 +227,22 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
     let operator = account.id;
-    let branch = BranchId(input.as_ref().map_or(0, |f| f.branch));
-    let grouping = input.as_ref().map(|f| f.grouping).unwrap_or_default();
-    let period = input.as_ref().map(Filters::period).transpose();
+    let scope = input
+        .as_ref()
+        .map_or(BranchScope::One(BranchId(0)), |f| f.branch);
+    let query = input.as_ref().map(|f| f.query(template)).transpose();
     let Ok(Ok((lines, branches))) = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        let lines = match period {
-            Ok(Some(range)) => reader.circulation_totals(operator, branch, range, grouping)?,
+        let lines = match query {
+            Ok(Some(Query::Comparison(period))) => reader
+                .circulation_by_branch(operator, period)?
+                .map(Lines::Comparison),
+            Ok(Some(Query::Circulation(branch, period, grouping))) => reader
+                .circulation_totals(operator, branch, period, grouping)?
+                .map(|rows| Lines::Circulation(rows, grouping)),
+            Ok(Some(Query::Patrons(since))) => reader
+                .patron_totals(operator, scope, since)?
+                .map(Lines::Patrons),
             _ => None,
         };
         // Read assignments again outside the aggregate snapshot before delivery.
@@ -111,47 +259,38 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
         return StatusCode::FORBIDDEN.into_response();
     }
     let t = &state.inner.i18n;
-    let table = if let Some(filters) = &input {
-        let Some((_, name)) = branches.iter().find(|(id, _)| *id == branch) else {
+    let table = if let Ok(Some(_)) = query {
+        let Some((filename, table)) = lines
+            .as_ref()
+            .and_then(|rows| rows.table(t, scope, &branches))
+        else {
             return StatusCode::FORBIDDEN.into_response();
         };
-        if period.is_ok() && lines.is_none() {
-            return StatusCode::FORBIDDEN.into_response();
+        if export {
+            return csv(filename, &table);
         }
-        let table = lines.map(|rows| grouped_table(t, name, grouping, &rows));
-        if matches!(filters.format, Format::Csv)
-            && let Some(table) = &table
-        {
-            let filename = match grouping {
-                CirculationGrouping::Day => "circulacao-diaria",
-                CirculationGrouping::Category => "circulacao-categorias",
-            };
-            return csv(filename, table);
-        }
-        table
+        Some(table)
     } else {
         None
     };
-    let dates = input.map_or_else(
-        || {
-            let day = today(&state);
-            (day.first_of_month().to_string(), day.to_string())
-        },
-        |f| (f.from, f.to),
-    );
+    let (from, period) = template.dates(input, today(&state));
     let page = StudioCirculation {
         t,
+        comparison: matches!(template, Template::Comparison),
         csrf: &session.csrf,
-        branch: branch.0,
-        by_category: grouping == CirculationGrouping::Category,
-        dates,
+        branch: match scope {
+            BranchScope::One(id) => Some(id.0),
+            BranchScope::Assigned => None,
+        },
+        from,
+        period,
         table,
         branches: branches
             .into_iter()
             .map(|(id, name)| (id.0, name))
             .collect(),
         can_export: current.permissions.contains(&Permission::ReportExport),
-        refused: period.err(),
+        refused: query.err(),
     };
     let status = if page.refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
@@ -167,34 +306,53 @@ fn grouped_table(
     grouping: CirculationGrouping,
     groups: &[CirculationRow],
 ) -> ReportTable {
-    let mut table = ReportTable {
-        headers: vec![t.get(grouping.label()), t.get("reports-branch")],
-        rows: groups
-            .iter()
-            .map(|row| {
-                let label = match &row.group {
-                    CirculationGroup::Day(day) => day.to_string(),
-                    CirculationGroup::Category(category) => category
-                        .clone()
-                        .unwrap_or_else(|| t.get("reports-no-category")),
-                };
-                vec![label, branch.to_owned()]
-            })
-            .collect(),
-        charts: Vec::new(),
-    };
-    let mut total = vec![t.get("reports-total"), branch.to_owned()];
-    for measure in CIRCULATION_MEASURES {
-        table.headers.push(t.get(measure.label));
-        let counts = groups.iter().map(measure.value);
-        table
-            .charts
-            .push(chart(t, measure.label, &table.rows, counts.clone()));
-        total.push(counts.clone().sum::<u64>().to_string());
-        for (row, count) in table.rows.iter_mut().zip(counts) {
-            row.push(count.to_string());
+    grouped_counts(
+        t,
+        groups,
+        &CIRCULATION_MEASURES,
+        &[grouping.label(), "reports-branch"],
+        |row| {
+            let label = match &row.group {
+                CirculationGroup::Day(day) => day.to_string(),
+                CirculationGroup::Category(category) => category
+                    .clone()
+                    .unwrap_or_else(|| t.get("reports-no-category")),
+            };
+            vec![label, branch.to_owned()]
+        },
+        Some(branch.to_owned()),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn comparison_must_still_match_every_grant_before_delivery() {
+        let patrons = Lines::Patrons(vec![PatronsLine {
+            group: elzevir_app::reports::PatronGroup::Home(BranchId(1)),
+            branch: "East".into(),
+            patrons: 5,
+            active: 3,
+        }]);
+        let events = Lines::Comparison(vec![CirculationLine {
+            branch_id: BranchId(1),
+            branch: "East".into(),
+            category: None,
+            checkouts: 2,
+            returns: 1,
+            local_uses: 0,
+        }]);
+        for rows in [patrons, events] {
+            let east = (BranchId(1), "East".into());
+            assert!(same_assignments(&rows, std::slice::from_ref(&east)));
+            assert!(!same_assignments(&rows, &[]));
+            assert!(!same_assignments(&rows, &[(BranchId(2), "East".into())]));
+            assert!(!same_assignments(
+                &rows,
+                &[east, (BranchId(2), "West".into())]
+            ));
         }
     }
-    table.rows.push(total);
-    table
 }

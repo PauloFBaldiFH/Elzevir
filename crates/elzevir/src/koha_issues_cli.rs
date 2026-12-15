@@ -67,7 +67,7 @@ pub(crate) fn migrate(
 }
 
 /// Why a Koha issue does not come, as the report says it (item 24.2).
-fn left_out(why: IssueLeftOut) -> String {
+pub(crate) fn left_out(why: IssueLeftOut) -> String {
     match why {
         IssueLeftOut::NoSubscription => "its subscription is not in the dump".to_owned(),
         IssueLeftOut::Deleted => "Koha marked it deleted (state 6)".to_owned(),

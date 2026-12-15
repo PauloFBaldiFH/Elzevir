@@ -7,12 +7,12 @@ use std::fmt::Write as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{
     CardLayoutsRead, ImagesRead, KohaPlan, LayoutLeftOut, LayoutsRead, LeftOut, LeftOutRow,
-    PrintSettingsRead, profile_column, template_column,
+    PrintSettingsRead, SplitRead, profile_column, template_column,
 };
 use elzevir_app::print_settings::{
     PrintSettingsCommand, PrintSettingsOutput, PrintSwitched, SwitchCounts, SwitchedRow,
 };
-use elzevir_domain::label_design::{DesignNumber, DesignRefusal};
+use elzevir_domain::label_design::{CallNumberSplit, DesignNumber, DesignRefusal};
 use elzevir_domain::length::{Length, LengthUnit};
 use elzevir_domain::print_sheet::{Axis, SheetRefusal};
 use elzevir_store::ElzevirStore;
@@ -198,7 +198,7 @@ fn design_reason(refusal: &DesignRefusal) -> String {
     }
 }
 
-/// The lines of the label layouts (items 50 to 52): left out, nameless, 2 of 5, tokens
+/// The lines of the label layouts (items 50 to 52): left out, nameless, tokens
 /// with no part and format strings Koha cannot read. Layouts hold no personal data.
 fn layouts_report(text: &mut String, read: &LayoutsRead) {
     let name = |name: &Option<String>| name.clone().unwrap_or_default();
@@ -216,13 +216,6 @@ fn layouts_report(text: &mut String, read: &LayoutsRead) {
     for id in &read.named {
         writeln!(text, "layout {id} has no name: named \"Koha layout {id}\"").unwrap_or_default();
     }
-    for (id, code) in &read.two_of_five {
-        writeln!(
-            text,
-            "layout {id}: barcode_type {code} arrives as Code 39 (2 of 5 comes later)"
-        )
-        .unwrap_or_default();
-    }
     for (id, layout, token) in &read.tokens {
         writeln!(
             text,
@@ -236,6 +229,41 @@ fn layouts_report(text: &mut String, read: &LayoutsRead) {
             text,
             "layout {id} \"{}\": Koha cannot read format_string {format}",
             name(layout)
+        )
+        .unwrap_or_default();
+    }
+    if let Some(split) = &read.split {
+        split_report(text, split);
+    }
+}
+
+/// How the layouts that split the call number split it (item 77).
+fn split_report(text: &mut String, split: &SplitRead) {
+    let method = match split.split {
+        Some(CallNumberSplit::Dewey) => "Dewey",
+        Some(CallNumberSplit::LibraryOfCongress) => "Library of Congress",
+        None => "none: the call number prints whole, as in Koha",
+    };
+    let source = split.source.as_deref().unwrap_or("ddc, Koha's default");
+    // Writing to a String cannot fail.
+    writeln!(
+        text,
+        "call number split: {method} (DefaultClassificationSource {source}, routine {})",
+        split.routine
+    )
+    .unwrap_or_default();
+    if split.routine == "RegEx" {
+        writeln!(
+            text,
+            "the split rule is a regular expression, which Elzevir does not have: split by Dewey"
+        )
+        .unwrap_or_default();
+    }
+    if split.other_items > 0 {
+        writeln!(
+            text,
+            "{} items name a classification source Koha splits another way; designs split all items one way",
+            split.other_items
         )
         .unwrap_or_default();
     }
@@ -317,7 +345,7 @@ mod tests {
 
     use super::*;
 
-    /// Layouts left out, nameless, 2 of 5, unknown tokens, unread and card layouts.
+    /// Layouts left out, nameless, unknown tokens, unread and card layouts.
     fn layouts() -> LayoutsRead {
         LayoutsRead {
             left: vec![
@@ -338,9 +366,14 @@ mod tests {
                 },
             ],
             named: vec![3],
-            two_of_five: vec![(3, "COOP2OF5".to_owned())],
             tokens: vec![(6, Some("Lombada".to_owned()), "booksellerid".to_owned())],
             unparsed: vec![(8, None, "\"title".to_owned())],
+            split: Some(SplitRead {
+                source: Some("loc".to_owned()),
+                routine: "RegEx".to_owned(),
+                split: Some(CallNumberSplit::Dewey),
+                other_items: 12,
+            }),
         }
     }
 
@@ -428,9 +461,11 @@ mod tests {
              layout 4 \"Grande\" left out: font_size is not 2 to 72; field 1 has more than 4 tokens\n\
              layout 7 \"\" left out: barcode_type UPCE is not one Koha knows\n\
              layout 3 has no name: named \"Koha layout 3\"\n\
-             layout 3: barcode_type COOP2OF5 arrives as Code 39 (2 of 5 comes later)\n\
              layout 6 \"Lombada\": token booksellerid prints nothing in Elzevir, left out\n\
              layout 8 \"\": Koha cannot read format_string \"title\n\
+             call number split: Dewey (DefaultClassificationSource loc, routine RegEx)\n\
+             the split rule is a regular expression, which Elzevir does not have: split by Dewey\n\
+             12 items name a classification source Koha splits another way; designs split all items one way\n\
              card images: 0 brought, 0 updated, 0 already here\n\
              card layouts: 0 brought, 0 updated, 0 already here\n"
         );

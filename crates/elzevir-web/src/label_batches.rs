@@ -41,6 +41,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(crate::label_batch_entries::routes())
         .merge(crate::label_batch_ways::routes())
         .merge(crate::label_print::routes())
+        .merge(crate::label_ranges::routes())
         .merge(crate::quick_labels::routes())
         .merge(crate::label_print_defaults::routes())
 }

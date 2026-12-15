@@ -8,7 +8,9 @@ use std::path::PathBuf;
 use clap::Args;
 use elzevir_app::import::koha_sql::read_database_catalog;
 use elzevir_app::koha_migration::plan_with;
-use elzevir_app::koha_verify::{Cause, Table, TableCheck, Unexplained, currencies, verify};
+use elzevir_app::koha_verify::{
+    Cause, SerialCause, SerialPart, Table, TableCheck, Unexplained, currencies, verify,
+};
 
 use crate::koha_migration_cli::{circulation_leftover, leftover, open};
 use crate::open_store;
@@ -77,6 +79,16 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::Currencies => ("currencies", "currency"),
         Table::Budgets => ("budgets", "budget_period_id"),
         Table::Funds => ("funds", "budget_id"),
+        Table::Vendors => ("vendors", "id"),
+        Table::Contracts => ("vendor contracts", "contractnumber"),
+        Table::Frequencies => ("serial frequencies", "id"),
+        Table::Patterns => ("numbering patterns", "id"),
+        Table::Subscriptions => ("serial subscriptions", "subscriptionid"),
+        Table::Issues => ("serial issues", "serialid"),
+        Table::IssueItems => ("Items of serial issues", "itemnumber"),
+        Table::Histories => ("serial histories", "subscriptionid"),
+        Table::Alerts => ("new-issue alerts", "alertid"),
+        Table::SerialPermissions => ("serials permissions of staff", "borrowernumber"),
     }
 }
 
@@ -117,6 +129,50 @@ fn cause(cause: &Cause) -> String {
             "a fund left out {}",
             crate::koha_budgets_cli::fund_leftover(*why)
         ),
+        Cause::VendorNameless => "a vendor without a name, left out".to_owned(),
+        Cause::ContactsKept => {
+            "contacts of a vendor brought before, kept without acquisitions fields".to_owned()
+        }
+        Cause::ContractWithoutDays => "a contract without a start or end day".to_owned(),
+        Cause::VendorLeftOut => "its vendor did not come".to_owned(),
+        Cause::Serial(why) => serial_cause(why),
+    }
+}
+
+/// Why a serials row is not in the Elzevir (items 20 to 22).
+fn serial_cause(why: &SerialCause) -> String {
+    match why {
+        SerialCause::Rule(why) => format!(
+            "a frequency left out with {}",
+            crate::koha_serials_cli::refusal(*why)
+        ),
+        SerialCause::Subscription(why) => format!(
+            "a subscription left out: {}",
+            crate::koha_serials_cli::left_out(why)
+        ),
+        SerialCause::Missing(part) => match part {
+            SerialPart::Record => "its record did not come as one Instance",
+            SerialPart::Branch => "its branch is not in the Elzevir",
+            SerialPart::Frequency => "its frequency did not come",
+            SerialPart::Pattern => "its numbering pattern did not come",
+            SerialPart::Subscription => "its subscription did not come",
+            SerialPart::Issue => "its issue did not come",
+            SerialPart::Item => "its Item did not come as one Item",
+            SerialPart::Patron => "its patron did not come",
+        }
+        .to_owned(),
+        SerialCause::Issue(why) => format!(
+            "an issue left out: {}",
+            crate::koha_issues_cli::left_out(*why)
+        ),
+        SerialCause::LinkedBefore => "an earlier row linked the same Item".to_owned(),
+        SerialCause::EmptyHistory => "a history without lists, dates or notes".to_owned(),
+        SerialCause::AlertType => "a request of another type".to_owned(),
+        SerialCause::AlertWithoutPatron => "a request without a patron".to_owned(),
+        SerialCause::RepeatedAlert => {
+            "an earlier request of the patron for the same subscription".to_owned()
+        }
+        SerialCause::PatronAnonymized => "its patron was anonymized since".to_owned(),
     }
 }
 

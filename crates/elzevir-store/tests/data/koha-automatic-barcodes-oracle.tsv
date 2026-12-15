@@ -1,0 +1,148 @@
+today	2026-12-14
+next	incremental	ABC0099	ABC0100
+next	incremental	99	100
+next	incremental	X-1	X-2
+next	incremental	ABC	
+next	incremental	2026-0009	2026-0010
+next	incremental	X2026-0009	X2026-0010
+next	incremental	2026-0009-1	2026-0009-2
+next	incremental	2026-99	2026-100
+next	incremental	CENTRO26120001	CENTRO26120002
+next	incremental	26120001	26120002
+next	incremental	12345	12346
+next	incremental	9780000000002	9780000000003
+next	incremental	9780000000000	9780000000001
+next	incremental	9999999999994	9999999999995
+next	incremental	0000000000017	0000000000018
+next	incremental	0	0000001
+next	annual	ABC0099	
+next	annual	99	
+next	annual	X-1	
+next	annual	ABC	
+next	annual	2026-0009	2026-0010
+next	annual	X2026-0009	2026-0010
+next	annual	2026-0009-1	0009-2
+next	annual	2026-99	2026-100
+next	annual	CENTRO26120001	
+next	annual	26120001	
+next	annual	12345	
+next	annual	9780000000002	
+next	annual	9780000000000	
+next	annual	9999999999994	
+next	annual	0000000000017	
+next	annual	0	2026-0001
+next	hbyymmincr	ABC0099	
+next	hbyymmincr	99	
+next	hbyymmincr	X-1	
+next	hbyymmincr	ABC	
+next	hbyymmincr	2026-0009	
+next	hbyymmincr	X2026-0009	
+next	hbyymmincr	2026-0009-1	
+next	hbyymmincr	2026-99	
+next	hbyymmincr	CENTRO26120001	26120002
+next	hbyymmincr	26120001	26120002
+next	hbyymmincr	12345	12346
+next	hbyymmincr	9780000000002	9780000000003
+next	hbyymmincr	9780000000000	9780000000001
+next	hbyymmincr	9999999999994	9999999999995
+next	hbyymmincr	0000000000017	0000000000018
+next	hbyymmincr	0	26120001
+next	EAN13	ABC0099	ABC0100
+next	EAN13	99	1007
+next	EAN13	X-1	17
+next	EAN13	ABC	ABD
+next	EAN13	2026-0009	20275
+next	EAN13	X2026-0009	17
+next	EAN13	2026-0009-1	20275
+next	EAN13	2026-99	20275
+next	EAN13	CENTRO26120001	CENTRO26120002
+next	EAN13	26120001	261200027
+next	EAN13	12345	123464
+next	EAN13	9780000000002	9780000000019
+next	EAN13	9780000000000	97800000000019
+next	EAN13	9999999999994	10000000000007
+next	EAN13	0000000000017	0000000000024
+next	EAN13	0	0000001
+auto	none	incremental		1
+auto	none	annual		2026-0001
+auto	none	hbyymmincr		26120001
+auto	none	EAN13		1
+auto	gaps	incremental	0041 41A ABC	42
+auto	gaps	annual	0041 41A ABC	2026-0001
+auto	gaps	hbyymmincr	0041 41A ABC	26120001
+auto	gaps	EAN13	0041 41A ABC	1
+auto	widths	incremental	7 0012 000009	13
+auto	widths	annual	7 0012 000009	2026-0001
+auto	widths	hbyymmincr	7 0012 000009	26120001
+auto	widths	EAN13	7 0012 000009	1
+auto	letters after	incremental	0041 50A	51
+auto	letters after	annual	0041 50A	2026-0001
+auto	letters after	hbyymmincr	0041 50A	26120001
+auto	letters after	EAN13	0041 50A	1
+auto	letters before	incremental	0041 A90	42
+auto	letters before	annual	0041 A90	2026-0001
+auto	letters before	hbyymmincr	0041 A90	26120001
+auto	letters before	EAN13	0041 A90	1
+auto	years	incremental	2025-0099 2026-0007	2027
+auto	years	annual	2025-0099 2026-0007	2026-0008
+auto	years	hbyymmincr	2025-0099 2026-0007	26120001
+auto	years	EAN13	2025-0099 2026-0007	1
+auto	last year	incremental	2025-0099	2026
+auto	last year	annual	2025-0099	2026-0001
+auto	last year	hbyymmincr	2025-0099	26120001
+auto	last year	EAN13	2025-0099	1
+auto	year at 9999	incremental	2026-9999	2027
+auto	year at 9999	annual	2026-9999	2026-10000
+auto	year at 9999	hbyymmincr	2026-9999	26120001
+auto	year at 9999	EAN13	2026-9999	1
+auto	year with letters	incremental	2026-0007 X2026-0050 2026-12A 2026-0009-2	2027
+auto	year with letters	annual	2026-0007 X2026-0050 2026-12A 2026-0009-2	2026-0013
+auto	year with letters	hbyymmincr	2026-0007 X2026-0050 2026-12A 2026-0009-2	26120001
+auto	year with letters	EAN13	2026-0007 X2026-0050 2026-12A 2026-0009-2	1
+auto	months	incremental	CENTRO26120004 NORTE26110009	1
+auto	months	annual	CENTRO26120004 NORTE26110009	2026-0001
+auto	months	hbyymmincr	CENTRO26120004 NORTE26110009	26120005
+auto	months	EAN13	CENTRO26120004 NORTE26110009	1
+auto	month at 9999	incremental	NORTE26129999 NORTE26120001	1
+auto	month at 9999	annual	NORTE26129999 NORTE26120001	2026-0001
+auto	month at 9999	hbyymmincr	NORTE26129999 NORTE26120001	26120001
+auto	month at 9999	EAN13	NORTE26129999 NORTE26120001	1
+auto	month shapes	incremental	26120007 A-26120003 FIC26120002X B2612001	26120008
+auto	month shapes	annual	26120007 A-26120003 FIC26120002X B2612001	2026-0001
+auto	month shapes	hbyymmincr	26120007 A-26120003 FIC26120002X B2612001	26122002
+auto	month shapes	EAN13	26120007 A-26120003 FIC26120002X B2612001	1
+auto	ean	incremental	9780000000002 9780000000000	9780000000003
+auto	ean	annual	9780000000002 9780000000000	2026-0001
+auto	ean	hbyymmincr	9780000000002 9780000000000	26120001
+auto	ean	EAN13	9780000000002 9780000000000	9780000000019
+auto	ean invalid	incremental	9780000000002 9780000000009	9780000000010
+auto	ean invalid	annual	9780000000002 9780000000009	2026-0001
+auto	ean invalid	hbyymmincr	9780000000002 9780000000009	26120001
+auto	ean invalid	EAN13	9780000000002 9780000000009	9780000000010
+auto	ean longer	incremental	97800000000020 123	97800000000021
+auto	ean longer	annual	97800000000020 123	2026-0001
+auto	ean longer	hbyymmincr	97800000000020 123	26120001
+auto	ean longer	EAN13	97800000000020 123	1
+copies	branch typed	hbyymmincr	X26120001	3	
+copy	branch typed	X26120001
+copy	branch typed	FICB26120002
+copy	branch typed	FICB26120003
+copies	branch start taken	hbyymmincr	FICB26120001	2	FICB26120001
+copy	branch start taken	26120002
+copy	branch start taken	FICB26120003
+copies	branch one taken	hbyymmincr	FICB26120010	3	FICB26120011
+copy	branch one taken	FICB26120010
+copy	branch one taken	FICB26120012
+copy	branch one taken	FICB26120013
+copies	annual typed	annual	X2026-0009	3	2026-0011
+copy	annual typed	X2026-0009
+copy	annual typed	2026-0010
+copy	annual typed	2026-0012
+copies	annual no number	annual	ABC0099	2	
+error	annual no number	no_next_barcode
+copies	ean typed	EAN13	9780000000002	2	
+copy	ean typed	9780000000002
+copy	ean typed	9780000000019
+copies	ean invalid	EAN13	9780000000000	2	
+copy	ean invalid	9780000000000
+copy	ean invalid	97800000000019

@@ -8,6 +8,7 @@
   <a class="vendors-add" href="/equipe/aquisicao/fornecedores/novo">{{ t.get("vendors-add") }}</a>
 </div>
 <p class="form-hint">{{ t.get("vendors-hint") }}</p>
+<p class="vendors-more"><a href="/equipe/aquisicao/formas-de-pagamento">{{ t.get("payment-methods-title") }}</a></p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {% if none %}
 <p class="currency-empty">{{ t.get("vendors-empty") }}</p>
@@ -34,7 +35,7 @@
   <tbody>
   {% for row in rows %}
   <tr{% if !row.active %} class="vendor-inactive"{% endif %}>
-    <th scope="row"><a class="currency-link vendor-name" href="{{ row.href }}">{{ row.name }}</a></th>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.href }}">{{ row.name }}</a>{% if !row.other_names.is_empty() %}<span class="vendor-other-names">{{ row.other_names }}</span>{% endif %}</th>
     <td>{% if row.active %}<span class="currency-state state-active">{{ t.get("vendors-active") }}</span>{% else %}<span class="currency-state state-archived">{{ t.get("vendors-inactive") }}</span>{% endif %}</td>
     <td class="vendor-contact-count">{{ row.contacts }}</td>
   </tr>

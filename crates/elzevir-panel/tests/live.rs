@@ -75,6 +75,43 @@ fn connected() -> Panel {
 }
 
 #[test]
+fn local_catalog_check_never_claims_tls_or_uses_the_release_status() {
+    use elzevir_panel::CheckResult;
+    let mut panel = connected();
+    for (result, en, pt) in [
+        (
+            CheckResult::NotRun,
+            "Local HTTP not tested",
+            "HTTP local sem teste",
+        ),
+        (
+            CheckResult::Ok,
+            "Local HTTP verified",
+            "HTTP local verificado",
+        ),
+        (
+            CheckResult::Failed,
+            "Local HTTP failed",
+            "Falha no HTTP local",
+        ),
+    ] {
+        if let Mode::Live(live) = &mut panel.mode {
+            live.snapshot.as_mut().unwrap().addresses.catalog_test = result;
+        }
+        for (lang, expected) in [("en", en), ("pt-BR", pt)] {
+            for (width, height) in [(80, 24), (160, 45)] {
+                let display = sized_screen(&panel, lang, width, height);
+                assert!(
+                    display.lines().take(12).any(|line| line.contains(expected)),
+                    "{display}"
+                );
+                assert!(!display.contains("HTTPS"), "{display}");
+            }
+        }
+    }
+}
+
+#[test]
 fn live_dashboard_is_translated_and_separates_configured_and_observed() {
     let panel = connected();
     insta::assert_snapshot!(screen(&panel, "en"));
@@ -1197,13 +1234,54 @@ fn webdav_retry_is_visible_after_interruption_even_with_an_older_receipt() {
 }
 
 #[test]
+fn compact_webdav_review_identifies_the_file_and_warns_about_plaintext() {
+    use elzevir_panel::{BackupFormat, BackupPage, CloudOperation, Form, Operation};
+    let mut panel = interrupted_upload();
+    panel.backups.page = BackupPage::Result;
+    let id = "a".repeat(32);
+    for format in [BackupFormat::Zstandard, BackupFormat::Age] {
+        panel.form = Some(Form::new(Operation::Cloud(CloudOperation::StoreObject {
+            id: id.clone(),
+            format,
+            destination: "Library".into(),
+            binding: "first".into(),
+        })));
+        if let Mode::Live(state) = &mut panel.mode {
+            state.snapshot.as_mut().unwrap().operations.artifacts[0].format = format;
+        }
+        for (lang, warning) in [("en", "Unencrypted"), ("pt-BR", "Sem criptografia")] {
+            let m = Messages::new(lang).unwrap();
+            let screen = sized_screen(&panel, lang, 80, 24);
+            assert!(screen.contains(&format.filename(&id)), "{screen}");
+            assert!(screen.contains("Library"), "{screen}");
+            assert_eq!(
+                screen.contains(warning),
+                format == BackupFormat::Zstandard,
+                "{screen}"
+            );
+            for key in [
+                "storage-review",
+                "storage-parts",
+                "desk-confirm",
+                "desk-cancel",
+            ] {
+                assert!(screen.contains(&m.get(key)), "{screen}");
+            }
+        }
+    }
+}
+
+#[test]
 fn stale_webdav_retry_cannot_send_to_a_different_folder_or_a_busy_worker() {
-    for change in ["folder", "busy", "missing", "failed", "offline", "large"] {
+    for change in [
+        "folder", "format", "busy", "missing", "failed", "offline", "large",
+    ] {
         let mut panel = interrupted_upload();
         panel.backups.page = elzevir_panel::BackupPage::Result;
         panel.form = Some(elzevir_panel::Form::new(elzevir_panel::Operation::Cloud(
             elzevir_panel::CloudOperation::StoreObject {
                 id: "a".repeat(32),
+                format: elzevir_panel::BackupFormat::Zstandard,
                 destination: "Library".into(),
                 binding: "first".into(),
             },
@@ -1213,6 +1291,7 @@ fn stale_webdav_retry_cannot_send_to_a_different_folder_or_a_busy_worker() {
             let ops = &mut snapshot.operations;
             match change {
                 "folder" => ops.object_destination = Some(("Library".into(), "second".into())),
+                "format" => ops.artifacts[0].format = elzevir_panel::BackupFormat::Age,
                 "busy" => ops.jobs[0].state = "op-running",
                 "failed" => ops.artifacts[0].recheck = Some("op-failed"),
                 "offline" => snapshot.status = ServerStatus::Stopped,
@@ -1280,6 +1359,48 @@ fn a_reopened_panel_keeps_download_history_separate_from_uploads() {
     };
     show("op-interrupted", "storage-download-interrupted");
     show("op-completed", "storage-download-completed");
+}
+
+#[test]
+fn recovery_explains_space_before_confirming_in_a_compact_terminal() {
+    use elzevir_panel::{CloudOperation, Form, Operation};
+    let mut panel = interrupted_upload();
+    panel.backups.page = elzevir_panel::BackupPage::Restore;
+    let id = "a".repeat(32);
+    let destination = format!(
+        "Library · https://example.invalid/{}/backups",
+        "a".repeat(65)
+    );
+    panel.form = Some(Form::new(Operation::Cloud(CloudOperation::RecoverObject {
+        id: id.clone(),
+        destination,
+        binding: "first".into(),
+        folder: String::new(),
+    })));
+    for lang in ["en", "pt-BR"] {
+        let messages = Messages::new(lang).unwrap();
+        let space = if cfg!(windows) {
+            "storage-space-windows"
+        } else {
+            "storage-space"
+        };
+        for height in [18, 24] {
+            let screen = sized_screen(&panel, lang, 80, height);
+            for key in [
+                space,
+                "storage-recovery-help",
+                "storage-browse",
+                "desk-confirm",
+                "desk-cancel",
+            ] {
+                assert!(screen.contains(&messages.get(key)), "{key}: {screen}");
+            }
+            assert!(
+                screen.contains("/backups") && screen.contains(&id),
+                "{screen}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -1389,6 +1510,87 @@ fn compact_restore_shows_the_full_receipt_id_and_time() {
                 .any(|line| line.contains(at) && line.contains(id)),
             "{rendered}"
         );
+    }
+}
+
+#[test]
+fn uncertain_or_interrupted_download_guides_the_operator_even_after_reopening() {
+    for (state, en, pt) in [
+        (
+            "op-interrupted",
+            "Ignore .partial",
+            "Ignore arquivos .partial",
+        ),
+        (
+            "storage-publication-uncertain",
+            "Check the folder",
+            "Confira a pasta",
+        ),
+    ] {
+        let mut panel = interrupted_upload();
+        panel.backups.page = elzevir_panel::BackupPage::Restore;
+        for reopened in [false, true] {
+            if let Mode::Live(live) = &mut panel.mode {
+                let ops = &mut live.snapshot.as_mut().unwrap().operations;
+                let archive = "a".repeat(32);
+                let job = "b".repeat(32);
+                ops.jobs = vec![elzevir_panel::Job {
+                    id: job.clone(),
+                    action: "dav-download",
+                    phase: None,
+                    at: "2026-01-01 08:05 UTC".into(),
+                    state: if state == "op-interrupted" {
+                        state
+                    } else {
+                        "op-failed"
+                    },
+                }];
+                ops.webdav_recoveries = vec![elzevir_panel::WebdavAttempt {
+                    job,
+                    archive: archive.clone(),
+                    state,
+                }];
+                ops.recovery_result = (!reopened).then(|| elzevir_panel::WebdavRecovery {
+                    archive: archive.clone(),
+                    path: format!("C:/Biblioteca São João/elzevir-{archive}.elzevir.zst"),
+                    state,
+                    retry: Some(elzevir_panel::CloudOperation::RecoverObject {
+                        id: archive,
+                        destination: "Library".into(),
+                        binding: "first".into(),
+                        folder: "C:/Biblioteca São João".into(),
+                    }),
+                });
+            }
+            for (lang, hint) in [("en", en), ("pt-BR", pt)] {
+                let m = Messages::new(lang).unwrap();
+                for (width, height) in [(80, 24), (120, 30), (160, 45)] {
+                    panel.backups.page = elzevir_panel::BackupPage::History;
+                    let history = sized_screen(&panel, lang, width, height);
+                    let summary = if state == "op-interrupted" {
+                        state
+                    } else {
+                        "dav-unconfirmed"
+                    };
+                    assert!(
+                        history
+                            .lines()
+                            .any(|row| row.contains(&m.get(summary)) && row.contains("aaaaaa")),
+                        "{history}"
+                    );
+                    panel.backups.page = elzevir_panel::BackupPage::Restore;
+                    let screen = sized_screen(&panel, lang, width, height);
+                    assert!(screen.contains(hint), "{screen}");
+                    assert!(!screen.contains(&m.get("storage-open-recovered")));
+                    let retry = if reopened {
+                        "storage-download-again"
+                    } else {
+                        "storage-review-retry"
+                    };
+                    assert!(screen.contains(&m.get(retry)), "{screen}");
+                }
+            }
+        }
     }
 }
 

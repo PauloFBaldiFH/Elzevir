@@ -3,10 +3,11 @@
 
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::Period;
 use elzevir_app::reports::catalog::{CirculationGroup, CirculationGrouping, CirculationRow};
+use elzevir_app::reports::{BranchScope, CirculationLine, PatronsLine, Period};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
+use jiff::civil::Date;
 use rusqlite::{Connection, Result, params};
 
 pub(super) fn branches(db: &Connection, operator: StaffId) -> Result<Vec<(BranchId, String)>> {
@@ -24,6 +25,50 @@ pub(super) fn branches(db: &Connection, operator: StaffId) -> Result<Vec<(Branch
 }
 
 /// The caller owns this dedicated reader. Its deadline cannot affect pooled reads.
+fn at_scope<T>(
+    db: &mut Connection,
+    operator: StaffId,
+    scope: BranchScope,
+    read: impl FnOnce(&Connection) -> Result<T>,
+) -> Result<Option<T>> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    db.progress_handler(4096, Some(move || Instant::now() >= deadline))?;
+    let tx = db.transaction()?;
+    let assigned = branches(&tx, operator)?;
+    let allowed = match scope {
+        BranchScope::One(branch) => assigned.iter().any(|(id, _)| *id == branch),
+        BranchScope::Assigned => !assigned.is_empty(),
+    };
+    if !allowed {
+        return Ok(None);
+    }
+    read(&tx).map(Some)
+}
+
+pub(super) fn patron_totals(
+    db: &mut Connection,
+    operator: StaffId,
+    scope: BranchScope,
+    since: Date,
+) -> Result<Option<Vec<PatronsLine>>> {
+    at_scope(db, operator, scope, |tx| {
+        super::patron_lines(tx, since, Some((operator, scope)))
+    })
+}
+
+pub(super) fn comparison(
+    db: &mut Connection,
+    operator: StaffId,
+    period: Period,
+) -> Result<Option<Vec<CirculationLine>>> {
+    if !period.fits_studio_circulation() {
+        return Ok(None);
+    }
+    at_scope(db, operator, BranchScope::Assigned, |tx| {
+        super::circulation_lines(tx, period, Some((operator, BranchScope::Assigned)))
+    })
+}
+
 pub(super) fn totals(
     db: &mut Connection,
     operator: StaffId,
@@ -34,28 +79,26 @@ pub(super) fn totals(
     if !period.fits_studio_circulation() {
         return Ok(None);
     }
-    let deadline = Instant::now() + Duration::from_secs(5);
-    db.progress_handler(4096, Some(move || Instant::now() >= deadline))?;
-    let tx = db.transaction()?;
-    if !branches(&tx, operator)?.iter().any(|(id, _)| *id == branch) {
-        return Ok(None);
-    }
-    match grouping {
-        CirculationGrouping::Day => daily(&tx, branch, period).map(Some),
-        CirculationGrouping::Category => {
-            let lines = super::category_lines(&tx, period, Some(branch))?;
-            Ok(Some(
-                lines
-                    .into_iter()
-                    .map(|line| CirculationRow {
-                        group: CirculationGroup::Category(line.category),
-                        checkouts: line.checkouts,
-                        returns: line.returns,
-                    })
-                    .collect(),
-            ))
-        }
-    }
+    at_scope(
+        db,
+        operator,
+        BranchScope::One(branch),
+        |tx| match grouping {
+            CirculationGrouping::Day => daily(tx, branch, period),
+            CirculationGrouping::Category => Ok(super::circulation_lines(
+                tx,
+                period,
+                Some((operator, BranchScope::One(branch))),
+            )?
+            .into_iter()
+            .map(|line| CirculationRow {
+                group: CirculationGroup::Category(line.category),
+                checkouts: line.checkouts,
+                returns: line.returns,
+            })
+            .collect()),
+        },
+    )
 }
 
 fn daily(tx: &Connection, branch: BranchId, period: Period) -> Result<Vec<CirculationRow>> {
@@ -93,6 +136,7 @@ fn daily(tx: &Connection, branch: BranchId, period: Period) -> Result<Vec<Circul
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_app::reports::PatronGroup;
     use jiff::civil::date;
 
     fn fixture() -> Connection {
@@ -104,13 +148,13 @@ mod tests {
              CREATE TABLE report_branch_grants(staff_id,branch_id);
              CREATE TABLE loans(branch_id,issued_at,patron_id);
              CREATE TABLE returned_loans(branch_id,issued_at,return_branch_id,returned_at,category_id);
-             CREATE TABLE patrons(id,category_id);
+             CREATE TABLE patrons(id,category_id,branch_id,last_issued_on,anonymized_at);
              CREATE TABLE patron_categories(id,name);
              CREATE TABLE local_uses(branch_id,used_at);
              INSERT INTO branches VALUES (1,'East'),(2,'West');
              INSERT INTO staff_permissions VALUES (7,'staff_interface'),(7,'report_studio'),(7,'circulation');
              INSERT INTO report_branch_grants VALUES (7,1),(8,2);
-             INSERT INTO patrons VALUES (4,6);
+             INSERT INTO patrons VALUES (4,6,1,'2024-03-02',NULL);
              INSERT INTO patron_categories VALUES (6,'Adult');
              INSERT INTO loans VALUES (1,'2024-02-29T23:10:00-03:00',4),(1,'2024-03-02T01:00:00+03:00',4);
              INSERT INTO returned_loans VALUES
@@ -163,7 +207,7 @@ mod tests {
                 returns: 1
             }]
         );
-        let fixed = super::super::category_lines(&db, period, None).unwrap();
+        let fixed = super::super::circulation_lines(&db, period, None).unwrap();
         let daily = east.iter().chain(&west);
         assert_eq!(
             daily.clone().map(|d| d.checkouts).sum::<u64>(),
@@ -174,6 +218,56 @@ mod tests {
             fixed.iter().map(|d| d.returns).sum::<u64>()
         );
         assert_eq!(fixed.iter().map(|d| d.local_uses).sum::<u64>(), 1);
+    }
+
+    #[test]
+    fn comparison_counts_events_at_their_assigned_desks_including_repeated_local_uses() {
+        let mut db = fixture();
+        let period = Period::new(date(2024, 2, 29), date(2024, 3, 1)).unwrap();
+        let run = |db: &mut Connection| comparison(db, StaffId(7), period).unwrap();
+        db.execute_batch(
+            "INSERT INTO branches VALUES (3,'Empty'),(4,'Hidden');
+             INSERT INTO report_branch_grants VALUES (7,3);
+             INSERT INTO returned_loans VALUES
+               (4,'2024-02-29',1,'2024-03-01',NULL),
+               (1,'2024-03-01',4,'2024-03-01',6);
+             INSERT INTO local_uses VALUES
+               (1,'2024-02-29T12:00:00Z'),(2,'2024-03-01T23:59:00-03:00'),
+               (2,'2024-03-02T00:00:00+03:00'),(4,'2024-03-01');",
+        )
+        .unwrap();
+        let row = |id, name: &str, checkouts, returns, local_uses| CirculationLine {
+            branch_id: BranchId(id),
+            branch: name.into(),
+            category: None,
+            checkouts,
+            returns,
+            local_uses,
+        };
+        let east = row(1, "East", 3, 2, 2);
+        let empty = row(3, "Empty", 0, 0, 0);
+        assert_eq!(run(&mut db).unwrap(), [east.clone(), empty.clone()]);
+        db.execute("INSERT INTO report_branch_grants VALUES (7,2)", [])
+            .unwrap();
+        let rows = run(&mut db).unwrap();
+        assert_eq!(rows, [east, empty, row(2, "West", 0, 1, 1)]);
+        let fixed = super::super::circulation_lines(&db, period, None).unwrap();
+        for line in rows {
+            let detail = fixed
+                .iter()
+                .filter(|other| other.branch_id == line.branch_id);
+            assert_eq!(
+                line.checkouts,
+                detail.clone().map(|d| d.checkouts).sum::<u64>()
+            );
+            assert_eq!(line.returns, detail.clone().map(|d| d.returns).sum::<u64>());
+            assert_eq!(line.local_uses, detail.map(|d| d.local_uses).sum::<u64>());
+        }
+        let long = Period::new(date(2024, 1, 1), date(2025, 1, 1)).unwrap();
+        assert!(comparison(&mut db, StaffId(7), long).unwrap().is_none());
+        db.execute("DELETE FROM report_branch_grants WHERE staff_id=7", [])
+            .unwrap();
+        assert!(run(&mut db).is_none());
     }
 
     #[test]
@@ -221,6 +315,101 @@ mod tests {
             [row(Some("Student"), 2, 0), row(None, 1, 1)]
         );
         assert_eq!(run(&mut db, 2).unwrap(), [row(None, 0, 1)]);
+    }
+
+    #[test]
+    fn patron_counts_follow_current_home_and_exclude_anonymized_registrations() {
+        let mut db = fixture();
+        let mut other = fixture();
+        let since = date(2024, 3, 2);
+        let run = |db: &mut Connection, branch, day| {
+            patron_totals(db, StaffId(7), BranchScope::One(BranchId(branch)), day).unwrap()
+        };
+        db.execute_batch(
+            "INSERT INTO patron_categories VALUES (7,'Student');
+             INSERT INTO patrons VALUES
+              (5,6,1,NULL,NULL),
+              (6,7,1,'2024-03-01',NULL),
+              (7,7,1,'2024-03-02','2024-03-03'),
+              (8,6,2,'2024-03-03',NULL);",
+        )
+        .unwrap();
+        // Two open loans for patron 4 still contribute just one active registration.
+        let rows = run(&mut db, 1, since).unwrap();
+        let row = |category: &str, patrons, active| PatronsLine {
+            branch: "East".into(),
+            group: PatronGroup::Category(category.into()),
+            patrons,
+            active,
+        };
+        assert_eq!(rows, [row("Adult", 2, 1), row("Student", 1, 0)]);
+        let fixed = super::super::patron_lines(&db, since, None).unwrap();
+        assert_eq!(fixed.len(), 3);
+        assert_eq!(rows, fixed[..2]);
+        assert!(run(&mut db, 2, since).is_none());
+        assert_eq!(run(&mut other, 1, since).unwrap(), [row("Adult", 1, 1)]);
+        db.execute_batch(
+            "UPDATE patrons SET branch_id=2 WHERE id=4;
+             UPDATE patrons SET category_id=7 WHERE id=5;",
+        )
+        .unwrap();
+        assert_eq!(
+            run(&mut db, 1, date(2024, 3, 1)).unwrap(),
+            [row("Student", 2, 1)]
+        );
+        db.execute("INSERT INTO disabled_staff VALUES (7)", [])
+            .unwrap();
+        assert!(run(&mut db, 1, since).is_none());
+    }
+
+    #[test]
+    fn comparison_includes_empty_assigned_homes_and_reconciles_with_categories() {
+        let mut db = fixture();
+        let since = date(2024, 3, 2);
+        let compare = |db: &mut Connection| {
+            patron_totals(db, StaffId(7), BranchScope::Assigned, since).unwrap()
+        };
+        db.execute_batch(
+            "INSERT INTO branches VALUES (3,'Hidden');
+             INSERT INTO report_branch_grants VALUES (7,2);
+             INSERT INTO patron_categories VALUES (7,'Student');
+             INSERT INTO patrons VALUES
+               (5,7,1,NULL,NULL),
+               (6,7,1,'2024-03-02',NULL),
+               (7,7,2,'2024-03-02','2024-03-03'),
+               (8,6,3,'2024-03-03',NULL);",
+        )
+        .unwrap();
+        let row = |id, name: &str, patrons, active| PatronsLine {
+            branch: name.to_owned(),
+            group: PatronGroup::Home(BranchId(id)),
+            patrons,
+            active,
+        };
+        let rows = compare(&mut db).unwrap();
+        assert_eq!(rows, [row(1, "East", 3, 2), row(2, "West", 0, 0)]);
+        for line in rows {
+            let PatronGroup::Home(id) = line.group else {
+                panic!("expected a home branch")
+            };
+            let detail = patron_totals(&mut db, StaffId(7), BranchScope::One(id), since)
+                .unwrap()
+                .unwrap();
+            assert_eq!(line.patrons, detail.iter().map(|r| r.patrons).sum::<u64>());
+            assert_eq!(line.active, detail.iter().map(|r| r.active).sum::<u64>());
+        }
+        db.execute("UPDATE patrons SET branch_id=2 WHERE id=4", [])
+            .unwrap();
+        assert_eq!(
+            compare(&mut db).unwrap(),
+            [row(1, "East", 2, 1), row(2, "West", 1, 1)]
+        );
+        db.execute("DELETE FROM report_branch_grants WHERE branch_id=1", [])
+            .unwrap();
+        assert_eq!(compare(&mut db).unwrap(), [row(2, "West", 1, 1)]);
+        db.execute("DELETE FROM report_branch_grants WHERE staff_id=7", [])
+            .unwrap();
+        assert!(compare(&mut db).is_none());
     }
 
     #[test]

@@ -176,7 +176,10 @@ fn delete(
         Some(_) => {
             let in_use = connection
                 .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM suggestion_costs WHERE currency = ?1)",
+                    "SELECT EXISTS(SELECT 1 FROM suggestion_costs WHERE currency = ?1)
+                         OR EXISTS(SELECT 1 FROM vendor_purchasing
+                             WHERE list_currency = ?1 OR invoice_currency = ?1)
+                         OR EXISTS(SELECT 1 FROM order_lines WHERE currency = ?1)",
                     [code.as_str()],
                     |row| row.get::<_, bool>(0),
                 )

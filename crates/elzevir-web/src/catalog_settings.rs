@@ -64,7 +64,7 @@ fn open(
     Ok((session, store))
 }
 
-const fn label_key(format: AutoBarcode) -> &'static str {
+pub(crate) const fn label_key(format: AutoBarcode) -> &'static str {
     match format {
         AutoBarcode::Off => "barcode-format-off",
         AutoBarcode::Incremental => "barcode-format-incremental",

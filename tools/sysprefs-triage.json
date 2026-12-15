@@ -14,8 +14,9 @@
       "nota": "Decide in the fines and payments spec (Phase 3)."
     },
     "AcqCreateItem": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] create_items",
+      "nota": "See docs/specs/acquisitions/orders.md, item 3."
     },
     "AcqEnableFiles": {
       "destino": "fora-v1",
@@ -589,8 +590,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "CalculateFundValuesIncludingTax": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] fund_values_include_tax",
+      "nota": "See docs/specs/acquisitions/budgets.md, item 19."
     },
     "CalendarFirstDayOfWeek": {
       "destino": "config",
@@ -2513,8 +2515,9 @@
       "nota": "Acquisitions are outside v1."
     },
     "OrderPriceRounding": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] price_rounding",
+      "nota": "See docs/specs/acquisitions/budgets.md, item 19."
     },
     "OverDriveAuthName": {
       "destino": "fora-v1",
@@ -2848,8 +2851,9 @@
       "nota": "Koha default (off): a renewal at the desk sends no notice (message-preferences.md, item 12)."
     },
     "RenewSerialAddsSuggestion": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] renewal_adds_suggestion",
+      "nota": "See docs/specs/serials/renewal-and-expiry.md, item 10."
     },
     "RentalFeesCheckoutConfirmation": {
       "destino": "revisar",

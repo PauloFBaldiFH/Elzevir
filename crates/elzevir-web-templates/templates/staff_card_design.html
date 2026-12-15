@@ -143,6 +143,25 @@
                 <input type="checkbox" name="element-{{ element.index }}-number" value="1"{% if element.number %} checked{% endif %}>
                 <span>{{ t.get("card-design-number") }}</span>
               </label>
+            {% elif element.kind == "qr" %}
+              {% call typed(t.get("card-design-qr-size"), element.qr_size, "decimal", 12) %}{% endcall %}
+            </div>
+            <p class="print-hint">{{ t.get("card-design-qr-hint") }}</p>
+            <div class="label-element-parts">
+            {% for slot in element.parts %}
+              <div class="label-part">
+                <label class="currency-field">
+                  <span>{{ t.get_numbers("label-design-part-number", [("number", loop.index as u64)]) }}</span>
+                  <select name="{{ slot.name }}">
+                    {% for choice in slot.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label class="currency-field label-part-text">
+                  <span>{{ t.get("label-design-fixed-text") }}</span>
+                  <input type="text" name="{{ slot.text_name }}" value="{{ slot.text }}" maxlength="200">
+                </label>
+              </div>
+            {% endfor %}
             {% else %}
               <label class="currency-field">
                 <span>{{ t.get("card-design-image") }}</span>
@@ -200,11 +219,13 @@
     <button type="submit" class="quiet" name="action" value="preview" formnovalidate>{{ t.get("print-sheets-preview-update") }}</button>
   </div>
   {% if let Some(note) = form.preview_note %}<p class="print-hint">{{ note }}</p>{% endif %}
-  <div class="print-preview-drawing label-design-drawing card-design-drawing">
+  <p class="print-hint" id="card-drag-hint" hidden>{{ t.get("card-design-drag-hint") }}</p>
+  <div class="print-preview-drawing label-design-drawing card-design-drawing" data-separator="{{ t.get("money-decimal-separator") }}" data-name="{{ t.get_texts("card-design-drag-name", [("element", "{element}"), ("part", "{part}")]) }}" data-at="{{ t.get_texts("card-design-drag-at", [("across", "{across}"), ("down", "{down}")]) }}">
   {% match form.preview %}
   {% when Some(svg) %}{{ svg|safe }}
   {% when None %}<p class="currency-empty">{{ t.get("print-sheets-preview-invalid") }}</p>
   {% endmatch %}
+  {% if let Some(handles) = form.handles %}<div class="card-drag-data" hidden data-page="{{ handles.page }}" data-card="{{ handles.card }}" data-elements="{{ handles.elements }}"></div>{% endif %}
   </div>
   {% for warning in form.warnings %}<p class="print-warning" role="status">{{ warning }}</p>{% endfor %}
 </section>

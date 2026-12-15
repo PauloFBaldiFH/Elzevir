@@ -5,7 +5,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::label_design::{Face, Measure, NoSuchPosition, PlannedLine};
+use crate::label_design::{Face, Measure, NoSuchPosition, PlannedLine, share};
 use crate::print_sheet::{Adjustment, Sheet, SheetDraft};
 use crate::symbology::SymbolRefusal;
 
@@ -561,6 +561,11 @@ proptest! {
             CardElement::Text(text(CardPart::FullName, 8, position)),
             CardElement::Barcode(BarcodeElement { position, ..barcode() }),
             CardElement::Image(ImageElement { position, image: 7, height: mm(3) }),
+            CardElement::Qr(QrElement {
+                position,
+                parts: vec![CardPart::CardNumber],
+                size: mm(10),
+            }),
         ];
         let plan = planned(&design(elements), start, &[patron("1")]);
         let card = plan.cards.first().unwrap();
@@ -570,6 +575,7 @@ proptest! {
                 Drawn::Line(line) => (line.x, line.baseline),
                 Drawn::Barcode(barcode) => (barcode.x, barcode.top),
                 Drawn::Image(image) => (image.x, image.y),
+                Drawn::Qr(qr) => (qr.x, qr.y),
             };
             prop_assert_eq!(x.micrometres() - left, across);
             prop_assert_eq!(y.micrometres() - top, down);
@@ -798,4 +804,275 @@ proptest! {
         let sheets = (usize::from(start) - 1 + count).div_ceil(4);
         prop_assert_eq!(plan.pages, if count == 0 { 0 } else { sheets * 2 });
     }
+}
+
+fn qr(parts: Vec<CardPart>, size: i64, across: i64, down: i64) -> QrElement {
+    QrElement {
+        position: Position::micrometres(across, down),
+        parts,
+        size: Length::from_micrometres(size),
+    }
+}
+
+fn qrs(card: &PlannedCard) -> Vec<&PlannedQr> {
+    card.drawn
+        .iter()
+        .filter_map(|drawn| match drawn {
+            Drawn::Qr(qr) => Some(qr),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_qr_code_takes_the_smallest_version_at_level_m() {
+    // Version 3 (29 modules) holds 42 bytes at level M, version 10 (57) holds 213.
+    let address = qr_symbol("https://biblioteca.exemplo.org/entrar").unwrap();
+    assert_eq!(address.side, 29);
+    assert_eq!(address.dark.len(), 29 * 29);
+    assert_eq!(qr_symbol(&"a".repeat(213)).unwrap().side, 57);
+    assert_eq!(qr_symbol(&"a".repeat(214)).unwrap().side, 61);
+    // UTF-8 counts bytes: 106 two-byte letters fit version 10, 107 do not.
+    assert_eq!(qr_symbol(&"é".repeat(106)).unwrap().side, 57);
+    assert_eq!(qr_symbol(&"é".repeat(107)).unwrap().side, 61);
+    assert_eq!(qr_symbol(""), Err(QrRefusal::Empty));
+    assert_eq!(qr_symbol(&"a".repeat(2_332)), Err(QrRefusal::TooLong));
+    // The finder pattern's top row is dark from the top-left corner for 7 modules.
+    assert_eq!(address.runs().first(), Some(&(0, 0, 7)));
+}
+
+#[test]
+fn a_qr_codes_rules_are_checked() {
+    let address = CardPart::FixedText("https://biblioteca.exemplo.org/entrar?c=".to_owned());
+    let good = qr(
+        vec![address.clone(), CardPart::CardNumber],
+        20_000,
+        3_000,
+        3_000,
+    );
+    assert!(
+        design(vec![CardElement::Qr(good.clone())])
+            .refusals()
+            .is_empty()
+    );
+    let cases = [
+        (
+            qr(vec![CardPart::FullName], 20_000, 0, 0),
+            CardRefusal::QrPart { element: 0 },
+        ),
+        (
+            qr(Vec::new(), 20_000, 0, 0),
+            CardRefusal::NoParts { element: 0 },
+        ),
+        (
+            qr(vec![CardPart::CardNumber; 4], 20_000, 0, 0),
+            CardRefusal::TooManyParts { element: 0 },
+        ),
+        (
+            qr(vec![CardPart::FixedText(" ".to_owned())], 20_000, 0, 0),
+            CardRefusal::FixedText { element: 0 },
+        ),
+        (
+            // Two fixed texts of 101 characters are 202 together.
+            qr(vec![CardPart::FixedText("x".repeat(101)); 2], 20_000, 0, 0),
+            CardRefusal::FixedText { element: 0 },
+        ),
+        (
+            qr(vec![CardPart::CardNumber], 9_999, 0, 0),
+            CardRefusal::QrSize { element: 0 },
+        ),
+        (
+            qr(vec![CardPart::CardNumber], 100_001, 0, 0),
+            CardRefusal::QrSize { element: 0 },
+        ),
+        (
+            qr(vec![CardPart::CardNumber], 20_000, -1, 0),
+            CardRefusal::Length { element: 0 },
+        ),
+    ];
+    for (element, refusal) in cases {
+        let refusals = design(vec![CardElement::Qr(element.clone())]).refusals();
+        assert_eq!(refusals, [refusal], "{element:?}");
+    }
+    let three = design(vec![CardElement::Qr(good); 3]);
+    assert_eq!(
+        three.refusals(),
+        [CardRefusal::TooManyOfKind {
+            kind: ElementKind::Qr
+        }]
+    );
+    assert_eq!(three.count(ElementKind::Qr), 3);
+}
+
+#[test]
+fn a_qr_code_is_placed_with_its_quiet_zone() {
+    let address = CardPart::FixedText("https://biblioteca.exemplo.org/entrar?c=".to_owned());
+    let element = qr(vec![address, CardPart::CardNumber], 30_000, 45_000, 5_000);
+    let plan = planned(
+        &design(vec![CardElement::Qr(element)]),
+        1,
+        &[patron("900001")],
+    );
+    assert!(plan.warnings.is_empty(), "{:?}", plan.warnings);
+    let placed = qrs(&plan.cards[0]);
+    let [placed] = placed.as_slice() else {
+        panic!("{placed:?}");
+    };
+    assert_eq!(
+        placed.text,
+        "https://biblioteca.exemplo.org/entrar?c=900001"
+    );
+    // The first card is 10 mm from the page's corner.
+    assert_eq!((placed.x, placed.y), (mm(55), mm(15)));
+    assert_eq!(placed.size, mm(30));
+    // 46 bytes take version 4 (33 modules) at level M, with 4 modules of quiet zone each
+    // side; the dark modules start inside it.
+    assert_eq!(placed.modules, 41);
+    assert_eq!(placed.runs.first(), Some(&(4, 4, 7)));
+    assert!(
+        placed
+            .runs
+            .iter()
+            .all(|(row, column, length)| *row >= 4 && *row < 37 && column + length <= 37)
+    );
+}
+
+#[test]
+fn a_small_qr_code_warns_and_an_empty_one_prints_nothing() {
+    let small = qr(
+        vec![CardPart::FixedText("x".repeat(200))],
+        10_000,
+        3_000,
+        3_000,
+    );
+    let plan = planned(&design(vec![CardElement::Qr(small)]), 1, &[patron("1")]);
+    // Version 10 is 57 modules and 65 with the quiet zone: 0.154 mm a module.
+    assert_eq!(plan.warnings, [CardWarning::NarrowModules]);
+    let number = qr(vec![CardPart::CardNumber], 20_000, 3_000, 3_000);
+    let plan = planned(
+        &design(vec![CardElement::Qr(number)]),
+        1,
+        &[patron(""), patron("2")],
+    );
+    assert_eq!(
+        plan.warnings,
+        [CardWarning::Qr {
+            card: 0,
+            back: false,
+            refusal: QrRefusal::Empty
+        }]
+    );
+    assert!(qrs(&plan.cards[0]).is_empty());
+    assert_eq!(qrs(&plan.cards[1]).len(), 1);
+}
+
+#[test]
+fn a_qr_code_wholly_outside_the_card_is_reported() {
+    let away = qr(vec![CardPart::CardNumber], 20_000, 80_000, 0);
+    let plan = planned(&design(vec![CardElement::Qr(away)]), 1, &[patron("1")]);
+    assert_eq!(
+        plan.warnings,
+        [CardWarning::Outside {
+            back: false,
+            element: 0
+        }]
+    );
+}
+
+#[test]
+fn a_design_with_a_qr_code_reads_back_from_json() {
+    let element = CardElement::Qr(qr(
+        vec![
+            CardPart::FixedText("Entrar: ".to_owned()),
+            CardPart::CardNumber,
+        ],
+        25_000,
+        2_000,
+        2_000,
+    ));
+    let written = serde_json::to_string(&design(vec![element.clone()])).unwrap();
+    let read: CardDesign = serde_json::from_str(&written).unwrap();
+    assert_eq!(read.elements, [element]);
+}
+
+proptest! {
+    #[test]
+    fn a_qr_codes_runs_are_its_dark_modules(text in "\\PC{1,120}") {
+        let symbol = qr_symbol(&text).unwrap();
+        let side = usize::try_from(symbol.side).unwrap();
+        let mut dark = vec![false; side * side];
+        for (row, column, length) in symbol.runs() {
+            for column in column..column + length {
+                let at = usize::try_from(row).unwrap() * side + usize::try_from(column).unwrap();
+                prop_assert!(!dark[at]);
+                dark[at] = true;
+            }
+        }
+        prop_assert_eq!(dark, symbol.dark);
+    }
+}
+
+#[test]
+fn footprints_give_each_element_its_rectangle_on_the_card() {
+    let frame = sheet().label_box(&Adjustment::NONE, 1).unwrap();
+    let mut name = text(CardPart::FullName, 10, Position::micrometres(2_000, 8_000));
+    name.width = Some(mm(30));
+    let wide = text(
+        CardPart::CardNumber,
+        10,
+        Position::micrometres(5_000, 20_000),
+    );
+    let elements = vec![
+        CardElement::Text(name),
+        CardElement::Text(wide),
+        CardElement::Barcode(BarcodeElement {
+            position: Position::micrometres(4_000, 30_000),
+            ..barcode()
+        }),
+        CardElement::Qr(qr(vec![CardPart::CardNumber], 15_000, 60_000, 30_000)),
+        CardElement::Image(ImageElement {
+            position: Position::micrometres(1_000, 1_000),
+            image: 7,
+            height: mm(5),
+        }),
+        CardElement::Image(ImageElement {
+            position: Position::micrometres(70_000, 1_000),
+            image: 9,
+            height: mm(6),
+        }),
+    ];
+    let sizes = |image: i64| {
+        (image == 7).then_some(ImageSize {
+            width: 200,
+            height: 100,
+        })
+    };
+    let boxes = footprints(&design(elements), frame, &sizes, &Fixed);
+    let at = |left: i64, top: i64, width: i64, height: i64| Footprint {
+        left: Length::from_micrometres(left),
+        top: Length::from_micrometres(top),
+        width: Length::from_micrometres(width),
+        height: Length::from_micrometres(height),
+    };
+    let bars = share(frame.height.micrometres(), barcode().bar_height);
+    assert_eq!(
+        boxes,
+        [
+            // From the ascent (3 mm at 10 points) to the descent, across its own width.
+            at(2_000, 5_000, 30_000, 4_000),
+            // Without a width, up to the card's right edge.
+            at(5_000, 17_000, 75_000, 4_000),
+            at(
+                4_000,
+                30_000,
+                share(frame.width.micrometres(), barcode().width),
+                bars + bars / 2
+            ),
+            at(60_000, 30_000, 15_000, 15_000),
+            // Twice as wide as tall.
+            at(1_000, 1_000, 10_000, 5_000),
+            // An image of unknown size is a square as tall as it.
+            at(70_000, 1_000, 6_000, 6_000),
+        ]
+    );
 }

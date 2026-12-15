@@ -70,6 +70,8 @@ pub struct ElementRow {
     pub ellipsis: bool,
     /// Whether the call number is split for the spine.
     pub split: bool,
+    /// The split methods offered, the chosen one selected (item 75).
+    pub split_methods: Vec<PrintChoice>,
     /// Why the element was refused.
     pub errors: Vec<String>,
 }

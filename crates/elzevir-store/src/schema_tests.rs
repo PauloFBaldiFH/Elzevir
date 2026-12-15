@@ -941,3 +941,241 @@ fn migration_171_keeps_the_ended_holds_of_a_deleted_instance() {
         .unwrap();
     assert_eq!(index, 1);
 }
+
+#[test]
+fn migration_182_lets_whoever_edits_subscriptions_renew_them_and_check_their_expiry() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 181, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'periodicos', ''), (2, 'recebimento', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'edit_subscriptions'),
+                 (2, 'staff_interface'), (2, 'receive_issues');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Periódicos'), (2, 'Recebimento');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'edit_subscriptions'), (2, 'receive_issues');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 181, 182, false).unwrap();
+    let granted = |sql: &str| -> Vec<(i64, String)> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let expected = [
+        (1, "check_expiry".to_owned()),
+        (1, "renew_subscriptions".to_owned()),
+    ];
+    assert_eq!(
+        granted(
+            "SELECT staff_id, permission FROM staff_permissions
+             WHERE permission IN ('renew_subscriptions', 'check_expiry') ORDER BY 1, 2"
+        ),
+        expected
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id, permission FROM staff_profile_permissions
+             WHERE permission IN ('renew_subscriptions', 'check_expiry') ORDER BY 1, 2"
+        ),
+        expected
+    );
+    // The step runs again, for fixtures that rebuild an older schema.
+    connection
+        .execute_batch(include_str!("subscription_renewal.sql"))
+        .unwrap();
+}
+
+#[test]
+fn migration_184_reads_a_vendor_of_task_10_4_as_a_new_one_starts_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 183, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Agência Fictícia', 1, '');
+             INSERT INTO vendor_contacts (vendor_id, place, name, position, phone, other_phone,
+                 email, notes, serial_claims, serials_primary)
+             VALUES (1, 0, 'Ana', '', '', '', 'ana@example.org', '', 1, 1);",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 183, 184, false).unwrap();
+    let stored = crate::vendors::read_vendor(&connection, elzevir_app::vendors::VendorId(1))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stored.vendor.purchasing,
+        elzevir_domain::acquisitions::purchasing::Purchasing::new_vendor()
+    );
+    let contact = &stored.vendor.contacts[0];
+    assert!(contact.serial_claims && contact.serials_primary);
+    assert!(!contact.orders && !contact.acquisitions_claims && !contact.acquisitions_primary);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 183, 184, false).unwrap();
+}
+
+#[test]
+fn migration_186_gives_the_contracts_permission_to_vendors_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 185, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'compras', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'vendors'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Aquisição'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'vendors'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 185, 186, false).unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id FROM staff_permissions WHERE permission = 'contracts'";
+    let profiles =
+        "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'contracts'";
+    assert_eq!(holders(&connection, accounts), [1]);
+    assert_eq!(holders(&connection, profiles), [1]);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 185, 186, false).unwrap();
+    assert_eq!(holders(&connection, accounts), [1]);
+}
+
+#[test]
+fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 189, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'chefia', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'administration'), (2, 'vendors');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Chefia'), (2, 'Compras');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'vendors');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 189, 190, false).unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<(i64, String)> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id, permission FROM staff_permissions
+                    WHERE permission IN ('orders', 'all_orders') ORDER BY 1, 2";
+    let profiles = "SELECT profile_id, permission FROM staff_profile_permissions
+                    WHERE permission IN ('orders', 'all_orders') ORDER BY 1, 2";
+    let granted = [(1, "all_orders".to_owned()), (1, "orders".to_owned())];
+    assert_eq!(holders(&connection, accounts), granted);
+    assert_eq!(holders(&connection, profiles), granted);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 189, 190, false).unwrap();
+    assert_eq!(holders(&connection, accounts), granted);
+}
+
+#[test]
+fn migration_192_lets_whoever_edits_subscriptions_keep_routing_lists() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 191, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'periodicos', ''), (2, 'recebimento', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'edit_subscriptions'),
+                 (2, 'staff_interface'), (2, 'receive_issues');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Periódicos'), (2, 'Recebimento');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'edit_subscriptions'), (2, 'receive_issues');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 191, 192, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'routing_lists'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'routing_lists'"
+        ),
+        [1]
+    );
+    // The step runs again, for fixtures that rebuild an older schema.
+    connection
+        .execute_batch(include_str!("routing_lists.sql"))
+        .unwrap();
+}
+
+#[test]
+fn migration_194_adds_the_routing_slip_place_and_keeps_pages_with_their_names_and_history() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 193, false).unwrap();
+    connection
+        .execute_batch(
+            "PRAGMA foreign_keys = ON;
+             INSERT INTO contents (id, kind, title, body, audience, updated_at, slug, state,
+                                   on_home, in_footer)
+                 VALUES (4, 'page', 'Horário', 'x', 'opac', 0, 'horario', 'published', 1, 0);
+             INSERT INTO contents (id, kind, title, body, audience, place, updated_at)
+                 VALUES (5, 'block', 'Rodapé', 'x', 'opac', 'opac_footer', 0);
+             INSERT INTO page_former_slugs (slug, page_id) VALUES ('horas', 4);
+             INSERT INTO content_versions (id, page_id, title, format, body, saved_at)
+                 VALUES (7, 4, 'Horas', 'markdown', 'antes', 0);",
+        )
+        .unwrap();
+    // Before, the place does not exist.
+    let slip = "INSERT INTO contents (kind, title, body, audience, place, updated_at)
+                VALUES ('block', 'Prazo', 'x', 'staff', 'staff_routing_slip', 0)";
+    assert!(connection.execute(slip, []).is_err());
+    migrate_range(&mut connection, 193, 194, false).unwrap();
+    connection.execute(slip, []).unwrap();
+    let count = |sql: &str| -> i64 { connection.query_row(sql, [], |row| row.get(0)).unwrap() };
+    assert_eq!(count("SELECT count(*) FROM contents"), 3);
+    assert_eq!(
+        count("SELECT page_id FROM page_former_slugs WHERE slug = 'horas'"),
+        4
+    );
+    assert_eq!(
+        count("SELECT page_id FROM content_versions WHERE id = 7"),
+        4
+    );
+    // The slip belongs to the staff interface.
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO contents (kind, title, body, audience, place, updated_at)
+                 VALUES ('block', 'Prazo', 'x', 'opac', 'staff_routing_slip', 0)",
+                [],
+            )
+            .is_err()
+    );
+}

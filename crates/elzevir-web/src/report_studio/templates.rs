@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Editable starting definitions for inventory reports.
+//! Editable starting definitions for reports.
 
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::catalog::{Field, InventorySource, WorkRelation};
+use elzevir_app::reports::catalog::{
+    BlockSource, BranchSource, Field, InventorySource, WorkRelation,
+};
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::Permission;
 use serde::Deserialize;
@@ -16,7 +18,9 @@ use crate::{AppState, render};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum InventoryTemplate {
+enum Template {
+    Circulation,
+    Patrons,
     Bibliographic,
     WorksWithoutItems,
     HubsWithoutWorks,
@@ -42,7 +46,7 @@ enum InventoryTemplate {
 
 #[derive(Deserialize)]
 pub(super) struct TemplateQuery {
-    template: InventoryTemplate,
+    template: Template,
     branch: Option<i64>,
 }
 
@@ -74,10 +78,23 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
         Ok(rows) => rows,
         Err(status) => return status.into_response(),
     };
+    let mut operational = Vec::new();
+    if state.budgets.is_some() && super::fund_orders::allowed(&account) {
+        operational.push(("pedidos-por-fundo", "studio-fund-orders"));
+    }
+    if account.permissions.contains(&Permission::Circulation) {
+        operational.push(("circulacao", "studio-circulation"));
+        if super::circulation_access(&state, &account).await.is_ok() {
+            operational.push(("modelo?template=circulation", "studio-circulation-editor"));
+            operational.push(("modelo?template=patrons", "studio-patrons-editor"));
+        }
+        operational.push(("circulacao-por-unidade", "studio-circulation-compare"));
+        operational.push(("leitores", "studio-patrons"));
+    }
     let page = elzevir_web_templates::ReportTemplates {
         t: &state.inner.i18n,
         branches,
-        circulation: account.permissions.contains(&Permission::Circulation),
+        operational,
         can_sql: account.permissions.contains(&Permission::ReportSql),
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
@@ -101,59 +118,69 @@ pub(super) async fn open(
     let t = &state.inner.i18n;
     let by = |source, relation, title| membership_template(t.get(title), source, relation);
     let input = match query.template {
-        kind @ (InventoryTemplate::OwningBranch | InventoryTemplate::HoldingBranch) => {
+        kind @ (Template::OwningBranch | Template::HoldingBranch) => {
             branch_template(&state, kind, query.branch).await
         }
-        InventoryTemplate::Bibliographic => {
-            bibliographic_template(t.get("studio-template-bibliographic"))
+        kind @ (Template::Circulation | Template::Patrons) => {
+            if let Err(status) = super::circulation_access(&state, &account).await {
+                return status.into_response();
+            }
+            let (source, title) = if matches!(kind, Template::Patrons) {
+                (BranchSource::Patrons, "studio-patrons")
+            } else {
+                (BranchSource::Circulation, "studio-circulation-compare")
+            };
+            Ok(Input {
+                name: t.get(title),
+                definition: serde_json::json!({
+                    "version": source as u8,
+                    "columns": BlockSource::Assigned(source).fields(),
+                    "filter": null
+                })
+                .to_string(),
+                ..Input::default()
+            })
         }
-        InventoryTemplate::WorksBySubject => by(Works, Subject, "studio-template-subject-works"),
-        InventoryTemplate::InstancesBySubject => {
-            by(Instances, Subject, "studio-template-subject-instances")
-        }
-        InventoryTemplate::ItemsBySubject => {
-            by(Bibliographic, Subject, "studio-template-subject-items")
-        }
-        InventoryTemplate::WorksByAgent => by(Works, Agent, "studio-template-agent-works"),
-        InventoryTemplate::InstancesByAgent => {
-            by(Instances, Agent, "studio-template-agent-instances")
-        }
-        InventoryTemplate::ItemsByAgent => by(Bibliographic, Agent, "studio-template-agent-items"),
-        InventoryTemplate::WorksByLanguage => by(Works, Language, "studio-template-language-works"),
-        InventoryTemplate::InstancesByLanguage => {
+        Template::Bibliographic => bibliographic_template(t.get("studio-template-bibliographic")),
+        Template::WorksBySubject => by(Works, Subject, "studio-template-subject-works"),
+        Template::InstancesBySubject => by(Instances, Subject, "studio-template-subject-instances"),
+        Template::ItemsBySubject => by(Bibliographic, Subject, "studio-template-subject-items"),
+        Template::WorksByAgent => by(Works, Agent, "studio-template-agent-works"),
+        Template::InstancesByAgent => by(Instances, Agent, "studio-template-agent-instances"),
+        Template::ItemsByAgent => by(Bibliographic, Agent, "studio-template-agent-items"),
+        Template::WorksByLanguage => by(Works, Language, "studio-template-language-works"),
+        Template::InstancesByLanguage => {
             by(Instances, Language, "studio-template-language-instances")
         }
-        InventoryTemplate::ItemsByLanguage => {
-            by(Bibliographic, Language, "studio-template-language-items")
-        }
-        InventoryTemplate::HubsWithoutWorks => {
+        Template::ItemsByLanguage => by(Bibliographic, Language, "studio-template-language-items"),
+        Template::HubsWithoutWorks => {
             without_children_template(t.get("studio-template-hubs"), InventorySource::Hubs)
         }
-        InventoryTemplate::WorksWithoutItems => {
+        Template::WorksWithoutItems => {
             without_children_template(t.get("studio-template-works"), Works)
         }
-        InventoryTemplate::WorkSubjects => unfiltered_template(
+        Template::WorkSubjects => unfiltered_template(
             t.get("studio-template-assignments"),
             InventorySource::WorkSubjects,
         ),
-        InventoryTemplate::WorkLanguages => unfiltered_template(
+        Template::WorkLanguages => unfiltered_template(
             t.get("studio-template-languages"),
             InventorySource::WorkLanguages,
         ),
-        InventoryTemplate::Subjects => {
+        Template::Subjects => {
             unfiltered_template(t.get("studio-template-subjects"), InventorySource::Subjects)
         }
-        InventoryTemplate::Agents => {
+        Template::Agents => {
             unfiltered_template(t.get("studio-template-agents"), InventorySource::Agents)
         }
-        InventoryTemplate::Contributions => unfiltered_template(
+        Template::Contributions => unfiltered_template(
             t.get("studio-template-contributions"),
             InventorySource::Contributions,
         ),
-        InventoryTemplate::InstancesWithoutItems => {
+        Template::InstancesWithoutItems => {
             without_children_template(t.get("studio-template-instances"), Instances)
         }
-        InventoryTemplate::Withdrawn => {
+        Template::Withdrawn => {
             if !account.permissions.contains(&Permission::ReportSql) {
                 return StatusCode::FORBIDDEN.into_response();
             }
@@ -175,14 +202,14 @@ pub(super) async fn open(
 
 async fn branch_template(
     state: &AppState,
-    kind: InventoryTemplate,
+    kind: Template,
     branch: Option<i64>,
 ) -> Result<Input, StatusCode> {
     let branch = branch.filter(|id| *id > 0).ok_or(StatusCode::BAD_REQUEST)?;
     if !branches(state).await?.iter().any(|(id, _)| *id == branch) {
         return Err(StatusCode::NOT_FOUND);
     }
-    let (title, field) = if matches!(kind, InventoryTemplate::OwningBranch) {
+    let (title, field) = if matches!(kind, Template::OwningBranch) {
         ("studio-template-owning", Field::HomeBranchId)
     } else {
         ("studio-template-holding", Field::HoldingBranchId)

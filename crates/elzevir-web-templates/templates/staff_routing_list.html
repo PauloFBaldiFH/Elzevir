@@ -1,0 +1,59 @@
+{# A subscription's routing list (docs/specs/serials/routing-lists.md, items 8 to 10). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="contents-admin routing-list-page">
+<p class="contents-back"><a href="{{ back }}">{{ t.get("routing-list-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form method="post" action="{{ action }}" class="routing-list-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  {% if rows.is_empty() %}<p class="muted">{{ t.get("routing-list-empty") }}</p>{% else %}<div class="contents-scroll"><table class="account-lines routing-list-lines">
+    <thead><tr>
+      <th scope="col">{{ t.get("routing-list-position") }}</th>
+      <th scope="col">{{ t.get("routing-list-patron") }}</th>
+      <th scope="col">{{ t.get("patron-cardnumber") }}</th>
+      <th scope="col">{{ t.get("routing-list-home-branch") }}</th>
+      <th scope="col"><span class="visually-hidden">{{ t.get("routing-list-remove") }}</span></th>
+    </tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td data-label="{{ t.get("routing-list-position") }}"><input class="routing-list-position" type="number" min="1" max="500" inputmode="numeric" name="posicao-{{ row.patron }}" value="{{ row.position }}" aria-label="{{ t.get_with("routing-list-position-of", "name", row.name) }}"></td>
+      <th scope="row">{{ row.name }}</th>
+      <td data-label="{{ t.get("patron-cardnumber") }}">{{ row.card }}</td>
+      <td data-label="{{ t.get("routing-list-home-branch") }}">{{ row.home_branch }}</td>
+      <td><button type="submit" class="quiet" name="remover" value="{{ row.patron }}" formnovalidate>{{ t.get("routing-list-remove") }}</button></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
+  <div class="subscription-field">
+    <label for="routing-note">{{ t.get("routing-list-note") }}</label>
+    <textarea id="routing-note" name="nota" rows="3" maxlength="2000" aria-describedby="routing-note-hint">{{ note }}</textarea>
+    <p class="form-hint" id="routing-note-hint">{{ t.get("routing-list-note-hint") }}</p>
+  </div>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar">{{ t.get("routing-list-save") }}</button>
+    {% if confirm_delete %}<span class="print-confirm" role="alert">{{ t.get("routing-list-delete-confirm") }}</span>
+    <button type="submit" class="quiet danger" name="acao" value="apagar-sim" formnovalidate>{{ t.get("routing-list-delete-yes") }}</button>
+    <a href="{{ action }}">{{ t.get("subscription-form-cancel") }}</a>{% else %}{% if row_version > 0 %}<button type="submit" class="quiet danger" name="acao" value="apagar" formnovalidate>{{ t.get("routing-list-delete") }}</button>{% endif %}{% endif %}
+  </div>
+</form>
+<form method="get" action="{{ slip.0 }}" class="routing-list-slip">
+  {% if slip.1.is_empty() %}<p class="muted">{{ t.get("routing-list-no-issue") }}</p>{% else %}<div class="subscription-field">
+    <label for="routing-issue">{{ t.get("routing-list-slip-issue") }}</label>
+    <select id="routing-issue" name="fasciculo">{% for issue in slip.1 %}<option value="{{ issue.id }}">{{ issue.label }}</option>{% endfor %}</select>
+  </div>
+  <div class="form-actions"><button type="submit">{{ t.get("routing-list-print-slip") }}</button></div>{% endif %}
+</form>
+<form method="post" action="{{ action }}" class="routing-list-add">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <div class="subscription-field">
+    <label for="routing-cards">{{ t.get("routing-list-add-cards") }}</label>
+    <textarea id="routing-cards" name="cartoes" rows="3" aria-describedby="routing-cards-hint">{{ cards }}</textarea>
+    <p class="form-hint" id="routing-cards-hint">{{ t.get("routing-list-add-hint") }}</p>
+  </div>
+  <div class="form-actions"><button type="submit" name="acao" value="adicionar">{{ t.get("routing-list-add") }}</button></div>
+</form>
+</div>
+{% endblock %}

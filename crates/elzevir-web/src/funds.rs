@@ -13,6 +13,7 @@ use elzevir_app::budgets::{
     BudgetChangeRefusal, BudgetCommand, BudgetLine, BudgetOutput, Budgets, BudgetsError, FundLine,
 };
 use elzevir_app::catalog::Named;
+use elzevir_app::order_lines::FundLineCost;
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::{BudgetId, BudgetRefusal};
@@ -24,6 +25,7 @@ use serde::Deserialize;
 use crate::budgets::{amount_field, amount_text, decimal_mark};
 use crate::circulation::{ok, refused};
 use crate::fund_form::{FieldProblem, FundFields, Offered, StaffName, chosen, form, problem_text};
+use crate::fund_uses::use_rows;
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -90,6 +92,10 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         BudgetChangeRefusal::UnknownBranch(_) => t.get("funds-error-branch"),
         BudgetChangeRefusal::UnknownBudget(_) => t.get("budgets-error-unknown"),
         BudgetChangeRefusal::UnknownStaff(_) => t.get("funds-error-staff"),
+        BudgetChangeRefusal::FundHasLines { lines } => t.get_numbers(
+            "funds-error-has-lines",
+            &[("count", u64::try_from(*lines).unwrap_or(u64::MAX))],
+        ),
         // This page sends no budget change.
         BudgetChangeRefusal::UnknownFund(_)
         | BudgetChangeRefusal::Copy(_)
@@ -228,12 +234,15 @@ struct Stored {
     every_staff: Vec<StaffName>,
     /// The active ones, which the form offers.
     active_staff: Vec<StaffName>,
+    /// The order lines charged to its funds; `None` when the library keeps no lines.
+    lines: Option<Vec<FundLineCost>>,
 }
 
 /// Reads the budget, its funds, the branches and the staff; `Err` ends the request.
 async fn stored(state: &AppState, budgets: Arc<dyn Budgets>, id: i64) -> Result<Stored, Response> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let profiles = state.staff_profiles.clone();
+    let order_lines = state.order_lines.clone();
     let read = tokio::task::spawn_blocking(move || {
         let budget = budgets.budgets()?.into_iter().find(|line| line.id.0 == id);
         let funds = match &budget {
@@ -242,13 +251,21 @@ async fn stored(state: &AppState, budgets: Arc<dyn Budgets>, id: i64) -> Result<
         };
         // Without the staff directory the form offers nobody to name.
         let members = profiles.map(|profiles| profiles.members());
-        Ok::<_, BudgetsError>((budget, funds, catalog.codes(), members))
+        let lines = order_lines.map(|lines| lines.budget_lines(BudgetId(id)));
+        Ok::<_, BudgetsError>((budget, funds, catalog.codes(), members, lines))
     })
     .await;
-    let (budget, funds, codes, members) = match read {
-        Ok(Ok((Some(budget), funds, Ok(codes), members))) => (budget, funds, codes, members),
+    let (budget, funds, codes, members, lines) = match read {
+        Ok(Ok((Some(budget), funds, Ok(codes), members, lines))) => {
+            (budget, funds, codes, members, lines)
+        }
         Ok(Ok((None, ..))) => return Err(StatusCode::NOT_FOUND.into_response()),
         _ => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    };
+    let lines = match lines {
+        Some(Ok(lines)) => Some(lines),
+        None => None,
+        Some(Err(_)) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     };
     let members = match members {
         Some(Ok(members)) => members,
@@ -270,6 +287,7 @@ async fn stored(state: &AppState, budgets: Arc<dyn Budgets>, id: i64) -> Result<
             .map(|(name, _)| name.clone())
             .collect(),
         every_staff: every_staff.into_iter().map(|(name, _)| name).collect(),
+        lines,
     })
 }
 
@@ -342,6 +360,7 @@ async fn page(
         staff: &stored.active_staff,
     };
     let refusal = shown.notices.iter().any(|notice| notice.refused);
+    let values = state.inner.config.fund_values;
     let mut response = render(&StaffBudgetFunds {
         t,
         csrf: &session.csrf,
@@ -356,6 +375,17 @@ async fn page(
         ),
         desks: if editable { desks } else { Vec::new() },
         desk: fields.desk.clone(),
+        uses: stored.lines.as_ref().map(|lines| {
+            use_rows(
+                t,
+                &ordered,
+                |line| tree.has_children(line.id),
+                lines,
+                values,
+                MAX_DRAWN_DEPTH,
+            )
+        }),
+        with_tax: values.include_tax,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;

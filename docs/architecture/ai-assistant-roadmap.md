@@ -396,3 +396,81 @@ only after the writer checks the operator again and commits the outcome.
 Next, attach the resolved adapter at staff server startup, verify the
 disabled and misconfigured paths, and exercise the resulting HTTP routes.
 Administrative changes to institution settings remain separate.
+
+### IA4 opt-in staff activation
+
+Preflight at `5475d5ec` confirmed #921 merged with all required checks
+passing. Main CI was in progress. A review of the cumulative diff of #241
+showed that its remaining changes in the binary entry point are confined
+to staff creation. They do not touch web composition. Keep that work and
+the TUI independent. The card, backup, serials, reporting and search PRs
+also have separate paths. Incorporated #922 and #923 at `f9e2670c` and #924 at
+`c0137ff1`.
+
+[Staff activation](../specs/catalog/ai-provider-formats.md#staff-activation)
+uses the existing institution snapshot at server startup. The executable
+binds the audited adapter before creating the router. Neither configuration
+loading nor manual cataloging requires a provider. An unusable vision
+profile leaves the station off and records a content-free warning.
+
+The integration tests use the real executable, local staff sessions,
+a temporary database and a deliberately truncated image. The transport
+suite covers provider replies separately. Administrative configuration,
+usage review and optional operator-authorized live trials remain pending.
+
+### IA4 administrative selection of capture profiles
+
+At `1193d671`, #929 was merged and its required checks had passed. Main
+CI was running. The TUI changes in #241 and the card tests in #942 did
+not share the proposed paths. Incorporated #942 at `6a1b76c3`.
+Rechecked #943, #945 and #946. Waited for #944 at `7af826be` to keep
+vendor purchasing at migration 184. Integrated #947 and #948 at `2167dbd7`
+to preserve payment methods at 185. Integrated #954 at `c7b28dd3` to
+keep vendor contracts at 186 and rewind all four steps in tests.
+
+[Capture settings](../specs/catalog/ai-provider-formats.md#staff-administration-of-capture-profiles)
+let an administrator choose an approved provider and model combination
+or turn capture off for the next server start. The operator provisions
+free-text names, protocol, endpoint, timeout and credential alias. The
+browser lists public choices and never supplies a destination or key.
+Changing the destination, model or other profile setting invalidates an
+explicit selection. Rotating a key behind its existing host alias does
+not change that selection.
+
+The selection uses the existing writer, staff grants and audit log.
+The new command is internal. Generic command input cannot select a
+provider. Migration 187 adds an institution setting independent of the
+catalog digest. Existing installations keep the file default until an
+administrator saves. No external probe runs on the settings page.
+
+Usage review, per-institution budgets and optional provider tests remain
+separate. The service must restart before a changed selection takes effect.
+
+### IA4 daily review and limits
+
+Rechecked #952 on main and incorporated the vendor switch in #960 at
+`203bb4d1`. The TUI in #241 uses separate paths. Label work in #961
+uses different Fluent keys.
+
+[Daily review](../specs/catalog/ai-provider-formats.md#daily-review-and-authorization-limit)
+uses the existing institution audit and its kind and timestamp index.
+A host setting bounds authorizations across both readers. The writer
+checks the allowance before dispatch. The administration page distinguishes
+reported token counts from exchanges without counters. No new event format,
+schema migration, dependency or provider request is required.
+
+Monetary estimates and live trials remain outside this increment. The next
+independent area is contextual help from authorized documentation (IA5).
+
+### IA5 local staff guidance
+
+Rechecked the daily limit in #977 on main at `5bbe7044`. The TUI work
+in #241 uses separate paths. The [staff help](../specs/interface/contextual-help.md)
+button and Alt+I select a reviewed procedure by task or daily refusal.
+The web layer supplies localized instructions and an existing destination.
+The application checks both session and current account grants. No prompt,
+provider, page contents, new data store or change to a shared port is needed.
+
+Coverage starts with catalog search, photo review and profile administration.
+Other screens report the gap explicitly. Reassess the analytical catalog
+and discovery contracts on main before choosing the next independent slice.

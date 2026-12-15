@@ -12,6 +12,7 @@ pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
+mod ai_settings;
 mod appearance;
 mod board;
 mod catalog_settings;
@@ -39,6 +40,7 @@ mod staff_authority_unlink;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
+mod staff_baskets;
 mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budgets;
@@ -57,6 +59,8 @@ mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod staff_card_batches;
 mod staff_card_designs;
+mod staff_card_print;
+mod staff_expiry_worklist;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -69,8 +73,10 @@ mod staff_item_status;
 mod staff_label_batches;
 mod staff_label_designs;
 mod staff_label_print;
+mod staff_label_range;
 mod staff_library_lists;
 mod staff_notice_rules;
+mod staff_order_lines;
 mod staff_patrons;
 mod staff_print_images;
 mod staff_print_settings;
@@ -79,15 +85,18 @@ mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
+mod staff_routing_list;
 mod staff_serials;
 mod staff_subscription_form;
 mod staff_subscription_history;
+mod staff_subscription_renew;
 mod staff_transfers;
 mod staff_vendors;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
+pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{BarcodeFormatChoice, StaffCatalogSettings};
@@ -132,17 +141,26 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
+pub use staff_baskets::{
+    BasketChoice, BasketFact, BasketForm, BasketRow, BasketUsersForm, OrderVendorRow, StaffBasket,
+    StaffOrderVendors, StaffVendorBaskets,
+};
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
-pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBudgetFunds};
+pub use staff_budget_funds::{
+    BudgetHead, FundChoice, FundForm, FundRow, FundUseLine, FundUseRow, FundUseSums,
+    StaffBudgetFunds,
+};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_batches::{
-    CardBatchEntryRow, StaffCardBatch, StaffCardBatchNew, StaffCardBatches,
+    CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
 pub use staff_card_designs::{
-    AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardInput, StaffCardDesign,
+    AddButton, CardDesignForm, CardDesignRow, CardElementRow, CardHandles, CardInput,
+    StaffCardDesign,
 };
 pub use staff_card_dialog::{CardDialog, CardView};
+pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
@@ -158,6 +176,7 @@ pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
+pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
@@ -192,6 +211,7 @@ pub use staff_label_designs::{
     DesignForm, DesignRow, ElementRow, NumberInput, PartSlot, StaffLabelDesign, StaffLabelDesigns,
 };
 pub use staff_label_print::{StaffLabelPrint, StartPosition};
+pub use staff_label_range::StaffLabelRange;
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,
@@ -199,6 +219,10 @@ pub use staff_library_lists::{
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
     StaffPrintNotices,
+};
+pub use staff_order_lines::{
+    BasketSumsRow, BasketTotalsView, OrderLineChoice, OrderLineDuplicate, OrderLineForm,
+    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
@@ -224,24 +248,30 @@ pub use staff_record_form::{
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
-    ReportTemplates, SourceCounts, StaffReports, StudioCirculation, StudioResult, StudioScope,
+    ReportTemplates, SourceCounts, StaffReports, StudioCirculation, StudioFundOrders, StudioResult,
+    StudioScope,
 };
+pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
-    ClaimRow, ClaimVendorLink, ClaimVendorShown, CounterFields, DeleteConfirm, GenerateFields,
-    IssueRow, PartBody, PatternPart, ReceiveBlock, ReceiveItemFields, SerialListKeys,
-    SerialRowLine, StaffIssueReceiving, StaffSerialClaims, StaffSerialFrequencyForm,
-    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptionIssues,
-    StaffSubscriptions, SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+    ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields, DeleteConfirm,
+    ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
+    ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
+    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
+    SubscriptionLink, SubscriptionRow,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
+pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_vendors::{
-    ContactCard, StaffVendor, StaffVendors, VendorForm, VendorRow, VendorSubscriptions,
+    ContactCard, ContractForm, ContractRow, MethodChoice, OtherNameRow, PurchasingFields,
+    StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
+    VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 
 use std::sync::RwLock;
@@ -1021,6 +1051,9 @@ pub struct PendingChip {
     pub module: &'static str,
     /// The count in words.
     pub text: String,
+    /// The worklist the count opens, shown as a link on a card that is not one itself
+    /// (docs/specs/serials/renewal-and-expiry.md, item 19).
+    pub href: Option<String>,
 }
 
 /// The sketch of a cover when there is a valid one, else the drawing made from `title`

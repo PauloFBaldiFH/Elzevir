@@ -57,17 +57,18 @@ CREATE TABLE `subscription` (`subscriptionid` int, `biblionumber` int,
   `startdate` date, `numberlength` int, `weeklength` int, `monthlength` int,
   `enddate` date, `graceperiod` int, `irregularity` mediumtext, `skip_serialseq` tinyint,
   `closed` int, `itemtype` varchar(10), `previousitemtype` varchar(10),
-  `manualhistory` tinyint, `staffdisplaycount` varchar(10), `opacdisplaycount` varchar(10));
+  `manualhistory` tinyint, `staffdisplaycount` varchar(10), `opacdisplaycount` varchar(10),
+  `reneweddate` date);
 INSERT INTO `subscription` VALUES
   (1,501,'CTR','PER','REV',1,'050 R454','Na hemeroteca.',NULL,7,1,'pt-BR',7,NULL,NULL,
    0,0,0,1,'2026-01-15','2026-01-15',12,0,0,'2027-01-15',5,'',0,0,'PERIOD','ANTIGO',
-   1,'5','250'),
+   1,'5','250','2026-01-10'),
   (2,999,'CTR',NULL,NULL,0,NULL,NULL,NULL,7,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL),
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL,NULL),
   (3,501,'ZZZ',NULL,NULL,0,NULL,NULL,NULL,7,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL),
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL,NULL),
   (4,501,'CTR',NULL,NULL,0,NULL,NULL,NULL,NULL,1,'en',1,NULL,NULL,0,0,0,1,'2026-01-15',
-   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL);
+   '2026-01-15',12,0,0,'2027-01-15',0,'',0,0,NULL,NULL,0,NULL,NULL,NULL);
 ";
 
 fn the_plan() -> KohaPlan {
@@ -222,6 +223,8 @@ fn a_koha_subscription_comes_where_its_counters_stand() {
     assert_eq!(subscription.in_unit.get(), 1);
     assert_eq!(subscription.end_date, Some(date(2027, 1, 15)));
     assert!(!subscription.closed);
+    // Koha's `reneweddate` (renewal-and-expiry.md, item 20).
+    assert_eq!(subscription.renewed_on, Some(date(2026, 1, 10)));
     assert_eq!(
         subscription.expected, None,
         "Koha's issues come with task 10.3"
@@ -290,11 +293,14 @@ fn koha_item_types_become_the_policies_of_new_items_and_previous_issues() {
 fn plan_naming_vendor(vendor: u64) -> KohaPlan {
     let serials = SERIALS
         .replace(
-            "`opacdisplaycount` varchar(10));",
-            "`opacdisplaycount` varchar(10), `aqbooksellerid` int);",
+            "`reneweddate` date);",
+            "`reneweddate` date, `aqbooksellerid` int);",
         )
-        .replace("1,'5','250')", &format!("1,'5','250',{vendor})"))
-        .replace("0,NULL,NULL)", "0,NULL,NULL,NULL)");
+        .replace(
+            "1,'5','250','2026-01-10')",
+            &format!("1,'5','250','2026-01-10',{vendor})"),
+        )
+        .replace("0,NULL,NULL,NULL)", "0,NULL,NULL,NULL,NULL)");
     let vendors = "CREATE TABLE `aqbooksellers` (`id` int, `name` longtext, `active` tinyint(4));
 INSERT INTO `aqbooksellers` VALUES (7,'Agência Fictícia',0);";
     plan(
@@ -581,4 +587,66 @@ fn koha_end_dates() -> std::collections::BTreeMap<String, Date> {
         .iter()
         .filter_map(|row| row.end.map(|end| (row.id.to_string(), end)))
         .collect()
+}
+
+#[test]
+fn the_verifier_finds_the_switched_serials_as_the_dump_has_them() {
+    use elzevir_app::koha_migration::SubscriptionLeftOut;
+    use elzevir_app::koha_verify::{
+        Cause, SerialCause, SerialPart, Unexplained, frequencies, patterns, subscriptions,
+    };
+
+    let plan = the_plan();
+    let (_dir, store, db) = institution(&plan);
+    // The verifier finds records by the switch's import identities
+    // (koha-verification.md, item 7).
+    db.execute_batch(
+        "INSERT INTO import_identities (origin, entity, system, external_id, instance_id)
+         VALUES ('koha', 'instance', 'koha.biblionumber', '501', 10);",
+    )
+    .unwrap();
+    switch(&store, &plan);
+    let found = store.koha_footprint().unwrap();
+    for check in [frequencies(&plan, &found), patterns(&plan, &found)] {
+        assert_eq!((check.in_dump, check.arrived), (1, 1), "{check:?}");
+        assert!(check.unexplained.is_empty(), "{check:?}");
+    }
+    let check = subscriptions(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (4, 1));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+    let explained = |cause: SerialCause| check.explained.get(&Cause::Serial(cause)).cloned();
+    assert_eq!(
+        explained(SerialCause::Missing(SerialPart::Record)),
+        Some(vec!["2".to_owned()])
+    );
+    assert_eq!(
+        explained(SerialCause::Missing(SerialPart::Branch)),
+        Some(vec!["3".to_owned()])
+    );
+    assert_eq!(
+        explained(SerialCause::Subscription(SubscriptionLeftOut::NoFrequency)),
+        Some(vec!["4".to_owned()])
+    );
+
+    // A changed grace period, a lost renewal day and a changed rule are differences.
+    db.execute_batch(
+        "UPDATE subscriptions SET grace_days = 9;
+         DELETE FROM subscription_renewals;
+         UPDATE serial_frequencies SET units_per_issue = 2
+         WHERE id = (SELECT local_id FROM koha_keys WHERE kind = 9);",
+    )
+    .unwrap();
+    let found = store.koha_footprint().unwrap();
+    assert_eq!(
+        subscriptions(&plan, &found).unexplained,
+        [
+            ("1".to_owned(), Unexplained::Field("reneweddate")),
+            ("1".to_owned(), Unexplained::Field("graceperiod")),
+        ]
+    );
+    let changed = frequencies(&plan, &found).unexplained;
+    assert!(
+        changed.contains(&("7".to_owned(), Unexplained::Field("unitsperissue"))),
+        "{changed:?}"
+    );
 }

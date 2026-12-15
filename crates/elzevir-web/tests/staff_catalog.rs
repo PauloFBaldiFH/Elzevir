@@ -844,14 +844,14 @@ async fn the_items_of_the_selection_change_at_once_or_come_back_refused() {
         r#"{"heads": ["w1", "w2", "w1"], "set": {"holding_branch": "1", "collection": "none"}}"#;
     let anonymous = send(&app, post_json(uri, None, None, change)).await;
     assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
-    // Only who may catalogue sees the dialog and may apply it.
     let bia = signed_in_as(&app, "bia").await;
     let page = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    // The catalog card dialog is for every reader, and so is the move dialog's frame,
-    // which a reader only fills with an authority's Works (authorities.md, item 28); no
-    // dialog that changes the catalog.
+    // Readers get the card, authority Works (authorities.md, item 28) and read-only help.
     assert!(!page.contains("selection-items"));
-    assert_eq!(page.matches("<dialog").count(), 2);
+    assert_eq!(page.matches("<dialog").count(), 3);
+    let (_, help) = page.split_once(r#"<dialog id="staff-help""#).unwrap();
+    let (help, _) = help.split_once("</dialog>").unwrap();
+    assert!(!help.contains("<form") && !help.contains("<input"));
     assert!(page.contains(r#"<dialog class="card-dialog""#));
     assert!(page.contains(r#"<dialog class="move-dialog""#));
     let bia_token = page_token(&app, &bia).await;

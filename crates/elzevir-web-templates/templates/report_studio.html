@@ -36,7 +36,10 @@
 {% if library.is_empty() %}<p>{{ t.get("studio-no-match") }}</p>{% else %}<table><thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th><th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
 <tbody>{% for (key,title,rev,editor,saved_at) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td>{% if editor == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td><td><a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a></td></tr>{% endfor %}</tbody></table>{% endif %}
 </details>{% endif %}
-<p>{{ t.get("studio-scope") }}</p>
+{% if let Some((_, to)) = period %}
+{% if to.is_some() %}<p>{{ t.get("studio-circulation-scope") }}</p>
+{% else %}<p>{{ t.get("studio-patrons-scope") }}</p>{% endif %}
+{% else %}<p>{{ t.get("studio-scope") }}</p>{% endif %}
 {% if let Some((title, rev)) = copy_source %}<p>{{ t.get("studio-copy-source") }} <strong>{{ title }}</strong> · {{ t.get("studio-revision") }} {{ rev }}. {{ t.get("studio-copy-name") }}</p>{% endif %}
 {% if let Some(source) = source_revision %}<p>{{ t.get("studio-edit-source") }} <strong>{{ source }}</strong>. {{ t.get("studio-edit-append") }}</p>{% endif %}
 <form method="post" id="report-editor" data-source-version="{{ source_version }}" data-default-field="{{ default_field }}" action="/equipe/relatorios/estudio">
@@ -55,6 +58,12 @@
 <option value="blocks"{% if mode == "blocks" %} selected{% endif %}>{{ t.get("studio-blocks") }}</option>
 {% if can_sql %}<option value="sql"{% if mode == "sql" %} selected{% endif %}>{{ t.get("studio-sql") }}</option>{% endif %}
 </select></label>
+{% if let Some((from, to)) = period %}
+{% if let Some(end) = to %}
+<label>{{ t.get("reports-from") }} <input type="date" name="from" value="{{ from }}" required></label>
+<label>{{ t.get("reports-to") }} <input type="date" name="to" value="{{ end }}" required></label>
+{% else %}<label>{{ t.get("reports-since") }} <input type="date" name="from" value="{{ from }}" required></label>{% endif %}
+{% endif %}
 <label>{{ t.get("studio-value") }} <input type="number" required name="value" value="{{ value }}" step="1"></label>
 <button name="format" value="html">{{ t.get("studio-preview") }}</button>
 </div>
@@ -64,6 +73,7 @@
 </details>{% endif %}
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
+{% if period.is_none() %}
 <button name="format" value="count">{% if default_field != "withdrawn" %}{{ t.get("studio-count-entities") }}{% else %}{{ t.get("studio-count") }}{% endif %}</button>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
 {% if can_export %}
@@ -71,6 +81,7 @@
 {% for fmt in ["csv","tsv","json"] %}<button name="format" value="full_{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}
 </fieldset>
 <p class="form-hint">{{ t.get("studio-full-export-hint") }}</p>{% endif %}
+{% endif %}
 <noscript>{{ t.get("studio-noscript") }}</noscript>
 <div id="studio-blocks" hidden>
 <fieldset><legend>{{ t.get("studio-columns") }}</legend>

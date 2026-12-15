@@ -225,10 +225,19 @@ pub(crate) fn choices(
             funds.push(fund);
         }
     }
-    let kept_currency = kept.price.and_then(|price| price.currency);
+    let currencies = currency_choices(connection, kept.price.and_then(|price| price.currency))?;
+    Ok(CostChoices { funds, currencies })
+}
+
+/// The currencies not archived, the active one first, and an archived one only when
+/// `kept` names it (budgets.md, item 21; orders.md, item 10).
+pub(crate) fn currency_choices(
+    connection: &Connection,
+    kept_currency: Option<CurrencyCode>,
+) -> rusqlite::Result<Vec<CurrencyChoice>> {
     let mut statement = connection
         .prepare("SELECT code, state FROM currencies ORDER BY state = 'active' DESC, code")?;
-    let currencies = statement
+    let currencies: Vec<CurrencyChoice> = statement
         .query_map([], |row| {
             let code: String = row.get(0)?;
             let state: String = row.get(1)?;
@@ -250,5 +259,5 @@ pub(crate) fn choices(
             active: state == Some(CurrencyState::Active),
         })
         .collect();
-    Ok(CostChoices { funds, currencies })
+    Ok(currencies)
 }

@@ -1124,6 +1124,14 @@ impl AcquisitionIndex for KeptIndex {
     fn find_suggestions(&self, _: &str) -> Result<Vec<SuggestionId>, SearchError> {
         Ok(Vec::new())
     }
+
+    fn find_vendors(
+        &self,
+        _: &str,
+        _: bool,
+    ) -> Result<Vec<elzevir_app::vendors::VendorId>, SearchError> {
+        Ok(Vec::new())
+    }
 }
 
 impl KeptIndex {

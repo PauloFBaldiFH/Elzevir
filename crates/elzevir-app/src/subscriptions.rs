@@ -6,10 +6,12 @@ use std::collections::BTreeMap;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
 use elzevir_domain::serial::frequency::Count;
 use elzevir_domain::serial::history::{History, HistoryForm, HistoryRefusal, MAX_ISSUE_COUNT};
+use elzevir_domain::serial::renewal::{RenewalForm, RenewalRefusal};
 use elzevir_domain::serial::subscription::Terms;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::purchase_suggestions::{SuggestionFields, SuggestionRefusal};
 use crate::serials::{FrequencyId, PatternId};
 use crate::vendors::VendorId;
 
@@ -135,8 +137,10 @@ pub struct Subscription {
     pub in_unit: Count,
     /// The end date, typed or computed (item 6).
     pub end_date: Option<Date>,
-    /// Whether it is closed (task 10.6).
+    /// Whether it is closed (renewal-and-expiry.md, item 12).
     pub closed: bool,
+    /// The day of its last renewal (renewal-and-expiry.md, item 7; Koha: `reneweddate`).
+    pub renewed_on: Option<Date>,
     /// The expected issue, if any.
     pub expected: Option<ExpectedIssueRow>,
     /// The version the edit form sends back.
@@ -196,6 +200,39 @@ pub enum SubscriptionCommand {
         /// The history as typed; the writer applies its rules.
         form: Box<HistoryForm>,
     },
+    /// A renewal: a new start, length and end date (renewal-and-expiry.md, items 6 to 8).
+    Renew {
+        /// The subscription.
+        id: SubscriptionId,
+        /// The version the person read.
+        row_version: i64,
+        /// The renewal as typed; the writer applies its rules.
+        form: RenewalForm,
+        /// Today in the library's time zone, the day the renewal records.
+        today: Date,
+        /// The purchase suggestion it adds when `[serials] renewal_adds_suggestion` is on
+        /// (renewal-and-expiry.md, item 10), read by [`renewal_suggestion`].
+        ///
+        /// [`renewal_suggestion`]: crate::suggestion_catalog::renewal_suggestion
+        #[serde(default)]
+        suggestion: Option<Box<SuggestionFields>>,
+    },
+    /// The subscription closes, and its expected issue stops (renewal-and-expiry.md,
+    /// item 12).
+    Close {
+        /// The subscription.
+        id: SubscriptionId,
+        /// The version the person read.
+        row_version: i64,
+    },
+    /// The subscription opens again, and the issue closing stopped is expected again
+    /// (renewal-and-expiry.md, item 13).
+    Reopen {
+        /// The subscription.
+        id: SubscriptionId,
+        /// The version the person read.
+        row_version: i64,
+    },
     /// A Koha subscription from the switch, without an expected issue (item 25).
     MigrateKoha {
         /// What it becomes, with Koha's numbers and codes.
@@ -217,6 +254,9 @@ impl SubscriptionCommand {
             Self::Delete { .. } => "subscriptions.delete",
             Self::EditHistory { .. } => "subscriptions.edit_history",
             Self::MigrateKoha { .. } => "subscriptions.migrate_koha",
+            Self::Renew { .. } => "subscriptions.renew",
+            Self::Close { .. } => "subscriptions.close",
+            Self::Reopen { .. } => "subscriptions.reopen",
         }
     }
 }
@@ -353,6 +393,16 @@ pub enum SubscriptionRefusal {
     /// The history breaks one of its rules (history-and-alerts.md, item 4).
     #[error("the history is refused: {0:?}")]
     History(HistoryRefusal),
+    /// A closed subscription is not renewed (renewal-and-expiry.md, item 8).
+    #[error("the subscription is closed")]
+    Closed,
+    /// The renewal breaks one of its rules (renewal-and-expiry.md, item 6).
+    #[error("the renewal is refused: {0}")]
+    Renewal(RenewalRefusal),
+    /// The renewal's purchase suggestion breaks one of its rules (renewal-and-expiry.md,
+    /// item 10).
+    #[error("the renewal's suggestion is refused: {0}")]
+    Suggestion(SuggestionRefusal),
 }
 
 impl SubscriptionRefusal {
@@ -378,6 +428,9 @@ impl SubscriptionRefusal {
             Self::NotSwitched(_) => "subscription-not-switched",
             Self::BadIssueCount => "subscription-bad-issue-count",
             Self::History(refusal) => refusal.message_key(),
+            Self::Closed => "subscription-closed",
+            Self::Renewal(refusal) => refusal.message_key(),
+            Self::Suggestion(refusal) => refusal.message_key(),
         }
     }
 }

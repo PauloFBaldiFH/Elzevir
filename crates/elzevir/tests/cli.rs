@@ -1114,7 +1114,27 @@ fn the_switch_reports_serial_frequencies_and_patterns() {
                 3 as factory rows, 5 of the library; 7 found again from an earlier switch"),
         "{}",
         text(&again.stdout)
-    );
+    ); // koha-verification.md, items 20 and 21; verify-koha also reads the catalog, so the
+    // dump declares an empty one.
+    let catalog = "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` text);";
+    let verified = path(dir.path(), "verified.sql");
+    let recording = std::fs::read_to_string(dump).unwrap();
+    std::fs::write(&verified, format!("{recording}{catalog}\n")).unwrap();
+    let verify = elzevir(&["verify-koha", "--data-dir", &data, &verified]);
+    let report = text(&verify.stdout);
+    assert!(verify.status.success(), "{report}");
+    for line in [
+        "serial frequencies: 7 in the dump, 6 in the Elzevir, 1 left out with a cause, 0 \
+         differences without a cause",
+        "  a frequency left out with both counts above 1: 1 (id 6)",
+        "numbering patterns: 8 in the dump, 8 in the Elzevir, 0 left out with a cause, 0 \
+         differences without a cause",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
 }
 
 #[test]

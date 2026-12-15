@@ -61,7 +61,7 @@ fn statuses(
 ///
 /// Koha: `suggestion/suggestion.pl`, `cud-update_status`, which records the days again on
 /// a row already in the status; the Elzevir keeps them (item 17).
-fn set_status(
+pub(crate) fn set_status(
     connection: &Connection,
     actor: Option<i64>,
     rows: &[(SuggestionId, SuggestionStatus)],

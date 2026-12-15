@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Order lines, as commands and a read port (docs/specs/acquisitions/orders.md, items 10,
+//! 11, 13 and 16).
+//!
+//! The rules of one line and its prices are pure, in
+//! [`elzevir_domain::acquisitions::order_line`]; the writer checks the basket, who may
+//! manage it, the record, the fund, the currency and the version read in the command's
+//! transaction, and computes the prices with the currency's rate and the vendor's tax
+//! setting at that moment.
+
+use elzevir_domain::acquisitions::budget::BudgetId;
+use elzevir_domain::acquisitions::currency::{CurrencyCode, ExchangeRate};
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::order_line::{
+    LineDraft, LinePrices, LineRefusal, LineStatus, LineTerms,
+};
+use elzevir_domain::acquisitions::totals::{FundWarning, LineCost, PriceRounding};
+use elzevir_domain::catalog::InstanceId;
+use jiff::Zoned;
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::baskets::BasketId;
+use crate::catalog::NewRecord;
+use crate::purchase_suggestions::{Suggestion, SuggestionId};
+use crate::staff::StaffId;
+use crate::suggestion_cost::{CostChoices, SuggestionCost};
+
+/// Internal identifier of an order line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct LineId(pub i64);
+
+/// What staff fill in for a line besides its record: the fund, the currency of the list
+/// price and the terms.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineOrder {
+    /// The fund that pays (item 11).
+    pub fund: FundId,
+    /// The currency of the list price; `None` takes the vendor's list currency, or else
+    /// the library's active one.
+    pub currency: Option<CurrencyCode>,
+    /// The terms.
+    pub terms: LineDraft,
+    /// Whether the writer first warns about the fund's limits (item 17).
+    #[serde(default)]
+    pub fund_check: FundCheck,
+}
+
+/// Whether the writer warns before saving a line that takes its fund past what it has
+/// left or past its warning thresholds (item 17; Koha: `addorder.pl`,
+/// `confirm_budget_exceeding`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FundCheck {
+    /// Saves without warning: staff saw the warning and confirmed, or nothing asks.
+    #[default]
+    Confirmed,
+    /// Refuses with the warnings, summing the fund with tax or without it
+    /// (docs/specs/acquisitions/budgets.md, item 19).
+    Warn {
+        /// Whether the fund's sums include tax.
+        include_tax: bool,
+    },
+}
+
+/// The warnings of a line's fund, at most two: costing more than is left gives that one
+/// alone; otherwise the percentage, the amount or both (budgets.md, item 16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FundWarned {
+    /// The first warning.
+    pub first: FundWarning,
+    /// The second, when both thresholds are passed.
+    pub second: Option<FundWarning>,
+}
+
+impl FundWarned {
+    /// The warnings of `warnings`, or `None` when there are none.
+    #[must_use]
+    pub fn of(warnings: &[FundWarning]) -> Option<Self> {
+        let (first, rest) = warnings.split_first()?;
+        Some(Self {
+            first: *first,
+            second: rest.first().copied(),
+        })
+    }
+
+    /// Each warning, in order.
+    pub fn each(self) -> impl Iterator<Item = FundWarning> {
+        std::iter::once(self.first).chain(self.second)
+    }
+}
+
+/// The accepted purchase suggestion a new line is ordered for (item 14).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FromSuggestion {
+    /// The suggestion, which becomes ordered and names the line's record.
+    pub suggestion: SuggestionId,
+    /// Now in the library time zone: the day the status change records, and the moment
+    /// the reader's notice is queued (suggestions.md, item 24).
+    pub at: Zoned,
+}
+
+/// An accepted suggestion as a new line starts from it (item 14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionToOrder {
+    /// The suggestion.
+    pub suggestion: Suggestion,
+    /// Its fund and price (docs/specs/acquisitions/budgets.md, item 21).
+    pub cost: SuggestionCost,
+}
+
+/// A change to the order lines.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LineCommand {
+    /// Adds a line for an existing record to an open basket (items 10 and 13; Koha:
+    /// `addorder.pl`).
+    Add {
+        /// The basket.
+        basket: BasketId,
+        /// The record bought.
+        instance: InstanceId,
+        /// The fund, currency and terms.
+        order: LineOrder,
+        /// The library's rounding, for the tax value (item 16).
+        rounding: PriceRounding,
+        /// The library's today, the day it is created on.
+        today: Date,
+        /// The suggestion it is ordered for, if any.
+        #[serde(default)]
+        suggestion: Option<FromSuggestion>,
+    },
+    /// Adds a line for a new record, stored with it in one write so that a refused line
+    /// leaves no record behind (item 12; Koha: `addorder.pl`, which calls `AddBiblio`
+    /// first).
+    AddWithRecord {
+        /// The basket.
+        basket: BasketId,
+        /// The record bought, as [`crate::order_record::ShortRecord::record`] makes it.
+        record: Box<NewRecord>,
+        /// The fund, currency and terms.
+        order: LineOrder,
+        /// The library's rounding, for the tax value (item 16).
+        rounding: PriceRounding,
+        /// The library's today, the day it is created on.
+        today: Date,
+        /// The suggestion it is ordered for, if any.
+        #[serde(default)]
+        suggestion: Option<FromSuggestion>,
+    },
+    /// Saves a line of an open basket with new terms, priced again at the currency's
+    /// rate now (item 10).
+    Edit {
+        /// The line.
+        id: LineId,
+        /// The version the person read.
+        row_version: i64,
+        /// What it becomes.
+        order: LineOrder,
+        /// The library's rounding.
+        rounding: PriceRounding,
+    },
+    /// Takes a line out of an open basket (item 10); the suggestion it was ordered for
+    /// is accepted again (item 14).
+    Remove {
+        /// The line.
+        id: LineId,
+        /// The version the person read.
+        row_version: i64,
+        /// Now in the library time zone, for the suggestion's status change.
+        at: Zoned,
+    },
+}
+
+impl LineCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Add { .. } => "acquisitions.add_order_line",
+            Self::AddWithRecord { .. } => "acquisitions.add_order_line_and_record",
+            Self::Edit { .. } => "acquisitions.edit_order_line",
+            Self::Remove { .. } => "acquisitions.remove_order_line",
+        }
+    }
+}
+
+/// What an order line write did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineOutput {
+    /// The line is saved, at this version.
+    Saved {
+        /// The line.
+        id: LineId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The line is gone.
+    Removed(LineId),
+}
+
+/// Why an order line write was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum LineChangeRefusal {
+    /// The line breaks a rule of item 10.
+    #[error(transparent)]
+    Invalid(#[from] LineRefusal),
+    /// No line has this number.
+    #[error("there is no order line {}", .0.0)]
+    Unknown(LineId),
+    /// Someone changed the line since it was read.
+    #[error("the order line changed since it was read")]
+    Stale,
+    /// No basket has this number.
+    #[error("there is no basket {}", .0.0)]
+    UnknownBasket(BasketId),
+    /// The staff member may not manage the basket (item 4).
+    #[error("the basket is managed by others")]
+    NotYours,
+    /// The basket is closed, so its lines are not changed (item 10).
+    #[error("the basket is closed")]
+    BasketClosed,
+    /// The line has left the status new, so it is not changed or removed here.
+    #[error("the order line is no longer new")]
+    NotNew,
+    /// No record has this number.
+    #[error("there is no record {}", .0.0)]
+    UnknownInstance(InstanceId),
+    /// The line takes its fund past its limits, and staff have not confirmed (item 17).
+    #[error("the line takes its fund past its limits")]
+    FundWarned(FundWarned),
+    /// The catalog refused the new record (item 12).
+    #[error("the new record was refused")]
+    RecordRefused,
+    /// No suggestion has this number (item 14).
+    #[error("there is no suggestion {}", .0.0)]
+    UnknownSuggestion(SuggestionId),
+    /// The suggestion is not accepted, so no line is ordered for it (item 14).
+    #[error("the suggestion is not accepted")]
+    SuggestionNotAccepted,
+    /// No fund has this number.
+    #[error("there is no fund {}", .0.0)]
+    UnknownFund(FundId),
+    /// The staff member may not order from the fund (item 11).
+    #[error("the fund is not offered to this staff member")]
+    FundNotYours,
+    /// The fund's budget is not active or is locked (item 11).
+    #[error("the fund's budget is closed to new orders")]
+    FundClosed,
+    /// No currency has this code, or it is archived and the line did not name it.
+    #[error("the currency is not offered")]
+    UnknownCurrency,
+}
+
+impl LineChangeRefusal {
+    /// The Fluent key that explains it.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Invalid(refusal) => refusal.message_key(),
+            Self::Unknown(_) => "order-line-error-unknown",
+            Self::Stale => "order-line-error-stale",
+            Self::UnknownBasket(_) => "order-line-error-unknown-basket",
+            Self::NotYours => "order-line-error-not-yours",
+            Self::BasketClosed => "order-line-error-basket-closed",
+            Self::NotNew => "order-line-error-not-new",
+            Self::UnknownInstance(_) => "order-line-error-unknown-record",
+            Self::RecordRefused => "order-line-error-record-refused",
+            Self::FundWarned(_) => "order-line-error-fund-warned",
+            Self::UnknownSuggestion(_) => "order-line-error-unknown-suggestion",
+            Self::SuggestionNotAccepted => "order-line-error-suggestion-not-accepted",
+            Self::UnknownFund(_) => "order-line-error-unknown-fund",
+            Self::FundNotYours => "order-line-error-fund-not-yours",
+            Self::FundClosed => "order-line-error-fund-closed",
+            Self::UnknownCurrency => "order-line-error-unknown-currency",
+        }
+    }
+}
+
+/// A storage failure, or a refusal, while reading or changing order lines.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum LinesError {
+    /// The writer refused the change.
+    #[error(transparent)]
+    Refused(#[from] LineChangeRefusal),
+    /// The writer's queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("order lines unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// An order line as stored, with its version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredLine {
+    /// The line.
+    pub id: LineId,
+    /// Its version, sent back with a change.
+    pub row_version: i64,
+    /// Its basket.
+    pub basket: BasketId,
+    /// The record bought; `None` once the record was deleted (a cancelled line).
+    pub instance: Option<InstanceId>,
+    /// The record's title, or the deleted record's.
+    pub title: String,
+    /// The fund that pays.
+    pub fund: FundId,
+    /// The fund's code.
+    pub fund_code: String,
+    /// The currency of the list price; `None` in a library without currencies.
+    pub currency: Option<CurrencyCode>,
+    /// The currency's rate when the line was saved (edge case 4).
+    pub rate: ExchangeRate,
+    /// Whether the vendor's list prices included tax when it was saved.
+    pub list_includes_tax: bool,
+    /// The terms as typed.
+    pub terms: LineTerms,
+    /// The prices computed from them.
+    pub prices: LinePrices,
+    /// Where it stands.
+    pub status: LineStatus,
+    /// How many copies were received (task 11.5).
+    pub received: u16,
+    /// Who created it; `None` when the account is gone or the command line made it.
+    pub creator: Option<StaffId>,
+    /// The day it was created (Koha: `entrydate`).
+    pub created_on: Date,
+}
+
+/// An order line as its fund's totals read it (docs/specs/acquisitions/budgets.md,
+/// items 14, 17 and 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundLineCost {
+    /// The line.
+    pub line: LineId,
+    /// The record's title, or the deleted record's.
+    pub title: String,
+    /// What it costs its fund.
+    pub cost: LineCost,
+}
+
+/// The order lines, read and changed.
+pub trait OrderLines: Send + Sync {
+    /// The lines of `basket`, in the order they were added.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn lines(&self, basket: BasketId) -> Result<Vec<StoredLine>, LinesError>;
+
+    /// One line, or `None` when there is no such line.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn line(&self, id: LineId) -> Result<Option<StoredLine>, LinesError>;
+
+    /// What the line form offers `staff` (item 11): the funds they may order from in
+    /// open budgets and the currencies not archived, each keeping what the line names.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn line_choices(
+        &self,
+        staff: StaffId,
+        kept_fund: Option<FundId>,
+        kept_currency: Option<CurrencyCode>,
+    ) -> Result<CostChoices, LinesError>;
+
+    /// The title of record `instance`, or `None` when there is no such record.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn record_title(&self, instance: InstanceId) -> Result<Option<String>, LinesError>;
+
+    /// The lines charged to the funds of `budget`, in the order they were added.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn budget_lines(&self, budget: BudgetId) -> Result<Vec<FundLineCost>, LinesError>;
+
+    /// The accepted suggestions not archived, newest first, at most `limit` (item 14).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn accepted_suggestions(&self, limit: usize) -> Result<Vec<SuggestionToOrder>, LinesError>;
+
+    /// Suggestion `id` with its cost, whatever its status; `None` when there is none.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn suggestion_to_order(
+        &self,
+        id: SuggestionId,
+    ) -> Result<Option<SuggestionToOrder>, LinesError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`LinesError`] when it is refused or storage fails.
+    fn change_lines(&self, actor: StaffId, command: LineCommand) -> Result<LineOutput, LinesError>;
+}

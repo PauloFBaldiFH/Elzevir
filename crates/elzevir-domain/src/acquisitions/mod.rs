@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Acquisitions: currencies, budgets and funds (docs/specs/acquisitions/budgets.md), vendors
-//! (docs/specs/acquisitions/vendors.md), and later orders and invoices. Purchase suggestions are in
-//! [`crate::suggestion`].
+//! and their contracts (docs/specs/acquisitions/vendors.md), baskets
+//! (docs/specs/acquisitions/orders.md), and later order lines and invoices.
+//! Purchase suggestions are in [`crate::suggestion`].
 
 pub mod amount;
+pub mod basket;
+pub mod basket_totals;
 pub mod budget;
 pub mod budget_copy;
+pub mod contract;
 pub mod currency;
 pub mod fund;
+pub mod order_line;
+pub mod order_price;
+pub mod purchasing;
+pub mod rate;
 pub mod totals;
 pub mod vendor;

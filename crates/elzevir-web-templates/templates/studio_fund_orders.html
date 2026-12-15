@@ -1,0 +1,28 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("studio-fund-orders") }}{% endblock %}
+{% block content %}
+<div class="reports">
+<nav><a href="/equipe/relatorios/estudio/modelos">{{ t.get("studio-templates") }}</a></nav>
+<h1>{{ t.get("studio-fund-orders") }}</h1>
+<p id="fund-hint">{{ t.get("studio-fund-hint") }}</p>
+{% if budgets.is_empty() %}<p role="status">{{ t.get("studio-fund-empty") }}</p>
+{% else %}
+<form method="post" class="studio-bar" action="/equipe/relatorios/estudio/pedidos-por-fundo" aria-describedby="fund-hint">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label>{{ t.get("studio-fund-budget") }} <select name="budget" required>
+{% for (id, name, day) in budgets %}<option value="{{ id }}"{% if let Some(key) = selected %}{% if id == key %} selected{% endif %}{% endif %}>{{ name }} · {{ day }}</option>{% endfor %}
+</select></label>
+<label>{{ t.get("studio-fund-prefix") }} <input name="prefix" value="{{ prefix }}" maxlength="30"{% if too_many %} aria-invalid="true" aria-describedby="fund-limit"{% endif %}></label>
+<button name="format" value="html">{{ t.get("reports-show") }}</button>
+{% if can_export %}<button name="format" value="csv">{{ t.get("reports-csv") }}</button>{% endif %}
+</form>
+{% endif %}
+{% if too_many %}<p id="fund-limit" role="alert">{{ t.get("studio-fund-limit") }}</p>{% endif %}
+{% if let Some(table) = table %}
+<section class="report-result" aria-labelledby="fund-result">
+<h2 id="fund-result">{{ t.get("studio-fund-orders") }}{% for (id, name, day) in budgets %}{% if let Some(key) = selected %}{% if id == key %} · {{ name }} · {{ day }}{% endif %}{% endif %}{% endfor %}</h2>
+{% include "report_table.html" %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

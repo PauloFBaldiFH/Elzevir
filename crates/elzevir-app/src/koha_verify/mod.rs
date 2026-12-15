@@ -20,8 +20,11 @@ mod calendar;
 mod circulation;
 mod currencies;
 mod rules;
+mod serial_issues;
+mod serials;
 mod statuses;
 mod suggestions;
+mod vendors;
 
 /// A rule by its scope as Koha's codes (`None` is "any") and its `rule_name`.
 pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
@@ -29,7 +32,15 @@ pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
+pub use serial_issues::{
+    FoundHistory, FoundIssue, alerts, histories, issue_items, issues, serial_permissions,
+};
+pub use serials::{
+    FoundFrequency, FoundPattern, FoundSubscription, SerialCause, SerialPart, frequencies,
+    patterns, subscriptions,
+};
 pub use suggestions::FoundSuggestion;
+pub use vendors::{FoundContract, contracts, vendors};
 
 /// What the Elzevir holds under Koha's numbers, read from the edge tables (item 2).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -74,6 +85,25 @@ pub struct Footprint {
     pub funds: BTreeMap<String, FoundFund>,
     /// The logins of the staff accounts, for the funds' owners and users.
     pub staff: BTreeSet<String>,
+    /// The vendors, by Koha's `id` (vendors.md, item 26).
+    pub vendors: BTreeMap<String, elzevir_domain::acquisitions::vendor::Vendor>,
+    /// The vendors' contracts, by `contractnumber`.
+    pub contracts: BTreeMap<String, FoundContract>,
+    /// The serial frequencies, by Koha's `id` (item 20).
+    pub frequencies: BTreeMap<String, FoundFrequency>,
+    /// The numbering patterns, by Koha's `id` (item 21).
+    pub patterns: BTreeMap<String, FoundPattern>,
+    /// The subscriptions, by `subscriptionid` (item 22).
+    pub subscriptions: BTreeMap<String, FoundSubscription>,
+    /// The serial issues, by `serialid` (item 23).
+    pub issues: BTreeMap<String, FoundIssue>,
+    /// The subscriptions' histories, by `subscriptionid` (item 25).
+    pub histories: BTreeMap<String, FoundHistory>,
+    /// The patrons asking for new issues, by the `subscriptionid` of the subscription:
+    /// each patron's `borrowernumber`, or `#` and the Elzevir id (item 26).
+    pub alerts: BTreeMap<String, BTreeSet<String>>,
+    /// The permissions of each staff account, by login (item 27).
+    pub staff_permissions: BTreeMap<String, BTreeSet<crate::staff::Permission>>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -155,6 +185,26 @@ pub enum Table {
     Budgets,
     /// `aqbudgets`, by `budget_id`.
     Funds,
+    /// `aqbooksellers`, by `id`, with their contacts and aliases.
+    Vendors,
+    /// `aqcontract`, by `contractnumber`.
+    Contracts,
+    /// `subscription_frequencies`, by `id`.
+    Frequencies,
+    /// `subscription_numberpatterns`, by `id`.
+    Patterns,
+    /// `subscription`, by `subscriptionid`.
+    Subscriptions,
+    /// `serial`, by `serialid`.
+    Issues,
+    /// `serialitems`, by `itemnumber`.
+    IssueItems,
+    /// `subscriptionhistory`, by `subscriptionid`.
+    Histories,
+    /// `alert`, by `alertid`.
+    Alerts,
+    /// The serials permissions of `user_permissions`, by `borrowernumber`.
+    SerialPermissions,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -201,6 +251,18 @@ pub enum Cause {
     Budget(crate::koha_migration::BudgetLeftOut),
     /// The fund breaks its budget's tree, or one above it did not come.
     Fund(crate::koha_migration::FundLeftOut),
+    /// The vendor has no name, so it stays out (vendors.md, item 13).
+    VendorNameless,
+    /// A vendor an earlier switch brought keeps its contacts without the acquisitions
+    /// fields (item 25).
+    ContactsKept,
+    /// The contract has neither a start nor an end day (item 25.6).
+    ContractWithoutDays,
+    /// The contract's vendor did not come.
+    VendorLeftOut,
+    /// A serials row the switch leaves out, or whose record, branch, frequency or pattern
+    /// is not in the Elzevir (items 20 to 22).
+    Serial(SerialCause),
 }
 
 /// A difference without a cause.
@@ -295,6 +357,16 @@ pub fn verify(
         suggestions::suggestions(plan, found),
         budgets(plan, found),
         funds(plan, found),
+        vendors(plan, found),
+        contracts(plan, found),
+        frequencies(plan, found),
+        patterns(plan, found),
+        subscriptions(plan, found),
+        issues(plan, found),
+        issue_items(plan, found),
+        histories(plan, found),
+        alerts(plan, found),
+        serial_permissions(plan, found),
     ]
 }
 
@@ -614,6 +686,11 @@ mod tests {
                     when: holiday.when().unwrap(),
                     text: holiday.text().unwrap().clone(),
                 });
+        }
+        for account in &plan.staff_accounts.accounts {
+            found
+                .staff_permissions
+                .insert(account.login.clone(), account.permissions.clone());
         }
         found
     }

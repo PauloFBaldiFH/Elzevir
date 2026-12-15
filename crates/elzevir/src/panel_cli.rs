@@ -1081,6 +1081,9 @@ fn recovery_state(job: &crate::operations::Job, path: Option<&Path>) -> &'static
         (State::Failed, Some(StorageFailure::DestinationUnavailable)) => {
             "storage-folder-unavailable"
         }
+        (State::Failed, Some(StorageFailure::PublicationUncertain)) => {
+            "storage-publication-uncertain"
+        }
         (State::Failed, Some(StorageFailure::DestinationFull)) => "storage-folder-full",
         (State::Failed, Some(StorageFailure::DestinationUnwritable)) => "storage-folder-unwritable",
         (State::Failed, Some(StorageFailure::Occupied)) => "storage-failed-occupied",
@@ -1250,8 +1253,14 @@ mod tests {
         let mut full = jobs[1].clone();
         full.state = State::Failed;
         full.storage_failure = Some(crate::operations::StorageFailure::DestinationFull);
-        observe_recovery(dir.path(), None, &[full], &mut ops);
+        observe_recovery(dir.path(), None, std::slice::from_ref(&full), &mut ops);
         assert_eq!(ops.webdav_recoveries[0].state, "storage-folder-full");
+        full.storage_failure = Some(crate::operations::StorageFailure::PublicationUncertain);
+        observe_recovery(dir.path(), None, &[full], &mut ops);
+        assert_eq!(
+            ops.webdav_recoveries[0].state,
+            "storage-publication-uncertain"
+        );
         assert!(ops.recovery_result.is_none());
         ops.recovery_copies.clear();
         observe_recovery(dir.path(), None, &jobs, &mut ops);

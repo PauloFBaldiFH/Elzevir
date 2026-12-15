@@ -11,6 +11,7 @@ use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, VoidRequest};
+use elzevir_app::baskets::{BasketCommand, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
 use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
@@ -29,7 +30,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
-use elzevir_app::vendors::{VendorCommand, VendorId};
+use elzevir_app::vendors::{ContractId, VendorCommand, VendorId};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -37,6 +38,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
+use elzevir_domain::serial::renewal::RenewalForm;
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -141,25 +143,19 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             row: SerialRow::Frequency(FrequencyId(1)),
             up: false,
         }),
-        Permission::CreateSubscriptions => {
-            WriteCommand::Subscriptions(SubscriptionCommand::Create {
-                draft: Box::new(subscription_draft()),
-            })
-        }
-        Permission::EditSubscriptions => WriteCommand::Subscriptions(SubscriptionCommand::Edit {
-            id: SubscriptionId(1),
-            row_version: 1,
-            draft: Box::new(subscription_draft()),
-            expected_on: None,
-        }),
-        Permission::DeleteSubscriptions => {
-            WriteCommand::Subscriptions(SubscriptionCommand::Delete {
-                id: SubscriptionId(1),
-                row_version: 1,
-            })
-        }
+        Permission::CreateSubscriptions
+        | Permission::EditSubscriptions
+        | Permission::DeleteSubscriptions
+        | Permission::RenewSubscriptions => subscription_command(permission),
         Permission::ReceiveIssues => issue_command(),
         Permission::ClaimIssues => claim_command(),
+        Permission::RoutingLists => {
+            WriteCommand::RoutingLists(elzevir_app::routing_lists::RoutingListCommand {
+                subscription: SubscriptionId(1),
+                row_version: 0,
+                change: elzevir_app::routing_lists::RoutingChange::Delete,
+            })
+        }
         Permission::PurchaseSuggestions => {
             WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
                 id: SuggestionId(1),
@@ -169,14 +165,45 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::Currencies
         | Permission::Budgets
         | Permission::Vendors
+        | Permission::Contracts
         | Permission::Funds
-        | Permission::AllFunds => acquisitions_command(permission),
+        | Permission::AllFunds
+        | Permission::Orders
+        | Permission::AllOrders => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
-        // The report permissions guard reads, tested with the report studio.
-        Permission::ReportSql | Permission::ReportExport => {
+        // The report permissions guard reads, tested with the report studio; checking
+        // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
+        Permission::ReportSql | Permission::ReportExport | Permission::CheckExpiry => {
             panic!("{permission:?} guards no command")
         }
     }
+}
+
+/// A command of the subscription permissions, on a subscription that does not exist.
+fn subscription_command(permission: Permission) -> WriteCommand {
+    let command = match permission {
+        Permission::CreateSubscriptions => SubscriptionCommand::Create {
+            draft: Box::new(subscription_draft()),
+        },
+        Permission::EditSubscriptions => SubscriptionCommand::Edit {
+            id: SubscriptionId(1),
+            row_version: 1,
+            draft: Box::new(subscription_draft()),
+            expected_on: None,
+        },
+        Permission::RenewSubscriptions => SubscriptionCommand::Renew {
+            id: SubscriptionId(1),
+            row_version: 1,
+            form: RenewalForm::default(),
+            today: jiff::civil::date(2026, 12, 14),
+            suggestion: None,
+        },
+        _ => SubscriptionCommand::Delete {
+            id: SubscriptionId(1),
+            row_version: 1,
+        },
+    };
+    WriteCommand::Subscriptions(command)
 }
 
 /// A deletion of an Item that does not exist, which is reported gone (item-batches.md,
@@ -206,10 +233,20 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
             id: VendorId(1),
             row_version: 1,
         }),
+        Permission::Contracts => {
+            WriteCommand::Vendors(VendorCommand::DeleteContract(ContractId(1)))
+        }
         Permission::Funds | Permission::AllFunds => {
             WriteCommand::Budgets(BudgetCommand::DeleteFund {
                 id: FundId(1),
                 desk: None,
+            })
+        }
+        Permission::Orders | Permission::AllOrders => {
+            WriteCommand::Baskets(BasketCommand::SetUsers {
+                id: BasketId(1),
+                row_version: 1,
+                users: Vec::new(),
             })
         }
         other => panic!("{} is not an acquisitions permission", other.as_str()),
@@ -325,11 +362,13 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::CreateSubscriptions,
         Permission::EditSubscriptions,
         Permission::DeleteSubscriptions,
+        Permission::RenewSubscriptions,
         Permission::ReceiveIssues,
         Permission::ClaimIssues,
         Permission::PurchaseSuggestions,
         Permission::Currencies,
         Permission::Vendors,
+        Permission::Contracts,
         Permission::Budgets,
         Permission::PublicLists,
         Permission::LabelsAndCards,
@@ -380,6 +419,33 @@ fn fund_commands_need_funds_or_all_funds() {
         );
         let result = store
             .submit_as(staff.0, command_for(Permission::Funds, staff))
+            .unwrap()
+            .wait();
+        assert_eq!(
+            !not_permitted(&result),
+            allowed,
+            "{permission:?}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn basket_commands_need_orders_or_all_orders() {
+    // orders.md, item 4: Koha's `order_manage_all` passes without `order_manage`.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    for (login, permission, allowed) in [
+        ("fornecedores", Permission::Vendors, false),
+        ("pedidos", Permission::Orders, true),
+        ("todos-pedidos", Permission::AllOrders, true),
+    ] {
+        let staff = account(
+            &store,
+            login,
+            [Permission::StaffInterface, permission].into(),
+        );
+        let result = store
+            .submit_as(staff.0, command_for(Permission::Orders, staff))
             .unwrap()
             .wait();
         assert_eq!(

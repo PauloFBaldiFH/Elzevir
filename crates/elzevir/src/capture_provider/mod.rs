@@ -59,6 +59,16 @@ impl CaptureProvider {
         })
     }
 
+    /// Apply one institution allowance to both kinds of authorized exchange.
+    #[must_use]
+    pub fn with_daily_limit(mut self, limit: Option<u32>) -> Self {
+        self.vision = self.vision.map(|profile| profile.with_daily_limit(limit));
+        self.text = self
+            .text
+            .map(|(model, profile)| (model, profile.with_daily_limit(limit)));
+        self
+    }
+
     /// Install the audited staff readers during blocking institution setup.
     /// A text-only configuration leaves photographic capture unchanged.
     ///
@@ -195,6 +205,7 @@ impl Audit {
 
 fn refusal(error: &CommandFailed<WriteRefusal>) -> Error {
     match error {
+        CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit) => Error::DailyLimit,
         CommandFailed::Rejected(WriteRefusal::NotPermitted(_)) => Error::Denied,
         _ => Error::Unavailable,
     }

@@ -39,6 +39,20 @@
   ))
 }
 
+// Dark modules as runs along each row; a run is drawn a hair taller and longer so
+// neighbouring runs leave no seam, and the quiet zone stays unprinted (item 51).
+#let qr-at(code) = {
+  let module = code.size / code.modules
+  for run in code.runs {
+    place(top + left, dx: um(code.x + run.at(1) * module), dy: um(code.y + run.at(0) * module), rect(
+      width: um(run.at(2) * module + 1),
+      height: um(module + 1),
+      fill: black,
+      stroke: none,
+    ))
+  }
+}
+
 #let image-at(entry) = place(top + left, dx: um(entry.x), dy: um(entry.y), image(
   entry.path,
   width: um(entry.width),
@@ -78,6 +92,7 @@
         if "line" in drawn { line-at(drawn.line) }
         if "barcode" in drawn { barcode-at(drawn.barcode) }
         if "image" in drawn { image-at(drawn.image) }
+        if "qr" in drawn { qr-at(drawn.qr) }
       }
       if entry.grid != none { grid-on(entry.grid, entry.width, entry.height) }
     },

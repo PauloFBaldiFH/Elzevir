@@ -168,12 +168,77 @@ fn code_39_modulo_10_keeps_koha_s_digit() {
     );
 }
 
+/// The symbol as `GD::Barcode` writes its pattern: one character a module, `1` a bar.
+fn gd_pattern(symbol: &Symbol) -> String {
+    symbol
+        .widths
+        .iter()
+        .enumerate()
+        .map(|(index, width)| {
+            let module = if index % 2 == 0 { "1" } else { "0" };
+            module.repeat(usize::from(*width))
+        })
+        .collect()
+}
+
+#[test]
+fn industrial_2_of_5_draws_gd_barcodes_pattern() {
+    // Patterns written by Koha's `GD::Barcode::Industrial2of5->new($data)->barcode`.
+    for (data, pattern) in [
+        ("0", "111011101010101110111010111010111"),
+        ("7", "111011101010101011101110111010111"),
+        (
+            "0123456789",
+            "1110111010101011101110101110101010111010111010101110111011101010101010111010111011\
+             10101110101010111011101010101010111011101110101011101010111010111010111010111",
+        ),
+    ] {
+        let symbol = Symbology::Industrial2Of5.encode(data).unwrap();
+        assert_eq!(gd_pattern(&symbol), pattern, "{data}");
+        assert_eq!(symbol.text, data);
+    }
+}
+
+#[test]
+fn coop_2_of_5_draws_gd_barcodes_pattern() {
+    // Patterns written by Koha's `GD::Barcode::COOP2of5->new($data)->barcode`.
+    for (data, pattern) in [
+        ("0", "1110111011100010101000111"),
+        ("7", "1110111011101011101000111"),
+        (
+            "0123456789",
+            "1110111011100010101010001110101110111010111000101000101110100010001010001110101110\
+             101110111010001011101110101000111",
+        ),
+    ] {
+        let symbol = Symbology::Coop2Of5.encode(data).unwrap();
+        assert_eq!(gd_pattern(&symbol), pattern, "{data}");
+        assert_eq!(symbol.text, data);
+    }
+}
+
+#[test]
+fn the_2_of_5_carry_digits_only() {
+    for symbology in [Symbology::Industrial2Of5, Symbology::Coop2Of5] {
+        assert_eq!(
+            symbology.encode("12a4"),
+            Err(SymbolRefusal::TwoOfFiveCharacter { character: 'a' })
+        );
+        assert_eq!(
+            symbology.encode("1 2"),
+            Err(SymbolRefusal::TwoOfFiveCharacter { character: ' ' })
+        );
+        assert_eq!(symbology.encode(""), Err(SymbolRefusal::Empty));
+    }
+}
+
 #[test]
 fn codes_read_back() {
     for symbology in Symbology::ALL {
         assert_eq!(Symbology::from_code(symbology.code()), Some(symbology));
     }
-    assert_eq!(Symbology::from_code("COOP2OF5"), None);
+    assert_eq!(Symbology::from_code("COOP2OF5"), Some(Symbology::Coop2Of5));
+    assert_eq!(Symbology::from_code("IATA2OF5"), None);
 }
 
 proptest! {
@@ -194,6 +259,25 @@ proptest! {
         let modules: u32 = symbol.widths.iter().map(|width| u32::from(*width)).sum();
         let in_b_alone = 11 * (u32::try_from(data.len()).unwrap() + 2) + 13;
         prop_assert!(modules <= in_b_alone);
+    }
+
+    #[test]
+    fn the_2_of_5_widths_follow_the_digit_count(data in "[0-9]{1,30}") {
+        let digits = u32::try_from(data.len()).unwrap();
+        // Each digit is two wide and three narrow elements, 9 modules: in Industrial each
+        // bar also has its narrow space (14), in COOP the digit has its gap (10). Start and
+        // stop each have two wide elements.
+        let industrial = Symbology::Industrial2Of5.encode(&data).unwrap();
+        let coop = Symbology::Coop2Of5.encode(&data).unwrap();
+        prop_assert_eq!(industrial.modules() - 2 * QUIET_ZONE, 14 * digits + 19);
+        prop_assert_eq!(coop.modules() - 2 * QUIET_ZONE, 10 * digits + 15);
+        for symbol in [&industrial, &coop] {
+            prop_assert_eq!(symbol.widths.len() % 2, 1);
+            prop_assert!(symbol.widths.iter().all(|width| [1, 3].contains(width)));
+        }
+        let wide = |symbol: &Symbol| symbol.widths.iter().map(|width| usize::from(*width == 3)).sum::<usize>();
+        prop_assert_eq!(wide(&industrial), 2 * data.len() + 4);
+        prop_assert_eq!(wide(&coop), 2 * data.len() + 4);
     }
 
     #[test]

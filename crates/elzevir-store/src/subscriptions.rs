@@ -63,6 +63,26 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
         SubscriptionCommand::MigrateKoha { subscription, at } => {
             crate::koha_subscriptions::migrate(tx, subscription, *at)?
         }
+        SubscriptionCommand::Renew {
+            id,
+            row_version,
+            form,
+            today,
+            suggestion,
+        } => crate::subscription_renewal::renew(
+            tx,
+            *id,
+            *row_version,
+            form,
+            *today,
+            suggestion.as_deref(),
+        )?,
+        SubscriptionCommand::Close { id, row_version } => {
+            crate::subscription_renewal::close(tx, *id, *row_version)?
+        }
+        SubscriptionCommand::Reopen { id, row_version } => {
+            crate::subscription_renewal::reopen(tx, *id, *row_version)?
+        }
     };
     Ok(WriteOutput::Subscriptions(output))
 }
@@ -228,7 +248,7 @@ fn exists(
 }
 
 /// The length as stored: its unit and count.
-const fn length_columns(length: Option<Length>) -> (Option<&'static str>, Option<u16>) {
+pub(crate) const fn length_columns(length: Option<Length>) -> (Option<&'static str>, Option<u16>) {
     match length {
         None => (None, None),
         Some(Length::Issues(count)) => (Some("issues"), Some(count.get())),

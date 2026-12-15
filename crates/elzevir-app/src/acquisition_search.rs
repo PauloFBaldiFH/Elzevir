@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The acquisitions' own search index, beside the catalog's: purchase suggestions now,
-//! orders and vendors in later tasks of Phase 11 (docs/specs/acquisitions/suggestions.md,
-//! item 25). It is kept by the same effect outbox as the catalog's, with its own cursor,
-//! and holds no patron data.
+//! The acquisitions' own search index, beside the catalog's: purchase suggestions
+//! (docs/specs/acquisitions/suggestions.md, item 25) and vendors
+//! (docs/specs/acquisitions/vendors.md, item 24) now, orders in a later task of Phase 11.
+//! It is kept by the same effect outbox as the catalog's, with its own cursor, and holds no
+//! patron data.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
@@ -14,11 +15,15 @@ use crate::purchase_suggestions::SuggestionId;
 use crate::search::{
     Effect, EffectLog, EffectLogError, IndexReport, SearchError, normalized_identifier,
 };
+use crate::vendors::VendorId;
 
 /// Effect kind asking the acquisitions index to rebuild one suggestion's document.
 pub const REINDEX_SUGGESTION: &str = "acquisitions.reindex_suggestion";
 
-/// Most suggestions one search gives back.
+/// Effect kind asking the acquisitions index to rebuild one vendor's document.
+pub const REINDEX_VENDOR: &str = "acquisitions.reindex_vendor";
+
+/// Most suggestions or vendors one search gives back.
 pub const MAX_FOUND: usize = 1_000;
 
 /// What the index knows of a suggestion: what staff search by and what narrows a tab,
@@ -53,6 +58,20 @@ impl SuggestionDocument {
     }
 }
 
+/// What the index knows of a vendor: the names staff find it by and whether it is
+/// active (item 24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VendorDocument {
+    /// Which vendor.
+    pub id: VendorId,
+    /// Its name.
+    pub name: String,
+    /// Its other names, in their order.
+    pub other_names: Vec<String>,
+    /// Whether it is active.
+    pub active: bool,
+}
+
 /// One change to the acquisitions index, committed with the outbox position it reaches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AcquisitionBatch {
@@ -60,6 +79,10 @@ pub struct AcquisitionBatch {
     pub upserts: Vec<SuggestionDocument>,
     /// Suggestions that no longer exist.
     pub removals: Vec<SuggestionId>,
+    /// Vendors to add or replace.
+    pub vendors: Vec<VendorDocument>,
+    /// Vendors that no longer exist.
+    pub gone_vendors: Vec<VendorId>,
     /// The last outbox id this batch covers.
     pub cursor: i64,
 }
@@ -88,6 +111,16 @@ pub trait AcquisitionIndex: Send + Sync {
     ///
     /// When the index cannot be read.
     fn find_suggestions(&self, text: &str) -> Result<Vec<SuggestionId>, SearchError>;
+
+    /// The vendors with every word of `text` in their name or in one of their other names
+    /// (accents and case ignored, as the catalog), the inactive ones only when `inactive`;
+    /// at most [`MAX_FOUND`], by id. Koha: `Koha::Acquisition::Booksellers->search` on
+    /// `name` and `aliases.alias` (`acqui/booksellers.pl`).
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn find_vendors(&self, text: &str, inactive: bool) -> Result<Vec<VendorId>, SearchError>;
 }
 
 /// Port: the suggestions as the index sees them.
@@ -101,6 +134,19 @@ pub trait SuggestionDocuments: Send + Sync {
         &self,
         ids: &[SuggestionId],
     ) -> Result<Vec<(SuggestionId, Option<SuggestionDocument>)>, SearchError>;
+}
+
+/// Port: the vendors as the index sees them.
+pub trait VendorDocuments: Send + Sync {
+    /// The document of each vendor, or `None` for one that no longer exists.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn vendor_documents(
+        &self,
+        ids: &[VendorId],
+    ) -> Result<Vec<(VendorId, Option<VendorDocument>)>, SearchError>;
 }
 
 /// Why indexing stopped. What was committed before stays, with its cursor.
@@ -129,7 +175,7 @@ pub fn index_acquisitions_until<L, D, I>(
 ) -> Result<IndexReport, AcquisitionIndexError>
 where
     L: EffectLog + ?Sized,
-    D: SuggestionDocuments + ?Sized,
+    D: SuggestionDocuments + VendorDocuments + ?Sized,
     I: AcquisitionIndex + ?Sized,
 {
     let mut report = IndexReport::default();
@@ -139,37 +185,69 @@ where
             break;
         };
         report.effects = report.effects.saturating_add(count(effects.len()));
-        let mut seen = BTreeSet::new();
-        let ids: Vec<SuggestionId> = effects
-            .iter()
-            .filter_map(|logged| match logged.effect {
-                Effect::ReindexSuggestion(id) => Some(id),
+        let mut suggestions = BTreeSet::new();
+        let mut vendors = BTreeSet::new();
+        for logged in &effects {
+            match logged.effect {
+                Effect::ReindexSuggestion(id) => {
+                    suggestions.insert(id);
+                }
+                Effect::ReindexVendor(id) => {
+                    vendors.insert(id);
+                }
                 Effect::ReindexInstance(_)
                 | Effect::ReindexSubscription(_)
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexPages
-                | Effect::Other => None,
-            })
-            .filter(|id| seen.insert(*id))
-            .collect();
-        let mut out = AcquisitionBatch {
-            upserts: Vec::new(),
-            removals: Vec::new(),
-            cursor: last,
-        };
-        if !ids.is_empty() {
-            for (id, document) in documents.suggestion_documents(&ids)? {
-                match document {
-                    Some(document) => out.upserts.push(document),
-                    None => out.removals.push(id),
-                }
+                | Effect::Other => {}
             }
         }
-        report.indexed = report.indexed.saturating_add(count(out.upserts.len()));
-        report.removed = report.removed.saturating_add(count(out.removals.len()));
+        let out = batch_of(documents, &suggestions, &vendors, last)?;
+        let indexed = out.upserts.len().saturating_add(out.vendors.len());
+        let removed = out.removals.len().saturating_add(out.gone_vendors.len());
+        report.indexed = report.indexed.saturating_add(count(indexed));
+        report.removed = report.removed.saturating_add(count(removed));
         index.apply(out)?;
     }
     Ok(report)
+}
+
+/// The documents of the suggestions and vendors one batch of effects names.
+fn batch_of<D>(
+    documents: &D,
+    suggestions: &BTreeSet<SuggestionId>,
+    vendors: &BTreeSet<VendorId>,
+    cursor: i64,
+) -> Result<AcquisitionBatch, SearchError>
+where
+    D: SuggestionDocuments + VendorDocuments + ?Sized,
+{
+    let mut out = AcquisitionBatch {
+        upserts: Vec::new(),
+        removals: Vec::new(),
+        vendors: Vec::new(),
+        gone_vendors: Vec::new(),
+        cursor,
+    };
+    if !suggestions.is_empty() {
+        let ids: Vec<SuggestionId> = suggestions.iter().copied().collect();
+        for (id, document) in documents.suggestion_documents(&ids)? {
+            match document {
+                Some(document) => out.upserts.push(document),
+                None => out.removals.push(id),
+            }
+        }
+    }
+    if !vendors.is_empty() {
+        let ids: Vec<VendorId> = vendors.iter().copied().collect();
+        for (id, document) in documents.vendor_documents(&ids)? {
+            match document {
+                Some(document) => out.vendors.push(document),
+                None => out.gone_vendors.push(id),
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn count(n: usize) -> u64 {
@@ -224,6 +302,26 @@ mod tests {
         }
     }
 
+    impl VendorDocuments for Stored {
+        fn vendor_documents(
+            &self,
+            ids: &[VendorId],
+        ) -> Result<Vec<(VendorId, Option<VendorDocument>)>, SearchError> {
+            Ok(ids
+                .iter()
+                .map(|id| {
+                    let document = (id.0 != 8).then(|| VendorDocument {
+                        id: *id,
+                        name: format!("Vendor {}", id.0),
+                        other_names: Vec::new(),
+                        active: true,
+                    });
+                    (*id, document)
+                })
+                .collect())
+        }
+    }
+
     #[derive(Default)]
     struct Index(Mutex<Vec<AcquisitionBatch>>);
 
@@ -243,6 +341,10 @@ mod tests {
         }
 
         fn find_suggestions(&self, _: &str) -> Result<Vec<SuggestionId>, SearchError> {
+            Ok(Vec::new())
+        }
+
+        fn find_vendors(&self, _: &str, _: bool) -> Result<Vec<VendorId>, SearchError> {
             Ok(Vec::new())
         }
     }
@@ -274,6 +376,27 @@ mod tests {
         drop(batches);
         let again = index_acquisitions_until(&log, &Stored, &index, batch, || false).unwrap();
         assert_eq!(again, IndexReport::default());
+    }
+
+    #[test]
+    fn vendors_are_indexed_beside_suggestions_and_gone_ones_removed() {
+        let logged = |id, effect| LoggedEffect { id, effect };
+        let log = Log(vec![
+            logged(1, Effect::ReindexVendor(VendorId(7))),
+            logged(2, Effect::ReindexSuggestion(SuggestionId(1))),
+            logged(3, Effect::ReindexVendor(VendorId(7))),
+            logged(4, Effect::ReindexVendor(VendorId(8))),
+        ]);
+        let index = Index::default();
+        let batch = NonZeroUsize::new(10).unwrap();
+        let report = index_acquisitions_until(&log, &Stored, &index, batch, || false).unwrap();
+        assert_eq!((report.effects, report.indexed, report.removed), (4, 2, 1));
+        let batches = index.0.lock().unwrap();
+        assert_eq!(batches.len(), 1);
+        let names: Vec<&str> = batches[0].vendors.iter().map(|v| v.name.as_str()).collect();
+        assert_eq!(names, ["Vendor 7"]);
+        assert_eq!(batches[0].gone_vendors, [VendorId(8)]);
+        assert_eq!(batches[0].upserts.len(), 1);
     }
 
     #[test]

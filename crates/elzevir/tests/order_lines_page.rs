@@ -1,0 +1,917 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The order line pages through the running server (docs/specs/acquisitions/orders.md,
+//! items 10, 11, 13, 16 and 24).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::fmt::Write as _;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets};
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput, WorkChange};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::creating::new_record;
+use elzevir_app::staff::{Permission, StaffId, hash_password};
+use elzevir_app::vendors::{VendorCommand, VendorOutput, Vendors};
+use elzevir_domain::acquisitions::amount::DecimalMark;
+use elzevir_domain::acquisitions::basket::BasketDraft;
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
+use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_domain::catalog::InstanceId;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+fn account(store: &ElzevirStore, login: &str, permission: Permission) -> StaffId {
+    let created = submit(
+        store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, permission].into(),
+        }),
+    );
+    let WriteOutput::StaffCreated(id) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    id
+}
+
+/// Staff with `orders` (the buyer and a colleague) and a cataloguer; a record; the real
+/// and the US dollar at 5; a fund in an open budget and one in a locked budget; a vendor
+/// that lists in dollars without tax, with a 10% discount and a 5% tax rate; and the
+/// buyer's basket.
+fn library(data: &Path) -> (BasketId, InstanceId) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let keeper = account(&store, "fornecedores", Permission::Vendors);
+    let buyer = account(&store, "compras", Permission::Orders);
+    account(&store, "colega", Permission::Orders);
+    account(&store, "cat", Permission::Cataloguing);
+    account(&store, "orcamento", Permission::Budgets);
+    let record = new_record(
+        vec![WorkChange::Title("Romance Fictício das Marés".to_owned())],
+        Vec::new(),
+    )
+    .unwrap();
+    let instance = match submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(record))),
+    ) {
+        WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) => instance,
+        other => panic!("a new record answers with its Instance, got {other:?}"),
+    };
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO currencies VALUES ('BRL', 'R$', 1, 1, 100000, 'active'),
+                 ('USD', 'US$', 1, 0, 500000, 'offered');
+             INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+                 VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0),
+                        (2, 'Livros 2026', '2026-01-01', '2026-12-31', 1, 1);
+             INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 1000000000, 'anyone'),
+                        (3, 2, 'ANT', 'ant', 'Antigo', 0, 'anyone');",
+        )
+        .unwrap();
+    let purchasing = Purchasing {
+        list_currency: Some(CurrencyCode::parse("USD").unwrap()),
+        list_includes_tax: false,
+        discount: Discount::parse("10", DecimalMark::Point).unwrap(),
+        tax_rate: TaxRate::parse("5", DecimalMark::Point).unwrap(),
+        ..Purchasing::new_vendor()
+    };
+    let added = Vendors::change(
+        &store,
+        keeper,
+        VendorCommand::Add(Vendor {
+            name: "Livraria Fictícia".to_owned(),
+            active: true,
+            notes: String::new(),
+            contacts: Vec::new(),
+            purchasing,
+        }),
+    )
+    .unwrap();
+    let VendorOutput::Saved { id: vendor, .. } = added else {
+        panic!("expected a vendor, got {added:?}")
+    };
+    let saved = store
+        .change_baskets(
+            buyer,
+            BasketCommand::Add {
+                vendor,
+                header: BasketHeader {
+                    basket: BasketDraft {
+                        name: "Livros 2027".to_owned(),
+                        ..BasketDraft::default()
+                    },
+                    contract: None,
+                },
+                today: jiff::civil::date(2027, 3, 10),
+            },
+        )
+        .unwrap();
+    let BasketOutput::Saved { id: basket, .. } = saved;
+    store.shutdown().unwrap();
+    (basket, instance)
+}
+
+fn csrf(page: &str) -> String {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let login_cookie = cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {login_cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
+}
+
+fn encoded(fields: &[(&str, &str)]) -> String {
+    let mut body = String::new();
+    for (name, value) in fields {
+        if !body.is_empty() {
+            body.push('&');
+        }
+        body.push_str(name);
+        body.push('=');
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() {
+                body.push(char::from(byte));
+            } else {
+                write!(body, "%{byte:02X}").unwrap();
+            }
+        }
+    }
+    body
+}
+
+fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)]) -> String {
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(address, "POST", path, &headers, &encoded(fields))
+}
+
+/// The `Location:` of a redirect.
+fn location(response: &str) -> String {
+    response
+        .lines()
+        .find(|line| line.to_ascii_lowercase().starts_with("location: "))
+        .and_then(|line| line.split_once(": "))
+        .unwrap()
+        .1
+        .trim()
+        .to_owned()
+}
+
+fn body(response: &str) -> &str {
+    response.split_once("\r\n\r\n").unwrap().1
+}
+
+fn get(address: SocketAddr, session: &str, path: &str) -> String {
+    request(address, "GET", path, session, "")
+}
+
+#[test]
+fn lines_are_found_added_changed_and_removed() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let basket_page = format!("/equipe/aquisicao/cestas/{}", basket.0);
+    let new_line = format!("{basket_page}/linhas/nova");
+
+    // The basket offers a line to its manager and lists none yet.
+    let empty = get(address, &buyer, &basket_page);
+    assert_status(&empty, 200);
+    assert!(body(&empty).contains(&format!("href=\"{new_line}\"")));
+    assert!(body(&empty).contains("No lines yet."));
+
+    record_is_found(address, &buyer, &new_line, instance);
+    let line = line_is_added(address, &buyer, &new_line, instance);
+    line_is_changed(address, &buyer, &line);
+    budget_counts_the_line(address, &line);
+    others_only_see(address, &line, &basket_page);
+    line_is_removed(address, &buyer, &line, &basket_page);
+}
+
+#[test]
+fn a_line_brings_a_typed_record() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+
+    // The search offers a typed record; its form has the record's fields and the
+    // vendor's terms.
+    record_is_found(address, &buyer, &new_line, instance);
+    let pick = get(address, &buyer, &format!("{new_line}?busca=atlas"));
+    assert!(
+        body(&pick).contains(&format!("href=\"{new_line}?novo=1\"")),
+        "{pick}"
+    );
+    let form = get(address, &buyer, &format!("{new_line}?novo=1"));
+    assert_status(&form, 200);
+    let page = body(&form);
+    for fact in [
+        "New line with a new record",
+        "name=\"novo\" value=\"1\"",
+        "name=\"title\"",
+        "name=\"ean\"",
+        "name=\"edition\"",
+        "name=\"format\"",
+        "name=\"discount\" value=\"10\"",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let token = csrf(page);
+    let send = |title: &str, isbn: &str, fund: &str, confirmed: bool| {
+        let mut fields = vec![
+            ("csrf", token.as_str()),
+            ("novo", "1"),
+            ("title", title),
+            ("author", ""),
+            ("isbn", isbn),
+            ("publisher", "Editora Fictícia"),
+            ("year", "2027"),
+            ("format", "text"),
+            ("fund", fund),
+            ("currency", "BRL"),
+            ("quantity", "1"),
+            ("list_price", "40"),
+        ];
+        if confirmed {
+            fields.push(("confirmed", "1"));
+        }
+        post(address, &buyer, &new_line, &fields)
+    };
+    let instances = || -> i64 {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .query_row("SELECT count(*) FROM instances", [], |row| row.get(0))
+            .unwrap()
+    };
+    let before = instances();
+
+    // Refusals keep what was typed and store nothing.
+    let untitled = send(" ", "", "1", false);
+    assert_status(&untitled, 422);
+    assert!(body(&untitled).contains("The title cannot be empty."));
+    let bad_isbn = send("Atlas Inédito", "978-85-359-0277-0", "1", false);
+    assert_status(&bad_isbn, 422);
+    assert!(
+        body(&bad_isbn).contains("This ISBN is not valid"),
+        "{bad_isbn}"
+    );
+    assert!(body(&bad_isbn).contains("value=\"Atlas Inédito\""));
+    let locked = send("Atlas Inédito", "", "3", true);
+    assert_status(&locked, 422);
+    assert!(body(&locked).contains("is not active or is locked"));
+    assert_eq!(instances(), before);
+
+    // A title the catalog has is a probable duplicate: the stored record is offered,
+    // and "Create anyway" stores the typed one with the line.
+    let repeated = send("Romance Fictício das Marés", "", "1", false);
+    assert_status(&repeated, 200);
+    let page = body(&repeated);
+    assert!(
+        page.contains("This may already be in the catalog"),
+        "{page}"
+    );
+    assert!(
+        page.contains(&format!("href=\"{new_line}?registro={}\"", instance.0)),
+        "{page}"
+    );
+    assert!(page.contains("name=\"confirmed\" value=\"1\""), "{page}");
+    assert_eq!(instances(), before);
+    let saved = send("Romance Fictício das Marés", "", "1", true);
+    assert_status(&saved, 303);
+    let line = location(&saved);
+    assert_eq!(instances(), before + 1);
+    let shown = get(address, &buyer, &line);
+    assert!(
+        body(&shown).contains("Romance Fictício das Marés"),
+        "{shown}"
+    );
+    assert!(body(&shown).contains("40.00 BRL"), "{shown}");
+}
+
+#[test]
+fn a_line_orders_an_accepted_suggestion() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO suggestions (id, title, author, quantity, instance_id, status,
+                 suggested_on)
+                 VALUES (5, 'Romance Fictício das Marés', 'Souza, Bia Fictícia', 3, {}, 'accepted',
+                         '2027-03-01'),
+                        (6, 'Guia Fictício do Litoral', NULL, NULL, NULL, 'accepted', '2027-03-02'),
+                        (7, 'Pedido Recusado', NULL, NULL, NULL, 'rejected', '2027-03-03');
+             INSERT INTO suggestion_costs (suggestion_id, fund_id, price, currency, total)
+                 VALUES (5, 1, 12500000, 'USD', 187500000);",
+            instance.0
+        ))
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+
+    // The search lists the accepted suggestions only.
+    let pick = get(address, &buyer, &new_line);
+    let page = body(&pick);
+    assert!(page.contains("Accepted suggestions"), "{page}");
+    assert!(
+        page.contains(&format!("href=\"{new_line}?sugestao=5\"")),
+        "{page}"
+    );
+    assert!(page.contains("Souza, Bia Fictícia · 3 copies"), "{page}");
+    assert!(page.contains("Guia Fictício do Litoral"), "{page}");
+    assert!(!page.contains("Pedido Recusado"), "{page}");
+
+    // A rejected one leads back to the search; one without a record is typed.
+    let rejected = get(address, &buyer, &format!("{new_line}?sugestao=7"));
+    assert_status(&rejected, 303);
+    let typed = get(address, &buyer, &format!("{new_line}?sugestao=6"));
+    assert!(
+        body(&typed).contains("name=\"title\" value=\"Guia Fictício do Litoral\""),
+        "{typed}"
+    );
+    assert!(body(&typed).contains("name=\"suggestion\" value=\"6\""));
+
+    // One with a record starts from its fund, price, currency and copies.
+    let form = get(address, &buyer, &format!("{new_line}?sugestao=5"));
+    assert_status(&form, 200);
+    let page = body(&form);
+    for fact in [
+        "This line orders the suggestion “Romance Fictício das Marés”",
+        "name=\"suggestion\" value=\"5\"",
+        &format!("name=\"record\" value=\"{}\"", instance.0),
+        "name=\"quantity\" value=\"3\"",
+        "name=\"list_price\" value=\"12.50\"",
+        "value=\"USD\" selected",
+        "value=\"1\" selected",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let token = csrf(page);
+    let record = instance.0.to_string();
+    let saved = post(
+        address,
+        &buyer,
+        &new_line,
+        &[
+            ("csrf", &token),
+            ("record", &record),
+            ("suggestion", "5"),
+            ("fund", "1"),
+            ("currency", "USD"),
+            ("quantity", "3"),
+            ("list_price", "12.50"),
+        ],
+    );
+    assert_status(&saved, 303);
+    let status: String = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT status FROM suggestions WHERE id = 5", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(status, "ordered");
+    // Ordered, it is no longer offered.
+    let pick = get(address, &buyer, &new_line);
+    assert!(!body(&pick).contains("?sugestao=5"), "{pick}");
+}
+
+/// The search finds the record once the indexer caught up.
+fn record_is_found(address: SocketAddr, buyer: &str, new_line: &str, instance: InstanceId) {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    let found = loop {
+        let page = get(address, buyer, &format!("{new_line}?busca=mar%C3%A9s"));
+        if page.contains("Romance Fictício das Marés") || Instant::now() > deadline {
+            break page;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_status(&found, 200);
+    assert!(
+        body(&found).contains(&format!("href=\"{new_line}?registro={}\"", instance.0)),
+        "{found}"
+    );
+    let none = get(address, buyer, &format!("{new_line}?busca=atlas"));
+    assert!(body(&none).contains("No record matches"), "{none}");
+    assert_status(
+        &get(address, buyer, &format!("{new_line}?registro=999")),
+        404,
+    );
+}
+
+/// The form starts from the vendor's terms; a bad field and a locked fund are refused
+/// and named; then the line is saved with Koha's prices. Returns its page.
+fn line_is_added(address: SocketAddr, buyer: &str, new_line: &str, instance: InstanceId) -> String {
+    let form = get(
+        address,
+        buyer,
+        &format!("{new_line}?registro={}", instance.0),
+    );
+    assert_status(&form, 200);
+    let page = body(&form);
+    assert!(page.contains("Romance Fictício das Marés"), "{page}");
+    assert!(page.contains("name=\"discount\" value=\"10\""), "{page}");
+    assert!(page.contains("name=\"tax_rate\" value=\"5\""), "{page}");
+    assert!(page.contains("value=\"USD\" selected"), "{page}");
+    assert!(page.contains("LIV – Livros"), "{page}");
+    assert!(
+        !page.contains("ANT – Antigo"),
+        "the locked budget's fund: {page}"
+    );
+    let token = csrf(page);
+    let record = instance.0.to_string();
+    let fields = |fund: &'static str, price: &'static str| {
+        vec![
+            ("csrf", token.clone()),
+            ("record", record.clone()),
+            ("fund", fund.to_owned()),
+            ("currency", "USD".to_owned()),
+            ("quantity", "2".to_owned()),
+            ("list_price", price.to_owned()),
+            ("discount", "10".to_owned()),
+            ("tax_rate", "5".to_owned()),
+            ("note", "Para a sala infantil".to_owned()),
+        ]
+    };
+    let send = |fields: Vec<(&str, String)>| {
+        let pairs: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, buyer, new_line, &pairs)
+    };
+    let bad_price = send(fields("1", "vinte"));
+    assert_status(&bad_price, 422);
+    assert!(body(&bad_price).contains("Type the price as a number"));
+    assert!(body(&bad_price).contains("Para a sala infantil"));
+    let locked = send(fields("3", "20"));
+    assert_status(&locked, 422);
+    assert!(
+        body(&locked).contains("is not active or is locked"),
+        "{locked}"
+    );
+
+    let saved = send(fields("1", "20"));
+    assert_status(&saved, 303);
+    let line = location(&saved);
+    assert!(line.ends_with("?salvo=1"), "{line}");
+    let shown = get(address, buyer, &line);
+    let page = body(&shown);
+    // 20 US$ at 5 is 100.00; less 10% is 90.00 without tax, 94.50 with 5%; the tax on
+    // two copies is 9.00.
+    for fact in [
+        "The line was saved.",
+        "USD at 5",
+        "100.00 BRL",
+        "94.50 BRL",
+        "90.00 BRL",
+        "9.00 BRL",
+        "LIV",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    line.split('?').next().unwrap().to_owned()
+}
+
+/// A change prices the line again; a stale form is refused.
+fn line_is_changed(address: SocketAddr, buyer: &str, line: &str) {
+    let shown = get(address, buyer, line);
+    let token = csrf(body(&shown));
+    let change = |version: &str, quantity: &str| {
+        post(
+            address,
+            buyer,
+            line,
+            &[
+                ("csrf", &token),
+                ("row_version", version),
+                ("fund", "1"),
+                ("currency", "BRL"),
+                ("quantity", quantity),
+                ("list_price", "50"),
+                ("discount", ""),
+                ("tax_rate", ""),
+                ("uncertain", "1"),
+            ],
+        )
+    };
+    let too_many = change("1", "1001");
+    assert_status(&too_many, 422);
+    assert!(body(&too_many).contains("1 to 1,000 copies"));
+    assert_status(&change("1", "3"), 303);
+    let page = get(address, buyer, line);
+    assert!(body(&page).contains("50.00 BRL"), "{page}");
+    assert!(body(&page).contains("uncertain"), "{page}");
+    let stale = change("1", "4");
+    assert_status(&stale, 422);
+    assert!(body(&stale).contains("Someone changed this line"));
+    assert!(
+        body(&stale).contains("name=\"quantity\" value=\"3\""),
+        "{stale}"
+    );
+}
+
+/// The budget's page counts the line as ordered by its fund and links to it, and what
+/// the fund has left (budgets.md, items 14, 17 and 20).
+fn budget_counts_the_line(address: SocketAddr, line: &str) {
+    let keeper = sign_in(address, "orcamento");
+    let shown = get(address, &keeper, "/equipe/aquisicao/orcamentos/1");
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    // Three copies at 50.00 without tax: 150.00 ordered, nothing spent.
+    for fact in [
+        "Use of the funds",
+        ">150.00<",
+        ">850.00<",
+        "1 line",
+        &format!("href=\"{line}\""),
+        "Romance Fictício das Marés",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert!(!page.contains("Uses more than"), "{page}");
+}
+
+/// A colleague who does not manage the basket sees the line without its form; staff
+/// without an order permission are refused.
+fn others_only_see(address: SocketAddr, line: &str, basket_page: &str) {
+    let colleague = sign_in(address, "colega");
+    let seen = get(address, &colleague, line);
+    assert_status(&seen, 200);
+    assert!(!body(&seen).contains("name=\"row_version\""), "{seen}");
+    assert!(body(&seen).contains("Only staff who manage the basket"));
+    let basket = get(address, &colleague, basket_page);
+    assert!(!body(&basket).contains("/linhas/nova"), "{basket}");
+    assert_status(
+        &get(address, &colleague, &format!("{basket_page}/linhas/nova")),
+        303,
+    );
+    let cataloguer = sign_in(address, "cat");
+    assert_status(&get(address, &cataloguer, line), 403);
+    assert_status(
+        &get(
+            address,
+            &sign_in(address, "compras"),
+            "/equipe/aquisicao/linhas/999",
+        ),
+        404,
+    );
+}
+
+/// The basket lists the line; removing it empties the basket again.
+fn line_is_removed(address: SocketAddr, buyer: &str, line: &str, basket_page: &str) {
+    let listed = get(address, buyer, basket_page);
+    let page = body(&listed);
+    assert!(page.contains(&format!("href=\"{line}\"")), "{page}");
+    assert!(page.contains("Romance Fictício das Marés"), "{page}");
+    // Three copies at 50.00 without tax: the line's total and the basket's.
+    assert!(page.contains("Totals in BRL"), "{page}");
+    assert!(page.contains("Tax rate 0%"), "{page}");
+    assert_eq!(page.matches(">150.00<").count(), 5, "{page}");
+    let token = csrf(body(&get(address, buyer, line)));
+    let removed = post(
+        address,
+        buyer,
+        &format!("{line}/remover"),
+        &[("csrf", &token), ("row_version", "2")],
+    );
+    assert_status(&removed, 303);
+    let after = get(address, buyer, &location(&removed));
+    assert!(body(&after).contains("The line was removed."), "{after}");
+    assert!(body(&after).contains("No lines yet."), "{after}");
+    assert!(!body(&after).contains("Totals in"), "{after}");
+    assert_status(&get(address, buyer, line), 404);
+}
+
+/// A line that takes its fund past a limit asks first; "Save anyway" saves it
+/// (orders.md, item 17).
+#[test]
+fn a_line_past_its_fund_s_limits_asks_first() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE funds SET allocated = 100000000, warn_amount = 50000000 WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    let form = get(
+        address,
+        &buyer,
+        &format!("{new_line}?registro={}", instance.0),
+    );
+    let token = csrf(body(&form));
+    let record = instance.0.to_string();
+    let send = |price: &str, confirmed: bool| {
+        let mut fields = vec![
+            ("csrf", token.as_str()),
+            ("record", record.as_str()),
+            ("fund", "1"),
+            ("currency", "BRL"),
+            ("quantity", "1"),
+            ("list_price", price),
+            ("discount", ""),
+            ("tax_rate", ""),
+        ];
+        if confirmed {
+            fields.push(("fund_confirmed", "1"));
+        }
+        post(address, &buyer, &new_line, &fields)
+    };
+    let lines = || -> i64 {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .query_row("SELECT count(*) FROM order_lines", [], |row| row.get(0))
+            .unwrap()
+    };
+
+    // 80.00 fits in what is left, but passes the warning amount.
+    let warned = send("80", false);
+    assert_status(&warned, 200);
+    let page = body(&warned);
+    for fact in [
+        "takes its fund past its limits",
+        "The fund&#39;s warnings",
+        "the fund passes its warning amount of 50.00.",
+        "name=\"fund_confirmed\"",
+        "Save anyway",
+        "name=\"list_price\" value=\"80\"",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert_eq!(lines(), 0);
+    assert_status(&send("80", true), 303);
+    assert_eq!(lines(), 1);
+
+    // 30.00 is more than the 20.00 left: that warning alone.
+    let over = send("30", false);
+    assert_status(&over, 200);
+    let page = body(&over);
+    assert!(
+        page.contains("This line costs more than the fund has left (20.00)."),
+        "{page}"
+    );
+    assert!(!page.contains("warning amount"), "{page}");
+    assert_eq!(lines(), 1);
+}
+
+#[test]
+fn studio_counts_each_visible_funds_direct_orders_and_rechecks_grants() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login IN ('cat','orcamento');
+         INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='orcamento';
+         INSERT INTO funds(id,budget_id,code,code_key,name,allocated,access,parent_id)
+         VALUES(4,1,'SUB','sub','Child',0,'anyone',1),(5,1,'HID','hid','Hidden',0,'owner_users',NULL);"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let add = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    for _ in 0..2 {
+        line_is_added(address, &buyer, &add, instance);
+    }
+    let path = "/equipe/relatorios/estudio/pedidos-por-fundo";
+    let user = sign_in(address, "orcamento");
+    let cataloguer = sign_in(address, "cat");
+    let templates = "/equipe/relatorios/estudio/modelos";
+    assert!(!get(address, &cataloguer, templates).contains(path));
+    assert_status(&get(address, &cataloguer, path), 403);
+    assert!(get(address, &user, templates).contains(path));
+    let page = get(address, &user, path);
+    assert_status(&page, 200);
+    let token = csrf(&page);
+    let run = |budget: &str, prefix: &str, format: &str| {
+        post(
+            address,
+            &user,
+            path,
+            &[
+                ("csrf", &token),
+                ("budget", budget),
+                ("prefix", prefix),
+                ("format", format),
+            ],
+        )
+    };
+    let export = || run("1", "", "csv");
+    let csv = export();
+    assert_status(&csv, 200);
+    assert!(
+        csv.contains("cache-control: no-store") && csv.contains("relatorio-pedidos-por-fundo.csv")
+    );
+    // Both lines order two copies at 94.50 with tax.
+    assert!(
+        csv.ends_with("LIV,Livros,378.00\r\nSUB,Child,0.00\r\nTotal,,378.00\r\n"),
+        "{csv}"
+    );
+    assert!(!csv.contains("Hidden") && !csv.contains("Romance") && !csv.contains("Antigo"));
+    assert!(get(address, &user, "/equipe/aquisicao/orcamentos/1").contains(">378.00<"));
+    assert!(run("1", "", "html").contains("<td>Livros</td><td>378.00</td>"));
+    assert_status(&run("999", "", "html"), 404);
+    assert_status(
+        &post(
+            address,
+            &user,
+            path,
+            &[("csrf", "bad"), ("budget", "1"), ("format", "csv")],
+        ),
+        403,
+    );
+    db.execute("UPDATE order_lines SET fund_id=4 WHERE id=1", [])
+        .unwrap();
+    assert!(export().ends_with("LIV,Livros,189.00\r\nSUB,Child,189.00\r\nTotal,,378.00\r\n"));
+    assert!(run("1", "sU", "csv").ends_with("SUB,Child,189.00\r\nTotal,,189.00\r\n"));
+    db.execute_batch(
+        "UPDATE order_lines SET status='cancelled' WHERE id=1;
+        UPDATE order_lines SET received=1 WHERE id=2;",
+    )
+    .unwrap();
+    assert!(export().ends_with("LIV,Livros,0.00\r\nSUB,Child,0.00\r\nTotal,,0.00\r\n"));
+    db.execute("UPDATE funds SET access='owner_users' WHERE id=1", [])
+        .unwrap();
+    assert!(!export().contains("Livros"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&export(), 403);
+    assert_status(&run("1", "", "html"), 200);
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='budgets'",
+        [],
+    )
+    .unwrap();
+    assert_status(&run("1", "", "html"), 403);
+}
+
+#[test]
+fn studio_never_publishes_a_partial_fund_total() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login='orcamento';
+         INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='orcamento';
+         WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<100)
+         INSERT INTO funds(budget_id,code,code_key,name,allocated,access)
+         SELECT 1,'A'||i,'a'||i,'Extra',0,'anyone' FROM n;"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let user = sign_in(address, "orcamento");
+    let path = "/equipe/relatorios/estudio/pedidos-por-fundo";
+    let token = csrf(&get(address, &user, path));
+    let run = |prefix: &str, format: &str| {
+        post(
+            address,
+            &user,
+            path,
+            &[
+                ("csrf", &token),
+                ("budget", "1"),
+                ("prefix", prefix),
+                ("format", format),
+            ],
+        )
+    };
+    for format in ["html", "csv"] {
+        let refused = run("", format);
+        assert_status(&refused, 422);
+        assert!(refused.contains("More than 100 funds") && !refused.contains("Extra"));
+    }
+    let narrowed = run("a", "csv");
+    assert_status(&narrowed, 200);
+    assert_eq!(narrowed.matches(",Extra,").count(), 100);
+    assert!(!run("%", "csv").contains("Extra"));
+    db.execute("UPDATE funds SET access='owner_users' WHERE id=1", [])
+        .unwrap();
+    assert_status(&run("", "csv"), 200);
+    db.execute("INSERT INTO staff_permissions SELECT id,'all_funds' FROM staff_accounts WHERE login='orcamento'",[]).unwrap();
+    assert_status(&run("", "csv"), 422);
+}

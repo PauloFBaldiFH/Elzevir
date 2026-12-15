@@ -4,7 +4,9 @@
 use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
-use super::catalog::{IntegerComparison, InventorySource, MembershipOperand, WorkRelation};
+use super::catalog::{
+    BlockSource, BranchSource, IntegerComparison, InventorySource, MembershipOperand, WorkRelation,
+};
 
 /// A field predicate or a Boolean combination of child predicates.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -45,7 +47,7 @@ pub enum Predicate {
 impl Predicate {
     fn emit(
         &self,
-        source: InventorySource,
+        source: BlockSource,
         depth: usize,
         nodes: &mut usize,
         operands: &mut Vec<(WorkRelation, MembershipOperand)>,
@@ -56,16 +58,19 @@ impl Predicate {
         }
         Some(match self {
             Self::HasAnySubject(list) => {
-                MembershipOperand::sql(source, WorkRelation::Subject, list, operands)?
+                MembershipOperand::sql(source.inventory()?, WorkRelation::Subject, list, operands)?
             }
             Self::HasAnyAgent(list) => {
-                MembershipOperand::sql(source, WorkRelation::Agent, list, operands)?
+                MembershipOperand::sql(source.inventory()?, WorkRelation::Agent, list, operands)?
             }
-            Self::HasAnyPrimaryAgent(list) => {
-                MembershipOperand::sql(source, WorkRelation::PrimaryAgent, list, operands)?
-            }
+            Self::HasAnyPrimaryAgent(list) => MembershipOperand::sql(
+                source.inventory()?,
+                WorkRelation::PrimaryAgent,
+                list,
+                operands,
+            )?,
             Self::HasAnyLanguage(list) => {
-                MembershipOperand::sql(source, WorkRelation::Language, list, operands)?
+                MembershipOperand::sql(source.inventory()?, WorkRelation::Language, list, operands)?
             }
             Self::Equal(field) => IntegerComparison::EQ.sql(*field, source)?,
             Self::Greater(field) => IntegerComparison::GT.sql(*field, source)?,
@@ -93,7 +98,7 @@ impl Predicate {
     }
 }
 
-/// Editable inventory report. Layout is independent of the definition.
+/// Editable block report. Layout is independent of the definition.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
@@ -110,7 +115,18 @@ impl Definition {
     /// Returns none for unsupported versions, duplicate columns or oversized trees.
     #[must_use]
     pub fn sql(&self) -> Option<String> {
-        let source = InventorySource::for_version(self.version)?;
+        self.compile(InventorySource::for_version(self.version)?.into())
+    }
+
+    /// Only for the isolated assigned-branch aggregate, never an inventory query.
+    #[must_use]
+    pub fn branch_sql(&self) -> Option<String> {
+        self.compile(BlockSource::Assigned(BranchSource::for_version(
+            self.version,
+        )?))
+    }
+
+    fn compile(&self, source: BlockSource) -> Option<String> {
         if self.columns.is_empty() || self.columns.len() > source.fields().len() {
             return None;
         }

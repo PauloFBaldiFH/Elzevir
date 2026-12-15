@@ -38,12 +38,14 @@ impl Period {
     }
 }
 
-/// One line of the circulation report: a branch and a patron category (item 2).
+/// Event counts at one branch, optionally broken down by category.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CirculationLine {
+    /// Checked against the current assignments before delivering a Studio comparison.
+    pub branch_id: BranchId,
     /// The branch's name.
     pub branch: String,
-    /// The category's name; `None` for loans whose category is no longer known.
+    /// Category name when known and grouped by category.
     pub category: Option<String>,
     /// Loans issued at the branch in the period.
     pub checkouts: u64,
@@ -65,17 +67,87 @@ pub struct CollectionLine {
     pub items: u64,
 }
 
-/// One line of the patrons report: a branch and a category (item 8).
+/// Studio branch selection. Both choices require explicit assignments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BranchScope {
+    /// One assigned branch.
+    One(BranchId),
+    /// Compare all currently assigned branches.
+    Assigned,
+}
+
+/// The unit counted in a patron population report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PatronGroup {
+    /// Current category within the home branch.
+    Category(String),
+    /// All categories at one home branch. The ID is for checking access before delivery.
+    Home(BranchId),
+}
+
+/// One line of the patrons report (item 8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronsLine {
     /// The home branch's name.
     pub branch: String,
-    /// The category's name.
-    pub category: String,
+    /// Category detail or home branch total.
+    pub group: PatronGroup,
     /// Patrons, anonymized ones left out.
     pub patrons: u64,
     /// Of those, the ones who borrowed on the day asked or after it.
     pub active: u64,
+}
+
+/// Runtime parameters for assigned-branch reports, never persisted with a definition.
+#[derive(Clone, Copy)]
+pub enum BranchQuery {
+    /// Events in the selected period.
+    Circulation(Period),
+    /// Current patrons who borrowed since this local date.
+    Patrons(Date),
+}
+
+/// Each comparison must include every assigned branch once in name and ID order.
+pub trait BranchTotal: Sized + 'static {
+    /// Source and measure order for the disposable database.
+    const SOURCE: catalog::BranchSource;
+    /// The same count accessors as the fixed report.
+    const MEASURES: &'static [catalog::CountMeasure<Self>];
+    /// Category rows are ineligible for branch comparisons.
+    fn branch(&self) -> Option<(BranchId, &str)>;
+
+    /// Reject changed assignments or labels before delivery.
+    #[must_use]
+    fn matches_assignments(rows: &[Self], current: &[(BranchId, String)]) -> bool {
+        !current.is_empty()
+            && rows
+                .iter()
+                .map(Self::branch)
+                .eq(current.iter().map(|(id, name)| Some((*id, name.as_str()))))
+    }
+}
+
+impl BranchTotal for CirculationLine {
+    const SOURCE: catalog::BranchSource = catalog::BranchSource::Circulation;
+    const MEASURES: &'static [catalog::CountMeasure<Self>] = &catalog::BRANCH_CIRCULATION_MEASURES;
+
+    fn branch(&self) -> Option<(BranchId, &str)> {
+        self.category
+            .is_none()
+            .then_some((self.branch_id, &self.branch))
+    }
+}
+
+impl BranchTotal for PatronsLine {
+    const SOURCE: catalog::BranchSource = catalog::BranchSource::Patrons;
+    const MEASURES: &'static [catalog::CountMeasure<Self>] = &catalog::PATRON_MEASURES;
+
+    fn branch(&self) -> Option<(BranchId, &str)> {
+        match self.group {
+            PatronGroup::Home(id) => Some((id, &self.branch)),
+            PatronGroup::Category(_) => None,
+        }
+    }
 }
 
 /// One open checkout at an assigned lending branch.
@@ -111,6 +183,18 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
+    /// Direct order charges for permitted funds in one budget. No result on revoked access.
+    ///
+    /// # Errors
+    /// On storage failure or interruption.
+    fn fund_orders(
+        &self,
+        operator: crate::staff::StaffId,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+        prefix: &str,
+        values: elzevir_domain::acquisitions::totals::FundValues,
+    ) -> Result<Option<catalog::FundOrders>, ReportError>;
+
     /// Assigned circulation desks available to this Studio operator.
     ///
     /// # Errors
@@ -119,6 +203,41 @@ pub trait ReportReader: Send + Sync {
         &self,
         operator: crate::staff::StaffId,
     ) -> Result<Vec<(BranchId, String)>, ReportError>;
+
+    /// Current registrations and active patrons at assigned home branches.
+    /// Returns no result if access is refused.
+    ///
+    /// # Errors
+    /// On storage failure or interruption.
+    fn patron_totals(
+        &self,
+        operator: crate::staff::StaffId,
+        scope: BranchScope,
+        since: Date,
+    ) -> Result<Option<Vec<PatronsLine>>, ReportError>;
+
+    /// One row per assigned desk, including those without activity.
+    /// Returns no result for a refused request.
+    ///
+    /// # Errors
+    /// On storage failure or interruption.
+    fn circulation_by_branch(
+        &self,
+        operator: crate::staff::StaffId,
+        period: Period,
+    ) -> Result<Option<Vec<CirculationLine>>, ReportError>;
+
+    /// Run validated blocks on the scoped branch comparison.
+    ///
+    /// # Errors
+    /// On refusal, storage failure or interruption.
+    fn branch_preview(
+        &self,
+        operator: crate::staff::StaffId,
+        query: BranchQuery,
+        definition: &studio::Definition,
+        value: i64,
+    ) -> Result<studio::Preview, studio::PreviewError>;
 
     /// Grouped totals for an authorized desk, or no result for a refused request.
     ///

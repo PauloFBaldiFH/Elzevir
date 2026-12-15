@@ -28,7 +28,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AcqCreateItem",
         default: "ordering",
-        field: None,
+        field: Some("[acquisitions] create_items"),
         secret: false,
     },
     KohaSyspref {
@@ -850,7 +850,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "CalculateFundValuesIncludingTax",
         default: "1",
-        field: None,
+        field: Some("[acquisitions] fund_values_include_tax"),
         secret: false,
     },
     KohaSyspref {
@@ -3400,7 +3400,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OrderPriceRounding",
         default: "",
-        field: None,
+        field: Some("[acquisitions] price_rounding"),
         secret: false,
     },
     KohaSyspref {
@@ -3898,7 +3898,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "RenewSerialAddsSuggestion",
         default: "0",
-        field: None,
+        field: Some("[serials] renewal_adds_suggestion"),
         secret: false,
     },
     KohaSyspref {

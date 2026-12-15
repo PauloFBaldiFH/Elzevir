@@ -1,0 +1,543 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Staff activation through the installed server boundary. No provider connection.
+#![allow(clippy::unwrap_used, reason = "synthetic server and database fixtures")]
+
+use std::net::SocketAddr;
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+const PHOTOS: &str = "/equipe/acervo/captura/fotos";
+const NEW: &str = "/equipe/acervo/nova";
+const PIN: &str = "https://never-contact.example.org/v1/messages";
+const SECRET: &str = "synthetic-server-sentinel";
+const SETTINGS: &str = r#"[ai]
+enabled = true
+provider = "Fixture service"
+protocol = "anthropic-messages"
+endpoint = "https://never-contact.example.org/v1/messages"
+credential = "TEST"
+vision_model = "example/vision"
+"#;
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(root: &Path, settings: &str, pin: &str, key: Option<&str>) -> (Server, SocketAddr) {
+    std::fs::write(root.join("elzevir.toml"), settings).unwrap();
+    let path = root.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+    command
+        .args(["serve", "--data-dir"])
+        .arg(root)
+        .args(["--listen", "127.0.0.1:0"])
+        .env("ELZEVIR_AI_TEST_ENDPOINT", pin)
+        .env_remove("ELZEVIR_AI_TEST_KEY")
+        .stdout(output.try_clone().unwrap())
+        .stderr(output);
+    if let Some(key) = key {
+        command.env("ELZEVIR_AI_TEST_KEY", key);
+    }
+    let mut server = Server(command.spawn().unwrap());
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        assert_redacted(&output);
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn assert_redacted(text: &str) {
+    for value in [
+        SECRET,
+        PIN,
+        "Fixture service",
+        "example/vision",
+        "ELZEVIR_AI_TEST",
+    ] {
+        assert!(!text.contains(value));
+    }
+}
+
+type Response = ureq::http::Response<String>;
+
+fn request(
+    address: SocketAddr,
+    path: &str,
+    cookie: &str,
+    token: &str,
+    post: Option<(&str, &[u8])>,
+) -> Response {
+    let agent = ureq::Agent::new_with_config(
+        ureq::Agent::config_builder()
+            .proxy(None)
+            .http_status_as_error(false)
+            .max_redirects(0)
+            .timeout_global(Some(Duration::from_mins(1)))
+            .build(),
+    );
+    let mut request = ureq::http::Request::builder()
+        .uri(format!("http://{address}{path}"))
+        .header("Host", "localhost")
+        .header("Cookie", cookie)
+        .header("x-elzevir-csrf", token);
+    let body = if let Some((kind, body)) = post {
+        request = request.method("POST").header("Content-Type", kind);
+        body
+    } else {
+        &[]
+    };
+    let (parts, mut response) = agent.run(request.body(body).unwrap()).unwrap().into_parts();
+    let text = response.read_to_string().unwrap();
+    assert_redacted(&text);
+    Response::from_parts(parts, text)
+}
+
+fn institution() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let password_hash = hash_password("fixture-password").unwrap();
+    for (login, permission) in [
+        ("cataloger", Permission::Cataloguing),
+        ("desk", Permission::Circulation),
+        ("admin", Permission::Administration),
+    ] {
+        store
+            .submit(WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: password_hash.clone(),
+                permissions: [Permission::StaffInterface, permission].into(),
+            }))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    store.shutdown().unwrap();
+    dir
+}
+
+fn cookie(response: &Response, name: &str) -> String {
+    response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .map(|value| value.to_str().unwrap().split(';').next().unwrap())
+        .find(|cookie| cookie.split_once('=').unwrap().0 == name)
+        .unwrap()
+        .to_owned()
+}
+
+fn field<'a>(page: &'a str, prefix: &str) -> &'a str {
+    page.split_once(prefix)
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+fn login(address: SocketAddr, name: &str) -> String {
+    let page = request(address, "/equipe/login", "", "", None);
+    let csrf = field(page.body(), r#"name="csrf" value=""#);
+    let form = format!("login={name}&password=fixture-password&csrf={csrf}");
+    let signed = request(
+        address,
+        "/equipe/login",
+        &cookie(&page, "elzevir_login_csrf"),
+        "",
+        Some(("application/x-www-form-urlencoded", form.as_bytes())),
+    );
+    assert_eq!(signed.status(), 303);
+    cookie(&signed, "elzevir_session")
+}
+
+fn audit(root: &Path) -> Vec<String> {
+    let db = rusqlite::Connection::open(root.join("elzevir.db")).unwrap();
+    let mut query = db
+        .prepare("SELECT kind FROM audit_log WHERE kind LIKE 'catalog.capture%' ORDER BY seq")
+        .unwrap();
+    query
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn check_logs(root: &Path, starts: usize, warnings: usize) {
+    // The log appender writes asynchronously. Wait for the subsequent startup event.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let logs: String = std::fs::read_dir(root.join("logs"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "jsonl"))
+            .map(|path| std::fs::read_to_string(path).unwrap())
+            .collect();
+        assert_redacted(&logs);
+        if logs.matches("server.started").count() == starts {
+            assert_eq!(
+                logs.matches("catalog.capture_unavailable").count(),
+                warnings
+            );
+            return;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn explicit_vision_profile_activates_only_authorized_staff_uploads() {
+    let dir = institution();
+    let (_server, address) = start(dir.path(), SETTINGS, PIN, Some(SECRET));
+    check_logs(dir.path(), 1, 0);
+    let session = login(address, "cataloger");
+    let form = request(address, NEW, &session, "", None);
+    assert_eq!(form.status(), 200);
+    assert!(form.body().contains(r#"data-action="photo-open""#));
+    let catalog = request(address, "/equipe/acervo", &session, "", None);
+    let csrf = field(catalog.body(), r#"data-csrf=""#);
+    assert_eq!(request(address, PHOTOS, &session, csrf, None).status(), 204);
+
+    // Pass the multipart signature check but fail the local decoder before DNS.
+    let truncated =
+        b"--fixture\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"test.jpg\"\r\n\
+        Content-Type: image/jpeg\r\n\r\n\xff\xd8\xff\x00\r\n--fixture--\r\n";
+    let upload = Some(("multipart/form-data; boundary=fixture", &truncated[..]));
+    assert_eq!(request(address, PHOTOS, "", "", upload).status(), 401);
+    assert_eq!(
+        request(address, PHOTOS, &session, "wrong", upload).status(),
+        403
+    );
+    let desk = login(address, "desk");
+    assert_eq!(request(address, NEW, &desk, "", None).status(), 403);
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    assert_eq!(bar.status(), 200);
+    let desk_csrf = field(bar.body(), r#"name="csrf" value=""#);
+    assert_eq!(
+        request(address, PHOTOS, &desk, desk_csrf, upload).status(),
+        403
+    );
+    assert!(audit(dir.path()).is_empty());
+    assert_eq!(
+        request(address, PHOTOS, &session, csrf, upload).status(),
+        503
+    );
+    assert_eq!(
+        audit(dir.path()),
+        ["catalog.capture_authorized", "catalog.capture_finished"]
+    );
+    assert_eq!(request(address, NEW, &session, "", None).status(), 200);
+}
+
+#[test]
+fn missing_or_unusable_vision_keeps_manual_cataloging_available() {
+    let dir = institution();
+    let mut warnings = 0;
+    for (index, (settings, pin, key, warn)) in [
+        (String::new(), PIN, None, false),
+        (SETTINGS.replace("true", "false"), PIN, Some(SECRET), false),
+        (
+            SETTINGS.replace("vision_model", "text_model"),
+            PIN,
+            Some(SECRET),
+            false,
+        ),
+        (
+            SETTINGS.to_owned(),
+            "https://elsewhere.example.org",
+            Some(SECRET),
+            true,
+        ),
+        (SETTINGS.to_owned(), PIN, None, true),
+        (
+            SETTINGS.replace("anthropic-messages", "unknown"),
+            PIN,
+            Some(SECRET),
+            true,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (_server, address) = start(dir.path(), &settings, pin, key);
+        warnings += usize::from(warn);
+        check_logs(dir.path(), index + 1, warnings);
+        let session = login(address, "cataloger");
+        let form = request(address, NEW, &session, "", None);
+        assert_eq!(form.status(), 200);
+        assert!(form.body().contains("new-record"));
+        assert!(!form.body().contains("photo-open"));
+        let bar = request(address, "/equipe/barra", &session, "", None);
+        let token = field(bar.body(), r#"name="csrf" value=""#);
+        let help = request(address, "/equipe/ia/ajuda/photos", &session, token, None);
+        assert_eq!(help.status(), 404);
+        assert_eq!(request(address, PHOTOS, &session, "", None).status(), 404);
+        assert!(audit(dir.path()).is_empty());
+    }
+}
+
+#[test]
+fn only_an_administrator_can_choose_a_host_profile_for_restart() {
+    const ADMIN: &str = "/equipe/admin/ia";
+    let dir = institution();
+    let primary = SETTINGS
+        .replace("Fixture service", "First gateway")
+        .replace("example/vision", "first-model");
+    let settings = format!(
+        "{primary}\n{}",
+        primary
+            .replace("[ai]", "[[ai_profiles]]")
+            .replace("First gateway", "Second gateway")
+            .replace("first-model", "other-model")
+    );
+    let (server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
+    let ordinary = login(address, "cataloger");
+    assert_eq!(request(address, ADMIN, &ordinary, "", None).status(), 403);
+    assert!(
+        !request(address, "/equipe/barra", &ordinary, "", None)
+            .body()
+            .contains(ADMIN)
+    );
+    let admin = login(address, "admin");
+    assert!(
+        request(address, "/equipe/barra", &admin, "", None)
+            .body()
+            .contains(ADMIN)
+    );
+    let page = request(address, ADMIN, &admin, "", None);
+    assert_eq!(page.status(), 200);
+    assert!(page.body().contains("other-model"));
+    assert!(page.body().contains("data-active-profile>First gateway<"));
+    let csrf = field(page.body(), r#"name="csrf" value=""#);
+    let second = page
+        .body()
+        .split(r#"name="profile" value=""#)
+        .nth(3)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap();
+    let save = |token: &str, choice: &str, confirm: &str| {
+        let body = format!("csrf={token}&revision=0&profile={choice}&confirm={confirm}");
+        request(
+            address,
+            ADMIN,
+            &admin,
+            "",
+            Some(("application/x-www-form-urlencoded", body.as_bytes())),
+        )
+        .status()
+    };
+    assert_eq!(save("wrong", second, "yes"), 403);
+    assert_eq!(save(csrf, "unknown", "yes"), 422);
+    assert_eq!(save(csrf, second, "no"), 422);
+    assert_eq!(save(csrf, second, "yes"), 303);
+    assert_eq!(save(csrf, "off", "yes"), 409);
+    let still_running = request(address, ADMIN, &admin, "", None);
+    assert!(
+        still_running
+            .body()
+            .contains("data-active-profile>First gateway<")
+    );
+    assert_selection_audit(dir.path(), second);
+    drop(server);
+    // Changing even the model of the selected profile must not redirect traffic.
+    let (changed, address) = start(
+        dir.path(),
+        &settings.replace("other-model", "new-model"),
+        PIN,
+        Some(SECRET),
+    );
+    let cataloger = login(address, "cataloger");
+    assert_eq!(request(address, PHOTOS, &cataloger, "", None).status(), 404);
+    drop(changed);
+    let (server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
+    let admin = login(address, "admin");
+    let page = request(address, ADMIN, &admin, "", None);
+    assert!(page.body().contains("data-active-profile>Second gateway<"));
+    let csrf = field(page.body(), r#"name="csrf" value=""#);
+    let body = format!("csrf={csrf}&revision=1&profile=off&confirm=yes");
+    assert_eq!(
+        request(
+            address,
+            ADMIN,
+            &admin,
+            "",
+            Some(("application/x-www-form-urlencoded", body.as_bytes()))
+        )
+        .status(),
+        303
+    );
+    drop(server);
+    let (_server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
+    let cataloger = login(address, "cataloger");
+    assert_eq!(request(address, PHOTOS, &cataloger, "", None).status(), 404);
+}
+
+#[test]
+fn writer_rechecks_admin_and_rejects_absent_actors() {
+    use elzevir_app::{
+        ai_settings::{CaptureSettings, Selection, SettingsError},
+        staff::{StaffDirectory, StaffId},
+    };
+    let dir = institution();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let choice = Selection {
+        revision: 0,
+        profile: None,
+    };
+    let cataloger = store.by_login("cataloger").unwrap().unwrap().id;
+    for actor in [cataloger, StaffId(999)] {
+        assert!(matches!(
+            store.select(actor, choice.clone()),
+            Err(SettingsError::Denied)
+        ));
+    }
+    assert!(
+        store
+            .submit(WriteCommand::SelectCapture(choice.clone()))
+            .unwrap()
+            .wait()
+            .is_err()
+    );
+    assert_eq!(store.selection().unwrap(), choice);
+    store.shutdown().unwrap();
+}
+
+fn assert_selection_audit(root: &Path, profile: &str) {
+    let db = rusqlite::Connection::open(root.join("elzevir.db")).unwrap();
+    let (count,command):(i64,String)=db.query_row(
+        "SELECT count(*),command FROM audit_log WHERE kind='ai.select_capture' AND actor=(SELECT id FROM staff_accounts WHERE login='admin')",
+        [], |r|Ok((r.get(0)?,r.get(1)?))).unwrap();
+    assert_eq!(count, 1);
+    assert_redacted(&command);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&command).unwrap(),
+        serde_json::json!({"SelectCapture":{"revision":0,"profile":profile}})
+    );
+    assert!(serde_json::from_str::<WriteCommand>(&command).is_err());
+}
+
+#[test]
+fn daily_limit_survives_restart_and_is_visible_only_to_administrators() {
+    let dir = institution();
+    // The administrator sees the public model and provider labels.
+    let profile = SETTINGS
+        .replace("Fixture service", "Gateway")
+        .replace("example/vision", "reader");
+    let settings = format!("ai_daily_limit = 1\n{profile}");
+    for expected in [503, 429] {
+        let (_server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
+        let session = login(address, "cataloger");
+        let catalog = request(address, "/equipe/acervo", &session, "", None);
+        let csrf = field(catalog.body(), r#"data-csrf=""#);
+        let truncated = b"--fixture\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"test.jpg\"\r\n\
+            Content-Type: image/jpeg\r\n\r\n\xff\xd8\xff\x00\r\n--fixture--\r\n";
+        let upload = Some(("multipart/form-data; boundary=fixture", &truncated[..]));
+        let response = request(address, PHOTOS, &session, csrf, upload);
+        assert_eq!(response.status(), expected);
+        if expected == 429 {
+            assert_eq!(response.headers()["x-elzevir-limit"], "daily");
+        }
+        assert_eq!(request(address, NEW, &session, "", None).status(), 200);
+        assert_eq!(
+            request(address, "/equipe/admin/ia", &session, "", None).status(),
+            403
+        );
+        let admin = login(address, "admin");
+        let page = request(address, "/equipe/admin/ia", &admin, "", None);
+        assert_eq!(page.status(), 200);
+        assert!(page.body().contains("data-daily-used>1<"));
+        assert!(page.body().contains("data-daily-limit>1<"));
+        assert!(page.body().contains("data-daily-remaining>0<"));
+        assert!(!page.body().contains("provider_sha256"));
+        assert_eq!(audit(dir.path()).len(), 2);
+    }
+}
+
+#[test]
+fn contextual_help_is_private_scoped_and_never_reflects_input() {
+    let dir = institution();
+    let (_server, address) = start(dir.path(), SETTINGS, PIN, Some(SECRET));
+    let read = |topic: &str, session: &str, token: &str| {
+        request(
+            address,
+            &format!("/equipe/ia/ajuda/{topic}"),
+            session,
+            token,
+            None,
+        )
+    };
+    assert_eq!(read("search", "", "").status(), 401);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    assert!(bar.body().contains(r#"aria-keyshortcuts="Alt+I""#));
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    for (topic, link) in [
+        ("search", "/equipe/acervo?advanced=1"),
+        ("advanced", "/equipe/acervo?advanced=1"),
+        ("other", "/equipe"),
+    ] {
+        let reply = read(topic, &desk, token);
+        assert_eq!(reply.status(), 200);
+        assert_eq!(reply.headers()["cache-control"], "no-store");
+        assert!(reply.body().contains(&format!(r#""href":"{link}""#)));
+        assert!(!reply.body().contains(token));
+    }
+    for topic in ["settings", "daily", "photos"] {
+        assert_eq!(read(topic, &desk, token).status(), 403);
+    }
+    let hostile = read("%3Cscript%3Eprivate", &desk, token);
+    assert_eq!(hostile.status(), 404);
+    assert!(!hostile.body().contains("private"));
+    let cataloger = login(address, "cataloger");
+    let catalog = request(address, "/equipe/acervo", &cataloger, "", None);
+    let catalog_token = field(catalog.body(), r#"data-csrf=""#);
+    assert_eq!(read("daily", &cataloger, token).status(), 403);
+    assert_eq!(read("photos", &cataloger, catalog_token).status(), 200);
+    let daily = read("daily?q=private", &cataloger, catalog_token);
+    assert_eq!(daily.status(), 200);
+    assert!(daily.body().contains("UTC"));
+    assert!(!daily.body().contains("private"));
+    assert!(!daily.body().contains("/equipe/admin"));
+    let admin = login(address, "admin");
+    let bar = request(address, "/equipe/barra", &admin, "", None);
+    let settings = read(
+        "settings",
+        &admin,
+        field(bar.body(), r#"name="csrf" value=""#),
+    );
+    assert_eq!(settings.status(), 200);
+    assert!(settings.body().contains("/equipe/admin/ia"));
+    assert!(audit(dir.path()).is_empty());
+}

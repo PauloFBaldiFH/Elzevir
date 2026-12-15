@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use elzevir_app::subscription_search::Ending;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use jiff::civil::{Date, date};
@@ -60,6 +61,7 @@ fn words(typed: &str) -> SubscriptionQuery<'_> {
         branch: None,
         vendor: None,
         state: None,
+        ending: None,
         today: TODAY,
     }
 }
@@ -105,6 +107,7 @@ fn the_branch_and_the_state_filter() {
         branch,
         vendor: None,
         state,
+        ending: None,
         today: TODAY,
     };
     assert_eq!(found(&index, with(Some(BranchId(2)), None)), vec![2]);
@@ -208,4 +211,33 @@ fn the_vendor_filters_and_a_subscription_without_one_matches_no_vendor() {
         vec![2]
     );
     assert_eq!(found(&index, words("")).len(), 3);
+}
+
+#[test]
+fn the_worklist_lists_open_subscriptions_ending_before_its_date() {
+    let index = library();
+    let ending = |before, expired_too| SubscriptionQuery {
+        ending: Some(Ending {
+            before,
+            expired_too,
+        }),
+        ..words("")
+    };
+    // The one ending today is neither after today nor expired; the closed one never shows.
+    assert_eq!(found(&index, ending(date(2027, 2, 1), false)), vec![1]);
+    assert_eq!(found(&index, ending(date(2027, 2, 1), true)), vec![2, 1, 4]);
+    // "Before" leaves out the subscription ending on that very day.
+    assert_eq!(found(&index, ending(date(2027, 1, 15), true)), vec![2, 4]);
+    let without_end = {
+        let index = TantivySubscriptions::in_memory().unwrap();
+        index
+            .apply(SubscriptionBatch {
+                upserts: vec![subscription(5, "Sem fim")],
+                removals: Vec::new(),
+                cursor: 1,
+            })
+            .unwrap();
+        found(&index, ending(date(9999, 1, 1), true))
+    };
+    assert_eq!(without_end, Vec::<i64>::new());
 }

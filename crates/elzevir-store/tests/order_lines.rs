@@ -1,0 +1,724 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Order lines through the writer (docs/specs/acquisitions/orders.md, items 10, 11, 13
+//! and 16).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeSet;
+
+use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets};
+use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
+use elzevir_app::catalog::CatalogReader;
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::currencies::{
+    Currencies, CurrenciesError, CurrencyChangeRefusal, CurrencyCommand,
+};
+use elzevir_app::history::{Change, HistoryReader, entry};
+use elzevir_app::material::ContentKind;
+use elzevir_app::order_lines::{
+    FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
+    LineOutput, LinesError, OrderLines,
+};
+use elzevir_app::order_record::ShortRecord;
+use elzevir_app::purchase_suggestions::SuggestionId;
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
+use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
+use elzevir_domain::acquisitions::basket::BasketDraft;
+use elzevir_domain::acquisitions::budget::BudgetId;
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::fund::{FundId, Percent};
+use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatus};
+use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
+use elzevir_domain::acquisitions::totals::{Balance, FundWarning, LineState, PriceRounding};
+use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::statement::{EntityKind, EntityRef};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::{Date, date};
+use rusqlite::Connection;
+
+const TODAY: Date = date(2027, 3, 10);
+const NOVEL: InstanceId = InstanceId(10);
+
+fn noon() -> jiff::Zoned {
+    TODAY.at(12, 0, 0, 0).in_tz("America/Sao_Paulo").unwrap()
+}
+
+fn account(store: &ElzevirStore, login: &str, permissions: &[Permission]) -> StaffId {
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: String::new(),
+            permissions: permissions
+                .iter()
+                .copied()
+                .chain([Permission::StaffInterface])
+                .collect::<BTreeSet<_>>(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(staff) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    staff
+}
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    buyer: StaffId,
+    colleague: StaffId,
+    basket: BasketId,
+}
+
+impl Library {
+    fn connection(&self) -> Connection {
+        Connection::open(self.dir.path().join("elzevir.db")).unwrap()
+    }
+}
+
+fn amount(text: &str) -> Amount {
+    Amount::parse(text, DecimalMark::Point).unwrap()
+}
+
+/// A vendor whose list prices leave tax out and are in US dollars, a basket of the
+/// buyer's, a record, three funds (open, owner-only and in a locked budget) and three
+/// currencies.
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let keeper = account(&store, "fornecedores", &[Permission::Vendors]);
+    let buyer = account(&store, "compras", &[Permission::Orders]);
+    let colleague = account(&store, "colega", &[Permission::Orders]);
+    let owner = account(&store, "dona", &[Permission::Orders]);
+    Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO currencies VALUES ('BRL', 'R$', 1, 1, 100000, 'active'),
+                 ('USD', 'US$', 1, 0, 512345, 'offered'), ('EUR', '€', 1, 0, 600000, 'archived');
+             INSERT INTO works (id, title) VALUES (1, 'Romance fictício');
+             INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Romance fictício');
+             INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+                 VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0),
+                        (2, 'Livros 2026', '2026-01-01', '2026-12-31', 1, 1);
+             INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access, owner_id)
+                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 0, 'anyone', NULL),
+                        (2, 1, 'RAR', 'rar', 'Raros', 0, 'owner', {}),
+                        (3, 2, 'LIV', 'liv', 'Livros', 0, 'anyone', NULL);",
+            owner.0
+        ))
+        .unwrap();
+    let purchasing = Purchasing {
+        list_currency: Some(CurrencyCode::parse("USD").unwrap()),
+        list_includes_tax: false,
+        ..Purchasing::new_vendor()
+    };
+    let added = Vendors::change(
+        &store,
+        keeper,
+        VendorCommand::Add(Vendor {
+            name: "Livraria Fictícia".to_owned(),
+            active: true,
+            notes: String::new(),
+            contacts: Vec::new(),
+            purchasing,
+        }),
+    )
+    .unwrap();
+    let VendorOutput::Saved { id: vendor, .. } = added else {
+        panic!("expected a vendor, got {added:?}")
+    };
+    let basket = basket(&store, buyer, vendor, false);
+    Library {
+        dir,
+        store,
+        buyer,
+        colleague,
+        basket,
+    }
+}
+
+fn basket(store: &ElzevirStore, buyer: StaffId, vendor: VendorId, standing: bool) -> BasketId {
+    let saved = store
+        .change_baskets(
+            buyer,
+            BasketCommand::Add {
+                vendor,
+                header: BasketHeader {
+                    basket: BasketDraft {
+                        name: "Livros 2027".to_owned(),
+                        standing,
+                        ..BasketDraft::default()
+                    },
+                    contract: None,
+                },
+                today: TODAY,
+            },
+        )
+        .unwrap();
+    let BasketOutput::Saved { id, .. } = saved;
+    id
+}
+
+fn order(fund: i64, quantity: u16) -> LineOrder {
+    LineOrder {
+        fund: FundId(fund),
+        currency: None,
+        fund_check: FundCheck::Confirmed,
+        terms: LineDraft {
+            quantity,
+            list_price: amount("20"),
+            discount: Discount::from_ten_thousandths(150_000).unwrap(),
+            tax_rate: TaxRate::from_ten_thousandths(500).unwrap(),
+            replacement: None,
+            unit: None,
+            uncertain: false,
+            note: " Para a sala infantil ".to_owned(),
+            vendor_note: String::new(),
+            delivery_on: Some(date(2027, 4, 1)),
+        },
+    }
+}
+
+fn add(library: &Library, actor: StaffId, order: LineOrder) -> Result<LineOutput, LinesError> {
+    add_to(library, library.basket, actor, order)
+}
+
+fn add_to(
+    library: &Library,
+    basket: BasketId,
+    actor: StaffId,
+    order: LineOrder,
+) -> Result<LineOutput, LinesError> {
+    library.store.change_lines(
+        actor,
+        LineCommand::Add {
+            basket,
+            instance: NOVEL,
+            order,
+            rounding: PriceRounding::Exact,
+            today: TODAY,
+            suggestion: None,
+        },
+    )
+}
+
+fn refusal(result: Result<LineOutput, LinesError>) -> LineChangeRefusal {
+    match result {
+        Err(LinesError::Refused(refusal)) => refusal,
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+fn saved(result: Result<LineOutput, LinesError>) -> LineId {
+    match result {
+        Ok(LineOutput::Saved { id, .. }) => id,
+        other => panic!("expected a saved line, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_line_is_priced_in_the_vendor_s_currency_and_kept() {
+    let library = library();
+    let id = saved(add(&library, library.buyer, order(1, 2)));
+    let line = library.store.line(id).unwrap().unwrap();
+    assert_eq!(line.title, "Romance fictício");
+    assert_eq!(line.instance, Some(NOVEL));
+    assert_eq!(line.currency, Some(CurrencyCode::parse("USD").unwrap()));
+    assert_eq!(line.status, LineStatus::New);
+    assert_eq!(line.terms.note, "Para a sala infantil");
+    assert_eq!(line.creator, Some(library.buyer));
+    // As Koha stored the same line on the oracle (input 4 of the price recording).
+    assert_eq!(line.prices.form.retail, amount("102.47"));
+    assert_eq!(line.prices.unit, amount("87.09"));
+    assert_eq!(line.prices.stored.estimated.included, amount("91.454475"));
+    assert_eq!(line.prices.stored.tax_value, amount("8.709"));
+    assert_eq!(library.store.lines(library.basket).unwrap(), vec![line]);
+
+    // A new rate changes no stored line (edge case 4).
+    library
+        .connection()
+        .execute("UPDATE currencies SET rate = 600000 WHERE code = 'USD'", [])
+        .unwrap();
+    let kept = library.store.line(id).unwrap().unwrap();
+    assert_eq!(kept.rate.scaled(), 512_345);
+    // Editing prices it again at the rate now.
+    library
+        .store
+        .change_lines(
+            library.buyer,
+            LineCommand::Edit {
+                id,
+                row_version: 1,
+                order: order(1, 3),
+                rounding: PriceRounding::Exact,
+            },
+        )
+        .unwrap();
+    let edited = library.store.line(id).unwrap().unwrap();
+    assert_eq!((edited.row_version, edited.terms.quantity), (2, 3));
+    assert_eq!(edited.prices.form.retail, amount("120"));
+}
+
+#[test]
+fn lines_are_refused_for_their_reasons() {
+    let library = library();
+    let bad = |fund, quantity| refusal(add(&library, library.buyer, order(fund, quantity)));
+    assert_eq!(
+        bad(1, 0),
+        LineChangeRefusal::Invalid(LineRefusal::QuantityOutOfRange)
+    );
+    assert_eq!(bad(9, 1), LineChangeRefusal::UnknownFund(FundId(9)));
+    assert_eq!(bad(3, 1), LineChangeRefusal::FundClosed);
+    assert_eq!(bad(2, 1), LineChangeRefusal::FundNotYours);
+    let archived = LineOrder {
+        currency: Some(CurrencyCode::parse("EUR").unwrap()),
+        ..order(1, 1)
+    };
+    assert_eq!(
+        refusal(add(&library, library.buyer, archived)),
+        LineChangeRefusal::UnknownCurrency
+    );
+    assert_eq!(
+        refusal(add(&library, library.colleague, order(1, 1))),
+        LineChangeRefusal::NotYours
+    );
+    assert_eq!(
+        refusal(add_to(&library, BasketId(99), library.buyer, order(1, 1))),
+        LineChangeRefusal::UnknownBasket(BasketId(99))
+    );
+    let unknown_record = library.store.change_lines(
+        library.buyer,
+        LineCommand::Add {
+            basket: library.basket,
+            instance: InstanceId(77),
+            order: order(1, 1),
+            rounding: PriceRounding::Exact,
+            today: TODAY,
+            suggestion: None,
+        },
+    );
+    assert_eq!(
+        refusal(unknown_record),
+        LineChangeRefusal::UnknownInstance(InstanceId(77))
+    );
+}
+
+#[test]
+fn changes_need_the_version_read_an_open_basket_and_a_new_line() {
+    let library = library();
+    let id = saved(add(&library, library.buyer, order(1, 2)));
+    let edit = |row_version| {
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::Edit {
+                id,
+                row_version,
+                order: order(1, 2),
+                rounding: PriceRounding::Exact,
+            },
+        )
+    };
+    assert_eq!(refusal(edit(7)), LineChangeRefusal::Stale);
+    library
+        .connection()
+        .execute("UPDATE baskets SET closed_on = '2027-03-11'", [])
+        .unwrap();
+    assert_eq!(refusal(edit(1)), LineChangeRefusal::BasketClosed);
+    assert_eq!(
+        refusal(add(&library, library.buyer, order(1, 1))),
+        LineChangeRefusal::BasketClosed
+    );
+    library
+        .connection()
+        .execute_batch(
+            "UPDATE baskets SET closed_on = NULL; UPDATE order_lines SET status = 'ordered';",
+        )
+        .unwrap();
+    assert_eq!(refusal(edit(1)), LineChangeRefusal::NotNew);
+    library
+        .connection()
+        .execute("UPDATE order_lines SET status = 'new'", [])
+        .unwrap();
+    let removed = library
+        .store
+        .change_lines(
+            library.buyer,
+            LineCommand::Remove {
+                id,
+                row_version: 1,
+                at: noon(),
+            },
+        )
+        .unwrap();
+    assert_eq!(removed, LineOutput::Removed(id));
+    assert!(library.store.lines(library.basket).unwrap().is_empty());
+}
+
+#[test]
+fn a_kept_fund_stays_and_a_standing_basket_orders_one_copy() {
+    let library = library();
+    let id = saved(add(&library, library.buyer, order(1, 2)));
+    // The budget is locked after the line was saved: the line keeps its fund.
+    library
+        .connection()
+        .execute("UPDATE budgets SET locked = 1 WHERE id = 1", [])
+        .unwrap();
+    let kept = library.store.change_lines(
+        library.buyer,
+        LineCommand::Edit {
+            id,
+            row_version: 1,
+            order: order(1, 4),
+            rounding: PriceRounding::Exact,
+        },
+    );
+    assert!(matches!(kept, Ok(LineOutput::Saved { .. })), "{kept:?}");
+    let vendor = VendorId(1);
+    let standing = basket(&library.store, library.buyer, vendor, true);
+    library
+        .connection()
+        .execute("UPDATE budgets SET locked = 0 WHERE id = 1", [])
+        .unwrap();
+    let line = saved(add_to(&library, standing, library.buyer, order(1, 5)));
+    assert_eq!(library.store.line(line).unwrap().unwrap().terms.quantity, 1);
+}
+
+#[test]
+fn a_fund_a_currency_and_a_record_that_lines_name_stay() {
+    let library = library();
+    let id = saved(add(&library, library.buyer, order(1, 2)));
+    let admin = account(
+        &library.store,
+        "chefia",
+        &[Permission::AllFunds, Permission::Currencies],
+    );
+    let fund = library.store.change_budgets(
+        admin,
+        BudgetCommand::DeleteFund {
+            id: FundId(1),
+            desk: None,
+        },
+    );
+    assert!(
+        matches!(
+            fund,
+            Err(BudgetsError::Refused(BudgetChangeRefusal::FundHasLines {
+                lines: 1
+            }))
+        ),
+        "{fund:?}"
+    );
+    let currency = Currencies::change(
+        &library.store,
+        admin,
+        CurrencyCommand::Delete(CurrencyCode::parse("USD").unwrap()),
+    );
+    assert!(
+        matches!(
+            currency,
+            Err(CurrenciesError::Refused(CurrencyChangeRefusal::InUse(_)))
+        ),
+        "{currency:?}"
+    );
+    // A cancelled line reads back as cancelled (the record it no longer keeps is in
+    // tests/instance_deletion.rs).
+    library
+        .connection()
+        .execute("UPDATE order_lines SET status = 'cancelled'", [])
+        .unwrap();
+    let line = library.store.line(id).unwrap().unwrap();
+    assert_eq!(line.status, LineStatus::Cancelled);
+}
+
+#[test]
+fn a_budget_reads_its_lines_as_ordered_spent_or_cancelled() {
+    let library = library();
+    let ids: Vec<LineId> = (1..=4)
+        .map(|quantity| saved(add(&library, library.buyer, order(1, quantity))))
+        .collect();
+    let connection = library.connection();
+    connection
+        .execute_batch(&format!(
+            "UPDATE order_lines SET status = 'cancelled' WHERE id = {};
+             UPDATE order_lines SET status = 'partial', received = 1 WHERE id = {};
+             UPDATE order_lines SET fund_id = 3 WHERE id = {};",
+            ids[1].0, ids[2].0, ids[3].0
+        ))
+        .unwrap();
+    let lines = library.store.budget_lines(BudgetId(1)).unwrap();
+    let read: Vec<(LineId, LineState, i64)> = lines
+        .iter()
+        .map(|line| (line.line, line.cost.state, line.cost.quantity))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (ids[0], LineState::Ordered, 1),
+            (ids[1], LineState::Cancelled, 2),
+            (ids[2], LineState::Received, 3),
+        ]
+    );
+    let first = &lines[0];
+    assert_eq!(first.title, "Romance fictício");
+    assert_eq!(first.cost.fund, FundId(1));
+    assert_eq!(first.cost.estimated.tax_included, Some(91_454_475));
+    assert_eq!(first.cost.unit.tax_excluded, Some(87_090_000));
+    // The line moved to the locked budget's fund is that budget's.
+    let other = library.store.budget_lines(BudgetId(2)).unwrap();
+    assert_eq!(
+        other.iter().map(|line| line.line).collect::<Vec<_>>(),
+        [ids[3]]
+    );
+    assert!(library.store.budget_lines(BudgetId(9)).unwrap().is_empty());
+}
+
+#[test]
+fn a_line_brings_its_new_record_in_the_same_write() {
+    let library = library();
+    let short = ShortRecord {
+        title: "Atlas fictício das marés".to_owned(),
+        author: "Souza, Bia Fictícia".to_owned(),
+        isbn: "978-85-359-0277-8".to_owned(),
+        content: Some(ContentKind::Cartography),
+        ..ShortRecord::default()
+    };
+    let with_record = |fund: i64| LineCommand::AddWithRecord {
+        basket: library.basket,
+        record: Box::new(short.record().unwrap()),
+        order: order(fund, 1),
+        rounding: PriceRounding::Exact,
+        today: TODAY,
+        suggestion: None,
+    };
+    let instances = || -> i64 {
+        library
+            .connection()
+            .query_row("SELECT count(*) FROM instances", [], |row| row.get(0))
+            .unwrap()
+    };
+
+    // A refused line stores no record.
+    let before = instances();
+    assert_eq!(
+        refusal(library.store.change_lines(library.buyer, with_record(3))),
+        LineChangeRefusal::FundClosed
+    );
+    assert_eq!(instances(), before);
+
+    let id = saved(library.store.change_lines(library.buyer, with_record(1)));
+    assert_eq!(instances(), before + 1);
+    let line = library.store.line(id).unwrap().unwrap();
+    assert_eq!(line.title, "Atlas fictício das marés");
+    let instance = line.instance.unwrap();
+    let view = library.store.instance(instance).unwrap().unwrap();
+    assert_eq!(
+        view.contributors.first().map(|(_, name)| name.as_str()),
+        Some("Souza, Bia Fictícia")
+    );
+    // Its history says it was created, by the buyer.
+    let history = library
+        .store
+        .history(
+            EntityRef {
+                entity: EntityKind::Instance,
+                id: instance.0,
+            },
+            10,
+        )
+        .unwrap();
+    let [created] = history.as_slice() else {
+        panic!("one entry: {history:?}")
+    };
+    assert_eq!(entry(created.clone()).change, Change::Created);
+}
+
+#[test]
+fn a_line_orders_an_accepted_suggestion_and_its_removal_accepts_it_again() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO suggestions (id, title, author, quantity, status, suggested_on)
+                 VALUES (5, 'Atlas fictício', 'Souza, Bia Fictícia', 2, 'accepted', '2027-03-01'),
+                        (6, 'Guia fictício', NULL, NULL, 'pending', '2027-03-02'),
+                        (7, 'Mapa fictício', NULL, NULL, 'accepted', '2027-03-03');
+             INSERT INTO suggestion_costs (suggestion_id, fund_id, price, currency, total)
+                 VALUES (5, 1, 30000000, 'BRL', 60000000);",
+        )
+        .unwrap();
+    let accepted = library.store.accepted_suggestions(10).unwrap();
+    let ids: Vec<i64> = accepted.iter().map(|found| found.suggestion.id.0).collect();
+    assert_eq!(ids, [7, 5], "newest first, accepted only");
+    assert_eq!(accepted[1].cost.fund, Some(FundId(1)));
+
+    let from = |id: i64| {
+        Some(FromSuggestion {
+            suggestion: SuggestionId(id),
+            at: noon(),
+        })
+    };
+    let for_suggestion = |id: i64| LineCommand::Add {
+        basket: library.basket,
+        instance: NOVEL,
+        order: order(1, 2),
+        rounding: PriceRounding::Exact,
+        today: TODAY,
+        suggestion: from(id),
+    };
+    assert_eq!(
+        refusal(
+            library
+                .store
+                .change_lines(library.buyer, for_suggestion(99))
+        ),
+        LineChangeRefusal::UnknownSuggestion(SuggestionId(99))
+    );
+    assert_eq!(
+        refusal(library.store.change_lines(library.buyer, for_suggestion(6))),
+        LineChangeRefusal::SuggestionNotAccepted
+    );
+    let status = |id: i64| -> (String, Option<i64>) {
+        library
+            .connection()
+            .query_row(
+                "SELECT status, instance_id FROM suggestions WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    let id = saved(library.store.change_lines(library.buyer, for_suggestion(5)));
+    assert_eq!(status(5), ("ordered".to_owned(), Some(NOVEL.0)));
+    let found = library
+        .store
+        .suggestion_to_order(SuggestionId(5))
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.suggestion.instance, Some(NOVEL));
+    // An ordered suggestion is not ordered twice.
+    assert_eq!(
+        refusal(library.store.change_lines(library.buyer, for_suggestion(5))),
+        LineChangeRefusal::SuggestionNotAccepted
+    );
+
+    // A typed record is the suggestion's record too.
+    let short = ShortRecord {
+        title: "Mapa fictício".to_owned(),
+        ..ShortRecord::default()
+    };
+    let typed = saved(library.store.change_lines(
+        library.buyer,
+        LineCommand::AddWithRecord {
+            basket: library.basket,
+            record: Box::new(short.record().unwrap()),
+            order: order(1, 1),
+            rounding: PriceRounding::Exact,
+            today: TODAY,
+            suggestion: from(7),
+        },
+    ));
+    let typed_record = library.store.line(typed).unwrap().unwrap().instance;
+    assert_eq!(status(7), ("ordered".to_owned(), typed_record.map(|i| i.0)));
+
+    library
+        .store
+        .change_lines(
+            library.buyer,
+            LineCommand::Remove {
+                id,
+                row_version: 1,
+                at: noon(),
+            },
+        )
+        .unwrap();
+    assert_eq!(status(5), ("accepted".to_owned(), Some(NOVEL.0)));
+    assert_eq!(status(7).0, "ordered");
+}
+
+#[test]
+fn a_line_past_its_fund_s_limits_waits_for_confirmation() {
+    let library = library();
+    library
+        .connection()
+        .execute(
+            "UPDATE funds SET allocated = 300000000, warn_amount = 180000000 WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    let warned = |include_tax: bool, quantity: u16| LineOrder {
+        fund_check: FundCheck::Warn { include_tax },
+        ..order(1, quantity)
+    };
+    let amount_warning = FundWarning::OverAmount {
+        amount: amount("180"),
+    };
+    // Two copies cost 182.90895 with tax and 174.199 without.
+    assert_eq!(
+        refusal(add(&library, library.buyer, warned(true, 2))),
+        LineChangeRefusal::FundWarned(FundWarned {
+            first: amount_warning,
+            second: None,
+        })
+    );
+    let first = saved(add(&library, library.buyer, warned(false, 2)));
+    // More than is left gives that warning alone.
+    assert_eq!(
+        refusal(add(&library, library.buyer, warned(false, 2))),
+        LineChangeRefusal::FundWarned(FundWarned {
+            first: FundWarning::OverAvailable {
+                available: Balance::from(amount("125.801")),
+            },
+            second: None,
+        })
+    );
+    let second = saved(add(&library, library.buyer, order(1, 2)));
+    assert_eq!(library.store.lines(library.basket).unwrap().len(), 2);
+
+    // An edited line's old cost counts as free: 174.199 of the other line plus 87.0995.
+    library
+        .connection()
+        .execute("UPDATE funds SET warn_percent = 5000 WHERE id = 1", [])
+        .unwrap();
+    let percent_warning = FundWarning::OverPercent {
+        percent: Percent::from_hundredths(5000).unwrap(),
+    };
+    let edit = |order: LineOrder| {
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::Edit {
+                id: first,
+                row_version: 1,
+                order,
+                rounding: PriceRounding::Exact,
+            },
+        )
+    };
+    assert_eq!(
+        refusal(edit(warned(false, 1))),
+        LineChangeRefusal::FundWarned(FundWarned {
+            first: percent_warning,
+            second: Some(amount_warning),
+        })
+    );
+    // A cancelled line counts nowhere: the same edit then passes no limit.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET status = 'cancelled' WHERE id = ?1",
+            [second.0],
+        )
+        .unwrap();
+    saved(edit(warned(false, 1)));
+}

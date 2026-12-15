@@ -96,6 +96,53 @@ pub struct FundForm {
     pub desk: String,
 }
 
+/// A line behind a fund's total (item 14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundUseLine {
+    /// The line's page.
+    pub href: String,
+    /// The record's title.
+    pub title: String,
+    /// What it adds to the total.
+    pub amount: String,
+}
+
+/// Ordered, spent and available, for a fund or its subtree.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FundUseSums {
+    /// Ordered and not received.
+    pub ordered: String,
+    /// Received.
+    pub spent: String,
+    /// Allocated less ordered and spent.
+    pub available: String,
+    /// Whether available is below zero.
+    pub overdrawn: bool,
+}
+
+/// How a fund is used (items 16 to 20).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundUseRow {
+    /// The code.
+    pub code: String,
+    /// The name.
+    pub name: String,
+    /// How deep it sits, as in the tree.
+    pub depth: usize,
+    /// What it was given.
+    pub allocated: String,
+    /// Its own lines.
+    pub own: FundUseSums,
+    /// With every fund under it; `None` for a fund with none.
+    pub subtree: Option<FundUseSums>,
+    /// The warnings its thresholds give.
+    pub warnings: Vec<String>,
+    /// The lines behind its ordered amount.
+    pub ordered_lines: Vec<FundUseLine>,
+    /// The lines behind its spent amount.
+    pub spent_lines: Vec<FundUseLine>,
+}
+
 /// The page of one budget (item 14).
 #[derive(Template)]
 #[template(path = "staff_budget_funds.html")]
@@ -120,4 +167,8 @@ pub struct StaffBudgetFunds<'a> {
     pub desks: Vec<FundChoice>,
     /// The branch chosen, sent along with each change.
     pub desk: String,
+    /// How each fund is used; `None` when the library keeps no order lines.
+    pub uses: Option<Vec<FundUseRow>>,
+    /// Whether the amounts include tax, as `[acquisitions]` says (item 19).
+    pub with_tax: bool,
 }

@@ -1,0 +1,64 @@
+{# Subscriptions that expire before a date, renewed one by one or several at once (docs/specs/serials/renewal-and-expiry.md, items 9 and 18). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("expiry-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-list expiry-worklist">
+<header class="contents-head">
+  <h1>{{ t.get("expiry-title") }}</h1>
+</header>
+<p class="muted">{{ t.get("expiry-intro") }}</p>
+{% if let Some(message) = done %}<p class="codes-alert codes-saved" role="status">{{ message }}</p>{% endif %}
+{% if !skipped.is_empty() %}<div class="codes-alert codes-refused" role="alert"><p>{{ t.get("expiry-skipped") }}</p><ul>{% for line in skipped %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}
+<form class="worklist-filter" method="get" action="{{ action }}" role="search">
+  <label>{{ t.get("expiry-before") }}
+    <input type="date" name="ate" value="{{ before }}" required{% if before_error.is_some() %} aria-invalid="true" aria-describedby="expiry-before-error"{% endif %}>
+  </label>
+  {% if let Some(message) = before_error %}<p id="expiry-before-error" class="field-error">{{ message }}</p>{% endif %}
+  <label class="worklist-search">{{ t.get("subscriptions-search") }}
+    <input type="search" name="busca" value="{{ search }}" maxlength="200">
+  </label>
+  <label>{{ t.get("subscriptions-branch") }}
+    <select name="biblioteca"><option value="">{{ t.get("subscriptions-branch-any") }}</option>{% for branch in branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select>
+  </label>
+  <label class="expiry-expired-too"><input type="checkbox" name="vencidas" value="1"{% if expired_too %} checked{% endif %}> {{ t.get("expiry-expired-too") }}</label>
+  <button type="submit" class="tool-btn">{{ t.get("expiry-show") }}</button>
+</form>
+{% if !asked %}
+<p class="muted">{{ t.get("expiry-choose") }}</p>
+{% else if rows.is_empty() %}
+<p class="worklist-empty" role="status">{{ t.get("expiry-none") }}</p>
+{% else %}
+<p class="muted subscription-total" role="status">{{ total }}</p>
+{% if let Some(message) = more %}<p class="muted">{{ message }}</p>{% endif %}
+<form method="post" action="{{ action }}" class="issue-tick-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="ate" value="{{ before }}">
+  <input type="hidden" name="busca" value="{{ search }}">
+  {% for branch in branches %}{% if branch.selected %}<input type="hidden" name="biblioteca" value="{{ branch.value }}">{% endif %}{% endfor %}
+  {% if expired_too %}<input type="hidden" name="vencidas" value="1">{% endif %}
+  <div class="contents-scroll"><table class="contents-table subscription-table expiry-table">
+    <thead><tr>
+      {% if renews %}<th scope="col" class="issue-tick"><span class="visually-hidden">{{ t.get("expiry-tick-column") }}</span></th>{% endif %}
+      <th scope="col">{{ t.get("subscriptions-field-title") }}</th>
+      <th scope="col">{{ t.get("subscriptions-field-branch") }}</th>
+      <th scope="col">{{ t.get("expiry-public-note") }}</th>
+      <th scope="col">{{ t.get("expiry-staff-note") }}</th>
+      <th scope="col">{{ t.get("subscriptions-field-end") }}</th>
+      {% if renews %}<th scope="col"><span class="visually-hidden">{{ t.get("subscription-renew") }}</span></th>{% endif %}
+    </tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      {% if renews %}<td class="issue-tick"><input type="checkbox" name="assinatura" value="{{ row.tick }}" aria-label="{{ row.tick_label }}"></td>{% endif %}
+      <th scope="row"><a href="{{ row.url }}">{{ row.title }}</a>{% if !row.issn.is_empty() %}<span class="contents-branch">ISSN {{ row.issn }}</span>{% endif %}</th>
+      <td>{{ row.branch }}</td>
+      <td><span class="contents-label">{{ t.get("expiry-public-note") }}: </span>{{ row.public_note }}</td>
+      <td><span class="contents-label">{{ t.get("expiry-staff-note") }}: </span>{{ row.staff_note }}</td>
+      <td class="contents-day"><span class="contents-label">{{ t.get("subscriptions-field-end") }}: </span>{{ row.end_date }}</td>
+      {% if renews %}<td><a class="tool-btn" href="{{ row.renew_url }}">{{ t.get("subscription-renew") }}</a></td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if renews %}<p class="subscription-actions"><button type="submit" class="tool-btn tool-primary">{{ t.get("expiry-renew-selected") }}</button></p>{% endif %}
+</form>
+{% endif %}
+</div>
+{% endblock %}

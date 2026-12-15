@@ -105,8 +105,23 @@ pub struct SubscriptionQuery<'a> {
     pub vendor: Option<VendorId>,
     /// Only the subscriptions in this state.
     pub state: Option<SubscriptionState>,
-    /// Today, in the library's time zone, for the states.
+    /// Only the open subscriptions that end before a date (renewal-and-expiry.md,
+    /// item 18).
+    pub ending: Option<Ending>,
+    /// Today, in the library's time zone, for the states and `ending`.
     pub today: Date,
+}
+
+/// What the expiry worklist asks for (renewal-and-expiry.md, item 18): open subscriptions
+/// whose end date is before `before` and, unless `expired_too`, after today.
+///
+/// Koha: `serials/checkexpiration.pl`
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ending {
+    /// The date "expiring before".
+    pub before: Date,
+    /// "Also show expired" (Koha: `showhistoricexpired`).
+    pub expired_too: bool,
 }
 
 /// One page of subscriptions, by title then number, with how many match in all.
@@ -227,6 +242,7 @@ where
                     instances.insert(instance);
                 }
                 Effect::ReindexSuggestion(_)
+                | Effect::ReindexVendor(_)
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexPages
                 | Effect::Other => {}

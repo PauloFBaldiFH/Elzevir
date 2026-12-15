@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The vendor registry, as commands and a read port (docs/specs/acquisitions/vendors.md,
-//! items 1 to 8).
+//! items 1 to 8 and 14 to 20), the library's list of payment methods (item 18), and the
+//! vendors' contracts (items 21 and 22).
 //!
 //! The rules of one vendor are pure, in [`elzevir_domain::acquisitions::vendor`]; the writer
 //! checks the version read and replaces the contacts in the command's transaction.
 
+use elzevir_domain::acquisitions::contract::{Contract, ContractDraft, ContractRefusal};
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::purchasing::MAX_PAYMENT_METHOD;
 use elzevir_domain::acquisitions::vendor::{Vendor, VendorRefusal};
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +40,24 @@ pub enum VendorCommand {
     /// Adds a Koha vendor with its contacts, fitted by the switch (item 13). A vendor an
     /// earlier switch brought, still there, is left as it is.
     MigrateKoha(Box<crate::koha_migration::KohaVendor>),
+    /// Adds, renames or removes a payment method of the library's list (item 18).
+    ChangePaymentMethod(PaymentMethodChange),
+    /// Adds a contract to a vendor (item 22).
+    AddContract {
+        /// The vendor.
+        vendor: VendorId,
+        /// The contract as typed.
+        contract: ContractDraft,
+    },
+    /// Saves a contract (item 22).
+    EditContract {
+        /// The contract.
+        id: ContractId,
+        /// What it becomes.
+        contract: ContractDraft,
+    },
+    /// Deletes a contract (item 22).
+    DeleteContract(ContractId),
 }
 
 impl VendorCommand {
@@ -47,7 +69,21 @@ impl VendorCommand {
             Self::Edit { .. } => "acquisitions.edit_vendor",
             Self::Delete { .. } => "acquisitions.delete_vendor",
             Self::MigrateKoha(_) => "acquisitions.migrate_koha_vendor",
+            Self::ChangePaymentMethod(_) => "acquisitions.change_payment_method",
+            Self::AddContract { .. } => "acquisitions.add_contract",
+            Self::EditContract { .. } => "acquisitions.edit_contract",
+            Self::DeleteContract(_) => "acquisitions.delete_contract",
         }
+    }
+
+    /// Whether it changes a contract, which needs the contracts permission instead of the
+    /// vendors permission (item 22).
+    #[must_use]
+    pub const fn changes_a_contract(&self) -> bool {
+        matches!(
+            self,
+            Self::AddContract { .. } | Self::EditContract { .. } | Self::DeleteContract(_)
+        )
     }
 }
 
@@ -67,9 +103,18 @@ pub enum VendorOutput {
     Switched {
         /// The vendor.
         id: VendorId,
-        /// Whether an earlier switch had brought it, so it was left as it is.
+        /// Whether an earlier switch had brought it, so only its empty acquisitions fields
+        /// were filled (item 25).
         again: bool,
+        /// What the writer fitted.
+        fitted: VendorSwitched,
     },
+    /// The list of payment methods changed (item 18).
+    PaymentMethodChanged,
+    /// The contract is saved (item 22).
+    ContractSaved(ContractId),
+    /// The contract is gone (item 22).
+    ContractDeleted(ContractId),
 }
 
 /// Why a vendor write was refused.
@@ -90,6 +135,45 @@ pub enum VendorChangeRefusal {
         /// How many subscriptions name it.
         subscriptions: usize,
     },
+    /// Baskets name the vendor, so it cannot be deleted (item 7;
+    /// docs/specs/acquisitions/orders.md, item 1).
+    #[error("{baskets} baskets name the vendor")]
+    HasBaskets {
+        /// How many baskets name it.
+        baskets: usize,
+    },
+    /// The currency registry has no such currency (item 15).
+    #[error("there is no currency {0}")]
+    UnknownCurrency(CurrencyCode),
+    /// The currency is archived and the vendor did not already name it (item 15).
+    #[error("the currency {0} is archived")]
+    ArchivedCurrency(CurrencyCode),
+    /// A payment method is neither on the library's list nor already named by the vendor
+    /// (item 18).
+    #[error("a payment method is not on the library's list")]
+    UnlistedPaymentMethod,
+    /// A payment method's name is empty, longer than 100 characters or holds a control
+    /// character (item 18).
+    #[error("a payment method needs a name of 1 to 100 characters")]
+    BadPaymentMethodName,
+    /// Another payment method has the name, ignoring case (item 18).
+    #[error("another payment method has this name")]
+    PaymentMethodTaken,
+    /// No payment method has this number.
+    #[error("the payment method is no longer on the list")]
+    UnknownPaymentMethod,
+    /// The contract breaks a rule of item 21.
+    #[error(transparent)]
+    Contract(#[from] ContractRefusal),
+    /// No contract has this number.
+    #[error("there is no contract {}", .0.0)]
+    UnknownContract(ContractId),
+    /// Baskets name the contract, so it cannot be deleted (item 22).
+    #[error("{baskets} baskets name the contract")]
+    ContractInUse {
+        /// How many baskets name it.
+        baskets: usize,
+    },
 }
 
 impl VendorChangeRefusal {
@@ -101,7 +185,83 @@ impl VendorChangeRefusal {
             Self::Unknown(_) => "vendor-error-unknown",
             Self::Stale => "vendor-error-stale",
             Self::InUse { .. } => "vendor-error-in-use",
+            Self::HasBaskets { .. } => "vendor-error-has-baskets",
+            Self::UnknownCurrency(_) => "vendor-error-unknown-currency",
+            Self::ArchivedCurrency(_) => "vendor-error-archived-currency",
+            Self::UnlistedPaymentMethod => "vendor-error-unlisted-payment-method",
+            Self::BadPaymentMethodName => "payment-methods-error-name",
+            Self::PaymentMethodTaken => "payment-methods-error-taken",
+            Self::UnknownPaymentMethod => "payment-methods-error-unknown",
+            Self::Contract(refusal) => refusal.message_key(),
+            Self::UnknownContract(_) => "contract-error-unknown",
+            Self::ContractInUse { .. } => "contract-error-in-use",
         }
+    }
+}
+
+/// A payment method of the library's list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct PaymentMethodId(pub i64);
+
+/// A payment method as the library named it (item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentMethod {
+    /// Which method.
+    pub id: PaymentMethodId,
+    /// Its name.
+    pub name: String,
+}
+
+/// A change to the list of payment methods (item 18), as the suggestion reasons.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PaymentMethodChange {
+    /// A new method.
+    Add {
+        /// Its name.
+        name: String,
+    },
+    /// Another name for a method; vendors keep the name they had.
+    Rename {
+        /// The method.
+        id: PaymentMethodId,
+        /// Its new name.
+        name: String,
+    },
+    /// The method is no longer offered; vendors keep its name.
+    Remove {
+        /// The method.
+        id: PaymentMethodId,
+    },
+}
+
+impl PaymentMethodChange {
+    /// The change with its name trimmed.
+    ///
+    /// # Errors
+    /// [`VendorChangeRefusal::BadPaymentMethodName`] for an empty or too long name, or one
+    /// with a control character.
+    pub fn checked(self) -> Result<Self, VendorChangeRefusal> {
+        let name_of = |name: &str| {
+            let name = name.trim();
+            if name.is_empty()
+                || name.chars().count() > MAX_PAYMENT_METHOD
+                || name.chars().any(char::is_control)
+            {
+                Err(VendorChangeRefusal::BadPaymentMethodName)
+            } else {
+                Ok(name.to_owned())
+            }
+        };
+        Ok(match self {
+            Self::Add { name } => Self::Add {
+                name: name_of(&name)?,
+            },
+            Self::Rename { id, name } => Self::Rename {
+                id,
+                name: name_of(&name)?,
+            },
+            Self::Remove { id } => Self::Remove { id },
+        })
     }
 }
 
@@ -126,8 +286,23 @@ pub struct StoredVendor {
     pub id: VendorId,
     /// Its version, sent back with a change (item 5).
     pub row_version: i64,
-    /// Its fields and contacts, contacts in their order.
+    /// Its fields, contacts, payment methods and other names, each list in its order.
     pub vendor: Vendor,
+}
+
+/// Internal identifier of a contract.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct ContractId(pub i64);
+
+/// A contract as stored (item 21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredContract {
+    /// The contract.
+    pub id: ContractId,
+    /// Its vendor.
+    pub vendor: VendorId,
+    /// Its name, description and days.
+    pub contract: Contract,
 }
 
 /// One line of the vendor list.
@@ -141,6 +316,24 @@ pub struct VendorLine {
     pub active: bool,
     /// How many contacts it has.
     pub contacts: u32,
+    /// Its other names, in their order (item 24).
+    pub other_names: Vec<String>,
+}
+
+/// What the writer fitted of one Koha vendor (item 25).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct VendorSwitched {
+    /// Currency names the currency switch did not keep, or kept archived, left empty.
+    pub currencies_left: usize,
+    /// Payment methods added to the library's list.
+    pub methods_added: usize,
+    /// Contracts brought (item 25.6).
+    pub contracts_added: usize,
+    /// For a vendor an earlier switch brought: whether Koha filled empty fields.
+    pub filled: bool,
+    /// For such a vendor: Koha contacts with a fax or acquisitions flags, whose contacts
+    /// stayed as they were.
+    pub contacts_kept: usize,
 }
 
 /// The vendors, read and changed.
@@ -157,6 +350,18 @@ pub trait Vendors: Send + Sync {
     /// [`VendorsError::Unavailable`] when storage fails.
     fn vendor(&self, id: VendorId) -> Result<Option<StoredVendor>, VendorsError>;
 
+    /// The library's payment methods, by name without regard to case (item 18).
+    ///
+    /// # Errors
+    /// [`VendorsError::Unavailable`] when storage fails.
+    fn payment_methods(&self) -> Result<Vec<PaymentMethod>, VendorsError>;
+
+    /// The contracts of vendor `vendor`, by start day, then name, then number (item 23).
+    ///
+    /// # Errors
+    /// [`VendorsError::Unavailable`] when storage fails.
+    fn contracts(&self, vendor: VendorId) -> Result<Vec<StoredContract>, VendorsError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors
@@ -166,4 +371,37 @@ pub trait Vendors: Send + Sync {
         actor: crate::staff::StaffId,
         command: VendorCommand,
     ) -> Result<VendorOutput, VendorsError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_payment_method_name_is_trimmed_and_checked() {
+        let add = |name: &str| {
+            PaymentMethodChange::Add {
+                name: name.to_owned(),
+            }
+            .checked()
+        };
+        assert_eq!(
+            add("  Boleto "),
+            Ok(PaymentMethodChange::Add {
+                name: "Boleto".to_owned()
+            })
+        );
+        for bad in ["", "   ", "a\u{7}b"] {
+            assert_eq!(
+                add(bad),
+                Err(VendorChangeRefusal::BadPaymentMethodName),
+                "{bad:?}"
+            );
+        }
+        assert_eq!(
+            add(&"x".repeat(MAX_PAYMENT_METHOD + 1)),
+            Err(VendorChangeRefusal::BadPaymentMethodName)
+        );
+        assert!(add(&"x".repeat(MAX_PAYMENT_METHOD)).is_ok());
+    }
 }

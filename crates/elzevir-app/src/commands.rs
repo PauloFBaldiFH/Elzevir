@@ -27,6 +27,9 @@ use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, Subscription
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WriteCommand {
+    /// Internal administrator choice. The audit contains only revision and fingerprint.
+    #[serde(skip_deserializing)]
+    SelectCapture(crate::ai_settings::Selection),
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
@@ -52,6 +55,9 @@ pub enum WriteCommand {
     /// the batches whose number is free keep it (docs/specs/catalog/labels.md, items 67 and
     /// 68).
     MigrateKohaLabelBatches(Vec<crate::koha_migration::KohaLabelBatch>),
+    /// `cards.migrate_koha_batches`: Koha's card batches, all in one transaction, as the
+    /// label batches come (docs/specs/circulation/patron-cards.md, item 47).
+    MigrateKohaCardBatches(Vec<crate::koha_migration::KohaCardBatch>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -93,6 +99,10 @@ pub enum WriteCommand {
     Currencies(crate::currencies::CurrencyCommand),
     /// Adds, edits or deletes a vendor (docs/specs/acquisitions/vendors.md).
     Vendors(crate::vendors::VendorCommand),
+    /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
+    Baskets(crate::baskets::BasketCommand),
+    /// Adds, changes or removes an order line (docs/specs/acquisitions/orders.md).
+    OrderLines(crate::order_lines::LineCommand),
     /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
     /// item 13).
     LibraryLists(crate::record_lists::LibraryListCommand),
@@ -102,6 +112,9 @@ pub enum WriteCommand {
     /// A patron asks to be told of a subscription's new issues, or the patron or staff
     /// stop it (docs/specs/serials/history-and-alerts.md, item 23).
     SerialAlerts(crate::serial_alerts::SerialAlertCommand),
+    /// Adds, moves or removes patrons of a subscription's routing list, sets its note, or
+    /// deletes it (docs/specs/serials/routing-lists.md, items 2 to 5).
+    RoutingLists(crate::routing_lists::RoutingListCommand),
     /// Adds, edits, retires or deletes a sheet or a printer adjustment
     /// (docs/specs/catalog/labels.md, section 2).
     PrintSettings(crate::print_settings::PrintSettingsCommand),
@@ -226,6 +239,8 @@ enum AuditPayload<'a> {
 /// What a successful command returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteOutput {
+    /// Committed a staff capture profile selection.
+    CaptureSettings,
     /// Sequence of the committed capture audit event.
     CaptureUsage(i64),
     /// Native family created by staff capture.
@@ -242,6 +257,8 @@ pub enum WriteOutput {
     KohaListMigrated(crate::koha_migration::KohaListWritten),
     /// What the switch did with each Koha label batch, in Koha's order.
     KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
+    /// What the switch did with each Koha card batch, in Koha's order.
+    KohaCardBatchesMigrated(Vec<crate::koha_migration::KohaCardBatchWritten>),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// Reviewed circulation events committed.
@@ -274,12 +291,18 @@ pub enum WriteOutput {
     Currencies(crate::currencies::CurrencyOutput),
     /// A vendor command succeeded.
     Vendors(crate::vendors::VendorOutput),
+    /// A basket command succeeded.
+    Baskets(crate::baskets::BasketOutput),
+    /// An order line command succeeded.
+    OrderLines(crate::order_lines::LineOutput),
     /// A library list command succeeded.
     LibraryLists(crate::record_lists::LibraryListOutput),
     /// A patron list command succeeded.
     PatronLists(crate::patron_lists::PatronListOutput),
     /// An alert request command succeeded.
     SerialAlerts(crate::serial_alerts::SerialAlertOutput),
+    /// A routing list command succeeded.
+    RoutingLists(crate::routing_lists::RoutingListOutput),
     /// A sheet or printer adjustment command succeeded.
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A label batch command succeeded.
@@ -303,6 +326,12 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// The institution has spent its UTC day's capture allowance.
+    #[error("daily capture limit reached")]
+    CaptureDailyLimit,
+    /// Another administrator saved a newer choice.
+    #[error("capture settings changed")]
+    CaptureSettingsConflict,
     /// Capture requires a fresh review.
     #[error("capture requires a fresh authorized review")]
     CaptureConflict,
@@ -370,6 +399,12 @@ pub enum WriteRefusal {
     /// A vendor command was refused.
     #[error(transparent)]
     Vendors(#[from] crate::vendors::VendorChangeRefusal),
+    /// A basket command was refused.
+    #[error(transparent)]
+    Baskets(#[from] crate::baskets::BasketChangeRefusal),
+    /// An order line command was refused.
+    #[error(transparent)]
+    OrderLines(#[from] crate::order_lines::LineChangeRefusal),
     /// A library list command was refused.
     #[error(transparent)]
     LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
@@ -379,6 +414,9 @@ pub enum WriteRefusal {
     /// An alert request command was refused.
     #[error(transparent)]
     SerialAlerts(#[from] crate::serial_alerts::SerialAlertRefusal),
+    /// A routing list command was refused.
+    #[error(transparent)]
+    RoutingLists(#[from] crate::routing_lists::RoutingListRefusal),
     /// A sheet or printer adjustment command was refused.
     #[error(transparent)]
     PrintSettings(#[from] crate::print_settings::PrintSettingsRefusal),
@@ -505,6 +543,9 @@ impl WriteCommand {
             Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
             // A batch's description and Items stay at the edge, as the lists' do.
             Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
+            // Card batches name patrons: only their count is written (patron-cards.md,
+            // item 44).
+            Self::MigrateKohaCardBatches(batches) => Some(batches.len()),
             // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
             Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
                 Some(batch.suggestions.len())
@@ -627,7 +668,9 @@ impl WriteCommand {
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
+            Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::ImportPatrons(_) => "patrons.import",
+            Self::SelectCapture(_) => "ai.select_capture",
             Self::CaptureUsage(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
@@ -680,9 +723,12 @@ impl WriteCommand {
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
+            Self::Baskets(command) => command.kind(),
+            Self::OrderLines(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
             Self::SerialAlerts(command) => command.kind(),
+            Self::RoutingLists(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::LabelBatches(command) => command.kind(),
             Self::CardBatches(command) => command.kind(),
@@ -737,7 +783,8 @@ impl WriteCommand {
             | Self::ImportPatrons(_)
             | Self::PatronLists(_)
             | Self::SerialAlerts(_)
-            | Self::CardBatches(_) => Permission::Patrons,
+            | Self::CardBatches(_)
+            | Self::MigrateKohaCardBatches(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
@@ -749,8 +796,12 @@ impl WriteCommand {
             Self::Serials(_) => Permission::SerialSettings,
             // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
             Self::Currencies(_) => Permission::Currencies,
+            // Koha: `acquisition.contracts_manage` (vendors.md, item 22).
+            Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha: `acquisition.order_manage` (orders.md, item 4).
+            Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
             // The switch runs with no staff member, as the rest of the switch does.
             Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
@@ -768,13 +819,24 @@ impl WriteCommand {
             Self::Subscriptions(
                 SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. },
             ) => Permission::CreateSubscriptions,
-            // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4).
+            // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4); closing and
+            // reopening need it too, as `cud-close` and `cud-reopen` do
+            // (renewal-and-expiry.md, item 14).
             Self::Subscriptions(
-                SubscriptionCommand::Edit { .. } | SubscriptionCommand::EditHistory { .. },
+                SubscriptionCommand::Edit { .. }
+                | SubscriptionCommand::EditHistory { .. }
+                | SubscriptionCommand::Close { .. }
+                | SubscriptionCommand::Reopen { .. },
             ) => Permission::EditSubscriptions,
             Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
                 Permission::DeleteSubscriptions
             }
+            // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
+            Self::Subscriptions(SubscriptionCommand::Renew { .. }) => {
+                Permission::RenewSubscriptions
+            }
+            // Koha: `serials.routing` (routing-lists.md, item 6).
+            Self::RoutingLists(_) => Permission::RoutingLists,
             // Koha: `serials.claim_serials` (late-issues.md, item 15).
             Self::Issues(IssueCommand::Claim(_)) => Permission::ClaimIssues,
             // Koha: `serials.receive_serials` (receiving.md, item 21).
@@ -791,6 +853,7 @@ impl WriteCommand {
             Self::Circulation(_)
             | Self::Board(_)
             | Self::Appearance(_)
+            | Self::SelectCapture(_)
             | Self::CatalogSettings(_) => Permission::Administration,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
@@ -833,6 +896,12 @@ impl WriteCommand {
             // item 15); the writer then checks the fund itself.
             Self::Budgets(command) if command.changes_a_fund() => {
                 granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
+            }
+            // Koha: `order_manage_all` passes where `order_manage` is missing, as
+            // `CanUserManageBasket` lets it; the writer then checks the basket itself
+            // (orders.md, item 4).
+            Self::Baskets(_) | Self::OrderLines(_) => {
+                granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
             }
             // A batch that changes a status needs the desk's permission too
             // (item-batches.md, item 17).

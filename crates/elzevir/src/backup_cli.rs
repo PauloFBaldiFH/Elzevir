@@ -16,7 +16,7 @@ pub(crate) struct BackupArgs {
 
 #[derive(clap::Subcommand)]
 enum Action {
-    /// Start a Zstandard backup; uses the running server when available.
+    /// Create an unencrypted Zstandard backup using the running server when available.
     Now(Target),
     /// Save a stopped institution to an unencrypted .zst file (database only by default).
     SnapshotZst {
@@ -31,14 +31,14 @@ enum Action {
         #[arg(long)]
         output: Option<PathBuf>,
     },
-    /// Authenticate every archive entry and check SQLite integrity.
+    /// Check archive hashes and SQLite integrity.
     Verify {
         #[arg(long)]
         input: PathBuf,
         #[arg(long)]
         recovery_key: Option<PathBuf>,
     },
-    /// Export the institution recovery key to a new private file.
+    /// Export the recovery key for legacy .age backups to a new private file.
     Key {
         #[arg(long)]
         data_dir: PathBuf,

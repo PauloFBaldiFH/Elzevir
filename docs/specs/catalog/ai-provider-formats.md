@@ -109,7 +109,8 @@ timeout_seconds = 30
 ```
 
 - Omission or `enabled = false` leaves assistance disabled. Set it to true
-  to check the profile. This increment does not activate staff requests.
+  to check the profile and allow the staff server to use the configured
+  vision model after restart. See [staff activation](#staff-activation).
 - The provider label identifies the service independently of its wire
   protocol (`chat-completions` or `anthropic-messages`). Model names are
   free text. Supply at least one. The vision model permits photo processing
@@ -193,4 +194,95 @@ model.
 Preserve reported counters on completed replies, including rejected ones.
 Record unknown usage on failure. Local readiness diagnostics construct the
 same adapter without contacting a provider or opening an institution store.
-Server activation remains a separate integration step.
+
+### Staff activation
+
+At server startup use the same institution configuration snapshot as the
+catalog. Only an enabled profile with a vision model may resolve the host
+pin and credential for capture. A missing, disabled or text-only profile
+leaves the new-family form and manual cataloging unchanged. The diagnostic
+can still check a text-only profile. Restart after changing the profile or
+service environment.
+
+Construct one client for the institution without probing the provider.
+If the profile fails validation, host approval, credential or TLS setup,
+or if the store cannot supply the capture scope, leave the station off.
+Emit one `catalog.capture_unavailable` warning without settings or error
+text. Operators can run `elzevir diagnose --check-ai` in the same service
+environment to check the profile. Existing structural TOML errors, including
+unknown keys, still fail configuration loading.
+
+An authorized cataloger sees the photo control in the new-family form.
+Opening the form, checking the current reading and signing in never send
+evidence or record an exchange. Only an explicit upload with the current
+session, cataloguing permission and CSRF token can start a reading. The
+existing privacy notice, image limits, review and approval rules apply.
+Missing-field suggestions require a text model and their own staff action.
+An unavailable or failed exchange leaves manual cataloging usable.
+
+### Staff administration of capture profiles
+
+An administrator opens `/equipe/admin/ia` from the staff tools menu and
+chooses a complete vision and optional text profile or turns capture off.
+The page shows the running profile separately from the choice for the next
+server start. Changes require explicit confirmation, the current CSRF token
+and the version displayed on the page. A stale edit loses with HTTP 409.
+No call goes to a provider when opening or saving this page.
+
+The operator provisions the default `[ai]` as above. To offer more choices,
+append up to eight `[[ai_profiles]]` tables in the same file, each with
+the same fields and its own distinct provider label. For example, to offer
+a second model pair on the same host, append the following.
+
+```toml
+[[ai_profiles]]
+enabled = true
+provider = "Library gateway (alternate)"
+protocol = "chat-completions"
+endpoint = "https://gateway.example.org/v1/chat/completions"
+credential = "CATALOG"
+vision_model = "alternate-vision"
+text_model = "alternate-text"
+timeout_seconds = 45
+```
+
+The main `enabled` flag is a host veto. Only enabled, structurally valid
+vision profiles are offered. The browser receives the public labels, models,
+protocol and timeout. URLs, credential aliases and credentials remain on
+the host. Resolve the pin and credential only for the selected profile at
+startup. The offline diagnostic continues to check the file default and
+never opens the database.
+
+Until the first save, use the original file default. Persist only the
+selection fingerprint or an explicit off choice and a revision through the
+institution writer. Audit the actor, change and expected revision. Bind
+the fingerprint to all profile settings except the secret itself. A missing
+or changed selection disables capture until reviewed, including after a
+restore. Never fall back to another destination. Restart is required for
+all changes, including turning capture off. Existing reviews follow the
+normal session lifecycle.
+
+### Daily review and authorization limit
+
+At `/equipe/admin/ia`, administrators can review today's institution-wide
+authorizations for photograph batches and suggestion requests, finished
+outcomes, missing outcomes and provider-reported input and output tokens.
+The UTC day belongs to the authorization. A completion must match its actor
+and sequence. Show how many exchanges reported counters. Unknown usage
+never means zero. Do not add cache counters to input tokens, infer cost,
+or expose staff identifiers, model fingerprints or evidence.
+
+The host may set `ai_daily_limit = 100` at the top of `elzevir.toml`, before
+any table. This example allows 100 authorizations per institution per UTC
+day across staff, profiles and both operations. Omission keeps the existing
+unlimited behavior. Zero prevents all new authorizations. Changing this
+nonnegative 32-bit integer takes effect at restart without resetting usage.
+
+The writer checks the current audit row's UTC date inside its savepoint.
+On exhaustion it rolls back the attempted authorization. The staff route
+returns HTTP 429 with a daily-limit notice distinct from a busy station.
+An authorized attempt still counts after a local decoding or provider
+failure, a cancellation or an interruption. Finishing an authorized request
+does not consume a second slot. The limit does not restrict manual cataloging,
+local lookups, review or confirmation. It bounds attempts, with no guarantee
+about the provider's bill or calls made outside Elzevir.

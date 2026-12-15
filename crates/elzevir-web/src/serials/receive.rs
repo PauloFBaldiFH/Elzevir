@@ -263,11 +263,11 @@ struct Shown {
 fn page(
     state: &AppState,
     session: &ActiveSession,
-    id: SubscriptionId,
-    found: &Read,
+    (id, found, issues): (SubscriptionId, &Read, &[Issue]),
     shown: Shown,
 ) -> Response {
     let t = &state.inner.i18n;
+    let rule = found.frequency.as_ref().map(|frequency| frequency.rule);
     render(&StaffIssueReceiving {
         t,
         csrf: &session.csrf,
@@ -276,6 +276,7 @@ fn page(
         action: receive_url(id),
         today: today(state).to_string(),
         closed: found.line.subscription.closed,
+        expiry: super::renewal::warning(t, session, &found.line.subscription, rule, issues),
         refused: shown.refused,
         blocks: shown.blocks,
         added: shown.added,
@@ -370,7 +371,7 @@ pub(crate) async fn form(
         skipped_error: None,
         refused: Vec::new(),
     };
-    page(&state, &session, id, &found, shown)
+    page(&state, &session, (id, &found, &issues), shown)
 }
 
 /// What the form sent, read: the changes, the added issue and the skipped issues, or the
@@ -598,8 +599,8 @@ pub(crate) async fn save(
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
-    let refused = |shown: Shown| {
-        let mut response = page(&state, &session, id, &found, shown);
+    let refused = |shown: Shown, issues: &[Issue]| {
+        let mut response = page(&state, &session, (id, &found, issues), shown);
         if response.status() == StatusCode::OK {
             *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
         }
@@ -613,7 +614,7 @@ pub(crate) async fn save(
     let form = ItemsForm::new(&found, auto_barcode);
     let command = match command_of(t, &form, &issues, &posted, today(&state)) {
         Ok(command) => command,
-        Err(shown) => return refused(*shown),
+        Err(shown) => return refused(*shown, &issues),
     };
     let changed = command.changes.len();
     let Some(port) = state.serial_issues.clone() else {
@@ -655,7 +656,7 @@ pub(crate) async fn save(
             };
             let mut shown = shown_typed(t, &form, &issues, &posted, fresh);
             place_refusal(t, &mut shown, &refusal);
-            refused(shown)
+            refused(shown, &issues)
         }
         Ok(Err(IssuesError::Busy)) => (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),

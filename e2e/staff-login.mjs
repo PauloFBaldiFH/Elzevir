@@ -32,6 +32,27 @@ try {
   // The staff header arrives by htmx and names the operator; sign-out sits in its menu.
   assert.equal(await page.locator("#staff-bar .user-name").textContent(), login);
 
+  // Help must not submit the search, forward its contents or lose focus on dismissal.
+  const search = page.locator("#bar-query");
+  const privateText = "<script>private</script>";
+  await search.fill(privateText);
+  const response = page.waitForResponse(r => r.url().includes("/equipe/ia/ajuda/"));
+  await search.press("Alt+i");
+  const reply = await response;
+  assert.equal(reply.url(), `${base}/equipe/ia/ajuda/search`);
+  assert.equal(reply.status(), 200);
+  assert.equal(reply.request().method(), "GET");
+  assert.equal(reply.request().postData(), null);
+  assert.ok(!reply.request().headers().referer);
+  const help = page.locator("#staff-help");
+  await help.locator("a").waitFor();
+  assert.equal(await help.locator("a").getAttribute("href"), "/equipe/acervo?advanced=1");
+  assert.doesNotMatch(await help.innerText(), /private/);
+  await page.keyboard.press("Escape");
+  await help.waitFor({ state: "hidden" });
+  assert.equal(await search.inputValue(), privateText);
+  assert.ok(await search.evaluate(el => document.activeElement === el));
+
   await page.click("#staff-bar .user-chip");
   await page.click("text=Sign out");
   await page.waitForURL(`${base}/equipe/login`);

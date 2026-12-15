@@ -5,6 +5,59 @@
 // document.
 (() => {
   "use strict";
+  // Only a closed topic leaves this page. Never inspect a field or error message.
+  const helpTopic = () => {
+    const focused = document.activeElement;
+    const panel = document.querySelector("#advanced-panel:not([hidden])");
+    if (panel?.contains(focused)) return "advanced";
+    if (focused?.closest(".search-row")) return "search";
+    const station = document.querySelector(".photo-station:not([hidden])");
+    if (station) return station.hasAttribute("data-daily-exhausted") ? "daily" : "photos";
+    if (panel) return "advanced";
+    if (location.pathname === "/equipe/admin/ia") return "settings";
+    if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
+    return "other";
+  };
+  let pending;
+  const closeHelp = () => {
+    pending?.abort();
+    document.getElementById("staff-help")?.close();
+  };
+  window.addEventListener("pagehide", closeHelp);
+  document.addEventListener("elzevir:navigate", closeHelp);
+  const openHelp = async () => {
+    const dialog = document.getElementById("staff-help");
+    const csrf = document.querySelector('#staff-bar form[action="/equipe/logout"] input[name="csrf"]');
+    if (!dialog || !csrf || document.querySelector("dialog[open]")) return;
+    const topic = helpTopic();
+    const status = dialog.querySelector("[role=status]");
+    const link = dialog.querySelector("a");
+    pending?.abort();
+    const request = new AbortController();
+    pending = request;
+    dialog.addEventListener("close", () => request.abort(), { once: true });
+    status.textContent = dialog.dataset.loading;
+    link.hidden = true;
+    link.removeAttribute("href");
+    // Keep document shortcuts (including new record) out of this modal.
+    dialog.onkeydown = event => event.stopPropagation();
+    dialog.showModal();
+    try {
+      const response = await fetch("/equipe/ia/ajuda/" + topic, {
+        headers: { "x-elzevir-csrf": csrf.value }, signal: request.signal,
+        mode: "same-origin", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+      });
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (request.signal.aborted || !dialog.open || !dialog.isConnected) return;
+      status.textContent = result.text;
+      link.textContent = result.label + " · " + dialog.dataset.tab;
+      link.href = result.href;
+      link.hidden = false;
+    } catch {
+      if (!request.signal.aborted) status.textContent = dialog.dataset.failed;
+    }
+  };
   const query = () => document.getElementById("bar-query");
   const typing = (element) =>
     element instanceof HTMLElement &&
@@ -48,7 +101,10 @@
   });
   // A click outside an open menu closes it.
   document.addEventListener("click", (event) => {
-    const filter = event.target instanceof Element ? event.target.closest(".search-filter[data-advanced]") : null;
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('button[aria-controls="staff-help"]')) openHelp();
+    if (event.target.closest("#staff-help button")) closeHelp();
+    const filter = event.target.closest(".search-filter[data-advanced]");
     if (filter && document.getElementById("advanced-panel")) {
       event.preventDefault();
       toggleAdvanced();
@@ -59,9 +115,15 @@
     }
   });
   document.addEventListener("keydown", (event) => {
+    if (document.querySelector("#staff-help[open]")) return;
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code.startsWith("Key")) {
       // The physical key, so Alt still works where it types accented letters (macOS).
       const letter = event.code.slice(3).toLowerCase();
+      if (letter === "i" && document.getElementById("staff-help")) {
+        event.preventDefault();
+        openHelp();
+        return;
+      }
       if (letter === "k") {
         event.preventDefault();
         toggleAdvanced();
@@ -540,23 +602,46 @@
   });
 })();
 
-// The vendor form (docs/specs/acquisitions/vendors.md, item 10): "Add contact" copies the
-// page's empty card with the next free number, "Remove contact" takes a card away, and the
-// legends count the cards again. Without scripts the buttons stay hidden and the form
-// always ends with one empty card, which the server drops when it is left empty.
+// The vendor form (docs/specs/acquisitions/vendors.md, items 10 and 19): "Add contact" and
+// "Add other name" copy the page's empty card or row with the next free number, "Remove"
+// takes one away, and the legends count the cards again. Without scripts the buttons stay
+// hidden and the form always ends with one empty card and one empty row, which the server
+// drops when they are left empty.
 (() => {
   const renumber = (list) => {
     list.querySelectorAll("[data-vendor-contact] [data-contact-number]").forEach((span, index) => {
       span.textContent = String(index + 1);
     });
   };
-  const nextNumber = (list) => {
+  const nextNumber = (list, prefix) => {
     let highest = 0;
-    list.querySelectorAll("input[name^='contact-']").forEach((input) => {
+    list.querySelectorAll(`input[name^='${prefix}-']`).forEach((input) => {
       const number = Number.parseInt(input.name.split("-")[1] ?? "", 10);
       if (number > highest) highest = number;
     });
     return highest + 1;
+  };
+  const addOtherName = (form) => {
+    const list = form.querySelector("[data-other-names]");
+    const template = form.querySelector("#vendor-other-name-template");
+    if (!(list instanceof HTMLElement) || !(template instanceof HTMLTemplateElement)) return;
+    const row = template.content.firstElementChild?.cloneNode(true);
+    if (!(row instanceof HTMLElement)) return;
+    const number = String(nextNumber(list, "other"));
+    row.querySelectorAll("input").forEach((input) => {
+      input.name = input.name.replace("__N__", number);
+    });
+    row.querySelectorAll("[data-action]").forEach((button) => {
+      button.hidden = false;
+    });
+    list.append(row);
+    row.querySelector("input")?.focus();
+  };
+  const removeOtherName = (form, button) => {
+    const list = form.querySelector("[data-other-names]");
+    button.closest("[data-other-name]")?.remove();
+    if (list instanceof HTMLElement && !list.querySelector("[data-other-name]")) addOtherName(form);
+    form.querySelector("[data-action='add-other-name']")?.focus();
   };
   const add = (form) => {
     const list = form.querySelector("[data-vendor-contacts]");
@@ -564,7 +649,7 @@
     if (!(list instanceof HTMLElement) || !(template instanceof HTMLTemplateElement)) return;
     const card = template.content.firstElementChild?.cloneNode(true);
     if (!(card instanceof HTMLElement)) return;
-    const number = String(nextNumber(list));
+    const number = String(nextNumber(list, "contact"));
     card.querySelectorAll("input").forEach((input) => {
       input.name = input.name.replace("__N__", number);
     });
@@ -589,6 +674,8 @@
     if (!(button instanceof HTMLButtonElement) || !(form instanceof HTMLFormElement)) return;
     if (button.dataset.action === "add-contact") add(form);
     else if (button.dataset.action === "remove-contact") remove(form, button);
+    else if (button.dataset.action === "add-other-name") addOtherName(form);
+    else if (button.dataset.action === "remove-other-name") removeOtherName(form, button);
   });
   const isEmpty = (card) =>
     [...card.querySelectorAll("input")].every((input) =>
@@ -604,6 +691,22 @@
       const cards = form.querySelectorAll("[data-vendor-contacts] > [data-vendor-contact]");
       const last = cards[cards.length - 1];
       if (cards.length > 1 && last instanceof HTMLElement && isEmpty(last)) last.remove();
+      const rows = form.querySelectorAll("[data-other-names] > [data-other-name]");
+      const lastRow = rows[rows.length - 1];
+      if (rows.length > 1 && lastRow instanceof HTMLElement && isEmpty(lastRow)) lastRow.remove();
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+
+// The starting positions of a print form are laid out as the sheet's columns. The page's
+// security policy refuses style attributes, so the server writes the count in
+// data-columns and the script sets it; without script the grid fills the width.
+(() => {
+  const start = () => {
+    document.querySelectorAll(".label-print-grid[data-columns]").forEach((grid) => {
+      if (grid instanceof HTMLElement) grid.style.setProperty("--columns", grid.dataset.columns);
     });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

@@ -43,6 +43,7 @@ mod koha_appearance_cli;
 mod koha_attributes_cli;
 mod koha_authorities_cli;
 mod koha_budgets_cli;
+mod koha_card_batches_cli;
 mod koha_card_layouts_cli;
 mod koha_codes;
 mod koha_contents_cli;
@@ -184,7 +185,7 @@ enum Command {
     Diagnose(diagnostics::DiagnoseArgs),
     /// Configured and observed local addresses.
     Addresses(addresses::AddressArgs),
-    /// Create, verify, export and restore encrypted snapshots.
+    /// Manage backups. New backups use unencrypted Zstandard files.
     Backup(backup_cli::BackupArgs),
     /// Store or retrieve a file in an explicitly configured `WebDAV` folder.
     Storage(object_storage::Args),
@@ -784,9 +785,13 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         on_site_checkouts: loaded.on_site_checkouts,
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
+        renewal_adds_suggestion: loaded.renewal_adds_suggestion,
+        routing_lists: loaded.routing_lists,
         issue_counts: loaded.issue_counts,
         auto_barcode: loaded.auto_barcode,
         record_local_use: loaded.record_local_use,
+        fund_values: loaded.fund_values,
+        items_made: loaded.items_made,
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
         list_sharing: loaded.list_sharing.clone(),
@@ -843,7 +848,7 @@ fn web_app(
     store: &Arc<ElzevirStore>,
     (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
     data_dir: &Path,
-    (config, history_days): (WebConfig, Option<u32>),
+    (config, history_days, ai, instance): (WebConfig, Option<u32>, &config::ai::Section, &str),
     (language, extras): (&str, OpacExtras),
     (sources, oai, sru, printer, phone): (
         draft_search::ScreenSources,
@@ -907,6 +912,8 @@ fn web_app(
     .with_currencies(Arc::clone(store) as _)
     .with_budgets(Arc::clone(store) as _)
     .with_vendors(Arc::clone(store) as _)
+    .with_baskets(Arc::clone(store) as _)
+    .with_order_lines(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
@@ -950,6 +957,7 @@ fn web_app(
         Some(server) => state.with_sru(server),
         None => state,
     };
+    let state = ai.attach(state, store, instance);
     Ok(WebRuntime {
         router: elzevir_web::router(state.clone()),
         state,
@@ -1226,6 +1234,8 @@ fn serve_controlled(
             (
                 web_config(settings, &loaded),
                 loaded.retention.reading_history_days,
+                &loaded.ai,
+                &instance,
             ),
             (&settings.lang, OpacExtras::of(&loaded, &instance)),
             (

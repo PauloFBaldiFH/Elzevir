@@ -2,6 +2,7 @@
 //! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
 mod circulation;
+mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
 mod population_tests;
@@ -22,8 +23,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    CirculationLine, CollectionLine, OpenLoanLine, PatronsLine, Period, ReportError, ReportReader,
-    ReturnLine,
+    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, OpenLoanLine,
+    PatronGroup, PatronsLine, Period, ReportError, ReportReader, ReturnLine,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::labels::dewey_main_class;
@@ -35,36 +36,56 @@ use crate::{ElzevirStore, StoreError};
 /// Items 2 to 4: every loan issued or returned in the period, by branch and by the category
 /// held by the patron now for open loans or saved at check-in for completed loans.
 /// A moment is stored with the library's offset, so its first ten characters are its day.
-/// The fixed report binds NULL for all branches and includes local uses.
-/// Studio always binds the assigned desk before grouping each event.
-const CIRCULATION: &str = "WITH counted (branch, category, issued, returned, used) AS (
+/// Only a single-desk request binds ?3 and excludes in-house use. For a
+/// comparison ?4 limits each event to assigned desks before grouping. Join
+/// totals back to the desks afterwards to keep zero rows out of the sums.
+const CIRCULATION: &str = "WITH desks AS (
+         SELECT id, name FROM branches
+         WHERE (?3 IS NULL OR id=?3)
+           AND (?4 IS NULL OR id IN (SELECT branch_id FROM report_branch_grants WHERE staff_id=?4))
+     ), counted (branch, category, issued, returned, used) AS (
          SELECT l.branch_id, p.category_id, 1, 0, 0
          FROM loans l JOIN patrons p ON p.id = l.patron_id
-         WHERE (?3 IS NULL OR l.branch_id=?3) AND substr(l.issued_at, 1, 10) BETWEEN ?1 AND ?2
+         WHERE l.branch_id IN (SELECT id FROM desks) AND substr(l.issued_at, 1, 10) BETWEEN ?1 AND ?2
          UNION ALL
          SELECT branch_id, category_id, 1, 0, 0 FROM returned_loans
-         WHERE (?3 IS NULL OR branch_id=?3) AND substr(issued_at, 1, 10) BETWEEN ?1 AND ?2
+         WHERE branch_id IN (SELECT id FROM desks) AND substr(issued_at, 1, 10) BETWEEN ?1 AND ?2
          UNION ALL
          SELECT return_branch_id, category_id, 0, 1, 0 FROM returned_loans
-         WHERE (?3 IS NULL OR return_branch_id=?3) AND substr(returned_at, 1, 10) BETWEEN ?1 AND ?2
+         WHERE return_branch_id IN (SELECT id FROM desks) AND substr(returned_at, 1, 10) BETWEEN ?1 AND ?2
          UNION ALL
          SELECT branch_id, NULL, 0, 0, 1 FROM local_uses
-         WHERE ?3 IS NULL AND substr(used_at, 1, 10) BETWEEN ?1 AND ?2)
-     SELECT b.name, c.name, sum(issued), sum(returned), sum(used)
-     FROM counted
-     JOIN branches b ON b.id = counted.branch
-     LEFT JOIN patron_categories c ON c.id = counted.category
-     GROUP BY counted.branch, counted.category
+         WHERE ?3 IS NULL AND branch_id IN (SELECT id FROM desks)
+           AND substr(used_at, 1, 10) BETWEEN ?1 AND ?2
+     ), totals AS (
+         SELECT branch, CASE WHEN ?4 IS NULL THEN category END AS patron_category,
+                sum(issued) AS issues, sum(returned) AS receipts, sum(used) AS uses
+         FROM counted GROUP BY branch, patron_category
+     )
+     SELECT b.id, b.name, c.name, coalesce(t.issues,0), coalesce(t.receipts,0), coalesce(t.uses,0)
+     FROM desks b LEFT JOIN totals t ON t.branch=b.id
+     LEFT JOIN patron_categories c ON c.id=t.patron_category
+     WHERE ?4 IS NOT NULL OR t.branch IS NOT NULL
      ORDER BY b.name, b.id, c.name IS NULL, c.name, c.id";
 
 /// Items 8 and 9: the patrons, and the ones whose latest checkout is on the day or after.
-const PATRONS: &str =
-    "SELECT b.name, c.name, count(*), count(*) FILTER (WHERE p.last_issued_on >= ?1)
-     FROM patrons p
-     JOIN branches b ON b.id = p.branch_id
-     JOIN patron_categories c ON c.id = p.category_id
-     WHERE p.anonymized_at IS NULL
-     GROUP BY p.branch_id, p.category_id
+/// Only a comparison binds the operator. In that mode group by home alone
+/// and retain empty assigned homes without counting a synthetic registration.
+const PATRONS: &str = "WITH homes AS (
+         SELECT id, name FROM branches
+         WHERE (?2 IS NULL OR id=?2)
+           AND (?3 IS NULL OR id IN (SELECT branch_id FROM report_branch_grants WHERE staff_id=?3))
+     ), counts AS (
+         SELECT p.branch_id, CASE WHEN ?3 IS NULL THEN p.category_id END AS category,
+                count(*) AS registered, count(*) FILTER (WHERE p.last_issued_on >= ?1) AS active
+         FROM patrons p
+         WHERE p.anonymized_at IS NULL AND p.branch_id IN (SELECT id FROM homes)
+         GROUP BY p.branch_id, category
+     )
+     SELECT b.id, b.name, c.name, coalesce(n.registered,0), coalesce(n.active,0)
+     FROM homes b LEFT JOIN counts n ON n.branch_id=b.id
+     LEFT JOIN patron_categories c ON c.id=n.category
+     WHERE ?3 IS NOT NULL OR c.id IS NOT NULL
      ORDER BY b.name, b.id, c.name, c.id";
 
 /// Items 5 to 7: every Item not withdrawn, with its Instance and Work.
@@ -80,7 +101,41 @@ fn count(value: i64) -> u64 {
     u64::try_from(value).unwrap_or_default()
 }
 
+impl ElzevirStore {
+    fn checked_preview<Row: BranchTotal>(
+        &self,
+        operator: StaffId,
+        totals: Result<Option<Vec<Row>>, ReportError>,
+        definition: &Definition,
+        value: i64,
+    ) -> Result<Preview, PreviewError> {
+        let lines = totals
+            .map_err(|_| PreviewError::Unavailable)?
+            .ok_or(PreviewError::Refused)?;
+        let preview =
+            studio::branch_preview(&lines, definition, value).map_err(|_| PreviewError::Refused)?;
+        let current = self
+            .circulation_branches(operator)
+            .map_err(|_| PreviewError::Unavailable)?;
+        if !Row::matches_assignments(&lines, &current) {
+            return Err(PreviewError::Refused);
+        }
+        Ok(preview)
+    }
+}
+
 impl ReportReader for ElzevirStore {
+    fn fund_orders(
+        &self,
+        operator: StaffId,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+        prefix: &str,
+        values: elzevir_domain::acquisitions::totals::FundValues,
+    ) -> Result<Option<elzevir_app::reports::catalog::FundOrders>, ReportError> {
+        let mut reader = self.readers().export_reader().map_err(failed)?;
+        fund_orders::read(&mut reader, operator, budget, prefix, values).map_err(failed)
+    }
+
     fn circulation_branches(
         &self,
         operator: StaffId,
@@ -88,6 +143,48 @@ impl ReportReader for ElzevirStore {
         self.readers()
             .read(|db| circulation::branches(db, operator))
             .map_err(failed)
+    }
+
+    fn patron_totals(
+        &self,
+        operator: StaffId,
+        scope: BranchScope,
+        since: Date,
+    ) -> Result<Option<Vec<PatronsLine>>, ReportError> {
+        let mut reader = self.readers().export_reader().map_err(failed)?;
+        circulation::patron_totals(&mut reader, operator, scope, since).map_err(failed)
+    }
+
+    fn circulation_by_branch(
+        &self,
+        operator: StaffId,
+        period: Period,
+    ) -> Result<Option<Vec<CirculationLine>>, ReportError> {
+        let mut reader = self.readers().export_reader().map_err(failed)?;
+        circulation::comparison(&mut reader, operator, period).map_err(failed)
+    }
+
+    fn branch_preview(
+        &self,
+        operator: StaffId,
+        query: BranchQuery,
+        definition: &Definition,
+        value: i64,
+    ) -> Result<Preview, PreviewError> {
+        match query {
+            BranchQuery::Circulation(period) => self.checked_preview(
+                operator,
+                self.circulation_by_branch(operator, period),
+                definition,
+                value,
+            ),
+            BranchQuery::Patrons(since) => self.checked_preview(
+                operator,
+                self.patron_totals(operator, BranchScope::Assigned, since),
+                definition,
+                value,
+            ),
+        }
     }
 
     fn circulation_totals(
@@ -266,7 +363,7 @@ impl ReportReader for ElzevirStore {
 
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {
         self.readers()
-            .read(|db| category_lines(db, period, None))
+            .read(|db| circulation_lines(db, period, None))
             .map_err(failed)
     }
 
@@ -275,43 +372,65 @@ impl ReportReader for ElzevirStore {
     }
 
     fn patrons(&self, since: Date) -> Result<Vec<PatronsLine>, ReportError> {
-        let since = since.to_string();
         self.readers()
-            .read(|c| {
-                let mut statement = c.prepare_cached(PATRONS)?;
-                let rows = statement.query_map([since], |row| {
-                    Ok(PatronsLine {
-                        branch: row.get(0)?,
-                        category: row.get(1)?,
-                        patrons: count(row.get(2)?),
-                        active: count(row.get(3)?),
-                    })
-                })?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()
-            })
+            .read(|db| patron_lines(db, since, None))
             .map_err(failed)
     }
 }
 
-fn category_lines(
+/// Only the fixed institutional reports have neither a branch nor a grant filter.
+fn scope_parameters(studio: Option<(StaffId, BranchScope)>) -> (Option<i64>, Option<i64>) {
+    match studio {
+        None => (None, None),
+        Some((_, BranchScope::One(id))) => (Some(id.0), None),
+        Some((operator, BranchScope::Assigned)) => (None, Some(operator.0)),
+    }
+}
+
+fn patron_lines(
+    db: &Connection,
+    since: Date,
+    studio: Option<(StaffId, BranchScope)>,
+) -> rusqlite::Result<Vec<PatronsLine>> {
+    let (home, assigned) = scope_parameters(studio);
+    let mut statement = db.prepare_cached(PATRONS)?;
+    let rows = statement.query_map(params![since.to_string(), home, assigned], |row| {
+        Ok(PatronsLine {
+            branch: row.get(1)?,
+            group: if assigned.is_some() {
+                PatronGroup::Home(BranchId(row.get(0)?))
+            } else {
+                PatronGroup::Category(row.get(2)?)
+            },
+            patrons: count(row.get(3)?),
+            active: count(row.get(4)?),
+        })
+    })?;
+    rows.collect()
+}
+
+fn circulation_lines(
     db: &Connection,
     period: Period,
-    desk: Option<BranchId>,
+    studio: Option<(StaffId, BranchScope)>,
 ) -> rusqlite::Result<Vec<CirculationLine>> {
+    let (desk, assigned) = scope_parameters(studio);
     let mut statement = db.prepare_cached(CIRCULATION)?;
     let rows = statement.query_map(
         params![
             period.from.to_string(),
             period.to.to_string(),
-            desk.map(|id| id.0)
+            desk,
+            assigned
         ],
         |row| {
             Ok(CirculationLine {
-                branch: row.get(0)?,
-                category: row.get(1)?,
-                checkouts: count(row.get(2)?),
-                returns: count(row.get(3)?),
-                local_uses: count(row.get(4)?),
+                branch_id: BranchId(row.get(0)?),
+                branch: row.get(1)?,
+                category: row.get(2)?,
+                checkouts: count(row.get(3)?),
+                returns: count(row.get(4)?),
+                local_uses: count(row.get(5)?),
             })
         },
     )?;

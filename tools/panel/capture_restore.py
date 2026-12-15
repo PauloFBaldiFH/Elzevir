@@ -85,7 +85,7 @@ def exercise(binary, root, output, baseline):
         capture(term, output, "escolher-arquivo-160x45")
         term.size(80, 24)
         term.click(archive.name)
-        term.wait_for("Esta cópia pode ser restaurada sem chave")
+        term.wait_for("Restauração sem chave.")
         assert not term.contains("Escolher chave")
         term.click("Validar cópia", last=True)
         term.wait_for("elzevir backup restore --help")

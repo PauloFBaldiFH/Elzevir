@@ -1,0 +1,72 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="{{ baskets_page }}">{{ t.get_with("basket-back", "vendor", vendor) }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if !facts.is_empty() %}
+<dl class="basket-facts">
+{% for fact in facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}
+</dl>
+{% endif %}
+{% if let Some(lines) = lines %}
+<section class="basket-lines" aria-labelledby="basket-lines-title">
+  <h2 id="basket-lines-title">{{ t.get("basket-lines") }}</h2>
+  {% if let Some(new_line) = new_line %}<p><a class="tool-btn" href="{{ new_line }}">{{ t.get("basket-add-line") }}</a></p>{% endif %}
+  {% if lines.is_empty() %}<p class="currency-empty">{{ t.get("basket-lines-none") }}</p>{% else %}
+  <table class="currency-table basket-line-table">
+    <thead><tr><th scope="col">{{ t.get("order-line-record") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-estimated") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-line-total") }}</th><th scope="col">{{ t.get("order-line-status") }}</th></tr></thead>
+    <tbody>
+    {% for line in lines %}<tr><th scope="row"><a href="{{ line.href }}">{{ line.title }}</a></th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ line.quantity }}</td><td data-label="{{ t.get("order-line-fund") }}">{{ line.fund }}</td><td class="currency-rate" data-label="{{ t.get("order-line-estimated") }}">{{ line.estimated }}</td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ line.total }}</td><td data-label="{{ t.get("order-line-status") }}">{{ line.status }}</td></tr>{% endfor %}
+    </tbody>
+  </table>{% endif %}
+  {% if let Some(totals) = totals %}
+  <table class="currency-table basket-totals">
+    <caption>{% if let Some(code) = totals.currency %}{{ t.get_with("basket-totals-in", "currency", code) }}{% else %}{{ t.get("basket-totals") }}{% endif %}</caption>
+    <thead><tr><th scope="col">{{ t.get("basket-totals-group") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-excluded") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-tax") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-included") }}</th></tr></thead>
+    <tbody>
+    {% for row in totals.by_rate %}<tr><th scope="row">{{ row.label }}</th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ row.quantity }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-excluded") }}">{{ row.tax_excluded }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-tax") }}">{{ row.tax_value }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-included") }}">{{ row.tax_included }}</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row">{{ totals.all.label }}</th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ totals.all.quantity }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-excluded") }}">{{ totals.all.tax_excluded }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-tax") }}">{{ totals.all.tax_value }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-included") }}">{{ totals.all.tax_included }}</td></tr></tfoot>
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+{% if let Some(who) = managed_by %}<p class="form-hint basket-managed-by">{{ who }}</p>{% endif %}
+{% if let Some(form) = form %}
+<form class="currency-form basket-form" method="post" action="{{ form.action }}" aria-labelledby="basket-form-title">
+  <h2 id="basket-form-title">{{ t.get("basket-header") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <div class="currency-fields vendor-fields">
+    <label class="currency-field vendor-name-field"><span>{{ t.get("basket-name") }}</span><input type="text" name="name" value="{{ form.name }}" maxlength="50" required autocomplete="off"{% if form.refused("name") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("basket-billing-branch") }}</span><select name="billing_branch"{% if form.refused("billing_branch") %} aria-invalid="true"{% endif %}>{% for choice in form.billing_branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("basket-delivery-branch") }}</span><select name="delivery_branch"{% if form.refused("delivery_branch") %} aria-invalid="true"{% endif %}>{% for choice in form.delivery_branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("basket-managing-branch") }}</span><select name="managing_branch"{% if form.refused("managing_branch") %} aria-invalid="true"{% endif %}>{% for choice in form.managing_branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("basket-items-made") }}</span><select name="items_made">{% for choice in form.items_made %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("basket-contract") }}</span><select name="contract"{% if form.refused("contract") %} aria-invalid="true"{% endif %}>{% for choice in form.contracts %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-check"><input type="checkbox" name="standing" value="1"{% if form.standing %} checked{% endif %}><span>{{ t.get("basket-standing") }}</span></label>
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("basket-note") }}</span><textarea name="note" rows="3" maxlength="2000"{% if form.refused("note") %} aria-invalid="true"{% endif %}>{{ form.note }}</textarea></label>
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("basket-vendor-note") }}</span><textarea name="vendor_note" rows="3" maxlength="2000"{% if form.refused("vendor_note") %} aria-invalid="true"{% endif %}>{{ form.vendor_note }}</textarea></label>
+  </div>
+  <p class="form-hint">{{ t.get("basket-standing-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
+</form>
+{% endif %}
+{% if let Some(users) = users %}
+<form class="currency-form basket-users" method="post" action="{{ users.action }}" aria-labelledby="basket-users-title">
+  <h2 id="basket-users-title">{{ t.get("basket-users") }}</h2>
+  <p class="form-hint">{{ t.get("basket-users-hint") }}</p>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ users.row_version }}">
+  {% if users.staff.is_empty() %}<p class="currency-empty">{{ t.get("basket-users-none") }}</p>{% else %}
+  <fieldset class="basket-user-list"><legend class="visually-hidden">{{ t.get("basket-users") }}</legend>
+  {% for choice in users.staff %}<label class="currency-check"><input type="checkbox" name="users" value="{{ choice.value }}"{% if choice.selected %} checked{% endif %}><span>{{ choice.label }}</span></label>{% endfor %}
+  </fieldset>{% endif %}
+  <div class="currency-buttons"><button type="submit">{{ t.get("basket-users-save") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

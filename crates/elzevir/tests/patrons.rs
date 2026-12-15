@@ -2192,6 +2192,17 @@ fn patron_cards_are_printed_from_the_search_and_the_record() {
     assert!(head.contains("content-type: application/pdf"));
     assert!(head.contains("filename=\"carteirinhas.pdf\""));
     assert!(body.starts_with(b"%PDF-"));
+    // Through the default card design and sheet, audited (patron-cards.md, items 44, 46).
+    assert!(head.contains("x-elzevir-card-warnings: 0"), "{head}");
+    let audited: i64 = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE kind = 'cards.print'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(audited, 1);
     for (query, status) in [("leitor=x", 400), ("", 400), ("leitor=999999", 404)] {
         let path = format!("/equipe/leitores/carteirinhas?{query}");
         assert_status(&request(address, "GET", &path, &cir, ""), status);

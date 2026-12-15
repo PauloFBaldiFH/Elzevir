@@ -73,6 +73,7 @@ pub(super) fn review(panel: &Panel, id: &str) -> Option<Operation> {
     let (destination, binding) = ops.object_destination.clone()?;
     Some(Operation::Cloud(CloudOperation::StoreObject {
         id: id.into(),
+        format: archive.format,
         destination,
         binding,
     }))
@@ -152,7 +153,16 @@ pub(super) fn download_receipt(ops: &Operations, job: u128) -> Option<&str> {
 
 pub(super) fn history(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations, job: &crate::Job) {
     let attempt = ops.webdav_attempts.iter().find(|a| a.job == job.id);
-    let state = attempt.map_or(job.state, |a| a.state);
+    let state = if job.action == "dav-download"
+        && ops
+            .webdav_recoveries
+            .iter()
+            .any(|a| a.job == job.id && a.state == "storage-publication-uncertain")
+    {
+        "dav-unconfirmed"
+    } else {
+        attempt.map_or(job.state, |a| a.state)
+    };
     let action = match job.action {
         "schedule-webdav-copy" => "dav-daily",
         "dav-download" => "dav-download",

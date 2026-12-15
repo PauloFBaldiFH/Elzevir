@@ -115,20 +115,52 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
         CatalogCommand::AddItem(new) => add_new_item(tx, new)?,
     };
-    for entity in touched(command, &output) {
-        tx.connection()
-            .execute_cached(
-                "INSERT OR IGNORE INTO audit_entities (entity_kind, entity_id, audit_seq)
-                 VALUES (?1, ?2, ?3)",
-                params![
-                    crate::statements::kind_number(entity.entity),
-                    entity.id,
-                    tx.audit_seq()
-                ],
-            )
-            .map_err(StoreError::from)?;
-    }
+    mark_touched(tx, touched(command, &output))?;
     Ok(WriteOutput::Catalog(output))
+}
+
+/// Puts the command being written in the history of `entities`.
+fn mark_touched(
+    tx: &WriteTx<'_>,
+    entities: impl IntoIterator<Item = EntityRef>,
+) -> Result<(), StoreError> {
+    for entity in entities {
+        tx.connection().execute_cached(
+            "INSERT OR IGNORE INTO audit_entities (entity_kind, entity_id, audit_seq)
+             VALUES (?1, ?2, ?3)",
+            params![
+                crate::statements::kind_number(entity.entity),
+                entity.id,
+                tx.audit_seq()
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// Stores a new record for another command, such as an order line's
+/// (docs/specs/acquisitions/orders.md, item 12): as `catalog.add_record` does, indexed,
+/// and with that command in the new Work's and Instance's history.
+pub(crate) fn add_record_for(
+    tx: &WriteTx<'_>,
+    record: &NewRecord,
+) -> Result<InstanceId, CommandFailed<WriteRefusal>> {
+    let (work, instance, _) = add_record_parts(tx.connection(), record)?;
+    reindex(tx, instance)?;
+    mark_touched(
+        tx,
+        [
+            EntityRef {
+                entity: EntityKind::Work,
+                id: work.0,
+            },
+            EntityRef {
+                entity: EntityKind::Instance,
+                id: instance.0,
+            },
+        ],
+    )?;
+    Ok(instance)
 }
 
 /// `catalog.replace_record`: a stored Instance's description from an imported record.

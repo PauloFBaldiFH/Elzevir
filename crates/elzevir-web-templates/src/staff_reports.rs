@@ -72,7 +72,7 @@ pub struct ReportTable {
     pub rows: Vec<Vec<String>>,
 }
 
-/// Checkout and return totals for one assigned desk.
+/// Circulation or patron totals for assigned branches.
 #[derive(Template)]
 #[template(path = "studio_circulation.html")]
 pub struct StudioCirculation<'a> {
@@ -82,14 +82,16 @@ pub struct StudioCirculation<'a> {
     pub csrf: &'a str,
     /// Current assignments in name order.
     pub branches: Vec<(i64, String)>,
-    /// Selected desk, if any.
-    pub branch: i64,
-    /// Inclusive first and last local dates.
-    pub dates: (String, String),
+    /// Whether this is the separate circulation comparison form.
+    pub comparison: bool,
+    /// Selected desk, or all assigned home branches for a patron comparison.
+    pub branch: Option<i64>,
+    /// First local day or inclusive last-checkout threshold.
+    pub from: String,
+    /// End day and category grouping for events. Patron counts use only the threshold.
+    pub period: Option<(String, bool)>,
     /// Localized validation error key.
     pub refused: Option<&'static str>,
-    /// Whether the operator selected patron categories instead of local dates.
-    pub by_category: bool,
     /// Grouped counts and the total, after a successful run.
     pub table: Option<ReportTable>,
     /// Whether CSV is available.
@@ -104,13 +106,35 @@ pub struct ReportTemplates<'a> {
     pub t: &'a I18n,
     /// Institution branches in name order.
     pub branches: Vec<(i64, String)>,
-    /// Whether the operator may open the circulation template.
-    pub circulation: bool,
+    /// Available operational reports, with Studio paths and translation keys.
+    pub operational: Vec<(&'static str, &'static str)>,
     /// Whether the operator may open SQL templates.
     pub can_sql: bool,
 }
 
-/// Staff inventory report designer.
+/// Budget selector and direct order charges for permitted funds.
+#[derive(Template)]
+#[template(path = "studio_fund_orders.html")]
+pub struct StudioFundOrders<'a> {
+    /// Operator interface language.
+    pub t: &'a I18n,
+    /// Session form token.
+    pub csrf: &'a str,
+    /// ID, description and first day of each budget.
+    pub budgets: Vec<(i64, String, String)>,
+    /// Selected budget ID.
+    pub selected: Option<i64>,
+    /// Literal prefix of the fund code.
+    pub prefix: &'a str,
+    /// Whether downloads are allowed.
+    pub can_export: bool,
+    /// Narrow the prefix before calculating a total.
+    pub too_many: bool,
+    /// Complete results for the current selection.
+    pub table: Option<ReportTable>,
+}
+
+/// Staff report designer.
 #[derive(Template)]
 #[template(path = "report_studio.html")]
 pub struct ReportStudio<'a> {
@@ -118,6 +142,8 @@ pub struct ReportStudio<'a> {
     pub source: &'static str,
     /// Published analytical sources for the SQL editor hint.
     pub sql_sources: String,
+    /// Activity threshold, with an end date only for circulation events.
+    pub period: Option<(String, Option<String>)>,
     /// Block version used by this source dictionary.
     pub source_version: u8,
     /// Field used to initialize comparisons and group the full count.
@@ -179,7 +205,7 @@ pub struct ReportStudio<'a> {
     /// Line, column, and textarea caret offset of an unsupported SQL construct.
     pub sql_position: Option<(usize, usize, usize)>,
     /// Generated query of the successful block run.
-    pub generated: Option<&'a str>,
+    pub generated: Option<String>,
     /// Navigation for the displayed inventory result.
     pub scope: StudioScope,
     /// Matching entities by binary dimension from one full inventory snapshot.

@@ -7,6 +7,7 @@
 //! decide.
 
 mod csv;
+pub mod range;
 #[cfg(test)]
 mod tests;
 
@@ -82,7 +83,7 @@ pub struct PrintOffers {
 }
 
 /// Moves the row `first` names, if any, to the front of `rows`.
-fn first_of<T>(rows: &mut [T], first: Option<i64>, id: impl Fn(&T) -> i64) {
+pub(crate) fn first_of<T>(rows: &mut [T], first: Option<i64>, id: impl Fn(&T) -> i64) {
     let at = first.and_then(|wanted| rows.iter().position(|row| id(row) == wanted));
     if let Some(head) = at.and_then(|at| rows.get_mut(..=at)) {
         head.rotate_right(1);

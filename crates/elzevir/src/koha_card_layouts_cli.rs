@@ -31,6 +31,7 @@ const fn kind_name(kind: ElementKind) -> &'static str {
         ElementKind::Text => "texts",
         ElementKind::Barcode => "barcodes",
         ElementKind::Image => "images",
+        ElementKind::Qr => "QR codes",
     }
 }
 
@@ -66,6 +67,10 @@ fn refusal_reason(refusal: &CardRefusal) -> String {
                 "element {} has a text longer than 200 characters",
                 element + 1
             )
+        }
+        // Koha's card layouts have no QR code (item 51).
+        CardRefusal::QrPart { element } | CardRefusal::QrSize { element } => {
+            format!("element {} is a QR code Koha cannot have", element + 1)
         }
     }
 }
@@ -155,13 +160,6 @@ fn read_lines(text: &mut String, images: &ImagesRead, cards: &CardLayoutsRead) {
         writeln!(
             text,
             "card layout {id}: a text aligned {code} is placed in its width, not by Koha's rule"
-        )
-        .unwrap_or_default();
-    }
-    for (id, code) in &cards.two_of_five {
-        writeln!(
-            text,
-            "card layout {id}: barcode type {code} arrives as Code 39"
         )
         .unwrap_or_default();
     }

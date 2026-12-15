@@ -281,6 +281,13 @@ pub trait Printer: Send + Sync {
         false
     }
 
+    /// Whether `[printing] patron_cards` names the library's own template, which then
+    /// prints the quick patron cards instead of the default card design
+    /// (patron-cards.md, item 46).
+    fn custom_patron_cards(&self) -> bool {
+        false
+    }
+
     /// A PDF with `cards`, in order, on the sheets of the patron card template.
     ///
     /// # Errors

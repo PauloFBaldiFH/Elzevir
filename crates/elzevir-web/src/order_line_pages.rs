@@ -1,0 +1,1467 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The staff pages of order lines (docs/specs/acquisitions/orders.md, items 10, 11, 13,
+//! 16 and 24): the record search that starts a line, a line's page with its prices and
+//! form, and the rows a basket's page lists.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::baskets::{BasketId, StoredBasket};
+use elzevir_app::order_lines::{
+    FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
+    LineOutput, LinesError, OrderLines, StoredLine,
+};
+use elzevir_app::purchase_suggestions::SuggestionId;
+use elzevir_app::suggestion_cost::CostChoices;
+use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
+use elzevir_domain::acquisitions::basket_totals::{LineSum, Sums, basket_totals, line_total};
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatus};
+use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
+use elzevir_domain::acquisitions::totals::{FundWarning, PriceRounding};
+use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::suggestion::SuggestionStatus;
+use elzevir_web_templates::{
+    BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineChoice, OrderLineDuplicate,
+    OrderLineForm, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
+    SuggestionChoice,
+};
+use jiff::civil::Date;
+use serde::Deserialize;
+
+use crate::baskets::{Opened, basket_page, blocking, manages, open, stored_basket, unavailable};
+use crate::budgets::{amount_field, amount_text, balance_text, decimal_mark};
+use crate::circulation::{now, ok, refused};
+use crate::currencies::shown_rate;
+use crate::order_line_record::{TypedRecord, duplicates, field_of};
+use crate::patrons::shown;
+use crate::security::tokens_match;
+use crate::serials::patterns::today;
+use crate::suggestion_cost::fund_groups;
+use crate::vendor_purchasing::scaled_text;
+use crate::{AppState, move_search, render};
+
+/// Where the lines' pages are.
+const LINES: &str = "/equipe/aquisicao/linhas";
+
+/// How many records the search offers.
+const CHOICES: usize = 10;
+
+/// Most accepted suggestions the record search lists (item 14).
+const SUGGESTIONS: usize = 50;
+
+/// The longest search kept.
+const MAX_SEARCH_CHARS: usize = 200;
+
+/// Most fields a line form may post.
+const MAX_FIELDS: usize = 40;
+
+/// The library's rounding of unit prices and the tax value (item 16; Koha:
+/// `OrderPriceRounding`).
+fn rounding(state: &AppState) -> PriceRounding {
+    state.inner.config.fund_values.rounding
+}
+
+/// Whether the library sums its funds with tax (budgets.md, item 19).
+fn include_tax(state: &AppState) -> bool {
+    state.inner.config.fund_values.include_tax
+}
+
+/// Where line `id`'s page is.
+fn line_page_of(id: LineId) -> String {
+    format!("{LINES}/{}", id.0)
+}
+
+/// Where a line is added to basket `id`.
+pub(crate) fn new_line_of(id: BasketId) -> String {
+    format!("{}/linhas/nova", basket_page(id))
+}
+
+/// The lines port; the answer that ends the request when the library keeps no lines.
+fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Response>> {
+    state
+        .order_lines
+        .clone()
+        .ok_or_else(|| Box::new(StatusCode::NOT_FOUND.into_response()))
+}
+
+/// The status as the page says it.
+fn status_text(t: &I18n, status: LineStatus) -> String {
+    t.get(&format!("order-line-status-{}", status.as_str()))
+}
+
+/// What a basket's totals read from `line`.
+fn line_sum(line: &StoredLine) -> LineSum {
+    let stored = &line.prices.stored;
+    LineSum {
+        quantity: line.terms.quantity,
+        status: line.status,
+        unit: stored.unit,
+        estimated: stored.estimated,
+        tax_rate: line.terms.tax_rate,
+        tax_value: stored.tax_value,
+    }
+}
+
+/// The rows of a basket's page (item 24).
+pub(crate) fn line_rows(
+    t: &I18n,
+    lines: &[StoredLine],
+    rounding: PriceRounding,
+) -> Vec<OrderLineRow> {
+    lines
+        .iter()
+        .map(|line| OrderLineRow {
+            href: line_page_of(line.id),
+            title: line.title.clone(),
+            quantity: line.terms.quantity,
+            fund: line.fund_code.clone(),
+            estimated: amount_text(t, line.prices.stored.estimated.included),
+            total: balance_text(t, line_total(&line_sum(line), rounding).included),
+            status: status_text(t, line.status),
+        })
+        .collect()
+}
+
+/// The totals of a basket's `lines` in `currency` (item 24); `None` when no line counts.
+pub(crate) fn totals_view(
+    t: &I18n,
+    lines: &[StoredLine],
+    rounding: PriceRounding,
+    currency: Option<String>,
+) -> Option<BasketTotalsView> {
+    let sums: Vec<LineSum> = lines.iter().map(line_sum).collect();
+    let totals = basket_totals(&sums, rounding);
+    if totals.by_rate.is_empty() {
+        return None;
+    }
+    let row = |label: String, sums: &Sums| BasketSumsRow {
+        label,
+        quantity: sums.quantity,
+        tax_excluded: balance_text(t, sums.tax_excluded),
+        tax_value: balance_text(t, sums.tax_value),
+        tax_included: balance_text(t, sums.tax_included),
+    };
+    let mark = decimal_mark(t);
+    Some(BasketTotalsView {
+        currency,
+        by_rate: totals
+            .by_rate
+            .iter()
+            .map(|(rate, sums)| {
+                let rate = scaled_text(rate.ten_thousandths(), 2, mark);
+                row(t.get_with("basket-totals-rate", "rate", &rate), sums)
+            })
+            .collect(),
+        all: row(t.get("basket-totals-all"), &totals.all),
+    })
+}
+
+/// Whether the operator may change the lines of `basket`: they manage it and it is open
+/// (items 4 and 10).
+fn may_change(opened: &Opened, basket: &StoredBasket) -> bool {
+    basket.closed_on.is_none() && manages(&opened.session, basket)
+}
+
+/// Why a form was not saved: the field it names and the Fluent key that explains it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Refusal {
+    field: &'static str,
+    key: &'static str,
+    /// The fund's warnings, which staff may confirm (item 17).
+    warned: Option<FundWarned>,
+}
+
+impl Refusal {
+    const fn new(field: &'static str, key: &'static str) -> Self {
+        Self {
+            field,
+            key,
+            warned: None,
+        }
+    }
+}
+
+impl From<LineChangeRefusal> for Refusal {
+    fn from(refusal: LineChangeRefusal) -> Self {
+        let field = match refusal {
+            LineChangeRefusal::Invalid(LineRefusal::QuantityOutOfRange) => "quantity",
+            LineChangeRefusal::Invalid(LineRefusal::NoteTooLong) => "note",
+            LineChangeRefusal::Invalid(LineRefusal::VendorNoteTooLong) => "vendor_note",
+            LineChangeRefusal::UnknownFund(_)
+            | LineChangeRefusal::FundNotYours
+            | LineChangeRefusal::FundClosed => "fund",
+            LineChangeRefusal::UnknownCurrency => "currency",
+            LineChangeRefusal::FundWarned(warned) => {
+                return Self {
+                    warned: Some(warned),
+                    ..Self::new("fund", refusal.message_key())
+                };
+            }
+            _ => "",
+        };
+        Self::new(field, refusal.message_key())
+    }
+}
+
+/// The line form as posted, field by field.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a separate posted checkbox or button, read as sent"
+)]
+struct Posted {
+    csrf: String,
+    row_version: Option<i64>,
+    record: Option<i64>,
+    suggestion: Option<i64>,
+    fund: String,
+    currency: String,
+    quantity: String,
+    list_price: String,
+    discount: String,
+    tax_rate: String,
+    replacement: String,
+    unit: String,
+    uncertain: bool,
+    note: String,
+    vendor_note: String,
+    delivery_on: String,
+    /// The record typed for a line with a new record (item 12).
+    typed: TypedRecord,
+    /// Whether the line brings a new record.
+    new_record: bool,
+    /// Whether the staff member chose "Create anyway" over the records it may repeat.
+    confirmed: bool,
+    /// Whether the staff member chose "Save anyway" over the fund's warnings (item 17).
+    fund_confirmed: bool,
+}
+
+/// `text` as an amount; empty is `None`.
+fn optional_amount(
+    text: &str,
+    mark: DecimalMark,
+    field: &'static str,
+) -> Result<Option<Amount>, Refusal> {
+    match text.trim() {
+        "" => Ok(None),
+        typed => Amount::parse(typed, mark)
+            .map(Some)
+            .map_err(|_| Refusal::new(field, "order-line-error-price")),
+    }
+}
+
+impl Posted {
+    /// The fields as posted; `None` for too many fields.
+    fn read(pairs: Vec<(String, String)>) -> Option<Self> {
+        if pairs.len() > MAX_FIELDS {
+            return None;
+        }
+        let mut posted = Self::default();
+        for (name, value) in pairs {
+            if posted.typed.read(&name, &value) {
+                continue;
+            }
+            let text = match name.as_str() {
+                "row_version" => {
+                    posted.row_version = value.parse().ok();
+                    continue;
+                }
+                "record" => {
+                    posted.record = value.parse().ok();
+                    continue;
+                }
+                "suggestion" => {
+                    posted.suggestion = value.parse().ok();
+                    continue;
+                }
+                "uncertain" => {
+                    posted.uncertain = true;
+                    continue;
+                }
+                "novo" => {
+                    posted.new_record = true;
+                    continue;
+                }
+                "confirmed" => {
+                    posted.confirmed = true;
+                    continue;
+                }
+                "fund_confirmed" => {
+                    posted.fund_confirmed = true;
+                    continue;
+                }
+                "csrf" => &mut posted.csrf,
+                "fund" => &mut posted.fund,
+                "currency" => &mut posted.currency,
+                "quantity" => &mut posted.quantity,
+                "list_price" => &mut posted.list_price,
+                "discount" => &mut posted.discount,
+                "tax_rate" => &mut posted.tax_rate,
+                "replacement" => &mut posted.replacement,
+                "unit" => &mut posted.unit,
+                "note" => &mut posted.note,
+                "vendor_note" => &mut posted.vendor_note,
+                "delivery_on" => &mut posted.delivery_on,
+                _ => continue,
+            };
+            *text = value;
+        }
+        Some(posted)
+    }
+
+    /// A new line's fields: one copy, the vendor's discount, tax rate and list currency
+    /// (Koha: `neworderempty.pl`).
+    fn fresh(t: &I18n, purchasing: &Purchasing) -> Self {
+        let mark = decimal_mark(t);
+        Self {
+            quantity: "1".to_owned(),
+            currency: purchasing
+                .list_currency
+                .map(|code| code.as_str().to_owned())
+                .unwrap_or_default(),
+            discount: purchasing
+                .discount
+                .map(|discount| scaled_text(discount.ten_thousandths(), 4, mark))
+                .unwrap_or_default(),
+            tax_rate: purchasing
+                .tax_rate
+                .map(|rate| scaled_text(rate.ten_thousandths(), 2, mark))
+                .unwrap_or_default(),
+            ..Self::default()
+        }
+    }
+
+    /// The fields of a stored line, every decimal place kept so that saving it unchanged
+    /// keeps it.
+    fn of(t: &I18n, line: &StoredLine) -> Self {
+        let mark = decimal_mark(t);
+        let terms = &line.terms;
+        let typed = |amount: Option<Amount>| {
+            amount
+                .map(|amount| amount_field(t, amount))
+                .unwrap_or_default()
+        };
+        Self {
+            row_version: Some(line.row_version),
+            fund: line.fund.0.to_string(),
+            currency: line
+                .currency
+                .map(|code| code.as_str().to_owned())
+                .unwrap_or_default(),
+            quantity: terms.quantity.to_string(),
+            list_price: amount_field(t, terms.list_price),
+            discount: scaled_text(terms.discount.ten_thousandths(), 4, mark),
+            tax_rate: scaled_text(terms.tax_rate.ten_thousandths(), 2, mark),
+            replacement: typed(terms.replacement),
+            unit: typed(terms.unit),
+            uncertain: terms.uncertain,
+            note: terms.note.clone(),
+            vendor_note: terms.vendor_note.clone(),
+            delivery_on: terms
+                .delivery_on
+                .map(|day| day.to_string())
+                .unwrap_or_default(),
+            ..Self::default()
+        }
+    }
+
+    /// The line typed, before the writer checks it.
+    ///
+    /// # Errors
+    /// The first field the form could not read.
+    fn order(&self, mark: DecimalMark, include_tax: bool) -> Result<LineOrder, Refusal> {
+        let fund = self
+            .fund
+            .trim()
+            .parse::<i64>()
+            .map_err(|_| Refusal::new("fund", "order-line-error-fund-missing"))?;
+        let currency = match self.currency.trim() {
+            "" => None,
+            code => Some(CurrencyCode::parse(code).map_err(|_| {
+                Refusal::new("currency", LineChangeRefusal::UnknownCurrency.message_key())
+            })?),
+        };
+        let quantity =
+            self.quantity.trim().parse::<u16>().map_err(|_| {
+                Refusal::new("quantity", LineRefusal::QuantityOutOfRange.message_key())
+            })?;
+        let list_price =
+            optional_amount(&self.list_price, mark, "list_price")?.unwrap_or(Amount::ZERO);
+        let discount = Discount::parse(&self.discount, mark)
+            .map_err(|_| Refusal::new("discount", "order-line-error-discount"))?
+            .unwrap_or(Discount::ZERO);
+        let tax_rate = TaxRate::parse(&self.tax_rate, mark)
+            .map_err(|_| Refusal::new("tax_rate", "order-line-error-tax-rate"))?
+            .unwrap_or(TaxRate::ZERO);
+        let delivery_on = match self.delivery_on.trim() {
+            "" => None,
+            day => Some(
+                day.parse::<Date>()
+                    .map_err(|_| Refusal::new("delivery_on", "order-line-error-delivery"))?,
+            ),
+        };
+        Ok(LineOrder {
+            fund: FundId(fund),
+            currency,
+            fund_check: if self.fund_confirmed {
+                FundCheck::Confirmed
+            } else {
+                FundCheck::Warn { include_tax }
+            },
+            terms: LineDraft {
+                quantity,
+                list_price,
+                discount,
+                tax_rate,
+                replacement: optional_amount(&self.replacement, mark, "replacement")?,
+                unit: optional_amount(&self.unit, mark, "unit")?,
+                uncertain: self.uncertain,
+                note: self.note.clone(),
+                vendor_note: self.vendor_note.clone(),
+                delivery_on,
+            },
+        })
+    }
+}
+
+/// Reads a posted form, checking its token; the answer that ends the request otherwise.
+fn posted_form(opened: &Opened, pairs: Vec<(String, String)>) -> Result<Posted, Box<Response>> {
+    let Some(posted) = Posted::read(pairs) else {
+        return Err(Box::new(StatusCode::PAYLOAD_TOO_LARGE.into_response()));
+    };
+    if !tokens_match(&opened.session.csrf, &posted.csrf) {
+        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+    }
+    Ok(posted)
+}
+
+/// The currencies of the form: the one typed selected, or the library's own.
+fn currency_choices(choices: &CostChoices, chosen: &str) -> Vec<SuggestionChoice> {
+    let chosen = chosen.trim();
+    choices
+        .currencies
+        .iter()
+        .map(|currency| SuggestionChoice {
+            value: currency.code.as_str().to_owned(),
+            label: format!("{} – {}", currency.code.as_str(), currency.code.name()),
+            icon: None,
+            selected: if chosen.is_empty() {
+                currency.active
+            } else {
+                chosen == currency.code.as_str()
+            },
+        })
+        .collect()
+}
+
+/// The form showing `posted` over `choices`.
+fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> OrderLineForm {
+    OrderLineForm {
+        action,
+        row_version: posted.row_version,
+        record: posted.record,
+        suggestion: posted.suggestion,
+        funds: fund_groups(t, &choices.funds, &posted.fund),
+        currencies: currency_choices(choices, &posted.currency),
+        quantity: posted.quantity.clone(),
+        list_price: posted.list_price.clone(),
+        discount: posted.discount.clone(),
+        tax_rate: posted.tax_rate.clone(),
+        replacement: posted.replacement.clone(),
+        unit: posted.unit.clone(),
+        uncertain: posted.uncertain,
+        note: posted.note.clone(),
+        vendor_note: posted.vendor_note.clone(),
+        delivery_on: posted.delivery_on.clone(),
+        refused_field: String::new(),
+        record_inputs: posted.new_record.then(|| posted.typed.inputs(t)),
+        duplicates: Vec::new(),
+        confirmed: posted.confirmed,
+        fund_warnings: Vec::new(),
+    }
+}
+
+/// What a fund's warning says when a line is saved (item 17; budgets.md, item 16).
+fn warning_text(t: &I18n, warning: FundWarning) -> String {
+    match warning {
+        FundWarning::OverAvailable { available } => t.get_with(
+            "order-line-warning-over-available",
+            "available",
+            &balance_text(t, available),
+        ),
+        FundWarning::OverPercent { percent } => t.get_with(
+            "order-line-warning-over-percent",
+            "percent",
+            &scaled_text(percent.hundredths(), 2, decimal_mark(t)),
+        ),
+        FundWarning::OverAmount { amount } => t.get_with(
+            "order-line-warning-over-amount",
+            "amount",
+            &amount_text(t, amount),
+        ),
+    }
+}
+
+/// A stored line's facts and prices (item 16), amounts in the library's currency.
+fn facts(t: &I18n, line: &StoredLine, choices: &CostChoices) -> Vec<BasketFact> {
+    let own = choices
+        .currencies
+        .iter()
+        .find(|currency| currency.active)
+        .map(|currency| currency.code.as_str());
+    let money = |amount: Amount| {
+        let shown = amount_text(t, amount);
+        own.map_or_else(|| shown.clone(), |code| format!("{shown} {code}"))
+    };
+    let fact = |label: &str, value: String| BasketFact {
+        label: t.get(label),
+        value,
+    };
+    let stored = &line.prices.stored;
+    let mut facts = vec![
+        fact("order-line-status", status_text(t, line.status)),
+        fact("order-line-created", shown(t, line.created_on)),
+        fact("order-line-fund", line.fund_code.clone()),
+        fact("order-line-quantity", line.terms.quantity.to_string()),
+    ];
+    if let Some(code) = line.currency {
+        let rate = shown_rate(t, line.rate);
+        facts.push(BasketFact {
+            label: t.get("order-line-currency"),
+            value: t.get_texts(
+                "order-line-currency-rate",
+                &[("code", code.as_str()), ("rate", &rate)],
+            ),
+        });
+    }
+    facts.extend([
+        fact("order-line-retail", money(line.prices.form.retail)),
+        fact(
+            "order-line-replacement-price",
+            money(line.prices.form.replacement),
+        ),
+        fact("order-line-estimated", money(stored.estimated.included)),
+        fact("order-line-unit-included", money(stored.unit.included)),
+        fact("order-line-unit-excluded", money(stored.unit.excluded)),
+        fact("order-line-tax-value", money(stored.tax_value)),
+    ]);
+    if line.terms.uncertain {
+        facts.push(fact(
+            "order-line-uncertain-fact",
+            t.get("order-line-uncertain-yes"),
+        ));
+    }
+    facts
+}
+
+/// The line a page shows: a new one for a record, or a stored one.
+enum Shown {
+    New {
+        basket: StoredBasket,
+        record: InstanceId,
+        title: String,
+    },
+    /// A new line with a record typed for it, and the stored ones it may repeat.
+    NewRecord {
+        basket: StoredBasket,
+        duplicates: Vec<OrderLineDuplicate>,
+    },
+    Stored {
+        basket: StoredBasket,
+        line: Box<StoredLine>,
+    },
+}
+
+/// The page of `shown`, with `posted` in its form and `refusal` explained.
+async fn line_page(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    shown: Shown,
+    posted: Option<Posted>,
+    mut notices: Vec<Notice>,
+    refusal: Option<Refusal>,
+) -> Response {
+    let t = &state.inner.i18n;
+    let (basket, line) = match &shown {
+        Shown::New { basket, .. } | Shown::NewRecord { basket, .. } => (basket, None),
+        Shown::Stored { basket, line } => (basket, Some(&**line)),
+    };
+    let staff = opened.session.identity.id;
+    let kept = line.map(|line| (line.fund, line.currency));
+    let choices = match blocking(move || {
+        lines.line_choices(
+            staff,
+            kept.map(|(fund, _)| fund),
+            kept.and_then(|(_, currency)| currency),
+        )
+    })
+    .await
+    {
+        Ok(choices) => choices,
+        Err(response) => return *response,
+    };
+    let changes =
+        may_change(opened, basket) && line.is_none_or(|line| line.status == LineStatus::New);
+    let mut form = changes.then(|| {
+        let (action, fresh) = match &shown {
+            Shown::New { basket, record, .. } => (
+                new_line_of(basket.id),
+                Posted {
+                    record: Some(record.0),
+                    ..Posted::default()
+                },
+            ),
+            Shown::NewRecord { basket, .. } => (
+                new_line_of(basket.id),
+                Posted {
+                    new_record: true,
+                    ..Posted::default()
+                },
+            ),
+            Shown::Stored { line, .. } => (line_page_of(line.id), Posted::of(t, line)),
+        };
+        let mut form = form(t, action, posted.as_ref().unwrap_or(&fresh), &choices);
+        if let Shown::NewRecord { duplicates, .. } = &shown {
+            form.duplicates.clone_from(duplicates);
+        }
+        form
+    });
+    // The fund's warnings ask for a choice; nothing in the form is wrong.
+    let warned = refusal.and_then(|refusal| refusal.warned);
+    if let Some(refusal) = refusal {
+        notices.push(refused(t.get(refusal.key)));
+        if let Some(form) = form.as_mut() {
+            refusal.field.clone_into(&mut form.refused_field);
+            if let Some(warned) = warned {
+                form.fund_warnings = warned.each().map(|w| warning_text(t, w)).collect();
+            }
+        }
+    }
+    if !changes {
+        notices.push(Notice {
+            text: t.get("order-line-read-only"),
+            refused: false,
+        });
+    }
+    let (heading, facts, remove) = match &shown {
+        Shown::New { title, .. } => (title.clone(), Vec::new(), None),
+        Shown::NewRecord { .. } => (t.get("order-record-heading"), Vec::new(), None),
+        Shown::Stored { line, .. } => (
+            line.title.clone(),
+            facts(t, line, &choices),
+            changes.then(|| OrderLineRemoval {
+                action: format!("{}/remover", line_page_of(line.id)),
+                row_version: line.row_version,
+            }),
+        ),
+    };
+    let refusal = notices.iter().any(|notice| notice.refused);
+    let mut response = render(&StaffOrderLine {
+        t,
+        csrf: &opened.session.csrf,
+        heading,
+        basket: basket.basket.name.clone(),
+        basket_page: basket_page(basket.id),
+        notices,
+        facts,
+        form,
+        remove,
+    });
+    if refusal && warned.is_none() && response.status() == StatusCode::OK {
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    response
+}
+
+/// Sends `command` as the operator; the writer's answer.
+async fn send(
+    opened: &Opened,
+    lines: &Arc<dyn OrderLines>,
+    command: LineCommand,
+) -> Result<Result<LineOutput, LineChangeRefusal>, Box<Response>> {
+    let actor = opened.session.identity.id;
+    let writer = Arc::clone(lines);
+    match tokio::task::spawn_blocking(move || writer.change_lines(actor, command)).await {
+        Ok(Ok(output)) => Ok(Ok(output)),
+        Ok(Err(LinesError::Refused(refusal))) => Ok(Err(refusal)),
+        Ok(Err(LinesError::Busy | LinesError::Unavailable(_))) | Err(_) => {
+            Err(Box::new(unavailable()))
+        }
+    }
+}
+
+/// Query string of the new line page.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct NewLineParams {
+    #[serde(default)]
+    busca: Option<String>,
+    #[serde(default)]
+    registro: Option<String>,
+    #[serde(default)]
+    novo: Option<String>,
+    #[serde(default)]
+    sugestao: Option<String>,
+}
+
+/// The record `id` and its title; the answer that ends the request when it is unknown.
+async fn record(lines: &Arc<dyn OrderLines>, id: InstanceId) -> Result<String, Box<Response>> {
+    let reader = Arc::clone(lines);
+    match blocking(move || reader.record_title(id)).await? {
+        Some(title) => Ok(title),
+        None => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
+    }
+}
+
+/// The operator, the lines and basket `id`, which they may add lines to; the answer that
+/// ends the request otherwise.
+async fn open_basket(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: i64,
+) -> Result<(Opened, Arc<dyn OrderLines>, StoredBasket), Box<Response>> {
+    let opened = open(state, headers)?;
+    let lines = lines_of(state)?;
+    let basket = stored_basket(&opened, BasketId(id)).await?;
+    if !may_change(&opened, &basket) {
+        return Err(Box::new(
+            Redirect::to(&basket_page(basket.id)).into_response(),
+        ));
+    }
+    Ok((opened, lines, basket))
+}
+
+/// `GET /equipe/aquisicao/cestas/{id}/linhas/nova` (items 10 and 13): the search for the
+/// record, or with `?registro=` the new line's form, which starts from the vendor's
+/// discount, tax rate and list currency.
+pub(crate) async fn new(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(params): Query<NewLineParams>,
+) -> Response {
+    let (opened, lines, basket) = match open_basket(&state, &headers, id).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if params.novo.is_some() {
+        return new_record_form(&state, &opened, lines, basket).await;
+    }
+    if let Some(chosen) = params.sugestao {
+        let Ok(id) = chosen.trim().parse::<i64>() else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        return suggestion_form(&state, &opened, lines, basket, SuggestionId(id)).await;
+    }
+    let Some(chosen) = params.registro else {
+        let search = params.busca.as_deref().unwrap_or("");
+        return pick(&state, &lines, &basket, search).await;
+    };
+    let Ok(record_id) = chosen.trim().parse::<i64>() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let record_id = InstanceId(record_id);
+    let title = match record(&lines, record_id).await {
+        Ok(title) => title,
+        Err(response) => return *response,
+    };
+    let vendor = match crate::baskets::vendor_of(&opened.vendors, basket.vendor).await {
+        Ok(vendor) => vendor,
+        Err(response) => return *response,
+    };
+    let posted = Posted {
+        record: Some(record_id.0),
+        ..Posted::fresh(&state.inner.i18n, &vendor.vendor.purchasing)
+    };
+    let shown = Shown::New {
+        basket,
+        record: record_id,
+        title,
+    };
+    line_page(
+        &state,
+        &opened,
+        lines,
+        shown,
+        Some(posted),
+        Vec::new(),
+        None,
+    )
+    .await
+}
+
+/// The form of a line with a record typed for it, starting from the vendor's terms
+/// (item 12).
+async fn new_record_form(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    basket: StoredBasket,
+) -> Response {
+    let vendor = match crate::baskets::vendor_of(&opened.vendors, basket.vendor).await {
+        Ok(vendor) => vendor,
+        Err(response) => return *response,
+    };
+    let posted = Posted {
+        new_record: true,
+        ..Posted::fresh(&state.inner.i18n, &vendor.vendor.purchasing)
+    };
+    let shown = Shown::NewRecord {
+        basket,
+        duplicates: Vec::new(),
+    };
+    line_page(state, opened, lines, shown, Some(posted), Vec::new(), None).await
+}
+
+/// The accepted suggestion `posted` names, as the writer takes it.
+fn from_suggestion(state: &AppState, suggestion: Option<i64>) -> Option<FromSuggestion> {
+    suggestion.map(|id| FromSuggestion {
+        suggestion: SuggestionId(id),
+        at: now(state),
+    })
+}
+
+/// The form of a line for an accepted suggestion (item 14): its record, or the record
+/// typed from its fields when it has none, and its fund, price, currency and copies over
+/// the vendor's terms. A suggestion no longer accepted leads back to the search.
+async fn suggestion_form(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    basket: StoredBasket,
+    id: SuggestionId,
+) -> Response {
+    let reader = Arc::clone(&lines);
+    let found = match blocking(move || reader.suggestion_to_order(id)).await {
+        Ok(Some(found)) => found,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(response) => return *response,
+    };
+    if found.suggestion.status != SuggestionStatus::Accepted {
+        return Redirect::to(&new_line_of(basket.id)).into_response();
+    }
+    let vendor = match crate::baskets::vendor_of(&opened.vendors, basket.vendor).await {
+        Ok(vendor) => vendor,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let fresh = Posted::fresh(t, &vendor.vendor.purchasing);
+    let fields = &found.suggestion.fields;
+    let price = found.cost.price;
+    let posted = Posted {
+        suggestion: Some(id.0),
+        record: found.suggestion.instance.map(|instance| instance.0),
+        new_record: found.suggestion.instance.is_none(),
+        typed: TypedRecord::of_suggestion(fields),
+        quantity: fields
+            .quantity
+            .map_or(fresh.quantity.clone(), |quantity| quantity.to_string()),
+        fund: found
+            .cost
+            .fund
+            .map(|fund| fund.0.to_string())
+            .unwrap_or_default(),
+        list_price: price
+            .map(|price| amount_field(t, price.amount))
+            .unwrap_or_default(),
+        currency: price
+            .and_then(|price| price.currency)
+            .map_or(fresh.currency.clone(), |code| code.as_str().to_owned()),
+        ..fresh
+    };
+    let notices = vec![Notice {
+        text: t.get_with("order-line-from-suggestion", "title", &fields.title),
+        refused: false,
+    }];
+    let shown = match found.suggestion.instance {
+        Some(record) => {
+            let title = match self::record(&lines, record).await {
+                Ok(title) => title,
+                Err(response) => return *response,
+            };
+            Shown::New {
+                basket,
+                record,
+                title,
+            }
+        }
+        None => Shown::NewRecord {
+            basket,
+            duplicates: Vec::new(),
+        },
+    };
+    line_page(state, opened, lines, shown, Some(posted), notices, None).await
+}
+
+/// Adds a line with the record typed for it, unless the record may repeat stored ones
+/// and the staff member did not choose "Create anyway" (item 12; record-creation.md,
+/// items 29 to 33).
+async fn add_with_record(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    basket: StoredBasket,
+    posted: Posted,
+) -> Response {
+    let new_line = new_line_of(basket.id);
+    let mut found = Vec::new();
+    let refusal = match (
+        posted.typed.short().record(),
+        posted.order(decimal_mark(&state.inner.i18n), include_tax(state)),
+    ) {
+        (Err(errors), _) => errors
+            .first()
+            .map(|error| Refusal::new(field_of(error), error.message_key)),
+        (Ok(_), Err(refusal)) => Some(refusal),
+        (Ok(record), Ok(order)) => {
+            if !posted.confirmed {
+                found = duplicates(state, record.clone(), &new_line).await;
+            }
+            if found.is_empty() {
+                let command = LineCommand::AddWithRecord {
+                    basket: basket.id,
+                    record: Box::new(record),
+                    order,
+                    rounding: rounding(state),
+                    today: today(state),
+                    suggestion: from_suggestion(state, posted.suggestion),
+                };
+                match send(opened, &lines, command).await {
+                    Ok(Ok(LineOutput::Saved { id, .. })) => {
+                        return Redirect::to(&format!("{}?salvo=1", line_page_of(id)))
+                            .into_response();
+                    }
+                    Ok(Ok(LineOutput::Removed(_))) => return unavailable(),
+                    Ok(Err(refusal)) => Some(Refusal::from(refusal)),
+                    Err(response) => return *response,
+                }
+            } else {
+                None
+            }
+        }
+    };
+    let shown = Shown::NewRecord {
+        basket,
+        duplicates: found,
+    };
+    line_page(
+        state,
+        opened,
+        lines,
+        shown,
+        Some(posted),
+        Vec::new(),
+        refusal,
+    )
+    .await
+}
+
+/// The records the search finds, each leading to its line's form (item 13).
+async fn pick(
+    state: &AppState,
+    lines: &Arc<dyn OrderLines>,
+    basket: &StoredBasket,
+    search: &str,
+) -> Response {
+    let search: String = search.trim().chars().take(MAX_SEARCH_CHARS).collect();
+    let index = Arc::clone(&state.inner.opac.index);
+    let text = search.clone();
+    let hits = tokio::task::spawn_blocking(move || {
+        if text.is_empty() {
+            Ok(Vec::new())
+        } else {
+            move_search::hits(&*index, &text)
+        }
+    })
+    .await;
+    let Ok(Ok(hits)) = hits else {
+        return unavailable();
+    };
+    let action = new_line_of(basket.id);
+    let mut seen = BTreeSet::new();
+    let choices = hits
+        .into_iter()
+        .filter(|hit| seen.insert(hit.instance))
+        .take(CHOICES)
+        .map(|hit| OrderLineChoice {
+            url: format!("{action}?registro={}", hit.instance.0),
+            detail: [hit.main_contributor, hit.date]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · "),
+            title: hit.title,
+        })
+        .collect();
+    let reader = Arc::clone(lines);
+    let accepted = match blocking(move || reader.accepted_suggestions(SUGGESTIONS)).await {
+        Ok(accepted) => accepted,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let suggestions = accepted
+        .into_iter()
+        .map(|found| {
+            let fields = found.suggestion.fields;
+            let copies = t.get_numbers(
+                "order-line-suggestion-copies",
+                &[("count", u64::from(fields.quantity.unwrap_or(1)))],
+            );
+            OrderLineChoice {
+                url: format!("{action}?sugestao={}", found.suggestion.id.0),
+                detail: [fields.author, Some(copies)]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+                title: fields.title,
+            }
+        })
+        .collect();
+    render(&StaffOrderLinePick {
+        t,
+        basket: basket.basket.name.clone(),
+        basket_page: basket_page(basket.id),
+        action,
+        search,
+        choices,
+        suggestions,
+    })
+}
+
+/// `POST /equipe/aquisicao/cestas/{id}/linhas/nova` (items 10, 11 and 13): adds the line.
+pub(crate) async fn add(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (opened, lines, basket) = match open_basket(&state, &headers, id).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let posted = match posted_form(&opened, pairs) {
+        Ok(posted) => posted,
+        Err(response) => return *response,
+    };
+    if posted.new_record {
+        return add_with_record(&state, &opened, lines, basket, posted).await;
+    }
+    let Some(record_id) = posted.record.map(InstanceId) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let title = match record(&lines, record_id).await {
+        Ok(title) => title,
+        Err(response) => return *response,
+    };
+    let refusal = match posted.order(decimal_mark(&state.inner.i18n), include_tax(&state)) {
+        Ok(order) => {
+            let command = LineCommand::Add {
+                basket: basket.id,
+                instance: record_id,
+                order,
+                rounding: rounding(&state),
+                today: today(&state),
+                suggestion: from_suggestion(&state, posted.suggestion),
+            };
+            match send(&opened, &lines, command).await {
+                Ok(Ok(LineOutput::Saved { id, .. })) => {
+                    return Redirect::to(&format!("{}?salvo=1", line_page_of(id))).into_response();
+                }
+                Ok(Ok(LineOutput::Removed(_))) => return unavailable(),
+                Ok(Err(refusal)) => Refusal::from(refusal),
+                Err(response) => return *response,
+            }
+        }
+        Err(refusal) => refusal,
+    };
+    let shown = Shown::New {
+        basket,
+        record: record_id,
+        title,
+    };
+    line_page(
+        &state,
+        &opened,
+        lines,
+        shown,
+        Some(posted),
+        Vec::new(),
+        Some(refusal),
+    )
+    .await
+}
+
+/// Query string of a line's page.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct LineParams {
+    #[serde(default)]
+    salvo: Option<String>,
+}
+
+/// The operator, the lines, line `id` and its basket; the answer that ends the request
+/// otherwise.
+async fn open_line(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: i64,
+) -> Result<(Opened, Arc<dyn OrderLines>, Shown), Box<Response>> {
+    let opened = open(state, headers)?;
+    let lines = lines_of(state)?;
+    let shown = stored_line(&opened, &lines, LineId(id)).await?;
+    Ok((opened, lines, shown))
+}
+
+/// Line `id` and its basket; the answer that ends the request when it is unknown.
+async fn stored_line(
+    opened: &Opened,
+    lines: &Arc<dyn OrderLines>,
+    id: LineId,
+) -> Result<Shown, Box<Response>> {
+    let reader = Arc::clone(lines);
+    let Some(line) = blocking(move || reader.line(id)).await? else {
+        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
+    };
+    let basket = stored_basket(opened, line.basket).await?;
+    Ok(Shown::Stored {
+        basket,
+        line: Box::new(line),
+    })
+}
+
+/// `GET /equipe/aquisicao/linhas/{id}` (items 10 and 16): the line's facts and prices,
+/// with its form for staff who may change it.
+pub(crate) async fn show(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(params): Query<LineParams>,
+) -> Response {
+    let (opened, lines, shown) = match open_line(&state, &headers, id).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let notices = if params.salvo.is_some() {
+        vec![ok(state.inner.i18n.get("order-line-saved"))]
+    } else {
+        Vec::new()
+    };
+    line_page(&state, &opened, lines, shown, None, notices, None).await
+}
+
+/// `POST /equipe/aquisicao/linhas/{id}` (item 10): saves the line, priced again.
+pub(crate) async fn save(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (opened, lines, shown) = match open_line(&state, &headers, id).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let posted = match posted_form(&opened, pairs) {
+        Ok(posted) => posted,
+        Err(response) => return *response,
+    };
+    let Some(row_version) = posted.row_version else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let id = LineId(id);
+    let refusal = match posted.order(decimal_mark(&state.inner.i18n), include_tax(&state)) {
+        Ok(order) => {
+            let command = LineCommand::Edit {
+                id,
+                row_version,
+                order,
+                rounding: rounding(&state),
+            };
+            match send(&opened, &lines, command).await {
+                Ok(Ok(_)) => {
+                    return Redirect::to(&format!("{}?salvo=1", line_page_of(id))).into_response();
+                }
+                Ok(Err(LineChangeRefusal::Unknown(_))) => {
+                    return StatusCode::NOT_FOUND.into_response();
+                }
+                Ok(Err(refusal)) => refusal,
+                Err(response) => return *response,
+            }
+        }
+        Err(refusal) => {
+            return line_page(
+                &state,
+                &opened,
+                lines,
+                shown,
+                Some(posted),
+                Vec::new(),
+                Some(refusal),
+            )
+            .await;
+        }
+    };
+    refused_again(&state, &opened, lines, id, posted, refusal).await
+}
+
+/// The line's page after the writer refused a change: read again, the form keeping
+/// `posted` unless it was stale.
+async fn refused_again(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    id: LineId,
+    posted: Posted,
+    refusal: LineChangeRefusal,
+) -> Response {
+    let shown = match stored_line(opened, &lines, id).await {
+        Ok(shown) => shown,
+        Err(response) => return *response,
+    };
+    // A stale form starts again from what is stored now.
+    let kept = (refusal != LineChangeRefusal::Stale).then_some(posted);
+    line_page(
+        state,
+        opened,
+        lines,
+        shown,
+        kept,
+        Vec::new(),
+        Some(refusal.into()),
+    )
+    .await
+}
+
+/// `POST /equipe/aquisicao/linhas/{id}/remover` (item 10): takes a new line out of its
+/// open basket.
+pub(crate) async fn remove(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (opened, lines, shown) = match open_line(&state, &headers, id).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let posted = match posted_form(&opened, pairs) {
+        Ok(posted) => posted,
+        Err(response) => return *response,
+    };
+    let Some(row_version) = posted.row_version else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Shown::Stored { basket, .. } = &shown else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let basket = basket.id;
+    let id = LineId(id);
+    match send(
+        &opened,
+        &lines,
+        LineCommand::Remove {
+            id,
+            row_version,
+            at: now(&state),
+        },
+    )
+    .await
+    {
+        Ok(Ok(_)) => {
+            Redirect::to(&format!("{}?linha-retirada=1", basket_page(basket))).into_response()
+        }
+        Ok(Err(LineChangeRefusal::Unknown(_))) => StatusCode::NOT_FOUND.into_response(),
+        Ok(Err(refusal)) => {
+            refused_again(&state, &opened, lines, id, Posted::default(), refusal).await
+        }
+        Err(response) => *response,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn a_posted_form_reads_its_line() {
+        let posted = Posted::read(pairs(&[
+            ("csrf", "x"),
+            ("row_version", "2"),
+            ("record", "9"),
+            ("fund", "4"),
+            ("currency", "USD"),
+            ("quantity", "3"),
+            ("list_price", "12,5"),
+            ("discount", "10"),
+            ("tax_rate", "5,5"),
+            ("replacement", ""),
+            ("unit", "11"),
+            ("uncertain", "1"),
+            ("note", "n"),
+            ("vendor_note", "v"),
+            ("delivery_on", "2027-02-01"),
+        ]))
+        .unwrap();
+        assert_eq!((posted.row_version, posted.record), (Some(2), Some(9)));
+        let order = posted.order(DecimalMark::Comma, true).unwrap();
+        assert_eq!(order.fund, FundId(4));
+        assert_eq!(order.currency, Some(CurrencyCode::parse("USD").unwrap()));
+        let terms = &order.terms;
+        assert_eq!(terms.quantity, 3);
+        assert_eq!(terms.list_price.millionths(), 12_500_000);
+        assert_eq!(terms.discount.ten_thousandths(), 100_000);
+        assert_eq!(terms.tax_rate.ten_thousandths(), 550);
+        assert_eq!(terms.replacement, None);
+        assert_eq!(terms.unit.map(Amount::millionths), Some(11_000_000));
+        assert!(terms.uncertain);
+        assert_eq!(terms.delivery_on, Some(jiff::civil::date(2027, 2, 1)));
+        let many = vec![("note".to_owned(), String::new()); MAX_FIELDS + 1];
+        assert!(Posted::read(many).is_none());
+    }
+
+    #[test]
+    fn empty_prices_are_zero_and_bad_fields_are_named() {
+        let blank = Posted {
+            fund: "1".to_owned(),
+            quantity: "1".to_owned(),
+            ..Posted::default()
+        };
+        let order = blank.order(DecimalMark::Point, true).unwrap();
+        assert_eq!(order.terms.list_price, Amount::ZERO);
+        assert_eq!(order.terms.discount, Discount::ZERO);
+        assert_eq!(order.terms.tax_rate, TaxRate::ZERO);
+        assert_eq!(order.currency, None);
+        let field = |posted: Posted| posted.order(DecimalMark::Point, true).unwrap_err().field;
+        assert_eq!(
+            field(Posted {
+                fund: String::new(),
+                ..blank.clone()
+            }),
+            "fund"
+        );
+        assert_eq!(
+            field(Posted {
+                quantity: "x".to_owned(),
+                ..blank.clone()
+            }),
+            "quantity"
+        );
+        assert_eq!(
+            field(Posted {
+                list_price: "1,2,3".to_owned(),
+                ..blank.clone()
+            }),
+            "list_price"
+        );
+        assert_eq!(
+            field(Posted {
+                discount: "100".to_owned(),
+                ..blank.clone()
+            }),
+            "discount"
+        );
+        assert_eq!(
+            field(Posted {
+                tax_rate: "-1".to_owned(),
+                ..blank.clone()
+            }),
+            "tax_rate"
+        );
+        assert_eq!(
+            field(Posted {
+                unit: "a".to_owned(),
+                ..blank.clone()
+            }),
+            "unit"
+        );
+        assert_eq!(
+            field(Posted {
+                currency: "XX".to_owned(),
+                ..blank.clone()
+            }),
+            "currency"
+        );
+        assert_eq!(
+            field(Posted {
+                delivery_on: "amanhã".to_owned(),
+                ..blank
+            }),
+            "delivery_on"
+        );
+    }
+
+    #[test]
+    fn refusals_name_their_field() {
+        let field = |refusal: LineChangeRefusal| Refusal::from(refusal).field;
+        assert_eq!(field(LineRefusal::QuantityOutOfRange.into()), "quantity");
+        assert_eq!(field(LineChangeRefusal::FundClosed), "fund");
+        assert_eq!(field(LineChangeRefusal::UnknownCurrency), "currency");
+        assert_eq!(field(LineChangeRefusal::Stale), "");
+    }
+
+    #[test]
+    fn a_stored_line_s_fields_save_it_unchanged() {
+        let t = I18n::english().unwrap();
+        let posted = Posted {
+            fund: "2".to_owned(),
+            quantity: "4".to_owned(),
+            list_price: "10.123456".to_owned(),
+            discount: "12.5".to_owned(),
+            tax_rate: "7.25".to_owned(),
+            replacement: "20.00".to_owned(),
+            note: "kept".to_owned(),
+            delivery_on: "2027-05-06".to_owned(),
+            ..Posted::default()
+        };
+        let order = posted.order(decimal_mark(&t), true).unwrap();
+        let terms = order.terms.clone().checked(false).unwrap();
+        let shown = |line: &StoredLine| Posted::of(&t, line);
+        let line = stored_for(order.fund, terms);
+        let again = shown(&line).order(decimal_mark(&t), true).unwrap();
+        assert_eq!(again.terms.checked(false).unwrap(), line.terms);
+    }
+
+    fn stored_for(
+        fund: FundId,
+        terms: elzevir_domain::acquisitions::order_line::LineTerms,
+    ) -> StoredLine {
+        use elzevir_domain::acquisitions::currency::ExchangeRate;
+        use elzevir_domain::acquisitions::order_line::PriceSetting;
+        let rate = ExchangeRate::parse("1").unwrap();
+        let prices = terms.prices(PriceSetting {
+            rate,
+            list_includes_tax: true,
+            rounding: PriceRounding::Exact,
+        });
+        StoredLine {
+            id: LineId(1),
+            row_version: 1,
+            basket: BasketId(1),
+            instance: Some(InstanceId(1)),
+            title: "T".to_owned(),
+            fund,
+            fund_code: "F".to_owned(),
+            currency: None,
+            rate,
+            list_includes_tax: true,
+            terms,
+            prices,
+            status: LineStatus::New,
+            received: 0,
+            creator: None,
+            created_on: jiff::civil::date(2027, 1, 1),
+        }
+    }
+}

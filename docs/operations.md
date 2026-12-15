@@ -39,7 +39,7 @@ In **Backup → Transfer**, enter the address or alias you use to enter the serv
 
 The default language is English; --lang pt-BR selects Portuguese. --ascii allows simple borders in terminals without the characters used by the panel.
 
-The panel separates settings from observations and public tests. Each section lists its shortcuts in Help. Write operations require confirmation. Esc cancels a form before submission. Restore, updates, and service control require an elevated operator. Accepted tasks keep running outside the UI. History shows failures and interruptions without passwords or tokens.
+The panel separates settings from observed state and local HTTP checks. Each section lists its shortcuts in Help. Write operations require confirmation. Esc cancels a form before submission. Restore, updates, and service control require an elevated operator. Accepted tasks keep running outside the UI. History shows failures and interruptions without passwords or tokens.
 
 ## Choice of import flow
 
@@ -74,9 +74,46 @@ If a file exchange is interrupted, the server refuses to open a pending journal.
 elzevir backup recover-restore --data-dir CAMINHO/data --config CAMINHO/server.toml --confirm-restore
 ```
 
-## Public cloud and addresses
+## Storage and local access
 
-The installers do not install optional tools or authorize accounts. In the panel, install rclone for connections/plans and cloudflared for tunnels. The rclone configuration runs on the server's limited account; keep the service running to respond to forms via the local administrative channel. Transfers use their own names and retention of recognized artifacts without sync/purge over the remote. Upload failure preserves the local copy.
+The dashboard checks the local catalog over HTTP. A successful check says nothing
+about public reachability or TLS. Configure external access in your own reverse
+proxy and trust forwarded headers only from explicitly trusted sources.
+
+Use **Schedules** to configure the HTTPS WebDAV folder for the built-in
+OpenDAL client. Restrict folder access to trusted accounts. New `.elzevir.zst` backups are unencrypted and may contain
+personal data. Before sending, check the filename, account and folder. Elzevir
+reads the stored copy back to check its integrity. Daily copies require
+separate approval. Keep all parts together for archives over 8 MiB. The
+maximum archive size is 8 GiB. Choose a server that honors
+`If-None-Match: *` on PUT to prevent simultaneous uploads from overwriting
+each other. See the [storage contract](specs/operations/cloud.md)
+for limits on older approvals.
+
+Allow room for a temporary copy of the archive in the institution folder
+when sending from the panel, or in the system temporary folder for
+`storage put`. [Archive verification](specs/operations/backup.md) can also
+require space for decompression. For downloads, reserve space in the
+destination folder for one copy on Linux and two on Windows during final
+publication. For multipart backups, Elzevir checks available space before
+fetching the first part. Windows also checks before the final copy. These
+checks cannot reserve space and may be unavailable on some filesystems.
+
+Keep the destination connected and in place throughout the download. If
+Elzevir reports an unavailable folder, check the drive or share and select
+an existing folder. If the final write is uncertain, check the original
+location before retrying.
+
+After an interrupted download, open its receipt in **History**. Check the
+destination before starting again. A file may already exist even if the final
+write could not be confirmed. Validate the complete file before restoring it.
+Ignore `.partial` files and protect the folder because incomplete files can
+also contain personal data. Retrying downloads the whole file to a new path.
+
+### Legacy cloud plans
+
+Existing provider connections use the separately managed rclone executable.
+Remote deletion is disabled by default.
 
 In **Backup**, `[` and `]` alternate between **Connections**, **Plans**, **In the cloud** and **History**. Use `<` and `>` to select the plan. Confirmation shows connection and folder. In **Plans**, `u` creates a new copy and `U` uploads or checks a local copy by ID. To use the same file in multiple plans, mark each destination with `+` and press `M`. PgUp/PgDn traverse the destinations in confirmation.
 
@@ -84,23 +121,9 @@ In **Backup**, `[` and `]` alternate between **Connections**, **Plans**, **In th
 
 In **In the cloud**, use `l` to view a page of up to 20 files, `,` and `.` to select and `D` to download. The query allows up to 8,192 entries and 2 MiB metadata per folder. The panel shows **Unavailable** if the provider omits the quota. The downloaded file is in `DATA_DIR/cloud-downloads` after size and SHA-256 verification. Use `O` to enter the key and start **Verify copy**. The service remains active until confirmation of restoration.
 
-Domain is optional and can be chosen later, without recompiling. A custom domain requires Cloudflare account authorization and two separate hosts for catalog and staff. For free address, open **Addresses and access** and press **g** in **Domain & Tunnel (*.elzevir.app)**. The default is https://broker.elzevir.app; leave the URL field empty to use this default or ELZEVIR_BROKER_URL. Enter the optional library, contact, and slug fields. Confirm the registration and, if there is pending review, use the authorization link shown. The panel resumes provisioning and shows the assigned addresses and local cloudflared status. Use **c** to update the remote state, **w/W** to configure or disable staff access, **n** to rotate the token and **z** to unlink. HTTPS tests remain available on **t**.
-
-CLI offers the same flow (administrator/operator terminal):
-
-```sh
-elzevir address --config /caminho/server.toml --confirm --wait enroll --institution 'Fictional library' --email contato@example.org --name minha-biblioteca
-elzevir address --config /caminho/server.toml status
-elzevir address --config /caminho/server.toml --wait refresh
-elzevir address --config /caminho/server.toml --confirm --wait staff --username equipe --cidr 192.0.2.0/24
-elzevir address --config /caminho/server.toml --confirm --wait renew
-```
-
-The registration accepts `--broker` or `--broker-url` for override of the HTTPS URL. The remote password is read through a masked prompt and stays out of command-line arguments. The Ed25519 identity is in the private file `DATA_DIR/secrets/broker.json`. Installing/starting the program does not automatically register the domain or DNS; these effects only occur after registration confirmed by the operator. The contract is validated with simulated responses; real public validation requires running the flow against the service and testing DNS/HTTPS.
-
 ## Updates
 
-The Updates section checks releases and updates Elzevir and its tools. Elzevir pins the version, verifies the package, backs up the service data, and checks health after updating. The previous executable and database are preserved for rollback. Rclone update refuses tool in use. Updating cloudflared preserves the selected connector’s prior running state, without stopping other institutions.
+The Updates section checks releases and updates Elzevir and its tools. Elzevir pins the version, verifies the package, backs up the service data, and checks health after updating. The previous executable and database are preserved for rollback. Rclone update refuses tool in use.
 
 After an interrupted update, use r in Updates or another available Elzevir binary to review or recover the installed executable:
 
@@ -120,9 +143,8 @@ The private journal identifies the institution. Recovery refuses another config 
 | A7 | systemd, OpenRC and SCM Windows, shutdown with checkpoint | Registration/starting of each native system |
 | A8–A9 | Workflow of four targets, checksums and installers | Run or publish a validated release |
 | P1–P4 | Panel, observations, diagnosis and access modes | Evaluation of use |
-| P5 | A custom domain tunnel and public testing | Cloudflare account, DNS and domain chosen |
-| P6–P7 | Kei-broker Device Flow, elzevir.app free domain, remote team, recovery and QR | Validate registration, DNS/HTTPS and tunnel in public service |
-| P8–P10 | Central backup, rclone, crypt and cloud plans | Authorize/test chosen providers |
+| P5–P7 | Local HTTP access and diagnostics | External access belongs to the operator |
+| P8–P10 | Backup center, WebDAV and legacy plans | [Recovery and platform checks](operations-panel-roadmap.md#current-acceptance-scope) |
 | P11 | Updates and recovery of Elzevir and tools | Official packages and native execution |
 | P12 | Session count, service restart, and machine restart | Native control on operator machine |
 

@@ -970,6 +970,19 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_card_keys.sql"),
     include_str!("card_batches.sql"),
     include_str!("branch_barcode_prefixes.sql"),
+    include_str!("subscription_renewal.sql"),
+    include_str!("koha_card_batch_keys.sql"),
+    include_str!("vendor_purchasing.sql"),
+    include_str!("payment_methods.sql"),
+    include_str!("vendor_contracts.sql"),
+    include_str!("ai_settings.sql"),
+    include_str!("vendor_index.sql"),
+    include_str!("koha_contract_keys.sql"),
+    include_str!("baskets.sql"),
+    include_str!("order_lines.sql"),
+    include_str!("routing_lists.sql"),
+    include_str!("order_line_suggestions.sql"),
+    include_str!("routing_slip_blocks.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -500,7 +500,7 @@ fn tiles(page: &mut Page<'_, '_>, slots: &[Rect], state: &LiveState, sample: Opt
     let http = match sample.map(|s| s.addresses.catalog_test) {
         Some(crate::CheckResult::Ok) => ("desk-tested", theme::SUCCESS),
         Some(crate::CheckResult::Failed) => ("desk-test-failed", theme::WARNING),
-        Some(crate::CheckResult::NotRun) => ("desk-unchecked", theme::MUTED),
+        Some(crate::CheckResult::NotRun) => ("desk-http-untested", theme::MUTED),
         _ => ("panel-unknown", theme::MUTED),
     };
     let release = if ops.is_some_and(|o| o.update_available) {

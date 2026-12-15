@@ -7,6 +7,7 @@
 
 mod access;
 mod advanced_panel;
+mod ai_settings;
 mod api;
 mod appearance;
 mod assets;
@@ -18,6 +19,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod baskets;
 mod batch;
 mod board;
 mod browse_view;
@@ -26,10 +28,12 @@ mod budgets;
 mod calendar;
 mod capture_station;
 mod card_batch_entries;
+mod card_batch_ways;
 mod card_batches;
 mod card_design_form;
 mod card_design_preview;
 mod card_designs;
+mod card_print;
 mod card_print_defaults;
 mod card_summary;
 mod carousel_settings;
@@ -45,6 +49,7 @@ mod content_media;
 mod content_showcase;
 mod contents;
 mod contents_shown;
+mod contextual_help;
 mod cover_choices;
 mod covers;
 mod creating;
@@ -60,6 +65,7 @@ mod editing;
 mod facets;
 mod form_sections;
 mod fund_form;
+mod fund_uses;
 mod funds;
 mod history;
 mod hold_history;
@@ -95,6 +101,7 @@ mod label_design_preview;
 mod label_designs;
 mod label_print;
 mod label_print_defaults;
+mod label_ranges;
 mod library_list_adding;
 mod library_lists;
 mod move_search;
@@ -108,6 +115,8 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
+mod order_line_pages;
+mod order_line_record;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -128,6 +137,7 @@ mod patron_recovery;
 mod patron_registration;
 mod patron_sheet;
 mod patrons;
+mod payment_methods;
 mod pill_loans;
 mod print_adjustments;
 mod print_images;
@@ -159,6 +169,8 @@ mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
+mod vendor_contracts;
+mod vendor_purchasing;
 mod vendors;
 
 use elzevir_domain::call_number::AuthorTable;
@@ -228,6 +240,13 @@ pub struct WebConfig {
     /// Whether receiving an issue makes the issue before it loanable
     /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
     pub previous_issue_loanable: bool,
+    /// Whether renewing a subscription adds a purchase suggestion for the library
+    /// (docs/specs/serials/renewal-and-expiry.md, item 10; Koha:
+    /// `RenewSerialAddsSuggestion`).
+    pub renewal_adds_suggestion: bool,
+    /// Whether staff and patrons see routing lists (docs/specs/serials/routing-lists.md,
+    /// item 7; Koha: `RoutingSerials`).
+    pub routing_lists: bool,
     /// How many latest issues the staff and OPAC records show
     /// (docs/specs/serials/history-and-alerts.md, item 5).
     pub issue_counts: elzevir_domain::serial::history::IssueCounts,
@@ -237,6 +256,12 @@ pub struct WebConfig {
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
+    /// How acquisitions sum and round prices (docs/specs/acquisitions/budgets.md, item 19;
+    /// Koha: `CalculateFundValuesIncludingTax`, `OrderPriceRounding`).
+    pub fund_values: elzevir_domain::acquisitions::totals::FundValues,
+    /// When the Items of a basket that names no moment are made
+    /// (docs/specs/acquisitions/orders.md, item 3; Koha: `AcqCreateItem`).
+    pub items_made: elzevir_domain::acquisitions::basket::ItemsMade,
     /// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
     /// item 27; Koha: `BorrowerRenewalPeriodBase`).
     pub enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
@@ -277,9 +302,13 @@ impl Default for WebConfig {
             on_site_checkouts: false,
             carry_notes: true,
             previous_issue_loanable: false,
+            renewal_adds_suggestion: false,
+            routing_lists: true,
             issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
+            fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
+            items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             list_sharing: None,
@@ -295,6 +324,7 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    capture_settings: Option<Arc<ai_settings::Admin>>,
     photos: Option<Arc<capture_station::Photos>>,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
@@ -318,6 +348,10 @@ pub struct AppState {
     budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
     /// The vendor registry (docs/specs/acquisitions/vendors.md).
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
+    /// The baskets of orders (docs/specs/acquisitions/orders.md).
+    baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
+    /// The lines of the baskets (docs/specs/acquisitions/orders.md, items 10 to 18).
+    order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
     library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
     /// Patrons' own lists (docs/specs/opac/lists.md, items 15 to 20).
@@ -363,6 +397,8 @@ pub struct AppState {
     subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
     /// Patrons' requests for alerts of new issues (history-and-alerts.md, items 18 to 25).
     serial_alerts: Option<Arc<dyn elzevir_app::serial_alerts::SerialAlerts>>,
+    /// Subscriptions' routing lists (routing-lists.md, items 1 to 10).
+    routing_lists: Option<Arc<dyn elzevir_app::routing_lists::RoutingLists>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -414,6 +450,7 @@ impl AppState {
     ) -> Self {
         Self {
             imports: None,
+            capture_settings: None,
             photos: None,
             capture_writer: None,
             repository: None,
@@ -433,6 +470,8 @@ impl AppState {
             currencies: None,
             budgets: None,
             vendors: None,
+            baskets: None,
+            order_lines: None,
             library_lists: None,
             patron_lists: None,
             print_settings: None,
@@ -455,6 +494,7 @@ impl AppState {
             serial_issues: None,
             subscription_index: None,
             serial_alerts: None,
+            routing_lists: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -729,6 +769,25 @@ impl AppState {
         self
     }
 
+    /// Connects the baskets of orders (docs/specs/acquisitions/orders.md). Without it, or
+    /// without the vendor registry, their pages answer 404.
+    #[must_use]
+    pub fn with_baskets(mut self, baskets: Arc<dyn elzevir_app::baskets::Baskets>) -> Self {
+        self.baskets = Some(baskets);
+        self
+    }
+
+    /// Connects the lines of the baskets (docs/specs/acquisitions/orders.md, items 10 to
+    /// 18). Without it, the baskets' pages list no lines and the line pages answer 404.
+    #[must_use]
+    pub fn with_order_lines(
+        mut self,
+        order_lines: Arc<dyn elzevir_app::order_lines::OrderLines>,
+    ) -> Self {
+        self.order_lines = Some(order_lines);
+        self
+    }
+
     /// Connects the library's lists (docs/specs/opac/lists.md). Without it their pages
     /// answer 404.
     #[must_use]
@@ -870,11 +929,13 @@ impl AppState {
             + elzevir_app::serial_issues::SerialIssues
             + elzevir_app::serial_claims::SerialClaims
             + elzevir_app::serial_alerts::SerialAlerts
+            + elzevir_app::routing_lists::RoutingLists
             + 'static,
     {
         self.subscriptions = Some(Arc::clone(&store) as _);
         self.serial_claims = Some(Arc::clone(&store) as _);
         self.serial_alerts = Some(Arc::clone(&store) as _);
+        self.routing_lists = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
         self
@@ -1106,11 +1167,12 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .with_state(state)
 }
 
-/// The staff signing in and out (docs/specs/operations/access-addresses.md).
+/// Staff session endpoints and the help bound to the current session.
 fn staff_session_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
+        .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
 }
 
 /// The patron's side of the OPAC and the staff setting their password
@@ -1262,11 +1324,12 @@ fn appearance_routes() -> Router<AppState> {
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
     use serials::{
-        claims, frequencies, history, issue_actions, issues, patterns, receive, subscription_form,
-        subscription_page, subscriptions,
+        claims, expiry, frequencies, history, issue_actions, issues, patterns, receive, renewal,
+        subscription_form, subscription_page, subscriptions,
     };
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
+        .route(expiry::WORKLIST, get(expiry::worklist).post(expiry::renew))
         .route(
             "/equipe/periodicos/reclamacoes",
             get(claims::page).post(claims::claim),
@@ -1298,6 +1361,18 @@ fn serial_routes() -> Router<AppState> {
         .route(
             "/equipe/periodicos/assinaturas/{id}/historico",
             get(history::form).post(history::save),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/renovar",
+            get(renewal::form).post(renewal::save),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/encerrar",
+            post(renewal::close),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/reabrir",
+            post(renewal::reopen),
         )
         .route(
             "/equipe/acervo/instancia/{id}/assinaturas",
@@ -1349,6 +1424,8 @@ fn serial_routes() -> Router<AppState> {
         .merge(serials::opac_alerts::routes())
         // Staff remove a patron's request (history-and-alerts.md, item 22).
         .merge(serials::staff_alerts::routes())
+        // A subscription's routing list (routing-lists.md, items 8 to 10).
+        .merge(serials::routing::routes())
 }
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
@@ -1361,6 +1438,10 @@ fn suggestion_routes() -> Router<AppState> {
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
         .route(
+            payment_methods::PAGE,
+            get(payment_methods::show).post(payment_methods::change),
+        )
+        .route(
             "/equipe/aquisicao/fornecedores/novo",
             get(vendors::new).post(vendors::add),
         )
@@ -1371,6 +1452,39 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/fornecedores/{id}/apagar",
             post(vendors::delete),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/contratos",
+            get(vendor_contracts::show).post(vendor_contracts::change),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/cestas",
+            get(baskets::list),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/cestas/nova",
+            get(baskets::new).post(baskets::add),
+        )
+        .route("/equipe/aquisicao/cestas", get(baskets::home))
+        .route(
+            "/equipe/aquisicao/cestas/{id}",
+            get(baskets::show).post(baskets::save),
+        )
+        .route(
+            "/equipe/aquisicao/cestas/{id}/usuarios",
+            post(baskets::users),
+        )
+        .route(
+            "/equipe/aquisicao/cestas/{id}/linhas/nova",
+            get(order_line_pages::new).post(order_line_pages::add),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/{id}",
+            get(order_line_pages::show).post(order_line_pages::save),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/{id}/remover",
+            post(order_line_pages::remove),
         )
         .route(
             "/equipe/aquisicao/orcamentos",
@@ -1602,6 +1716,12 @@ fn static_routes() -> Router<AppState> {
 /// Administration: memory report, registries, staff profiles, circulation rules and calendars.
 fn admin_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/admin/ia",
+            get(ai_settings::page)
+                .post(ai_settings::save)
+                .layer(axum::extract::DefaultBodyLimit::max(1024)),
+        )
         .merge(serial_routes())
         .route("/equipe/admin/memory", get(staff::memory))
         .route(

@@ -216,6 +216,10 @@ pub(crate) fn delete(
     if tree(connection, before.budget)?.has_children(id) {
         return Err(refused(FundRefusal::HasChildren));
     }
+    let lines = crate::order_lines::lines_of_fund(connection, id).map_err(storage)?;
+    if lines > 0 {
+        return Err(refused(BudgetChangeRefusal::FundHasLines { lines }));
+    }
     connection
         .execute("DELETE FROM funds WHERE id = ?1", [id.0])
         .map_err(storage)?;
@@ -354,6 +358,47 @@ pub(crate) fn may_name(
     id: FundId,
     actor: StaffId,
 ) -> Result<Option<bool>, rusqlite::Error> {
+    may_use_with(
+        connection,
+        id,
+        actor,
+        &[Permission::AllFunds, Permission::Funds, Permission::Budgets],
+    )
+}
+
+/// Whether the staff member `actor` may order from the fund `id`: they hold an
+/// acquisitions permission, ordering ones included, and may use the fund, without a desk
+/// (orders.md, item 11); `None` when no fund has `id`.
+///
+/// Koha: `C4::Budgets::CanUserUseBudget`, which any acquisitions permission passes to the
+/// fund's own rule.
+pub(crate) fn may_order_from(
+    connection: &Connection,
+    id: FundId,
+    actor: StaffId,
+) -> Result<Option<bool>, rusqlite::Error> {
+    may_use_with(
+        connection,
+        id,
+        actor,
+        &[
+            Permission::AllFunds,
+            Permission::Funds,
+            Permission::Budgets,
+            Permission::Orders,
+            Permission::AllOrders,
+        ],
+    )
+}
+
+/// Whether `actor`, holding one of `gate`, may use the fund `id`; `None` when no fund has
+/// `id`.
+fn may_use_with(
+    connection: &Connection,
+    id: FundId,
+    actor: StaffId,
+    gate: &[Permission],
+) -> Result<Option<bool>, rusqlite::Error> {
     let found = connection
         .query_row(
             "SELECT access, owner_id, branch_id FROM funds WHERE id = ?1",
@@ -380,7 +425,11 @@ pub(crate) fn may_name(
     };
     let all_funds = held(Permission::AllFunds.as_str())?;
     let edits_funds = held(Permission::Funds.as_str())?;
-    if !(all_funds || edits_funds || held(Permission::Budgets.as_str())?) {
+    let mut gated = false;
+    for permission in gate {
+        gated = gated || held(permission.as_str())?;
+    }
+    if !gated {
         return Ok(Some(false));
     }
     let users = users_of(connection, id)?;

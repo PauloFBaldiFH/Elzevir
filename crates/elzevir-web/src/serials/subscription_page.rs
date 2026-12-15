@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::CodeLists;
@@ -25,7 +25,7 @@ use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, Subscript
 use super::frequencies::{frequency_name, rule_text};
 use super::patterns::{pattern_name, today};
 use super::subscriptions::{DELETED, LIST, Ports, expected_issue, number_of, open, state_chip};
-use super::{history, issues};
+use super::{history, issues, renewal};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -39,7 +39,7 @@ const PREVIEW_ROWS: usize = 12;
 pub(super) struct Read {
     pub(super) line: SubscriptionLine,
     pub(super) codes: CodeLists,
-    frequency: Option<Frequency>,
+    pub(super) frequency: Option<Frequency>,
     pub(super) pattern: Option<Pattern>,
     /// The vendor the subscription names, when the registry is there to read it.
     vendor: Option<StoredVendor>,
@@ -182,7 +182,7 @@ fn count(value: impl Into<u64>) -> [(&'static str, u64); 1] {
     [("count", value.into())]
 }
 
-fn length_text(t: &I18n, length: Option<Length>) -> String {
+pub(super) fn length_text(t: &I18n, length: Option<Length>) -> String {
     match length {
         Some(Length::Issues(issues)) => {
             t.get_numbers("subscription-page-length-issues", &count(issues.get()))
@@ -271,6 +271,14 @@ fn prediction(t: &I18n, read: &Read) -> Vec<SubscriptionFact> {
         fact(t, "subscription-page-end", end_text(t, subscription)),
         fact(
             t,
+            "subscription-page-renewed",
+            subscription.renewed_on.map_or_else(
+                || t.get("subscription-page-never-renewed"),
+                |day| shown(t, day),
+            ),
+        ),
+        fact(
+            t,
             "subscription-page-grace",
             t.get_numbers("subscription-page-grace-days", &count(terms.grace_days)),
         ),
@@ -348,11 +356,20 @@ fn preview(t: &I18n, read: &Read, passed: usize) -> (Vec<SubscriptionIssue>, Opt
     (shown_issues, more)
 }
 
+/// The page's query string.
+#[derive(Deserialize)]
+pub(crate) struct PageParams {
+    /// What the last change did: renewed, closed or reopened (renewal-and-expiry.md,
+    /// item 15).
+    feito: Option<String>,
+}
+
 /// `GET /equipe/periodicos/assinaturas/{id}` (item 24).
 pub(crate) async fn page(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(params): Query<PageParams>,
 ) -> Response {
     let (session, ports) = match open(&state, &headers) {
         Ok(opened) => opened,
@@ -361,16 +378,32 @@ pub(crate) async fn page(
     let Ok(id) = id.parse().map(SubscriptionId) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    shown_page(&state, &session, ports, id, None).await
+    let done = renewal::done_text(&state.inner.i18n, params.feito.as_deref());
+    shown_page(&state, &session, ports, id, (None, done)).await
 }
 
-/// The page of subscription `id`, with why deleting it was refused, if it was.
+/// The page of subscription `id` with why a change was refused, for staff who may see
+/// it (renewal-and-expiry.md, item 15).
+pub(super) async fn refused_page(
+    state: &AppState,
+    session: &ActiveSession,
+    id: SubscriptionId,
+    message: String,
+) -> Response {
+    let Some(ports) = super::subscriptions::ports(state) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    shown_page(state, session, ports, id, (Some(message), None)).await
+}
+
+/// The page of subscription `id`, with why a change was refused and what the last one
+/// did, if anything.
 async fn shown_page(
     state: &AppState,
     session: &ActiveSession,
     ports: Ports,
     id: SubscriptionId,
-    refused: Option<String>,
+    (refused, done): (Option<String>, Option<String>),
 ) -> Response {
     let issues_port = Arc::clone(&ports.issues);
     let subscriptions = Arc::clone(&ports.subscriptions);
@@ -408,6 +441,9 @@ async fn shown_page(
         .count();
     let (issues, more) = preview(t, &found, passed);
     let alerts = super::staff_alerts::subscription_block(state, session, subscription).await;
+    let routing = super::routing::subscription_link(state, session, id).await;
+    let rule = found.frequency.as_ref().map(|frequency| frequency.rule);
+    let expiry = renewal::warning(t, session, subscription, rule, &all_issues);
     let code = if refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -452,6 +488,11 @@ async fn shown_page(
             .can(Permission::EditSubscriptions)
             .then(|| history::history_url(id)),
         alerts,
+        done,
+        expiry,
+        renew_url: renewal::renew_link(session, subscription),
+        close: renewal::close_button(session, subscription),
+        routing,
     });
     (code, body).into_response()
 }
@@ -509,7 +550,7 @@ pub(crate) async fn delete(
         }
         Ok(Err(SubscriptionsError::Refused(refusal))) => {
             let message = refusal_text(&state.inner.i18n, refusal);
-            shown_page(&state, &session, ports, id, Some(message)).await
+            shown_page(&state, &session, ports, id, (Some(message), None)).await
         }
         Ok(Err(SubscriptionsError::Busy)) => {
             (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response()

@@ -20,11 +20,13 @@ use crate::rdf::HeldItem;
 
 mod deposit;
 mod holdings;
+mod holdings_import;
 
 pub use deposit::{Addressed, deposit_of_page};
 use deposit::{DepositLocator, locator, place};
 pub use holdings::HoldingsSummary;
 use holdings::place_holdings;
+pub use holdings_import::{RecordedSummary, recorded_summaries, remove_summaries};
 
 /// One stored record, as the model holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]

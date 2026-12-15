@@ -7,8 +7,9 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::reports::catalog::{BRANCH_CIRCULATION_MEASURES, CountMeasure, PATRON_MEASURES};
 use elzevir_app::reports::{
-    CirculationLine, CollectionLine, PatronsLine, Period, ReportError, ReportReader,
+    CirculationLine, CollectionLine, PatronGroup, PatronsLine, Period, ReportError, ReportReader,
 };
 use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
 use jiff::ToSpan;
@@ -268,7 +269,7 @@ async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, Repo
 
 /// Rank the full set of grouped counts. The synthetic total is added later and cannot
 /// become a category, even when a real branch happens to share its display name.
-pub(super) fn chart(
+fn chart(
     t: &I18n,
     measure: &str,
     rows: &[Vec<String>],
@@ -312,57 +313,21 @@ fn headers(t: &I18n, keys: &[&str]) -> Vec<String> {
 }
 
 fn circulation_table(t: &I18n, lines: &[CirculationLine]) -> ReportTable {
-    let mut rows: Vec<Vec<String>> = lines
-        .iter()
-        .map(|line| {
+    grouped_counts(
+        t,
+        lines,
+        &BRANCH_CIRCULATION_MEASURES,
+        &["reports-branch", "reports-category"],
+        |line| {
             vec![
                 line.branch.clone(),
                 line.category
                     .clone()
                     .unwrap_or_else(|| t.get("reports-no-category")),
-                line.checkouts.to_string(),
-                line.returns.to_string(),
-                line.local_uses.to_string(),
             ]
-        })
-        .collect();
-    let charts = vec![
-        chart(
-            t,
-            "reports-checkouts",
-            &rows,
-            lines.iter().map(|l| l.checkouts),
-        ),
-        chart(t, "reports-returns", &rows, lines.iter().map(|l| l.returns)),
-        chart(
-            t,
-            "reports-local-uses",
-            &rows,
-            lines.iter().map(|l| l.local_uses),
-        ),
-    ];
-    let sum = |pick: fn(&CirculationLine) -> u64| lines.iter().map(pick).sum::<u64>();
-    rows.push(vec![
-        t.get("reports-total"),
-        String::new(),
-        sum(|line| line.checkouts).to_string(),
-        sum(|line| line.returns).to_string(),
-        sum(|line| line.local_uses).to_string(),
-    ]);
-    ReportTable {
-        charts,
-        headers: headers(
-            t,
-            &[
-                "reports-branch",
-                "reports-category",
-                "reports-checkouts",
-                "reports-returns",
-                "reports-local-uses",
-            ],
-        ),
-        rows,
-    }
+        },
+        None,
+    )
 }
 
 fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
@@ -400,47 +365,62 @@ fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
     }
 }
 
-fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
-    let mut rows: Vec<Vec<String>> = lines
+pub(super) fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
+    let dimensions = if lines
+        .first()
+        .is_some_and(|line| matches!(line.group, PatronGroup::Home(_)))
+    {
+        &["reports-branch"][..]
+    } else {
+        &["reports-branch", "reports-category"][..]
+    };
+    grouped_counts(
+        t,
+        lines,
+        &PATRON_MEASURES,
+        dimensions,
+        |line| match &line.group {
+            PatronGroup::Category(category) => vec![line.branch.clone(), category.clone()],
+            PatronGroup::Home(_) => vec![line.branch.clone()],
+        },
+        None,
+    )
+}
+
+/// Render the same measures in the table, charts, totals and CSV.
+pub(super) fn grouped_counts<Row>(
+    t: &I18n,
+    groups: &[Row],
+    measures: &[CountMeasure<Row>],
+    dimensions: &[&str],
+    labels: impl Fn(&Row) -> Vec<String>,
+    total_detail: Option<String>,
+) -> ReportTable {
+    let rows: Vec<_> = groups.iter().map(labels).collect();
+    // Rank before appending measures so a count can never become part of a label.
+    let charts = measures
         .iter()
-        .map(|line| {
-            vec![
-                line.branch.clone(),
-                line.category.clone(),
-                line.patrons.to_string(),
-                line.active.to_string(),
-            ]
-        })
+        .map(|measure| chart(t, measure.label, &rows, groups.iter().map(measure.value)))
         .collect();
-    let charts = vec![
-        chart(
-            t,
-            "reports-patron-count",
-            &rows,
-            lines.iter().map(|l| l.patrons),
-        ),
-        chart(t, "reports-active", &rows, lines.iter().map(|l| l.active)),
-    ];
-    let sum = |pick: fn(&PatronsLine) -> u64| lines.iter().map(pick).sum::<u64>();
-    rows.push(vec![
-        t.get("reports-total"),
-        String::new(),
-        sum(|line| line.patrons).to_string(),
-        sum(|line| line.active).to_string(),
-    ]);
-    ReportTable {
-        charts,
-        headers: headers(
-            t,
-            &[
-                "reports-branch",
-                "reports-category",
-                "reports-patron-count",
-                "reports-active",
-            ],
-        ),
+    let mut table = ReportTable {
+        headers: headers(t, dimensions),
         rows,
+        charts,
+    };
+    let mut total = vec![t.get("reports-total")];
+    if dimensions.len() > 1 {
+        total.push(total_detail.unwrap_or_default());
     }
+    for measure in measures {
+        table.headers.push(t.get(measure.label));
+        let counts = groups.iter().map(measure.value);
+        total.push(counts.clone().sum::<u64>().to_string());
+        for (row, count) in table.rows.iter_mut().zip(counts) {
+            row.push(count.to_string());
+        }
+    }
+    table.rows.push(total);
+    table
 }
 
 /// The link to the same report as CSV.
@@ -481,8 +461,11 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
     let name = match report {
         "circulacao" => "circulacao",
         "circulacao-diaria" => "circulacao-diaria",
+        "circulacao-unidades" => "circulacao-unidades",
         "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
+        "pedidos-por-fundo" => "pedidos-por-fundo",
+        "leitores-unidades" => "leitores-unidades",
         _ => "leitores",
     };
     (
@@ -513,7 +496,7 @@ mod tests {
                 } else {
                     format!("Branch {count}")
                 },
-                category: "Adults".into(),
+                group: PatronGroup::Category("Adults".into()),
                 patrons: count,
                 active: 1,
             })

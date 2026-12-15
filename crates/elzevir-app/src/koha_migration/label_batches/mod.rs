@@ -101,75 +101,133 @@ fn utc(value: Option<String>) -> Option<i64> {
     Some(at.to_zoned(TimeZone::UTC).ok()?.timestamp().as_second())
 }
 
+/// One Koha batch of one creator, its rows in `label_id` order (items 67 and 68, and
+/// patron-cards.md, item 47).
+pub(super) struct Grouped {
+    /// `batch_id`, Koha's number.
+    pub(super) koha_id: u64,
+    /// The description of the batch's last row, cut to [`MAX_DESCRIPTION`] characters.
+    pub(super) description: Option<String>,
+    /// The earliest `timestamp` of the batch's rows.
+    pub(super) created_at: Option<i64>,
+    /// The latest `timestamp` of the batch's rows.
+    pub(super) changed_at: Option<i64>,
+    /// The number of each entry in the creator's column, in `label_id` order.
+    pub(super) numbers: Vec<u64>,
+    /// The rows with no number there.
+    pub(super) numberless: usize,
+}
+
+/// What grouping the rows of one creator counted.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Grouping {
+    /// The creator's rows grouped.
+    pub(super) entries: usize,
+    /// Descriptions cut to [`MAX_DESCRIPTION`] characters.
+    pub(super) descriptions_cut: usize,
+    /// The creator's rows with no `label_id` or `batch_id`.
+    pub(super) rows_left: usize,
+    /// The rows of the other creator.
+    pub(super) other_rows: usize,
+}
+
 /// The description fitted to the batch rules; cut ones are counted.
-fn fitted(description: Option<String>, read: &mut LabelBatchesRead) -> Option<String> {
+fn fitted(description: Option<String>, counts: &mut Grouping) -> Option<String> {
     let description = description?;
     if description.chars().count() > MAX_DESCRIPTION {
-        read.descriptions_cut += 1;
+        counts.descriptions_cut += 1;
         let cut: String = description.chars().take(MAX_DESCRIPTION).collect();
         return Some(cut.trim_end().to_owned());
     }
     Some(description)
 }
 
-/// Reads the `Labels` rows of `creator_batches` into the plan, by Koha number.
-pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+/// The `creator` rows of `creator_batches` grouped by batch, each batch's numbers read
+/// from `column` (`item_number` or `borrower_number`). Koha's `creator` defaults to
+/// `Labels`.
+pub(super) fn grouped(
+    tables: &BTreeMap<Table, Vec<Row>>,
+    creator: &str,
+    column: &str,
+) -> (Vec<Grouped>, Grouping) {
     let rows = tables
         .get(&Table::LabelBatches)
         .map_or(&[][..], Vec::as_slice);
-    let mut read = LabelBatchesRead::default();
+    let mut counts = Grouping::default();
     let mut ordered: Vec<(u64, u64, &Row)> = Vec::with_capacity(rows.len());
     for row in rows {
-        // Koha's column defaults to `Labels`.
-        if text(row, "creator").is_some_and(|creator| creator != "Labels") {
-            read.card_rows += 1;
+        let own = text(row, "creator").map_or(creator == "Labels", |each| each == creator);
+        if !own {
+            counts.other_rows += 1;
             continue;
         }
         let label = number(text(row, "label_id").as_deref());
         let batch = number(text(row, "batch_id").as_deref());
         match (label, batch) {
             (Some(label), Some(batch)) => ordered.push((batch, label, row)),
-            _ => read.rows_left += 1,
+            _ => counts.rows_left += 1,
         }
     }
     ordered.sort_by_key(|(batch, label, _)| (*batch, *label));
-    let mut batches: Vec<KohaLabelBatch> = Vec::new();
+    let mut batches: Vec<Grouped> = Vec::new();
     let mut last_description = None;
     for (koha_id, _, row) in ordered {
         if batches.last().is_none_or(|batch| batch.koha_id != koha_id) {
             if let Some(batch) = batches.last_mut() {
-                batch.description = fitted(last_description.take(), &mut read);
+                batch.description = fitted(last_description.take(), &mut counts);
             }
-            batches.push(KohaLabelBatch {
+            batches.push(Grouped {
                 koha_id,
                 description: None,
                 created_at: None,
                 changed_at: None,
-                items: Vec::new(),
+                numbers: Vec::new(),
                 numberless: 0,
             });
         }
         let Some(batch) = batches.last_mut() else {
             continue;
         };
-        read.entries += 1;
+        counts.entries += 1;
         last_description = text(row, "description");
         if let Some(at) = utc(text(row, "timestamp")) {
             batch.created_at = Some(batch.created_at.map_or(at, |first| first.min(at)));
             batch.changed_at = Some(batch.changed_at.map_or(at, |last| last.max(at)));
         }
-        match number(text(row, "item_number").as_deref()) {
-            Some(item) => batch.items.push(item),
+        match number(text(row, column).as_deref()) {
+            Some(each) => batch.numbers.push(each),
             None => batch.numberless += 1,
         }
     }
     if let Some(batch) = batches.last_mut() {
-        batch.description = fitted(last_description, &mut read);
+        batch.description = fitted(last_description, &mut counts);
     }
-    read.batches = batches.len();
-    read.numberless = batches.iter().map(|batch| batch.numberless).sum();
+    (batches, counts)
+}
+
+/// Reads the `Labels` rows of `creator_batches` into the plan, by Koha number.
+pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    let (grouped, counts) = grouped(tables, "Labels", "item_number");
+    let batches: Vec<KohaLabelBatch> = grouped
+        .into_iter()
+        .map(|batch| KohaLabelBatch {
+            koha_id: batch.koha_id,
+            description: batch.description,
+            created_at: batch.created_at,
+            changed_at: batch.changed_at,
+            items: batch.numbers,
+            numberless: batch.numberless,
+        })
+        .collect();
+    plan.label_batches_read = LabelBatchesRead {
+        batches: batches.len(),
+        entries: counts.entries,
+        numberless: batches.iter().map(|batch| batch.numberless).sum(),
+        descriptions_cut: counts.descriptions_cut,
+        rows_left: counts.rows_left,
+        card_rows: counts.other_rows,
+    };
     plan.label_batches = batches;
-    plan.label_batches_read = read;
 }
 
 #[cfg(test)]

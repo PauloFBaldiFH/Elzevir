@@ -34,17 +34,24 @@ pub(super) fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr
     assert_status(&get(cir, "?day=invalid"), 400);
 }
 
-#[test]
-fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
-    let data = tempfile::tempdir().unwrap();
-    library(data.path());
-    stock(data.path());
-    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+fn studio_library(data: &std::path::Path) -> rusqlite::Connection {
+    library(data);
+    stock(data);
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     db.execute_batch(
         "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login IN ('cir','cat');
          INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
-         INSERT INTO report_branch_grants SELECT id,1 FROM staff_accounts WHERE login='cir';
-         INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at,category_id)
+         INSERT INTO report_branch_grants SELECT id,1 FROM staff_accounts WHERE login='cir';",
+    ).unwrap();
+    db
+}
+
+#[test]
+fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at,category_id)
          VALUES (1,2,'2026-03-02','2026-03-09',0,1,'2026-03-09T23:59:00-03:00',1);",
     ).unwrap();
     let (_server, address) = start(data.path());
@@ -66,6 +73,14 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
             &format!("csrf={csrf}&branch={branch}&from=2026-03-02&to={end}&format={format}"),
         )
     };
+    let forged = request(
+        address,
+        "POST",
+        path,
+        &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}&branch=assigned&from=2026-03-02&to=2026-03-09&format=csv"),
+    );
+    assert_status(&forged, 422);
     let export = || post(1, "2026-03-09", "csv", token);
     let categories = || post(1, "2026-03-09", "csv&grouping=category", token);
     assert_status(&post(1, "2026-03-09", "csv&grouping=patron", token), 422);
@@ -107,4 +122,337 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
     assert_status(&categories(), 403);
     assert_status(&post(1, "2026-03-09", "html", token), 403);
     assert!(!get(&cir).contains("name=\"branch\""));
+}
+
+#[test]
+fn studio_patron_totals_require_the_home_branch_and_only_export_counts() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch("UPDATE patrons SET last_issued_on='2026-03-02';")
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio/leitores";
+    let get = |cookie: &str| request(address, "GET", path, cookie, "");
+    assert_status(&get(""), 303);
+    assert_status(&get(&sign_in(address, "cat")), 403);
+    let cir = sign_in(address, "cir");
+    let form = get(&cir);
+    assert_status(&form, 200);
+    assert!(form.contains("Biblioteca Central") && !form.contains(">Anexo<"));
+    assert!(!form.contains(r#"name="to""#));
+    let token = csrf(&form);
+    let post = |branch: &str, since: &str, format: &str, csrf: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={csrf}&branch={branch}&from={since}&format={format}"),
+        )
+    };
+    let export = || post("1", "2026-03-02", "csv", token);
+    assert_status(&post("2", "2026-03-02", "csv", token), 403);
+    assert_status(&post("1", "2026-03-02", "html", "wrong"), 403);
+    assert_status(&post("1", "2026-02-29", "csv", token), 422);
+    assert_status(&post("1", "2026-03-02", "csv&to=2026-03-03", token), 422);
+    let csv = export();
+    assert_status(&csv, 200);
+    assert!(csv.contains("cache-control: no-store") && csv.contains("relatorio-leitores.csv"));
+    assert!(csv.ends_with("Biblioteca Central,Estudante,1,1\r\nTotal,,1,1\r\n"));
+    for value in ["Silva", "000123", "ana@example.org", "2026-03-02"] {
+        assert!(!csv.contains(value));
+    }
+    let compare = || post("assigned", "2026-03-02", "csv", token);
+    let one = compare();
+    assert_status(&one, 200);
+    assert!(one.ends_with("Biblioteca Central,1,1\r\nTotal,1,1\r\n"));
+    assert!(!one.contains("Anexo") && !one.contains("Estudante"));
+    db.execute(
+        "INSERT INTO report_branch_grants SELECT id,2 FROM staff_accounts WHERE login='cir'",
+        [],
+    )
+    .unwrap();
+    let comparison = compare();
+    assert_status(&comparison, 200);
+    assert!(comparison.contains("relatorio-leitores-unidades.csv"));
+    assert!(comparison.ends_with("Anexo,0,0\r\nBiblioteca Central,1,1\r\nTotal,1,1\r\n"));
+    let page = post("assigned", "2026-03-02", "html", token);
+    assert_status(&page, 200);
+    assert!(page.contains(r#"value="assigned" selected"#));
+    assert!(page.contains("<td>Anexo</td><td>0</td><td>0</td>"));
+    db.execute("DELETE FROM report_branch_grants WHERE branch_id=2", [])
+        .unwrap();
+    assert!(!compare().contains("Anexo"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&export(), 403);
+    assert_status(&compare(), 403);
+    let html = post("1", "2026-03-03", "html", token);
+    assert_status(&html, 200);
+    assert!(html.contains("<td>Biblioteca Central</td><td>Estudante</td><td>1</td><td>0</td>"));
+    db.execute_batch("INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='cir';
+                      DELETE FROM report_branch_grants;").unwrap();
+    assert_status(&export(), 403);
+    assert_status(&compare(), 403);
+    assert_status(&post("1", "2026-03-02", "html", token), 403);
+    assert!(!get(&cir).contains("name=\"branch\""));
+}
+
+#[test]
+fn circulation_comparison_rechecks_every_desk_and_exports_only_branch_counts() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO returned_loans(item_id,branch_id,issued_at,due,on_site,return_branch_id,returned_at)
+         VALUES (1,2,'2026-03-02','2026-03-09',0,1,'2026-03-09T23:59:00-03:00');
+         INSERT INTO local_uses(item_id,branch_id,used_at)
+         VALUES (1,1,'2026-03-02'),(1,1,'2026-03-02'),(1,2,'2026-03-09');",
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio/circulacao-por-unidade";
+    let get = |cookie: &str| request(address, "GET", path, cookie, "");
+    assert_status(&get(""), 303);
+    assert_status(&get(&sign_in(address, "cat")), 403);
+    let cir = sign_in(address, "cir");
+    let form = get(&cir);
+    assert_status(&form, 200);
+    assert!(form.contains(r#"name="branch" value="assigned""#));
+    assert!(!form.contains("name=\"grouping\""));
+    let token = csrf(&form);
+    let post = |branch: &str, end: &str, format: &str, csrf: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={csrf}&branch={branch}&from=2026-03-02&to={end}&format={format}"),
+        )
+    };
+    let export = || post("assigned", "2026-03-09", "csv", token);
+    assert_status(&post("2", "2026-03-09", "csv", token), 422);
+    assert_status(
+        &post("assigned", "2026-03-09", "csv&grouping=day", token),
+        422,
+    );
+    assert_status(&post("assigned", "2026-03-09", "csv", "wrong"), 403);
+    for end in ["invalid", "2026-03-01", "2027-03-03"] {
+        assert_status(&post("assigned", end, "csv", token), 422);
+    }
+    let one = export();
+    assert_status(&one, 200);
+    assert!(one.ends_with("Biblioteca Central,0,1,2\r\nTotal,0,1,2\r\n"));
+    assert!(!one.contains("Anexo") && !one.contains("23:59") && !one.contains("Silva"));
+    db.execute(
+        "INSERT INTO report_branch_grants SELECT id,2 FROM staff_accounts WHERE login='cir'",
+        [],
+    )
+    .unwrap();
+    let both = export();
+    assert_status(&both, 200);
+    assert!(
+        both.contains("relatorio-circulacao-unidades.csv")
+            && both.contains("cache-control: no-store")
+    );
+    assert!(both.ends_with("Anexo,1,0,1\r\nBiblioteca Central,0,1,2\r\nTotal,1,1,3\r\n"));
+    db.execute("DELETE FROM report_branch_grants WHERE branch_id=2", [])
+        .unwrap();
+    assert!(!export().contains("Anexo"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&export(), 403);
+    let html = post("assigned", "2026-03-09", "html", token);
+    assert_status(&html, 200);
+    assert!(html.contains("<td>Biblioteca Central</td><td>0</td><td>1</td><td>2</td>"));
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    assert_status(&post("assigned", "2026-03-09", "html", token), 403);
+    assert!(!get(&cir).contains("name=\"branch\""));
+}
+
+#[test]
+fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO local_uses(item_id,branch_id,used_at)
+         VALUES (1,1,'2026-03-02'),(1,1,'2026-03-03'),(1,2,'2026-03-02');
+         INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login='cir';"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let template = "/modelo?template=circulation";
+    let cir = sign_in(address, "cir");
+    let get = |cookie: &str, suffix: &str| {
+        request(address, "GET", &format!("{path}{suffix}"), cookie, "")
+    };
+    assert_status(&get(&sign_in(address, "cat"), template), 403);
+    assert!(get(&cir, "/modelos").contains(template));
+    let form = get(&cir, template);
+    assert_status(&form, 200);
+    assert!(form.contains(r#"data-source-version="101""#));
+    assert!(form.contains(r#"name="from""#) && form.contains(r#"name="to""#));
+    for action in ["sql", "browse", "count", "full_csv", "to_sql"] {
+        assert!(!form.contains(&format!(r#"value="{action}""#)));
+    }
+    let token = csrf(&form);
+    let blocks = r#"{"version":101,"columns":["local_uses","branch_name"],"filter":{"greater":"local_uses"}}"#;
+    let post = |definition: &str, end: &str, format: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!(
+                "csrf={token}&name=DeskTotals&mode=blocks&definition={definition}&value=0&from=2026-03-02&to={end}&format={format}"
+            ),
+        )
+    };
+    let run = |format: &str| post(blocks, "2026-03-02", format);
+    let html = run("html");
+    assert_status(&html, 200);
+    assert!(html.contains("<td>1</td><td>Biblioteca Central</td>"));
+    assert!(!html.contains("Anexo") && !html.contains("studio-generated-sql"));
+    let json = post(blocks, "2026-03-03", "json");
+    assert_status(&json, 200);
+    assert!(json.contains("circulation-preview.json") && json.contains("cache-control: no-store"));
+    assert!(json.contains(r#""rows":[[2,"Biblioteca Central"]]"#));
+    assert_status(&post(blocks, "2027-03-03", "html"), 422);
+    assert_status(&post(blocks, "", "html"), 422);
+    assert_status(
+        &post(
+            &blocks.replace("branch_name", "item_id"),
+            "2026-03-02",
+            "save",
+        ),
+        422,
+    );
+    for action in ["browse", "count", "full_csv"] {
+        assert_status(&run(action), 422);
+    }
+    assert_status(&run("to_sql"), 403);
+    assert_status(&run("save"), 303);
+    assert_status(&run("save&id=1&revision=1"), 303);
+    let inventory = r#"{"version":1,"columns":["item_id"]}"#;
+    assert_status(&post(inventory, "2026-03-02", "save&id=1&revision=2"), 409);
+    assert!(get(&cir, "").contains("DeskTotals"));
+    assert!(get(&cir, "?id=1").contains(r#"data-source-version="101""#));
+    let file = get(&cir, "/1/definicao");
+    assert_status(&file, 200);
+    assert!(
+        file.contains(blocks)
+            && !file.contains("Biblioteca Central")
+            && !file.contains("2026-03-02")
+    );
+    db.execute("UPDATE report_branch_grants SET branch_id=2", [])
+        .unwrap();
+    let moved = run("csv");
+    assert!(moved.contains("1,Anexo") && !moved.contains("Biblioteca Central"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&run("json"), 403);
+    assert_status(&run("html"), 200);
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    assert_status(&run("html"), 403);
+    assert_status(&run("save&id=1&revision=2"), 403);
+    assert_status(&get(&cir, template), 403);
+    assert!(!get(&cir, "/modelos").contains(template));
+    assert!(!get(&cir, "").contains("DeskTotals"));
+    for suffix in ["?id=1", "/1/historico", "?id=1&copy_revision=1"] {
+        assert_status(&get(&cir, suffix), 404);
+    }
+}
+
+#[test]
+fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "UPDATE patrons SET last_issued_on='2026-03-02';
+         INSERT INTO patrons(cardnumber,surname,branch_id,category_id,enrolled,expires,last_issued_on,anonymized_at)
+         VALUES ('p2','Expired',1,1,'2020-01-01','2021-01-01',NULL,NULL),
+                ('p3','Excluded',1,1,'2020-01-01','2030-01-01','2026-03-03','2026-03-04'),
+                ('p4','Elsewhere',2,1,'2020-01-01','2030-01-01','2026-03-03',NULL);"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let template = "/modelo?template=patrons";
+    let cir = sign_in(address, "cir");
+    let get = |cookie: &str, suffix: &str| {
+        request(address, "GET", &format!("{path}{suffix}"), cookie, "")
+    };
+    assert_status(&get(&sign_in(address, "cat"), template), 403);
+    assert!(get(&cir, "/modelos").contains(template));
+    let form = get(&cir, template);
+    assert_status(&form, 200);
+    assert!(form.contains(r#"data-source-version="102""#));
+    assert!(form.contains(r#"name="from""#) && !form.contains(r#"name="to""#));
+    let token = csrf(&form);
+    let blocks = r#"{"version":102,"columns":["branch_name","registered","active"],"filter":null}"#;
+    let post = |definition: &str, date: &str, format: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!(
+                "csrf={token}&name=PatronTotals&mode=blocks&definition={definition}&value=0&from={date}&format={format}"
+            ),
+        )
+    };
+    let run = |format: &str| post(blocks, "2026-03-02", format);
+    let csv = run("csv");
+    assert_status(&csv, 200);
+    assert!(csv.contains("patrons-preview.csv") && csv.ends_with("Biblioteca Central,2,1\r\n"));
+    for excluded in ["Silva", "Expired", "Anexo", "Estudante", "2026-03-02"] {
+        assert!(!csv.contains(excluded));
+    }
+    assert!(post(blocks, "2026-03-03", "csv").ends_with("Biblioteca Central,2,0\r\n"));
+    assert_status(&post(blocks, "2026-02-29", "html"), 422);
+    assert_status(&run("html&to=2026-03-03"), 422);
+    assert_status(&run("full_csv"), 422);
+    for field in ["checkouts", "item_id", "patron_id"] {
+        assert_status(
+            &post(&blocks.replace("active", field), "2026-03-02", "save"),
+            422,
+        );
+    }
+    assert_status(&run("save"), 303);
+    assert!(get(&cir, "?id=1").contains(r#"data-source-version="102""#));
+    let file = get(&cir, "/1/definicao");
+    assert!(
+        file.contains(blocks)
+            && !file.contains("2026-03-02")
+            && !file.contains("Biblioteca Central")
+    );
+    db.execute_batch(
+        "INSERT INTO report_branch_grants SELECT id,2 FROM staff_accounts WHERE login='cir';
+                     UPDATE patrons SET branch_id=1 WHERE cardnumber='p4';",
+    )
+    .unwrap();
+    assert!(run("csv").ends_with("Anexo,0,0\r\nBiblioteca Central,3,2\r\n"));
+    let filtered =
+        r#"{"version":102,"columns":["registered","branch_name"],"filter":{"greater":"active"}}"#;
+    let json = post(filtered, "2026-03-02", "json");
+    assert!(json.contains(r#""rows":[[3,"Biblioteca Central"]]"#));
+    db.execute("DELETE FROM report_branch_grants WHERE branch_id=1", [])
+        .unwrap();
+    assert!(run("csv").ends_with("Anexo,0,0\r\n"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='circulation'",
+        [],
+    )
+    .unwrap();
+    assert_status(&run("html"), 403);
+    assert_status(&run("csv"), 403);
+    assert_status(&get(&cir, "?id=1"), 404);
+    assert_status(&get(&cir, "/1/definicao"), 404);
+    assert!(!get(&cir, "").contains("PatronTotals"));
 }

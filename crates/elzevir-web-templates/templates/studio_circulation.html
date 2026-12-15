@@ -1,32 +1,47 @@
 {% extends "staff_base.html" %}
-{% block title %}{{ t.get("studio-circulation") }}{% endblock %}
+{% block title %}{% if comparison %}{{ t.get("studio-circulation-compare") }}{% else if period.is_some() %}{{ t.get("studio-circulation") }}{% else %}{{ t.get("studio-patrons") }}{% endif %}{% endblock %}
 {% block content %}
 <div class="reports">
 <nav><a href="/equipe/relatorios/estudio/modelos">{{ t.get("studio-templates") }}</a></nav>
-<h1>{{ t.get("studio-circulation") }}</h1>
+<h1>{% if comparison %}{{ t.get("studio-circulation-compare") }}{% else if period.is_some() %}{{ t.get("studio-circulation") }}{% else %}{{ t.get("studio-patrons") }}{% endif %}</h1>
 {% if branches.is_empty() %}<p role="status">{{ t.get("studio-circulation-none") }}</p>
 {% else %}
-<p class="form-hint" id="circulation-hint">{{ t.get("studio-circulation-hint") }}</p>
+<p class="form-hint" id="circulation-hint">{% if comparison %}{{ t.get("studio-circulation-compare-hint") }}{% else if period.is_some() %}{{ t.get("studio-circulation-hint") }}{% else %}{{ t.get("studio-patrons-hint") }}{% endif %}</p>
 <form method="post" class="studio-bar" aria-describedby="circulation-hint">
 <input type="hidden" name="csrf" value="{{ csrf }}">
+{% if comparison %}
+<input type="hidden" name="branch" value="assigned">
+{% else %}
 <label>{{ t.get("reports-branch") }} <select name="branch" required>
-{% for (id, name) in branches %}<option value="{{ id }}"{% if *id == branch %} selected{% endif %}>{{ name }}</option>{% endfor %}
+{% for (id, name) in branches %}<option value="{{ id }}"{% if let Some(selected) = branch %}{% if id == selected %} selected{% endif %}{% endif %}>{{ name }}</option>{% endfor %}
+{% if period.is_none() %}<option value="assigned"{% if branch.is_none() %} selected{% endif %}>{{ t.get("studio-patrons-compare") }}</option>{% endif %}
 </select></label>
-<label>{{ t.get("reports-from") }} <input type="date" name="from" value="{{ dates.0 }}" required></label>
-<label>{{ t.get("reports-to") }} <input type="date" name="to" value="{{ dates.1 }}" required></label>
+{% endif %}
+{% if let Some((to, by_category)) = period %}
+<label>{{ t.get("reports-from") }} <input type="date" name="from" value="{{ from }}" required></label>
+<label>{{ t.get("reports-to") }} <input type="date" name="to" value="{{ to }}" required></label>
+{% if !comparison %}
 <label>{{ t.get("studio-circulation-grouping") }} <select name="grouping" aria-describedby="category-hint">
-<option value="day"{% if !by_category %} selected{% endif %}>{{ t.get("studio-circulation-day") }}</option>
-<option value="category"{% if by_category %} selected{% endif %}>{{ t.get("studio-circulation-category") }}</option>
+<option value="day"{% if !*by_category %} selected{% endif %}>{{ t.get("studio-circulation-day") }}</option>
+<option value="category"{% if *by_category %} selected{% endif %}>{{ t.get("studio-circulation-category") }}</option>
 </select></label>
+{% endif %}
+{% else %}
+<label>{{ t.get("reports-since") }} <input type="date" name="from" value="{{ from }}" required></label>
+{% endif %}
 <button name="format" value="html">{{ t.get("reports-show") }}</button>
 {% if can_export %}<button name="format" value="csv">{{ t.get("reports-csv") }}</button>{% endif %}
 </form>
-<p class="form-hint" id="category-hint">{{ t.get("studio-circulation-category-hint") }}</p>
+{% if period.is_some() && !comparison %}<p class="form-hint" id="category-hint">{{ t.get("studio-circulation-category-hint") }}</p>{% endif %}
 {% endif %}
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(table) = table %}
 <section class="report-result" aria-labelledby="circulation-result">
-<h2 id="circulation-result">{% if by_category %}{{ t.get("studio-circulation-category-results") }}{% else %}{{ t.get("studio-circulation-results") }}{% endif %} · {{ dates.0 }} – {{ dates.1 }}</h2>
+<h2 id="circulation-result">
+{% if let Some((to, by_category)) = period %}
+{% if comparison %}{{ t.get("studio-circulation-compare") }}{% else if *by_category %}{{ t.get("studio-circulation-category-results") }}{% else %}{{ t.get("studio-circulation-results") }}{% endif %} · {{ from }} – {{ to }}
+{% else %}{% if branch.is_none() %}{{ t.get("studio-patrons-compare") }} · {% endif %}{{ t.get("reports-since") }} · {{ from }}{% endif %}
+</h2>
 {% include "report_table.html" %}
 </section>
 {% endif %}

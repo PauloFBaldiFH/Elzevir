@@ -120,11 +120,11 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'board_notes', 'contents', 'content_images', 'content_versions', 'appearance', 'page_former_slugs',
                             'item_status_names', 'hold_cancellation_reasons',
                             'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
-                            'capture_confirmations', 'capture_institution',
+                            'capture_confirmations', 'capture_institution', 'capture_settings',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
-                            'subscriptions', 'subscription_irregular', 'serial_issues', 'subscription_history',
+                            'subscriptions', 'subscription_renewals', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
-                            'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors',
+                            'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors', 'vendor_purchasing', 'vendor_payment_methods', 'vendor_other_names', 'vendor_contact_acquisitions', 'payment_methods', 'vendor_contracts', 'baskets', 'basket_users', 'order_lines', 'order_line_suggestions', 'vendor_changes',
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',
@@ -132,7 +132,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'import_catalog_cursors', 'deleted_items',
-                            'deleted_instances', 'serial_alerts')
+                            'deleted_instances', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;
     statement

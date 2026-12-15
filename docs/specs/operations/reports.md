@@ -104,6 +104,127 @@ The table, charts and CSV share the selected grouping and counts. The template
 exposes no individual event records, patron or item identifiers, saved definitions
 or new source for staff SQL.
 
+### Comparing circulation across assigned branches
+
+Open **Report templates** and choose **Circulation by branch**. Select an
+inclusive period of up to 366 days. The initial range is the start of the
+current month through today in the institution's time zone. The report covers
+all currently assigned branches in name order, including branches with no
+activity. The table, charts and `relatorio-circulacao-unidades.csv` show
+checkouts, returns and in-house uses separately. The final row sums each
+column across the assigned branches.
+
+Use the same local dates and event rules as the institutional circulation
+report. A checkout in A followed by a return in B contributes to each desk
+only when that desk is assigned and its event falls in the period. Count each
+recorded in-house use at its own desk, even for repeated uses of the same Item.
+These events have no patron. They remain outside the single-branch daily and
+category views.
+
+The server determines the branch list. Require the same circulation, Studio
+and export permissions as the single-branch report. Recheck the full assignment
+list before delivery and discard the result on a mismatch. No assignments
+means no report. Expose no identifiers, individual dates, categories or history.
+
+### Editable circulation comparison
+
+In Report templates choose **Edit circulation by branch** to start a private
+block report. The source `branch_circulation_v1` (block version 101) has one
+row per assigned branch, ordered by name and then internal ID, including desks
+with zero activity. The selectable fields are `branch_name`, `checkouts`,
+`returns` and `local_uses`. Only the three counts accept integer comparisons.
+Use the existing column controls, Boolean filters, undo and redo. The filter
+applies to totals after grouping, including measures omitted from the output.
+
+Select up to 366 inclusive local days. Dates default to the start of the current
+month through today. Saving a revision or transferring a definition preserves
+the columns and filter only. The dates, integer value, assignments and results
+are runtime inputs. Reopening requires current circulation access and at least
+one assigned branch. Each preview and download recomputes the comparison and
+rechecks all assignments before delivery. The usual preview limits and download
+formats apply. Use the fixed comparison for a complete table with totals.
+
+The operator cannot supply SQL, reference inventory fields or use inventory
+paging, counts or full exports with this source. Only validated blocks execute
+on a disposable database populated with branch labels and counts. Event rows,
+patrons, items and branch identifiers never enter the editor projection.
+
+### Registered and active patrons in Report Studio
+
+Open **Report templates** and choose **Registered and active patrons**. Select
+one assigned home branch and a **Borrowed since** date, initially one year
+before today in the institution's time zone. The date is inclusive. There is
+no end date because this report measures the current population. An invalid
+date is refused, including on CSV requests.
+
+Count each non-anonymized patron once in their current home branch and category.
+Include expired registrations. A patron with no checkouts counts only in the
+registered total. A patron whose latest checkout was on or after the selected
+date counts in both columns, regardless of the lending desk or later returns.
+Changing the date affects only the active count. The table lists categories
+with registrations and a total, including a zero total for an empty branch.
+
+The same Studio, circulation, branch and CSV checks as for checkouts and
+returns apply. The date defaults and counts follow the institutional patrons
+report. Charts and CSV use the same grouped results as the table. Counts can
+be as small as one. The report returns no identifiers, contact details,
+individual checkout dates or loan history.
+
+### Comparing registered and active patrons across assigned branches
+
+In **Registered and active patrons**, choose **Compare assigned branches**
+in the branch selector. The default remains a single branch by category.
+The comparison shows one row per assigned home branch in name order, including
+zero counts for branches without eligible registrations. The total covers
+only these branches. Each patron belongs to a single home branch, so moving a
+registration between two included branches leaves the overall count unchanged.
+The date, anonymization and access rules above still apply.
+
+The server determines the assignments for each run and each CSV export.
+If the set of assignments changes during a comparison, discard the result.
+No assignments means no report. The table, charts and
+`relatorio-leitores-unidades.csv` contain branch names and the two counts.
+The single-branch event form continues to require an individual branch.
+
+### Editable patron comparison
+
+Choose **Edit patron counts by branch** to work with one row per assigned
+home branch in the block editor. The source `branch_patrons_v1` (version 102)
+publishes `branch_name`, `registered` and `active`. Use the same population
+and inclusive **Borrowed since** date as the fixed comparison. Reject any end
+date. Only the counts accept integer comparisons. Filters apply after grouping
+and may use an unselected count.
+
+As with editable circulation, sample the first 1,000 assigned branches in
+name and ID order and return up to 100 rows. Recheck current permissions
+and assignments for each run and download. Private revisions and transfers
+retain the column selection, order and filter. Reopening resets the threshold
+to one year before today and the integer parameter to zero. No patron details,
+categories, identifiers, threshold dates or results enter the definition.
+Keep the source out of handwritten SQL and inventory operations.
+
+### Ordered amount by fund in Report Studio
+
+Choose **Ordered amount by fund** in Report templates and select a budget.
+A literal, case-insensitive fund code prefix is optional. The result lists
+each eligible fund in code order, including zero balances. The last row
+sums only the displayed funds, before formatting to cents. Narrow the prefix
+when over 100 funds match. Neither preview nor CSV returns a partial total.
+
+Use the direct ordered amount from [fund use](../acquisitions/budgets.md)
+for each fund in the library's currency. Count each unreceived, uncancelled
+order line once, including lines of open baskets. Apply the configured tax
+basis and price rounding before multiplying by quantity. Equal amounts from
+different lines count separately. Never join copies or roll a child into its
+parent. This first report covers order lines only. Revisit adjustments when
+invoices arrive in task 11.5.
+
+Require staff and Studio access and one of the existing budget permissions
+(`budgets`, `funds`, `all_funds`). Apply the fund use rule without a claimed
+desk before reading its costs. Check assignments again before delivery.
+CSV additionally needs `report_export`. The fixed report exposes no titles,
+vendor, staff or line details. It does not register a staff SQL source.
+
 ## 2. Koha origins
 
 - `reports/issues_stats.pl` (circulation by branch and category over a period), `reports/catalogue_stats.pl` and `reports/catalog_by_itemtype.pl` (collection by call number and type), and `reports/borrowers_stats.pl` (patrons by category and branch, active with a checkout since a date).

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Barcode symbologies of label designs (docs/specs/catalog/labels.md, items 40 to 44):
 //! Code 39 (plain, with Koha's modulo 43 check character and with Koha's modulo 10 check
-//! digit), Code 128 and EAN-13, each turning an Item's barcode into bar and space widths or
+//! digit), Code 128, EAN-13 and the two 2 of 5 of item 73, each turning an Item's barcode into bar and space widths or
 //! into a refusal with its reason.
 
 mod code128;
 mod ean13;
+mod two_of_five;
 
 pub(crate) use ean13::check_digit as ean13_check_digit;
 
@@ -33,16 +34,22 @@ pub enum Symbology {
     Code128,
     /// EAN-13 (Koha `EAN13`).
     Ean13,
+    /// Industrial 2 of 5 (Koha `INDUSTRIAL2OF5`).
+    Industrial2Of5,
+    /// COOP 2 of 5 (Koha `COOP2OF5`).
+    Coop2Of5,
 }
 
 impl Symbology {
     /// Every symbology, in the order a form offers them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::Code39,
         Self::Code39Mod43,
         Self::Code39Mod10,
         Self::Code128,
         Self::Ean13,
+        Self::Industrial2Of5,
+        Self::Coop2Of5,
     ];
 
     /// The stored code, which is Koha's `barcode_type` where Koha has the symbology.
@@ -54,6 +61,8 @@ impl Symbology {
             Self::Code39Mod10 => "CODE39MOD10",
             Self::Code128 => "CODE128",
             Self::Ean13 => "EAN13",
+            Self::Industrial2Of5 => "INDUSTRIAL2OF5",
+            Self::Coop2Of5 => "COOP2OF5",
         }
     }
 
@@ -88,6 +97,8 @@ impl Symbology {
             }
             Self::Code128 => code128::encode(data),
             Self::Ean13 => ean13::encode(data),
+            Self::Industrial2Of5 => two_of_five::industrial(data),
+            Self::Coop2Of5 => two_of_five::coop(data),
         }
     }
 }
@@ -114,7 +125,7 @@ impl Symbol {
     }
 }
 
-/// Why a barcode cannot be printed in a symbology (labels.md, items 40 to 43).
+/// Why a barcode cannot be printed in a symbology (labels.md, items 40 to 43 and 73).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum SymbolRefusal {
     /// The Item has no barcode to print.
@@ -157,6 +168,12 @@ pub enum SymbolRefusal {
         expected: u8,
         /// The last digit given.
         found: u8,
+    },
+    /// Industrial and COOP 2 of 5 carry digits only.
+    #[error("2 of 5 carries digits only, not {character:?}")]
+    TwoOfFiveCharacter {
+        /// The first character that is not a digit.
+        character: char,
     },
 }
 

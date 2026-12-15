@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Staff-only preview of the bounded inventory projection.
+//! Staff-only preview of bounded analytical projections.
 
 mod circulation;
+mod fund_orders;
 mod templates;
 mod transfer;
 
@@ -12,11 +13,11 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    FieldType, HeadingLookup, IntegerComparison, InventorySource, MAX_OPERANDS, MembershipOperand,
-    WorkRelation,
+    BlockSource, BranchSource, Field, FieldType, HeadingLookup, IntegerComparison, InventorySource,
+    MAX_OPERANDS, MembershipOperand, WorkRelation,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
-use elzevir_app::reports::{ConversionError, ReportError, ReportReader};
+use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
@@ -25,6 +26,13 @@ use crate::inventory_snapshot::{self, Action, Prepared};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Format {
+    Html,
+    Csv,
+}
 
 const DEFAULT_SQL: &str = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id";
 const DEFAULT_BLOCKS: &str = r#"{"version":1,"columns":["item_id","instance_id","home_branch_id"],"filter":{"equal":"withdrawn"}}"#;
@@ -42,6 +50,8 @@ pub(crate) struct Input {
     mode: String,
     definition: String,
     sql: String,
+    from: String,
+    to: Option<String>,
     value: i64,
     format: String,
     csv_semicolon: bool,
@@ -61,6 +71,8 @@ impl Default for Input {
             mode: "blocks".into(),
             definition: DEFAULT_BLOCKS.into(),
             sql: DEFAULT_SQL.into(),
+            from: String::new(),
+            to: None,
             value: 0,
             format: "html".into(),
             csv_semicolon: false,
@@ -98,16 +110,31 @@ async fn access(
     Ok((session, account))
 }
 
+async fn circulation_access(state: &AppState, account: &StaffAccount) -> Result<(), StatusCode> {
+    if !account.permissions.contains(&Permission::Circulation) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let reader = state.reports.clone().ok_or(StatusCode::NOT_FOUND)?;
+    let operator = account.id;
+    match tokio::task::spawn_blocking(move || reader.circulation_branches(operator)).await {
+        Ok(Ok(branches)) if !branches.is_empty() => Ok(()),
+        Ok(Ok(_)) => Err(StatusCode::FORBIDDEN),
+        _ => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
+}
+
 fn screen<'a>(
     state: &'a AppState,
     session: &'a ActiveSession,
     account: &StaffAccount,
     input: &'a Input,
 ) -> ReportStudio<'a> {
-    let source = serde_json::from_str::<Definition>(&input.definition)
-        .ok()
-        .and_then(|d| InventorySource::for_version(d.version))
-        .unwrap_or(InventorySource::Inventory);
+    let (source, source_version, default_field, grain_label) = input.dictionary();
+    let period = match source {
+        BlockSource::Inventory(_) => None,
+        BlockSource::Assigned(branch) => Some(input.dates(branch, crate::patrons::today(state))),
+    };
+    let scoped = period.is_some();
     ReportStudio {
         t: &state.inner.i18n,
         id: input.id,
@@ -115,20 +142,10 @@ fn screen<'a>(
         name: &input.name,
         source: source.name(),
         sql_sources: InventorySource::ALL.map(InventorySource::name).join(", "),
-        source_version: source as u8,
-        default_field: source.count_dimension().name(),
-        grain_label: match source {
-            InventorySource::Inventory => "studio-grain",
-            InventorySource::Bibliographic => "studio-bibliographic-grain",
-            InventorySource::Agents => "studio-agent-grain",
-            InventorySource::Hubs => "studio-hub-grain",
-            InventorySource::WorkSubjects => "studio-assignment-grain",
-            InventorySource::WorkLanguages => "studio-language-grain",
-            InventorySource::Subjects => "studio-subject-grain",
-            InventorySource::Works => "studio-work-grain",
-            InventorySource::Instances => "studio-instance-grain",
-            InventorySource::Contributions => "studio-contribution-grain",
-        },
+        period,
+        source_version,
+        default_field: default_field.name(),
+        grain_label,
         fields: source
             .fields()
             .iter()
@@ -179,7 +196,7 @@ fn screen<'a>(
         pages: 1,
         page_size: 20,
         csrf: &session.csrf,
-        can_sql: account.permissions.contains(&Permission::ReportSql),
+        can_sql: !scoped && account.permissions.contains(&Permission::ReportSql),
         can_export: account.permissions.contains(&Permission::ReportExport),
         csv: CsvOptions {
             semicolon: input.csv_semicolon,
@@ -409,6 +426,102 @@ fn convert(
     (status, render(&page)).into_response()
 }
 
+enum PreviewQuery {
+    Inventory(String),
+    Assigned(BranchQuery, Definition),
+}
+
+impl PreviewQuery {
+    fn download_source(&self) -> &'static str {
+        match self {
+            Self::Inventory(_) => "inventory",
+            Self::Assigned(BranchQuery::Circulation(_), _) => "circulation",
+            Self::Assigned(BranchQuery::Patrons(_), _) => "patrons",
+        }
+    }
+}
+
+impl Input {
+    fn dates(&self, source: BranchSource, today: jiff::civil::Date) -> (String, Option<String>) {
+        match source {
+            BranchSource::Patrons => {
+                let from = if self.from.is_empty() {
+                    circulation::default_since(today)
+                } else {
+                    self.from.clone()
+                };
+                (from, None)
+            }
+            BranchSource::Circulation if self.from.is_empty() && self.to.is_none() => {
+                (today.first_of_month().to_string(), Some(today.to_string()))
+            }
+            BranchSource::Circulation => {
+                (self.from.clone(), Some(self.to.clone().unwrap_or_default()))
+            }
+        }
+    }
+
+    fn dictionary(&self) -> (BlockSource, u8, Field, &'static str) {
+        let version = serde_json::from_str::<Definition>(&self.definition)
+            .ok()
+            .map(|d| d.version);
+        if self.mode == "blocks"
+            && let Some(branch) = version.and_then(BranchSource::for_version)
+        {
+            let (field, grain) = match branch {
+                BranchSource::Circulation => (Field::Checkouts, "studio-circulation-grain"),
+                BranchSource::Patrons => (Field::Active, "studio-patrons-grain"),
+            };
+            return (BlockSource::Assigned(branch), branch as u8, field, grain);
+        }
+        let inventory = version
+            .and_then(InventorySource::for_version)
+            .unwrap_or(InventorySource::Inventory);
+        let grain = match inventory {
+            InventorySource::Inventory => "studio-grain",
+            InventorySource::Bibliographic => "studio-bibliographic-grain",
+            InventorySource::Agents => "studio-agent-grain",
+            InventorySource::Hubs => "studio-hub-grain",
+            InventorySource::WorkSubjects => "studio-assignment-grain",
+            InventorySource::WorkLanguages => "studio-language-grain",
+            InventorySource::Subjects => "studio-subject-grain",
+            InventorySource::Works => "studio-work-grain",
+            InventorySource::Instances => "studio-instance-grain",
+            InventorySource::Contributions => "studio-contribution-grain",
+        };
+        (
+            inventory.into(),
+            inventory as u8,
+            inventory.count_dimension(),
+            grain,
+        )
+    }
+
+    fn preview_query(&self) -> Result<PreviewQuery, &'static str> {
+        if self.mode == "sql" {
+            return Ok(PreviewQuery::Inventory(self.sql.clone()));
+        }
+        let invalid = "studio-invalid-blocks";
+        let blocks = serde_json::from_str::<Definition>(&self.definition).map_err(|_| invalid)?;
+        if let Some(branch) = BranchSource::for_version(blocks.version) {
+            if self.definition.len() > 8192 || blocks.branch_sql().is_none() {
+                return Err(invalid);
+            }
+            let dates = match branch {
+                BranchSource::Circulation => BranchQuery::Circulation(circulation::period(
+                    &self.from,
+                    self.to.as_deref().unwrap_or_default(),
+                )?),
+                BranchSource::Patrons => {
+                    BranchQuery::Patrons(circulation::since(&self.from, self.to.as_deref())?)
+                }
+            };
+            return Ok(PreviewQuery::Assigned(dates, blocks));
+        }
+        blocks.sql().map(PreviewQuery::Inventory).ok_or(invalid)
+    }
+}
+
 pub(crate) async fn run(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -429,6 +542,20 @@ pub(crate) async fn run(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if !matches!(input.mode.as_str(), "sql" | "blocks") {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    if page.period.is_some() {
+        if let Err(status) = circulation_access(&state, &account).await {
+            return status.into_response();
+        }
+        if !matches!(
+            input.format.as_str(),
+            "html" | "save" | "csv" | "tsv" | "json" | "ods" | "xlsx"
+        ) {
+            return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+        }
+    }
     if matches!(input.format.as_str(), "to_blocks" | "to_sql") {
         return convert(&state, &session, &account, &mut input);
     }
@@ -439,21 +566,18 @@ pub(crate) async fn run(
     if input.format == "browse" {
         return browse(&state, &input, page).await;
     }
-    let generated;
-    let sql = match input.mode.as_str() {
-        "sql" => input.sql.as_str(),
-        "blocks" => {
-            let definition = serde_json::from_str::<Definition>(&input.definition);
-            let Some(query) = definition.ok().and_then(|d| d.sql()) else {
-                page.message = Some("studio-invalid-blocks");
-                return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
-            };
-            generated = query;
-            page.generated = Some(&generated);
-            &generated
+    let query = match input.preview_query() {
+        Ok(query) => query,
+        Err(message) => {
+            page.message = Some(message);
+            return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
         }
-        _ => return StatusCode::BAD_REQUEST.into_response(),
     };
+    if let PreviewQuery::Inventory(sql) = &query
+        && input.mode == "blocks"
+    {
+        page.generated = Some(sql.clone());
+    }
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -461,38 +585,18 @@ pub(crate) async fn run(
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
     if input.format == "save" {
-        let draft = Draft {
-            id: input.id,
-            revision: input.revision,
-            name: input.name.clone(),
-            mode: input.mode.clone(),
-            body: if input.mode == "blocks" {
-                input.definition.clone()
-            } else {
-                input.sql.clone()
-            },
-        };
-        let saved = tokio::task::spawn_blocking(move || {
-            let _slot = slot;
-            reader.save_draft(account.id, draft)
-        })
-        .await;
-        return match saved {
-            Ok(Ok(id)) => {
-                Redirect::to(&format!("/equipe/relatorios/estudio?id={id}")).into_response()
-            }
-            Ok(Err(PreviewError::Refused)) => {
-                page.message = Some("studio-save-refused");
-                (StatusCode::CONFLICT, render(&page)).into_response()
-            }
-            _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
-        };
+        return save(reader, slot, account.id, &input, page).await;
     }
-    let query = sql.to_owned();
+    let source = query.download_source();
     let value = input.value;
     let preview = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        reader.inventory_preview(&query, value)
+        match query {
+            PreviewQuery::Assigned(dates, blocks) => {
+                reader.branch_preview(account.id, dates, &blocks, value)
+            }
+            PreviewQuery::Inventory(sql) => reader.inventory_preview(&sql, value),
+        }
     })
     .await;
     let result = match preview {
@@ -503,11 +607,55 @@ pub(crate) async fn run(
         }
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    if page.period.is_some() {
+        let Ok((_, current)) = access(&state, &headers).await else {
+            return StatusCode::FORBIDDEN.into_response();
+        };
+        if current.id != account.id
+            || !current.permissions.contains(&Permission::Circulation)
+            || (input.format != "html" && !current.permissions.contains(&Permission::ReportExport))
+        {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+    }
     if input.format != "html" {
-        return super::report_download::download(&input.format, &result, csv);
+        return super::report_download::download(source, &input.format, &result, csv);
     }
     page.result = Some(display(result));
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+async fn save(
+    reader: Arc<dyn ReportReader>,
+    slot: tokio::sync::OwnedSemaphorePermit,
+    owner: elzevir_app::staff::StaffId,
+    input: &Input,
+    mut page: ReportStudio<'_>,
+) -> Response {
+    let draft = Draft {
+        id: input.id,
+        revision: input.revision,
+        name: input.name.clone(),
+        mode: input.mode.clone(),
+        body: if input.mode == "blocks" {
+            input.definition.clone()
+        } else {
+            input.sql.clone()
+        },
+    };
+    let saved = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        reader.save_draft(owner, draft)
+    })
+    .await;
+    match saved {
+        Ok(Ok(id)) => Redirect::to(&format!("/equipe/relatorios/estudio?id={id}")).into_response(),
+        Ok(Err(PreviewError::Refused)) => {
+            page.message = Some("studio-save-refused");
+            (StatusCode::CONFLICT, render(&page)).into_response()
+        }
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 fn display(result: elzevir_app::reports::studio::Preview) -> StudioResult {
@@ -717,10 +865,20 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
         .route(
+            "/equipe/relatorios/estudio/pedidos-por-fundo",
+            fund_orders::route(),
+        )
+        .route(
             "/equipe/relatorios/estudio/circulacao",
-            get(circulation::show)
-                .post(circulation::run)
-                .layer(axum::extract::DefaultBodyLimit::max(2048)),
+            circulation::route(circulation::Template::Circulation),
+        )
+        .route(
+            "/equipe/relatorios/estudio/circulacao-por-unidade",
+            circulation::route(circulation::Template::Comparison),
+        )
+        .route(
+            "/equipe/relatorios/estudio/leitores",
+            circulation::route(circulation::Template::Patrons),
         )
         .route("/equipe/relatorios/estudio/idiomas", get(language_choices))
         .route(

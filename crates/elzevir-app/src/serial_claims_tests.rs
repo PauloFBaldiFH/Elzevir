@@ -26,6 +26,7 @@ fn vendor(contacts: Vec<Contact>) -> StoredVendor {
             active: true,
             notes: String::new(),
             contacts,
+            purchasing: elzevir_domain::acquisitions::purchasing::Purchasing::default(),
         },
     }
 }

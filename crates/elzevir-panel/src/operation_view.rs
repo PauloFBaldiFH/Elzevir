@@ -300,19 +300,24 @@ pub(crate) fn form(
     let header = form_header(panel, form, messages);
     let personal_review = panel.restore_read_only(&form.operation);
     let mut rows = header.len();
+    // Keep every review item on screen, including scope and outage, even for a long filename.
+    let summary = Paragraph::new(header);
+    let summary = if matches!(form.operation, crate::Operation::ApplyRestore(_)) {
+        summary
+    } else {
+        summary.wrap(Wrap { trim: false })
+    };
     if matches!(
         form.operation,
         crate::Operation::Cloud(
-            crate::CloudOperation::DailyWebdav { .. } | crate::CloudOperation::StoreObject { .. }
+            crate::CloudOperation::DailyWebdav { .. }
+                | crate::CloudOperation::StoreObject { .. }
+                | crate::CloudOperation::RecoverObject { .. }
         )
     ) {
-        // Allow for word wrapping between the account and the folder URL.
-        let width = usize::from(area.width.min(76).saturating_sub(4).max(1));
-        rows = header
-            .iter()
-            .map(|line| line.width().div_ceil(width).max(1))
-            .sum::<usize>()
-            + 1;
+        // Measure the same wrapped text we render, including long account names and URLs.
+        let width = area.width.min(76).saturating_sub(4).max(1);
+        rows = summary.line_count(width);
     }
     let (popup, header_rows, button_height) =
         form_layout(area, rows, form.field_count(), personal_review);
@@ -326,13 +331,6 @@ pub(crate) fn form(
         .title_style(Style::new().fg(theme::TEXT).add_modifier(Modifier::BOLD));
     let inner = block.inner(popup).inner(ratatui::layout::Margin::new(1, 0));
     frame.render_widget(block, popup);
-    // Keep every review item on screen, including scope and outage, even for a long filename.
-    let summary = Paragraph::new(header);
-    let summary = if matches!(form.operation, crate::Operation::ApplyRestore(_)) {
-        summary
-    } else {
-        summary.wrap(Wrap { trim: false })
-    };
     frame.render_widget(
         summary,
         Rect::new(inner.x, inner.y, inner.width, header_rows),
@@ -401,6 +399,9 @@ fn form_layout(
     let button_height = if area.height >= 24 { 3 } else { 1 };
     let reserved = if personal_review {
         3 + button_height
+    } else if fields == 1 {
+        // Keep the input, folder picker, help and buttons visible when a URL wraps.
+        5 + 2 * field_count + button_height
     } else {
         8
     };
@@ -449,6 +450,31 @@ fn form_buttons(
     .draw(frame, cancel, scene);
 }
 
+fn webdav_upload_header(
+    header: &mut Vec<Line<'static>>,
+    messages: &Messages,
+    id: &str,
+    format: crate::BackupFormat,
+    destination: &str,
+) {
+    header.push(Line::from(text(&format.filename(id))));
+    if format == crate::BackupFormat::Zstandard {
+        header.push(Line::styled(
+            messages.get("storage-privacy"),
+            Style::new().fg(theme::WARNING),
+        ));
+    }
+    header.push(Line::from(text(destination)));
+    header.push(Line::from(messages.get("storage-review")));
+    header.push(Line::from(messages.get("storage-parts")));
+}
+
+const RECOVERY_SPACE: &str = if cfg!(windows) {
+    "storage-space-windows"
+} else {
+    "storage-space"
+};
+
 fn destination_header(
     panel: &Panel,
     form: &crate::Form,
@@ -459,11 +485,12 @@ fn destination_header(
         crate::Operation::Cloud(crate::CloudOperation::RecoverObject {
             id, destination, ..
         }) => {
-            header.push(Line::from(text(destination)));
             header.push(Line::from(text(id)));
+            header.push(Line::from(messages.get(RECOVERY_SPACE)));
             header.push(Line::from(
                 messages.get(form.notice.unwrap_or("storage-recovery-help")),
             ));
+            header.push(Line::from(text(destination)));
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::ConfigureWebdav { .. }) => {
@@ -492,12 +519,12 @@ fn destination_header(
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::StoreObject {
-            id, destination, ..
+            id,
+            format,
+            destination,
+            ..
         }) => {
-            header.push(Line::from(text(id)));
-            header.push(Line::from(text(destination)));
-            header.push(Line::from(messages.get("storage-review")));
-            header.push(Line::from(messages.get("storage-parts")));
+            webdav_upload_header(header, messages, id, *format, destination);
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::SendGroup(targets, _)) => {

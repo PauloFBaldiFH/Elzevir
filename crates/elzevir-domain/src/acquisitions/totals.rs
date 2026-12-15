@@ -86,7 +86,8 @@ const fn round_to_cents(millionths: i128) -> i128 {
 }
 
 /// How unit prices are rounded before they are multiplied by the quantity (item 19).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PriceRounding {
     /// Prices keep their millionths. Koha: `OrderPriceRounding` empty.
     #[default]
@@ -256,28 +257,39 @@ struct Charge {
     source: Source,
 }
 
-/// The charges of the order lines.
+/// What `line` charges its fund, and whether as spent rather than ordered; `None` for a
+/// cancelled line or one whose price is unknown.
 ///
 /// Koha: `C4::Budgets::GetBudgetOrdered` and `GetBudgetSpent`, the `aqorders` part:
 /// an ordered line counts its estimated cost, a received one its unit price or, when
 /// that is unknown, its estimated cost; each rounded, then times the quantity. A line
 /// whose price is unknown adds nothing, as SQL's `SUM` skips it.
+#[must_use]
+pub fn line_charge(line: &LineCost, values: FundValues) -> Option<(Balance, bool)> {
+    let (price, spent) = match line.state {
+        LineState::Ordered => (line.estimated.summed(values), false),
+        LineState::Received => (
+            line.unit
+                .summed(values)
+                .or_else(|| line.estimated.summed(values)),
+            true,
+        ),
+        LineState::Cancelled => return None,
+    };
+    let price = values.rounding.round(i128::from(price?));
+    Some((
+        Balance(price.saturating_mul(i128::from(line.quantity))),
+        spent,
+    ))
+}
+
+/// The charges of the order lines.
 fn line_charges(lines: &[LineCost], values: FundValues) -> impl Iterator<Item = Charge> + '_ {
     lines.iter().enumerate().filter_map(move |(index, line)| {
-        let (price, spent) = match line.state {
-            LineState::Ordered => (line.estimated.summed(values), false),
-            LineState::Received => (
-                line.unit
-                    .summed(values)
-                    .or_else(|| line.estimated.summed(values)),
-                true,
-            ),
-            LineState::Cancelled => return None,
-        };
-        let price = values.rounding.round(i128::from(price?));
+        let (amount, spent) = line_charge(line, values)?;
         Some(Charge {
             fund: line.fund,
-            amount: price.saturating_mul(i128::from(line.quantity)),
+            amount: amount.0,
             spent,
             source: Source::Line(index),
         })

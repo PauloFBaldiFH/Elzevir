@@ -26,6 +26,7 @@ mod accounts;
 mod attributes;
 mod budgets;
 mod calendar;
+mod card_batches;
 mod card_layouts;
 mod circulation;
 mod contents;
@@ -77,6 +78,9 @@ pub use circulation::{
     KohaHold, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use card_batches::{
+    CardBatchesRead, KohaCardBatch, KohaCardBatchOutcome, KohaCardBatchWritten,
+};
 pub use card_layouts::{
     CardImageLeftOut, CardLayoutLeftOut, CardLayoutLeftOutRow, CardLayoutsRead, ImageLeftOut,
     ImageLeftOutRow, ImagesRead, KohaCardDesign, KohaCardLayoutRow, KohaImage, KohaImageRow,
@@ -109,7 +113,8 @@ pub use item_statuses::{
 };
 pub use label_batches::{KohaBatchOutcome, KohaBatchWritten, KohaLabelBatch, LabelBatchesRead};
 pub use label_layouts::{
-    KohaDesign, KohaLayoutRow, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead, koha_token_part,
+    KohaDesign, KohaLayoutRow, KohaSplitSources, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead,
+    SplitRead, koha_token_part, routine_split,
 };
 pub use lists::{
     KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
@@ -149,7 +154,10 @@ pub use uploads::{
     KohaUpload, PlannedDeposit, PlannedUpload, UploadLeftover, UploadsPlan, media_type,
     upload_addresses, upload_hash, without_addresses,
 };
-pub use vendors::{KohaContactRow, KohaVendor, KohaVendorRow, KohaVendorsBatch, VendorsRead};
+pub use vendors::{
+    ContractsRead, KohaAliasRow, KohaContactRow, KohaContract, KohaContractRow, KohaPurchasingRow,
+    KohaVendor, KohaVendorExtras, KohaVendorRow, KohaVendorsBatch, PurchasingRead, VendorsRead,
+};
 
 /// Most patrons in one write command (item 16).
 pub const PATRONS_PER_COMMAND: usize = 500;
@@ -536,6 +544,8 @@ pub struct KohaPlan {
     pub vendors: Vec<KohaVendorRow>,
     /// The rows of `aqcontacts`, by Koha number.
     pub vendor_contacts: Vec<KohaContactRow>,
+    /// The vendors' aliases and the authorised values they name (vendors.md, item 25).
+    pub vendor_extras: KohaVendorExtras,
     /// The lists that come, by Koha number (lists.md, items 30 to 35).
     pub lists: Vec<KohaList>,
     /// What reading the lists fitted or left out (lists.md, item 36).
@@ -546,6 +556,8 @@ pub struct KohaPlan {
     pub print_profiles: Vec<KohaProfileRow>,
     /// The `Labels` rows of `creator_layouts`, by Koha number (labels.md, item 50).
     pub label_layouts: Vec<KohaLayoutRow>,
+    /// What decides how Koha splits call numbers on labels (labels.md, item 77).
+    pub split_sources: KohaSplitSources,
     /// The `Patroncards` rows of `creator_layouts`, by Koha number (patron-cards.md,
     /// item 29).
     pub card_layouts: Vec<KohaCardLayoutRow>,
@@ -555,6 +567,10 @@ pub struct KohaPlan {
     pub label_batches: Vec<KohaLabelBatch>,
     /// What reading `creator_batches` found (item 68).
     pub label_batches_read: LabelBatchesRead,
+    /// The card batches that come, by Koha number (patron-cards.md, item 47).
+    pub card_batches: Vec<KohaCardBatch>,
+    /// What reading the card rows of `creator_batches` found.
+    pub card_batches_read: CardBatchesRead,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -676,6 +692,7 @@ pub fn plan_with(
     label_layouts::read(&tables.rows, &mut plan);
     card_layouts::read(&tables.rows, &mut plan);
     label_batches::read(&tables.rows, &mut plan);
+    card_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);

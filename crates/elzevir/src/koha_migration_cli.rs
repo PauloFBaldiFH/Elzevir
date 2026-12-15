@@ -57,16 +57,18 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let (circulation, accounts, history) = migrate_circulation(&data.store, &plan)?;
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
     let (covers, covers_read) = crate::koha_covers_cli::migrate(&data.store, &plan)?;
+    // The currencies first: the vendors find theirs by Koha name (vendors.md, item 25.2).
+    let (currencies, currencies_read) =
+        crate::koha_currencies_cli::migrate(&data.store, &plan, &currency_names)?;
     let (vendors, vendors_read) = crate::koha_vendors_cli::migrate(&data.store, &plan)?;
     let (lists, lists_read) = crate::koha_lists_cli::migrate(&data.store, &plan)?;
     let (print, print_read) = crate::koha_print_settings_cli::migrate(&data.store, &plan)?;
     let (batches, batches_read) = crate::koha_label_batches_cli::migrate(&data.store, &plan)?;
+    let card_batches = crate::koha_card_batches_cli::run(&data.store, &plan)?;
     let (serials, serials_read) = crate::koha_serials_cli::migrate(&data.store, &plan)?;
     let (subscriptions, subscriptions_read) =
         crate::koha_serials_cli::migrate_subscriptions(&data.store, &plan)?;
     let (issues, issues_read) = crate::koha_issues_cli::migrate(&data.store, &plan)?;
-    let (currencies, currencies_read) =
-        crate::koha_currencies_cli::migrate(&data.store, &plan, &currency_names)?;
     let (budgets, budgets_read) = crate::koha_budgets_cli::migrate(&data.store, &plan)?;
     let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(&data.store, &plan)?;
     print!("{}", report(&plan, &done));
@@ -95,6 +97,7 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
         "{}",
         crate::koha_label_batches_cli::report(&batches, &batches_read)
     );
+    print!("{card_batches}");
     print!(
         "{}",
         crate::koha_serials_cli::report(&serials, &serials_read)

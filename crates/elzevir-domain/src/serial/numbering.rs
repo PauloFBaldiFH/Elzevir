@@ -11,7 +11,9 @@ pub const MAX_FORMULA_CHARS: usize = 255;
 pub const NUMBER_LIMIT: i64 = 999_999;
 
 /// One of the three counters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum Slot {
     /// `{X}`.
     X,

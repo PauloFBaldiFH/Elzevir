@@ -36,7 +36,12 @@ const MAX_TABLE: u64 = 8 << 20;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Config {
     /// Provider settings are inert until an authorized operation resolves them.
-    ai: Option<ai::Section>,
+    ai: Option<ai::Profile>,
+    /// Additional host-approved choices, never activated by their position.
+    #[serde(default)]
+    ai_profiles: Vec<ai::Profile>,
+    /// Shared across profiles, including the file default.
+    ai_daily_limit: Option<u32>,
     /// How call numbers are suggested.
     #[serde(default)]
     call_number: CallNumber,
@@ -58,6 +63,10 @@ pub(crate) struct Config {
     /// The library's serials (docs/specs/serials/receiving.md, item 20).
     #[serde(default)]
     serials: Serials,
+    /// How acquisitions sum and round prices (docs/specs/acquisitions/budgets.md,
+    /// item 19).
+    #[serde(default)]
+    acquisitions: Acquisitions,
     /// How notices go out (docs/specs/circulation/notices.md).
     #[serde(default)]
     notices: Notices,
@@ -730,6 +739,37 @@ struct Search {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Acquisitions {
+    /// Whether funds sum prices with tax; on when absent (docs/specs/acquisitions/budgets.md,
+    /// item 19; Koha: `CalculateFundValuesIncludingTax`).
+    fund_values_include_tax: Option<bool>,
+    /// How unit prices and the tax of a line are rounded: `exact` (when absent) or
+    /// `nearest_cent` (Koha: `OrderPriceRounding`).
+    price_rounding: Option<elzevir_domain::acquisitions::totals::PriceRounding>,
+    /// When the Items of a basket that names no moment are made: `ordering` (when
+    /// absent), `receiving` or `cataloguing` (docs/specs/acquisitions/orders.md, item 3;
+    /// Koha: `AcqCreateItem`).
+    create_items: Option<elzevir_domain::acquisitions::basket::ItemsMade>,
+}
+
+impl Acquisitions {
+    /// The library's choices, Koha's defaults where absent.
+    fn fund_values(&self) -> elzevir_domain::acquisitions::totals::FundValues {
+        elzevir_domain::acquisitions::totals::FundValues {
+            include_tax: self.fund_values_include_tax.unwrap_or(true),
+            rounding: self.price_rounding.unwrap_or_default(),
+        }
+    }
+
+    /// When Items are made, on ordering where absent as Koha's default.
+    fn items_made(&self) -> elzevir_domain::acquisitions::basket::ItemsMade {
+        self.create_items
+            .unwrap_or(elzevir_domain::acquisitions::basket::ItemsMade::Ordering)
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Serials {
     /// Whether the next expected issue takes the note of the issue received before it; on
     /// when absent (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
@@ -737,6 +777,13 @@ struct Serials {
     /// Whether receiving an issue makes the issue before it loanable; off when absent
     /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
     previous_issue_loanable: Option<bool>,
+    /// Whether renewing a subscription adds a purchase suggestion for the library; off
+    /// when absent (docs/specs/serials/renewal-and-expiry.md, item 10; Koha:
+    /// `RenewSerialAddsSuggestion`).
+    renewal_adds_suggestion: Option<bool>,
+    /// Whether staff and patrons see routing lists; on when absent
+    /// (docs/specs/serials/routing-lists.md, item 7; Koha: `RoutingSerials`).
+    routing_lists: Option<bool>,
     /// The sender of claims to vendors; `[notices.email] from` when absent
     /// (docs/specs/serials/late-issues.md, item 18; Koha: `SerialsDefaultEmailAddress`).
     claims_from: Option<String>,
@@ -840,6 +887,8 @@ pub(crate) struct AutomaticRenewal {
     reason = "independent switches of elzevir.toml, each one Koha preference"
 )]
 pub(crate) struct Loaded {
+    /// Inert profile from the same snapshot as the rest of the institution.
+    pub(crate) ai: ai::Section,
     /// The author table, when one is configured.
     pub(crate) author_table: Option<Arc<AuthorTable>>,
     /// What reading the table found, to show at start.
@@ -868,10 +917,18 @@ pub(crate) struct Loaded {
     pub(crate) carry_notes: bool,
     /// Whether receiving an issue makes the issue before it loanable.
     pub(crate) previous_issue_loanable: bool,
+    /// Whether renewing a subscription adds a purchase suggestion for the library.
+    pub(crate) renewal_adds_suggestion: bool,
+    /// Whether staff and patrons see routing lists.
+    pub(crate) routing_lists: bool,
     /// How many latest issues the staff and OPAC records show.
     pub(crate) issue_counts: IssueCounts,
     /// The sender and the reply address of claims to vendors.
     pub(crate) claim_addresses: ClaimAddresses,
+    /// How acquisitions sum and round prices.
+    pub(crate) fund_values: elzevir_domain::acquisitions::totals::FundValues,
+    /// When the Items of a basket that names no moment are made.
+    pub(crate) items_made: elzevir_domain::acquisitions::basket::ItemsMade,
     /// Whether an Item made without a barcode is numbered automatically.
     pub(crate) auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// How long history and expired patrons are kept.
@@ -1031,15 +1088,13 @@ pub(crate) fn from_text(
         .settings()
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let issue_counts = issue_counts(&config, path)?;
-    let (author_table, table_report) = match config.call_number.author_table {
-        Some(table) => {
-            let (table, report) = author_table(&data_dir.join(table))?;
-            (Some(table), Some(report))
-        }
-        None => (None, None),
-    };
+    let (author_table, table_report) = (config.call_number.author_table.as_ref())
+        .map(|table| author_table(&data_dir.join(table)))
+        .transpose()?
+        .unzip();
     let circulation = &config.circulation;
     Ok(Loaded {
+        ai: ai::Section::new(config.ai, config.ai_profiles, config.ai_daily_limit)?,
         author_table,
         table_report,
         time_zone,
@@ -1060,8 +1115,12 @@ pub(crate) fn from_text(
         complete_words: config.search.complete_words.unwrap_or(true),
         carry_notes: config.serials.carry_notes.unwrap_or(true),
         previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
+        renewal_adds_suggestion: config.serials.renewal_adds_suggestion.unwrap_or(false),
+        routing_lists: config.serials.routing_lists.unwrap_or(true),
         issue_counts,
         claim_addresses: config.serials.claim_addresses(path)?,
+        fund_values: config.acquisitions.fund_values(),
+        items_made: config.acquisitions.items_made(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
         mail,
@@ -1426,6 +1485,30 @@ mod tests {
     }
 
     #[test]
+    fn renewals_add_suggestions_only_when_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!load(dir.path()).unwrap().renewal_adds_suggestion);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nrenewal_adds_suggestion = true\n",
+        )
+        .unwrap();
+        assert!(load(dir.path()).unwrap().renewal_adds_suggestion);
+    }
+
+    #[test]
+    fn routing_lists_show_unless_turned_off() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(load(dir.path()).unwrap().routing_lists);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nrouting_lists = false\n",
+        )
+        .unwrap();
+        assert!(!load(dir.path()).unwrap().routing_lists);
+    }
+
+    #[test]
     fn items_of_issues_are_numbered_and_made_loanable_only_when_asked() {
         use elzevir_domain::barcode::AutoBarcode;
         let dir = tempfile::tempdir().unwrap();
@@ -1545,6 +1628,40 @@ mod tests {
         .unwrap();
         let refused = load(dir.path()).unwrap_err();
         assert!(refused.contains("claims_reply_to"), "{refused}");
+    }
+
+    #[test]
+    fn acquisitions_sum_with_tax_and_round_nothing_unless_set() {
+        use elzevir_domain::acquisitions::totals::{FundValues, PriceRounding};
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(load(dir.path()).unwrap().fund_values, FundValues::default());
+        let path = dir.path().join("elzevir.toml");
+        std::fs::write(
+            &path,
+            "[acquisitions]\nfund_values_include_tax = false\nprice_rounding = \"nearest_cent\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().fund_values,
+            FundValues {
+                include_tax: false,
+                rounding: PriceRounding::NearestCent,
+            }
+        );
+        std::fs::write(&path, "[acquisitions]\nprice_rounding = \"cents\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn items_are_made_on_ordering_unless_set() {
+        use elzevir_domain::acquisitions::basket::ItemsMade;
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Ordering);
+        let path = dir.path().join("elzevir.toml");
+        std::fs::write(&path, "[acquisitions]\ncreate_items = \"cataloguing\"\n").unwrap();
+        assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Cataloguing);
+        std::fs::write(&path, "[acquisitions]\ncreate_items = \"never\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
     }
 
     #[test]

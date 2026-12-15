@@ -24,7 +24,8 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     let editor = session.identity.can(Permission::NewsAndPages);
     let shown = crate::contents_shown::staff_home(&state, editor).await;
     let notes = crate::board::staff_cards(&state, &session, shown.news.len()).await;
-    let pending = pending_chips(&state, &session).await;
+    let mut pending = pending_chips(&state, &session).await;
+    pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
     render(&StaffHome {
         t: &state.inner.i18n,
         modules: crate::staff_bar::home_modules(&state, &session),
@@ -62,6 +63,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     .map(|(key, count)| PendingChip {
         module: "module-circulation",
         text: t.get_numbers(key, &[("count", count)]),
+        href: None,
     })
     .collect()
 }

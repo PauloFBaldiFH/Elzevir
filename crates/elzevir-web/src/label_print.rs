@@ -15,6 +15,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::label_batches::{LabelBatchId, LabelBatches, MAX_ENTRIES};
+use elzevir_app::label_printing::range::{range_design, range_values};
 use elzevir_app::label_printing::{
     AdjustmentChoice, PrintAsked, PrintOffers, PrintReport, Spot, csv, csv_row, print_offers,
     prints_barcode,
@@ -53,13 +54,20 @@ pub(crate) const LISTED: &str = "/equipe/etiquetas/impressao";
 
 /// What a print takes its Items from.
 #[derive(Debug, Clone)]
-enum Source {
+pub(crate) enum Source {
     /// A batch's entries, in order.
     Batch(LabelBatchId),
     /// Items chosen on the spot, and the `head` and `item` fields that named them, which
     /// the form sends again.
     Listed {
         items: Vec<ItemId>,
+        fields: Vec<(String, String)>,
+    },
+    /// A barcode range (items 71 and 72): its numbers, those an Item already holds, and
+    /// the fields that named it, which the form sends again.
+    Range {
+        numbers: Vec<String>,
+        held: Vec<String>,
         fields: Vec<(String, String)>,
     },
 }
@@ -70,6 +78,7 @@ impl Source {
         match self {
             Self::Batch(id) => print_page_of(*id),
             Self::Listed { .. } => LISTED.to_owned(),
+            Self::Range { .. } => crate::label_ranges::RANGE_PRINT.to_owned(),
         }
     }
 
@@ -78,6 +87,7 @@ impl Source {
         match self {
             Self::Batch(id) => format!("etiquetas-lote-{}.{extension}", id.0),
             Self::Listed { .. } => format!("etiquetas.{extension}"),
+            Self::Range { .. } => format!("etiquetas-faixa.{extension}"),
         }
     }
 
@@ -108,7 +118,7 @@ pub(crate) struct PrintParams {
 
 impl PrintParams {
     /// The choices among the query's fields; a number that does not read is no choice.
-    fn of(pairs: &[(String, String)]) -> Self {
+    pub(crate) fn of(pairs: &[(String, String)]) -> Self {
         let field = |name: &str| {
             pairs
                 .iter()
@@ -139,10 +149,14 @@ impl PrintParams {
     }
 }
 
-/// Everything a print reads: the rows to choose from and what each Item prints.
-struct Read {
+/// Everything a print reads: the rows to choose from, what each Item prints, and the
+/// values of each label.
+pub(crate) struct Read {
     offers: PrintOffers,
     sources: Vec<LabelSource>,
+    values: Vec<LabelValues>,
+    /// Whether every label prints as *barcode only*: a barcode range (item 72).
+    barcodes_only: bool,
 }
 
 /// Reads the Items of `source` and the rows of the form, or `None` when there is no such
@@ -154,23 +168,34 @@ fn read_all(
     source: Source,
     asked: PrintAsked,
 ) -> Result<Option<Read>, String> {
-    let items = match source {
+    let (items, numbers) = match source {
         Source::Batch(id) => match batches.label_batch_items(id).map_err(|e| e.to_string())? {
-            Some(items) => items,
+            Some(items) => (items, None),
             None => return Ok(None),
         },
         // One print takes at most MAX_ENTRIES Items (item 63): more are not read.
-        Source::Listed { items, .. } if items.len() > MAX_ENTRIES => Vec::new(),
-        Source::Listed { items, .. } => items,
+        Source::Listed { items, .. } if items.len() > MAX_ENTRIES => (Vec::new(), None),
+        Source::Listed { items, .. } => (items, None),
+        Source::Range { numbers, .. } => (Vec::new(), Some(numbers)),
     };
     let defaults = batches.label_print_defaults().map_err(|e| e.to_string())?;
-    let designs = settings.designs().map_err(|e| e.to_string())?;
+    let mut designs = settings.designs().map_err(|e| e.to_string())?;
+    if numbers.is_some() {
+        // A range prints barcodes, so only designs that print one are offered (item 72).
+        designs.retain(|row| prints_barcode(&row.fields.design));
+    }
     let sheets = settings.sheets().map_err(|e| e.to_string())?;
     let adjustments = settings.adjustments().map_err(|e| e.to_string())?;
     let sources = reader.label_sources(&items).map_err(|e| e.to_string())?;
+    let values = match &numbers {
+        Some(numbers) => range_values(numbers),
+        None => sources.iter().map(label_values).collect(),
+    };
     Ok(Some(Read {
         offers: print_offers(designs, sheets, adjustments, defaults, asked),
         sources,
+        values,
+        barcodes_only: numbers.is_some(),
     }))
 }
 
@@ -228,7 +253,7 @@ async fn printed(printer: Option<Arc<dyn LabelPrinter>>, print: Print) -> Option
 }
 
 /// The words of a barcode refusal (item 40).
-fn refusal_text(t: &I18n, refusal: SymbolRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: SymbolRefusal) -> String {
     let character =
         |key: &str, character: char| t.get_with(key, "character", &character.to_string());
     match refusal {
@@ -254,6 +279,9 @@ fn refusal_text(t: &I18n, refusal: SymbolRefusal) -> String {
                 ("found", u64::from(found)),
             ],
         ),
+        SymbolRefusal::TwoOfFiveCharacter { character: c } => {
+            character("label-print-refusal-two-of-five", c)
+        }
     }
 }
 
@@ -341,7 +369,7 @@ fn positions(sheet: Option<&Sheet>, start: u16) -> Vec<StartPosition> {
 
 /// The signed-in operator and everything a print of `source` reads, or the answer that
 /// ends the request.
-async fn opened(
+pub(crate) async fn opened(
     state: &AppState,
     headers: &HeaderMap,
     source: &Source,
@@ -392,7 +420,13 @@ fn prepared(read: &Read, params: &PrintParams) -> Prepared {
         .designs
         .iter()
         .find(|row| Some(row.id) == offers.design)
-        .map(|row| row.fields.design.clone());
+        .map(|row| {
+            if read.barcodes_only {
+                range_design(&row.fields.design)
+            } else {
+                row.fields.design.clone()
+            }
+        });
     let adjustment = offers
         .adjustments
         .iter()
@@ -404,7 +438,7 @@ fn prepared(read: &Read, params: &PrintParams) -> Prepared {
         .inicio
         .filter(|start| (1..=last).contains(start))
         .unwrap_or(1);
-    let values: Vec<LabelValues> = read.sources.iter().map(label_values).collect();
+    let values = read.values.clone();
     let items = values.len();
     let print = match (sheet, design) {
         (Some(sheet), Some(design)) if items > 0 => Some(Print {
@@ -473,7 +507,7 @@ async fn listed_form(
 }
 
 /// Draws the form for what was read, planning the print when it can.
-async fn print_page(
+pub(crate) async fn print_page(
     state: &AppState,
     session: &ActiveSession,
     source: &Source,
@@ -499,15 +533,29 @@ async fn print_page(
         title: match source {
             Source::Batch(id) => t.get_with("label-print-title", "number", &id.0.to_string()),
             Source::Listed { .. } => t.get("label-print-listed-title"),
+            Source::Range { .. } => t.get("label-range-print-title"),
         },
         back: match source {
             Source::Batch(id) => (page_of(*id), t.get("label-print-back")),
             Source::Listed { .. } => (LIST.to_owned(), t.get("label-print-back-batches")),
+            Source::Range { fields, .. } => (
+                crate::label_ranges::range_page_with(fields),
+                t.get("label-range-back"),
+            ),
         },
         action: source.form_url(),
         fields: match source {
             Source::Batch(_) => Vec::new(),
-            Source::Listed { fields, .. } => fields.clone(),
+            Source::Listed { fields, .. } | Source::Range { fields, .. } => fields.clone(),
+        },
+        csv: !matches!(source, Source::Range { .. }),
+        notes: match source {
+            Source::Range {
+                numbers,
+                held,
+                fields,
+            } => crate::label_ranges::range_notes(t, numbers, held, fields),
+            _ => Vec::new(),
         },
         too_many: match source {
             Source::Listed { items, .. } if items.len() > MAX_ENTRIES => Some(t.get_numbers(
@@ -567,7 +615,7 @@ pub(crate) async fn pdf_of(
 /// The PDF of `source` as `params` ask (item 63), with the report's count in
 /// [`WARNINGS`]. Nothing to print, or no design or sheet, goes back to the form with the
 /// same `query`, and the form says why.
-async fn pdf_answer(
+pub(crate) async fn pdf_answer(
     state: &AppState,
     headers: &HeaderMap,
     source: &Source,
@@ -778,6 +826,7 @@ mod tests {
                 expected: 3,
                 found: 4,
             },
+            SymbolRefusal::TwoOfFiveCharacter { character: 'x' },
         ] {
             let text = refusal_text(&t, refusal);
             assert!(!text.starts_with("label-print-"), "{text}");

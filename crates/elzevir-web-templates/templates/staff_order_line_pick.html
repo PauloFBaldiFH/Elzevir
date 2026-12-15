@@ -1,0 +1,32 @@
+{# The record of a new order line (docs/specs/acquisitions/orders.md, item 13). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("order-line-new") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets order-line-pick">
+<p class="vendors-back"><a class="currency-link" href="{{ basket_page }}">{{ t.get_with("order-line-back", "basket", basket) }}</a></p>
+<h1>{{ t.get("order-line-new") }}</h1>
+<p class="muted">{{ t.get("order-line-pick-intro") }}</p>
+<form class="worklist-filter" method="get" action="{{ action }}" role="search">
+  <label class="worklist-search">{{ t.get("order-line-pick-search") }}
+    <input type="search" name="busca" value="{{ search }}" maxlength="200" autofocus>
+  </label>
+  <button type="submit" class="tool-btn">{{ t.get("order-line-pick-find") }}</button>
+</form>
+{% if !search.is_empty() %}
+{% if choices.is_empty() %}<p class="worklist-empty" role="status">{{ t.get_with("order-line-pick-none", "search", search) }}</p>
+{% else %}<ul class="subscription-choices">
+{% for choice in choices %}<li><a href="{{ choice.url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a></li>{% endfor %}
+</ul>{% endif %}
+{% endif %}
+{% if !suggestions.is_empty() %}
+<section class="order-line-suggestions" aria-labelledby="order-line-suggestions-title">
+<h2 id="order-line-suggestions-title">{{ t.get("order-line-suggestions") }}</h2>
+<ul class="subscription-choices">
+{% for choice in suggestions %}<li><a href="{{ choice.url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a></li>{% endfor %}
+</ul>
+</section>
+{% endif %}
+<p class="order-record-new">{{ t.get("order-record-not-found") }} <a class="currency-link" href="{{ action }}?novo=1">{{ t.get("order-record-type") }}</a></p>
+</div>
+{% endblock %}

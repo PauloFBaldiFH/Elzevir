@@ -4,6 +4,7 @@
     <div class="advanced-head">
       <h2 class="advanced-title" id="advanced-title">{{ t.get("advanced-title") }}</h2>
       <span class="advanced-keys muted">{{ t.get("advanced-keys") }}</span>
+      {% if panel.bar == "#staff-bar" %}<button class="tool-btn help-sheet" type="button" aria-haspopup="dialog" aria-controls="staff-help">{{ t.get("help-title") }}</button>{% endif %}
     </div>
     <fieldset class="advanced-rows">
       <legend class="visually-hidden">{{ t.get("advanced-rows") }}</legend>

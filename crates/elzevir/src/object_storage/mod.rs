@@ -328,7 +328,16 @@ fn secure_transport() -> Result<HttpTransporter, String> {
 struct WebdavTransport(opendal_http_transport_reqwest::ReqwestTransport);
 
 impl HttpTransport for WebdavTransport {
-    async fn fetch(&self, request: Request<Buffer>) -> opendal::Result<Response<HttpBody>> {
+    async fn fetch(&self, mut request: Request<Buffer>) -> opendal::Result<Response<HttpBody>> {
+        use axum::http::{HeaderValue, Method, header};
+
+        // OpenDAL WebDAV 0.59.5 exposes conditional reads only. Protect each
+        // object at creation, even if two writers both saw a missing name.
+        if request.method() == Method::PUT {
+            request
+                .headers_mut()
+                .insert(header::IF_NONE_MATCH, HeaderValue::from_static("*"));
+        }
         let response = self.0.fetch(request).await?;
         if response.status() == StatusCode::UNAUTHORIZED {
             return Err(opendal::Error::new(ErrorKind::PermissionDenied, DENIED));
@@ -425,9 +434,13 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
     match op.stat(key).await {
         Ok(_) => {}
         Err(e) if e.kind() == ErrorKind::NotFound => {
-            // A lost PUT response can hide a committed write. Read it back once.
+            // A lost acknowledgement or another writer winning the race
+            // both require the caller's read-back check before confirmation.
             if let Err(error) = op.write(key, data).await
-                && error.kind() != ErrorKind::Unexpected
+                && !matches!(
+                    error.kind(),
+                    ErrorKind::Unexpected | ErrorKind::ConditionNotMatch
+                )
             {
                 return Err(message(error.kind()));
             }
@@ -443,6 +456,8 @@ pub(crate) const OCCUPIED: &str =
 pub(crate) const CORRUPT: &str = "The remote contents differ from the selected file.";
 pub(crate) const DENIED: &str = "Check the account and its folder permissions.";
 pub(crate) const FOLDER_MISSING: &str = "Choose an existing destination folder.";
+pub(crate) const PUBLICATION_UNCERTAIN: &str =
+    "File may exist. Check the folder before downloading again.";
 pub(crate) const FOLDER_FULL: &str = "Not enough local space. Free space or choose another folder.";
 pub(crate) const FOLDER_UNWRITABLE: &str =
     "Cannot save here. Check folder permissions and free space.";
@@ -457,17 +472,31 @@ fn destination_error(error: &std::io::Error) -> &'static str {
         // without a specific Rust error kind.
         #[cfg(windows)]
         _ if matches!(error.raw_os_error(), Some(39 | 112 | 1295)) => FOLDER_FULL,
+        // Invalid drive, device not ready, disconnected share or device,
+        // dismounted volume, missing media and device disconnected.
+        #[cfg(windows)]
+        _ if matches!(
+            error.raw_os_error(),
+            Some(15 | 21 | 53 | 55 | 67 | 1005 | 1006 | 1112 | 1167)
+        ) =>
+        {
+            FOLDER_MISSING
+        }
         IoError::AlreadyExists => OCCUPIED,
         IoError::NotFound | IoError::NotADirectory => FOLDER_MISSING,
         _ => FOLDER_UNWRITABLE,
     }
 }
 
-async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
-    let parent = output
+fn download_parent(output: &Path) -> &Path {
+    output
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
+        .unwrap_or(Path::new("."))
+}
+
+async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
+    let parent = download_parent(output);
     if !parent
         .metadata()
         .map_err(|e| destination_error(&e))?
@@ -670,6 +699,13 @@ mod tests {
                 FOLDER_FULL
             );
         }
+        #[cfg(windows)]
+        for code in [15, 21, 53, 55, 67, 1005, 1006, 1112, 1167] {
+            assert_eq!(
+                destination_error(&std::io::Error::from_raw_os_error(code)),
+                FOLDER_MISSING
+            );
+        }
         for kind in [IoError::ReadOnlyFilesystem, IoError::PermissionDenied] {
             assert_eq!(destination_error(&kind.into()), FOLDER_UNWRITABLE);
         }
@@ -683,7 +719,9 @@ mod tests {
         op.write(&digest, b"checked".to_vec()).await.unwrap();
         let mut full = File::options().write(true).open("/dev/full").unwrap();
         assert_eq!(
-            parts::download(&op, &digest, &mut full).await.unwrap_err(),
+            parts::download(&op, &digest, &mut full, || None)
+                .await
+                .unwrap_err(),
             FOLDER_FULL
         );
     }

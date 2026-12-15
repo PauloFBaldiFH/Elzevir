@@ -95,6 +95,21 @@ pub enum Permission {
     ///
     /// Koha: the `serials.claim_serials` permission.
     ClaimIssues,
+    /// May renew serial subscriptions, one or several at once
+    /// (docs/specs/serials/renewal-and-expiry.md, item 14).
+    ///
+    /// Koha: the `serials.renew_subscription` permission.
+    RenewSubscriptions,
+    /// May see the expiry worklist and the staff home's count of subscriptions that end
+    /// soon (docs/specs/serials/renewal-and-expiry.md, item 14).
+    ///
+    /// Koha: the `serials.check_expiration` permission.
+    CheckExpiry,
+    /// May see, keep and print the routing lists of subscriptions, which name patrons
+    /// (docs/specs/serials/routing-lists.md, item 6).
+    ///
+    /// Koha: the `serials.routing` permission.
+    RoutingLists,
     /// May suggest a purchase for a patron, keep the reason lists and work through the
     /// suggestions (docs/specs/acquisitions/suggestions.md, item 23).
     ///
@@ -111,6 +126,11 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.vendors_manage` permission.
     Vendors,
+    /// May add, edit and delete the vendors' contracts
+    /// (docs/specs/acquisitions/vendors.md, item 22).
+    ///
+    /// Koha: the `acquisition.contracts_manage` permission.
+    Contracts,
     /// May create, fill, publish and delete the library's lists in the OPAC
     /// (docs/specs/opac/lists.md, item 8).
     ///
@@ -141,11 +161,20 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.budget_manage_all` permission.
     AllFunds,
+    /// May create baskets and manage the ones they created or are a user of
+    /// (docs/specs/acquisitions/orders.md, item 4).
+    ///
+    /// Koha: the `acquisition.order_manage` permission.
+    Orders,
+    /// May manage every basket, whoever created it (item 4).
+    ///
+    /// Koha: the `acquisition.order_manage_all` permission.
+    AllOrders,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 33] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -153,9 +182,12 @@ impl Permission {
         Self::PurchaseSuggestions,
         Self::Currencies,
         Self::Vendors,
+        Self::Contracts,
         Self::Budgets,
         Self::Funds,
         Self::AllFunds,
+        Self::Orders,
+        Self::AllOrders,
         Self::Cataloguing,
         Self::PublicLists,
         Self::LabelsAndCards,
@@ -173,6 +205,9 @@ impl Permission {
         Self::DeleteSubscriptions,
         Self::ReceiveIssues,
         Self::ClaimIssues,
+        Self::RenewSubscriptions,
+        Self::CheckExpiry,
+        Self::RoutingLists,
     ];
 
     /// Stable name used in storage.
@@ -197,15 +232,21 @@ impl Permission {
             Self::DeleteSubscriptions => "delete_subscriptions",
             Self::ReceiveIssues => "receive_issues",
             Self::ClaimIssues => "claim_issues",
+            Self::RenewSubscriptions => "renew_subscriptions",
+            Self::CheckExpiry => "check_expiry",
+            Self::RoutingLists => "routing_lists",
             Self::PurchaseSuggestions => "purchase_suggestions",
             Self::Currencies => "currencies",
             Self::Vendors => "vendors",
+            Self::Contracts => "contracts",
             Self::PublicLists => "public_lists",
             Self::LabelsAndCards => "labels_and_cards",
             Self::DeleteItems => "delete_items",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
+            Self::Orders => "orders",
+            Self::AllOrders => "all_orders",
         }
     }
 
@@ -231,15 +272,21 @@ impl Permission {
             "delete_subscriptions" => Some(Self::DeleteSubscriptions),
             "receive_issues" => Some(Self::ReceiveIssues),
             "claim_issues" => Some(Self::ClaimIssues),
+            "renew_subscriptions" => Some(Self::RenewSubscriptions),
+            "check_expiry" => Some(Self::CheckExpiry),
+            "routing_lists" => Some(Self::RoutingLists),
             "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             "currencies" => Some(Self::Currencies),
             "vendors" => Some(Self::Vendors),
+            "contracts" => Some(Self::Contracts),
             "public_lists" => Some(Self::PublicLists),
             "labels_and_cards" => Some(Self::LabelsAndCards),
             "delete_items" => Some(Self::DeleteItems),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
+            "orders" => Some(Self::Orders),
+            "all_orders" => Some(Self::AllOrders),
             _ => None,
         }
     }
@@ -247,9 +294,10 @@ impl Permission {
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
-    /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1), which the command
-    /// line still gives along with it, as migrations 91, 108, 117, 120, 133, 139, 142, 144,
-    /// 152, 155, 156 and 164 did
+    /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
+    /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1), which the
+    /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
+    /// 142, 144, 152, 155, 156, 164, 182 and 192 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
@@ -267,11 +315,17 @@ impl Permission {
                 Self::DeleteSubscriptions,
                 Self::ReceiveIssues,
                 Self::ClaimIssues,
+                Self::RenewSubscriptions,
+                Self::CheckExpiry,
+                Self::RoutingLists,
                 Self::Currencies,
                 Self::Vendors,
+                Self::Contracts,
                 Self::Budgets,
                 Self::Funds,
                 Self::AllFunds,
+                Self::Orders,
+                Self::AllOrders,
             ],
             _ => &[],
         }

@@ -80,6 +80,9 @@ impl CommandHandler for ElzevirHandler {
         // And a purchase suggestion that changed is reindexed in the acquisitions' index
         // (docs/specs/acquisitions/suggestions.md, item 25).
         crate::suggestion_index::announce(tx)?;
+        // And a vendor whose names or activity changed (docs/specs/acquisitions/vendors.md,
+        // item 24).
+        crate::vendor_index::announce(tx)?;
         // And an agent or subject whose heading, variant forms or usage changed is
         // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
         crate::authority_index::announce(tx)?;
@@ -143,7 +146,11 @@ fn dispatch(
         WriteCommand::MigrateKohaLabelBatches(batches) => {
             crate::koha_label_batches::apply(tx, batches)
         }
+        WriteCommand::MigrateKohaCardBatches(batches) => {
+            crate::koha_card_batches::apply(tx, batches)
+        }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
+        WriteCommand::SelectCapture(choice) => crate::ai_settings::apply(tx, choice),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
@@ -174,9 +181,12 @@ fn dispatch(
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
+        WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
+        WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
         WriteCommand::LibraryLists(command) => crate::record_lists::apply(tx, command),
         WriteCommand::PatronLists(command) => crate::patron_lists::apply(tx, command),
         WriteCommand::SerialAlerts(command) => crate::serial_alerts::apply(tx, command),
+        WriteCommand::RoutingLists(command) => crate::routing_lists::apply(tx, command),
         WriteCommand::PrintSettings(command) => crate::print_settings::apply(tx, command),
         WriteCommand::LabelBatches(command) => crate::label_batches::apply(tx, command),
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),

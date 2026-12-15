@@ -44,7 +44,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Outside v1: Acquisitions are outside v1. |
-| `AcqCreateItem` | `ordering` | Outside v1: Acquisitions are outside v1. |
+| `AcqCreateItem` | `ordering` | **`[acquisitions] create_items`**. See docs/specs/acquisitions/orders.md, item 3. |
 | `AcqEnableFiles` | `0` | Outside v1: Acquisitions are outside v1. |
 | `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | Outside v1: Acquisitions are outside v1. |
 | `AcqItemSetSubfieldsWhenReceived` | (empty) | Outside v1: Acquisitions are outside v1. |
@@ -53,7 +53,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AcquisitionsDefaultEmailAddress` | (empty) | Outside v1: Acquisitions are outside v1. |
 | `AcquisitionsDefaultReplyTo` | (empty) | Outside v1: Acquisitions are outside v1. |
 | `BasketConfirmations` | `1` | Outside v1: Acquisitions are outside v1. |
-| `CalculateFundValuesIncludingTax` | `1` | Outside v1: Acquisitions are outside v1. |
+| `CalculateFundValuesIncludingTax` | `1` | **`[acquisitions] fund_values_include_tax`**. See docs/specs/acquisitions/budgets.md, item 19. |
 | `CancelOrdersInClosedBaskets` | `0` | Outside v1: Acquisitions are outside v1. |
 | `ClaimsBccCopy` | `0` | Outside v1: Staff accounts have no e-mail address, so there is no copy to send. See docs/specs/serials/late-issues.md, item 21. |
 | `CurrencyFormat` | `US` | Field in `elzevir.toml`: Planned for elzevir.toml ([instituicao] formato_moeda), with no field yet. Non-default values go to [koha_legacy]. |
@@ -67,7 +67,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `MarcItemFieldsToOrder` | (empty) | Outside v1: Acquisitions are outside v1. |
 | `MarcOrderingAutomation` | `0` | Outside v1: Acquisitions are outside v1. |
 | `OrderPdfFormat` | `pdfformat::layout3pages` | Outside v1: Acquisitions are outside v1. |
-| `OrderPriceRounding` | (empty) | Outside v1: Acquisitions are outside v1. |
+| `OrderPriceRounding` | (empty) | **`[acquisitions] price_rounding`**. See docs/specs/acquisitions/budgets.md, item 19. |
 | `PurgeSuggestionsOlderThan` | (empty) | Outside v1: Acquisitions are outside v1. |
 | `TaxRates` | `0` | Outside v1: Acquisitions are outside v1. |
 | `UniqueItemFields` | `barcode` | Outside v1: Acquisitions are outside v1. |
@@ -927,7 +927,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DisplayPublishedDate` | `1` | Outside v1: Serials are outside v1. |
 | `OPACSerialIssueDisplayCount` | `3` | **`[opac] serial_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
 | `PreserveSerialNotes` | `1` | **`[serials] carry_notes`**. See docs/specs/serials/receiving.md, item 20. |
-| `RenewSerialAddsSuggestion` | `0` | Outside v1: Serials are outside v1. |
+| `RenewSerialAddsSuggestion` | `0` | **`[serials] renewal_adds_suggestion`**. See docs/specs/serials/renewal-and-expiry.md, item 10. |
 | `RoutingListAddReserves` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingSerials` | `1` | Outside v1: Serials are outside v1. |
 | `SerialsDefaultEmailAddress` | (empty) | **`[serials] claims_from`**. See docs/specs/serials/late-issues.md, item 18. |
