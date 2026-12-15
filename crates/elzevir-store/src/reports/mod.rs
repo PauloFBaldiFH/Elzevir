@@ -2,6 +2,7 @@
 //! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
 mod circulation;
+mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
 mod population_tests;
@@ -124,6 +125,17 @@ impl ElzevirStore {
 }
 
 impl ReportReader for ElzevirStore {
+    fn fund_orders(
+        &self,
+        operator: StaffId,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+        prefix: &str,
+        values: elzevir_domain::acquisitions::totals::FundValues,
+    ) -> Result<Option<elzevir_app::reports::catalog::FundOrders>, ReportError> {
+        let mut reader = self.readers().export_reader().map_err(failed)?;
+        fund_orders::read(&mut reader, operator, budget, prefix, values).map_err(failed)
+    }
+
     fn circulation_branches(
         &self,
         operator: StaffId,

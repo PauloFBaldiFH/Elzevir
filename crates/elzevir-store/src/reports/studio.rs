@@ -119,7 +119,7 @@ fn integer_at(row: &SourceRow, index: usize) -> Option<i64> {
 }
 
 const SOURCE_LIMIT: usize = 1000;
-const ROW_LIMIT: usize = 100;
+pub(super) const ROW_LIMIT: usize = 100;
 const BYTE_LIMIT: usize = 128 * 1024;
 const SCALAR_FUNCTIONS: [&str; 4] = ["coalesce", "nullif", "abs", "round"];
 

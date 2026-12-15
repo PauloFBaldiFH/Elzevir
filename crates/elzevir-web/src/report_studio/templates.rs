@@ -78,11 +78,23 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
         Ok(rows) => rows,
         Err(status) => return status.into_response(),
     };
+    let mut operational = Vec::new();
+    if state.budgets.is_some() && super::fund_orders::allowed(&account) {
+        operational.push(("pedidos-por-fundo", "studio-fund-orders"));
+    }
+    if account.permissions.contains(&Permission::Circulation) {
+        operational.push(("circulacao", "studio-circulation"));
+        if super::circulation_access(&state, &account).await.is_ok() {
+            operational.push(("modelo?template=circulation", "studio-circulation-editor"));
+            operational.push(("modelo?template=patrons", "studio-patrons-editor"));
+        }
+        operational.push(("circulacao-por-unidade", "studio-circulation-compare"));
+        operational.push(("leitores", "studio-patrons"));
+    }
     let page = elzevir_web_templates::ReportTemplates {
         t: &state.inner.i18n,
         branches,
-        editable_circulation: super::circulation_access(&state, &account).await.is_ok(),
-        circulation: account.permissions.contains(&Permission::Circulation),
+        operational,
         can_sql: account.permissions.contains(&Permission::ReportSql),
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()

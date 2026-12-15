@@ -183,6 +183,18 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
+    /// Direct order charges for permitted funds in one budget. No result on revoked access.
+    ///
+    /// # Errors
+    /// On storage failure or interruption.
+    fn fund_orders(
+        &self,
+        operator: crate::staff::StaffId,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+        prefix: &str,
+        values: elzevir_domain::acquisitions::totals::FundValues,
+    ) -> Result<Option<catalog::FundOrders>, ReportError>;
+
     /// Assigned circulation desks available to this Studio operator.
     ///
     /// # Errors

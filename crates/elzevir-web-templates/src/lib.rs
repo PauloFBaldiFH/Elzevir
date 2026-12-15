@@ -248,7 +248,8 @@ pub use staff_record_form::{
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
-    ReportTemplates, SourceCounts, StaffReports, StudioCirculation, StudioResult, StudioScope,
+    ReportTemplates, SourceCounts, StaffReports, StudioCirculation, StudioFundOrders, StudioResult,
+    StudioScope,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};

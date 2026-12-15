@@ -5,6 +5,24 @@ use serde::{Deserialize, Serialize};
 
 use super::studio::Predicate;
 
+/// A fund's direct order charges in the library's currency, without subtree rollups.
+pub struct FundOrder {
+    /// Budget-local fund code.
+    pub code: String,
+    /// Display name of this fund.
+    pub name: String,
+    /// Unreceived, uncancelled line charges at full precision.
+    pub ordered: elzevir_domain::acquisitions::totals::Balance,
+}
+
+/// A financial report never silently truncates a total.
+pub enum FundOrders {
+    /// All visible funds matching the prefix.
+    Complete(Vec<FundOrder>),
+    /// The operator must narrow the code prefix.
+    TooMany,
+}
+
 /// One grouping per run. Daily totals remain the default for existing forms.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
