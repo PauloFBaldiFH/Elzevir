@@ -273,3 +273,99 @@ fn circulation_comparison_rechecks_every_desk_and_exports_only_branch_counts() {
     assert_status(&post("assigned", "2026-03-09", "html", token), 403);
     assert!(!get(&cir).contains("name=\"branch\""));
 }
+
+#[test]
+fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO local_uses(item_id,branch_id,used_at)
+         VALUES (1,1,'2026-03-02'),(1,1,'2026-03-03'),(1,2,'2026-03-02');
+         INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login='cir';"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let template = "/modelo?template=circulation";
+    let cir = sign_in(address, "cir");
+    let get = |cookie: &str, suffix: &str| {
+        request(address, "GET", &format!("{path}{suffix}"), cookie, "")
+    };
+    assert_status(&get(&sign_in(address, "cat"), template), 403);
+    assert!(get(&cir, "/modelos").contains(template));
+    let form = get(&cir, template);
+    assert_status(&form, 200);
+    assert!(form.contains(r#"data-source-version="101""#));
+    assert!(form.contains(r#"name="from""#) && form.contains(r#"name="to""#));
+    for action in ["sql", "browse", "count", "full_csv", "to_sql"] {
+        assert!(!form.contains(&format!(r#"value="{action}""#)));
+    }
+    let token = csrf(&form);
+    let blocks = r#"{"version":101,"columns":["local_uses","branch_name"],"filter":{"greater":"local_uses"}}"#;
+    let post = |definition: &str, end: &str, format: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!(
+                "csrf={token}&name=DeskTotals&mode=blocks&definition={definition}&value=0&from=2026-03-02&to={end}&format={format}"
+            ),
+        )
+    };
+    let run = |format: &str| post(blocks, "2026-03-02", format);
+    let html = run("html");
+    assert_status(&html, 200);
+    assert!(html.contains("<td>1</td><td>Biblioteca Central</td>"));
+    assert!(!html.contains("Anexo") && !html.contains("studio-generated-sql"));
+    let json = post(blocks, "2026-03-03", "json");
+    assert_status(&json, 200);
+    assert!(json.contains("circulation-preview.json") && json.contains("cache-control: no-store"));
+    assert!(json.contains(r#""rows":[[2,"Biblioteca Central"]]"#));
+    assert_status(&post(blocks, "2027-03-03", "html"), 422);
+    assert_status(&post(blocks, "", "html"), 422);
+    assert_status(
+        &post(
+            &blocks.replace("branch_name", "item_id"),
+            "2026-03-02",
+            "save",
+        ),
+        422,
+    );
+    for action in ["browse", "count", "full_csv"] {
+        assert_status(&run(action), 422);
+    }
+    assert_status(&run("to_sql"), 403);
+    assert_status(&run("save"), 303);
+    assert_status(&run("save&id=1&revision=1"), 303);
+    let inventory = r#"{"version":1,"columns":["item_id"]}"#;
+    assert_status(&post(inventory, "2026-03-02", "save&id=1&revision=2"), 409);
+    assert!(get(&cir, "").contains("DeskTotals"));
+    assert!(get(&cir, "?id=1").contains(r#"data-source-version="101""#));
+    let file = get(&cir, "/1/definicao");
+    assert_status(&file, 200);
+    assert!(
+        file.contains(blocks)
+            && !file.contains("Biblioteca Central")
+            && !file.contains("2026-03-02")
+    );
+    db.execute("UPDATE report_branch_grants SET branch_id=2", [])
+        .unwrap();
+    let moved = run("csv");
+    assert!(moved.contains("1,Anexo") && !moved.contains("Biblioteca Central"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&run("json"), 403);
+    assert_status(&run("html"), 200);
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    assert_status(&run("html"), 403);
+    assert_status(&run("save&id=1&revision=2"), 403);
+    assert_status(&get(&cir, template), 403);
+    assert!(!get(&cir, "/modelos").contains(template));
+    assert!(!get(&cir, "").contains("DeskTotals"));
+    for suffix in ["?id=1", "/1/historico", "?id=1&copy_revision=1"] {
+        assert_status(&get(&cir, suffix), 404);
+    }
+}

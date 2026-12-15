@@ -6,8 +6,9 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    FieldType, HeadingChoice, HeadingLookup, HeadingPage, INTEGER_AGGREGATES, InventorySource,
-    LanguageChoice, MAX_OPERANDS, MembershipOperand, WorkRelation,
+    BRANCH_CIRCULATION_MEASURES, BlockSource, FieldType, HeadingChoice, HeadingLookup, HeadingPage,
+    INTEGER_AGGREGATES, InventorySource, LanguageChoice, MAX_OPERANDS, MembershipOperand,
+    WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use elzevir_domain::catalog::Vocabulary;
@@ -385,7 +386,7 @@ fn page_cursor(
     Ok(PageCursor { id, position })
 }
 
-fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
+fn authorize(source: BlockSource, ctx: AuthContext<'_>) -> Authorization {
     let allowed = match ctx.action {
         AuthAction::Select => true,
         AuthAction::Read {
@@ -393,7 +394,12 @@ fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
             column_name,
         } if table_name == source.name() => {
             // SQLite uses an empty column for count(*).
-            column_name.is_empty() || source.field(column_name).is_some()
+            column_name.is_empty()
+                || source
+                    .fields()
+                    .iter()
+                    .any(|field| field.name().eq_ignore_ascii_case(column_name))
+                || (source == BlockSource::Circulation && column_name.eq_ignore_ascii_case("rowid"))
         }
         AuthAction::Function { function_name } => {
             allowed_function(function_name)
@@ -412,10 +418,11 @@ fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
 }
 
 fn isolate(
-    source: InventorySource,
+    source: impl Into<BlockSource>,
     items: &[SourceRow],
     mut matches: MembershipMatches,
 ) -> Result<Connection> {
+    let source = source.into();
     let mut db = Connection::open_in_memory()?;
     for &relation in source.work_relations() {
         let pairs = matches.remove(&relation).unwrap_or_default();
@@ -447,16 +454,19 @@ fn isolate(
             };
             let storage = match field.field_type() {
                 FieldType::Integer => "INTEGER",
-                FieldType::LanguageCode => "TEXT",
+                FieldType::LanguageCode | FieldType::Text => "TEXT",
             };
             format!("{} {storage} {constraint}", field.name())
         })
         .collect::<Vec<_>>()
         .join(", ");
-    let key = source.key_sql();
+    let key = match source {
+        BlockSource::Inventory(source) => format!(", PRIMARY KEY ({})", source.key_sql()),
+        BlockSource::Circulation => String::new(),
+    };
     db.execute_batch(&format!(
         "PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF;
-        CREATE TABLE {name}({columns}, PRIMARY KEY ({key})) STRICT"
+        CREATE TABLE {name}({columns}{key}) STRICT"
     ))?;
     {
         let tx = db.transaction()?;
@@ -651,11 +661,36 @@ pub(super) fn block_page(
     )
 }
 
+pub(super) fn circulation_preview(
+    lines: &[elzevir_app::reports::CirculationLine],
+    definition: &Definition,
+    value: i64,
+) -> Result<Preview> {
+    let sql = definition.circulation_sql().ok_or(Error::InvalidQuery)?;
+    let source = BlockSource::Circulation;
+    let mut bytes = 0;
+    let mut rows = Vec::new();
+    for line in lines.iter().take(SOURCE_LIMIT + 1) {
+        bytes += line.branch.len() + BRANCH_CIRCULATION_MEASURES.len() * 24;
+        if bytes > BYTE_LIMIT {
+            return Err(Error::InvalidQuery);
+        }
+        let mut row = vec![Value::Text(line.branch.clone())];
+        for measure in &BRANCH_CIRCULATION_MEASURES {
+            row.push(Value::Integer(
+                i64::try_from((measure.value)(line)).map_err(|_| Error::InvalidQuery)?,
+            ));
+        }
+        rows.push(row);
+    }
+    execute(&rows, &sql, value, source, MembershipMatches::new())
+}
+
 fn execute(
     items: &[SourceRow],
     sql: &str,
     value: i64,
-    source: InventorySource,
+    source: impl Into<BlockSource>,
     matches: MembershipMatches,
 ) -> Result<Preview> {
     let db = isolate(source, items, matches)?;
@@ -717,6 +752,52 @@ fn execute(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn circulation_blocks_use_only_the_scoped_totals_and_filter_before_projection() {
+        use elzevir_app::reports::CirculationLine;
+        use elzevir_domain::catalog::BranchId;
+        let line = |id, checkouts, returns| CirculationLine {
+            branch_id: BranchId(id),
+            branch: "Same".into(),
+            category: None,
+            checkouts,
+            returns,
+            local_uses: 0,
+        };
+        assert!(
+            BlockSource::Circulation
+                .fields()
+                .iter()
+                .skip(1)
+                .map(|f| f.dictionary_entry().1)
+                .eq(BRANCH_CIRCULATION_MEASURES
+                    .iter()
+                    .map(|measure| measure.label))
+        );
+        let rows = [line(1, 0, 4), line(2, 2, 3), line(3, 1, 2)];
+        let mut definition: Definition = serde_json::from_str(
+            r#"{"version":101,"columns":["returns","branch_name"],"filter":{"greater":"checkouts"}}"#,
+        ).unwrap();
+        let preview = circulation_preview(&rows, &definition, 0).unwrap();
+        assert_eq!(preview.sampled, 3);
+        assert_eq!(preview.columns, ["returns", "branch_name"]);
+        assert_eq!(
+            preview.rows,
+            [
+                vec![Some(Cell::Integer(3)), Some(Cell::Text("Same".into()))],
+                vec![Some(Cell::Integer(2)), Some(Cell::Text("Same".into()))],
+            ]
+        );
+        let many = (1..=1001).map(|id| line(id, 1, 0)).collect::<Vec<_>>();
+        let capped = circulation_preview(&many, &definition, 0).unwrap();
+        assert_eq!((capped.sampled, capped.rows.len()), (1000, 100));
+        assert!(capped.partial_source && capped.partial_result);
+        assert!(definition.sql().is_none());
+        assert!(!accepts_sql("SELECT checkouts FROM branch_circulation_v1"));
+        definition.columns.push(Field::ItemId);
+        assert!(circulation_preview(&rows, &definition, 0).is_err());
+    }
 
     #[test]
     fn connection_itself_enforces_the_boundary() {

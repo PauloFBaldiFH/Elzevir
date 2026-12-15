@@ -129,6 +129,28 @@ impl ReportReader for ElzevirStore {
         circulation::comparison(&mut reader, operator, period).map_err(failed)
     }
 
+    fn circulation_preview(
+        &self,
+        operator: StaffId,
+        period: Period,
+        definition: &Definition,
+        value: i64,
+    ) -> Result<Preview, PreviewError> {
+        let lines = self
+            .circulation_by_branch(operator, period)
+            .map_err(|_| PreviewError::Unavailable)?
+            .ok_or(PreviewError::Refused)?;
+        let preview = studio::circulation_preview(&lines, definition, value)
+            .map_err(|_| PreviewError::Refused)?;
+        let current = self
+            .circulation_branches(operator)
+            .map_err(|_| PreviewError::Unavailable)?;
+        if !CirculationLine::matches_assignments(&lines, &current) {
+            return Err(PreviewError::Refused);
+        }
+        Ok(preview)
+    }
+
     fn circulation_totals(
         &self,
         operator: StaffId,
