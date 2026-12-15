@@ -905,6 +905,24 @@ fn studio_never_publishes_a_partial_fund_total() {
         assert_status(&refused, 422);
         assert!(refused.contains("More than 100 funds") && !refused.contains("Extra"));
     }
+    // A block predicate that would exclude every row must not bypass the prefix limit.
+    let blocked = post(
+        address,
+        &user,
+        "/equipe/relatorios/estudio",
+        &[
+            ("csrf", &token),
+            ("budget", "1"),
+            ("format", "csv"),
+            ("amount", "100"),
+            (
+                "definition",
+                r#"{"version":103,"columns":["fund_code"],"filter":{"greater":"ordered_amount"}}"#,
+            ),
+        ],
+    );
+    assert_status(&blocked, 422);
+    assert!(blocked.contains("More than 100 funds"));
     let narrowed = run("a", "csv");
     assert_status(&narrowed, 200);
     assert_eq!(narrowed.matches(",Extra,").count(), 100);
@@ -914,4 +932,115 @@ fn studio_never_publishes_a_partial_fund_total() {
     assert_status(&run("", "csv"), 200);
     db.execute("INSERT INTO staff_permissions SELECT id,'all_funds' FROM staff_accounts WHERE login='orcamento'",[]).unwrap();
     assert_status(&run("", "csv"), 422);
+}
+
+#[test]
+fn studio_edits_order_amounts_without_saving_budget_or_grants() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login IN ('cat','orcamento');
+         INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='orcamento';
+         INSERT INTO funds(id,budget_id,code,code_key,name,allocated,access)
+         VALUES(4,1,'SUB','sub','Child',0,'anyone'),(5,1,'HID','hid','Hidden',0,'owner_users');"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    line_is_added(
+        address,
+        &buyer,
+        &format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0),
+        instance,
+    );
+    db.execute("UPDATE order_lines SET estimated_tax_included=94500001", [])
+        .unwrap();
+    let user = sign_in(address, "orcamento");
+    let editor = "/equipe/relatorios/estudio";
+    let template = format!("{editor}/modelo?template=fund_orders");
+    assert_status(&get(address, &sign_in(address, "cat"), &template), 403);
+    let page = get(address, &user, &template);
+    assert_status(&page, 200);
+    assert!(page.contains("fund_orders_v1") && !page.contains("data-sql"));
+    let token = csrf(&page);
+    let blocks = r#"{"version":103,"columns":["ordered_amount","fund_code"],"filter":{"greater":"ordered_amount"}}"#;
+    let run = |fmt: &str, body: &str, amount: &str| {
+        post(
+            address,
+            &user,
+            editor,
+            &[
+                ("csrf", &token),
+                ("definition", body),
+                ("format", fmt),
+                ("name", "Orders"),
+                ("budget", "1"),
+                ("prefix", ""),
+                ("amount", amount),
+            ],
+        )
+    };
+    let csv = run("csv", blocks, "189.000001");
+    assert_status(&csv, 200);
+    assert!(
+        csv.ends_with("ordered_amount,fund_code\r\n189.000002,LIV\r\n"),
+        "{csv}"
+    );
+    assert!(!run("csv", blocks, "189.000002").contains("LIV"));
+    assert!(run("json", blocks, "0").contains(r#"["189.000002","LIV"]"#));
+    for amount in ["189.0000001", "-1", "1e2", "1000000000000"] {
+        assert_status(&run("html", blocks, amount), 422);
+    }
+    for invalid in [
+        blocks.replace("fund_code", "item_id"),
+        blocks.replace("greater", "is_null"),
+        blocks.replace("greater\":\"ordered_amount", "greater\":\"fund_name"),
+    ] {
+        assert_status(&run("html", &invalid, "0"), 422);
+    }
+    assert_status(&run("count", blocks, "0"), 422);
+    assert_status(&run("to_sql", blocks, "0"), 403);
+    let saved = location(&run("save", blocks, "189.000001"));
+    let reopened = get(address, &user, &saved);
+    assert!(reopened.contains("fund_orders_v1") && !reopened.contains("189.000001"));
+    check_fund_revision(address, &user, editor, &token);
+    db.execute("UPDATE funds SET access='owner_users' WHERE id=1", [])
+        .unwrap();
+    assert!(!run("csv", blocks, "0").contains("LIV"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&run("csv", blocks, "0"), 403);
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='budgets'",
+        [],
+    )
+    .unwrap();
+    assert_status(&run("html", blocks, "0"), 403);
+    assert_status(&get(address, &user, &saved), 404);
+    assert!(!get(address, &user, editor).contains(&saved));
+}
+
+fn check_fund_revision(address: SocketAddr, user: &str, editor: &str, token: &str) {
+    let cross_scope = post(
+        address,
+        user,
+        editor,
+        &[
+            ("csrf", token),
+            ("id", "1"),
+            ("revision", "1"),
+            ("format", "save"),
+            ("name", "Orders"),
+            ("definition", r#"{"version":1,"columns":["item_id"]}"#),
+        ],
+    );
+    assert_status(&cross_scope, 409);
+    let transfer = format!("{editor}/1/definicao");
+    let file = get(address, user, &transfer);
+    assert!(
+        file.contains("ordered_amount") && !file.contains("189.000001") && !file.contains("budget")
+    );
 }

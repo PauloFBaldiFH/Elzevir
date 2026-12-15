@@ -134,6 +134,18 @@ pub struct StudioFundOrders<'a> {
     pub table: Option<ReportTable>,
 }
 
+/// Runtime inputs for the editor's financial projection.
+pub struct FundParameters<'a> {
+    /// Budget ID, description and start date.
+    pub budgets: Vec<(i64, String, String)>,
+    /// Budget selected for this run.
+    pub selected: Option<i64>,
+    /// Literal prefix of eligible codes.
+    pub prefix: &'a str,
+    /// Decimal parameter in the operator's language.
+    pub amount: &'a str,
+}
+
 /// Staff report designer.
 #[derive(Template)]
 #[template(path = "report_studio.html")]
@@ -144,17 +156,19 @@ pub struct ReportStudio<'a> {
     pub sql_sources: String,
     /// Activity threshold, with an end date only for circulation events.
     pub period: Option<(String, Option<String>)>,
+    /// Inputs for fund totals only.
+    pub funds: Option<FundParameters<'a>>,
     /// Block version used by this source dictionary.
     pub source_version: u8,
     /// Field used to initialize comparisons and group the full count.
     pub default_field: &'static str,
     /// Description of the source population.
     pub grain_label: &'static str,
-    /// Field identifiers, Fluent keys, nullability and integer comparison support.
+    /// Field identifiers, Fluent keys, nullability and parameter comparison support.
     pub fields: Vec<(&'static str, &'static str, bool, bool)>,
     /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
     pub membership_filters: Vec<(&'static str, &'static str, &'static str, &'static str)>,
-    /// Block identifiers, Fluent labels and SQL symbols for integer comparisons.
+    /// Block identifiers, Fluent labels and SQL symbols for field comparisons.
     pub comparisons: Vec<(&'static str, &'static str, &'static str, bool)>,
     /// Open definition or zero for a new draft.
     pub id: i64,

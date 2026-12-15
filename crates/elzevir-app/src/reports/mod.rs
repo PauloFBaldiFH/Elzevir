@@ -195,6 +195,20 @@ pub trait ReportReader: Send + Sync {
         values: elzevir_domain::acquisitions::totals::FundValues,
     ) -> Result<Option<catalog::FundOrders>, ReportError>;
 
+    /// Apply an editable projection to the complete set of eligible funds.
+    ///
+    /// # Errors
+    /// On storage failure, invalid projection or interruption.
+    fn fund_preview(
+        &self,
+        operator: crate::staff::StaffId,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+        prefix: &str,
+        values: elzevir_domain::acquisitions::totals::FundValues,
+        definition: &studio::Definition,
+        amount: elzevir_domain::acquisitions::amount::Amount,
+    ) -> Result<Option<catalog::FundOrders<studio::Preview>>, ReportError>;
+
     /// Assigned circulation desks available to this Studio operator.
     ///
     /// # Errors

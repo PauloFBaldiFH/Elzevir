@@ -13,12 +13,13 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, Field, FieldType, HeadingLookup, IntegerComparison, InventorySource,
+    BlockSource, BranchSource, Field, FieldComparison, FundOrders, HeadingLookup, InventorySource,
     MAX_OPERANDS, MembershipOperand, WorkRelation,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
+use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
 
@@ -52,6 +53,9 @@ pub(crate) struct Input {
     sql: String,
     from: String,
     to: Option<String>,
+    budget: Option<i64>,
+    prefix: String,
+    amount: String,
     value: i64,
     format: String,
     csv_semicolon: bool,
@@ -73,6 +77,9 @@ impl Default for Input {
             sql: DEFAULT_SQL.into(),
             from: String::new(),
             to: None,
+            budget: None,
+            prefix: String::new(),
+            amount: "0".into(),
             value: 0,
             format: "html".into(),
             csv_semicolon: false,
@@ -131,10 +138,10 @@ fn screen<'a>(
 ) -> ReportStudio<'a> {
     let (source, source_version, default_field, grain_label) = input.dictionary();
     let period = match source {
-        BlockSource::Inventory(_) => None,
+        BlockSource::Inventory(_) | BlockSource::FundOrders => None,
         BlockSource::Assigned(branch) => Some(input.dates(branch, crate::patrons::today(state))),
     };
-    let scoped = period.is_some();
+    let scoped = !matches!(source, BlockSource::Inventory(_));
     ReportStudio {
         t: &state.inner.i18n,
         id: input.id,
@@ -143,6 +150,7 @@ fn screen<'a>(
         source: source.name(),
         sql_sources: InventorySource::ALL.map(InventorySource::name).join(", "),
         period,
+        funds: None,
         source_version,
         default_field: default_field.name(),
         grain_label,
@@ -156,7 +164,7 @@ fn screen<'a>(
                     name,
                     label,
                     source.nullable(field),
-                    field.field_type() == FieldType::Integer,
+                    FieldComparison::EQ.accepts(source, field),
                 )
             })
             .collect(),
@@ -175,7 +183,7 @@ fn screen<'a>(
                 (relation.name(), relation.target().name(), label, ids)
             })
             .collect(),
-        comparisons: IntegerComparison::ALL
+        comparisons: FieldComparison::ALL
             .into_iter()
             .filter(|op| {
                 source
@@ -213,6 +221,19 @@ fn screen<'a>(
         result: None,
         matching_items: None,
     }
+}
+
+async fn editor<'a>(
+    state: &'a AppState,
+    session: &'a ActiveSession,
+    account: &StaffAccount,
+    input: &'a Input,
+) -> Result<ReportStudio<'a>, StatusCode> {
+    let mut page = screen(state, session, account, input);
+    if page.source_version == BlockSource::FUND_VERSION {
+        page.funds = Some(fund_orders::parameters(state, account, input).await?);
+    }
+    Ok(page)
 }
 
 #[derive(Default, Deserialize)]
@@ -273,7 +294,10 @@ pub(crate) async fn page(
     } else if open.id != 0 {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let mut page = screen(&state, &session, &account, &input);
+    let mut page = match editor(&state, &session, &account, &input).await {
+        Ok(page) => page,
+        Err(status) => return status.into_response(),
+    };
     page.copy_source = copy_source;
     let search = open.q.trim().to_lowercase();
     if search.len() > 256 {
@@ -353,7 +377,10 @@ async fn history(
                 input.source_revision = Some(input.revision);
                 // Save against the head observed in the same snapshot as the source.
                 input.revision = latest_revision;
-                let page = screen(&state, &session, &account, &input);
+                let page = match editor(&state, &session, &account, &input).await {
+                    Ok(page) => page,
+                    Err(status) => return status.into_response(),
+                };
                 return ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response();
             }
             let page = ReportHistory {
@@ -429,12 +456,14 @@ fn convert(
 enum PreviewQuery {
     Inventory(String),
     Assigned(BranchQuery, Definition),
+    Funds(BudgetId, String, Amount, Definition),
 }
 
 impl PreviewQuery {
     fn download_source(&self) -> &'static str {
         match self {
             Self::Inventory(_) => "inventory",
+            Self::Funds(..) => "fund-orders",
             Self::Assigned(BranchQuery::Circulation(_), _) => "circulation",
             Self::Assigned(BranchQuery::Patrons(_), _) => "patrons",
         }
@@ -465,6 +494,14 @@ impl Input {
         let version = serde_json::from_str::<Definition>(&self.definition)
             .ok()
             .map(|d| d.version);
+        if self.mode == "blocks" && version == Some(BlockSource::FUND_VERSION) {
+            return (
+                BlockSource::FundOrders,
+                BlockSource::FUND_VERSION,
+                Field::OrderedAmount,
+                "studio-fund-grain",
+            );
+        }
         if self.mode == "blocks"
             && let Some(branch) = version.and_then(BranchSource::for_version)
         {
@@ -497,12 +534,33 @@ impl Input {
         )
     }
 
-    fn preview_query(&self) -> Result<PreviewQuery, &'static str> {
+    fn preview_query(&self, page: &ReportStudio<'_>) -> Result<PreviewQuery, &'static str> {
         if self.mode == "sql" {
             return Ok(PreviewQuery::Inventory(self.sql.clone()));
         }
         let invalid = "studio-invalid-blocks";
         let blocks = serde_json::from_str::<Definition>(&self.definition).map_err(|_| invalid)?;
+        if let Some(params) = &page.funds {
+            if self.definition.len() > 8192
+                || blocks.fund_sql().is_none()
+                || !self.from.is_empty()
+                || self.to.is_some()
+            {
+                return Err(invalid);
+            }
+            let id = self
+                .budget
+                .filter(|id| params.budgets.iter().any(|b| b.0 == *id))
+                .ok_or("studio-fund-select")?;
+            let amount = Amount::parse(&self.amount, crate::budgets::decimal_mark(page.t))
+                .map_err(|_| "studio-amount-invalid")?;
+            return Ok(PreviewQuery::Funds(
+                BudgetId(id),
+                self.prefix.clone(),
+                amount,
+                blocks,
+            ));
+        }
         if let Some(branch) = BranchSource::for_version(blocks.version) {
             if self.definition.len() > 8192 || blocks.branch_sql().is_none() {
                 return Err(invalid);
@@ -531,10 +589,15 @@ pub(crate) async fn run(
         Ok(pair) => pair,
         Err(response) => return *response,
     };
-    let mut page = screen(&state, &session, &account, &input);
-    if !tokens_match(&session.csrf, &input.csrf)
-        || (input.mode == "sql" && !page.can_sql)
-        || (matches!(input.format.as_str(), "to_sql" | "to_blocks") && !page.can_sql)
+    if !tokens_match(&session.csrf, &input.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let page = match editor(&state, &session, &account, &input).await {
+        Ok(page) => page,
+        Err(status) => return status.into_response(),
+    };
+    let needs_sql = input.mode == "sql" || matches!(input.format.as_str(), "to_sql" | "to_blocks");
+    if (needs_sql && !page.can_sql)
         || (!matches!(
             input.format.as_str(),
             "html" | "browse" | "count" | "save" | "to_sql" | "to_blocks"
@@ -545,16 +608,18 @@ pub(crate) async fn run(
     if !matches!(input.mode.as_str(), "sql" | "blocks") {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    if page.period.is_some() {
-        if let Err(status) = circulation_access(&state, &account).await {
-            return status.into_response();
-        }
-        if !matches!(
+    if page.period.is_some()
+        && let Err(status) = circulation_access(&state, &account).await
+    {
+        return status.into_response();
+    }
+    if (page.period.is_some() || page.funds.is_some())
+        && !matches!(
             input.format.as_str(),
             "html" | "save" | "csv" | "tsv" | "json" | "ods" | "xlsx"
-        ) {
-            return StatusCode::UNPROCESSABLE_ENTITY.into_response();
-        }
+        )
+    {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
     if matches!(input.format.as_str(), "to_blocks" | "to_sql") {
         return convert(&state, &session, &account, &mut input);
@@ -566,11 +631,30 @@ pub(crate) async fn run(
     if input.format == "browse" {
         return browse(&state, &input, page).await;
     }
-    let query = match input.preview_query() {
+    preview(&state, &headers, &account, &input, page, csv).await
+}
+
+async fn preview(
+    state: &AppState,
+    headers: &HeaderMap,
+    account: &StaffAccount,
+    input: &Input,
+    mut page: ReportStudio<'_>,
+    csv: super::report_download::Delimited,
+) -> Response {
+    let invalid = |mut page: ReportStudio<'_>, message: &'static str| {
+        page.message = Some(message);
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            [(header::CACHE_CONTROL, "no-store")],
+            render(&page),
+        )
+            .into_response()
+    };
+    let query = match input.preview_query(&page) {
         Ok(query) => query,
         Err(message) => {
-            page.message = Some(message);
-            return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+            return invalid(page, message);
         }
     };
     if let PreviewQuery::Inventory(sql) = &query
@@ -585,34 +669,50 @@ pub(crate) async fn run(
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
     if input.format == "save" {
-        return save(reader, slot, account.id, &input, page).await;
+        return save(reader, slot, account.id, input, page).await;
     }
     let source = query.download_source();
     let value = input.value;
+    let values = state.inner.config.fund_values;
+    let operator = account.id;
     let preview = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         match query {
-            PreviewQuery::Assigned(dates, blocks) => {
-                reader.branch_preview(account.id, dates, &blocks, value)
+            PreviewQuery::Assigned(dates, blocks) => reader
+                .branch_preview(operator, dates, &blocks, value)
+                .map(Some),
+            PreviewQuery::Inventory(sql) => reader.inventory_preview(&sql, value).map(Some),
+            PreviewQuery::Funds(budget, prefix, amount, blocks) => {
+                match reader.fund_preview(operator, budget, &prefix, values, &blocks, amount) {
+                    Ok(Some(FundOrders::Complete(result))) => Ok(Some(result)),
+                    Ok(Some(FundOrders::TooMany)) => Ok(None),
+                    Ok(None) => Err(PreviewError::Refused),
+                    Err(_) => Err(PreviewError::Unavailable),
+                }
             }
-            PreviewQuery::Inventory(sql) => reader.inventory_preview(&sql, value),
         }
     })
     .await;
     let result = match preview {
-        Ok(Ok(result)) => result,
+        Ok(Ok(Some(result))) => result,
+        Ok(Ok(None)) => {
+            return invalid(page, "studio-fund-limit");
+        }
+        Ok(Err(PreviewError::Refused)) if page.funds.is_some() => {
+            return StatusCode::FORBIDDEN.into_response();
+        }
         Ok(Err(PreviewError::Refused)) => {
-            page.message = Some("studio-invalid-query");
-            return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+            return invalid(page, "studio-invalid-query");
         }
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    if page.period.is_some() {
-        let Ok((_, current)) = access(&state, &headers).await else {
+    if page.period.is_some() || page.funds.is_some() {
+        let Ok((_, current)) = access(state, headers).await else {
             return StatusCode::FORBIDDEN.into_response();
         };
         if current.id != account.id
-            || !current.permissions.contains(&Permission::Circulation)
+            || (page.period.is_some() && !current.permissions.contains(&Permission::Circulation))
+            || (page.funds.is_some() && !fund_orders::allowed(&current))
             || (input.format != "html" && !current.permissions.contains(&Permission::ReportExport))
         {
             return StatusCode::FORBIDDEN.into_response();

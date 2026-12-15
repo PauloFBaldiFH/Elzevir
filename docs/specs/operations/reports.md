@@ -225,6 +225,23 @@ desk before reading its costs. Check assignments again before delivery.
 CSV additionally needs `report_export`. The fixed report exposes no titles,
 vendor, staff or line details. It does not register a staff SQL source.
 
+### Edit ordered amounts by fund
+
+The block source `fund_orders_v1` (version 103) offers `fund_code`, `fund_name`
+and `ordered_amount` in any projection order. Only the amount admits comparisons
+with the shared parameter. Use the budget form's local number rules (zero
+through 999999999999.999999, up to six decimal places). Compare unrounded
+totals in millionths, including totals beyond the range of a single price.
+The preview and CSV, TSV, JSON, ODS and XLSX downloads carry exact decimal
+text with a point and six fractional digits. Each row represents one fund.
+Use the fixed report for the grand total.
+
+Apply the same grants and 100-fund limit before evaluating block predicates.
+Select the budget for each run. The optional prefix, budget, amount and
+results stay outside saved and transferred definitions. Check budget access
+for templates, imports and the entire private revision chain. Reject mixed
+sources, inventory operations, handwritten SQL and SQL conversion.
+
 ## 2. Koha origins
 
 - `reports/issues_stats.pl` (circulation by branch and category over a period), `reports/catalogue_stats.pl` and `reports/catalog_by_itemtype.pl` (collection by call number and type), and `reports/borrowers_stats.pl` (patrons by category and branch, active with a checkout since a date).

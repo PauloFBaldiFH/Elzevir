@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Fixed fund comparison. Read costs only after checking the fund in the same snapshot.
+//! Budget-scoped fund comparison. Read costs only after checking the fund in the same snapshot.
 
 use elzevir_app::reports::catalog::{FundOrder, FundOrders};
 use elzevir_app::staff::StaffId;
@@ -19,23 +19,31 @@ struct VisibleFund {
     name: String,
 }
 
+pub(super) fn allowed(db: &Connection, operator: StaffId) -> Result<bool> {
+    db.query_row(
+        "SELECT NOT EXISTS (SELECT 1 FROM disabled_staff WHERE staff_id=?1)
+         AND (SELECT count(*) FROM staff_permissions WHERE staff_id=?1
+            AND permission IN ('staff_interface','report_studio'))=2
+         AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1
+            AND permission IN ('budgets','funds','all_funds'))",
+        [operator.0],
+        |r| r.get(0),
+    )
+}
+
 fn visible(
     db: &Connection,
     operator: StaffId,
     budget: BudgetId,
     prefix: &str,
 ) -> Result<Option<Vec<VisibleFund>>> {
-    let allowed: bool = db.query_row(
-        "SELECT NOT EXISTS (SELECT 1 FROM disabled_staff WHERE staff_id=?1)
-         AND (SELECT count(*) FROM staff_permissions WHERE staff_id=?1
-            AND permission IN ('staff_interface','report_studio'))=2
-         AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1
-            AND permission IN ('budgets','funds','all_funds'))
-         AND EXISTS (SELECT 1 FROM budgets WHERE id=?2)",
-        params![operator.0, budget.0],
-        |r| r.get(0),
-    )?;
-    if !allowed {
+    if !allowed(db, operator)?
+        || !db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM budgets WHERE id=?1)",
+            [budget.0],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
         return Ok(None);
     }
     let mut query = db.prepare(
@@ -61,13 +69,14 @@ fn visible(
     Ok(Some(visible))
 }
 
-pub(super) fn read(
+pub(super) fn read<T>(
     db: &mut Connection,
     operator: StaffId,
     budget: BudgetId,
     prefix: &str,
     values: FundValues,
-) -> Result<Option<FundOrders>> {
+    project: impl FnOnce(Vec<FundOrder>) -> Result<T>,
+) -> Result<Option<FundOrders<T>>> {
     let deadline = Instant::now() + Duration::from_secs(5);
     db.progress_handler(4096, Some(move || Instant::now() >= deadline))?;
     let prefix = prefix.trim().to_lowercase();
@@ -87,7 +96,7 @@ pub(super) fn read(
                 ordered: totals.ordered,
             });
         }
-        FundOrders::Complete(rows)
+        FundOrders::Complete(project(rows)?)
     };
     drop(tx);
     // Recheck the whole selection, including codes and names, on a fresh snapshot.

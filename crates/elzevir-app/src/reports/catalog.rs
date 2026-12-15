@@ -16,9 +16,9 @@ pub struct FundOrder {
 }
 
 /// A financial report never silently truncates a total.
-pub enum FundOrders {
+pub enum FundOrders<T = Vec<FundOrder>> {
     /// All visible funds matching the prefix.
-    Complete(Vec<FundOrder>),
+    Complete(T),
     /// The operator must narrow the code prefix.
     TooMany,
 }
@@ -143,6 +143,8 @@ pub enum BlockSource {
     Inventory(InventorySource),
     /// One aggregate row per assigned branch.
     Assigned(BranchSource),
+    /// Direct charges per permitted fund in one budget.
+    FundOrders,
 }
 
 impl From<InventorySource> for BlockSource {
@@ -152,6 +154,9 @@ impl From<InventorySource> for BlockSource {
 }
 
 impl BlockSource {
+    /// Block definition version for the budget-scoped projection.
+    pub const FUND_VERSION: u8 = 103;
+
     /// SQL name and localized description in this source's dictionary.
     #[must_use]
     pub fn dictionary_entry(self, field: Field) -> (&'static str, &'static str) {
@@ -167,6 +172,7 @@ impl BlockSource {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Inventory(source) => source.name(),
+            Self::FundOrders => "fund_orders_v1",
             Self::Assigned(BranchSource::Circulation) => "branch_circulation_v1",
             Self::Assigned(BranchSource::Patrons) => "branch_patrons_v1",
         }
@@ -177,6 +183,7 @@ impl BlockSource {
     pub const fn fields(self) -> &'static [Field] {
         match self {
             Self::Inventory(source) => source.fields(),
+            Self::FundOrders => &[Field::FundCode, Field::FundName, Field::OrderedAmount],
             Self::Assigned(BranchSource::Patrons) => {
                 &[Field::BranchName, Field::Registered, Field::Active]
             }
@@ -192,7 +199,7 @@ impl BlockSource {
     pub(super) fn inventory(self) -> Option<InventorySource> {
         match self {
             Self::Inventory(source) => Some(source),
-            Self::Assigned(_) => None,
+            Self::Assigned(_) | Self::FundOrders => None,
         }
     }
 
@@ -209,7 +216,7 @@ impl BlockSource {
             .map_or(&[], InventorySource::work_relations)
     }
 
-    /// Preserve insertion order for assigned branches, whose names need not be unique.
+    /// Preserve the authorized insertion order for operational rows.
     #[must_use]
     pub fn key_sql(self) -> String {
         self.inventory()
@@ -419,6 +426,8 @@ pub const INTEGER_AGGREGATES: [&str; 5] = ["count", "sum", "min", "max", "avg"];
 /// Values admitted to the isolated reporting projection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FieldType {
+    /// Exact millionths of the library currency.
+    Amount,
     /// Display text, with no integer comparisons.
     Text,
     /// Integer identifier, position or flag.
@@ -431,6 +440,12 @@ pub enum FieldType {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Field {
+    /// Budget-local code.
+    FundCode,
+    /// Fund label.
+    FundName,
+    /// Unreceived direct order charges in the library currency.
+    OrderedAmount,
     /// Non-anonymized registrations at this home branch.
     Registered,
     /// Registrations with a checkout on or after the threshold.
@@ -501,7 +516,8 @@ impl Field {
     pub const fn field_type(self) -> FieldType {
         match self {
             Self::LanguageCode => FieldType::LanguageCode,
-            Self::BranchName => FieldType::Text,
+            Self::BranchName | Self::FundCode | Self::FundName => FieldType::Text,
+            Self::OrderedAmount => FieldType::Amount,
             _ => FieldType::Integer,
         }
     }
@@ -541,6 +557,9 @@ impl Field {
     #[must_use]
     pub const fn dictionary_entry(self) -> (&'static str, &'static str) {
         match self {
+            Self::FundCode => ("fund_code", "funds-code"),
+            Self::FundName => ("fund_name", "funds-name"),
+            Self::OrderedAmount => ("ordered_amount", "funds-ordered"),
             Self::Registered => ("registered", "reports-patron-count"),
             Self::Active => ("active", "reports-active"),
             Self::BranchName => ("branch_name", "reports-branch"),
@@ -590,7 +609,7 @@ impl Field {
 
 /// A field predicate offered by the block editor.
 #[derive(Clone, Copy)]
-pub struct IntegerComparison {
+pub struct FieldComparison {
     /// Stable key in the saved block JSON.
     pub block: &'static str,
     /// Fluent label for the operator palette.
@@ -602,7 +621,7 @@ pub struct IntegerComparison {
     pub(super) build: fn(Field) -> Predicate,
 }
 
-impl IntegerComparison {
+impl FieldComparison {
     const fn new(
         block: &'static str,
         label: &'static str,
@@ -617,7 +636,8 @@ impl IntegerComparison {
             build,
         }
     }
-    pub(super) const EQ: Self = Self::new("equal", "studio-equal", "=", Predicate::Equal);
+    /// Tests whether a field can be compared with the parameter.
+    pub const EQ: Self = Self::new("equal", "studio-equal", "=", Predicate::Equal);
     pub(super) const GT: Self = Self::new("greater", "studio-greater", ">", Predicate::Greater);
     pub(super) const NE: Self =
         Self::new("not_equal", "studio-not-equal", "<>", Predicate::NotEqual);
@@ -669,7 +689,7 @@ impl IntegerComparison {
             && if self.presence {
                 source.nullable(field)
             } else {
-                field.field_type() == FieldType::Integer
+                matches!(field.field_type(), FieldType::Integer | FieldType::Amount)
             }
     }
 

@@ -6,10 +6,12 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, FieldType, HeadingChoice, HeadingLookup, HeadingPage, INTEGER_AGGREGATES,
-    InventorySource, LanguageChoice, MAX_OPERANDS, MembershipOperand, WorkRelation,
+    BlockSource, FieldType, FundOrder, HeadingChoice, HeadingLookup, HeadingPage,
+    INTEGER_AGGREGATES, InventorySource, LanguageChoice, MAX_OPERANDS, MembershipOperand,
+    WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
+use elzevir_domain::acquisitions::amount::{AMOUNT_SCALE, Amount};
 use elzevir_domain::catalog::Vocabulary;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
@@ -398,7 +400,7 @@ fn authorize(source: BlockSource, ctx: AuthContext<'_>) -> Authorization {
                     .fields()
                     .iter()
                     .any(|field| field.name().eq_ignore_ascii_case(column_name))
-                || (matches!(source, BlockSource::Assigned(_))
+                || (!matches!(source, BlockSource::Inventory(_))
                     && column_name.eq_ignore_ascii_case("rowid"))
         }
         AuthAction::Function { function_name } => {
@@ -454,6 +456,7 @@ fn isolate(
             };
             let storage = match field.field_type() {
                 FieldType::Integer => "INTEGER",
+                FieldType::Amount => "BLOB",
                 FieldType::LanguageCode | FieldType::Text => "TEXT",
             };
             format!("{} {storage} {constraint}", field.name())
@@ -462,7 +465,7 @@ fn isolate(
         .join(", ");
     let key = match source {
         BlockSource::Inventory(source) => format!(", PRIMARY KEY ({})", source.key_sql()),
-        BlockSource::Assigned(_) => String::new(),
+        BlockSource::Assigned(_) | BlockSource::FundOrders => String::new(),
     };
     db.execute_batch(&format!(
         "PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF;
@@ -690,13 +693,60 @@ pub(super) fn branch_preview<Row: elzevir_app::reports::BranchTotal>(
     execute(&rows, &sql, value, source, MembershipMatches::new())
 }
 
+// SQLite compares blobs bytewise. Flip the sign bit and store big-endian so
+// comparisons preserve the full signed i128 order, even above i64::MAX.
+fn amount_key(millionths: i128) -> Value {
+    Value::Blob((millionths ^ i128::MIN).to_be_bytes().to_vec())
+}
+
+fn decimal_text(key: &[u8]) -> Result<String> {
+    let units = i128::from_be_bytes(key.try_into().map_err(|_| Error::InvalidQuery)?) ^ i128::MIN;
+    let sign = if units < 0 { "-" } else { "" };
+    let scale = u128::from(AMOUNT_SCALE.unsigned_abs());
+    let magnitude = units.unsigned_abs();
+    Ok(format!(
+        "{sign}{}.{:06}",
+        magnitude / scale,
+        magnitude % scale
+    ))
+}
+
+pub(super) fn fund_preview(
+    lines: Vec<FundOrder>,
+    definition: &Definition,
+    amount: Amount,
+) -> Result<Preview> {
+    let sql = definition.fund_sql().ok_or(Error::InvalidQuery)?;
+    let mut bytes = 0;
+    let mut rows = Vec::new();
+    for line in lines {
+        bytes += line.code.len() + line.name.len() + 16;
+        if rows.len() == ROW_LIMIT || bytes > BYTE_LIMIT {
+            return Err(Error::InvalidQuery);
+        }
+        rows.push(vec![
+            Value::Text(line.code),
+            Value::Text(line.name),
+            amount_key(line.ordered.millionths()),
+        ]);
+    }
+    execute(
+        &rows,
+        &sql,
+        amount_key(amount.millionths().into()),
+        BlockSource::FundOrders,
+        MembershipMatches::new(),
+    )
+}
+
 fn execute(
     items: &[SourceRow],
     sql: &str,
-    value: i64,
+    value: impl rusqlite::ToSql,
     source: impl Into<BlockSource>,
     matches: MembershipMatches,
 ) -> Result<Preview> {
+    let source = source.into();
     let db = isolate(source, items, matches)?;
     let mut stmt = db.prepare_with_flags(sql.trim(), PrepFlags::SQLITE_PREPARE_NO_VTAB)?;
     if !stmt.readonly() || stmt.is_explain() != 0 || stmt.column_count() == 0 {
@@ -730,6 +780,9 @@ fn execute(
                         .map_err(|_| Error::InvalidQuery)?
                         .to_owned(),
                 )),
+                ValueRef::Blob(key) if source == BlockSource::FundOrders => {
+                    Some(Cell::Text(decimal_text(key)?))
+                }
                 ValueRef::Real(_) | ValueRef::Blob(_) => return Err(Error::InvalidQuery),
             };
             bytes += match &cell {
@@ -756,6 +809,74 @@ fn execute(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fund_blocks_keep_exact_order_and_exclude_staff_sql() {
+        use elzevir_app::reports::studio::Predicate;
+        use elzevir_domain::acquisitions::totals::Balance;
+        let threshold = 999_999_999_999_999_998_i64;
+        let amount = Amount::from_millionths(threshold).unwrap();
+        let lines = || {
+            [
+                0,
+                i128::from(threshold) - 1,
+                threshold.into(),
+                i128::from(threshold) + 1,
+                i128::from(i64::MAX) + 1,
+            ]
+            .into_iter()
+            .map(|n| FundOrder {
+                code: n.to_string(),
+                name: String::new(),
+                ordered: Balance::from_millionths(n),
+            })
+            .collect()
+        };
+        let field = Field::OrderedAmount;
+        let mut definition = Definition {
+            version: BlockSource::FUND_VERSION,
+            columns: vec![field],
+            filter: None,
+        };
+        let sql = definition.fund_sql().unwrap();
+        assert!(!accepts_sql(&sql));
+        assert!(Definition::from_sql(&sql).is_none());
+        assert!(definition.sql().is_none() && definition.branch_sql().is_none());
+        let result = fund_preview(lines(), &definition, amount).unwrap();
+        let values = result
+            .rows
+            .iter()
+            .map(|r| r[0].as_ref().unwrap().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            values,
+            [
+                "0.000000",
+                "999999999999.999997",
+                "999999999999.999998",
+                "999999999999.999999",
+                "9223372036854.775808"
+            ]
+        );
+        definition.columns = vec![Field::FundCode];
+        for (predicate, count) in [
+            (Predicate::Equal(field), 1),
+            (Predicate::NotEqual(field), 4),
+            (Predicate::Less(field), 2),
+            (Predicate::LessOrEqual(field), 3),
+            (Predicate::Greater(field), 2),
+            (Predicate::GreaterOrEqual(field), 3),
+        ] {
+            definition.filter = Some(predicate);
+            assert_eq!(
+                fund_preview(lines(), &definition, amount)
+                    .unwrap()
+                    .rows
+                    .len(),
+                count
+            );
+        }
+    }
 
     #[test]
     fn assigned_sources_share_the_fixed_reports_measures_and_exclude_staff_sql() {

@@ -42,6 +42,34 @@ fn budget_choice(line: elzevir_app::budgets::BudgetLine) -> (i64, String, String
     )
 }
 
+fn valid_prefix(prefix: &str) -> bool {
+    prefix.chars().count() <= 30 && !prefix.chars().any(char::is_control)
+}
+
+pub(super) async fn parameters<'a>(
+    state: &AppState,
+    account: &StaffAccount,
+    input: &'a super::Input,
+) -> Result<elzevir_web_templates::FundParameters<'a>, StatusCode> {
+    if !allowed(account) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    if !valid_prefix(&input.prefix) || input.amount.len() > 48 {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let budgets = state.budgets.clone().ok_or(StatusCode::NOT_FOUND)?;
+    let budgets = tokio::task::spawn_blocking(move || budgets.budgets())
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok(elzevir_web_templates::FundParameters {
+        budgets: budgets.into_iter().map(budget_choice).collect(),
+        selected: input.budget,
+        prefix: &input.prefix,
+        amount: &input.amount,
+    })
+}
+
 fn table(t: &I18n, funds: Vec<FundOrder>) -> ReportTable {
     let mut total = Balance::ZERO;
     let mut rows = Vec::with_capacity(funds.len() + 1);
@@ -94,7 +122,7 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
     };
     let selected = input.as_ref().map(|f| f.budget);
     let prefix = input.map(|f| f.prefix).unwrap_or_default();
-    if prefix.chars().count() > 30 || prefix.chars().any(char::is_control) {
+    if !valid_prefix(&prefix) {
         return StatusCode::BAD_REQUEST.into_response();
     }
     let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
