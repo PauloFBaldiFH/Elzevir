@@ -17,11 +17,21 @@
   {% if let Some(new_line) = new_line %}<p><a class="tool-btn" href="{{ new_line }}">{{ t.get("basket-add-line") }}</a></p>{% endif %}
   {% if lines.is_empty() %}<p class="currency-empty">{{ t.get("basket-lines-none") }}</p>{% else %}
   <table class="currency-table basket-line-table">
-    <thead><tr><th scope="col">{{ t.get("order-line-record") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-estimated") }}</th><th scope="col">{{ t.get("order-line-status") }}</th></tr></thead>
+    <thead><tr><th scope="col">{{ t.get("order-line-record") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-estimated") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-line-total") }}</th><th scope="col">{{ t.get("order-line-status") }}</th></tr></thead>
     <tbody>
-    {% for line in lines %}<tr><th scope="row"><a href="{{ line.href }}">{{ line.title }}</a></th><td class="currency-rate">{{ line.quantity }}</td><td>{{ line.fund }}</td><td class="currency-rate">{{ line.estimated }}</td><td>{{ line.status }}</td></tr>{% endfor %}
+    {% for line in lines %}<tr><th scope="row"><a href="{{ line.href }}">{{ line.title }}</a></th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ line.quantity }}</td><td data-label="{{ t.get("order-line-fund") }}">{{ line.fund }}</td><td class="currency-rate" data-label="{{ t.get("order-line-estimated") }}">{{ line.estimated }}</td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ line.total }}</td><td data-label="{{ t.get("order-line-status") }}">{{ line.status }}</td></tr>{% endfor %}
     </tbody>
   </table>{% endif %}
+  {% if let Some(totals) = totals %}
+  <table class="currency-table basket-totals">
+    <caption>{% if let Some(code) = totals.currency %}{{ t.get_with("basket-totals-in", "currency", code) }}{% else %}{{ t.get("basket-totals") }}{% endif %}</caption>
+    <thead><tr><th scope="col">{{ t.get("basket-totals-group") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-excluded") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-tax") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-included") }}</th></tr></thead>
+    <tbody>
+    {% for row in totals.by_rate %}<tr><th scope="row">{{ row.label }}</th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ row.quantity }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-excluded") }}">{{ row.tax_excluded }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-tax") }}">{{ row.tax_value }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-included") }}">{{ row.tax_included }}</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row">{{ totals.all.label }}</th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ totals.all.quantity }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-excluded") }}">{{ totals.all.tax_excluded }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-tax") }}">{{ totals.all.tax_value }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-included") }}">{{ totals.all.tax_included }}</td></tr></tfoot>
+  </table>
+  {% endif %}
 </section>
 {% endif %}
 {% if let Some(who) = managed_by %}<p class="form-hint basket-managed-by">{{ who }}</p>{% endif %}

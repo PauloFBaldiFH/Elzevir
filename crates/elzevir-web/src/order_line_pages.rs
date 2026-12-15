@@ -17,6 +17,7 @@ use elzevir_app::order_lines::{
 };
 use elzevir_app::suggestion_cost::CostChoices;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
+use elzevir_domain::acquisitions::basket_totals::{LineSum, Sums, basket_totals, line_total};
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatus};
@@ -25,14 +26,14 @@ use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{
-    BasketFact, I18n, Notice, OrderLineChoice, OrderLineForm, OrderLineRemoval, OrderLineRow,
-    StaffOrderLine, StaffOrderLinePick, SuggestionChoice,
+    BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineChoice, OrderLineForm,
+    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick, SuggestionChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::baskets::{Opened, basket_page, blocking, manages, open, stored_basket, unavailable};
-use crate::budgets::{amount_field, amount_text, decimal_mark};
+use crate::budgets::{amount_field, amount_text, balance_text, decimal_mark};
 use crate::circulation::{ok, refused};
 use crate::currencies::shown_rate;
 use crate::patrons::shown;
@@ -54,9 +55,11 @@ const MAX_SEARCH_CHARS: usize = 200;
 /// Most fields a line form may post.
 const MAX_FIELDS: usize = 40;
 
-/// The rounding of the tax value: none, Koha's default `OrderPriceRounding` (item 16).
-/// The library's choice comes with the `[acquisitions]` settings of part b3b.
-const ROUNDING: PriceRounding = PriceRounding::Exact;
+/// The library's rounding of unit prices and the tax value (item 16; Koha:
+/// `OrderPriceRounding`).
+fn rounding(state: &AppState) -> PriceRounding {
+    state.inner.config.fund_values.rounding
+}
 
 /// Where line `id`'s page is.
 fn line_page_of(id: LineId) -> String {
@@ -81,8 +84,25 @@ fn status_text(t: &I18n, status: LineStatus) -> String {
     t.get(&format!("order-line-status-{}", status.as_str()))
 }
 
+/// What a basket's totals read from `line`.
+fn line_sum(line: &StoredLine) -> LineSum {
+    let stored = &line.prices.stored;
+    LineSum {
+        quantity: line.terms.quantity,
+        status: line.status,
+        unit: stored.unit,
+        estimated: stored.estimated,
+        tax_rate: line.terms.tax_rate,
+        tax_value: stored.tax_value,
+    }
+}
+
 /// The rows of a basket's page (item 24).
-pub(crate) fn line_rows(t: &I18n, lines: &[StoredLine]) -> Vec<OrderLineRow> {
+pub(crate) fn line_rows(
+    t: &I18n,
+    lines: &[StoredLine],
+    rounding: PriceRounding,
+) -> Vec<OrderLineRow> {
     lines
         .iter()
         .map(|line| OrderLineRow {
@@ -91,9 +111,44 @@ pub(crate) fn line_rows(t: &I18n, lines: &[StoredLine]) -> Vec<OrderLineRow> {
             quantity: line.terms.quantity,
             fund: line.fund_code.clone(),
             estimated: amount_text(t, line.prices.stored.estimated.included),
+            total: balance_text(t, line_total(&line_sum(line), rounding).included),
             status: status_text(t, line.status),
         })
         .collect()
+}
+
+/// The totals of a basket's `lines` in `currency` (item 24); `None` when no line counts.
+pub(crate) fn totals_view(
+    t: &I18n,
+    lines: &[StoredLine],
+    rounding: PriceRounding,
+    currency: Option<String>,
+) -> Option<BasketTotalsView> {
+    let sums: Vec<LineSum> = lines.iter().map(line_sum).collect();
+    let totals = basket_totals(&sums, rounding);
+    if totals.by_rate.is_empty() {
+        return None;
+    }
+    let row = |label: String, sums: &Sums| BasketSumsRow {
+        label,
+        quantity: sums.quantity,
+        tax_excluded: balance_text(t, sums.tax_excluded),
+        tax_value: balance_text(t, sums.tax_value),
+        tax_included: balance_text(t, sums.tax_included),
+    };
+    let mark = decimal_mark(t);
+    Some(BasketTotalsView {
+        currency,
+        by_rate: totals
+            .by_rate
+            .iter()
+            .map(|(rate, sums)| {
+                let rate = scaled_text(rate.ten_thousandths(), 2, mark);
+                row(t.get_with("basket-totals-rate", "rate", &rate), sums)
+            })
+            .collect(),
+        all: row(t.get("basket-totals-all"), &totals.all),
+    })
 }
 
 /// Whether the operator may change the lines of `basket`: they manage it and it is open
@@ -689,7 +744,7 @@ pub(crate) async fn add(
                 basket: basket.id,
                 instance: record_id,
                 order,
-                rounding: ROUNDING,
+                rounding: rounding(&state),
                 today: today(&state),
             };
             match send(&opened, &lines, command).await {
@@ -802,7 +857,7 @@ pub(crate) async fn save(
                 id,
                 row_version,
                 order,
-                rounding: ROUNDING,
+                rounding: rounding(&state),
             };
             match send(&opened, &lines, command).await {
                 Ok(Ok(_)) => {

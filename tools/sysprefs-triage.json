@@ -589,8 +589,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "CalculateFundValuesIncludingTax": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] fund_values_include_tax",
+      "nota": "See docs/specs/acquisitions/budgets.md, item 19."
     },
     "CalendarFirstDayOfWeek": {
       "destino": "config",
@@ -2513,8 +2514,9 @@
       "nota": "Acquisitions are outside v1."
     },
     "OrderPriceRounding": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] price_rounding",
+      "nota": "See docs/specs/acquisitions/budgets.md, item 19."
     },
     "OverDriveAuthName": {
       "destino": "fora-v1",

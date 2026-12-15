@@ -2919,6 +2919,8 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .basket-lines { margin: 8px 0 20px; }
 .basket-lines h2 { margin: 0 0 8px; font-size: 1.1rem; }
 .order-line-remove { margin-top: 16px; }
+.basket-totals caption { caption-side: top; text-align: left; padding: 0 0 6px; font-weight: 600; }
+.basket-totals tfoot th, .basket-totals tfoot td { font-weight: 700; border-top: 1px solid var(--elzevir-color-border-strong); }
 .order-line-remove button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
 .basket-user-list { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 12px; padding: 0; border: 0; }
 .vendors-back { margin: 0 0 6px; }
@@ -2970,6 +2972,10 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
   .currency-table th, .currency-table td { display: block; padding: 0; border: 0; }
   .currency-table tbody th { grid-column: 1 / -1; }
   .currency-table .currency-rate { text-align: left; }
+  .basket-lines td[data-label]::before { content: attr(data-label) ": "; color: var(--elzevir-color-muted); font-size: 0.85rem; }
+  .basket-totals caption, .basket-totals tfoot { display: block; }
+  .basket-totals tfoot th, .basket-totals tfoot td { border-top: 0; }
+  .basket-totals tfoot tr { border-top: 1px solid var(--elzevir-color-border-strong); }
   .currency-actions { grid-column: 1 / -1; }
   .currency-actions > div { justify-content: flex-start; }
   /* A list entry keeps its box on the left, the record and the day it was added beside it. */

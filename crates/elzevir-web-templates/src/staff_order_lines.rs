@@ -19,8 +19,36 @@ pub struct OrderLineRow {
     pub fund: String,
     /// The estimated cost of one copy, with tax, in the library's currency.
     pub estimated: String,
+    /// The line's total: its copies at the unit price, with tax.
+    pub total: String,
     /// Where it stands.
     pub status: String,
+}
+
+/// The sums of a group of a basket's lines.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BasketSumsRow {
+    /// The group: a tax rate, or the whole basket.
+    pub label: String,
+    /// How many copies.
+    pub quantity: u32,
+    /// The total without tax.
+    pub tax_excluded: String,
+    /// The tax.
+    pub tax_value: String,
+    /// The total with tax.
+    pub tax_included: String,
+}
+
+/// A basket's totals (item 24): each tax rate's, then the whole basket's.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BasketTotalsView {
+    /// The currency the amounts are in, when the library has currencies.
+    pub currency: Option<String>,
+    /// One row per tax rate.
+    pub by_rate: Vec<BasketSumsRow>,
+    /// The whole basket.
+    pub all: BasketSumsRow,
 }
 
 /// A record the search found, leading to a new line for it.

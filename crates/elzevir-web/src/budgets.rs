@@ -13,6 +13,7 @@ use elzevir_app::budgets::{
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark, NumberRefusal};
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId, BudgetRefusal};
+use elzevir_domain::acquisitions::totals::Balance;
 use elzevir_web_templates::{BudgetForm, BudgetRow, I18n, Notice, StaffBudgets};
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -65,11 +66,23 @@ pub(crate) fn decimal_mark(t: &I18n) -> DecimalMark {
 
 /// An amount to the cent with the language's marks, thousands grouped: `1.234,56`.
 pub(crate) fn amount_text(t: &I18n, amount: Amount) -> String {
+    cents_text(t, i128::from(amount.cents()))
+}
+
+/// A balance to the cent, rounded half away from zero, as [`amount_text`] writes an
+/// amount, with a minus sign when negative.
+pub(crate) fn balance_text(t: &I18n, balance: Balance) -> String {
+    cents_text(t, balance.cents())
+}
+
+/// `cents` with the language's marks, thousands grouped.
+fn cents_text(t: &I18n, cents: i128) -> String {
     let (decimal, grouping) = match decimal_mark(t) {
         DecimalMark::Comma => (',', '.'),
         DecimalMark::Point => ('.', ','),
     };
-    let cents = amount.cents();
+    let sign = if cents < 0 { "-" } else { "" };
+    let cents = cents.unsigned_abs();
     let whole = (cents / 100).to_string();
     let mut grouped = String::with_capacity(whole.len() + whole.len() / 3);
     for (index, digit) in whole.chars().enumerate() {
@@ -78,7 +91,7 @@ pub(crate) fn amount_text(t: &I18n, amount: Amount) -> String {
         }
         grouped.push(digit);
     }
-    format!("{grouped}{decimal}{:02}", cents % 100)
+    format!("{sign}{grouped}{decimal}{:02}", cents % 100)
 }
 
 /// An amount as a form field shows it: every decimal place kept, at least two, no
