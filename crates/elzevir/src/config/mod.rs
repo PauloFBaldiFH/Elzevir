@@ -771,6 +771,9 @@ struct Serials {
     /// when absent (docs/specs/serials/renewal-and-expiry.md, item 10; Koha:
     /// `RenewSerialAddsSuggestion`).
     renewal_adds_suggestion: Option<bool>,
+    /// Whether staff and patrons see routing lists; on when absent
+    /// (docs/specs/serials/routing-lists.md, item 7; Koha: `RoutingSerials`).
+    routing_lists: Option<bool>,
     /// The sender of claims to vendors; `[notices.email] from` when absent
     /// (docs/specs/serials/late-issues.md, item 18; Koha: `SerialsDefaultEmailAddress`).
     claims_from: Option<String>,
@@ -906,6 +909,8 @@ pub(crate) struct Loaded {
     pub(crate) previous_issue_loanable: bool,
     /// Whether renewing a subscription adds a purchase suggestion for the library.
     pub(crate) renewal_adds_suggestion: bool,
+    /// Whether staff and patrons see routing lists.
+    pub(crate) routing_lists: bool,
     /// How many latest issues the staff and OPAC records show.
     pub(crate) issue_counts: IssueCounts,
     /// The sender and the reply address of claims to vendors.
@@ -1071,13 +1076,10 @@ pub(crate) fn from_text(
         .settings()
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let issue_counts = issue_counts(&config, path)?;
-    let (author_table, table_report) = match config.call_number.author_table {
-        Some(table) => {
-            let (table, report) = author_table(&data_dir.join(table))?;
-            (Some(table), Some(report))
-        }
-        None => (None, None),
-    };
+    let (author_table, table_report) = (config.call_number.author_table.as_ref())
+        .map(|table| author_table(&data_dir.join(table)))
+        .transpose()?
+        .unzip();
     let circulation = &config.circulation;
     Ok(Loaded {
         ai: ai::Section::new(config.ai, config.ai_profiles, config.ai_daily_limit)?,
@@ -1102,6 +1104,7 @@ pub(crate) fn from_text(
         carry_notes: config.serials.carry_notes.unwrap_or(true),
         previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
         renewal_adds_suggestion: config.serials.renewal_adds_suggestion.unwrap_or(false),
+        routing_lists: config.serials.routing_lists.unwrap_or(true),
         issue_counts,
         claim_addresses: config.serials.claim_addresses(path)?,
         fund_values: config.acquisitions.fund_values(),
@@ -1478,6 +1481,18 @@ mod tests {
         )
         .unwrap();
         assert!(load(dir.path()).unwrap().renewal_adds_suggestion);
+    }
+
+    #[test]
+    fn routing_lists_show_unless_turned_off() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(load(dir.path()).unwrap().routing_lists);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[serials]\nrouting_lists = false\n",
+        )
+        .unwrap();
+        assert!(!load(dir.path()).unwrap().routing_lists);
     }
 
     #[test]

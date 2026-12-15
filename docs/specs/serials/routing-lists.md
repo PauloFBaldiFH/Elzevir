@@ -29,6 +29,8 @@ A routing list says who reads a subscription's issues, and in which order: each 
 
 8. **Where.** `/equipe/periodicos/assinaturas/{id}/circulacao` (Koha's `routing.pl`). The subscription page shows "Routing list (N)" when the setting is on and the staff may keep lists, or "Create routing list" when it has none (Koha's `check_routing`).
 9. **What it shows.** The title, then the patrons in order: position, name, card number and home branch, each with a position box and "Remove". Below, the note, and the form to add card numbers (one per line or separated by spaces). Buttons: "Save" (positions and note), "Print slip…" (item 11), and "Delete the list" after a confirmation.
+
+   "Save" moves each patron whose box changed, from the top of the page down, as moving them one at a time would (Koha's page moves one patron per change of its box), then keeps the note, all as one change; a box left empty or at 0 changes nothing. Card numbers that find no patron are reported and stay in the box; the others are added. The page's address after a change carries counts only, never a name or card number. Staff with only this permission also see the subscriptions, so they can reach the list.
 10. **Concurrency.** The page sends the list's version back with each change, so a change made on a list someone else changed since is refused with "the list changed; check it and try again", as other Elzevir lists do.
 
 ## 3. The routing slip (10.7b3)

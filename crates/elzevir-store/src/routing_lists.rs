@@ -65,11 +65,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &RoutingListCommand) -> Result<Wr
             output.already = added.already;
             (added.list, note)
         }
-        RoutingChange::Move { patron, position } => {
-            on_list(&list, *patron)?;
-            let position = usize::try_from(*position).unwrap_or(usize::MAX);
-            (moved(&list, *patron, position), note)
-        }
+        RoutingChange::Move { patron, position } => (moved_to(&list, *patron, *position)?, note),
         RoutingChange::Remove(patron) => {
             on_list(&list, *patron)?;
             (removed(&list, *patron), note)
@@ -77,6 +73,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &RoutingListCommand) -> Result<Wr
         RoutingChange::Note(text) => {
             let note =
                 kept_note(text).map_err(|chars| refused(RoutingListRefusal::NoteTooLong(chars)))?;
+            (list, note)
+        }
+        RoutingChange::Save { moves, note } => {
+            let mut list = list;
+            for step in moves {
+                list = moved_to(&list, step.patron, step.position)?;
+            }
+            let note =
+                kept_note(note).map_err(|chars| refused(RoutingListRefusal::NoteTooLong(chars)))?;
             (list, note)
         }
         RoutingChange::Delete => {
@@ -115,6 +120,13 @@ fn check_patron(connection: &Connection, patron: PatronId) -> Result<(), Failed>
     } else {
         Err(refused(RoutingListRefusal::UnknownPatron(patron)))
     }
+}
+
+/// `list` with `patron`, who must be on it, moved to `position` (item 3).
+fn moved_to(list: &[PatronId], patron: PatronId, position: u32) -> Result<Vec<PatronId>, Failed> {
+    on_list(list, patron)?;
+    let position = usize::try_from(position).unwrap_or(usize::MAX);
+    Ok(moved(list, patron, position))
 }
 
 fn on_list(list: &[PatronId], patron: PatronId) -> Result<(), Failed> {
