@@ -138,7 +138,7 @@ fn library(data: &Path) -> (BasketId, InstanceId) {
                  VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0),
                         (2, 'Livros 2026', '2026-01-01', '2026-12-31', 1, 1);
              INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
-                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 0, 'anyone'),
+                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 1000000000, 'anyone'),
                         (3, 2, 'ANT', 'ant', 'Antigo', 0, 'anyone');",
         )
         .unwrap();
@@ -408,6 +408,94 @@ fn a_line_brings_a_typed_record() {
     assert!(body(&shown).contains("40.00 BRL"), "{shown}");
 }
 
+#[test]
+fn a_line_orders_an_accepted_suggestion() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO suggestions (id, title, author, quantity, instance_id, status,
+                 suggested_on)
+                 VALUES (5, 'Romance Fictício das Marés', 'Souza, Bia Fictícia', 3, {}, 'accepted',
+                         '2027-03-01'),
+                        (6, 'Guia Fictício do Litoral', NULL, NULL, NULL, 'accepted', '2027-03-02'),
+                        (7, 'Pedido Recusado', NULL, NULL, NULL, 'rejected', '2027-03-03');
+             INSERT INTO suggestion_costs (suggestion_id, fund_id, price, currency, total)
+                 VALUES (5, 1, 12500000, 'USD', 187500000);",
+            instance.0
+        ))
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+
+    // The search lists the accepted suggestions only.
+    let pick = get(address, &buyer, &new_line);
+    let page = body(&pick);
+    assert!(page.contains("Accepted suggestions"), "{page}");
+    assert!(
+        page.contains(&format!("href=\"{new_line}?sugestao=5\"")),
+        "{page}"
+    );
+    assert!(page.contains("Souza, Bia Fictícia · 3 copies"), "{page}");
+    assert!(page.contains("Guia Fictício do Litoral"), "{page}");
+    assert!(!page.contains("Pedido Recusado"), "{page}");
+
+    // A rejected one leads back to the search; one without a record is typed.
+    let rejected = get(address, &buyer, &format!("{new_line}?sugestao=7"));
+    assert_status(&rejected, 303);
+    let typed = get(address, &buyer, &format!("{new_line}?sugestao=6"));
+    assert!(
+        body(&typed).contains("name=\"title\" value=\"Guia Fictício do Litoral\""),
+        "{typed}"
+    );
+    assert!(body(&typed).contains("name=\"suggestion\" value=\"6\""));
+
+    // One with a record starts from its fund, price, currency and copies.
+    let form = get(address, &buyer, &format!("{new_line}?sugestao=5"));
+    assert_status(&form, 200);
+    let page = body(&form);
+    for fact in [
+        "This line orders the suggestion “Romance Fictício das Marés”",
+        "name=\"suggestion\" value=\"5\"",
+        &format!("name=\"record\" value=\"{}\"", instance.0),
+        "name=\"quantity\" value=\"3\"",
+        "name=\"list_price\" value=\"12.50\"",
+        "value=\"USD\" selected",
+        "value=\"1\" selected",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let token = csrf(page);
+    let record = instance.0.to_string();
+    let saved = post(
+        address,
+        &buyer,
+        &new_line,
+        &[
+            ("csrf", &token),
+            ("record", &record),
+            ("suggestion", "5"),
+            ("fund", "1"),
+            ("currency", "USD"),
+            ("quantity", "3"),
+            ("list_price", "12.50"),
+        ],
+    );
+    assert_status(&saved, 303);
+    let status: String = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT status FROM suggestions WHERE id = 5", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(status, "ordered");
+    // Ordered, it is no longer offered.
+    let pick = get(address, &buyer, &new_line);
+    assert!(!body(&pick).contains("?sugestao=5"), "{pick}");
+}
+
 /// The search finds the record once the indexer caught up.
 fn record_is_found(address: SocketAddr, buyer: &str, new_line: &str, instance: InstanceId) {
     let deadline = Instant::now() + Duration::from_mins(1);
@@ -543,8 +631,8 @@ fn line_is_changed(address: SocketAddr, buyer: &str, line: &str) {
     );
 }
 
-/// The budget's page counts the line as ordered by its fund and links to it; a fund
-/// given nothing is overdrawn by it (budgets.md, items 14, 16, 17 and 20).
+/// The budget's page counts the line as ordered by its fund and links to it, and what
+/// the fund has left (budgets.md, items 14, 17 and 20).
 fn budget_counts_the_line(address: SocketAddr, line: &str) {
     let keeper = sign_in(address, "orcamento");
     let shown = get(address, &keeper, "/equipe/aquisicao/orcamentos/1");
@@ -554,15 +642,14 @@ fn budget_counts_the_line(address: SocketAddr, line: &str) {
     for fact in [
         "Use of the funds",
         ">150.00<",
-        "Uses more than it was given.",
+        ">850.00<",
         "1 line",
         &format!("href=\"{line}\""),
         "Romance Fictício das Marés",
     ] {
         assert!(page.contains(fact), "{fact}: {page}");
     }
-    let locked = get(address, &keeper, "/equipe/aquisicao/orcamentos/2");
-    assert!(!body(&locked).contains("Uses more than"), "{locked}");
+    assert!(!page.contains("Uses more than"), "{page}");
 }
 
 /// A colleague who does not manage the basket sees the line without its form; staff
@@ -614,4 +701,80 @@ fn line_is_removed(address: SocketAddr, buyer: &str, line: &str, basket_page: &s
     assert!(body(&after).contains("No lines yet."), "{after}");
     assert!(!body(&after).contains("Totals in"), "{after}");
     assert_status(&get(address, buyer, line), 404);
+}
+
+/// A line that takes its fund past a limit asks first; "Save anyway" saves it
+/// (orders.md, item 17).
+#[test]
+fn a_line_past_its_fund_s_limits_asks_first() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE funds SET allocated = 100000000, warn_amount = 50000000 WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    let form = get(
+        address,
+        &buyer,
+        &format!("{new_line}?registro={}", instance.0),
+    );
+    let token = csrf(body(&form));
+    let record = instance.0.to_string();
+    let send = |price: &str, confirmed: bool| {
+        let mut fields = vec![
+            ("csrf", token.as_str()),
+            ("record", record.as_str()),
+            ("fund", "1"),
+            ("currency", "BRL"),
+            ("quantity", "1"),
+            ("list_price", price),
+            ("discount", ""),
+            ("tax_rate", ""),
+        ];
+        if confirmed {
+            fields.push(("fund_confirmed", "1"));
+        }
+        post(address, &buyer, &new_line, &fields)
+    };
+    let lines = || -> i64 {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .query_row("SELECT count(*) FROM order_lines", [], |row| row.get(0))
+            .unwrap()
+    };
+
+    // 80.00 fits in what is left, but passes the warning amount.
+    let warned = send("80", false);
+    assert_status(&warned, 200);
+    let page = body(&warned);
+    for fact in [
+        "takes its fund past its limits",
+        "The fund&#39;s warnings",
+        "the fund passes its warning amount of 50.00.",
+        "name=\"fund_confirmed\"",
+        "Save anyway",
+        "name=\"list_price\" value=\"80\"",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert_eq!(lines(), 0);
+    assert_status(&send("80", true), 303);
+    assert_eq!(lines(), 1);
+
+    // 30.00 is more than the 20.00 left: that warning alone.
+    let over = send("30", false);
+    assert_status(&over, 200);
+    let page = body(&over);
+    assert!(
+        page.contains("This line costs more than the fund has left (20.00)."),
+        "{page}"
+    );
+    assert!(!page.contains("warning amount"), "{page}");
+    assert_eq!(lines(), 1);
 }

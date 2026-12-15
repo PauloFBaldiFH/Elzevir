@@ -1135,10 +1135,10 @@ fn migration_192_lets_whoever_edits_subscriptions_keep_routing_lists() {
 }
 
 #[test]
-fn migration_193_adds_the_routing_slip_place_and_keeps_pages_with_their_names_and_history() {
+fn migration_194_adds_the_routing_slip_place_and_keeps_pages_with_their_names_and_history() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 192, false).unwrap();
+    migrate_range(&mut connection, 60, 193, false).unwrap();
     connection
         .execute_batch(
             "PRAGMA foreign_keys = ON;
@@ -1156,7 +1156,7 @@ fn migration_193_adds_the_routing_slip_place_and_keeps_pages_with_their_names_an
     let slip = "INSERT INTO contents (kind, title, body, audience, place, updated_at)
                 VALUES ('block', 'Prazo', 'x', 'staff', 'staff_routing_slip', 0)";
     assert!(connection.execute(slip, []).is_err());
-    migrate_range(&mut connection, 192, 193, false).unwrap();
+    migrate_range(&mut connection, 193, 194, false).unwrap();
     connection.execute(slip, []).unwrap();
     let count = |sql: &str| -> i64 { connection.query_row(sql, [], |row| row.get(0)).unwrap() };
     assert_eq!(count("SELECT count(*) FROM contents"), 3);

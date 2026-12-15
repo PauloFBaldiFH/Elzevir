@@ -9,9 +9,10 @@
 use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::order_lines::{
-    FundLineCost, LineChangeRefusal, LineCommand, LineId, LineOrder, LineOutput, LinesError,
-    OrderLines, StoredLine,
+    FundCheck, FundLineCost, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
+    LineOutput, LinesError, OrderLines, StoredLine, SuggestionToOrder,
 };
+use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::{CostChoices, FundChoice};
 use elzevir_domain::acquisitions::amount::Amount;
@@ -22,7 +23,7 @@ use elzevir_domain::acquisitions::order_line::{LinePrices, LineStatus, LineTerms
 use elzevir_domain::acquisitions::order_price::{FormPrices, OrderingPrices, Taxed};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::acquisitions::totals::{LineCost, LineState, Price, PriceRounding};
+use elzevir_domain::acquisitions::totals::{FundValues, LineCost, LineState, Price, PriceRounding};
 use elzevir_domain::catalog::InstanceId;
 use jiff::civil::Date;
 use rusqlite::types::{Type, Value};
@@ -30,6 +31,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
 use crate::baskets::{Manager, closed_day, day};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+use crate::{order_line_funds, order_line_suggestions};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -52,10 +54,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             order,
             rounding,
             today,
+            suggestion,
         } => {
             let (facts, closed) = basket_facts(connection, *basket, manager.as_ref())?;
             if closed {
                 return Err(refused(LineChangeRefusal::BasketClosed));
+            }
+            if let Some(from) = suggestion {
+                order_line_suggestions::check(connection, from)?;
             }
             let exists: bool = connection
                 .query_row(
@@ -68,7 +74,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
                 return Err(refused(LineChangeRefusal::UnknownInstance(*instance)));
             }
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
+            check_limits(connection, &priced, order.fund_check, *rounding, None)?;
             let id = insert(connection, *basket, *instance, &priced, tx.actor(), *today)?;
+            if let Some(from) = suggestion {
+                order_line_suggestions::order(connection, tx.actor(), id, *instance, from)?;
+            }
             LineOutput::Saved { id, row_version: 1 }
         }
         LineCommand::AddWithRecord {
@@ -77,19 +87,27 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             order,
             rounding,
             today,
+            suggestion,
         } => {
             let (facts, closed) = basket_facts(connection, *basket, manager.as_ref())?;
             if closed {
                 return Err(refused(LineChangeRefusal::BasketClosed));
             }
+            if let Some(from) = suggestion {
+                order_line_suggestions::check(connection, from)?;
+            }
             // Priced first: a refused line is answered before the record is built.
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
+            check_limits(connection, &priced, order.fund_check, *rounding, None)?;
             let instance =
                 crate::catalog::add_record_for(tx, record).map_err(|failure| match failure {
                     CommandFailed::Rejected(_) => refused(LineChangeRefusal::RecordRefused),
                     failure => failure,
                 })?;
             let id = insert(connection, *basket, instance, &priced, tx.actor(), *today)?;
+            if let Some(from) = suggestion {
+                order_line_suggestions::order(connection, tx.actor(), id, instance, from)?;
+            }
             LineOutput::Saved { id, row_version: 1 }
         }
         LineCommand::Edit {
@@ -107,14 +125,20 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
                 Some(&current),
                 *rounding,
             )?;
+            check_limits(connection, &priced, order.fund_check, *rounding, Some(*id))?;
             update(connection, *id, &priced)?;
             LineOutput::Saved {
                 id: *id,
                 row_version: row_version + 1,
             }
         }
-        LineCommand::Remove { id, row_version } => {
+        LineCommand::Remove {
+            id,
+            row_version,
+            at,
+        } => {
             current(connection, *id, *row_version, manager.as_ref())?;
+            order_line_suggestions::unorder(connection, tx.actor(), *id, at)?;
             connection
                 .execute("DELETE FROM order_lines WHERE id = ?1", [id.0])
                 .map_err(storage)?;
@@ -272,6 +296,41 @@ fn priced(
         terms,
         prices,
     })
+}
+
+/// Refuses a line that takes its fund past what it has left or past its thresholds,
+/// unless `check` says staff confirmed (item 17); `edited` is the line an edit changes.
+fn check_limits(
+    connection: &Connection,
+    line: &Priced,
+    check: FundCheck,
+    rounding: PriceRounding,
+    edited: Option<LineId>,
+) -> Checked<()> {
+    let FundCheck::Warn { include_tax } = check else {
+        return Ok(());
+    };
+    let estimated = line.prices.stored.estimated;
+    let adding = LineCost {
+        fund: line.fund,
+        quantity: i64::from(line.terms.quantity),
+        state: LineState::Ordered,
+        estimated: Price {
+            tax_included: Some(estimated.included.millionths()),
+            tax_excluded: Some(estimated.excluded.millionths()),
+        },
+        unit: Price::default(),
+    };
+    let values = FundValues {
+        include_tax,
+        rounding,
+    };
+    let found = order_line_funds::fund_warnings(connection, line.fund, &adding, values, edited)
+        .map_err(storage)?;
+    match FundWarned::of(&found) {
+        Some(warned) => Err(refused(LineChangeRefusal::FundWarned(warned))),
+        None => Ok(()),
+    }
 }
 
 /// Refuses a fund that does not exist, and a new one whose budget is inactive or locked
@@ -624,15 +683,7 @@ fn read_budget_lines(
     )?;
     statement
         .query_map([budget.0], |row| {
-            let status: String = row.get(4)?;
-            let received: i64 = row.get(5)?;
-            let state = if status == LineStatus::Cancelled.as_str() {
-                LineState::Cancelled
-            } else if received > 0 {
-                LineState::Received
-            } else {
-                LineState::Ordered
-            };
+            let state = order_line_funds::line_state(&row.get::<_, String>(4)?, row.get(5)?);
             let price = |at: usize| -> Result<Price, rusqlite::Error> {
                 Ok(Price {
                     tax_included: Some(row.get(at)?),
@@ -679,6 +730,21 @@ impl OrderLines for ElzevirStore {
     ) -> Result<CostChoices, LinesError> {
         self.readers()
             .read(|connection| read_choices(connection, staff, kept_fund, kept_currency))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn accepted_suggestions(&self, limit: usize) -> Result<Vec<SuggestionToOrder>, LinesError> {
+        self.readers()
+            .read(|connection| order_line_suggestions::accepted(connection, limit))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn suggestion_to_order(
+        &self,
+        id: SuggestionId,
+    ) -> Result<Option<SuggestionToOrder>, LinesError> {
+        self.readers()
+            .read(|connection| order_line_suggestions::to_order(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

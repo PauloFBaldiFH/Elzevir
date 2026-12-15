@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 193: a new place for blocks, the routing slip (docs/specs/serials/routing-lists.md,
+-- 194: a new place for blocks, the routing slip (docs/specs/serials/routing-lists.md,
 -- item 13; Koha's `RoutingListNote`), which belongs to the staff interface, so its name
 -- starts with `staff` as the audience rule below reads it. SQLite cannot change a CHECK,
 -- so `contents` is rebuilt as in migration 145, keeping its ids and rows; the former

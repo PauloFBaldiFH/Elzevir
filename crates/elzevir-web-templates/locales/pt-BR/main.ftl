@@ -5810,6 +5810,20 @@ order-line-error-fund-not-yours = Você não pode encomendar deste fundo.
 order-line-error-fund-closed = O orçamento deste fundo não está ativo ou está bloqueado, então não aceita encomendas novas.
 order-line-error-unknown-currency = Esta moeda não é oferecida. Escolha outra.
 order-line-error-record-refused = O catálogo recusou este registro. Confira os campos e tente de novo.
+order-line-error-unknown-suggestion = Esta sugestão não existe mais.
+order-line-error-suggestion-not-accepted = Esta sugestão não está mais aceita, então não se faz linha para ela.
+order-line-error-fund-warned = Esta linha leva o fundo além dos limites. Leia os avisos do fundo abaixo e salve mesmo assim ou mude a linha.
+order-line-fund-warnings-title = Avisos do fundo
+order-line-warning-over-available = Esta linha custa mais do que resta no fundo ({ $available }).
+order-line-warning-over-percent = Com esta linha, o fundo passa de { $percent }% do que recebeu.
+order-line-warning-over-amount = Com esta linha, o fundo passa do valor de alerta de { $amount }.
+order-line-save-anyway = Salvar mesmo assim
+order-line-suggestions = Sugestões aceitas
+order-line-suggestion-copies = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+order-line-from-suggestion = Esta linha pede a sugestão “{ $title }”. Ao salvar, a sugestão fica como encomendada e o leitor é avisado.
 order-record-not-found = Não está no catálogo?
 order-record-type = Digitar um registro novo
 order-record-heading = Nova linha com registro novo

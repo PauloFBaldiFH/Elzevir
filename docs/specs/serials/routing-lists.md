@@ -44,7 +44,7 @@ A routing list says who reads a subscription's issues, and in which order: each 
     - the library's routing slip blocks (item 13), then the list's note.
 
     A list without patrons prints the slip with an empty table, as Koha's.
-13. **The library's text.** A new place for blocks, **routing slip** (Koha's `RoutingListNote`), joins those of [appearance](../interface/appearance.md), item 10. Its blocks belong to the staff interface and are written in Markdown. The slip shows the blocks for every branch and those of the slip's branch (item 12). Koha picks `RoutingListNote` by the signed-in staff member's branch; Elzevir's staff sign in without a branch, so the slip's own branch stands for it. Migration 193 rebuilds `contents` to take the place `staff_routing_slip`, keeping the former names and history of pages.
+13. **The library's text.** A new place for blocks, **routing slip** (Koha's `RoutingListNote`), joins those of [appearance](../interface/appearance.md), item 10. Its blocks belong to the staff interface and are written in Markdown. The slip shows the blocks for every branch and those of the slip's branch (item 12). Koha picks `RoutingListNote` by the signed-in staff member's branch; Elzevir's staff sign in without a branch, so the slip's own branch stands for it. Migration 194 rebuilds `contents` to take the place `staff_routing_slip`, keeping the former names and history of pages.
 
 ## 4. Holds from the list (10.7c)
 
